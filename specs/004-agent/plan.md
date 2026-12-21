@@ -29,7 +29,7 @@ Assessed, to be confirmed before implementation:
 | Purpose | Candidate |
 | --- | --- |
 | Registry access, OCI layout | `oras.land/oras-go/v2` (same as spec 005) |
-| Signature verification | as chosen in spec 005 |
+| Signature verification | `github.com/sigstore/sigstore-go`, Sigstore bundles as OCI 1.1 referrers (spec 007) |
 | Vault | plain HTTP client with the three calls needed (login, renew, KV read) instead of `github.com/hashicorp/vault/api`, to keep dependencies small |
 | Metrics | `github.com/prometheus/client_golang` |
 | YAML | `gopkg.in/yaml.v3` (`yaml.Node`) |

@@ -17,7 +17,7 @@ The phase column is a proposal.
 | E-04 | Load artifacts | Wasm modules by digest, validator data from the bundle | MVP for Wasm (E-01), V1 for validator data |
 | E-05 | Sources | OCI registry and local OCI image layout only, see open questions | MVP |
 | E-06 | Checksums are mandatory | every file, layer and module checked by digest | MVP |
-| E-07 | Verify signatures, approved sources only | bundle signature, `allowedSources` | MVP |
+| E-07, I-05, I-06 | Verify signatures, approved sources only | bundle and Wasm signatures as configured in `Environment.trust` (spec 007, opt-in), `allowedSources` | MVP for bundles, V1 for Wasm modules |
 | E-08 | Swap at runtime without dropping connections | new modules and data under new paths, then ECDS; LDS only when listeners change | V1 |
 | E-09 | Local cache | state directory survives agent restarts; new pods see open questions | V1 |
 | E-12 | Validator data at runtime | data written before the ECDS file that references it | V1 |
@@ -50,7 +50,8 @@ In scope:
 
 Out of scope:
 
-- Bundle format, manifest, placeholders, signature format and how time slices are stored (spec 005).
+- Bundle format, manifest, placeholders and how time slices are stored (spec 005).
+- Signature format, trust configuration and verification modes (spec 007).
 - Which slices exist and what they contain (spec 002, rendered by spec 003).
 - How Envoy resources are rendered (spec 003).
 - Pod spec, volumes, UIDs, probes as Kubernetes YAML and the bootstrap template (workload spec, later).
@@ -95,8 +96,12 @@ registry:
   allowedSources:
     - registry.internal/gatewright/bundles/
     - registry.internal/gateway/policies/
-trust:
-  keys: [/var/run/secrets/gwr/trust/bundle.pub]
+trust:                           # copy of Environment.spec.trust (spec 007), optional
+  signers:
+    - name: config-pipeline-prod
+      publicKey: "-----BEGIN PUBLIC KEY-----\n..."
+  verify:
+    bundle: { signers: [config-pipeline-prod] }
 secretStore:                     # copy of Environment.spec.secretStore
   type: vault
   address: https://vault.internal:8200
@@ -118,7 +123,7 @@ status:                          # V1, proposal
 | `bundle.pollInterval` | no | default `30s`, minimum `5s`; see Load on registry and secret store |
 | `registry.authFile` | no | registry credentials in Docker config format; without it the agent pulls anonymously |
 | `registry.allowedSources` | yes | repository prefixes; the bundle repository and every artifact in the manifest must match one |
-| `trust` | yes | keys or identities for the bundle signature; the form follows the signature format of spec 005, which is still open |
+| `trust` | no | copy of `Environment.spec.trust` (spec 007), with the trusted roots of keyless signers embedded by `gwr workload render`; without it, or for a class not listed under `verify`, nothing is verified (decided) |
 | `secretStore` | yes | copy of `Environment.spec.secretStore` (spec 001), passed through by the workload |
 | `credentials.refreshInterval` | no | default `15m`, minimum `1m`; see Load on registry and secret store |
 | `credentials.caFile` | no | additional CA bundle for the secret store |
@@ -146,7 +151,7 @@ The bootstrap must not contain placeholders. The agent checks that it is a YAML 
 
 1. Read and check the configuration. On error log `AGENT_CONFIG` and exit with code 1; Kubernetes restarts the container.
 2. Write `/etc/envoy/generated/bootstrap.yaml` by atomic rename.
-3. If `/var/lib/gwr/state.json` exists, the agent container restarted while the pod kept running. Load the state, check the files on disk against it (see Drift), switch to the effective time slice if a boundary passed meanwhile, and continue with Running. `/ready` returns 200 as soon as the files match.
+3. If `/var/lib/gwr/state.json` exists, the agent container restarted while the pod kept running. Load the state; unless `verify.bundle.mode` is `off`, verify the stored bundle against its stored signature first, and if that fails report `AGENT_STATE_SIGNATURE`, discard the state and continue with step 4 (spec 007). Check the files on disk against the state (see Drift), switch to the effective time slice if a boundary passed meanwhile, and continue with Running. `/ready` returns 200 as soon as the files match.
 4. Otherwise log in to the secret store, resolve the environment tag and apply the bundle as described in First apply.
 5. `/ready` returns 200. Kubernetes then starts the next sidecar and finally Envoy.
 
@@ -199,7 +204,9 @@ Spec 005, section "Applying a bundle", defines the checks and their order. This 
 
 ### Checks before writing
 
-The agent runs steps 1 to 6 of spec 005 before it writes anything: resolve the tag, verify the signature, check manifest, files, artifacts, sockets and credentials. Any failure stops the apply with a status code from the table below, and the files on the gateway stay unchanged (R-05). In addition:
+The agent runs steps 1 to 6 of spec 005 before it writes anything: resolve the tag, verify the signature as configured, check manifest, files, artifacts, sockets and credentials. Any failure stops the apply with a status code from the table below, and the files on the gateway stay unchanged (R-05). In addition:
+
+- **Signatures (spec 007, decided):** verification is opt-in per class. Unless `trust.verify.bundle.mode` is `off` or the class is not listed, the agent lists the referrers of the bundle digest and verifies the Sigstore bundles among them against the bundle signers before it reads the config blob. Under `enforce` a missing or invalid signature refuses the bundle with `AGENT_SIGNATURE`; under `warn` the agent applies it and reports `AGENT_SIGNATURE` as a warning. With `mode: off` or no `trust` it sends no referrers request at all. The same holds for `bundle.layout`, which reads the referrers from the layout's index.
 
 - The bundle repository and every artifact image must match `registry.allowedSources` (`AGENT_SOURCE`).
 - The layer, every module and the number of files must stay within `limits` (`AGENT_CONTENT`). The limits apply while unpacking, so a compressed layer cannot expand beyond them.
@@ -348,9 +355,9 @@ Two ways, per credential (decided, Andreas, 2026-12-21): a client either pins it
 ## Artifacts and state
 
 - **Wasm modules:** pulled as `image@digest`. The image must match `allowedSources`. The agent accepts OCI artifacts in the [Wasm OCI artifact layout](https://tag-runtime.cncf.io/wgs/wasm/deliverables/wasm-oci-artifact/) of the CNCF with exactly one layer of media type `application/wasm` (documented there); other formats are an open question. It checks the layer digest and `limits.wasmBytes` and writes the module to the path from the manifest (`wasm/<name>-<digest>.wasm`), which is never overwritten.
-- **No separate module signature:** the signed manifest pins the module's digest, so the bundle signature covers the module.
+- **Module signatures (spec 007, V1):** the signed manifest pins the module's digest, which covers integrity. Unless `verify.wasm.mode` is `off`, the agent also verifies the module's referrers against the `wasm` signers after checking the digest and before writing the file, which proves origin. Under `enforce` a failure refuses the whole bundle with `AGENT_ARTIFACT_SIGNATURE`, under `warn` the module is written and the warning reported. The result is kept in the state per module digest and trust configuration, so a module is verified once, not on every poll.
 - **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/<path>` by atomic rename, before the ECDS file that points to it. The validator watches its directory and switches when it sees the move (concept, Local ext_proc Services).
-- **State in `/var/lib/gwr/`:** `state.json` (applied and previous digest, applied time slice, version and SHA-256 of every written file, rejected digests and slices), the rendered content of the applied and the previous bundle with placeholders, and Wasm modules by digest. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
+- **State in `/var/lib/gwr/`:** `state.json` (applied and previous digest, the valid signature of the applied bundle, Wasm verification results, applied time slice, version and SHA-256 of every written file, rejected digests and slices), the rendered content of the applied and the previous bundle with placeholders, and Wasm modules by digest. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
 - **Registry unreachable:** running pods are not affected (R-05). An agent restart continues from the state without the registry, and an Envoy restart reads the files from its volume. A new pod needs the registry; see open questions (E-09).
 
 ## Endpoints
@@ -400,6 +407,7 @@ No endpoint returns a credential value, a token or file content.
 | `gwr_agent_credentials_missing` | gauge | – | number of credential ids without a usable value |
 | `gwr_agent_errors_total` | counter | `code` | status codes of level warning and error |
 | `gwr_agent_registry_throttled_total` | counter | – | registry answers with `429` |
+| `gwr_agent_signature_checks_total` | counter | `class` (`bundle`, `wasm`, `state`), `result` (`valid`, `invalid`, `missing`) | signature checks (spec 007) |
 | `gwr_agent_envoy_live` | gauge | – | 1 if Envoy's `/ready` answers 200 |
 
 ## Logs
@@ -413,7 +421,9 @@ JSON lines on standard output with time, level, code, message and, where relevan
 | `AGENT_CONFIG` | error | invalid configuration | exit 1 |
 | `AGENT_BOOTSTRAP` | error | bootstrap missing, not a YAML mapping, or containing a placeholder | exit 1 |
 | `AGENT_REGISTRY` | warning | registry unreachable, throttled (`429`) or authentication failed | retry with backoff, configuration stays |
-| `AGENT_SIGNATURE` | error | signature missing or invalid | bundle refused |
+| `AGENT_SIGNATURE` | error or warning | bundle signature missing or invalid; error under `enforce`, warning under `warn` (spec 007) | `enforce`: bundle refused; `warn`: applied |
+| `AGENT_ARTIFACT_SIGNATURE` | error or warning | Wasm module signature missing or invalid; level as above (V1) | `enforce`: bundle refused; `warn`: module written |
+| `AGENT_STATE_SIGNATURE` | error | the stored bundle fails verification after a container restart | state discarded, bundle loaded again; `/ready` 503 until applied |
 | `AGENT_TARGET` | error | manifest names another gateway or environment | bundle refused |
 | `AGENT_PARTIAL` | error | `partial: true` | bundle refused |
 | `AGENT_FORMAT` | error | unknown `formatVersion` or invalid manifest | bundle refused |
@@ -461,7 +471,7 @@ Alternatives:
 ## Security
 
 - **Tokens:** the agent is the only container that receives the ServiceAccount token, as a projected volume for Vault; the pod has `automountServiceAccountToken: false` (concept, R-14). The Vault token is kept only in memory.
-- **Untrusted until verified:** the agent verifies the signature before it reads any other content of the bundle, and applies path rules and `limits` while unpacking.
+- **Untrusted until verified:** where verification is configured, the agent verifies the signature before it reads any other content of the bundle. Path rules, digests and `limits` apply in every mode. Trust comes only from the workload, never from a bundle (spec 007).
 - **File permissions:** files in `/etc/envoy/generated/` get mode 0640 and Envoy's group, directories 0750; validator data gets mode 0644, because it contains no secrets. The agent runs with Envoy's group as its primary group. UIDs and groups come from the workload spec (assessed).
 - **Admin socket:** the agent uses only `GET /ready`, `GET /stats` and `GET /server_info`. It never calls mutating endpoints and never `/config_dump`, which shows Wasm configurations including hashes (concept).
 - **Endpoints:** no value in any answer; `/sync` takes no input and is rate-limited.
@@ -469,12 +479,12 @@ Alternatives:
 
 ## Outside Kubernetes
 
-The same binary works with the same variables in Docker Compose (R-03) and on VMs (R-04). Compose starts Envoy with `depends_on` and `condition: service_healthy` on the agent's `/ready`; on VMs a systemd unit of the agent runs before the Envoy unit. With `bundle.layout` the agent reads a local OCI image layout instead of a registry, e.g. for `gwr run` (C-05), and still verifies the signature.
+The same binary works with the same variables in Docker Compose (R-03) and on VMs (R-04). Compose starts Envoy with `depends_on` and `condition: service_healthy` on the agent's `/ready`; on VMs a systemd unit of the agent runs before the Envoy unit. With `bundle.layout` the agent reads a local OCI image layout instead of a registry, e.g. for `gwr run` (C-05), and verifies signatures as configured, unless `mode` is `off`.
 
 ## Acceptance criteria
 
 1. With a valid bundle, the agent writes the bootstrap and all files before `/ready` returns 200. After Envoy starts, `version_text` of every subscription equals the version in the state, and `/envoy/ready` returns 200.
-2. A bundle with an invalid signature, another gateway or environment, `partial: true`, an unknown `formatVersion`, a source outside `allowedSources`, a missing socket or an unreachable secret store is not applied, the matching status code is reported, and no file on the gateway changes (together with spec 005, acceptance criterion 10).
+2. A bundle with an invalid signature under `enforce`, another gateway or environment, `partial: true`, an unknown `formatVersion`, a source outside `allowedSources`, a missing socket or an unreachable secret store is not applied, the matching status code is reported, and no file on the gateway changes (together with spec 005, acceptance criterion 10).
 3. A recording file writer shows the order Wasm and data, SDS and CDS, ECDS and RDS, LDS, removals; every write is a rename in the same directory, and no reader ever sees a partly written file.
 4. A bundle that changes only one contract rewrites exactly one ECDS file; `listener_manager.lds.update_attempt` does not change.
 5. A bundle with an ECDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
@@ -494,6 +504,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 19. If Envoy rejects the files of slice 1, slice 0 stays active, `AGENT_SLICE_REJECTED` is reported and `gwr_agent_in_sync` is 0.
 20. A registry that answers `429` with `Retry-After: 20` gets no further request from the agent for 20 seconds; the running configuration does not change, and `gwr_agent_registry_throttled_total` increases.
 21. Status records (V1): after an apply, the status repository holds a tag `<environment>-<digest>-applied-<pod>`; `push --wait --min-agents 2` succeeds once two pods report `applied` and fails when one reports `rejected`.
+22. Signatures: the agent meets acceptance criteria 2, 3, 4, 6 and 10 of spec 007 (modes `enforce`, `warn` and `off`, no referrers request without `trust`, Wasm module signatures, stored signature after a restart).
 
 ## Changes needed in other specs
 
@@ -507,6 +518,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 001 | remove `secretStore.type: kubernetes`; possibly fields for the KV mount and version | waiting for Andreas |
 | 001, 005 | optional `credential.version` on the client, allowed in overrides, carried as `version` in the manifest's `credentials` entry; only with `vault` (`CLIENT_CREDENTIAL_VERSION`) | decided, done in this pull request |
 | 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials, artifacts and sockets cover every slice | adopted in pull request #5 (`schedule`, step 7) |
+| 007 | `trust` as a copy of `Environment.spec.trust`, modes, Wasm signatures, signature in the state, new codes and metric | adopted from pull request #8 (decided) |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
 
 ## Open questions

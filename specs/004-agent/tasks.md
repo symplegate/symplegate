@@ -18,6 +18,9 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] Resolve the environment tag by HEAD request; registry auth file; `allowedSources`; `AGENT_REGISTRY`, `AGENT_SOURCE`
 - [ ] Local OCI image layout as source (`bundle.layout`)
 - [ ] Checks of spec 005 steps 1 to 6 with the agent's status codes; `limits` while unpacking
+- [ ] Bundle signatures per `trust.verify.bundle`: `enforce`, `warn`, `off`, no referrers request without trust; also for `bundle.layout`; `AGENT_SIGNATURE`, `gwr_agent_signature_checks_total`
+- [ ] Store the valid signature in the state and verify it after a container restart; `AGENT_STATE_SIGNATURE`
+- [ ] Wasm module signatures per `trust.verify.wasm`, cached per digest (V1); `AGENT_ARTIFACT_SIGNATURE`
 
 ## Credentials
 
