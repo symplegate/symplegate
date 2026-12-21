@@ -258,7 +258,7 @@ spec:
 - `defaultPhase` has one entry per direction. Request phases: `pre-auth`, `auth`, `post-auth`, `custom`, `pre-upstream`. Response phases: `post-upstream`, `custom`, `pre-client`. Default: `custom`.
 - `capabilities` entries are either a capability name or `{ name, when?, directions? }`. Names: `reads-body`, `modifies-headers`, `modifies-body`, `logs-metadata`, `logs-headers`, `logs-body`, `reads-secrets`, `calls-external`, `can-reject`. `when` has the form `config.<property>` and must name a boolean property of `configSchema`.
 - `configSchema` must be a valid JSON Schema (draft 2020-12). Allowed extensions: `x-merge` (`intersect`, `min`, `max`, `override`), `x-type: credential`, `x-type: file`, `x-type: duration` and `x-type: cidr`. How `x-merge`, `duration` and `cidr` take effect is defined in spec 002.
-- `provides` and `requires` are optional lists of facts from a fixed list, e.g. `client-identity`; their effect on the order of policies is defined in spec 002.
+- `provides` and `requires` are optional lists of facts, free names with the name pattern chosen by the platform team, e.g. `client-identity`; their effect on the order of policies is defined in spec 002.
 - `implementation.type`:
   - `envoy`: requires `filter`.
   - `wasm`: requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex). This replaces a separate `Artifact` resource.

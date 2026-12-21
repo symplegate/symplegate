@@ -443,12 +443,16 @@ spec:
     requires: [client-identity]
 ```
 
+Facts of the standard policies:
+
 | Fact | Meaning | Typically provided by |
 | --- | --- | --- |
 | `client-identity` | `client_id` and contract of the calling client as dynamic metadata (concept, "Custom Policy Contract") | `client-contract` |
 | `jwt-claims` | validated claims of the token; V1, together with A-06 (access by scopes, roles and claims) | `jwt` |
 
-- The list of facts is fixed by `gwr`; new facts come with a release. The MVP has `client-identity`; `jwt-claims` follows in V1 with A-06, so that a check of scopes or claims cannot run before the token is validated (decided).
+- **Facts are free names** with the name pattern, like labels (decided). `gwr` checks only the order and needs no knowledge of what a fact means. A typo does not pass unnoticed: a `requires` that no earlier instance satisfies is `RESOLVE_DEPENDENCY`, and a fact that no definition provides is `DEF_FACT_UNPROVIDED`.
+- Only the platform team defines facts, because `PolicyDefinition` lives only under `platform/policies/`. Example: a custom Wasm policy `geo-lookup` with `provides: [geo-country]` and a policy `geo-block` with `requires: [geo-country]` that reads its result.
+- The standard policies document their facts in the table above: `client-identity` in the MVP, `jwt-claims` in V1 with A-06, so that a check of scopes or claims cannot run before the token is validated (decided).
 - An instance that requires a fact needs an instance that provides it at an earlier position of the request chain. An instance in the response direction may rely on any instance of the request chain. Otherwise the finding is `RESOLVE_DEPENDENCY`.
 - This enforces the rule from the concept that the plan-based rate limit runs after `client-contract`, so nobody can use up another client's quota.
 - An API with plans or with contracts active in the environment, where a route chain has no instance providing `client-identity`, gets the warning `RESOLVE_CONTRACTS_UNENFORCED`: its contracts would grant nothing and its plans would limit nothing. Routes where an active exemption removed the providing instance are not reported; the exemption documents the reason.
@@ -649,6 +653,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `BINDING_PHASE` | error | `phase` in `require` or `place` names a phase that does not exist in a direction of the instance |
 | `BINDING_ONEOF_CATEGORY` | error | a definition in `oneOf` has another category than `category` |
 | `BINDING_NO_MATCH` | warning | the binding matches no API in any of its environments; only with `--context repository` |
+| `DEF_FACT_UNPROVIDED` | warning | a definition requires a fact that no definition in the platform provides |
 | `DEF_MERGE` | error | `x-merge` on a type that does not support it, e.g. `min` on a string without `enum` or `x-type: duration`, `intersect` on a scalar |
 
 ### Resolution
@@ -711,6 +716,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 26. With `--now 2027-01-15`, `prod` has the three slices of the example in "Time slices", with boundaries `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`. With `--now 2027-04-01`, there are two slices and the contract of `orders-app` is in neither. A second contract expiring on 2027-03-31 adds no boundary.
 27. An exemption expiring on 2027-06-30 skips a required policy whose configuration the API does not complete: with `--now 2027-01-15`, `validate` reports `RESOLVE_CONFIG` with the suffix "from 2027-07-01" and exits with code 1.
 28. An API in `sales/orders` with `jwt@1` and a route `GET /health` with `drop: [jwt]`: that route has no `jwt`; every other route and the default route keep it. `drop: [client-contract]` where `prod-baseline` requires it produces `RESOLVE_DROP_REQUIRED` for `prod`; `drop: [waf]` without such an API entry produces `RESOLVE_DROP_UNKNOWN`. With a platform requirement `{ category: authentication, oneOf: [jwt] }`, `drop: [jwt]` produces `RESOLVE_REQUIREMENT_UNMET` on that route.
+29. A definition `geo-block` with `requires: [geo-country]` runs before `geo-lookup` with `provides: [geo-country]` in a route chain: `RESOLVE_DEPENDENCY`; after it, no finding. A definition with `requires: [geo-countyr]` produces `DEF_FACT_UNPROVIDED`.
 
 ## Open questions
 
