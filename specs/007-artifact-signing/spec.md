@@ -78,7 +78,7 @@ Exceptions (proposal, open question 1):
 
 ## Signature format
 
-Proposal (open decision 18): Sigstore.
+Decided (Andreas, 2026-12-21, open decision 18): Sigstore.
 
 - **One format for all classes:** a Sigstore bundle (media type `application/vnd.dev.sigstore.bundle.v0.3+json`), as written by cosign 3.
 - **OCI artifacts** (bundle, Wasm modules, images, Helm chart): the signature is stored as an OCI 1.1 referrer whose `subject` is the signed manifest. This is the default of cosign 3 ([cosign changelog](https://github.com/sigstore/cosign/blob/main/CHANGELOG.md), documented). Registries must support the OCI 1.1 referrers API; cosign's new format does not fall back to the tag schema (documented in the Sigstore documentation on OCI referrers). Which registries in use support it is assessed only.
@@ -87,7 +87,7 @@ Proposal (open decision 18): Sigstore.
 - **Interoperability:** whatever `gwr` signs verifies with `cosign verify` or `cosign verify-blob`, and the agent accepts what cosign signs (acceptance criterion 1). Admission controllers and humans thus use standard tools.
 - **No public transparency log by default.** Artifacts are private, and a keyless certificate names the repository and workflow. `gwr` contacts no public Sigstore service unless a signing configuration names it. Keyless signing then needs a timestamp authority or a transparency log of a private Sigstore instance; GitHub's own instance for private repositories has no transparency log and needs GitHub Enterprise Cloud ([GitHub documentation](https://docs.github.com/en/actions/concepts/security/artifact-attestations), documented).
 
-Why Sigstore and not Notation (Notary Project):
+Why Sigstore and not Notation (Notary Project), as compared before the decision:
 
 | | Sigstore (cosign) | Notation |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ Why Sigstore and not Notation (Notary Project):
 | Kyverno | `SigstoreBundle` verification type ([documentation](https://kyverno.io/docs/policy-types/cluster-policy/verify-images/sigstore/)), cosign key and keyless in `ImageValidatingPolicy` | `notary` attestor in `ImageValidatingPolicy` ([documentation](https://kyverno.io/docs/policy-types/image-validating-policy/)) |
 | Fits | CI pipelines without a PKI | organizations with an existing PKI |
 
-Sigstore covers keys, KMS and CI identities in one format and one library. If the organization requires its own PKI, Notation fits better; the trust configuration would then get `x509` signers instead of `keyless`, and everything else in this spec stays the same.
+Sigstore covers keys, KMS and CI identities in one format and one library. An organization with its own PKI can still use it: cosign can sign with a key whose certificate comes from that PKI (assessed). Whether `trust` then needs an `x509` signer kind is left for later; it would not change the rest of this spec.
 
 ## Trust configuration
 
@@ -299,8 +299,8 @@ Exit codes and output formats follow spec 001.
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 001 | `Environment.spec.trust` in schema and model; the `TRUST_*` findings of this spec; `platform/trust/` as a known directory for trusted roots | to be adopted in this pull request once open decisions 18 to 20 are decided |
-| 005 | section "Signature" points to this spec; the open question on the signature format moves here; manifest field `signature.required`; `push` sign options, self-check and `PUSH_SIGNATURE_REQUIRED`; `push --existing` verifies against the environment; receipt signature (Later) | to be adopted in this pull request once open decisions 18 to 20 are decided |
+| 001 | `Environment.spec.trust` in schema and model; the `TRUST_*` findings of this spec; `platform/trust/` as a known directory for trusted roots | to be adopted in this pull request once open decisions 19 and 20 are decided |
+| 005 | done: section "Signature" names the format and points to this spec, the open question on the format is closed. Still open: manifest field `signature.required`; `push` sign options, self-check and `PUSH_SIGNATURE_REQUIRED`; `push --existing` verifies against the environment; receipt signature (Later) | to be adopted in this pull request once open decisions 19 and 20 are decided |
 | 004 | `trust` in `GWR_AGENT_CONFIG` is a copy of `Environment.spec.trust` with embedded trusted roots; mode handling; Wasm signature check (replaces "No separate module signature"); signature stored in the state and checked after restarts; `bundle.layout` verifies only unless `mode: off`; new codes and metric | announced to the spec 004 thread |
 | 003 | `gwr render` sets `signature.required` in the manifest; later `promotion.signers` | for spec 003 |
 | workload spec | `--format admission-policy`; trust and trusted roots in the agent configuration | for the later workload spec |
@@ -310,14 +310,13 @@ Exit codes and output formats follow spec 001.
 For Andreas:
 
 1. **Exceptions:** may status records and workload output stay unsigned, for the reasons under Inventory?
-2. **Signature format** (open decision 18): Sigstore (proposal) or Notation?
-3. **Bundle default** (open decision 19): every environment must state `verify.bundle`, and `off` must be explicit (proposal); or everything opt-in; or the bundle signature always required as spec 005 says today?
-4. **Network for signing** (open decision 20): signing with a KMS key or keyless contacts hosts other than the registry, and `hashivault://` would mean `gwr` contacts Vault. Allow both for `push` only, with every host named by an option (proposal), or allow only key files?
+2. **Bundle default** (open decision 19): every environment must state `verify.bundle`, and `off` must be explicit (proposal); or everything opt-in; or the bundle signature always required as spec 005 says today?
+3. **Network for signing** (open decision 20): signing with a KMS key or keyless contacts hosts other than the registry, and `hashivault://` would mean `gwr` contacts Vault. Allow both for `push` only, with every host named by an option (proposal), or allow only key files?
 
 Technical:
 
-5. Registries without the OCI 1.1 referrers API: should the agent also read cosign's older tag format (`sha256-<digest>.sig`)? Proposal: no.
-6. Rollback protection (I-13): anyone who can push to the bundle repository can move the environment tag to an older bundle that is validly signed. Idea: `push --existing` adds a fresh signature with a trusted timestamp, and the agent refuses a bundle whose newest signature is older than the applied one. Needs a timestamp authority, so it does not work with plain keys.
-7. Should `trust` be able to require build provenance (SLSA) or an SBOM as signed attestations, e.g. for Wasm modules and images (I-12)?
-8. Which admission engine is generated first, Kyverno or the Sigstore policy-controller?
-9. Who refreshes trusted roots in `platform/trust/` when a Sigstore instance rotates its keys? Proposal: a scheduled pipeline job in the configuration repository opens a pull request.
+4. Registries without the OCI 1.1 referrers API: should the agent also read cosign's older tag format (`sha256-<digest>.sig`)? Proposal: no.
+5. Rollback protection (I-13): anyone who can push to the bundle repository can move the environment tag to an older bundle that is validly signed. Idea: `push --existing` adds a fresh signature with a trusted timestamp, and the agent refuses a bundle whose newest signature is older than the applied one. Needs a timestamp authority, so it does not work with plain keys.
+6. Should `trust` be able to require build provenance (SLSA) or an SBOM as signed attestations, e.g. for Wasm modules and images (I-12)?
+7. Which admission engine is generated first, Kyverno or the Sigstore policy-controller?
+8. Who refreshes trusted roots in `platform/trust/` when a Sigstore instance rotates its keys? Proposal: a scheduled pipeline job in the configuration repository opens a pull request.

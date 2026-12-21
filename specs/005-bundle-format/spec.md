@@ -193,7 +193,7 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 ## Signature
 
 - `push` signs the digest of the bundle manifest and attaches the signature as an OCI referrer (`subject` points to the bundle).
-- Key-based or keyless signing is a choice of the pipeline; the format is Sigstore-compatible (assessed, see plan).
+- **Format (decided, spec 007):** a Sigstore bundle as written by cosign 3, stored as an OCI 1.1 referrer. Signing options of `push`, trust configuration and verification modes are defined in [spec 007](../007-artifact-signing/spec.md).
 - The agent verifies the signature against keys or identities from its configuration before it reads any content. Unsigned bundles or invalid signatures are refused.
 
 ## Receipt and promotion
@@ -280,7 +280,6 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 
 ## Open questions
 
-- Signature format: Sigstore bundle via OCI referrers, or Notation? Both are assessed only.
 - Should validator data get its own layer per group, so a large OAS change does not re-transfer everything?
 - Which Envoy fields are really passed on unchecked, so placeholders can stand there? To be verified per filter in spec 003 and in the end-to-end tests.
 - Where does `push --wait` read the agents' status from? Spec 004 (PR 6) proposes status records in a separate registry repository.
