@@ -31,7 +31,7 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | A-04 | API key | Envoy `api_key_auth` | V1 |
 | A-05 | IP allow list and deny list | Envoy `rbac` | MVP |
 | A-06 | Access by scopes, roles and claims | Envoy `jwt_authn` + `rbac` | V1 |
-| A-07 | mTLS with client certificate | Envoy TLS context + `rbac` | V1 |
+| A-07 | mTLS with client certificate | validated at the load balancer, forwarded as a header (e.g. `x-forwarded-client-cert`) + `rbac`; to be clarified | V1 |
 | A-08 | External decision, e.g. OPA | Envoy `ext_authz` | V1 |
 | A-09 | OAuth2 token introspection (opaque tokens) | `ext_authz` service | Later |
 | A-10 | OIDC login for browsers | Envoy `oauth2` | Later |
@@ -163,7 +163,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | R-04 | Deployment on VMs (systemd) and cloud container services | V1 |
 | R-05 | Last valid configuration stays active on errors | MVP |
 | R-06 | Changes without restart and with graceful connection draining | MVP |
-| R-07 | TLS at the gateway, certificates per domain | V1 |
+| R-07 | Dropped: TLS terminates at the load balancer, certificates are managed there (see Open Decisions, item 1) | – |
 | R-08 | Correct client IP behind load balancers | MVP |
 | R-09 | Health and readiness only after configuration is loaded | MVP |
 | R-10 | Admin interface reachable only via Unix socket | MVP |
@@ -260,7 +260,13 @@ implementation:
 | `extProc` | body validation, OAS, WSDL, large libraries | extra network call and separate operations |
 | `extAuthz` | pure yes/no decisions | no general body transformation |
 
-Envoy rates the security posture of its Wasm extension as unknown and recommends it only when clients and backends are trusted ([Envoy documentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/wasm/v3/wasm.proto)). Publicly reachable APIs need a deliberate decision on this.
+Envoy rates the security posture of its Wasm extension as unknown and recommends it only when clients and backends are trusted ([Envoy documentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/wasm/v3/wasm.proto)). Decided: clients are not trusted, and the first Wasm policies are still part of the MVP (E-01). The risk is accepted and reduced as follows:
+
+- **Only platform modules.** Wasm modules are built, signed and pinned by digest by the platform team (E-06, E-07). Domains can propose modules but cannot load their own.
+- **Artifacts are not public.** The registry is private and holds only compiled binaries, not source code. This does not replace the other measures, since a binary can be analyzed.
+- **Fail closed.** Wasm policies use `onFailure: deny`.
+- **Isolation from secrets.** The Vault token stays in the agent container, not in Envoy (see Agent as Sidecar).
+- **Proposal:** parsing untrusted bodies (V-06, X-03) goes to `ext_proc` rather than Wasm, and the test harness (E-10) includes fuzzing with malformed input.
 
 ## Resource Model
 
@@ -584,7 +590,7 @@ Native sidecars are enabled by default from Kubernetes 1.29. Separate containers
 
 ### Wasm Artifacts
 
-Decided: the agent loads the artifacts. Wasm modules are stored as OCI artifacts in the registry and pinned by digest in the `Artifact`.
+Decided: the agent loads the artifacts. Wasm modules are stored as OCI artifacts in a private registry and pinned by digest in the `Artifact`. Only compiled binaries are distributed, never the source code.
 
 ```yaml
 kind: Artifact
@@ -653,7 +659,7 @@ Important decisions are additionally recorded as short decision records (ADRs), 
 The first three items affect architecture and MVP the most.
 
 1. **Where does TLS terminate?** Decided: at the upstream load balancer, not in Envoy. The hairpin architecture therefore stays.
-2. **How trustworthy are the clients?** This determines whether Wasm policies are acceptable for public APIs.
+2. **How trustworthy are the clients?** Decided: not trusted. The first Wasm policies are still part of the MVP; the measures are listed under Choosing an Implementation Type.
 3. **What belongs in the MVP?** OAS and WSDL validation are in V1 because of the external service. If they are the main reason for the project, they should be in the MVP.
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Proposal: in Git as `Client` with contracts, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
