@@ -9,6 +9,8 @@ Work through in order. Tick off each task when its tests pass.
 - [ ] Canonical YAML writer for Envoy resources, as `DiscoveryResponse` without `version_info`
 - [ ] Name rule `a-z`, `0-9`, `-` for resources and files; finding `BUNDLE_NAME`
 - [ ] Placeholder syntax and `credentials` entries; check that placeholders are whole scalars
+- [ ] `referenceTime` and `schedule`: differences between the slices of spec 002 under `schedule/<n>/`, finding `BUNDLE_SCHEDULE`
+- [ ] Effective state at an instant, shared with the agent
 
 ## Bundle
 
@@ -27,6 +29,7 @@ Work through in order. Tick off each task when its tests pass.
 ## Acceptance
 
 - [ ] Determinism test
+- [ ] Slice test against full renders at each boundary date
 - [ ] Golden tests for the spec 001 example repository
 - [ ] Registry tests against an in-memory registry
 - [ ] Tests with networking disabled for `render` and `bundle`
