@@ -11,7 +11,8 @@ How rulesets, the comparison with a base and `gwr report` are built. The spec in
 | Incompatible OpenAPI changes | `github.com/oasdiff/oasdiff` v1.46 | Apache-2.0, usable as a library; needs Go 1.26; one identifier per kind of change, supports `x-sunset` |
 
 - `vacuum` and `oasdiff` raise the minimum Go version of spec 001 from 1.24 to 1.26. They are used only by `gwr`, not by the agent.
-- `vacuum` describes itself as inspired by Spectral. How completely it covers the rulesets an organization uses is to be tested with those rulesets.
+- `vacuum` describes itself as inspired by Spectral. The example ruleset of the spec works with v0.43.2 and reports the right lines (tested); how completely it covers the rulesets an organization uses is to be tested with those rulesets.
+- The `vacuum` command line tool is a binary of about 130 MB. How much its library adds to `gwr` is to be measured before the decision.
 - `vacuum` can load rulesets from URLs and run JavaScript. `gwr` checks the Spectral file before passing it on: only allowed `extends`, no `functions`, no remote references.
 - Alternative to `oasdiff`: the package `what-changed` of `github.com/pb33f/libopenapi`, which `vacuum` uses anyway. That would save a second OpenAPI parser. To be compared with real documents before the implementation.
 
