@@ -499,7 +499,7 @@ For each API and environment, the resolved model lists the contracts in the owni
 - contracts whose `environments` include the environment or are omitted, and that have not expired at the slice's start (see Time slices);
 - with status `active`, or `suspended` if `suspended: true` (the gateway answers `403 contract_suspended`);
 - with the effective rate limit: the plan's `rateLimit` after merging `group.<env>.yaml`, where each key in the contract's `overrides` replaces the plan's value;
-- with the client's effective `clientId` and its credential reference: `<group-path>/<client>` relative to the environment's `pathPrefix`, or the client's `credential.path`. Never a value.
+- with the client's effective `clientId` and its credential reference: the path, `<group-path>/<client>` relative to the environment's `pathPrefix` or the client's `credential.path`, and the optional `credential.version` after merging `group.<env>.yaml`. With a version, the agent reads exactly that version and rotation goes through a commit; without one, it refreshes the latest value (decided, spec 004). Never a value.
 
 Expired contracts and contracts for other environments are left out.
 
@@ -574,7 +574,7 @@ The resolved model is the output of resolution and the input of the renderer. `g
       ],
       "contracts": [
         { "client": "sales/orders:orders-app", "clientId": "orders-app", "plan": "gold", "status": "active",
-          "rateLimit": { "requests": 250, "per": "1s" }, "credential": "sales/orders/orders-app",
+          "rateLimit": { "requests": 250, "per": "1s" }, "credential": { "path": "sales/orders/orders-app", "version": 8 },
           "expires": "2027-12-31" }
       ]
     }
