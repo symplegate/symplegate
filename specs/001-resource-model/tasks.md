@@ -45,7 +45,7 @@ Work through in order. Tick off each task when its tests pass.
 - [ ] Separate scope and context in the index; report findings only for resources in scope
 - [ ] `--domain`, `--env`, `--platform`, `--context`
 - [ ] `-f <file>` and `-f -`: multi-document input, replace by identity, findings point to `<stdin>` or the file
-- [ ] `--changed-since`: changed files from Git, mapping to scope and environments as in the spec
+- [ ] `--changed-files`: read changed paths from a file or standard input, map them to scope and environments as in the spec
 - [ ] Finding `SCOPE_UNCHECKED` with severity `info`
 
 ## Report

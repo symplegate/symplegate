@@ -26,7 +26,7 @@ A domain team maintains one file, `domain.yaml`, for everything it owns. Only co
 | G-09 | Ownership per API and directory | one directory and one `domain.yaml` per domain |
 | C-01 | `validate`: schema, references and conflicts, without network | the command |
 | C-08 | JSON and JUnit output, stable exit codes | output formats |
-| C-12 | Scope selection | `--domain`, `--env`, `--changed-since`, `-f`, `--platform`, `--context` |
+| C-12 | Scope selection | `--domain`, `--env`, `--changed-files`, `-f`, `--platform`, `--context` |
 | S-01 | References instead of values | secrets located by convention, no literal secrets |
 | S-06 | No secrets in logs, diffs and error messages | message rules |
 
@@ -379,7 +379,7 @@ The validation date is today in UTC, or the value of `--now` (`YYYY-MM-DD`) for 
 ## Command
 
 ```text
-gwr validate [path] [--domain <name>]... [--env <env>]... [--changed-since <git-ref>]
+gwr validate [path] [--domain <name>]... [--env <env>]... [--changed-files <file> | --changed-files -]
              [-f <file> | -f -]... [--platform <dir>] [--context repository|platform]
              [--format text|json|junit] [--strict] [--now YYYY-MM-DD]
 gwr schema export <dir>
@@ -399,17 +399,18 @@ Not every run has to check every domain and environment. Two sets are distinguis
 | Option | Effect |
 | --- | --- |
 | `--domain <name>` | adds all resources of the domain to the scope, including the contracts in its `contracts/` directory |
-| `--changed-since <git-ref>` | adds the resources of all files changed between `<git-ref>` and the working tree, see below |
+| `--changed-files <file>`, `--changed-files -` | reads changed paths, one per line and relative to `path`, from a file or standard input and adds the affected resources, see below |
 | `-f <file>`, `-f -` | adds resources from a file or from standard input, see below |
 | `--env <env>` | merges and checks only these environments; checks on `domain.yaml` itself always run. Default: all environments |
 | `--platform <dir>` | reads platform resources from `<dir>` instead of `<path>/platform/`, e.g. when the platform lives in another repository |
 | `--context platform` | loads only the platform and the resources in scope; default is `repository` |
 
-- **Combining:** `--domain`, `--changed-since` and `-f` each add to the scope; without any of them, the scope is the whole repository. `--env` narrows the environments independently.
+- **Combining:** `--domain`, `--changed-files` and `-f` each add to the scope; without any of them, the scope is the whole repository. `--env` narrows the environments independently. `-f -` and `--changed-files -` cannot be combined, because both read standard input.
 - **Reporting:** a finding is reported when the resource it points to is in scope. A finding that involves two resources, such as `API_HOST_DUPLICATE`, is reported when one of them is in scope.
+- **No Git.** `gwr` reads only the files below `path`, the platform directory and the `-f` inputs. It neither needs Git nor reads branches or history; the pipeline checks out the state to validate and passes everything else as options.
 - **The platform is required.** Without a readable platform directory, `validate` stops with exit code 2. Platform resources can be in scope (e.g. via `-f`), but never be left out of the context.
 
-**`--changed-since`** determines the scope from Git, without network access:
+**`--changed-files`** maps changed paths to the scope. The pipeline decides what counts as changed, e.g. `git diff --name-only origin/main...HEAD | gwr validate --changed-files -`:
 
 | Changed file | Scope | Environments |
 | --- | --- | --- |
@@ -421,7 +422,7 @@ Not every run has to check every domain and environment. Two sets are distinguis
 | `platform/policy-definitions/<name>/<version>.yaml` | the definition and every domain that references `<name>` | all |
 | any other file under `platform/` | all domains | all |
 
-Deleted files count as changed, so a deleted client puts the contracts that still reference it in scope. An explicit `--env` narrows the environments further.
+A listed path that no longer exists counts as deleted, so deleting a client puts the contracts that still reference it in scope. Paths outside `platform/` and `domains/` are ignored. An explicit `--env` narrows the environments further.
 
 **`-f`** reads resources that are not, or not yet, in the repository, e.g. an editor buffer or a generated file:
 
@@ -462,7 +463,7 @@ JUnit: one `testsuite` named `gwr validate`, one `testcase` per file, one `failu
 | --- | --- |
 | 0 | no errors (warnings allowed unless `--strict`) |
 | 1 | at least one error |
-| 2 | usage error, the path or the platform directory cannot be read, an unknown `--domain` or `--env`, or `--changed-since` names an unknown Git reference |
+| 2 | usage error, the path or the platform directory cannot be read, an unknown `--domain` or `--env`, or `-f -` combined with `--changed-files -` |
 
 ## Acceptance criteria
 
@@ -482,8 +483,9 @@ JUnit: one `testsuite` named `gwr validate`, one `testcase` per file, one `failu
 14. `gwr validate --context platform --domain billing` on a repository without `domains/orders/` reports `SCOPE_UNCHECKED` (info) for `client: orders/orders-app` and exits with code 0, also with `--strict`.
 15. A contract piped with `gwr validate -f -` that references plan `platinum` produces exactly one `CONTRACT_PLAN` pointing to `<stdin>`, replaces the contract with the same `client` and `api` in the repository, and no finding from other resources is reported.
 16. An API piped via `-f -` with the same `host` as an API in another domain produces `API_HOST_DUPLICATE`.
-17. With `--changed-since` and only `domains/orders/domain.prod.yaml` changed, the scope is domain `orders` and the contracts referencing its clients or APIs, checked only for `prod`.
+17. With `--changed-files -` and the single line `domains/orders/domain.prod.yaml`, the scope is domain `orders` and the contracts referencing its clients or APIs, checked only for `prod`.
 18. `gwr validate` with a missing platform directory exits with code 2.
+19. `gwr validate` works without Git installed and in a directory that is not a Git repository.
 
 ## Open questions
 

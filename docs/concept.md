@@ -114,6 +114,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | G-09 | Ownership per API and directory | V1 |
 | G-10 | Generate API scaffold from OAS or WSDL | Later |
 | G-11 | Pipeline templates for configuration repositories (GitHub Actions, GitLab CI) | V1 |
+| G-12 | Promotion rules between environments, e.g. prod only after the same revision was in test | V1 |
 
 ### CLI for Pipelines
 
@@ -129,8 +130,8 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | C-08 | Output as JSON and JUnit, stable exit codes | for all commands | MVP |
 | C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | V1 |
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
-| C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, Git commit, artifact digests) into a bundle, without network access | MVP |
-| C-12 | Scope selection | for all commands that read resources: `--domain`, `--env`, `--changed-since <git-ref>`, `-f <file>` or standard input, `--platform <dir>`, `--context` with `repository` or `platform`; details in spec 001 | MVP |
+| C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
+| C-12 | Scope selection | for all commands that read resources: `--domain`, `--env`, `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--platform <dir>`, `--context` with `repository` or `platform`; details in spec 001 | MVP |
 
 ### Extensions and Artifacts
 
@@ -597,7 +598,11 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 
 Decided. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `push` needs registry credentials and a signing key, and runs only after the merge. Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Where `push --wait` reads the agents' status from is open.
 
-Proposal. `render` accepts the same scope options as `validate` (C-12), but needs exactly one `--gateway` and one `--env`, because a bundle belongs to one gateway and one environment. With `--domain`, `--changed-since` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other domains from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles rendered from the files of one Git commit.
+Proposal. `render` accepts the same scope options as `validate` (C-12), but needs exactly one `--gateway` and one `--env`, because a bundle belongs to one gateway and one environment. With `--domain`, `--changed-files` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other domains from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles.
+
+Decided. `gwr` does not read Git: no branches, no history. The pipeline checks out the state to process and passes what `gwr` cannot see as options: changed paths (`--changed-files`) and the source revision for the manifest (`gwr bundle --revision`, stored as the OCI annotation `org.opencontainers.image.revision`). `diff` compares two rendered bundles, e.g. from the target branch and the pull request. In pull requests the pipeline should validate the whole repository anyway: it takes under 2 seconds and also finds errors a change causes in other domains. The only command that touches Git hosting is `gwr access request` for teams (spec 006); whether it opens the pull request itself or only writes the contract file is open.
+
+Proposal (G-12). Promotion between environments is checked against the registry, not against Git. An `Environment` can require that a revision was pushed to another environment first, e.g. `promotion: { after: [test] }` in `prod`. `gwr push --env prod` then reads the revision annotation of the bundle the `test` tag points to and refuses a different revision. Once agents report their status (`--wait`), the check can also require that `test` accepted it.
 
 Whether `envoy --mode validate` also loads the LDS, CDS, RDS and ECDS files referenced via `path_config_source` is not documented (assessed only, [command line options](https://www.envoyproxy.io/docs/envoy/latest/operations/cli)). The end-to-end tests check this. If it does not, the pipeline starts Envoy briefly with the rendered files instead and reads `update_success` and `update_rejected`.
 
