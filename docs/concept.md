@@ -120,15 +120,16 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | ID | Command | Purpose | Phase |
 | --- | --- | --- | --- |
 | C-01 | `validate` | check schema, references and conflicts, without network access | MVP |
-| C-02 | `render` | produce the final Envoy configuration | MVP |
+| C-02 | `render` | produce the Envoy configuration as files in a directory, with placeholders for credentials, without network access | MVP |
 | C-03 | `diff` | difference to a version or to the running gateway | V1 |
-| C-04 | `apply` | publish and wait for Envoy to accept | V1 |
+| C-04 | `publish` (formerly `apply`) | sign the bundle, push it to the OCI registry and move the environment's tag; `--wait` waits until the agents report the version as accepted (V1) | MVP |
 | C-05 | `run` | start the gateway locally | V1 |
 | C-06 | `test` | run sample requests against an API | V1 |
 | C-07 | `policy new` | scaffold a custom policy | Later |
 | C-08 | Output as JSON and JUnit, stable exit codes | for all commands | MVP |
 | C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | V1 |
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
+| C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, Git commit, artifact digests) into a bundle, without network access | MVP |
 
 ### Extensions and Artifacts
 
@@ -586,11 +587,14 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 | Step | Does | Result |
 | --- | --- | --- |
 | Pipeline | check schema, references, contracts, prohibitions and required policies | errors in the pull request |
-| Renderer | resolve bindings and cascade, order filter chains by phase and direction, turn contracts into rate-limit entries | LDS, CDS, RDS and ECDS with placeholders for credentials |
+| `gwr render` | resolve bindings and cascade, order filter chains by phase and direction, turn contracts into rate-limit entries | LDS, CDS, RDS and ECDS with placeholders for credentials |
 | Pipeline | `envoy --mode validate` against the result | Envoy confirms the configuration |
-| Pipeline | sign the bundle and push it to the OCI registry | versioned bundle, rollback by distributing the previous one |
+| `gwr bundle` | pack the rendered files, validator data and manifest | bundle as a local OCI artifact |
+| `gwr publish` | sign the bundle, push it to the OCI registry, move the environment's tag | versioned bundle, rollback by moving the tag back to the previous one |
 | Agent | load bundle and artifacts, insert credentials, write files via atomic rename | final files for Envoy |
 | Envoy | watch files and reload | new configuration without restart |
+
+Proposal. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `publish` needs registry credentials and a signing key, and runs only after the merge. Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Where `publish --wait` reads the agents' status from is open.
 
 In the pipeline Envoy validates with placeholders only. An error caused by real values shows up on the gateway. Envoy then rejects the update and keeps the previous configuration; the agent reports it.
 
@@ -699,7 +703,7 @@ Decided. The bundle and the workload are rendered by separate commands, because 
 
 | Output | Command | Goes to | Changes with |
 | --- | --- | --- | --- |
-| Bundle | `gwr render` | OCI registry, loaded by the agent at runtime | domain and platform pull requests, often |
+| Bundle | `gwr render`, `gwr bundle`, `gwr publish` | OCI registry, loaded by the agent at runtime | domain and platform pull requests, often |
 | Workload | `gwr workload render` | cluster via Helm, Argo CD or Flux | platform pull requests, rarely |
 
 `gwr workload render` reads only platform resources: the `Gateway`, the `Environment` and all `PolicyDefinition`s with `local`. It renders every local service, not only those used by an API right now. Otherwise the first OAS policy in a domain pull request would trigger a pod rollout. Domain files are not needed, so the two pipelines stay separate.
