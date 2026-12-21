@@ -32,7 +32,7 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 ## Exemptions
 
-- [ ] Active exemptions per environment and date, matching by API, route, definition and level
+- [ ] Active exemptions per environment and instant, matching by API, route, definition and level
 - [ ] `skip` and `replace`, position of the replacement, `oneOf` satisfied by a replacement
 - [ ] `allow` for prohibitions; leave out instances of expired `allow` exemptions with `RESOLVE_ALLOW_EXPIRED`
 - [ ] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`
@@ -47,12 +47,18 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 ## Contracts
 
-- [ ] Contracts per API and environment: filter by environment and date, status, plan with overrides, credential reference
+- [ ] Contracts per API and environment: filter by environment and slice start, status, plan with overrides, credential reference
+
+## Time slices
+
+- [ ] Expiry instants (`expires` plus one day, midnight UTC) and boundaries per environment
+- [ ] Slices: one model per boundary, re-resolving only the APIs named by expiring contracts and exemptions
+- [ ] Consistency test: every incrementally computed slice equals a full resolution at its date
 
 ## Commands
 
-- [ ] `gwr validate`: run resolution per environment, second run without exemptions, deduplicate findings
-- [ ] `gwr explain <group-path>:<api> [<method> <path>]`: route selection, comma-separated `--env`, text and JSON output, exit codes
+- [ ] `gwr validate`: resolve every slice per environment, report findings of later slices with "from <date>", deduplicate findings
+- [ ] `gwr explain <group-path>:<api> [<method> <path>]`: route selection, comma-separated `--env`, text and JSON output, `changes` section, `--slices`, exit codes
 - [ ] `gwr explain --binding`: matched APIs per environment
 - [ ] Mask values of `x-type: credential` properties in all outputs
 
@@ -62,5 +68,5 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 - [ ] One golden test case per rule
 - [ ] x-merge table tests and same-level permutation test
 - [ ] Determinism test
-- [ ] Benchmark: 3 environments, groups three levels deep, 10 platform and 20 group bindings, 5 exemptions on the spec 001 benchmark repository, under 2 seconds
+- [ ] Benchmark: 3 environments, groups three levels deep, 10 platform and 20 group bindings, 5 exemptions and 50 contracts with different expiry dates on the spec 001 benchmark repository, under 2 seconds
 - [ ] Set status in `spec.md` to "implemented"

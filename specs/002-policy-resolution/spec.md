@@ -31,13 +31,14 @@ In scope:
 - Prohibitions (`forbid`), requirements by category, dependencies between policies.
 - Exemptions.
 - Contracts that grant access to an API in an environment.
+- Time slices: the states that follow from expiry dates.
 - Findings and the command `gwr explain`.
 
 Out of scope:
 
 - How instances become Envoy filters, per-route configuration, and whether one instance needs two filters (spec 003).
 - Which APIs a gateway serves (`Gateway` kind, later spec). Decided: a gateway selects APIs with the selector defined here.
-- Enforcing an expiry date at runtime between two renders (open question 1).
+- How the bundle stores time slices (spec 005) and how the agent switches between them (spec 004). This spec defines the slices.
 - The content of the standard policy catalog.
 
 ## Terms
@@ -55,7 +56,7 @@ Out of scope:
 
 ## Overview
 
-Resolution is a pure function. Its input is the platform, the groups on the group path of each API merged for one environment, the contracts and a date; its output is the resolved model and findings. It needs no network, no Git and no secret store, and the same input always gives byte-identical output.
+Resolution is a pure function. Its input is the platform, the groups on the group path of each API merged for one environment, the contracts and a reference date; its output is one resolved model per time slice, and findings. It needs no network, no Git and no secret store, and the same input always gives byte-identical output.
 
 For each environment and each API:
 
@@ -67,6 +68,7 @@ For each environment and each API:
 6. **Checks:** prohibitions, requirements by category, dependencies, completeness of the configuration.
 7. **Order:** sort the instances per direction by phase and level.
 8. **Contracts:** list the contracts that grant access.
+9. **Time slices:** repeat for every later expiry date of a contract or exemption (see Time slices).
 
 ## Labels and selectors
 
@@ -429,7 +431,7 @@ spec:
 
 ## Exemptions
 
-An exemption is active in an environment if the environment is listed (or `environments` is omitted) and `expires` is not before the resolution date. An active exemption applies to an instance in a route chain of an API when:
+An exemption is active in an environment at an instant if the environment is listed (or `environments` is omitted) and its expiry instant (see Time slices) is later. An active exemption applies to an instance in a route chain of an API when:
 
 - the API is `scope.api`;
 - the route is listed in `scope.routes`, or `scope.routes` is empty (all route chains of the API, including the default route);
@@ -444,7 +446,7 @@ Effect:
 - **`replace`** does the same and inserts the replacement as a new instance at the position of the removed one. It must support every direction of the removed instance (`EXEMPTION_DIRECTION`). It satisfies every `oneOf` requirement that the removed instance satisfied, as long as the requirement comes from the exemption's level or a lower one, so a group exemption never satisfies a requirement of the platform or of a group above it.
 - The replacement is checked like every instance: prohibitions, dependencies and configuration apply.
 - **`allow`** lifts the prohibitions of the covered bindings for the instance in the scope. Prohibitions of other bindings still apply. Example: during an incident, `invoices-incident-logging` allows `message-logging` with `includeBody: true` for `billing:invoices` in `prod` for one month, although `prod-baseline` forbids `logs-body`.
-- **After an `allow` expires,** the instance it allowed is left out of the chain, and `validate` reports the warning `RESOLVE_ALLOW_EXPIRED` instead of `RESOLVE_FORBIDDEN`. The prohibition thus applies again without a pull request failing; the team then removes the entry.
+- **After an `allow` expires,** the instance it allowed is left out of the chain in every slice from the expiry instant on. If that already holds at the validation date, `validate` reports the warning `RESOLVE_ALLOW_EXPIRED` instead of `RESOLVE_FORBIDDEN`. The prohibition thus applies again without a pull request failing; the team then removes the entry.
 
 Findings:
 
@@ -453,10 +455,6 @@ Findings:
 - A group exemption whose `scope.api` lies outside the group's subtree is `EXEMPTION_SCOPE`.
 - A route in `scope.routes` that is not a declared route of the API, with the same path and the same methods, is `EXEMPTION_ROUTE_NOT_FOUND`.
 - An active exemption that matches no instance in any of its environments is the warning `EXEMPTION_UNUSED`.
-
-### Independence from time
-
-`gwr validate` resolves every route chain twice: with the exemptions active at the validation date, and with no exemptions, i.e. the state after all of them have expired. In the second variant, instances that an `allow` exemption covers are left out, as after its expiry. An error that occurs only in the second variant is reported with the suffix "after exemptions expire". This keeps the rule from spec 001 that time passing never turns a passing repository into a failing one. `gwr render` uses only the first variant.
 
 ## Route selection
 
@@ -470,12 +468,43 @@ Findings:
 
 For each API and environment, the resolved model lists the contracts in the owning group's `contracts/` directory that grant access to it:
 
-- contracts whose `environments` include the environment or are omitted, and whose `expires` is not before the resolution date;
+- contracts whose `environments` include the environment or are omitted, and that have not expired at the slice's start (see Time slices);
 - with status `active`, or `suspended` if `suspended: true` (the gateway answers `403 contract_suspended`);
 - with the effective rate limit: the plan's `rateLimit` after merging `group.<env>.yaml`, where each key in the contract's `overrides` replaces the plan's value;
 - with the client's effective `clientId` and its credential reference: `<group-path>/<client>` relative to the environment's `pathPrefix`, or the client's `credential.path`. Never a value.
 
 Expired contracts and contracts for other environments are left out.
+
+## Time slices
+
+Contracts and exemptions expire on a date. So that an expiry takes effect on the gateway on time, even if no pipeline runs that day, resolution computes a sequence of time slices instead of a single state, and the gateway switches between them by itself (decided). Revoking a contract, i.e. deleting its file, needs no slice: the contract is missing from the next bundle.
+
+- **Expiry instant:** `expires: <date>` holds through the end of that day in UTC. The expiry instant is the following midnight UTC: `expires: 2027-03-31` ends at `2027-04-01T00:00:00Z`, which is 01:00 in Berlin in winter and 02:00 in summer.
+- **Reference date:** today in UTC, or `--now`, as the validation date in spec 001. Resolution at a date uses midnight UTC of that date; since every expiry instant is a midnight, the state holds for the whole day.
+- **Boundaries:** the distinct expiry instants after the reference date of all contracts and exemptions that apply in the environment, sorted ascending. Several expiries on the same day form one boundary.
+- **Slices:** slice 0 is the resolved model at the reference date. Slice *n* is the resolved model at boundary *n*. Each slice is complete and independent of the others. Contracts and exemptions that expired before the reference date are in no slice.
+
+Example: with the reference date 2027-01-15, the contract `sales/orders:orders-app` for `billing:invoices` expiring on 2027-03-31 and the exemption `orders-webhook` expiring on 2027-06-30 give three slices for `prod`:
+
+| Slice | From | Difference from the previous slice |
+| --- | --- | --- |
+| 0 | `2027-01-15T00:00:00Z` | |
+| 1 | `2027-04-01T00:00:00Z` | `billing:invoices` no longer lists the contract of `orders-app` |
+| 2 | `2027-07-01T00:00:00Z` | `POST /webhooks/payment` of `sales/orders:orders` has `client-contract` again instead of `hmac-signature` |
+
+How the slices reach the gateway (decided; details in the specs named):
+
+- The renderer renders every slice (spec 003). The bundle holds slice 0 as its configuration and, for every boundary, only the files that differ from the previous slice, with the boundary instant (spec 005).
+- The agent applies the latest slice whose instant has passed: when it loads a bundle, after a restart and at every boundary (spec 004). It knows nothing about contracts or policies; it replaces files at a given instant. Slices whose instant has already passed when the bundle is loaded are applied at once.
+- A new bundle replaces the previous one together with its boundaries. Changing an expiry date therefore takes effect with the next push, like any other change.
+- **Same revision, same bundle:** the pipeline templates (G-11) pass the commit date of the revision as `--now` to `gwr render`. The same revision then always renders the same bundle, and an immutable tag never has to point to different content (spec 005, `PUSH_TAG_CONFLICT`).
+- No daily pipeline run is needed. A failed pipeline delays changes, never an expiry. The agent depends on the node's clock; Kubernetes nodes are normally synchronized via NTP (assessed).
+
+### Validation of all slices
+
+`gwr validate` resolves every slice from the validation date on, so every future state is checked today. A finding that occurs only in a later slice is reported with the suffix "from <date>", the first day of the earliest slice in which it occurs, e.g. `RESOLVE_CONFIG ... from 2027-07-01`. Every exemption has an expiry date (spec 001), so the last slice is the state without exemptions. This keeps the rule from spec 001 that time passing never turns a passing repository into a failing one: a state that would fail later already fails when it is written.
+
+Findings about an expiry itself are not reported for later slices: there an expired contract is simply missing and an instance of an expired `allow` is simply left out. `EXEMPTION_UNUSED` is evaluated only at the validation date.
 
 ## Resolved model
 
@@ -484,7 +513,8 @@ The resolved model is the output of resolution and the input of the renderer. `g
 ```json
 {
   "environment": "prod",
-  "date": "2027-01-15",
+  "from": "2027-01-15T00:00:00Z",
+  "until": "2027-04-01T00:00:00Z",
   "apis": [
     {
       "api": "billing:invoices",
@@ -524,6 +554,7 @@ The resolved model is the output of resolution and the input of the renderer. `g
 }
 ```
 
+- `from` is the start of the slice, `until` the next boundary; the last slice has no `until`.
 - `id` is the entry's `id` if set, otherwise the definition name for `ref` instances and the policy name for `policy` instances; a second instance of the same definition without `id` in one list gets the suffix `#2`.
 - Platform resources are named by their name, group resources as `<group-path>:<name>`, e.g. a group binding `sales:sales-networks`.
 - `configSources` maps each property to the index of the entry in `sources` that set its final value.
@@ -536,13 +567,14 @@ The resolved model is the output of resolution and the input of the renderer. `g
 ```text
 gwr explain <group-path>:<api> [<method> <path>] --env <env>[,<env>]... [path]
             [--platform <dir>] [--context repository|platform] [-f <file> | -f -]...
-            [--format text|json] [--now YYYY-MM-DD]
+            [--format text|json] [--now YYYY-MM-DD] [--slices]
 gwr explain --binding <name> | --binding <group-path>:<name> [--env <env>[,<env>]...] [path] [--format text|json]
 ```
 
 - With `<method> <path>`, `explain` shows the route chain that a request would use. Without them, it shows all route chains of the API.
 - `--env` takes a comma-separated list and can be repeated, as in spec 001; the output has one section per environment.
 - `--binding` lists the APIs a binding matches per environment, with their number. This belongs in every pull request that changes a binding or a label.
+- `explain` shows the slice that contains `--now` (default: today in UTC). The text output ends with `changes`: the later boundaries that change the shown chains or contracts, with their date and cause. `--slices` shows every slice from `--now` on.
 - `-f` shows the effect of resources that are not yet in the repository, e.g. a changed binding in an editor; scope and context work as in spec 001.
 - Exit codes: 0 if the shown chains resolve without errors, 1 if they have errors (the output then lists the findings), 2 for usage errors and an unknown API, binding or environment.
 
@@ -555,6 +587,8 @@ request
   custom     ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
 response
   pre-client audit-log                  ← platform binding prod-baseline (message-logging@1.1.0)
+changes
+  2027-07-01 auth  client-contract@1.3.0 replaces hmac-signature@1.0.0  ← exemption orders-webhook expires
 ```
 
 In this example `hmac-signature` identifies the payment provider as a registered client and declares `provides: [client-identity]`, so `contract-rate-limit` keeps working on the webhook route.
@@ -565,7 +599,7 @@ In this example `hmac-signature` identifies the payment provider as a registered
 - A change to a group's `group.yaml` puts its subgroups in scope (spec 001), because they inherit its bindings and named policies.
 - Entries with errors from spec 001, e.g. `REF_NOT_FOUND`, are left out of resolution, so the same problem is not reported twice. An API whose `group.yaml`, or the `group.yaml` of a group above it, cannot be decoded is skipped.
 - A finding that occurs in many route chains is reported once per code and location. Its message names the number of affected route chains and the first one, e.g. `in prod on 12 routes (first: billing:invoices POST /invoices)`.
-- `gwr render` resolves one environment at the render date and refuses to render if resolution has errors (exit code 1).
+- `gwr render` resolves every slice of one environment from the reference date (`--now`) and refuses to render if any slice has errors (exit code 1).
 
 ## Validation rules
 
@@ -640,16 +674,17 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 17. With the binding `sales-jwt-late`, `jwt` of an API in `sales/orders` is in phase `post-auth`, of an API in `billing` in `auth`, and APIs under `sales` without `jwt` get none. A second platform binding that places `jwt` in `pre-auth` for the same API produces `RESOLVE_CONFLICT`; `place` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
 18. With the exemption `invoices-incident-logging`, `message-logging` with `includeBody: true` on `billing:invoices` produces no finding in `prod`. With `--now 2027-01-23`, the instance is missing from the chain, `validate` reports `RESOLVE_ALLOW_EXPIRED` and `EXEMPTION_EXPIRED` as warnings and exits with code 0. Against a binding with `exemptible: false`, the exemption produces `EXEMPTION_NOT_EXEMPTIBLE`.
 19. `contract-rate-limit` requires `client-identity`; replacing `client-contract` with a replacement that does not provide it produces `RESOLVE_DEPENDENCY` on that route.
-20. A binding in `sales` forbids a capability of a policy that a platform binding requires, and a platform exemption skips that policy for the API: `validate` reports `RESOLVE_REQUIRE_FORBID_CONFLICT` with the suffix "after exemptions expire".
+20. A binding in `sales` forbids a capability of a policy that a platform binding requires, and a platform exemption skips that policy for the API: `validate` reports `RESOLVE_REQUIRE_FORBID_CONFLICT` with the suffix "from" and the day after the exemption's `expires`.
 21. A contract with plan `gold` (`requests: 100`, `200` in `group.prod.yaml`) and `overrides: { requests: 250 }` resolves to 250 in `prod`; with `suspended: true` its status is `suspended`; after `expires` and in an environment it does not list, it is absent.
 22. `gwr explain --binding prod-baseline --env prod` lists every matching API and their number.
-23. Resolving the same input twice gives byte-identical `gwr explain --format json` output.
+23. Resolving the same input with the same `--now` twice gives byte-identical `gwr explain --format json --slices` output.
 24. Resolution performs no network access and works without Git, as in spec 001.
-25. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings and 5 exemptions, still completes in under 2 seconds.
+25. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings, 5 exemptions and 50 contracts with different expiry dates, still completes in under 2 seconds.
+26. With `--now 2027-01-15`, `prod` has the three slices of the example in "Time slices", with boundaries `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`. With `--now 2027-04-01`, there are two slices and the contract of `orders-app` is in neither. A second contract expiring on 2027-03-31 adds no boundary.
+27. An exemption expiring on 2027-06-30 skips a required policy whose configuration the API does not complete: with `--now 2027-01-15`, `validate` reports `RESOLVE_CONFIG` with the suffix "from 2027-07-01" and exits with code 1.
 
 ## Open questions
 
-1. **Who enforces expiry on the date itself?** Resolution evaluates `expires` at the render date, so an expired contract or exemption stays active on the gateway until the next push. Proposal: the pipeline templates (G-11) render and push every environment once a day. Alternative: the bundle carries expiry dates and the agent (spec 004) removes entries itself.
-2. **May a route drop a policy of its own API?** Proposal: no; a policy that does not apply everywhere goes on the routes that need it.
-3. **Gateway-specific bindings:** should a binding select by gateway, e.g. a WAF only on the external gateway? Then resolution would run per gateway. Not needed while labels describe exposure.
-4. **More facts:** besides `client-identity`, e.g. `jwt-claims` for A-06?
+1. **May a route drop a policy of its own API?** Proposal: no; a policy that does not apply everywhere goes on the routes that need it.
+2. **Gateway-specific bindings:** should a binding select by gateway, e.g. a WAF only on the external gateway? Then resolution would run per gateway. Not needed while labels describe exposure.
+3. **More facts:** besides `client-identity`, e.g. `jwt-claims` for A-06?

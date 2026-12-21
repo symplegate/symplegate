@@ -398,9 +398,11 @@ The consuming team requests access with `gwr access request`, which only writes 
 | --- | --- | --- |
 | Suspend | `suspended: true` with `reason` | temporarily, e.g. abuse or an incident; lifted by resetting the value |
 | Revoke | delete the contract file | permanently; history stays in Git, new access needs a new request |
-| Expire | `expires` | automatically on that date |
+| Expire | `expires` | automatically at the end of that day (UTC), without a new push |
 
 In Envoy all three remove the client from the `client-contract` filter configuration. A suspended contract answers `403 contract_suspended` instead of `403 no_contract`, so the consuming team can tell it was blocked, not forgotten. For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so time passing never blocks unrelated pull requests.
+
+Expiry takes effect on the gateway without a pipeline run, so a failed pipeline cannot keep access open. Decided: the bundle carries, for every upcoming expiry, the files that change and the instant, and the agent replaces them at that instant. The agent needs no knowledge of contracts or policies, and every future state is validated in the pull request (spec 002, "Time slices"; bundle and agent in specs 005 and 004).
 
 ### Groups and References
 
@@ -593,7 +595,7 @@ spec:
 - **Scope:** always one policy and one API, optionally individual routes and environments. Wildcards such as `api: "*"` are not allowed.
 - **`skip` or `replace`** exempt from a requirement: `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected. **`allow`** lifts a prohibition, e.g. body logging for one API during an incident; after expiry the policy is left out again (decided, spec 002).
 - **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/exemptions/`, one from a group rule an entry in the `group.yaml` of the group that issued it.
-- **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error.
+- **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error. The gateway switches at the expiry instant by itself, as for contracts, and `gwr validate` already checks the state after expiry when the exemption is written (spec 002).
 - **Not exemptible** is anything marked `exemptible: false`.
 
 In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `disabled: true`. This has not yet been tested in a running Envoy.

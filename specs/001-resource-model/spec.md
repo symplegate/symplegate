@@ -212,7 +212,7 @@ spec:
 - It lives in the directory of the group in `api`, under `contracts/<client-group-path>/<client>.<api>.yaml`.
 - **Suspend:** `suspended: true` blocks the client temporarily; `reason` is then required. The gateway answers `403 contract_suspended`.
 - **Revoke:** deleting the file ends access permanently. The gateway answers `403 no_contract`.
-- **Expire:** after `expires`, the contract no longer grants access. `validate` reports a warning; the renderer leaves the contract out. Expiry never fails validation, so it cannot block unrelated pull requests.
+- **Expire:** `expires` holds through the end of that day in UTC; from the following midnight the contract grants no access. The gateway switches at that instant by itself, without a new push (spec 002, "Time slices"). `validate` reports a warning. Expiry never fails validation, so it cannot block unrelated pull requests.
 
 ### Environment
 
@@ -394,9 +394,9 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `EXEMPTION_EXPIRED` | warning | `expires` in the past; the exemption no longer applies |
 | `EXEMPTION_EXPIRING` | warning | `expires` within the next 30 days |
 
-Expiry is always a warning. Time passing must never turn a passing repository into a failing one; the renderer simply leaves expired contracts and exemptions out. `EXEMPTION_TOO_LONG` can only become true when an exemption is written or changed, never by time passing.
+Expiry is always a warning. Time passing must never turn a passing repository into a failing one; expired contracts and exemptions are simply left out, and the gateway switches them off at their expiry instant by itself (spec 002). `EXEMPTION_TOO_LONG` can only become true when an exemption is written or changed, never by time passing.
 
-The validation date is today in UTC, or the value of `--now` (`YYYY-MM-DD`) for reproducible runs.
+The validation date is today in UTC, or the value of `--now` (`YYYY-MM-DD`) for reproducible runs. `gwr render` takes the same option as its reference date (spec 002).
 
 ## Messages and secrets
 

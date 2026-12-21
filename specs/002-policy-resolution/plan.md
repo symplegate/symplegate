@@ -32,7 +32,8 @@ Resolution runs after the rules of spec 001, on the index per environment (spec 
 ```go
 type Model struct {
     Environment string
-    Date        time.Time         // midnight UTC of the resolution date
+    From        time.Time         // start of the slice: reference date or boundary, midnight UTC
+    Until       *time.Time        // next boundary; nil for the last slice
     APIs        []API
 }
 
@@ -86,9 +87,10 @@ For each environment and each API in the context:
 6. **Exemptions:** apply active `skip` and `replace` exemptions; remember which instances were removed by which exemption for `RESOLVE_CONTRACTS_UNENFORCED` and for the `oneOf` rule. Record active `allow` exemptions for step 7, and leave out instances covered by expired ones.
 7. **Checks:** completeness against the full `configSchema` with defaults, effective capabilities, `forbid`, `oneOf`, dependencies.
 8. **Order:** compute the sort key `(phase, level, order)` per direction; reverse the key within each response phase.
-9. **Contracts:** filter by environment and date, apply plan and overrides.
+9. **Contracts:** filter by environment and slice start, apply plan and overrides.
+10. **Slices:** collect the expiry instants after the reference date of all contracts and exemptions of the environment (`expires` plus one day, midnight UTC), deduplicate and sort them. For every boundary, copy the previous model and re-resolve only the APIs that an expiring contract or exemption names in `api` or `scope.api`; all other APIs cannot change.
 
-`validate` calls `Resolve` twice per environment, once with exemptions and once without, and keeps findings from the second run that are not in the first, with the suffix "after exemptions expire". `render` calls it once.
+`Resolve(index, env, now)` returns `[]Model`, one per slice. `validate` resolves all slices and keeps findings of later slices that are not in an earlier one, with the suffix "from <date>" of the first slice in which they occur; findings about expiry itself are taken only from slice 0. `render` passes all slices to the renderer.
 
 Entries with findings from spec 001 are dropped in step 4. An API whose `group.yaml`, or that of a group above it, cannot be decoded is skipped.
 
@@ -115,4 +117,5 @@ Entries with findings from spec 001 are dropped in step 4. An API whose `group.y
 - **Property test:** same-level merging gives the same result for every permutation of bindings.
 - **Fuzzing:** `FuzzSelectorParse` for the selector grammar.
 - **Determinism:** resolve the valid examples twice and compare the JSON byte for byte.
-- **Benchmark:** the spec 001 benchmark repository extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings and 5 exemptions; `validate` stays under 2 seconds.
+- **Slices:** table tests for expiry instants and boundaries (same day, past dates, no `expires`). A consistency test resolves every boundary from scratch with `--now` set to its date and compares it with the incrementally computed slice.
+- **Benchmark:** the spec 001 benchmark repository extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings, 5 exemptions and 50 contracts with different expiry dates; `validate` stays under 2 seconds.
