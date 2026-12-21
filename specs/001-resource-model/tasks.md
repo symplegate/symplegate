@@ -1,0 +1,56 @@
+# 001 Tasks
+
+Work through in order. Tick off each task when its tests pass.
+
+## Setup
+
+- [ ] Initialize Go module `github.com/andreaseri/gatewright`, Go 1.24
+- [ ] Add `cmd/gwr` with cobra root command and `validate` and `schema export` subcommands (no logic yet)
+- [ ] Add CI workflow: `go vet`, `staticcheck`, `go test ./...`
+
+## Load
+
+- [ ] Walk `platform/` and `domains/<domain>/`, check paths against kind and names in the content
+- [ ] Parse YAML into `yaml.Node`, keep file and position
+- [ ] Findings `LOAD_YAML`, `LOAD_MULTI_DOC`, `LOAD_UNKNOWN_FILE`, `LOAD_NAME`, `PATH_MISMATCH`
+
+## Schema
+
+- [ ] JSON Schema per kind (`Domain`, `DomainOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `PolicyExemption`) in `internal/schema/kinds/`, embedded
+- [ ] Validate each resource, map errors to node positions, finding `SCHEMA`
+- [ ] `gwr schema export <dir>`
+
+## Merge
+
+- [ ] Merge `domain.<env>.yaml` into `domain.yaml` with source positions
+- [ ] Findings `OVERRIDE_ENVIRONMENT`, `OVERRIDE_STRUCTURE`
+
+## Model and index
+
+- [ ] Typed structs per kind in `internal/model`
+- [ ] Index for the base and per environment
+
+## Rules
+
+- [ ] References: `REF_NOT_FOUND`, `REF_CROSS_DOMAIN`, `REF_VERSION`, `REF_FORM`
+- [ ] Domains, clients, APIs: `DOMAIN_OWNER`, `CLIENT_ID_DUPLICATE`, `API_HOST_DUPLICATE`, `API_ROUTE_DUPLICATE`
+- [ ] Definitions: `DEF_SCHEMA_INVALID`, `DEF_WHEN`, `DEF_PHASE`
+- [ ] Policy entries: `POLICY_ENTRY_FORM`, `POLICY_CONFIG`, `POLICY_DIRECTION`, `POLICY_PHASE_DOMAIN`, `POLICY_CREDENTIAL_LITERAL`, `POLICY_FILE_NOT_FOUND`, `POLICY_DUPLICATE_IN_CHAIN`
+- [ ] Plans and contracts: `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION`, `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `CONTRACT_SUSPENDED_REASON`, `CONTRACT_OVERRIDE`, `CONTRACT_EXPIRED`, `CONTRACT_EXPIRING`
+- [ ] Exemptions: `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_WILDCARD`, `EXEMPTION_REPLACEMENT`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING`
+- [ ] `--now` flag for the validation date
+
+## Report
+
+- [ ] Text, JSON and JUnit writers, sorted and deduplicated findings
+- [ ] Exit codes 0, 1, 2 and `--strict`
+- [ ] Mask values of `x-type: credential` properties in all outputs
+
+## Acceptance
+
+- [ ] Test repository `valid-examples` with all examples from `spec.md`, no findings
+- [ ] One golden test case per rule
+- [ ] Test run with networking disabled
+- [ ] Schema export test
+- [ ] Benchmark (50 domains, 200 clients, 100 APIs, 500 contracts) under 2 seconds
+- [ ] Set status in `spec.md` to "implemented"
