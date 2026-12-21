@@ -5,7 +5,7 @@ Work through in order. Tick off each task when its tests pass. Tasks that depend
 ## Trust configuration
 
 - [ ] Types for `Environment.spec.trust` in `internal/trust`, JSON Schema extension of `Environment`
-- [ ] Load `platform/trust/*.json` as trusted roots
+- [ ] Load `platform/files/trusted-roots/*.json` as trusted roots; count them as used for `FILE_UNUSED`
 - [ ] Findings `TRUST_SIGNER_INVALID`, `TRUST_SIGNER_UNKNOWN`, `TRUST_SIGNERS_MISSING`, `TRUST_ROOT_MISSING`, `TRUST_SIGNER_UNUSED`
 
 ## Sign and verify

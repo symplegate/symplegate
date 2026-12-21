@@ -124,7 +124,7 @@ spec:
         keyless:
           issuer: https://token.actions.githubusercontent.com
           subjectRegexp: ^https://github\.com/andreaseri/gatewright/\.github/workflows/release\.yml@refs/tags/.+$
-          trustedRoot: platform/trust/github.json
+          trustedRoot: files/trusted-roots/github.json
       - name: envoy-mirror
         publicKey: |
           -----BEGIN PUBLIC KEY-----
@@ -154,7 +154,7 @@ spec:
 | `signers[].publicKey` | PEM public key: ECDSA P-256 or P-384, Ed25519, or RSA with at least 2048 bits |
 | `signers[].keyless.issuer` | OIDC issuer URL, compared exactly |
 | `signers[].keyless.subject`, `subjectRegexp` | exactly one of the two; `subject` is compared exactly, `subjectRegexp` is RE2 and must start with `^` and end with `$` |
-| `signers[].keyless.trustedRoot` | path of a Sigstore trusted root (JSON) below `platform/trust/`; required, because no component fetches trust roots at runtime |
+| `signers[].keyless.trustedRoot` | path of a Sigstore trusted root (JSON), relative to `platform/` and below `files/trusted-roots/` (spec 001, Files); required, because no component fetches trust roots at runtime |
 | signer | exactly one of `publicKey` and `keyless` |
 | `verify.<class>` | class is one of `bundle`, `wasm`, `image`, `release`, `receipt` |
 | `verify.<class>.mode` | `enforce` (default), `warn` or `off` |
@@ -268,7 +268,7 @@ If the catalog is copied into configuration repositories by a command (open deci
 | `TRUST_SIGNER_INVALID` | `validate`, error | invalid PEM or key type, both or neither of `publicKey` and `keyless`, both or neither of `subject` and `subjectRegexp`, invalid or unanchored regexp |
 | `TRUST_SIGNER_UNKNOWN` | `validate`, error | `verify.<class>.signers` names a signer not in `signers` |
 | `TRUST_SIGNERS_MISSING` | `validate`, error | `mode` is `enforce` or `warn` but `signers` is empty |
-| `TRUST_ROOT_MISSING` | `validate`, error | `keyless.trustedRoot` does not exist below `platform/trust/` or is not a trusted root |
+| `TRUST_ROOT_MISSING` | `validate`, error | `keyless.trustedRoot` names no existing file, or the file is not a Sigstore trusted root; a path outside `files/trusted-roots/` produces `FILE_LOCATION` (spec 001) |
 | `TRUST_SIGNER_UNUSED` | `validate`, warning | a signer no class refers to |
 | `PUSH_SIGNATURE_REQUIRED` | `push`, error | the manifest requires a signature and no sign option is given |
 | `PUSH_SIGN_FAILED` | `push`, error | signing or the self-check failed |
@@ -303,7 +303,7 @@ Exit codes and output formats follow spec 001.
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 001 | `Environment.spec.trust` in the example, the `TRUST_*` findings under "Trust", `platform/trust/` in the layout and as a data directory, acceptance criterion 24 | done in this pull request |
+| 001 | `Environment.spec.trust` in the example, the `TRUST_*` findings under "Trust", `files/trusted-roots/` in the layout and in the Files table, acceptance criterion 24 | done in this pull request |
 | 005 | format; manifest field `signature.required`; `push --sign-key`, self-check, `PUSH_SIGNATURE_REQUIRED`, `PUSH_SIGN_FAILED`, `PUSH_SIGNATURE_INVALID`; `push --existing --platform` verifies against the environment; verification modes in step 2; acceptance criteria 7, 9, 10 and 14 | done in this pull request; `--sign-kms` and `--sign-keyless` after open decision 20; receipt signature later |
 | 004 | `trust` in `GWR_AGENT_CONFIG` is a copy of `Environment.spec.trust` with embedded trusted roots; mode handling; Wasm signature check (replaces "No separate module signature"); signature stored in the state and checked after restarts; `bundle.layout` verifies only unless `mode: off`; new codes and metric | adopted in pull request #6 |
 | 003 | `gwr render` sets `signature.required` in the manifest; later `promotion.signers` | for spec 003 |
@@ -322,4 +322,4 @@ Technical:
 4. Rollback protection (I-13): anyone who can push to the bundle repository can move the environment tag to an older bundle that is validly signed. Idea: `push --existing` adds a fresh signature with a trusted timestamp, and the agent refuses a bundle whose newest signature is older than the applied one. Needs a timestamp authority, so it does not work with plain keys.
 5. Should `trust` be able to require build provenance (SLSA) or an SBOM as signed attestations, e.g. for Wasm modules and images (I-12)?
 6. Which admission engine is generated first, Kyverno or the Sigstore policy-controller?
-7. Who refreshes trusted roots in `platform/trust/` when a Sigstore instance rotates its keys? Proposal: a scheduled pipeline job in the configuration repository opens a pull request.
+7. Who refreshes trusted roots in `platform/files/trusted-roots/` when a Sigstore instance rotates its keys? Proposal: a scheduled pipeline job in the configuration repository opens a pull request.

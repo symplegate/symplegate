@@ -16,7 +16,7 @@ Work through in order. Tick off each task when its tests pass.
 
 ## Schema
 
-- [ ] JSON Schema per kind (`Group`, `GroupOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `PolicyExemption`, `LabelDefinition`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`; fields of the policy kinds and `LabelDefinition` as in spec 002
+- [ ] JSON Schema per kind (`Group`, `GroupOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `Exemption`, `LabelDefinition`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`; fields of the policy kinds and `LabelDefinition` as in spec 002
 - [ ] Validate each resource, map errors to node positions, finding `SCHEMA`
 - [ ] `gwr schema export <dir>`
 
@@ -36,6 +36,7 @@ Work through in order. Tick off each task when its tests pass.
 - [ ] Groups, clients, APIs: `GROUP_OWNER`, `GROUP_MISSING`, `GROUP_SEGMENT`, `GROUP_DEPTH`, `CLIENT_ID_DUPLICATE`, `API_HOST_DUPLICATE`, `API_ROUTE_DUPLICATE`
 - [ ] Definitions: `DEF_SCHEMA_INVALID`, `DEF_WHEN`, `DEF_PHASE`, `DEF_SERVICE_IMAGE_CONFLICT`
 - [ ] Policy entries: `POLICY_ENTRY_FORM`, `POLICY_CONFIG` (without `required`), `POLICY_DIRECTION`, `POLICY_PHASE_OUTSIDE_BINDING`, `POLICY_CREDENTIAL_LITERAL`, `POLICY_FILE_NOT_FOUND`, `POLICY_DUPLICATE_IN_CHAIN`
+- [ ] Files: `FILE_LOCATION`, `FILE_UNUSED` incl. files referred to by documents
 - [ ] Plans and contracts: `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION`, `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `CONTRACT_SUSPENDED_REASON`, `CONTRACT_OVERRIDE`, `CONTRACT_EXPIRED`, `CONTRACT_EXPIRING`
 - [ ] Trust (spec 007): `TRUST_SIGNER_INVALID`, `TRUST_SIGNER_UNKNOWN`, `TRUST_SIGNERS_MISSING`, `TRUST_ROOT_MISSING`, `TRUST_SIGNER_UNUSED`
 - [ ] Exemptions: `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_WILDCARD`, `EXEMPTION_REPLACEMENT`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING`
