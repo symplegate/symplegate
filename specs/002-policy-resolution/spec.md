@@ -380,7 +380,7 @@ The definition's `configSchema` states per property how values of different leve
 | `intersect` | array | set a subset of the inherited value | the intersection, which must not be empty |
 
 - **Ordered types:** numbers; durations, i.e. strings with `x-type: duration` of the form `<integer>(ms|s|m|h)`, by length of time; strings with `enum`, by their position in the enum (the first is the lowest); booleans, `false` before `true`.
-- **Example for an enum:** `mode: { enum: [report, reject], x-merge: max }` lets lower levels change `report` to `reject`, never back (concept, open decision 7).
+- **Example for an enum:** `mode: { enum: [report, reject], x-merge: max }` lets lower levels change `report` to `reject`, never back; a platform binding can thus require `reject` in prod (decided, concept, open decision 7).
 - **Subsets:** array elements are compared by equality. For items with `x-type: cidr`, an element is in the inherited value if it lies inside one of its networks, e.g. `10.20.0.0/16` inside `10.0.0.0/8`.
 - **Objects** without `x-merge` are merged property by property. On an object, only `override` is allowed; it replaces the whole object.
 - **Unset values:** a property no higher level set may be set by the first level that sets it; levels below follow the rules above.
