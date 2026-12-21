@@ -42,8 +42,8 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 
 | ID | Policy | Implementation | Phase |
 | --- | --- | --- | --- |
-| V-01 | OAS validator: path, method, parameters, headers, body | external service (`ext_proc`) | V1 |
-| V-02 | WSDL validator: SOAP envelope, operation, XSD | external service (`ext_proc`) | V1 |
+| V-01 | OAS validator: path, method, parameters, headers, body; report or reject | external service (`ext_proc`) | V1 |
+| V-02 | WSDL validator: SOAP envelope, operation, XSD; report or reject | external service (`ext_proc`) | V1 |
 | V-03 | JSON Schema validation without a full OAS | external service (`ext_proc`) | Later |
 | V-04 | Validate responses against OAS or WSDL, report only or block | external service (`ext_proc`) | Later |
 | V-05 | Maximum size of body and headers | Envoy `buffer` + HCM limits | MVP |
@@ -664,5 +664,5 @@ The first three items affect architecture and MVP the most.
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Proposal: in Git as `Client` with contracts, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
 6. **May the policy order be free?** Proposal: fixed phases per direction, domains write only to `custom` (see Enforcing Policies).
-7. **What happens on OAS or WSDL violations?** Block, report only, or different per environment.
+7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Proposal: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod.
 8. **Is the gateway used internally or published?** This affects name, license and documentation.
