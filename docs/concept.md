@@ -694,7 +694,7 @@ As with Wasm, the agent writes the data first and only then the ECDS file that p
 
 ### Integrating Local Services
 
-Proposal. The bundle and the workload are rendered by separate commands, because they have different consumers and change at a different pace:
+Decided. The bundle and the workload are rendered by separate commands, because they have different consumers and change at a different pace:
 
 | Output | Command | Goes to | Changes with |
 | --- | --- | --- | --- |
