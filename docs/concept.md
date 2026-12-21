@@ -143,7 +143,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | V1 |
 | E-05 | Sources: Git, OCI registry, HTTPS, S3-compatible | V1 |
 | E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |
-| E-07 | Verify signatures, approved sources only | V1 |
+| E-07 | Verify signatures, approved sources only; details in I-01 to I-13 | V1 |
 | E-08 | Swap at runtime without dropping connections | V1 |
 | E-09 | Local cache, start even if the registry is unreachable | V1 |
 | E-10 | SDK and test harness for custom Wasm policies | V1 |
@@ -161,6 +161,26 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | S-04 | Rotation without restart | V1 |
 | S-05 | Client management with ID, secret hash and contract | V1 |
 | S-06 | No secrets in logs, diffs and error messages | MVP |
+
+### Integrity and Signatures
+
+Decided (Andreas, 2026-12-21): every artifact can be signed and verified, optionally. The IDs and phases are a proposal; details in [spec 007](../specs/007-artifact-signing/spec.md).
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| I-01 | Every artifact class can be signed and verified, with one signature format | MVP |
+| I-02 | Verification per environment and artifact class: `enforce`, `warn`, `off` | MVP |
+| I-03 | Trusted signers per environment: public keys or keyless identities, several at once for rotation | MVP for keys, V1 for keyless |
+| I-04 | `push` signs the bundle with a key file, a KMS key or keyless | MVP for key files, V1 for the others |
+| I-05 | The agent verifies the bundle signature before reading content, also after a restart | MVP |
+| I-06 | The agent verifies Wasm module signatures | V1 |
+| I-07 | Signed release artifacts: binaries, images, Wasm modules, catalog, Helm chart | V1 |
+| I-08 | Admission policy for container images, generated from the environment's trust | V1 |
+| I-09 | Verification works offline: signatures travel with the artifact, trust roots with the configuration | MVP |
+| I-10 | Catalog import verifies the catalog signature | V1 |
+| I-11 | Signed push receipts for promotion | Later |
+| I-12 | Build provenance and SBOM as signed attestations | Later |
+| I-13 | Protection against moving the environment tag back to an older, validly signed bundle | Later |
 
 ### Runtime and Deployment
 
@@ -809,6 +829,46 @@ A new contract changes only one ECDS file; Envoy does not replace a listener for
 
 Later, the agent can speak xDS via gRPC over the Unix socket instead of writing files. Envoy then acknowledges every update directly, and the one-resource-per-file rule goes away. Bundle, renderer and YAML resources stay the same; only Envoy's bootstrap configuration changes.
 
+## Signatures
+
+Decided (Andreas, 2026-12-21): every artifact Gatewright produces or loads can be signed, and every component that uses it can verify the signature. Both are optional. The rest of this section is a proposal; the details are in [spec 007](../specs/007-artifact-signing/spec.md).
+
+**Where signatures are checked.** Digests (E-06) remain the basis: they pin exact content. A signature adds who produced it.
+
+| Artifact | Signed by | Verified by |
+| --- | --- | --- |
+| Bundle, incl. xDS files, validator data and time slices | pipeline of the configuration repository, at `gwr push` | agent, before reading any content |
+| Wasm modules | release pipeline | agent, before writing the module |
+| Container images: agent, validators, `gwr`, Envoy (mirrored and signed by the platform) | release pipeline or platform | admission controller in the cluster; deploy step elsewhere |
+| `gwr` binaries, catalog, Helm chart | release pipeline | pipeline templates, catalog import, deploy step |
+| Push receipts (Later) | `gwr push` | `gwr push --promoted-from` |
+
+Files inside the bundle need no signature of their own: the signed manifest lists the SHA-256 of each. Status records and workload output stay unsigned (proposal): neither is loaded by a Gatewright component, and a forged status record cannot change a gateway.
+
+**Optional per environment.** `Environment` gets a `trust` block with signers (public keys or keyless CI identities) and a mode per artifact class: `enforce`, `warn` or `off`. Proposal: every environment states the bundle mode explicitly, so production is never unprotected by an oversight, while `dev` can write `mode: off`.
+
+```yaml
+spec:
+  trust:
+    signers:
+      - name: config-pipeline-prod
+        publicKey: "-----BEGIN PUBLIC KEY-----\n..."
+      - name: gatewright-release
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: ^https://github\.com/andreaseri/gatewright/\.github/workflows/release\.yml@refs/tags/.+$
+          trustedRoot: platform/trust/github.json
+    verify:
+      bundle: { signers: [config-pipeline-prod] }    # mode enforce by default
+      wasm:   { signers: [gatewright-release], mode: warn }
+```
+
+**Trust never comes from the artifact it protects.** The agent gets `trust` through the workload, not through the bundle, so changing it is a platform pull request and a rollout. Private keys never appear in Git or in a resource; `gwr push` gets them from the pipeline, like any other secret.
+
+**Format.** Proposal: Sigstore bundles as written by cosign 3, stored as OCI 1.1 referrers next to OCI artifacts and as `.sigstore.json` files next to other files. Everything `gwr` signs can be verified with `cosign`, and admission controllers such as Kyverno can check it. Notation is the alternative for organizations with their own PKI (open decision 18). No component contacts a public Sigstore service unless configured to, because the artifacts are private.
+
+**Envoy does not check signatures.** Files read via `path_config_source` are not verified at all (documented: `PathConfigSource` has only `path` and `watched_directory`, [config_source.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/config_source.proto) in v1.36.2), and remote Wasm code is checked only by SHA-256 (documented: `RemoteDataSource` in [base.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/base.proto)). The agent is therefore the last point where signatures are verified; after that, only the volume's permissions protect the files.
+
 ## Components and Repository Structure
 
 Proposal. Gatewright consists of components that are built in this project, components that are only used and configured, and contracts between them. All code lives in one tool repository (this one, as a mono-repo); teams maintain their resources in separate configuration repositories.
@@ -845,6 +905,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | --- | --- | --- |
 | Resource schemas | teams → `gwr` | `schemas/`, spec 001 |
 | Bundle format: manifest, file layout, placeholder syntax, signature, format version | renderer → agent | proposal: spec 005 |
+| Signature format and trust configuration | `gwr push` and release pipeline → agent, admission controller, pipelines | proposal: spec 007 |
 | Files on the gateway and socket paths | agent → Envoy, agent → validators, Envoy → validators | Delivery, spec 004 |
 | Custom policy contract: what every `wasm`, `extProc` and `extAuthz` policy receives and returns | renderer → Wasm modules and local services | own spec, see below |
 | ext_proc protocol | Envoy → validators | Envoy's ext_proc API plus the custom policy contract |
@@ -965,7 +1026,7 @@ The specification is split into separate chapters so that format, runtime and po
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
 | 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | exists, needs revision |
-| 6 | Artifacts | sources, checksums, signatures, cache, swapping | open |
+| 6 | Artifacts | sources, checksums, signatures, cache, swapping | open; signatures: draft, see spec 007 |
 | 7 | Credentials | sources, resolution, rotation, protection against disclosure | open |
 | 8 | CLI and GitOps | commands, exit codes, pipeline flow, rollback | open |
 | 9 | Deployment | container, Compose, Kubernetes, VM, cloud | partly exists |
@@ -1000,3 +1061,6 @@ The first three items affect architecture and MVP the most.
 10. **Which language for the WSDL validator?** XSD validation is weak in the Go ecosystem (assessed). Options are Go with libxml2 via cgo or a separate Java service. To be decided in the validator spec.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
+18. **Which signature format?** Proposal: Sigstore (cosign 3 bundles as OCI referrers): keys, KMS and keyless CI identities in one format and one Go library, verified by Kyverno (documented) and the Sigstore policy-controller (assessed). Alternative: Notation, for organizations with their own PKI. See spec 007.
+19. **Is the bundle signature required?** Decided: signatures are optional (Andreas). Proposal: every `Environment` must state `trust.verify.bundle`, and switching it off needs an explicit `mode: off`. Alternatives: everything opt-in, or the bundle signature always required as spec 005 says today.
+20. **May `push` contact a KMS or Sigstore services?** Key files need no network besides the registry. KMS and keyless signing contact further hosts, and a Vault Transit key would mean `gwr` contacts Vault. Proposal: allowed for `push` only, each host named by an option. See spec 007.
