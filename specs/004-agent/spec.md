@@ -228,11 +228,11 @@ The agent writes in stages, so that a resource exists before anything references
 
 | Stage | Writes | Then waits until |
 | --- | --- | --- |
-| 1 | Wasm modules under new paths, never overwriting an existing one; validator data by atomic rename | – |
+| 1 | Wasm modules and validator data under new paths, never overwriting an existing one | – |
 | 2 | SDS, CDS | all written versions are confirmed and `cluster_manager.warming_clusters` is 0 |
 | 3 | ECDS, RDS | all written versions are confirmed whose subscription already exists |
 | 4 | LDS | the LDS version and all versions still open from stage 3 are confirmed, and `listener_manager.total_listeners_warming` is 0 |
-| 5 | removes files that are no longer listed and Wasm modules that no ECDS file references | – |
+| 5 | removes files that are no longer listed, Wasm modules that no ECDS file references and validator data directories that no configuration references | – |
 
 - **Why this order:** routes and filter configurations reference clusters (e.g. `ext_authz`, the JWKS cluster of `jwt_authn`), clusters reference SDS secrets, listeners reference RDS and ECDS files. An HTTP filter whose ECDS configuration is missing answers `500` (documented, [extension configuration](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/extension)). Both gauges are documented ([cluster manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/upstream/cluster_manager/cluster_stats), [listener manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/stats)).
 - **Same order in spec 005:** spec 005, step 8 of "Applying a bundle", uses these stages; this section adds what the agent waits for.
@@ -356,7 +356,7 @@ Two ways, per credential (decided, Andreas, 2026-12-21): a client either pins it
 
 - **Wasm modules:** pulled as `image@digest`. The image must match `allowedSources`. The agent accepts OCI artifacts in the [Wasm OCI artifact layout](https://tag-runtime.cncf.io/wgs/wasm/deliverables/wasm-oci-artifact/) of the CNCF with exactly one layer of media type `application/wasm` (documented there); other formats are an open question. It checks the layer digest and `limits.wasmBytes` and writes the module to the path from the manifest (`wasm/<name>-<digest>.wasm`), which is never overwritten.
 - **Module signatures (spec 007, V1):** the signed manifest pins the module's digest, which covers integrity. Unless `verify.wasm.mode` is `off`, the agent also verifies the module's referrers against the `wasm` signers after checking the digest and before writing the file, which proves origin. Under `enforce` a failure refuses the whole bundle with `AGENT_ARTIFACT_SIGNATURE`, under `warn` the module is written and the warning reported. The result is kept in the state per module digest and trust configuration, so a module is verified once, not on every poll.
-- **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/<path>` by atomic rename, before the ECDS file that points to it. The validator watches its directory and switches when it sees the move (concept, Local ext_proc Services).
+- **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/<digest>/<path>` in stage 1, before the configuration that points to it. `<digest>` changes with the content (spec 005), so changed data always gets a new directory and an existing file is never replaced in place; a document and the files it references switch together. Old directories are removed in stage 5, once no configuration references them. Each file is still written by atomic rename, so a validator never reads a partly written file.
 - **State in `/var/lib/gwr/`:** `state.json` (applied and previous digest, the valid signature of the applied bundle, Wasm verification results, applied time slice, version and SHA-256 of every written file, rejected digests and slices), the rendered content of the applied and the previous bundle with placeholders, and Wasm modules by digest. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
 - **Registry unreachable:** running pods are not affected (R-05). An agent restart continues from the state without the registry, and an Envoy restart reads the files from its volume. A new pod needs the registry; see open questions (E-09).
 
@@ -489,7 +489,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 4. A bundle that changes only one contract rewrites exactly one ECDS file; `listener_manager.lds.update_attempt` does not change.
 5. A bundle with an ECDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
 6. If Envoy rejects the LDS file of the first bundle, Envoy's `/ready` returns 200 but `/envoy/ready` returns 503.
-7. A group removed in a new bundle: the RDS and ECDS files of its HCM are deleted only after LDS is confirmed; a Wasm module is deleted only once no ECDS file references it.
+7. A group removed in a new bundle: the RDS and ECDS files of its HCM are deleted only after LDS is confirmed; a Wasm module or a validator data directory is deleted only once no configuration references it.
 8. Changing a client's hash in the store changes the ECDS file within `refreshInterval` plus confirmation; no other file is written and Envoy does not restart. With `sha256Previous` set, requests with the old and the new secret succeed.
 9. With the secret store unreachable, no file changes, `AGENT_SECRET_STORE` is reported, and the gateway keeps serving; when the store is back, the pending bundle is applied.
 10. A client whose hash is not found is denied, all other clients work, and `/status` lists its credential id (if the proposal under Missing values is accepted).
