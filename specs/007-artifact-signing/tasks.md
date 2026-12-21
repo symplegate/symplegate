@@ -10,16 +10,16 @@ Work through in order. Tick off each task when its tests pass. Tasks that depend
 
 ## Sign and verify
 
-- [ ] `internal/sign`: sign a digest with a key file, write a Sigstore bundle
+- [ ] Test helper: sign fixtures with `sigstore-go` or the `cosign` CLI (test code only)
 - [ ] Verify a Sigstore bundle against a public key, offline
-- [ ] Read and write signature referrers in a registry and in an OCI image layout
-- [ ] Interoperability tests with `cosign` 3 in both directions
+- [ ] Read signature referrers from a registry and from an OCI image layout
+- [ ] Interoperability tests: signed with `cosign` 3, verified by `gwr` and the agent
 
 ## Push (spec 005)
 
-- [ ] `--sign-key`, `GWR_SIGN_KEY_PASSWORD`, self-check before setting tags
-- [ ] Manifest field `signature.required`, set by `render`; `PUSH_SIGNATURE_REQUIRED`
-- [ ] `push --existing --platform <dir>` verifies against the environment's bundle signers; `PUSH_SIGNATURE_INVALID`
+- [ ] `push --hold`: upload and immutable tag only, print digest and tag
+- [ ] Manifest field `signature.required`, set by `render`; `PUSH_SIGNATURE_REQUIRED` for `push` without `--hold`
+- [ ] `push --existing --platform <dir>` verifies against the environment's bundle signers, then moves the tag and writes the receipt; `PUSH_SIGNATURE_INVALID`
 
 ## Agent (spec 004)
 
@@ -31,14 +31,13 @@ Work through in order. Tick off each task when its tests pass. Tasks that depend
 ## V1
 
 - [ ] Keyless verification with an embedded trusted root
-- [ ] `--sign-kms` and `--sign-keyless` (after open decision 20)
 - [ ] Release workflow: sign images, Wasm modules, Helm chart, `checksums.txt`, catalog archive; final verification job
-- [ ] Pipeline templates: verify `gwr` before running it
+- [ ] Pipeline templates: verify `gwr` and `cosign` before running them; `push --hold`, `cosign sign`, `push --existing`; cosign configured without public Sigstore services
 - [ ] `gwr workload render --format admission-policy` for Kyverno
 - [ ] Catalog import verifies the archive signature (after open decision 12)
 
 ## Later
 
-- [ ] Signed push receipts and `promotion.signers`
+- [ ] Receipts signed with `cosign sign-blob`, verified by `--promoted-from` against `promotion.signers`
 - [ ] Attestations for provenance and SBOM
 - [ ] Rollback protection with timestamps

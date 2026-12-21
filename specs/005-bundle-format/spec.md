@@ -2,7 +2,7 @@
 
 Status: draft
 
-A bundle is the complete Envoy configuration of one gateway in one environment, without secrets, as a signed OCI artifact. `gwr render` writes it as a directory, `gwr bundle` packs it, `gwr push` signs and uploads it, and the agent loads and applies it. This spec defines the rendered directory, the manifest, the schedule of later time slices, placeholders for credentials, the OCI mapping, tags, the push receipt and the rules the agent follows when it applies a bundle. It is the contract between the renderer (spec 003) and the agent (spec 004).
+A bundle is the complete Envoy configuration of one gateway in one environment, without secrets, as an OCI artifact that can be signed. `gwr render` writes it as a directory, `gwr bundle` packs it, `gwr push` uploads it, cosign in the pipeline signs it if the environment requires it, and the agent loads and applies it. This spec defines the rendered directory, the manifest, the schedule of later time slices, placeholders for credentials, the OCI mapping, tags, the push receipt and the rules the agent follows when it applies a bundle. It is the contract between the renderer (spec 003) and the agent (spec 004).
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Components and Repository Structure".
 
@@ -47,10 +47,12 @@ Out of scope:
 ```text
 gwr render --gateway main --env prod --now 2027-01-15 -o out/   # directory, no network
 gwr bundle out/ --revision 3f2c1ab9e0d4 -o bundle/              # OCI image layout, no network
-gwr push bundle/ --to registry.internal/gatewright/bundles/main [--sign-key <file>] [--promoted-from <dir>]
+gwr push bundle/ --to registry.internal/gatewright/bundles/main [--hold] [--promoted-from <dir>]
+cosign sign --yes --key "$KEY" registry.internal/gatewright/bundles/main@sha256:...   # only with --hold
+gwr push --existing prod-3f2c1ab9e0d4 --to registry.internal/gatewright/bundles/main --platform platform/
 ```
 
-`render` and `bundle` never access the network. `push` contacts only the registry given in `--to`; signing with a KMS key or keyless may add hosts named by options (spec 007, open decision 20). None of the three reads Git or a secret store. The pipeline passes the commit date of the revision as `--now` (spec 002), so the output does not depend on the day the pipeline runs.
+`render` and `bundle` never access the network. `push` contacts only the registry given in `--to`. Signing is done by cosign in the pipeline, between `push --hold` and `push --existing` (decided, spec 007). None of the three reads Git or a secret store. The pipeline passes the commit date of the revision as `--now` (spec 002), so the output does not depend on the day the pipeline runs.
 
 ## Rendered directory
 
@@ -130,7 +132,7 @@ out/
 | `partial` | `true` if rendered with `--group`, `--changed-files` or `-f` (spec 001); `push` and the agent refuse partial bundles |
 | `generator`, `envoy` | informational; `envoy.version` is the version the pipeline validated against |
 | `promotion` | copied from the `Environment`; lets `push` check promotion without reading the repository |
-| `signature.required` | `true` if the environment's `trust.verify.bundle.mode` is `enforce` (spec 007); `push` then refuses to upload without signing |
+| `signature.required` | `true` if the environment's `trust.verify.bundle.mode` is `enforce` (spec 007); `push` then uploads only with `--hold`, and the environment tag moves only through `push --existing`, which verifies the signature |
 | `referenceTime` | midnight UTC of the reference date (`gwr render --now`, spec 002); slice 0 holds from then on; informational |
 | `files` | every file under `envoy/` and `files/` with type and SHA-256 of its content as rendered, i.e. with placeholders; the list is sorted by `path` and complete |
 | `artifacts` | Wasm modules with image and digest, and the path below `/etc/envoy/generated/` where the agent puts them; the path contains the digest, so a new module never overwrites one an active ECDS file still references; covers every slice |
@@ -189,7 +191,7 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 | environment | `prod` | points to the current bundle of the environment; the agent follows this tag |
 
 - The repository is given by `--to`, one repository per gateway.
-- `push` uploads blobs, the manifest and, if it signs, the signature first, then sets the immutable tag and moves the environment tag last. Agents therefore never see a bundle before its signature.
+- `push` uploads blobs and the manifest first, then sets the immutable tag and moves the environment tag last. With `--hold` it stops after the immutable tag; the pipeline signs, and `push --existing` moves the environment tag. Agents therefore never see a bundle before its signature.
 - An existing immutable tag with a different digest is an error (`PUSH_TAG_CONFLICT`). With the same digest, nothing is uploaded and only the environment tag is moved.
 - **Rollback:** `gwr push --existing prod-<revision> --platform <dir>` verifies the already pushed bundle against the bundle signers of the environment in `<dir>` (spec 007) and moves the environment tag to it; without `trust.verify.bundle` it moves the tag without checking. The Git revert (G-08) follows as the permanent fix.
 
@@ -198,14 +200,14 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 Signing and verification are optional and set per environment (decided). Details are in [spec 007](../007-artifact-signing/spec.md).
 
 - **Format (decided):** a Sigstore bundle as written by cosign 3 over the digest of the bundle manifest, stored as an OCI 1.1 referrer whose `subject` is the bundle.
-- **Signing:** `push --sign-key <file>` signs with a private key file from the pipeline; `--sign-kms` and `--sign-keyless` follow in V1 (open decision 20). After signing, `push` verifies the new signature before it sets any tag; failure: `PUSH_SIGN_FAILED`.
-- **Required:** if the manifest has `signature.required: true`, `push` without a sign option fails with `PUSH_SIGNATURE_REQUIRED` before uploading anything. Otherwise an unsigned push is allowed.
+- **Signing (decided):** `gwr` does not sign. The pipeline runs `push --hold`, signs the printed digest with `cosign sign`, using a key file, a KMS key, Vault Transit or keyless, and then runs `push --existing <tag> --platform <dir>`. That call verifies the signature against `trust.verify.bundle` of the environment in `<dir>` and only then moves the environment tag; failure: `PUSH_SIGNATURE_INVALID`.
+- **Required:** if the manifest has `signature.required: true`, `push` without `--hold` fails with `PUSH_SIGNATURE_REQUIRED` before uploading anything. Otherwise a single `push` uploads and moves the tag, unsigned.
 - **Verification:** the agent verifies the signature before it reads any other content, against the signers and with the mode of `trust.verify.bundle` in its configuration: `enforce` refuses a bundle without a valid signature, `warn` applies it and reports a warning, and without `trust.verify.bundle` or with `mode: off` nothing is checked.
 - A signed receipt follows later (spec 007, I-11).
 
 ## Receipt and promotion
 
-After a successful push, `push` writes `push-receipt.json` next to the layout. It is not part of the bundle and does not change its digest.
+The call that moves the environment tag, `push` without `--hold` or `push --existing`, writes `push-receipt.json` next to the layout, or in the current directory for `--existing`. It is not part of the bundle and does not change its digest.
 
 ```json
 {
@@ -262,8 +264,7 @@ The staged order and the rollback in step 10 are assessed: file-based xDS applie
 | `BUNDLE_PARTIAL` | `push` | `partial: true` |
 | `BUNDLE_REVISION_MISSING` | `push` | empty `revision` |
 | `PUSH_TAG_CONFLICT` | `push` | immutable tag exists with a different digest |
-| `PUSH_SIGNATURE_REQUIRED` | `push` | `signature.required: true` but no sign option |
-| `PUSH_SIGN_FAILED` | `push` | signing or the verification of the new signature failed |
+| `PUSH_SIGNATURE_REQUIRED` | `push` | `signature.required: true` but no `--hold` |
 | `PUSH_SIGNATURE_INVALID` | `push --existing` | the existing bundle has no valid signature from the environment's bundle signers |
 | `PROMOTION_REQUIRED` | `push` | `promotion.after` set but no `--promoted-from` |
 | `PROMOTION_RECEIPT` | `push` | no readable receipt in `--promoted-from` |
@@ -282,12 +283,12 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 6. Against a local test registry, `push` sets `prod-<revision>` and `prod`. Pushing the same bundle again uploads no blob. Pushing a different bundle under the same immutable tag fails with `PUSH_TAG_CONFLICT`.
 7. `push --existing prod-<revision> --platform <dir>` moves `prod` to the earlier bundle after verifying its signature against the bundle signers of `prod`; a bundle without a valid signature fails with `PUSH_SIGNATURE_INVALID` and no tag moves.
 8. With `promotion.after: [test]`, `--promoted-from` a test receipt with the same revision passes; another revision fails with `PROMOTION_REVISION`, a receipt from `dev` with `PROMOTION_ENVIRONMENT`, no option with `PROMOTION_REQUIRED`.
-9. `render` and `bundle` pass with networking disabled; `push`, also with `--sign-key`, contacts no host other than the registry in `--to`.
+9. `render` and `bundle` pass with networking disabled; `push`, also with `--hold` and `--existing`, contacts no host other than the registry in `--to`.
 10. Together with spec 004: a bundle with an invalid signature under `enforce`, another gateway or environment, `partial: true`, an unknown `formatVersion`, a missing socket or a missing credential is not applied, and the files on the gateway stay unchanged.
 11. For the example in spec 002, section "Time slices" (reference date 2027-01-15), `schedule` has two entries with `at` `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`, each holding only the files that differ from the previous slice. The effective state at `2027-07-01T00:00:00Z` has the same files as `envoy/` rendered with `--now 2027-07-01`.
 12. A schedule with a decreasing `at`, or with a removal of a target the previous slice does not have, fails with `BUNDLE_SCHEDULE`.
 13. Together with spec 004: an agent that loads the bundle after `2027-04-01T00:00:00Z` writes slice 1 directly; an agent that has slice 0 applied switches to slice 1 at that instant without contacting the registry.
-14. A manifest with `signature.required: true` and `push` without a sign option fail with `PUSH_SIGNATURE_REQUIRED` and upload no blob; with `--sign-key` the signature is attached as a referrer before any tag is set, and `cosign verify --key` accepts it.
+14. A manifest with `signature.required: true` and `push` without `--hold` fail with `PUSH_SIGNATURE_REQUIRED` and upload no blob. With `--hold`, only the immutable tag is set; after `cosign sign --key`, `push --existing --platform` verifies the signature and moves the environment tag, and without the signature it fails with `PUSH_SIGNATURE_INVALID`.
 
 ## Open questions
 

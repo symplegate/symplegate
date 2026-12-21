@@ -6,14 +6,14 @@ How signing and verification are built. The spec in [spec.md](spec.md) is author
 
 ```text
 internal/trust/           # Environment.spec.trust types, signer loading, mode per class, validation findings
-internal/sign/            # sign and verify Sigstore bundles; key file, KMS and keyless signers
-internal/sign/oci         # list referrers, read and write signature referrers (registry and OCI layout)
-internal/bundle/push      # sign options, self-check, PUSH_* codes (spec 005)
+internal/signature/       # verify Sigstore bundles against keys and keyless identities; no signing code
+internal/signature/oci    # list and read signature referrers (registry and OCI layout)
+internal/bundle/push      # --hold, --existing with verification, PUSH_* codes (spec 005)
 internal/agent/verify     # bundle and Wasm verification, state re-check, metric (spec 004)
 internal/workload/        # admission policy output, trust in the agent configuration (later spec)
 ```
 
-`gwr` and `gwr-agent` share `internal/trust` and `internal/sign`, so producer and consumer use one implementation. The agent links only the verification half; signer code for KMS and keyless stays out of its binary, so its image does not grow by the KMS client libraries (assessed).
+`gwr` and `gwr-agent` share `internal/trust` and `internal/signature`, so both verify the same way. Neither binary signs (decided, open decision 20), so neither needs KMS client libraries.
 
 ## Libraries
 
@@ -21,11 +21,14 @@ Assessed, to be confirmed before implementation:
 
 | Purpose | Candidate |
 | --- | --- |
-| Sigstore bundle, signing and verification | `github.com/sigstore/sigstore-go` |
-| KMS signers | `github.com/sigstore/sigstore/pkg/signature/kms` with the providers that are needed |
+| Sigstore bundle verification | `github.com/sigstore/sigstore-go` |
 | OCI referrers, registry and layout | `oras.land/oras-go/v2` (already planned for spec 005) |
 | In-memory registry with referrers for tests | `github.com/google/go-containerregistry/pkg/registry`, if its referrers support is sufficient; otherwise a `zot` container in the end-to-end tests |
 | Interoperability tests | `cosign` CLI in a pinned version 3.x |
+
+Points to check:
+
+- cosign 3 flags for signing a private artifact without the public Sigstore services, after `--tlog-upload` was deprecated in 3.0.3; expected: a signing configuration that names no transparency log, given with `--signing-config`. The pipeline templates and the documentation use the result.
 
 Points to check in `sigstore-go`:
 
@@ -51,7 +54,7 @@ Points to check in `sigstore-go`:
 ## Testing
 
 - **Unit tests** for trust parsing and every `TRUST_*` finding with one fixture each.
-- **Interoperability:** sign with `gwr`, verify with `cosign`; sign with `cosign`, verify with the agent's code (acceptance criterion 1).
+- **Interoperability:** sign with the pinned `cosign` CLI, verify with `push --existing` and the agent's code (acceptance criterion 1). Test fixtures are signed with `cosign` or with `sigstore-go` in test code only.
 - **Registry tests** against an in-memory registry with referrers: valid, missing, wrong key, wrong digest, too many referrers.
 - **Agent tests** with a recording registry and a recording file writer for modes, rotation, Wasm cache and state re-check.
 - **No network:** all tests except the release check run without network access; keyless verification uses a test trusted root and test certificates created in the test.
