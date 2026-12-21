@@ -290,7 +290,7 @@ A team maintains one file per group, `group.yaml`, for everything the group owns
 platform/
 ├── environments/<env>.yaml                    # incl. secret store
 ├── policy-definitions/<name>/<version>.yaml   # incl. Wasm image and digest
-├── policies/  bindings/  exemptions/  labels/ # optional
+├── policies/  policy-bindings/  policy-exemptions/  label-definitions/   # optional
 groups/<path>/                                 # nested, e.g. groups/sales/orders/
 ├── group.yaml                                 # owner, clients, APIs with plans and policies
 ├── group.<env>.yaml                           # optional: values for one environment
@@ -317,7 +317,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 | `Policy` | platform file or entry in `group.yaml` | platform or owning team | configured use of a definition, when several APIs or bindings share it (from V1) |
 | `PolicyBinding` | platform file or entry in `group.yaml` | platform or owning team | required and forbidden policies for many APIs |
 | `PolicyExemption` | file or entry at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
-| `LabelDefinition` | `platform/labels/` | platform team | optional: allowed values of a label and whether every API must set it (spec 002) |
+| `LabelDefinition` | `platform/label-definitions/` | platform team | optional: allowed values of a label and whether every API must set it (spec 002) |
 
 `Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `group.yaml`, not separate files.
 
@@ -537,7 +537,7 @@ In the API, a policy can select a subset with `directions: [response]`. Without 
 ### Bindings
 
 ```yaml
-# platform/bindings/prod-baseline.yaml
+# platform/policy-bindings/prod-baseline.yaml
 kind: PolicyBinding
 metadata: { name: prod-baseline }
 spec:
@@ -576,7 +576,7 @@ Lower levels may only tighten. The definition sets how a field is merged with `x
 ### Exemptions
 
 ```yaml
-# platform/exemptions/orders-webhook.yaml (exemption from a platform rule)
+# platform/policy-exemptions/orders-webhook.yaml (exemption from a platform rule)
 kind: PolicyExemption
 metadata: { name: orders-webhook }
 spec:
@@ -594,7 +594,7 @@ spec:
 
 - **Scope:** always one policy and one API, optionally individual routes and environments. Wildcards such as `api: "*"` are not allowed.
 - **`skip` or `replace`** exempt from a requirement: `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected. **`allow`** lifts a prohibition, e.g. body logging for one API during an incident; after expiry the policy is left out again (decided, spec 002).
-- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/exemptions/`, one from a group rule an entry in the `group.yaml` of the group that issued it.
+- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/policy-exemptions/`, one from a group rule an entry in the `group.yaml` of the group that issued it.
 - **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error. The gateway switches at the expiry instant by itself, as for contracts, and `gwr validate` already checks the state after expiry when the exemption is written (spec 002).
 - **Not exemptible** is anything marked `exemptible: false`.
 

@@ -93,7 +93,7 @@ apis:
 Decided: optional. For labels that platform rules rely on, the platform team can restrict the values and make the label required. A typo such as `data-class: confidental` then fails validation instead of silently keeping an API out of a binding. Labels without a definition stay unchecked.
 
 ```yaml
-# platform/labels/exposure.yaml
+# platform/label-definitions/exposure.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: LabelDefinition
 metadata:
@@ -181,7 +181,7 @@ spec:
 ### PolicyBinding
 
 ```yaml
-# platform/bindings/prod-baseline.yaml
+# platform/policy-bindings/prod-baseline.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyBinding
 metadata:
@@ -207,7 +207,7 @@ spec:
 ```
 
 ```yaml
-# platform/bindings/sales-jwt-late.yaml
+# platform/policy-bindings/sales-jwt-late.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyBinding
 metadata:
@@ -241,7 +241,7 @@ spec:
 ### PolicyExemption
 
 ```yaml
-# platform/exemptions/orders-webhook.yaml
+# platform/policy-exemptions/orders-webhook.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyExemption
 metadata:
@@ -261,7 +261,7 @@ spec:
 ```
 
 ```yaml
-# platform/exemptions/invoices-incident-logging.yaml
+# platform/policy-exemptions/invoices-incident-logging.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyExemption
 metadata:
@@ -390,7 +390,7 @@ The definition's `configSchema` states per property how values of different leve
 Violations: changing a locked value is `RESOLVE_LOCKED`; a value against the direction of `min`, `max` or `intersect` is `RESOLVE_LOOSENED`; different values for a locked or `override` property on the same level are `RESOLVE_CONFLICT`.
 
 ```yaml
-# platform/bindings/internal-networks.yaml, level platform
+# platform/policy-bindings/internal-networks.yaml, level platform
 - ref: ip-allow-list@1
   config: { allow: [10.0.0.0/8] }           # allow: x-merge intersect, items x-type cidr
 # groups/sales/group.yaml, binding sales-networks, level group sales
@@ -451,7 +451,7 @@ Facts of the standard policies:
 | `jwt-claims` | validated claims of the token; V1, together with A-06 (access by scopes, roles and claims) | `jwt` |
 
 - **Facts are free names** with the name pattern, like labels (decided). `gwr` checks only the order and needs no knowledge of what a fact means. A typo does not pass unnoticed: a `requires` that no earlier instance satisfies is `RESOLVE_DEPENDENCY`, and a fact that no definition provides is `DEF_FACT_UNPROVIDED`.
-- Only the platform team defines facts, because `PolicyDefinition` lives only under `platform/policies/`. Example: a custom Wasm policy `geo-lookup` with `provides: [geo-country]` and a policy `geo-block` with `requires: [geo-country]` that reads its result.
+- Only the platform team defines facts, because `PolicyDefinition` lives only under `platform/policy-definitions/`. Example: a custom Wasm policy `geo-lookup` with `provides: [geo-country]` and a policy `geo-block` with `requires: [geo-country]` that reads its result.
 - The standard policies document their facts in the table above: `client-identity` in the MVP, `jwt-claims` in V1 with A-06, so that a check of scopes or claims cannot run before the token is validated (decided).
 - An instance that requires a fact needs an instance that provides it at an earlier position of the request chain. An instance in the response direction may rely on any instance of the request chain. Otherwise the finding is `RESOLVE_DEPENDENCY`.
 - This enforces the rule from the concept that the plan-based rate limit runs after `client-contract`, so nobody can use up another client's quota.
@@ -466,7 +466,7 @@ An exemption is active in an environment at an instant if the environment is lis
 - the instance's definition name is `ref`;
 - for `skip` and `replace`, the instance has an entry from a binding of the exemption's level; for `allow`, a binding of the exemption's level forbids the instance. A platform exemption covers platform bindings (levels platform and environment), a group exemption the bindings of its own group; with `binding`, only that binding.
 
-Approval follows the level of the rule: an exemption from a platform rule is a file under `platform/exemptions/`, which `CODEOWNERS` assigns to the platform team, so the platform team must approve every exemption from its requirements and prohibitions.
+Approval follows the level of the rule: an exemption from a platform rule is a file under `platform/policy-exemptions/`, which `CODEOWNERS` assigns to the platform team, so the platform team must approve every exemption from its requirements and prohibitions.
 
 Effect:
 
@@ -562,7 +562,7 @@ The resolved model is the output of resolution and the input of the renderer. `g
               "provides": ["client-identity"],
               "sources": [
                 { "level": "environment", "resource": "prod-baseline",
-                  "file": "platform/bindings/prod-baseline.yaml", "line": 12 }
+                  "file": "platform/policy-bindings/prod-baseline.yaml", "line": 12 }
               ],
               "configSources": { "idHeader": 0 }
             }
