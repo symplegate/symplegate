@@ -130,6 +130,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | V1 |
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, Git commit, artifact digests) into a bundle, without network access | MVP |
+| C-12 | Scope selection | for all commands that read resources: `--domain`, `--env`, `--changed-since <git-ref>`, `-f <file>` or standard input, `--platform <dir>`, `--context` with `repository` or `platform`; details in spec 001 | MVP |
 
 ### Extensions and Artifacts
 
@@ -595,6 +596,8 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 | Envoy | watch files and reload | new configuration without restart |
 
 Decided. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `push` needs registry credentials and a signing key, and runs only after the merge. Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Where `push --wait` reads the agents' status from is open.
+
+Proposal. `render` accepts the same scope options as `validate` (C-12), but needs exactly one `--gateway` and one `--env`, because a bundle belongs to one gateway and one environment. With `--domain`, `--changed-since` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other domains from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles rendered from the files of one Git commit.
 
 Whether `envoy --mode validate` also loads the LDS, CDS, RDS and ECDS files referenced via `path_config_source` is not documented (assessed only, [command line options](https://www.envoyproxy.io/docs/envoy/latest/operations/cli)). The end-to-end tests check this. If it does not, the pipeline starts Envoy briefly with the rendered files instead and reads `update_success` and `update_rejected`.
 

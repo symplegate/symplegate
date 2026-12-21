@@ -40,6 +40,14 @@ Work through in order. Tick off each task when its tests pass.
 - [ ] Exemptions: `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_WILDCARD`, `EXEMPTION_REPLACEMENT`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING`
 - [ ] `--now` flag for the validation date
 
+## Scope and context
+
+- [ ] Separate scope and context in the index; report findings only for resources in scope
+- [ ] `--domain`, `--env`, `--platform`, `--context`
+- [ ] `-f <file>` and `-f -`: multi-document input, replace by identity, findings point to `<stdin>` or the file
+- [ ] `--changed-since`: changed files from Git, mapping to scope and environments as in the spec
+- [ ] Finding `SCOPE_UNCHECKED` with severity `info`
+
 ## Report
 
 - [ ] Text, JSON and JUnit writers, sorted and deduplicated findings

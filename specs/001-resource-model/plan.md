@@ -34,13 +34,15 @@ testdata/validate/       # one directory per test case
 
 ## Data flow
 
-1. **Load:** walk `platform/` and `domains/*/`, parse each file into a `yaml.Node`, check directory and file name against `kind` and the names in the content, record file and positions. Loading errors become findings; the file is skipped for later stages.
+1. **Load:** walk `platform/` and `domains/*/`, parse each file into a `yaml.Node`, check directory and file name against `kind` and the names in the content, record file and positions. Loading errors become findings; the file is skipped for later stages. Then read the `-f` inputs; each of their resources replaces the loaded resource with the same identity or is added.
 2. **Schema:** convert each node to a generic value and validate it against the kind's JSON Schema. Map schema errors back to node positions via the instance location (JSON pointer).
 3. **Merge:** for each environment, merge `domain.<env>.yaml` into `domain.yaml`. Every merged value keeps the `yaml.Node` it came from, so later findings point to the override line when the value came from there.
 4. **Decode:** decode the base and every merged variant into typed structs in `internal/model`.
-5. **Index:** build one index for the base and one per environment: clients by domain and name and by effective `clientId`, APIs by domain and name and by host, contracts by providing domain, definitions by name and version, named policies by domain and name.
+5. **Index:** build one index for the base and one per selected environment: clients by domain and name and by effective `clientId`, APIs by domain and name and by host, contracts by providing domain, definitions by name and version, named policies by domain and name.
 6. **Rules:** run every rule against each index. A rule is a function `func(*Index, *Context) []Finding`. `Context` carries the validation date and the environment. Findings are deduplicated across environments.
-7. **Report:** sort findings and write the requested format. Compute the exit code.
+7. **Report:** keep only findings whose resource is in scope (for findings with two resources, one is enough), sort them and write the requested format. Compute the exit code.
+
+The context decides what is loaded in step 1; the scope is a flag on every loaded resource and is used only in step 7, so rules never need to know about it. With `--context platform`, the reference and duplicate rules emit `SCOPE_UNCHECKED` when the other side is not loaded.
 
 Every finding carries the `yaml.Node` of the offending field, so line and column always point to the field, not to the file start.
 
