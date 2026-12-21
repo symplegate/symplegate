@@ -126,6 +126,8 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | C-06 | `test` | run sample requests against an API | V1 |
 | C-07 | `policy new` | scaffold a custom policy | Later |
 | C-08 | Output as JSON and JUnit, stable exit codes | for all commands | MVP |
+| C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | V1 |
+| C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 
 ### Extensions and Artifacts
 
@@ -173,6 +175,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | R-11 | Serve multiple gateways from one repository | V1 |
 | R-12 | Operation without internet access | Later |
 | R-13 | Central xDS control plane instead of files | Later |
+| R-14 | Hardened gateway pod: ServiceAccount token only for the agent, read-only root file systems, one UID per container | V1 |
 
 ## Draft: Standard Policy Format
 
@@ -646,7 +649,7 @@ Decided: validators that parse untrusted bodies run as separate containers in th
 
 **Rule (decided): dynamic code only as Wasm, native code only as a container image.**
 
-- **Native `ext_proc` code** is a container image. A `PolicyDefinition` with `implementation.type: extProc` names image and digest in addition to `service` (spec 001 does not include `image` and `digest` for `extProc` yet); the renderer generates the sidecar list of the gateway pod from it, with socket volume and resource limits. A new or changed validator image means a pod rollout with connection draining.
+- **Native `ext_proc` code** is a container image. A `PolicyDefinition` with `implementation.type: extProc` names it in the optional `local` block; without `local`, `service` is an external service as before. `gwr workload render` turns it into a container of the gateway pod (see Integrating Local Services). A new or changed validator image means a pod rollout with connection draining.
 - **The agent does not run native binaries.** A runner that starts binaries fetched at runtime would bypass image scanning, signature checks at admission (e.g. Kyverno with cosign) and per-container permissions, would have no sandbox, and would make all binaries share one container. With untrusted clients this is the part that must stay hardened.
 - **Code changes rarely, data often.** The agent loads only data (OAS, WSDL, XSD) at runtime, so frequent changes need no rollout.
 
@@ -660,9 +663,11 @@ spec:
     capabilities: [reads-body, can-reject]
   implementation:
     type: extProc
-    image: registry.internal/gateway/validators/oas:1.0.0
-    digest: sha256:9c2f...
     service: oas                    # socket /var/run/gwr/proc/oas.sock
+    local:                          # optional: runs in the gateway pod
+      image: registry.internal/gateway/validators/oas:1.0.0
+      digest: sha256:9c2f...
+      resources: { cpu: 500m, memory: 256Mi }
     needs: [requestHeaders, requestBody]
     timeout: 200ms
     onFailure: deny
@@ -684,6 +689,61 @@ The first level covers V-01 and V-02, where the specs change often and the valid
 ```
 
 As with Wasm, the agent writes the data first and only then the ECDS file that points to it. The validator watches its directory and switches atomically.
+
+`local` is used instead of `sidecar` because the same definition applies to Docker Compose and VMs. If two definitions use the same `service`, they must point to the same image and digest; otherwise validation fails.
+
+### Integrating Local Services
+
+Proposal. The bundle and the workload are rendered by separate commands, because they have different consumers and change at a different pace:
+
+| Output | Command | Goes to | Changes with |
+| --- | --- | --- | --- |
+| Bundle | `gwr render` | OCI registry, loaded by the agent at runtime | domain and platform pull requests, often |
+| Workload | `gwr workload render` | cluster via Helm, Argo CD or Flux | platform pull requests, rarely |
+
+`gwr workload render` reads only platform resources: the `Gateway`, the `Environment` and all `PolicyDefinition`s with `local`. It renders every local service, not only those used by an API right now. Otherwise the first OAS policy in a domain pull request would trigger a pod rollout. Domain files are not needed, so the two pipelines stay separate.
+
+**Pod layout.** Agent and validators run as native sidecars (`initContainers` with `restartPolicy: Always`), each with a `startupProbe`; validators check for their socket. Kubernetes starts native sidecars in order and starts the next one only after the startup probe of the previous one has succeeded ([Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)). The order is agent, validators, Envoy, so Envoy only accepts traffic once configuration and all sockets are there (R-09).
+
+**Hardening (R-14).** Assessed, not yet tested:
+
+- `automountServiceAccountToken: false` on the pod. Only the agent container gets the ServiceAccount token, as a projected volume. Otherwise a compromised validator could log in to Vault.
+- Every container: `readOnlyRootFilesystem`, `runAsNonRoot`, no capabilities, its own UID. Sockets are readable only by Envoy and the respective validator.
+- Limitation: all containers share the pod's network. A `NetworkPolicy` applies to the whole pod, not per container.
+
+**Gateway parameters.** A new platform kind `Gateway` holds what the workload needs and the bundle does not. It also allows several gateways from one repository (R-11). Values such as `replicas` can differ per environment (G-03); the format is still open.
+
+```yaml
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata:
+  name: main
+spec:
+  envoy: { image: envoyproxy/envoy:v1.36.2, digest: sha256:... }
+  agent: { image: registry.internal/gateway-agent:1.0, digest: sha256:... }
+  replicas: 3
+  resources:
+    envoy: { cpu: "1", memory: 512Mi }
+```
+
+**Output formats.** The container fragment is the core; a complete Deployment is the same fragment with a wrapper.
+
+```text
+gwr workload render --gateway main --env prod --format <format>
+  containers        initContainers (agent, validators), volumes, volumeMounts for Envoy
+  helm-values       the same fragment as a values file
+  kustomize-patch   patch for an existing Deployment
+  kubernetes        complete Deployment
+  compose           later (R-03)
+gwr workload verify <manifest.yaml | ->
+```
+
+**Existing Helm chart.**
+
+1. **Chart you maintain:** the template takes over `.Values.gatewright.initContainers` and `.Values.gatewright.volumes` once. The pipeline then runs `helm upgrade -f values.yaml -f gatewright-values.yaml`.
+2. **Chart you cannot change:** `helm upgrade --post-renderer` with the `kustomize-patch` from `gwr`. The chart stays as it is.
+
+A fragment cannot enforce pod-level settings such as `automountServiceAccountToken: false`. `gwr workload verify` therefore checks the final manifest, e.g. `helm template … | gwr workload verify -`: required sidecars, digests, startup order and hardening. The pipeline fails if anything is missing. The same check can detect drift against the running cluster (G-07).
 
 ### Files on the Gateway
 
