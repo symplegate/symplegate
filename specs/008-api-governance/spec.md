@@ -89,7 +89,7 @@ apis:
   invoices:
     description: Create and query invoices for partners
     docs: https://developer.example.com/invoices
-    openapi: files/invoices.oas.yaml
+    openapi: files/invoices/1.4.2/openapi.yaml
     host: invoices.example.com
     upstream: https://invoices.internal
     labels: { exposure: partner }
@@ -206,8 +206,8 @@ groups/
 ├── billing/
 │   ├── group.yaml                          # APIs invoices and invoices-v2 with labels, openapi, lifecycle
 │   └── files/
-│       ├── invoices.oas.yaml               # OpenAPI document, named by the API: files/invoices.oas.yaml
-│       └── invoices-v2.oas.yaml
+│       ├── invoices/1.4.2/openapi.yaml     # OpenAPI document, named by the API (layout: spec 009)
+│       └── invoices-v2/2.0.0/openapi.yaml
 └── sales/
     ├── group.yaml                          # optional: rulesets and policyExemptions for sales and below
     └── orders/
@@ -248,7 +248,7 @@ Decided (open decision 21). `check` is an expression in the Common Expression La
 
 | Variable | Fields |
 | --- | --- |
-| `api` | `group`, `name`, `family`, `version` (see API versions), `owner` (inherited if the group sets none), `host`, `upstream`, `labels`, `description`, `docs`, `openapi`, `wsdl`, `lifecycle` (`deprecated`, `sunset`, `successor`, `afterSunset`), `document` (`title`, `version`, `servers`, `securitySchemes`), `routes`, `plans`, `contracts` |
+| `api` | `group`, `name`, `family`, `version` (see API versions), `owner` (inherited if the group sets none), `host`, `upstream`, `labels`, `description`, `docs`, `openapi`, `wsdl`, `lifecycle` (`deprecated`, `sunset`, `successor`, `afterSunset`), `document` (`title`, `version`, `stage` from spec 009, `servers`, `securitySchemes`), `routes`, `plans`, `contracts` |
 | `route` | `path`, `methods`, `default`, `drop`, `policies` |
 | `route.policies[]` | the resolved instances of spec 002: `id`, `name`, `version`, `category`, `directions`, `config`, `required` (true if a binding contributes) |
 | `plan` | `name`, `rateLimit` |
@@ -293,6 +293,10 @@ rules:
 
 An incompatible version is a new API with its own name, e.g. `invoices-v2`, and its own host, contracts and lifecycle. Both run side by side until the old one is retired. If all clients agree to an incompatible change, an exemption with a short expiry allows it.
 
+A document in development, e.g. `1.5.0-dev.3` (spec 009), is compared with the document in `group.yaml` instead of the base, and violations are only warnings.
+
+`builtin: document-immutable` is violated if the document has the same stable version as in the base but other content. Details are in spec 009.
+
 The list of built-in rules is fixed per `gwr` version. It is meant for checks that cannot be written as an expression.
 
 ## Comparing with the state before the change
@@ -305,7 +309,7 @@ gwr validate --base ../base
 ```
 
 - `gwr` reads only `groups/` from the base and combines it with the platform resources of the current state. Both sides are thus judged by the same rules.
-- **Change rules** are rules whose expression reads `old` or `today`, rules with `target: removed-api`, and `openapi-breaking`. They are checked only for targets that are new or differ from the base. `today` belongs here so that time alone never turns a passing repository into a failing one (principle of spec 001): a contract is judged when it is written or changed, not every day.
+- **Change rules** are rules whose expression reads `old` or `today`, rules with `target: removed-api`, `openapi-breaking` and `document-immutable`. They are checked only for targets that are new or differ from the base. `today` belongs here so that time alone never turns a passing repository into a failing one (principle of spec 001): a contract is judged when it is written or changed, not every day.
 - **Identity:** an API is the same if group path and name are the same, a route if path and methods are the same, a plan by its name, a contract by client and API.
 - **Without `--base`,** change rules are not checked, and `validate` reports `RULE_NEEDS_BASE` (severity `info`) once per ruleset. The pipeline templates (G-11) always pass a base in pull requests.
 
@@ -340,7 +344,7 @@ Proposal, open decision 23. An incompatible version is an API of its own (see Bu
 - A family consists of the APIs of one group with the same family name. Two APIs with the same version in it, e.g. `invoices` and `invoices-v1`, are `API_VERSION_DUPLICATE`.
 - `gatewright.org/version` is a built-in label (spec 002). It therefore also works in a `PolicyBinding`, e.g. to require another policy from version 2 on.
 - Every version has its own host, because a host belongs to exactly one API (spec 001). Versions in the path (`/v1/...`, `/v2/...`) on one host are routes of a single API. They share contracts, labels and lifecycle, and rules tell them apart with `target: route`.
-- A minor version is a compatible change of the same API. It appears only in the OpenAPI document (`api.document.version`).
+- A minor version is a compatible change of the same API. It appears only in the OpenAPI document (`api.document.version`, spec 009).
 
 **Within a version** the API stays compatible, except for a preview `v0`:
 
@@ -493,10 +497,11 @@ gwr report [path] [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [-
 ```text
 $ gwr report --group billing,sales/orders --env prod --now 2027-01-15
 billing:invoices      team-billing@example.com   exposure=partner
+  document            1.4.2 (stable)
   lifecycle           deprecated 2027-04-01, sunset 2027-12-31, successor invoices-v2
   contracts           sales/orders:orders-app (team-sales@example.com), until 2027-12-31
   external-apis       4 met, 1 violated, 2 not checked
-    violated          openapi-style/operation-operationId: 3 places, first files/invoices.oas.yaml:41
+    violated          openapi-style/operation-operationId: 3 places, first files/invoices/1.4.2/openapi.yaml:41
 billing:invoices-v2   team-billing@example.com   exposure=partner
   external-apis       5 met, 2 not checked
 sales/orders:orders   team-sales@example.com     exposure=partner
@@ -522,6 +527,7 @@ The catalog contains rulesets as a starting point (P-10). Like definitions, they
 | `openapi-baseline` | operation ids, descriptions, declared error responses, `servers` contains the API's host | `warn` |
 | `openapi-security` | rules based on the OWASP API Security Top 10 | `warn` |
 | `openapi-compatible` | `builtin: openapi-breaking` for every version except `v0` | `new` |
+| `stable-documents` | only released documents in `prod`, and `builtin: document-immutable` (spec 009) | `all` |
 | `api-versions` | rules between versions as in the example above | `warn` |
 
 ## Validation rules
@@ -583,13 +589,13 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 4. `check: api.hostname != ""` (unknown field), `check: route.path != ""` with target `api`, and `check: api.host` (not a boolean) each produce `RULESET_EXPRESSION` at the ruleset, also in a repository without APIs. `check: plan.rateLimit.burst <= 10` with target `plan` compiles and produces `RULE_FAILED` for a plan without `burst`.
 5. `enforce: new`: an API that violates `documented` in the base and in the current state produces a warning and exit code 0. A second API added with the same violation produces an error. Without `--base`, both produce warnings, and `RULE_NEEDS_BASE` is reported once.
 6. A contract with `expires` two years after `--now` that is not in the base produces `RULE_VIOLATED` for `contract-duration`. The same contract, unchanged in the base, produces nothing, at any `--now`.
-7. Removing an operation from `invoices.oas.yaml` produces `RULE_VIOLATED` for `compatible`; adding an optional parameter does not. With an exemption for `external-apis/compatible`, the removal produces no finding.
+7. Removing an operation from the OpenAPI document of `invoices` produces `RULE_VIOLATED` for `compatible`; adding an optional parameter does not. With an exemption for `external-apis/compatible`, the removal produces no finding.
 8. Removing the API `invoices` produces `RULE_VIOLATED` for `announced-removal`, unless its `sunset` in the base lies before `--now`.
 9. An OpenAPI document with the path `/invoiceItems` produces `RULE_VIOLATED` with `rule: external-apis/openapi-style/paths-kebab-case` at the line in the document. A Spectral file with `extends: https://...` or `functions` produces `RULESET_OPENAPI`, and no network access takes place.
 10. With the exemption `orders-legacy-host`, `orders` produces no finding for `host-domain` until `--now 2027-05-31`. With `--now 2027-06-01`, it produces a warning; if the pull request also changes `orders`, an error.
 11. An exemption with `rule` and `mode` produces `EXEMPTION_FORM`; one for a rule with `exemptible: false` produces `EXEMPTION_NOT_EXEMPTIBLE`; one in the group `sales` for a platform rule produces `EXEMPTION_LEVEL`.
 12. A ruleset in `sales` applies to `sales/orders:orders` and not to `billing:invoices`.
-13. A platform binding that requires `oas-validation@1` without `spec` resolves for `billing:invoices` to `spec: files/invoices.oas.yaml`, with the API field as its source in `gwr explain`. For a matching API without `openapi`, it produces `RESOLVE_CONFIG`.
+13. A platform binding that requires `oas-validation@1` without `spec` resolves for `billing:invoices` to `spec: files/invoices/1.4.2/openapi.yaml`, with the API field as its source in `gwr explain`. For a matching API without `openapi`, it produces `RESOLVE_CONFIG`.
 14. `lifecycle` with `sunset` before `deprecated` produces `API_LIFECYCLE_DATES`. The example in "API lifecycle" yields exactly the headers shown. With `afterSunset: gone`, `prod` has the boundary `2028-01-01T00:00:00Z`; the slice from there on answers `410` with `api_sunset` for `invoices` and is unchanged for all other APIs. With `keep`, there is no such boundary.
 15. `gwr render` produces the same output with and without rulesets.
 16. A repository with 100 APIs, 5 rulesets with 10 expression rules each and 500 contracts still validates in under 2 seconds without OpenAPI rules. With 100 OpenAPI documents of 100 KB each and `openapi-baseline`, it stays under 15 seconds on a CI runner (target, not measured).

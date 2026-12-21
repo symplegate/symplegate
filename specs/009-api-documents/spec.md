@@ -76,7 +76,7 @@ This spec is about the third one.
 
 ## Version and stage of a document
 
-Open decision 24. The version of an OpenAPI document is its field `info.version`. The field is required and means the version of the document, not of the implementation (documented, [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0.html)). It must be a [semantic version](https://semver.org/), and its form gives the stage:
+Decided (open decision 24): the version of a document shows whether it is in development or stable. The version of an OpenAPI document is its field `info.version`. The field is required and means the version of the document, not of the implementation (documented, [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0.html)). It must be a [semantic version](https://semver.org/), and its form gives the stage:
 
 | `info.version` | Stage | Rule |
 | --- | --- | --- |
@@ -208,8 +208,8 @@ The command is a convenience. Teams that maintain the document in the configurat
 
 ## On the gateway
 
-- **All files of a document belong together.** `gwr render` puts the document and every file it references, directly or indirectly, into the bundle: `$ref` in OpenAPI, `import` and `include` in WSDL and XSD. Spec 005 so far names only the file in the property itself, so a WSDL would arrive without its XSD files.
-- **One directory per content.** The path in the bundle is `files/<group-path>/<digest>/<path>`, where `<digest>` is the start of a SHA-256 over all files of the document. A changed document gets a new path, like a Wasm module. The agent writes it first, then the configuration that points to it, and deletes the old directory last. No request then sees a mix of old and new files, and a rollback of the configuration also brings back the old document (assessed, to be tested with the validator).
+- **All files of a document belong together.** `gwr render` puts the document and every file it references, directly or indirectly, into the bundle: `$ref` in OpenAPI, `import` and `include` in WSDL and XSD. Otherwise a WSDL would arrive without its XSD files.
+- **One directory per content.** The path in the bundle is `files/<group-path>/<digest>/<path>` (spec 005), where `<digest>` is the start of a SHA-256 over all files of the document. A changed document gets a new path, like a Wasm module. The agent writes it first, then the configuration that points to it, and deletes the old directory last. No request then sees a mix of old and new files, and a rollback of the configuration also brings back the old document (assessed, to be tested with the validator).
 - **Version and stage are not needed on the gateway.** The path alone decides which document applies. The validator writes `info.version` into its log entries, so a rejected request can be traced to a version.
 - **Origin:** the documents are part of the bundle and therefore covered by its signature (spec 007).
 
@@ -221,29 +221,25 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | --- | --- | --- |
 | `DOCUMENT_VERSION` | error | `info.version`, or the directory name of a WSDL document, is not a semantic version |
 | `DOCUMENT_CHANGED` | error | only `gwr document import`: the stable version already exists with other content |
-| `API_ENVIRONMENT` | error | `environments` of an API names an environment that does not exist |
-| `CONTRACT_API_ENVIRONMENT` | error | a contract lists an environment in which the API does not exist |
 
-Violations of `released` and `immutable` are `RULE_VIOLATED`, an unreadable document is `API_DOCUMENT_INVALID` (both spec 008).
+`API_ENVIRONMENT` and `CONTRACT_API_ENVIRONMENT` for the field `environments` are in spec 001. Violations of `released` and `immutable` are `RULE_VIOLATED`, an unreadable document is `API_DOCUMENT_INVALID` (both spec 008).
 
 ## Changes in other specs
 
-They follow after open decision 24.
-
-| Spec | Change |
-| --- | --- |
-| 001 | field `environments` of an API; `DOCUMENT_VERSION`, `API_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT`; versioned paths in the examples |
-| 002 | built-in label `gatewright.org/stage`; APIs outside their `environments` are left out |
-| 004 | data files under new paths instead of replacing them; delete old directories last |
-| 005 | referenced files in the bundle; path with digest |
-| 008 | `api.document.stage`; `builtin: document-immutable`; `openapi-breaking` for development documents; standard ruleset `stable-documents`; version and stage in `gwr report` |
+| Spec | Change | State |
+| --- | --- | --- |
+| 001 | field `environments` of an API; `API_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT`; versioned paths in the examples | adopted |
+| 002 | built-in label `gatewright.org/stage`; APIs outside their `environments` are missing from the resolved model | adopted |
+| 005 | referenced files in the bundle; path with digest | adopted |
+| 008 | `api.document.stage`; `builtin: document-immutable`; `openapi-breaking` for development documents; standard ruleset `stable-documents`; version and stage in `gwr report` | adopted |
+| 004 | data files under new paths instead of replacing them; delete old directories last | once spec 004 is on `main` (PR 6) |
 
 ## Alternatives considered
 
 | Alternative | Why not |
 | --- | --- |
-| A field `stage: development` or `stable` in `group.yaml` (open decision 24) | the document stays byte-identical when it is released, and WSDL needs no special case. But the team maintains the stage next to the version, both can contradict each other, and the document itself does not show the stage |
-| Stage from the place: a document in an override is in development, one in `group.yaml` is stable (open decision 24) | needs no marking at all, but a new API without a stable version cannot be expressed, and neither can a stable version that only `test` uses |
+| A field `stage: development` or `stable` in `group.yaml` (rejected, open decision 24) | the document stays byte-identical when it is released, and WSDL needs no special case. But the team maintains the stage next to the version, both can contradict each other, and the document itself does not show the stage |
+| Stage from the place: a document in an override is in development, one in `group.yaml` is stable (rejected, open decision 24) | needs no marking at all, but a new API without a stable version cannot be expressed, and neither can a stable version that only `test` uses |
 | States in a registry, as in MuleSoft Exchange with `development`, `stable` and `deprecated` | the rules are the same: development versions can be overwritten and are not available to API Manager, stable ones are immutable (documented, [Exchange](https://docs.mulesoft.com/exchange/lifecycle)). But the state would live outside Git, and a change of state would leave no commit |
 | A reference to a registry, pinned by digest | see "From the team's repository to the policy" |
 | Only the Git revision as version | already there and enough for a rollback, but clients see no version, and `test` and `prod` could not use different documents |
@@ -258,11 +254,10 @@ They follow after open decision 24.
 6. A binding with `gatewright.org/stage: stable` matches `invoices` in `prod` and not in `test`. An API without a document does not match.
 7. `gwr document import` with 1.5.0 changes `group.yaml` in exactly one line, removes the override with 1.5.0-dev.3 and keeps one with 1.6.0-dev.1. A second run changes nothing.
 8. `gwr document import` with 1.4.2 and other content fails with `DOCUMENT_CHANGED` and exit code 1, and no file changes. It works with networking disabled and without a `.git` directory.
-9. A WSDL document that imports an XSD, which includes a second one, leads to three files in the same directory of the bundle. If only the second XSD changes, the path changes.
+9. A WSDL document that imports an XSD, which includes a second one, leads to three files below the same `<digest>` in the bundle. If only the second XSD changes, the path changes.
 10. An API with `environments: [test]` appears in no file of the `prod` bundle. A contract for it with `environments: [prod]` is `CONTRACT_API_ENVIRONMENT`.
 
 ## Open questions
 
-1. Is a semantic version acceptable for every API? A document with a date as version, e.g. `2026-12-21`, would need a new one. An alternative is to treat every version that is not semantic as stable.
-2. Should `released` be part of the platform's standard, or does each organization decide? It is a ruleset and therefore optional so far.
-3. The bundle has one layer for everything (spec 005). With a directory per content, one layer per group would let the agent fetch only what changed. This belongs to the open question in spec 005.
+1. Should `released` be part of the platform's standard, or does each organization decide? It is a ruleset and therefore optional so far.
+2. The bundle has one layer for everything (spec 005). With a directory per content, one layer per group would let the agent fetch only what changed. This belongs to the open question in spec 005.

@@ -84,7 +84,7 @@ apis:
 ```
 
 - Keys and values follow the name pattern of spec 001 (lowercase letters, digits and `-`).
-- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group and `gatewright.org/api` with its name. Teams cannot set keys with the prefix `gatewright.org/`.
+- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group and `gatewright.org/api` with its name. An API with an OpenAPI or WSDL document also has `gatewright.org/stage` with `development` or `stable`, from the version of the document in this environment (spec 009). Teams cannot set keys with the prefix `gatewright.org/`.
 - `metadata.labels` of any kind stay informational and are never used by selectors.
 - An API's labels in an environment are its labels after merging `group.<env>.yaml`, plus the built-in labels. Labels are not inherited from groups; the group is selected with `gatewright.org/group`.
 
@@ -549,7 +549,8 @@ The resolved model is the output of resolution and the input of the renderer. `g
   "apis": [
     {
       "api": "billing:invoices",
-      "labels": { "exposure": "partner", "gatewright.org/api": "invoices", "gatewright.org/group": "billing" },
+      "labels": { "exposure": "partner", "gatewright.org/api": "invoices", "gatewright.org/group": "billing",
+                  "gatewright.org/stage": "stable" },
       "bindings": ["prod-baseline"],
       "routes": [
         {
@@ -586,6 +587,7 @@ The resolved model is the output of resolution and the input of the renderer. `g
 ```
 
 - `from` is the start of the slice, `until` the next boundary; the last slice has no `until`.
+- An API whose `environments` do not include the environment is missing (spec 009).
 - A route that drops policies has `dropped` with their ids.
 - An API after its sunset with `afterSunset: gone` has `gone: true` and empty `routes` and `contracts`; the renderer answers its requests with `410` (spec 003).
 - `id` is the entry's `id` if set, otherwise the definition name for `ref` instances and the policy name for `policy` instances; a second instance of the same definition without `id` in one list gets the suffix `#2`.

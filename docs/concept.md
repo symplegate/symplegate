@@ -683,7 +683,7 @@ spec:
 Proposal, details in [specs/009-api-documents](../specs/009-api-documents/spec.md). The OpenAPI or WSDL document of an API lies in the configuration repository, next to `group.yaml`. Teams name it once, in the field `openapi` or `wsdl` of the API; validator policies take it from there. Three things have a version: the policy (`oas-validation@1`), the API (`invoices-v2`) and the document (`1.5.0`).
 
 - **Import:** the pipeline of the team's own repository calls `gwr document import`, which copies the document with all files it references and sets the field. The pipeline opens the pull request. A link to a registry instead of the content would need network access in `validate` and hide the change from the review.
-- **Stage from the version** (open decision 24): `1.5.0-dev.3` in `info.version` is in development and may change at any time, `1.5.0` is stable and never changes. WSDL has no version field; there the name of the directory counts.
+- **Stage from the version** (decided, open decision 24): `1.5.0-dev.3` in `info.version` is in development and may change at any time, `1.5.0` is stable and never changes. WSDL has no version field; there the name of the directory counts.
 - **Per environment:** `group.yaml` names the stable document, `group.test.yaml` can override it with a development version. A ruleset keeps development versions out of `prod`.
 - **New API:** `environments: [test]` at the API keeps it out of `prod` until its first stable version.
 - **On the gateway,** every document lies with its referenced files in a directory named by its digest, so a request never sees a mix of old and new files (assessed).
@@ -808,7 +808,7 @@ The first level covers V-01 and V-02, where the specs change often and the valid
 ```text
 /var/run/gwr/proc/oas.sock         # OAS validator
 /var/run/gwr/proc/wsdl.sock        # WSDL validator
-/etc/gwr/files/<group-path>/...    # validator data, written by the agent
+/etc/gwr/files/<group-path>/<digest>/...   # validator data, written by the agent
 ```
 
 As with Wasm, the agent writes the data first and only then the ECDS file that points to it. The validator watches its directory and switches atomically.
@@ -992,7 +992,7 @@ Decided. All custom policies share one format, so the renderer needs one generic
 | Configuration of the API | `config` as JSON in the plugin `configuration` | `config` as JSON in `grpc_initial_metadata` of the per-route overrides at the virtual host |
 | Configuration of a route | under a `gatewright` namespace in the route metadata, read via `xds.route_metadata` and `xds.route_name` | `grpc_initial_metadata` of the per-route overrides at the route |
 | Client context | `client_id` and contract from the dynamic metadata of `client-contract` | the same metadata, forwarded via `metadata_options` |
-| Data files | – | path under `/etc/gwr/files/<group-path>/` in the configuration |
+| Data files | – | path under `/etc/gwr/files/<group-path>/<digest>/` in the configuration |
 | Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same |
 | Failure | `onFailure: deny` | `failure_mode_allow: false` |
 
@@ -1136,4 +1136,4 @@ The first three items affect architecture and MVP the most.
 21. **Which language for governance rules?** Decided: CEL for rules about API definitions and the Spectral format for OpenAPI documents, both embedded in `gwr`. Rejected: Rego (OPA). It could replace CEL, but not the Spectral format, needs longer rules for simple conditions, and there is no existing OPA installation to build on. Examples and figures on adoption and maintenance are in [rule-languages.md](../specs/008-api-governance/rule-languages.md).
 22. **What happens after the sunset date of an API?** Decided: configurable per API with `afterSunset`. `keep` only announces the date and leaves the API running, `gone` makes the gateway answer `410 Gone` from that date on, switched by a time slice. Proposal: `keep` is the default; the platform can prescribe a value with a ruleset. See spec 008.
 23. **How does `gwr` know the version of an API?** Proposal: from the name, `invoices-v2` is version 2 of `invoices`, and a name without suffix is version 1. Alternatives: a field `version` with a reference to the previous version, or several versions inside one API entry.
-24. **How is an API document marked as in development or stable?** Proposal: by its semantic version, `1.5.0-dev.3` is in development and `1.5.0` is stable. Alternatives: a field `stage` in `group.yaml`, or the place, i.e. a document in `group.<env>.yaml` is in development and one in `group.yaml` is stable. See spec 009.
+24. **How is an API document marked as in development or stable?** Decided: by its semantic version, `1.5.0-dev.3` is in development and `1.5.0` is stable. Rejected: a field `stage` in `group.yaml`, which could contradict the document, and the place, i.e. a document in `group.<env>.yaml` is in development and one in `group.yaml` is stable, which cannot express a new API without a stable version. See spec 009.
