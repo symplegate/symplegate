@@ -35,7 +35,7 @@ In scope:
 Out of scope:
 
 - How instances become Envoy filters, per-route configuration, and whether one instance needs two filters (spec 003).
-- Which APIs a gateway serves (`Gateway` kind, later spec). The proposal for it uses the selector defined here.
+- Which APIs a gateway serves (`Gateway` kind, later spec). Decided: a gateway selects APIs with the selector defined here.
 - Enforcing an expiry date at runtime between two renders (open question 3).
 - The content of the standard policy catalog.
 
