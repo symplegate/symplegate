@@ -739,6 +739,21 @@ gwr workload render --gateway main --env prod --format <format>
 gwr workload verify <manifest.yaml | ->
 ```
 
+**Where the Envoy configuration lives in Kubernetes.** Proposal. Only the Envoy bootstrap is a ConfigMap; the rendered xDS files are not.
+
+| Part | Rendered by | Reaches the pod via | Changes take effect |
+| --- | --- | --- | --- |
+| Bootstrap: node, admin socket, `path_config_source` for `lds.yaml` and `cds.yaml` | `gwr workload render` | ConfigMap, mounted read-only into Envoy; its content hash as a pod annotation | by a rollout, since Envoy reads the bootstrap only at startup |
+| LDS, CDS, RDS, ECDS, SDS | `gwr render` | bundle in the OCI registry, written by the agent into the `generated` volume | at runtime, without restart |
+
+The xDS files do not go into a ConfigMap, because:
+
+- a ConfigMap holds at most 1 MiB and is meant for non-confidential data, while the agent inserts credential hashes into the files ([Kubernetes documentation](https://kubernetes.io/docs/concepts/configuration/configmap/));
+- a mounted ConfigMap is updated only after the kubelet sync period plus the cache delay (documented in the same place), too slow for suspending a client;
+- the pipeline would need write access to the cluster, contrary to the decided pull model, and Compose and VMs would need a different path.
+
+Envoy could read xDS files from a ConfigMap: `watched_directory` in `path_config_source` exists for the symlink swap Kubernetes uses on ConfigMap updates (documented, [config_source.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/config_source.proto)).
+
 **Existing Helm chart.**
 
 1. **Chart you maintain:** the template takes over `.Values.gatewright.initContainers` and `.Values.gatewright.volumes` once. The pipeline then runs `helm upgrade -f values.yaml -f gatewright-values.yaml`.
