@@ -596,6 +596,8 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 
 Decided. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `push` needs registry credentials and a signing key, and runs only after the merge. Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Where `push --wait` reads the agents' status from is open.
 
+Whether `envoy --mode validate` also loads the LDS, CDS, RDS and ECDS files referenced via `path_config_source` is not documented (assessed only, [command line options](https://www.envoyproxy.io/docs/envoy/latest/operations/cli)). The end-to-end tests check this. If it does not, the pipeline starts Envoy briefly with the rendered files instead and reads `update_success` and `update_rejected`.
+
 In the pipeline Envoy validates with placeholders only. An error caused by real values shows up on the gateway. Envoy then rejects the update and keeps the previous configuration; the agent reports it.
 
 ### Agent as Sidecar
