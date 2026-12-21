@@ -6,7 +6,7 @@ Every artifact that Gatewright produces or loads can be signed, and every compon
 
 The requirement comes from Andreas (2026-12-21): all artifacts must be signable and verifiable, optionally. Bundle signing was already planned (C-04, E-07, spec 005); Wasm modules, container images, validator data, the catalog and the `gwr` releases were only pinned by digest or not covered at all.
 
-Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Signatures". The bundle format is in spec 005 and the agent in spec 004 (drafts in pull requests #5 and #6). This spec owns everything about signatures; "Changes needed in other specs" lists what those specs need to adopt.
+Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Signatures". The bundle format is in [spec 005](../005-bundle-format/spec.md) and the agent in spec 004 (draft in pull request #6). This spec owns everything about signatures; "Changes needed in other specs" lists what those specs need to adopt.
 
 ## Requirements covered
 
@@ -299,8 +299,8 @@ Exit codes and output formats follow spec 001.
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 001 | `Environment.spec.trust` in schema and model; the `TRUST_*` findings of this spec; `platform/trust/` as a known directory for trusted roots | to be adopted after pull request #5 |
-| 005 | section "Signature" points to this spec; the open question on the signature format moves here; manifest field `signature.required`; `push` sign options, self-check and `PUSH_SIGNATURE_REQUIRED`; `push --existing` verifies against the environment; receipt signature (Later) | announced to the spec 005 thread |
+| 001 | `Environment.spec.trust` in schema and model; the `TRUST_*` findings of this spec; `platform/trust/` as a known directory for trusted roots | to be adopted in this pull request once open decisions 18 to 20 are decided |
+| 005 | section "Signature" points to this spec; the open question on the signature format moves here; manifest field `signature.required`; `push` sign options, self-check and `PUSH_SIGNATURE_REQUIRED`; `push --existing` verifies against the environment; receipt signature (Later) | to be adopted in this pull request once open decisions 18 to 20 are decided |
 | 004 | `trust` in `GWR_AGENT_CONFIG` is a copy of `Environment.spec.trust` with embedded trusted roots; mode handling; Wasm signature check (replaces "No separate module signature"); signature stored in the state and checked after restarts; `bundle.layout` verifies only unless `mode: off`; new codes and metric | announced to the spec 004 thread |
 | 003 | `gwr render` sets `signature.required` in the manifest; later `promotion.signers` | for spec 003 |
 | workload spec | `--format admission-policy`; trust and trusted roots in the agent configuration | for the later workload spec |
