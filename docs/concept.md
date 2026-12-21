@@ -141,6 +141,9 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | E-08 | Swap at runtime without dropping connections | V1 |
 | E-09 | Local cache, start even if the registry is unreachable | V1 |
 | E-10 | SDK and test harness for custom Wasm policies | V1 |
+| E-11 | Local `ext_proc` services in the gateway pod, reachable only via Unix socket | V1 |
+| E-12 | Load validator data (OAS, WSDL, XSD) at runtime without restarting the validator | V1 |
+| E-13 | Generic `ext_proc` host that runs Wasm modules outside Envoy | Later |
 
 ### Credentials
 
@@ -266,7 +269,8 @@ Envoy rates the security posture of its Wasm extension as unknown and recommends
 - **Artifacts are not public.** The registry is private and holds only compiled binaries, not source code. This does not replace the other measures, since a binary can be analyzed.
 - **Fail closed.** Wasm policies use `onFailure: deny`.
 - **Isolation from secrets.** The Vault token stays in the agent container, not in Envoy (see Agent as Sidecar).
-- **Proposal:** parsing untrusted bodies (V-06, X-03) goes to `ext_proc` rather than Wasm, and the test harness (E-10) includes fuzzing with malformed input.
+- **Untrusted bodies go to `ext_proc`.** Decided: parsing untrusted bodies (V-01 to V-04, V-06, X-03) runs in a separate process via `ext_proc`, not in Envoy, so a parser flaw cannot affect Envoy or other APIs (see Local ext_proc Services). Wasm stays for small logic on headers.
+- **Proposal:** the test harness (E-10) includes fuzzing with malformed input.
 
 ## Resource Model
 
@@ -603,6 +607,31 @@ spec:
 ```
 
 The agent puts the module into the shared volume and only then writes the ECDS file that points to it via `vm_config.code.local`. Envoy thus never sees a reference to a missing module. The agent deletes old modules only once no ECDS file points to them anymore.
+
+### Local ext_proc Services
+
+Proposal. Validators that parse untrusted bodies run as separate containers in the gateway pod and talk to Envoy via gRPC over a Unix socket in a shared volume. They are never in the agent container, which holds the Vault token, and they receive no secrets.
+
+- **Unix socket:** Envoy supports Unix domain socket addresses (`pipe`, [address.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/address.proto)). `ext_proc` references a cluster via `envoy_grpc`; that cluster gets a `pipe` endpoint and HTTP/2. The combination has not yet been tested in a running Envoy.
+- **Fail closed:** `failure_mode_allow` defaults to `false` and `message_timeout` to 200 ms ([ext_proc.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/extensions/filters/http/ext_proc/v3/ext_proc.proto)). If the validator crashes or hangs, only the affected request is rejected.
+- **Size limits stay in Envoy** (V-05), so oversized bodies never reach the validator.
+
+Containers of a pod are fixed at deployment, so the agent cannot add a new service at runtime. Two levels follow from this:
+
+| Level | What is deployed | What the agent loads at runtime | Change of the validator code |
+| --- | --- | --- | --- |
+| Fixed validators (E-11, E-12) | one container per validator type (OAS, WSDL), image pinned by digest in the Helm chart | OAS, WSDL and XSD files as `Artifact`, one directory per API | rollout of the pod |
+| Generic host (E-13) | one `ext_proc` host container | Wasm modules, run outside Envoy in a standalone runtime, one socket per policy | none, like Wasm in Envoy |
+
+The first level covers V-01 and V-02, where the specs change often and the validator engine rarely. The second level lets the same Wasm module run inside Envoy (`type: wasm`) or isolated (`type: extProc`) by changing only the `implementation` block.
+
+```text
+/var/run/gwr/proc/oas.sock         # OAS validator
+/var/run/gwr/proc/wsdl.sock        # WSDL validator
+/etc/gwr/artifacts/oas/<api>/...   # validator data, written by the agent
+```
+
+As with Wasm, the agent writes the data first and only then the ECDS file that points to it. The validator watches its directory and switches atomically.
 
 ### Files on the Gateway
 
