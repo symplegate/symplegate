@@ -67,6 +67,8 @@ out/
 
 - `envoy/` corresponds to `/etc/envoy/generated/` on the gateway, without the bootstrap (written from the workload) and without `wasm/` (fetched by the agent, see artifacts). `files/` corresponds to `/etc/gwr/files/`.
 - File names are the resource names. RDS, ECDS and SDS files hold exactly one resource each, because Envoy rejects such files with more than one (see concept, chapter 5 revisions).
+- **Names:** resource names and file names (without `.yaml`) use only `a-z`, `0-9` and `-`, so they appear unchanged in Envoy's statistic names, which the agent reads (spec 004).
+- **File content:** every xDS file is a `DiscoveryResponse` with `resources` and without `version_info`. The agent sets `version_info` to a hash of the final content after substitution and uses it to confirm that Envoy took the file (spec 004).
 - Only regular files; no symbolic links, no absolute paths, no `..`.
 - **Canonical YAML:** keys sorted, no anchors or aliases, UTF-8, LF line endings, a final newline. The renderer re-encodes Envoy resources instead of writing the output of `protojson` directly, because that output is deliberately not stable across builds (documented, [protojson](https://pkg.go.dev/google.golang.org/protobuf/encoding/protojson)).
 
@@ -193,17 +195,27 @@ The agent (spec 004) applies a bundle in this order. Any failure before step 7 l
 4. Fetch every artifact by digest and verify it.
 5. Check that every socket listed in `services` exists.
 6. Resolve every entry in `credentials`. A missing or malformed value refuses the whole bundle (fail closed).
-7. Write files that changed after substitution, each by atomic rename, referenced files before referencing ones: Wasm modules and data files, then SDS, ECDS, RDS, CDS and finally LDS.
-8. Delete files no longer listed, and Wasm modules no ECDS file references.
-9. Read `update_success` and `update_rejected` via the admin socket. If Envoy rejected an update, rewrite the files of the previous bundle and report both digests.
+7. Write files that changed after substitution, each by atomic rename, in stages so that referenced resources exist before the resources that reference them:
 
-The write order and the rollback in step 9 are assessed: file-based xDS applies each file on its own, so a bundle cannot be switched atomically as a whole.
+   | Stage | Files | Reason |
+   | --- | --- | --- |
+   | 1 | Wasm modules, data files | referenced by ECDS |
+   | 2 | SDS, CDS | clusters are referenced by routes and by `ext_proc` filters |
+   | 3 | ECDS, RDS | referenced by listeners |
+   | 4 | LDS | |
+
+   Each stage is confirmed via Envoy's statistics before the next one starts (spec 004).
+8. Delete files no longer listed, and Wasm modules no ECDS file references.
+9. If Envoy rejects an update, rewrite the files of the previous bundle and report both digests.
+
+The staged order and the rollback in step 9 are assessed: file-based xDS applies each file on its own, so a bundle cannot be switched atomically as a whole.
 
 ## Findings and exit codes
 
 | Code | Command | Rule |
 | --- | --- | --- |
 | `BUNDLE_PATH` | `bundle` | absolute path, `..`, symbolic link or file outside `envoy/` and `files/` |
+| `BUNDLE_NAME` | `bundle` | an xDS resource or file name with characters other than `a-z`, `0-9` and `-`, or a file in `envoy/` with `version_info` |
 | `BUNDLE_UNLISTED_FILE` | `bundle` | file in the directory but not in `files` |
 | `BUNDLE_DIGEST` | `bundle` | content does not match the SHA-256 in `files` |
 | `BUNDLE_FORMAT` | `bundle`, `push` | unknown `formatVersion` or invalid manifest |
@@ -235,4 +247,5 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 - Signature format: Sigstore bundle via OCI referrers, or Notation? Both are assessed only.
 - Should validator data get its own layer per domain, so a large OAS change does not re-transfer everything?
 - Which Envoy fields are really passed on unchecked, so placeholders can stand there? To be verified per filter in spec 003 and in the end-to-end tests.
-- Where does `push --wait` read the agents' status from?
+- Where does `push --wait` read the agents' status from? Spec 004 (PR 6) proposes status records in a separate registry repository.
+- Should a missing client hash block only that client instead of refusing the whole bundle (step 6)? Asked in spec 004 (PR 6).

@@ -6,7 +6,8 @@ Work through in order. Tick off each task when its tests pass.
 
 - [ ] Manifest types, canonical JSON, `formatVersion` 1
 - [ ] Path rules and complete, sorted file list with SHA-256
-- [ ] Canonical YAML writer for Envoy resources
+- [ ] Canonical YAML writer for Envoy resources, as `DiscoveryResponse` without `version_info`
+- [ ] Name rule `a-z`, `0-9`, `-` for resources and files; finding `BUNDLE_NAME`
 - [ ] Placeholder syntax and `credentials` entries; check that placeholders are whole scalars
 
 ## Bundle
