@@ -63,11 +63,12 @@ out/
 │   ├── rds/<route-config>.yaml    # one resource per file
 │   ├── ecds/<filter-config>.yaml  # one resource per file
 │   └── sds/<secret>.yaml          # one resource per file
-├── files/<group-path>/<path>      # validator data referenced via x-type: file, also with x-from; <path> is the path below files/ of the group
+├── files/<group-path>/<digest>/<path>   # validator data referenced via x-type: file, also with x-from; <path> is the path below files/ of the group
 └── schedule/<n>/envoy/...         # files that change at boundary n (see Schedule)
 ```
 
 - `envoy/` corresponds to `/etc/envoy/generated/` on the gateway, without the bootstrap (written from the workload) and without `wasm/` (fetched by the agent, see artifacts). `files/` corresponds to `/etc/gwr/files/` and holds only documents that a resolved policy uses; an OpenAPI document that only rulesets read (spec 008) stays out.
+- **Validator data:** a document goes into the bundle with every file it references, directly or indirectly (`$ref` in OpenAPI, `import` and `include` in WSDL and XSD). `<path>` is the path below the group's `files/`, so relative references keep working. `<digest>` is the first 12 hex characters of the SHA-256 over the sorted list of these paths and the SHA-256 of each file. Changed content therefore gets a new path, and the configuration that points to it changes in the same bundle (spec 009).
 - File names are the resource names. RDS, ECDS and SDS files hold exactly one resource each, because Envoy rejects such files with more than one (see concept, chapter 5 revisions).
 - **Names:** resource names and file names (without `.yaml`) use only `a-z`, `0-9` and `-`, so they appear unchanged in Envoy's statistic names, which the agent reads (spec 004).
 - **File content:** every xDS file is a `DiscoveryResponse` with `resources` and without `version_info`. The agent sets `version_info` to a hash of the final content after substitution and uses it to confirm that Envoy took the file (spec 004).
@@ -92,7 +93,7 @@ out/
   "files": [
     { "path": "envoy/lds.yaml", "type": "lds", "sha256": "..." },
     { "path": "envoy/ecds/billing-client-contract.yaml", "type": "ecds", "sha256": "..." },
-    { "path": "files/billing/api-specs/invoices/openapi.yaml", "type": "data", "sha256": "..." }
+    { "path": "files/billing/9f2c4e1ab03d/api-specs/invoices/1.4.2/openapi.yaml", "type": "data", "sha256": "..." }
   ],
   "artifacts": [
     { "type": "wasm", "name": "client-contract",

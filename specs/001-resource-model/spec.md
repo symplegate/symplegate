@@ -92,7 +92,7 @@ Decided: data files lie in one directory `files/` per group and for the platform
 
 | Directory | Content | Second level | Named by |
 | --- | --- | --- | --- |
-| `files/api-specs/` | OpenAPI documents (YAML or JSON), WSDL, XSD | the API, e.g. `invoices/openapi.yaml` | `openapi` or `wsdl` of an API, `x-type: file` in a policy's config |
+| `files/api-specs/` | OpenAPI documents (YAML or JSON), WSDL, XSD | the API, below it the version, e.g. `invoices/1.4.2/openapi.yaml` (spec 009) | `openapi` or `wsdl` of an API, `x-type: file` in a policy's config |
 | `files/api-rules/` | rules for API documents, e.g. in the Spectral format | the format, e.g. `openapi/style.yaml` | `openapi` of a rule in a `Ruleset` (spec 008) |
 | `files/policy-data/` | other files a policy needs | the policy definition, e.g. `waf/custom-rules.conf` | `x-type: file` in a policy's config |
 | `files/trusted-roots/` | Sigstore trusted roots (JSON), only below `platform/` | none, e.g. `github.json` | `keyless.trustedRoot` of a signer in `Environment.spec.trust` (spec 007) |
@@ -141,7 +141,7 @@ spec:
   apis:                                    # billing as provider
     invoices:
       description: Create and query invoices for partners
-      openapi: files/api-specs/invoices/openapi.yaml
+      openapi: files/api-specs/invoices/1.4.2/openapi.yaml
       host: invoices.example.com
       upstream: https://invoices.internal
       labels: { exposure: partner }
@@ -174,7 +174,8 @@ spec:
 | `apis.<name>.upstream` | yes | `http` or `https` URL |
 | `apis.<name>.description` | no | one or two sentences |
 | `apis.<name>.docs` | no | `https` URL of the documentation |
-| `apis.<name>.openapi`, `apis.<name>.wsdl` | no | OpenAPI or WSDL document, relative to the group directory; at most one of the two (spec 008) |
+| `apis.<name>.openapi`, `apis.<name>.wsdl` | no | OpenAPI or WSDL document, relative to the group directory; at most one of the two (spec 008); its version gives the stage `development` or `stable` (spec 009) |
+| `apis.<name>.environments` | no | environments in which the API exists, e.g. `[test]` for an API in development; default: all; cannot be overridden (spec 009) |
 | `apis.<name>.lifecycle` | no | `{ deprecated, sunset?, successor?, afterSunset? }` (spec 008) |
 | `apis.<name>.labels` | no | free labels (keys and values with the name pattern), used by binding and gateway selectors; optionally checked by a `LabelDefinition` (spec 002) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
@@ -378,9 +379,9 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `OVERRIDE_ENVIRONMENT` | error | `group.<env>.yaml` names an environment that does not exist |
-| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, changes the length of a list, or changes a route's `drop` or an API's `lifecycle` |
+| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, changes the length of a list, or changes a route's `drop` or an API's `lifecycle` or `environments` |
 
-All later rules run once on `group.yaml` and once per environment on the merged result. A finding that occurs only after merging points to the line in the override file.
+All later rules run once on `group.yaml` and once per environment on the merged result. In an environment that is not in its `environments`, an API is left out together with its contracts. A finding that occurs only after merging points to the line in the override file.
 
 ### References
 
@@ -402,6 +403,7 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `CLIENT_ID_DUPLICATE` | error | the same effective `clientId` in two clients, across all groups |
 | `API_HOST_DUPLICATE` | error | the same `host` in two APIs, across all groups |
 | `API_ROUTE_DUPLICATE` | error | two routes of one API with the same path and an overlapping method |
+| `API_ENVIRONMENT` | error | `environments` of an API names an environment that does not exist |
 
 ### Policies and definitions
 
@@ -429,6 +431,7 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `PLAN_NO_DEFINITION` | error | plans exist but no `rate-limit` definition exists |
 | `CONTRACT_PLAN` | error | plan does not exist in that API |
 | `CONTRACT_ENVIRONMENT` | error | an environment that does not exist |
+| `CONTRACT_API_ENVIRONMENT` | error | the contract lists an environment in which the API does not exist; without a list, it applies wherever the API exists |
 | `CONTRACT_SUSPENDED_REASON` | error | `suspended: true` without `reason` |
 | `CONTRACT_OVERRIDE` | error | an `overrides` key is not a property of `rateLimit`, or the value violates its schema |
 | `CONTRACT_EXPIRED` | warning | `expires` lies in the past; the contract grants no access |
