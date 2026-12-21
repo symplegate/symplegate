@@ -90,7 +90,7 @@ type Store interface {
 
 - `file`: `os.ReadFile(filepath.Join(pathPrefix, path))`, JSON object. A missing file is `ErrNotFound`.
 - `env`: `os.LookupEnv`; the variable name is derived from the path. Two paths that map to the same variable name are a configuration error.
-- `vault`: login `POST /v1/auth/kubernetes/login`, renew `POST /v1/auth/token/renew-self`, read `GET /v1/<mount>/data/<rest>`; 404 is `ErrNotFound`, every other non-2xx answer an error. The token never leaves the client struct, and errors are built without request or response bodies.
+- `vault`: login `POST /v1/auth/kubernetes/login`, renew `POST /v1/auth/token/renew-self`, read `GET /v1/<mount>/data/<rest>`, with `?version=<n>` for a pinned credential (option); 404 is `ErrNotFound`, every other non-2xx answer an error. The token never leaves the client struct, and errors are built without request or response bodies.
 
 ## State
 

@@ -157,7 +157,7 @@ If step 4 fails, the agent retries with backoff (1 s, doubling up to 30 s) and `
 | Every | The agent |
 | --- | --- |
 | `bundle.pollInterval` (30 s) | resolves the environment tag to a digest with a HEAD request on the manifest and applies the bundle if the digest differs from the applied one and is not marked as rejected |
-| `credentials.refreshInterval` (15 min) | reads all credential values and rewrites the files whose values changed; values are also read when a bundle is loaded and on `POST /sync` |
+| `credentials.refreshInterval` (15 min) | reads all credential values without a pinned version and rewrites the files whose values changed; values are also read when a bundle is loaded and on `POST /sync` |
 | 60 s | checks the files on disk and the versions Envoy reports against its state (see Drift) |
 | at the next boundary of the applied bundle | switches to the next time slice (see Time slices) |
 | at two thirds of the Vault token's TTL | renews the token; logs in again if renewal fails |
@@ -176,7 +176,7 @@ The load grows with the number of agents, i.e. gateways × environments × repli
 | --- | --- | --- |
 | Tag check (HEAD on the manifest, no body) | agents × 60 / `pollInterval` | 10 s everywhere: 9,600; prod 10 s and 60 s elsewhere: 3,600; 30 s everywhere: 3,200 |
 | Bundle and module downloads | only when the digest changes | a push to one environment of one gateway: one download per replica |
-| Secret store reads | agents × credentials / `refreshInterval` | 200 credentials per gateway: 320,000 at 60 s, 21,000 at 15 min |
+| Secret store reads | agents × credentials without a pinned version / `refreshInterval`, plus all credentials once per bundle load | 200 credentials per gateway: 320,000 at 60 s, 21,000 at 15 min, none between bundles if all versions are pinned |
 
 - **Registry:** cloud registries throttle reads. Azure Container Registry, for example, allows about 10,000 reads (`GET`, `HEAD`) per minute per registry and 5,000 per identity in Basic and Standard, twice that in Premium, and answers `429` with `Retry-After` above it (documented, [service tiers](https://learn.microsoft.com/azure/container-registry/container-registry-skus), best effort without SLA). 9,600 per minute would be at the registry limit and above the limit of a single identity. Recommendation: a longer interval outside prod and one pull identity per environment.
 - **Secret store:** the larger load. Rotation does not need a short interval, because `sha256Previous` keeps the old secret valid during the switch; an urgent block goes through the bundle (suspending the contract) or `POST /sync`. Hence 15 minutes instead of 60 seconds. How much a Vault cluster sustains is assessed only.
@@ -331,7 +331,19 @@ Hash values must be 64 lowercase hex characters; anything else is malformed.
 
 ### Rotation
 
-The agent reads all values every `credentials.refreshInterval` (load: see Load on registry and secret store). When a value changes, it rewrites only the files listed for that id in the manifest's `credentials` entry, with the same stages, confirmation and rollback as a bundle. Envoy does not restart. With `sha256Previous` the old and the new secret are both valid until the old hash is removed from the store (S-04). The organization's rotation process must keep `sha256Previous` for longer than `refreshInterval` after the new hash is written, so that every agent has read the new value before the old one disappears.
+Two ways, per credential. Both are a proposal; which one applies is open question 5.
+
+| | Without `version` | With `version` (option) |
+| --- | --- | --- |
+| Reference | `<pathPrefix>/<path>` | `<pathPrefix>/<path>`, version *n* of Vault KV version 2 |
+| Read | on bundle load, on `POST /sync` and every `refreshInterval` | on bundle load and on `POST /sync` only |
+| Rotation | the organization writes a new value; agents pick it up within `refreshInterval` | a commit raises `version`, and the next bundle carries it |
+| Overlap | `sha256Previous` in the new value | `sha256Previous` in the value of version *n* |
+| Load on the store | continuous | only when bundles are loaded |
+
+**With `version`:** the client entry names the version (e.g. `credential: { version: 8 }` in spec 001), the manifest's `credentials` entry carries it (spec 005), and the agent reads `<mount>/data/<rest>?version=8` (assessed, Vault KV version 2 API). A bundle then fixes exactly which hash is valid, a rotation shows up in Git, and between bundles the agent reads nothing. A version that was deleted, destroyed or pruned by the mount's `max_versions` counts as not found, so only that client is denied (see Missing values). The secret management outside Gatewright then has to open a pull request for every rotation. Versions exist only in `vault`; `gwr validate` would reject `version` with the stores `file` and `env` (spec 001). A platform rule could require `version` in prod.
+
+**Without `version`:** the agent reads the values every `credentials.refreshInterval` (load: see Load on registry and secret store). When a value changes, it rewrites only the files listed for that id in the manifest's `credentials` entry, with the same stages, confirmation and rollback as a bundle. Envoy does not restart. With `sha256Previous` the old and the new secret are both valid until the old hash is removed from the store (S-04). The organization's rotation process must keep `sha256Previous` for longer than `refreshInterval` after the new hash is written, so that every agent has read the new value before the old one disappears.
 
 ## Artifacts and state
 
@@ -493,6 +505,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 005 | a missing client credential becomes an empty list instead of refusing the bundle | waiting for Andreas |
 | 005 | open question "Where does `push --wait` read the agents' status from?" answered by status records | waiting for Andreas |
 | 001 | remove `secretStore.type: kubernetes`; possibly fields for the KV mount and version | waiting for Andreas |
+| 001, 005 | optional `credential.version` on the client, carried as `version` in the manifest's `credentials` entry; only with `vault` | option, waiting for Andreas |
 | 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials, artifacts and sockets cover every slice | adopted in pull request #5 (`schedule`, step 7) |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
 
@@ -504,7 +517,7 @@ For Andreas:
 2. **Missing client hash:** deny only that client (proposal), or refuse the whole bundle as spec 005 says today?
 3. **Secret stores:** remove `kubernetes` (proposal) and move `vault` from V1 into the MVP, because the design relies on it in production?
 4. **New pods while the registry is down (E-09):** rely on a registry mirror in the cluster (proposal, no agent change), or give the agent a persistent cache volume?
-5. **Intervals:** take `pollInterval` and `credentialRefreshInterval` from the `Gateway` per environment (proposal), with defaults 30 s and 15 minutes; e.g. prod 10 s, other environments 60 s?
+5. **Intervals and pinned versions:** take `pollInterval` and `credentialRefreshInterval` from the `Gateway` per environment (proposal), with defaults 30 s and 15 minutes, e.g. prod 10 s and 60 s elsewhere? And should a client be able to pin its credential to a Vault KV `version` (option from Andreas), so that the agent reads it only on bundle load and a rotation goes through a commit? Optionally the platform could require `version` in prod.
 
 Technical:
 
