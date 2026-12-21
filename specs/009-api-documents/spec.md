@@ -86,8 +86,8 @@ Decided (open decision 24): the version of a document shows whether it is in dev
 - **Why the version:** semantic versioning already defines both rules. A version with a suffix after a hyphen is a pre-release that may still break, and a released version must not be modified (documented, [items 3 and 9](https://semver.org/)). Build tools already produce such versions, the stage cannot contradict the document, and everyone who reads the document sees it.
 - **`deprecated` is not a stage of a document.** An API is deprecated, not a file; see `lifecycle` in spec 008.
 - **Development and `v0` differ.** `v0` is an API without a promise of compatibility that real clients may use, also in `prod`. A development document is an unfinished version that never reaches `prod`.
-- **WSDL has no version field** (documented, [WSDL 1.1](https://www.w3.org/TR/wsdl.html)). Its version is the name of the directory that contains the document, e.g. `files/api-specs/ledger/2.1.0/ledger.wsdl`.
-- **For OpenAPI, the path below `files/api-specs/` is free** (spec 001), e.g. `files/api-specs/invoices/openapi.yaml`. `gwr document import` uses one directory per version. When a new version replaces an old one, Git recognizes the moved file as a rename and the pull request shows only the changed lines. The first development version next to a stable one appears as a new file (both tested with a small document); there `openapi-breaking` points out what matters for clients.
+- **WSDL has no version field** (documented, [WSDL 1.1](https://www.w3.org/TR/wsdl.html)). Its version is the name of the directory below the API, e.g. `files/api-specs/ledger/2.1.0/ledger.wsdl`.
+- **For OpenAPI, the version directory is optional.** `files/api-specs/invoices/openapi.yaml` is enough as long as there is only one version at a time; `files/api-specs/invoices/1.4.2/openapi.yaml` allows several side by side. If the directory below the API is a semantic version, it must equal `info.version` (`DOCUMENT_VERSION`), so a path never promises another version than the document has. `gwr document import` always uses one directory per version. When a new version replaces an old one, Git recognizes the moved file as a rename and the pull request shows only the changed lines. The first development version next to a stable one appears as a new file (both tested with a small document); there `openapi-breaking` points out what matters for clients.
 
 The stage is available in three places:
 
@@ -220,7 +220,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `DOCUMENT_VERSION` | error | `info.version`, or the directory name of a WSDL document, is not a semantic version |
+| `DOCUMENT_VERSION` | error | `info.version`, or the version directory of a WSDL document, is not a semantic version; or the version directory of an OpenAPI document differs from `info.version` |
 | `DOCUMENT_CHANGED` | error | only `gwr document import`: the stable version already exists with other content |
 
 `API_ENVIRONMENT` and `CONTRACT_API_ENVIRONMENT` for the field `environments` are in spec 001. Violations of `released` and `immutable` are `RULE_VIOLATED`, an unreadable document is `API_DOCUMENT_INVALID` (both spec 008).
@@ -248,7 +248,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 ## Acceptance criteria
 
 1. In the example of "Development in test, stable in prod", `oas-validation` resolves to `files/api-specs/invoices/1.5.0-dev.3/openapi.yaml` in `test` and to `files/api-specs/invoices/1.4.2/openapi.yaml` in `prod`. `gwr explain` shows the API field and the file that sets it.
-2. `1.5.0-dev.3`, `1.5.0-rc.1` and `1.5.0-SNAPSHOT` have the stage `development`; `1.5.0` and `1.5.0+build.7` have the stage `stable`; `1.5`, `v1` and `2026-12-21` are `DOCUMENT_VERSION`.
+2. `1.5.0-dev.3`, `1.5.0-rc.1` and `1.5.0-SNAPSHOT` have the stage `development`; `1.5.0` and `1.5.0+build.7` have the stage `stable`; `1.5`, `v1` and `2026-12-21` are `DOCUMENT_VERSION`, and so is a document with `info.version: 1.5.0` in `files/api-specs/invoices/1.4.2/`. The same document in `files/api-specs/invoices/` is valid.
 3. With the ruleset `stable-documents`, a development version in `group.yaml` produces `RULE_VIOLATED` for `released` in `prod`, unless the API has `environments: [test]`.
 4. A changed description in the stable version 1.4.2 produces `RULE_VIOLATED` for `immutable`, also if only a referenced file changed. A changed comment, a new version, going back from 1.5.0 to 1.4.2 and a changed development version do not.
 5. A development document that removes an operation of the document in `group.yaml` produces a warning for `openapi-breaking`; the same document released as stable produces an error.

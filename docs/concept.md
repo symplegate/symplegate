@@ -683,7 +683,7 @@ spec:
 Proposal, details in [specs/009-api-documents](../specs/009-api-documents/spec.md). The OpenAPI or WSDL document of an API lies in the configuration repository, next to `group.yaml`. Teams name it once, in the field `openapi` or `wsdl` of the API; validator policies take it from there. Three things have a version: the policy (`oas-validation@1`), the API (`invoices-v2`) and the document (`1.5.0`).
 
 - **Import:** the pipeline of the team's own repository calls `gwr document import`, which copies the document with all files it references and sets the field. The pipeline opens the pull request. A link to a registry instead of the content would need network access in `validate` and hide the change from the review.
-- **Stage from the version** (decided, open decision 24): `1.5.0-dev.3` in `info.version` is in development and may change at any time, `1.5.0` is stable and never changes. WSDL has no version field; there the name of the directory counts.
+- **Stage from the version** (decided, open decision 24): `1.5.0-dev.3` in `info.version` is in development and may change at any time, `1.5.0` is stable and never changes. WSDL has no version field; there the directory below the API counts, e.g. `files/api-specs/ledger/2.1.0/`. For OpenAPI this directory is optional but must match the document.
 - **Per environment:** `group.yaml` names the stable document, `group.test.yaml` can override it with a development version. A ruleset keeps development versions out of `prod`.
 - **New API:** `environments: [test]` at the API keeps it out of `prod` until its first stable version.
 - **On the gateway,** every document lies with its referenced files in a directory named by its digest, so a request never sees a mix of old and new files (assessed).
