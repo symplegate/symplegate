@@ -76,7 +76,7 @@ The configuration repository is where teams maintain their resources. It is sepa
 ## Common envelope
 
 ```yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: Domain
 metadata:
   name: billing
@@ -84,7 +84,7 @@ metadata:
 spec: { ... }
 ```
 
-- `apiVersion` must be `gateway/v1alpha1`.
+- `apiVersion` must be `gatewright.io/v1alpha1`.
 - `metadata.name` is required for every kind except `Contract`, whose identity is its `client` and `api`. `PolicyDefinition` additionally requires `metadata.version`, `DomainOverride` requires `metadata.environment`.
 - `metadata.labels` is optional (string to string). Which labels are allowed is defined in spec 002.
 - Unknown fields are errors everywhere (`additionalProperties: false`), except inside `config` blocks, which are checked against the definition's `configSchema`.
@@ -97,7 +97,7 @@ Everything a domain owns, in one file.
 
 ```yaml
 # domains/billing/domain.yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: Domain
 metadata:
   name: billing
@@ -153,7 +153,7 @@ Values for one environment. It may only change values that exist in `domain.yaml
 
 ```yaml
 # domains/billing/domain.prod.yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: DomainOverride
 metadata:
   name: billing
@@ -172,7 +172,7 @@ Merge rules: maps are merged recursively, scalars are replaced, lists are replac
 
 ```yaml
 # domains/billing/contracts/orders.orders-app.invoices.yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: Contract
 spec:
   client: orders/orders-app
@@ -195,7 +195,7 @@ spec:
 
 ```yaml
 # platform/environments/prod.yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: Environment
 metadata:
   name: prod
@@ -213,7 +213,7 @@ The secret store replaces a separate `SecretProvider` resource. A client's secre
 
 ```yaml
 # platform/policy-definitions/rate-limit/1.0.0.yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: PolicyDefinition
 metadata:
   name: rate-limit
@@ -420,3 +420,4 @@ JUnit: one `testsuite` named `gwr validate`, one `testcase` per file, one `failu
 
 - Should `clientId` default to `<client>` or to `<domain>.<client>`? The second avoids collisions but makes IDs longer.
 - Should a domain be able to split `domain.yaml` into several files once it grows large, e.g. `apis/<name>.yaml`?
+- The API group `gatewright.io` is a placeholder until the project owns a domain. It follows the Kubernetes convention so the kinds can become CRDs later without renaming.

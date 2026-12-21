@@ -211,7 +211,7 @@ A definition has two sections. Domains see and use `interface`. `implementation`
 
 ```yaml
 # platform/policy-definitions/rate-limit/1.0.0.yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: PolicyDefinition
 metadata:
   name: rate-limit
@@ -331,7 +331,7 @@ flowchart LR
 
 ```yaml
 # domains/orders/domain.yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: Domain
 metadata:
   name: orders
@@ -341,7 +341,7 @@ spec:
     orders-app: {}
 ---
 # domains/billing/domain.yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: Domain
 metadata:
   name: billing
@@ -359,7 +359,7 @@ spec:
           config: { issuer: https://login.example.com, audiences: [invoices] }
 ---
 # domains/billing/contracts/orders.orders-app.invoices.yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: Contract
 spec:
   client: orders/orders-app
@@ -397,7 +397,7 @@ Access is always referenced explicitly, never via label selectors. The consuming
 
 ```yaml
 # platform/environments/prod.yaml
-apiVersion: gateway/v1alpha1
+apiVersion: gatewright.io/v1alpha1
 kind: Environment
 metadata:
   name: prod
