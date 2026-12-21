@@ -15,3 +15,4 @@
 - **Rendering:** the pipeline renders; the agent in the pod only inserts credentials and writes files. In the runtime document, a generator sidecar renders from `domains/*.yaml` itself.
 - **RDS:** one file per RouteConfiguration instead of a shared `rds.yaml`. Envoy rejects RDS, ECDS and SDS files with more than one resource.
 - **Admin interface:** only via a Unix socket, not on port 9901.
+- **Groups:** the runtime document speaks of domains and one HCM per domain. The concept uses nested groups and one HCM per group that has APIs.
