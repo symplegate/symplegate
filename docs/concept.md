@@ -317,7 +317,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 | `Policy` | platform file or entry in `group.yaml` | platform or owning team | configured use of a definition, when several APIs or bindings share it (from V1) |
 | `PolicyBinding` | platform file or entry in `group.yaml` | platform or owning team | required and forbidden policies for many APIs |
 | `PolicyExemption` | file or entry at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
-| `LabelDefinition` | `platform/labels/` | platform team | proposal (spec 002): a label key with its allowed values, used by binding and gateway selectors |
+| `LabelDefinition` | `platform/labels/` | platform team | optional: allowed values of a label and whether every API must set it (spec 002) |
 
 `Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `group.yaml`, not separate files.
 
@@ -557,7 +557,7 @@ spec:
 - **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy on the same level. The owning team can neither remove nor reorder them. Listing a required policy again creates no second policy; it can only tighten fields marked with `x-merge` (proposal, spec 002).
 - **`forbid`** prohibits capabilities or individual definitions. `message-logging` with `includeBody: false` stays allowed in prod, with `includeBody: true` it does not.
 - **Conflicts** between `require` and `forbid` fail the pipeline; the renderer never resolves them silently.
-- **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Labels and values come from a list the platform maintains (proposal: `LabelDefinition`, spec 002).
+- **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Decided: labels are free, as in Kubernetes, and a selector can also be written as `team: payments`, like `matchLabels`. For labels that platform rules rely on, the platform can restrict the values and make the label required with a `LabelDefinition`, so typos fail validation instead of silently bypassing a binding (spec 002).
 
 ### Cascade
 

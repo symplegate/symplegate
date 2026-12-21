@@ -23,7 +23,7 @@ Background: [docs/concept.md](../../docs/concept.md), sections "Groups and Refer
 
 In scope:
 
-- Fields of `Policy`, `PolicyBinding` and `PolicyExemption`, and the new kind `LabelDefinition`. Spec 001 checks their schema and references; this spec defines what they mean.
+- Fields of `Policy`, `PolicyBinding` and `PolicyExemption`, and the new optional kind `LabelDefinition`. Spec 001 checks their schema and references; this spec defines what they mean.
 - Labels and selectors.
 - Which bindings apply to an API, through the group tree.
 - Building policy instances from entries and merging their configuration across levels (`x-merge`).
@@ -37,7 +37,7 @@ Out of scope:
 
 - How instances become Envoy filters, per-route configuration, and whether one instance needs two filters (spec 003).
 - Which APIs a gateway serves (`Gateway` kind, later spec). Decided: a gateway selects APIs with the selector defined here.
-- Enforcing an expiry date at runtime between two renders (open question 3).
+- Enforcing an expiry date at runtime between two renders (open question 2).
 - The content of the standard policy catalog.
 
 ## Terms
@@ -70,9 +70,24 @@ For each environment and each API:
 
 ## Labels and selectors
 
+### Labels
+
+Decided: labels are free, as in Kubernetes. A team can set any label on its API, and selectors match any label without prior definition.
+
+```yaml
+apis:
+  invoices:
+    labels: { exposure: partner, data-class: confidential, team: payments }
+```
+
+- Keys and values follow the name pattern of spec 001 (lowercase letters, digits and `-`).
+- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group and `gatewright.org/api` with its name. Teams cannot set keys with the prefix `gatewright.org/`.
+- `metadata.labels` of any kind stay informational and are never used by selectors.
+- An API's labels in an environment are its labels after merging `group.<env>.yaml`, plus the built-in labels. Labels are not inherited from groups; the group is selected with `gatewright.org/group`.
+
 ### LabelDefinition
 
-Proposal (open question 1). The platform defines which labels exist and which values they may have.
+Decided: optional. For labels that platform rules rely on, the platform team can restrict the values and make the label required. A typo such as `data-class: confidental` then fails validation instead of silently keeping an API out of a binding. Labels without a definition stay unchecked.
 
 ```yaml
 # platform/labels/exposure.yaml
@@ -89,25 +104,42 @@ spec:
 | Field | Required | Notes |
 | --- | --- | --- |
 | `description` | yes | shown in `gwr explain` and in editor hints |
-| `values` | yes | non-empty list of unique names (name pattern of spec 001) |
+| `values` | no | list of unique allowed values; without it, any value is allowed |
 | `required` | no | default `false`; `true` means every API must set the label |
 
-- Labels on APIs (`apis.<name>.labels`) may use only defined keys and values.
-- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group and `gatewright.org/api` with its name. Teams cannot set keys with the prefix `gatewright.org/`.
-- `metadata.labels` of any kind stay informational. They are not checked and never used by selectors.
-- An API's labels in an environment are its labels after merging `group.<env>.yaml`, plus the built-in labels. Labels are not inherited from groups; the group is selected with `gatewright.org/group`.
+`metadata.name` is the label key. Selectors on a defined label may only use its allowed values, so a typo in a binding is found as well.
 
 ### Selectors
 
 ```yaml
+# like matchLabels: exactly this value
+selector:
+  team: payments
+
+# everything that is not internal, including APIs without the label (fail closed)
 selector:
   exposure: NotIn [internal]
-  data-class: In [confidential, restricted]
+
+# all keys must match
+selector:
+  exposure: In [partner, external]
+  data-class: confidential
+
+# label present, any value
+selector:
+  pci: Exists
+
+# a whole subtree of groups
+selector:
   gatewright.org/group: Under [sales]
+
+# all APIs in the binding's reach
+selector: {}
 ```
 
 | Expression | Matches an API that |
 | --- | --- |
+| `<value>` | has the label with this value; short form of `In [<value>]` |
 | `In [a, b]` | has the label with one of the values |
 | `NotIn [a, b]` | does not have the label, or has it with another value |
 | `Exists` | has the label, with any value |
@@ -115,11 +147,11 @@ selector:
 | `Under [a, b/c]` | only for `gatewright.org/group`: belongs to one of the groups or to a group below it |
 
 - All keys of a selector must match. `{}` matches every API in the binding's reach: all APIs for a platform binding, the APIs of the group's subtree for a group binding.
-- `In`, `NotIn`, `Exists` and `DoesNotExist` have the semantics of Kubernetes set-based selectors, where `notin` also selects resources without the key (documented, [Kubernetes labels](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)).
+- `In`, `NotIn`, `Exists` and `DoesNotExist` have the semantics of Kubernetes set-based selectors, where `notin` also selects resources without the key (documented, [Kubernetes labels](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)). The short form corresponds to `matchLabels`.
+- The short form cannot be confused with an operator, because label values are lowercase and operators start with an uppercase letter.
 - `Under [sales]` matches `sales` and `sales/orders`, but not `salesforce`. A leading `/` is optional, as in the CLI.
-- The expression is a string. In a YAML flow mapping it must be quoted: `{ exposure: "NotIn [internal]" }`.
-- Keys must be defined labels or built-in labels. Values of defined labels must be allowed values; values of built-in labels are not checked.
-- **Fail closed:** a binding that adds protection selects with `NotIn`, so an API without the label gets the stricter policies. Labels that bindings rely on should be `required`. A gateway that selects APIs with the same form does the opposite and selects narrowly with `In`, so an unlabeled API is never exposed by accident.
+- The expression is a string. In a YAML flow mapping, an expression with brackets must be quoted: `{ exposure: "NotIn [internal]" }`.
+- **Fail closed:** a binding that adds protection selects with `NotIn`, so an API without the label gets the stricter policies. Labels that bindings rely on should have a `LabelDefinition` with `required: true`. A gateway that selects APIs with the same form does the opposite and selects narrowly with `In`, so an unlabeled API is never exposed by accident.
 
 ## Policy resources
 
@@ -316,7 +348,7 @@ Each instance is placed in the request chain, the response chain or both, accord
 - An instance is forbidden if its definition is listed in `forbid.definitions`, or if one of its effective capabilities is listed in `forbid.capabilities`.
 - **Effective capabilities:** the definition's capabilities, where an item with `when: config.<property>` counts only if the property is `true` in the merged configuration (its schema default if unset, otherwise `false`), and an item with `directions` counts only if the instance runs in one of them.
 - **Findings:** if the instance's highest-level entry is in an API or a route, the finding is `RESOLVE_FORBIDDEN` at that entry. If a binding inserted it, it is `RESOLVE_REQUIRE_FORBID_CONFLICT` at both bindings, whichever levels they are on, e.g. a group binding that forbids what a platform binding requires. The renderer never resolves a conflict.
-- Lower levels cannot lift a prohibition. In this spec exemptions cannot lift one either (open question 2).
+- Lower levels cannot lift a prohibition. In this spec exemptions cannot lift one either (open question 1).
 
 Example: the binding `prod-baseline` forbids `logs-body` in `prod`. An API using `message-logging@1` with `includeBody: true` gets `RESOLVE_FORBIDDEN` for `prod` only; in `test` it is allowed. With `includeBody: false` it is allowed in both.
 
@@ -492,12 +524,11 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `LABEL_UNKNOWN` | error | an API label key without a `LabelDefinition` |
-| `LABEL_VALUE` | error | an API label value not listed in `values` |
+| `LABEL_VALUE` | error | an API label value not listed in `values` of the label's `LabelDefinition` |
 | `LABEL_RESERVED` | error | a key with the prefix `gatewright.org/` set in a resource |
 | `LABEL_MISSING` | error | an API without a label marked `required`, checked per environment after merging |
-| `SELECTOR_SYNTAX` | error | an expression that is not `In [...]`, `NotIn [...]`, `Exists`, `DoesNotExist` or `Under [...]`, or `Under` on another key than `gatewright.org/group` |
-| `SELECTOR_UNKNOWN` | error | a selector key that is neither defined nor built-in, or a value not allowed by its `LabelDefinition` |
+| `SELECTOR_SYNTAX` | error | an expression that is not a value, `In [...]`, `NotIn [...]`, `Exists`, `DoesNotExist` or `Under [...]`, or `Under` on another key than `gatewright.org/group` |
+| `SELECTOR_VALUE` | error | a selector value not listed in `values` of the label's `LabelDefinition` |
 
 ### Bindings and definitions
 
@@ -545,26 +576,26 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 5. Two platform bindings without `environments` require `rate-limit@1` with `requests` 100 and 50 and the same `per`: one instance with 50, no finding. With `per` 1s and 1m: `RESOLVE_CONFLICT` pointing to both bindings.
 6. The `prod` binding forbids `logs-body`. An API using `message-logging@1` with `includeBody: true` produces `RESOLVE_FORBIDDEN` for `prod` and no finding for `test`; with `includeBody: false`, no finding.
 7. A platform binding requires `message-logging@1` with `includeBody: true`, and `prod-baseline` forbids `logs-body`: `RESOLVE_REQUIRE_FORBID_CONFLICT` naming both bindings, exit code 1. The same holds for a binding in `sales` that forbids a capability of a policy a platform binding requires.
-8. `exposure: NotIn [internal]` matches an API without the label and an API with `partner`, but not one with `internal`. `exposure: In [external]` does not match an API without the label. `gatewright.org/group: Under [sales]` matches APIs in `sales` and `sales/orders`, not in `salesforce`.
-9. A binding in `sales` with `selector: {}` applies to the APIs of `sales` and `sales/orders`, not to those of `billing`.
-10. An API in `sales/orders` with `policy: audit-log` uses the named policy of `sales/orders` if it exists, otherwise that of `sales`, otherwise that of the platform.
-11. A team adds `jwt@1` with `defaultPhase: { request: auth }`: the instance is in phase `auth`, after the `auth` instances of platform bindings. A `phase` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
-12. Two instances in phase `custom` with both directions, one from a platform binding and one from the API, run platform first on the request and API first on the response.
-13. With the exemption `orders-webhook`, the route chain of `POST /webhooks/payment` in `prod` has `hmac-signature` at the position of `client-contract`; the default route still has `client-contract`. With `--now 2027-07-01`, the route has `client-contract` again, `validate` reports only `EXEMPTION_EXPIRED` (spec 001) and exits with code 0.
-14. An exemption from a binding with `exemptible: false` produces `EXEMPTION_NOT_EXEMPTIBLE`. An exemption in `sales/orders` from a policy that only a binding in `sales` requires produces `EXEMPTION_LEVEL`. An exemption in `sales` for `billing:invoices` produces `EXEMPTION_SCOPE`.
-15. `contract-rate-limit` requires `client-identity`; replacing `client-contract` with a replacement that does not provide it produces `RESOLVE_DEPENDENCY` on that route.
-16. A binding in `sales` forbids a capability of a policy that a platform binding requires, and a platform exemption skips that policy for the API: `validate` reports `RESOLVE_REQUIRE_FORBID_CONFLICT` with the suffix "after exemptions expire".
-17. A contract with plan `gold` (`requests: 100`, `200` in `group.prod.yaml`) and `overrides: { requests: 250 }` resolves to 250 in `prod`; with `suspended: true` its status is `suspended`; after `expires` and in an environment it does not list, it is absent.
-18. `gwr explain --binding prod-baseline --env prod` lists every matching API and their number.
-19. Resolving the same input twice gives byte-identical `gwr explain --format json` output.
-20. Resolution performs no network access and works without Git, as in spec 001.
-21. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings and 5 exemptions, still completes in under 2 seconds.
+8. `exposure: NotIn [internal]` matches an API without the label and an API with `partner`, but not one with `internal`. `exposure: In [external]` does not match an API without the label. `team: payments` matches exactly like `team: In [payments]`. `gatewright.org/group: Under [sales]` matches APIs in `sales` and `sales/orders`, not in `salesforce`.
+9. An API label `cost-center: c42` without a `LabelDefinition` produces no finding and can be selected. With a `LabelDefinition` for `data-class` listing `confidential`, an API label `data-class: confidental` produces `LABEL_VALUE`, and a binding selector `data-class: confidental` produces `SELECTOR_VALUE`.
+10. A binding in `sales` with `selector: {}` applies to the APIs of `sales` and `sales/orders`, not to those of `billing`.
+11. An API in `sales/orders` with `policy: audit-log` uses the named policy of `sales/orders` if it exists, otherwise that of `sales`, otherwise that of the platform.
+12. A team adds `jwt@1` with `defaultPhase: { request: auth }`: the instance is in phase `auth`, after the `auth` instances of platform bindings. A `phase` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
+13. Two instances in phase `custom` with both directions, one from a platform binding and one from the API, run platform first on the request and API first on the response.
+14. With the exemption `orders-webhook`, the route chain of `POST /webhooks/payment` in `prod` has `hmac-signature` at the position of `client-contract`; the default route still has `client-contract`. With `--now 2027-07-01`, the route has `client-contract` again, `validate` reports only `EXEMPTION_EXPIRED` (spec 001) and exits with code 0.
+15. An exemption from a binding with `exemptible: false` produces `EXEMPTION_NOT_EXEMPTIBLE`. An exemption in `sales/orders` from a policy that only a binding in `sales` requires produces `EXEMPTION_LEVEL`. An exemption in `sales` for `billing:invoices` produces `EXEMPTION_SCOPE`.
+16. `contract-rate-limit` requires `client-identity`; replacing `client-contract` with a replacement that does not provide it produces `RESOLVE_DEPENDENCY` on that route.
+17. A binding in `sales` forbids a capability of a policy that a platform binding requires, and a platform exemption skips that policy for the API: `validate` reports `RESOLVE_REQUIRE_FORBID_CONFLICT` with the suffix "after exemptions expire".
+18. A contract with plan `gold` (`requests: 100`, `200` in `group.prod.yaml`) and `overrides: { requests: 250 }` resolves to 250 in `prod`; with `suspended: true` its status is `suspended`; after `expires` and in an environment it does not list, it is absent.
+19. `gwr explain --binding prod-baseline --env prod` lists every matching API and their number.
+20. Resolving the same input twice gives byte-identical `gwr explain --format json` output.
+21. Resolution performs no network access and works without Git, as in spec 001.
+22. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings and 5 exemptions, still completes in under 2 seconds.
 
 ## Open questions
 
-1. **Where are labels defined?** Proposal: the new kind `LabelDefinition` under `platform/labels/`, maintained by the platform team. Alternative: a fixed list built into `gwr`, which needs no new kind but cannot be adapted per organization.
-2. **Can an exemption lift a prohibition?** Proposal: no, exemptions apply only to `require`. Lifting a `forbid`, e.g. body logging for one API during an incident, would need its own mode and makes the strongest rules the weakest point.
-3. **Who enforces expiry on the date itself?** Resolution evaluates `expires` at the render date, so an expired contract or exemption stays active on the gateway until the next push. Proposal: the pipeline templates (G-11) render and push every environment once a day. Alternative: the bundle carries expiry dates and the agent (spec 004) removes entries itself.
-4. **May a route drop a policy of its own API?** Proposal: no; a policy that does not apply everywhere goes on the routes that need it.
-5. **Gateway-specific bindings:** should a binding select by gateway, e.g. a WAF only on the external gateway? Then resolution would run per gateway. Not needed while labels describe exposure.
-6. **More facts:** besides `client-identity`, e.g. `jwt-claims` for A-06?
+1. **Can an exemption lift a prohibition?** Proposal: no, exemptions apply only to `require`. Lifting a `forbid`, e.g. body logging for one API during an incident, would need its own mode and makes the strongest rules the weakest point.
+2. **Who enforces expiry on the date itself?** Resolution evaluates `expires` at the render date, so an expired contract or exemption stays active on the gateway until the next push. Proposal: the pipeline templates (G-11) render and push every environment once a day. Alternative: the bundle carries expiry dates and the agent (spec 004) removes entries itself.
+3. **May a route drop a policy of its own API?** Proposal: no; a policy that does not apply everywhere goes on the routes that need it.
+4. **Gateway-specific bindings:** should a binding select by gateway, e.g. a WAF only on the external gateway? Then resolution would run per gateway. Not needed while labels describe exposure.
+5. **More facts:** besides `client-identity`, e.g. `jwt-claims` for A-06?

@@ -78,7 +78,7 @@ type Source struct {
 
 For each environment and each API in the context:
 
-1. **Labels:** merge the API's labels with the built-in labels, check them against the `LabelDefinition`s.
+1. **Labels:** merge the API's labels with the built-in labels; check labels that have a `LabelDefinition`.
 2. **Bindings:** match every platform binding and every binding of each group on the API's group path whose `environments` include the environment. Selectors are parsed once per binding. `Under` compares path segments, not string prefixes.
 3. **Route chains:** one per declared route plus the default route.
 4. **Collect and group:** turn every entry into a `Source`, group by `ref:<definition>` or `policy:<name>`, check versions, compute directions and phases.

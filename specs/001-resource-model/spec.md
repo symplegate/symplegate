@@ -90,7 +90,7 @@ spec: { ... }
 
 - `apiVersion` must be `gatewright.org/v1alpha1`. The group follows the Kubernetes convention so the kinds can become CRDs later without renaming.
 - `metadata.name` is required for every kind except `Contract`, whose identity is its `client` and `api`. `PolicyDefinition` additionally requires `metadata.version`, `GroupOverride` requires `metadata.environment`.
-- `metadata.labels` is optional (string to string) and informational only. Binding and gateway selectors use the labels of APIs (`apis.<name>.labels`), whose keys and values are defined by `LabelDefinition` resources (spec 002).
+- `metadata.labels` is optional (string to string) and informational only. Binding and gateway selectors use the labels of APIs (`apis.<name>.labels`), which are free as in Kubernetes; an optional `LabelDefinition` restricts the values of a label and can make it required (spec 002).
 - Unknown fields are errors everywhere (`additionalProperties: false`), except inside `config` blocks, which are checked against the definition's `configSchema`.
 
 ## Resource kinds
@@ -145,7 +145,7 @@ spec:
 | `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<group-path>/<client>` |
 | `apis.<name>.host` | yes | unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL |
-| `apis.<name>.labels` | no | used by binding and gateway selectors; keys and values from `LabelDefinition` (spec 002) |
+| `apis.<name>.labels` | no | free labels (keys and values with the name pattern), used by binding and gateway selectors; optionally checked by a `LabelDefinition` (spec 002) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
 | `apis.<name>.routes` | no | list of `{ path, methods?, policies }`; `path` is a prefix |

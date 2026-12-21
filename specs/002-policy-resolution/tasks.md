@@ -4,16 +4,16 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 ## Schemas
 
-- [ ] JSON Schema for `LabelDefinition` in `schemas/v1alpha1/`, loaded from `platform/labels/<name>.yaml`
+- [ ] JSON Schema for the optional `LabelDefinition` in `schemas/v1alpha1/`, loaded from `platform/labels/<name>.yaml`; label keys and values with the name pattern
 - [ ] Fields of `Policy`, `PolicyBinding` and `PolicyExemption` as in this spec, incl. `binding`, `scope.api` in both forms and `phase` as string or map
 - [ ] `PolicyDefinition.interface.provides` and `requires` with the fixed list of facts
 - [ ] `x-type: duration` and `x-type: cidr` as schema annotations
 
 ## Labels and selectors
 
-- [ ] `internal/selector`: parse `In`, `NotIn`, `Exists`, `DoesNotExist`, `Under`; match against a label map; fuzz test
+- [ ] `internal/selector`: parse the short form `<value>`, `In`, `NotIn`, `Exists`, `DoesNotExist`, `Under`; match against a label map; fuzz test
 - [ ] Effective labels per API and environment, built-in labels
-- [ ] Findings `LABEL_UNKNOWN`, `LABEL_VALUE`, `LABEL_RESERVED`, `LABEL_MISSING`, `SELECTOR_SYNTAX`, `SELECTOR_UNKNOWN`
+- [ ] Findings `LABEL_VALUE`, `LABEL_RESERVED`, `LABEL_MISSING`, `SELECTOR_SYNTAX`, `SELECTOR_VALUE`
 
 ## Bindings and instances
 
