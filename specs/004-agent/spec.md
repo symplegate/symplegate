@@ -6,7 +6,7 @@ Status: draft
 
 This spec defines the agent's configuration, its lifecycle, how it applies bundles and credentials, its endpoints, metrics and status codes, and how it reports status to the pipeline.
 
-Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Components and Repository Structure". Time slices are defined in spec 002 (`specs/002-policy-resolution/`, section "Time slices", pull request #7). The bundle format is defined in spec 005 (`specs/005-bundle-format/`, draft, pull request #5). This spec builds on it and lists the changes it needs there under "Changes needed in other specs".
+Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Components and Repository Structure". Time slices are defined in spec 002 (`specs/002-policy-resolution/`, section "Time slices", pull request #7). The bundle format is defined in [spec 005](../005-bundle-format/spec.md). This spec builds on it and lists the changes it needs there under "Changes needed in other specs".
 
 ## Requirements covered
 
