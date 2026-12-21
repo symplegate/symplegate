@@ -305,7 +305,7 @@ Exit codes and output formats follow spec 001.
 | --- | --- | --- |
 | 001 | `Environment.spec.trust` in the example, the `TRUST_*` findings under "Trust", `platform/trust/` in the layout and as a data directory, acceptance criterion 24 | done in this pull request |
 | 005 | format; manifest field `signature.required`; `push --sign-key`, self-check, `PUSH_SIGNATURE_REQUIRED`, `PUSH_SIGN_FAILED`, `PUSH_SIGNATURE_INVALID`; `push --existing --platform` verifies against the environment; verification modes in step 2; acceptance criteria 7, 9, 10 and 14 | done in this pull request; `--sign-kms` and `--sign-keyless` after open decision 20; receipt signature later |
-| 004 | `trust` in `GWR_AGENT_CONFIG` is a copy of `Environment.spec.trust` with embedded trusted roots; mode handling; Wasm signature check (replaces "No separate module signature"); signature stored in the state and checked after restarts; `bundle.layout` verifies only unless `mode: off`; new codes and metric | announced to the spec 004 thread |
+| 004 | `trust` in `GWR_AGENT_CONFIG` is a copy of `Environment.spec.trust` with embedded trusted roots; mode handling; Wasm signature check (replaces "No separate module signature"); signature stored in the state and checked after restarts; `bundle.layout` verifies only unless `mode: off`; new codes and metric | adopted in pull request #6 |
 | 003 | `gwr render` sets `signature.required` in the manifest; later `promotion.signers` | for spec 003 |
 | workload spec | `--format admission-policy`; trust and trusted roots in the agent configuration | for the later workload spec |
 
