@@ -610,17 +610,41 @@ The agent puts the module into the shared volume and only then writes the ECDS f
 
 ### Local ext_proc Services
 
-Proposal. Validators that parse untrusted bodies run as separate containers in the gateway pod and talk to Envoy via gRPC over a Unix socket in a shared volume. They are never in the agent container, which holds the Vault token, and they receive no secrets.
+Decided: validators that parse untrusted bodies run as separate containers in the gateway pod and talk to Envoy via gRPC over a Unix socket in a shared volume. They are never in the agent container, which holds the Vault token, and they receive no secrets.
 
 - **Unix socket:** Envoy supports Unix domain socket addresses (`pipe`, [address.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/address.proto)). `ext_proc` references a cluster via `envoy_grpc`; that cluster gets a `pipe` endpoint and HTTP/2. The combination has not yet been tested in a running Envoy.
 - **Fail closed:** `failure_mode_allow` defaults to `false` and `message_timeout` to 200 ms ([ext_proc.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/extensions/filters/http/ext_proc/v3/ext_proc.proto)). If the validator crashes or hangs, only the affected request is rejected.
 - **Size limits stay in Envoy** (V-05), so oversized bodies never reach the validator.
 
+**Rule (decided): dynamic code only as Wasm, native code only as a container image.**
+
+- **Native `ext_proc` code** is a container image. A `PolicyDefinition` with `implementation.type: extProc` names image and digest; the renderer generates the sidecar list of the gateway pod from it, with socket volume and resource limits. A new or changed validator image means a pod rollout with connection draining.
+- **The agent does not run native binaries.** A runner that starts binaries fetched at runtime would bypass image scanning, signature checks at admission (e.g. Kyverno with cosign) and per-container permissions, would have no sandbox, and would make all binaries share one container. With untrusted clients this is the part that must stay hardened.
+- **Code changes rarely, data often.** The agent loads only data (OAS, WSDL, XSD) at runtime, so frequent changes need no rollout.
+
+```yaml
+kind: PolicyDefinition
+metadata: { name: oas-validation, version: 1.0.0 }
+spec:
+  interface:
+    category: validation
+    directions: [request, response]
+    capabilities: [reads-body, can-reject]
+  implementation:
+    type: extProc
+    image: registry.internal/gateway/validators/oas:1.0.0
+    digest: sha256:9c2f...
+    socket: oas
+    needs: [requestHeaders, requestBody]
+    timeout: 200ms
+    onFailure: deny
+```
+
 Containers of a pod are fixed at deployment, so the agent cannot add a new service at runtime. Two levels follow from this:
 
 | Level | What is deployed | What the agent loads at runtime | Change of the validator code |
 | --- | --- | --- | --- |
-| Fixed validators (E-11, E-12) | one container per validator type (OAS, WSDL), image pinned by digest in the Helm chart | OAS, WSDL and XSD files as `Artifact`, one directory per API | rollout of the pod |
+| Native validators (E-11, E-12) | one container per validator type (OAS, WSDL), image and digest from the `PolicyDefinition`, rendered into the pod spec | OAS, WSDL and XSD files as `Artifact`, one directory per API | rollout of the pod |
 | Generic host (E-13) | one `ext_proc` host container | Wasm modules, run outside Envoy in a standalone runtime, one socket per policy | none, like Wasm in Envoy |
 
 The first level covers V-01 and V-02, where the specs change often and the validator engine rarely. The second level lets the same Wasm module run inside Envoy (`type: wasm`) or isolated (`type: extProc`) by changing only the `implementation` block.
