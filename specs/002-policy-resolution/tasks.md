@@ -11,15 +11,15 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 ## Labels and selectors
 
-- [ ] `internal/selector`: parse `In`, `NotIn`, `Exists`, `DoesNotExist`; match against a label map; fuzz test
+- [ ] `internal/selector`: parse `In`, `NotIn`, `Exists`, `DoesNotExist`, `Under`; match against a label map; fuzz test
 - [ ] Effective labels per API and environment, built-in labels
 - [ ] Findings `LABEL_UNKNOWN`, `LABEL_VALUE`, `LABEL_RESERVED`, `LABEL_MISSING`, `SELECTOR_SYNTAX`, `SELECTOR_UNKNOWN`
 
 ## Bindings and instances
 
-- [ ] Match platform and domain bindings per API and environment
+- [ ] Match platform bindings and the bindings of every group on the API's group path per environment
 - [ ] Route chains for declared routes and the default route
-- [ ] Collect entries with level and order, group into instances by `ref` and `policy`
+- [ ] Collect entries with level and order, group into instances by `ref` and `policy`; look up named policies up the group tree
 - [ ] Versions, directions and phases per instance
 - [ ] Findings `BINDING_EMPTY`, `BINDING_PHASE`, `BINDING_ONEOF_CATEGORY`, `BINDING_NO_MATCH`, `RESOLVE_AMBIGUOUS`, `RESOLVE_VERSION_CONFLICT`
 
@@ -34,7 +34,7 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 - [ ] Active exemptions per environment and date, matching by API, route, definition and level
 - [ ] `skip` and `replace`, position of the replacement, `oneOf` satisfied by a replacement
-- [ ] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`
+- [ ] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`
 
 ## Checks and order
 
@@ -51,7 +51,7 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 ## Commands
 
 - [ ] `gwr validate`: run resolution per environment, second run without exemptions, deduplicate findings
-- [ ] `gwr explain <domain>/<api> [<method> <path>]`: route selection, text and JSON output, exit codes
+- [ ] `gwr explain <group-path>:<api> [<method> <path>]`: route selection, comma-separated `--env`, text and JSON output, exit codes
 - [ ] `gwr explain --binding`: matched APIs per environment
 - [ ] Mask values of `x-type: credential` properties in all outputs
 
@@ -61,5 +61,5 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 - [ ] One golden test case per rule
 - [ ] x-merge table tests and same-level permutation test
 - [ ] Determinism test
-- [ ] Benchmark: 3 environments, 10 bindings, 5 exemptions on the spec 001 benchmark repository, under 2 seconds
+- [ ] Benchmark: 3 environments, groups three levels deep, 10 platform and 20 group bindings, 5 exemptions on the spec 001 benchmark repository, under 2 seconds
 - [ ] Set status in `spec.md` to "implemented"

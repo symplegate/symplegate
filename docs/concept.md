@@ -10,7 +10,7 @@ An API gateway built on Envoy and controlled entirely by declarative, platform-i
 
 - **Git is the only source of truth.** Changes go through pull request, validation and merge.
 - **Users never write Envoy YAML.** Only the renderer knows Envoy.
-- **Filter chains are chosen per API.** Selection, order and configuration may differ per domain.
+- **Filter chains are chosen per API.** Selection, order and configuration may differ per group.
 - **Built-in Envoy filters first.** Custom code is written only where Envoy offers nothing suitable.
 - **Fail closed.** If a security policy fails, the request is rejected.
 - **No secrets in Git.** Git holds references only.
@@ -131,7 +131,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | V1 |
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
-| C-12 | Scope selection | for all commands that read resources: `--domain`, `--env`, `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--platform <dir>`, `--context` with `repository` or `platform`; details in spec 001 | MVP |
+| C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--platform <dir>`, `--context` with `repository` or `platform`; details in spec 001 | MVP |
 | C-13 | `explain` | show the resolved policy chain of an API or route and where each policy comes from, and which APIs a binding matches; details in spec 002 | MVP |
 
 ### Extensions and Artifacts
@@ -167,7 +167,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 
 | ID | Feature | Phase |
 | --- | --- | --- |
-| R-01 | Separate filter chain per domain | MVP |
+| R-01 | Separate filter chain per group | MVP |
 | R-02 | Container image with pinned Envoy version | MVP |
 | R-03 | Deployment via Docker Compose and Kubernetes (Helm) | MVP |
 | R-04 | Deployment on VMs (systemd) and cloud container services | V1 |
@@ -191,7 +191,7 @@ The format separates **what** a policy offers from **how** Envoy implements it. 
 The order of the list is the execution order.
 
 ```yaml
-# excerpt from domains/orders/domain.yaml
+# excerpt from groups/sales/orders/group.yaml
 apis:
   orders:
     host: orders.example.com
@@ -218,7 +218,7 @@ apis:
 
 ### Defining a Policy
 
-A definition has two sections. Domains see and use `interface`. `implementation` belongs to the platform only and may change as long as the interface stays the same; such a change is only a new minor or patch version. Example for a built-in Envoy filter:
+A definition has two sections. Teams see and use `interface`. `implementation` belongs to the platform only and may change as long as the interface stays the same; such a change is only a new minor or patch version. Example for a built-in Envoy filter:
 
 ```yaml
 # platform/policy-definitions/rate-limit/1.0.0.yaml
@@ -228,7 +228,7 @@ metadata:
   name: rate-limit
   version: 1.0.0
 spec:
-  interface:                        # visible to domains
+  interface:                        # visible to teams
     category: traffic
     directions: [request]
     capabilities: [can-reject]
@@ -273,7 +273,7 @@ implementation:
 
 Envoy rates the security posture of its Wasm extension as unknown and recommends it only when clients and backends are trusted ([Envoy documentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/wasm/v3/wasm.proto)). Decided: clients are not trusted, and the first Wasm policies are still part of the MVP (E-01). The risk is accepted and reduced as follows:
 
-- **Only platform modules.** Wasm modules are built, signed and pinned by digest by the platform team (E-06, E-07). Domains can propose modules but cannot load their own.
+- **Only platform modules.** Wasm modules are built, signed and pinned by digest by the platform team (E-06, E-07). Teams can propose modules but cannot load their own.
 - **Artifacts are not public.** The registry is private and holds only compiled binaries, not source code. This does not replace the other measures, since a binary can be analyzed.
 - **Fail closed.** Wasm policies use `onFailure: deny`.
 - **Isolation from secrets.** The Vault token stays in the agent container, not in Envoy (see Agent as Sidecar).
@@ -282,7 +282,7 @@ Envoy rates the security posture of its Wasm extension as unknown and recommends
 
 ## Resource Model
 
-A domain team maintains one file, `domain.yaml`, for everything it owns: its clients as a consumer and its APIs with plans and policies as a provider. Contracts are separate files because the providing team approves them and they have their own lifecycle. Every file states explicitly what it is; paths follow a convention that `gwr validate` checks against the content. Secrets are located by convention, and defaults come from definitions and the platform. The exact format and validation rules are in [specs/001-resource-model](../specs/001-resource-model/spec.md).
+A team maintains one file per group, `group.yaml`, for everything the group owns: its clients as a consumer and its APIs with plans and policies as a provider. Contracts are separate files because the providing team approves them and they have their own lifecycle. Every file states explicitly what it is; paths follow a convention that `gwr validate` checks against the content. Secrets are located by convention, and defaults come from definitions and the platform. The exact format and validation rules are in [specs/001-resource-model](../specs/001-resource-model/spec.md).
 
 ### Configuration Repository Layout
 
@@ -291,50 +291,51 @@ platform/
 ├── environments/<env>.yaml                    # incl. secret store
 ├── policy-definitions/<name>/<version>.yaml   # incl. Wasm image and digest
 ├── policies/  bindings/  exemptions/  labels/ # optional
-domains/<domain>/
-├── domain.yaml                                # owner, clients, APIs with plans and policies
-├── domain.<env>.yaml                          # optional: values for one environment
-├── contracts/<client-domain>.<client>.<api>.yaml
-└── files/                                     # optional: OAS, WSDL, XSD
+groups/<path>/                                 # nested, e.g. groups/sales/orders/
+├── group.yaml                                 # owner, clients, APIs with plans and policies
+├── group.<env>.yaml                           # optional: values for one environment
+├── contracts/<client-group-path>/<client>.<api>.yaml
+├── files/                                     # optional: OAS, WSDL, XSD
+└── <subgroup>/                                # optional, same layout
 ```
 
 | Team | Writes |
 | --- | --- |
-| Consuming team | one entry under `clients` in its own `domain.yaml`; an access request via `gwr access request`, which creates a contract file |
-| Providing team | its APIs with plans and policies in its own `domain.yaml`; approves contract pull requests |
+| Consuming team | one entry under `clients` in its group's `group.yaml`; an access request via `gwr access request`, which creates a contract file |
+| Providing team | its APIs with plans and policies in its group's `group.yaml`; approves contract pull requests |
 | Platform team | environments, policy definitions, platform policies, bindings and exemptions |
 
 ### Resources
 
 | Resource | Location | Maintained by | Purpose |
 | --- | --- | --- | --- |
-| `Domain` | `domains/<domain>/domain.yaml` | domain team | owner, clients, APIs with plans, policies and routes; optional domain policies, bindings, exemptions |
-| `DomainOverride` | `domains/<domain>/domain.<env>.yaml` | domain team | values for one environment, never structure |
-| `Contract` | `domains/<provider>/contracts/` | requested by consumer, approved by provider | grants a client one API with one plan |
+| `Group` | `groups/<path>/group.yaml` | owning team | owner, clients, APIs with plans, policies and routes; optional group policies, bindings, exemptions |
+| `GroupOverride` | `groups/<path>/group.<env>.yaml` | owning team | values for one environment, never structure |
+| `Contract` | `groups/<provider-path>/contracts/` | requested by consumer, approved by provider | grants a client one API with one plan |
 | `Environment` | `platform/environments/` | platform team | environment name and secret store |
 | `PolicyDefinition` | `platform/policy-definitions/` | platform team | template of a policy: interface and implementation, incl. Wasm module |
-| `Policy` | platform file or entry in `domain.yaml` | platform or domain team | configured use of a definition, when several APIs or bindings share it (from V1) |
-| `PolicyBinding` | platform file or entry in `domain.yaml` | platform or domain team | required and forbidden policies for many APIs |
-| `PolicyExemption` | file or entry at the level of the rule | requested by the domain, approved by the level of the rule | time-limited exemption from a rule |
+| `Policy` | platform file or entry in `group.yaml` | platform or owning team | configured use of a definition, when several APIs or bindings share it (from V1) |
+| `PolicyBinding` | platform file or entry in `group.yaml` | platform or owning team | required and forbidden policies for many APIs |
+| `PolicyExemption` | file or entry at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
 | `LabelDefinition` | `platform/labels/` | platform team | proposal (spec 002): a label key with its allowed values, used by binding and gateway selectors |
 
-`Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `domain.yaml`, not separate files.
+`Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `group.yaml`, not separate files.
 
 ### Relationships
 
 - **Contract to plan:** exactly one plan per contract, one plan in many contracts. A plan is the configuration of a rate limit per client: the `rateLimit` field is validated against the `configSchema` of the `rate-limit` definition. Further limits such as a daily quota get their own field later.
 - **Plan to API:** a plan always belongs to one API. `gold` at Orders and `gold` at Invoices are different plans.
 - **Client to API:** at most one contract per pair, guaranteed by the contract's file name. Environments are listed in the contract.
-- **Client to secret:** the secret hash is found at `<pathPrefix>/<domain>/<client>` in the environment's secret store, with up to two hashes for rotation.
+- **Client to secret:** the secret hash is found at `<pathPrefix>/<group-path>/<client>` in the environment's secret store, with up to two hashes for rotation.
 
 ```mermaid
 flowchart LR
-    subgraph orders["domains/orders (consumer)"]
-        CL["domain.yaml<br/>clients: orders-app"]
+    subgraph orders["groups/sales/orders (consumer)"]
+        CL["group.yaml<br/>clients: orders-app"]
     end
-    subgraph billing["domains/billing (provider)"]
-        API["domain.yaml<br/>apis: invoices<br/>plans: basic, gold"]
-        CO["contracts/<br/>orders.orders-app.invoices.yaml"]
+    subgraph billing["groups/billing (provider)"]
+        API["group.yaml<br/>apis: invoices<br/>plans: basic, gold"]
+        CO["contracts/sales/orders/<br/>orders-app.invoices.yaml"]
     end
     subgraph platform["platform/"]
         ENV["environments/prod.yaml<br/>secret store"]
@@ -349,19 +350,19 @@ flowchart LR
 *The contract connects one client with one API and one plan. Arrow = references.*
 
 ```yaml
-# domains/orders/domain.yaml
+# groups/sales/orders/group.yaml
 apiVersion: gatewright.org/v1alpha1
-kind: Domain
+kind: Group
 metadata:
-  name: orders
+  name: sales/orders
 spec:
   owner: team-orders@example.com
   clients:
     orders-app: {}
 ---
-# domains/billing/domain.yaml
+# groups/billing/group.yaml
 apiVersion: gatewright.org/v1alpha1
-kind: Domain
+kind: Group
 metadata:
   name: billing
 spec:
@@ -377,12 +378,12 @@ spec:
         - ref: jwt@1
           config: { issuer: https://login.example.com, audiences: [invoices] }
 ---
-# domains/billing/contracts/orders.orders-app.invoices.yaml
+# groups/billing/contracts/sales/orders/orders-app.invoices.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: Contract
 spec:
-  client: orders/orders-app
-  api: billing/invoices
+  client: sales/orders:orders-app
+  api: billing:invoices
   plan: gold
   environments: [test, prod]
   reason: Create invoices for orders
@@ -401,16 +402,42 @@ The consuming team requests access with `gwr access request`, which only writes 
 
 In Envoy all three remove the client from the `client-contract` filter configuration. A suspended contract answers `403 contract_suspended` instead of `403 no_contract`, so the consuming team can tell it was blocked, not forgotten. For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so time passing never blocks unrelated pull requests.
 
-### Domains and References
+### Groups and References
 
-A domain corresponds to a Kubernetes namespace: it defines where a name is unique and who owns a resource. Platform resources have no domain, like `ClusterRole` in Kubernetes.
+Decided (open decision 13). An organization is a tree, e.g. a division with departments and teams. Resources are therefore owned by groups, which can be nested. A group defines where a name is unique and who owns a resource, like a Kubernetes namespace; unlike a namespace, it inherits from the groups above it. Platform resources belong to no group, like `ClusterRole` in Kubernetes.
 
-- **Within the own domain** the name is enough, e.g. `policy: audit-log` in an API.
-- **Across domains** the form is `domain/name`, e.g. `client: orders/orders-app`. This is only allowed in the contract, the one resource that grants access; it writes both `client` and `api` in this form. It corresponds to `ReferenceGrant` in the Kubernetes Gateway API, which also lives with the referenced side.
+```text
+groups/
+├── sales/
+│   ├── group.yaml                       # kind: Group, metadata.name: sales
+│   └── orders/
+│       ├── group.yaml                   # metadata.name: sales/orders
+│       ├── group.prod.yaml              # optional: values for prod
+│       ├── contracts/billing/billing-app.orders.yaml   # billing-app uses the API orders
+│       └── files/
+└── billing/
+    ├── group.yaml
+    └── contracts/sales/orders/orders-app.invoices.yaml   # orders-app uses the API invoices
+```
+
+- **Exactly one owning group per resource.** A client or API belongs to the group whose `group.yaml` lists it. Cross-cutting categories stay labels. With several owning groups, bindings of groups that are not ancestors of each other would have no order, locked fields would conflict, and it would be unclear who approves an exemption. Several groups can be selected at once only in the CLI.
+- **Identity is the path.** `metadata.name` holds the full path (`sales/orders`) and must match the directory. Segments follow the name pattern, must not contain `--` and must not be `contracts` or `files`. At most four levels. Every group directory has a `group.yaml`, also when it only structures.
+- **Inheritance down the tree.** The cascade runs from the platform and the environment through every group from the root down to the owning group, then to API and route. Lower levels may only tighten. `owner` is required at the top level and inherited below. Named policies are looked up from the owning group up to the platform. An exemption lives with the group that issued the rule. `CODEOWNERS` on `groups/<path>/` covers subgroups, optionally with a different team for `contracts/`.
+- **Within the own group** the name is enough, e.g. `policy: audit-log` in an API.
+- **Across groups** the form is `<group-path>:<name>`, because the path itself contains `/`: `client: sales/orders:orders-app`, `api: billing:invoices`. This is only allowed in the contract, the one resource that grants access. It corresponds to `ReferenceGrant` in the Kubernetes Gateway API, which also lives with the referenced side.
 - **Platform resources** can be referenced anywhere without prefix, e.g. `ref: jwt@1`.
-- **The domain is named in the file** (`metadata.name` in `domain.yaml`) and must match its directory. Ownership is enforced by `CODEOWNERS` on `domains/<domain>/`, optionally with a different group for `contracts/`.
+- **Contracts** live in the providing group under `contracts/<client-group-path>/<client>.<api>.yaml`.
+- **Selectors** get the built-in label `gatewright.org/group` with the path and an operator for subtrees, e.g. `gatewright.org/group: Under [sales]`.
+- **Envoy:** one HCM per group that has APIs, named by its path with `--` between segments (`sales--orders`), so names stay within `a-z`, `0-9` and `-` (spec 005).
 
-Access is always referenced explicitly, never via label selectors. The consuming team sets the labels on its own resources and could otherwise grant itself access. Selectors exist only in `PolicyBinding`.
+Access is always referenced explicitly, never via label selectors. The consuming team sets the labels on its own resources and could otherwise grant itself access. Selectors exist only in `PolicyBinding` and `Gateway`.
+
+**CLI.** `--group` and `--env` take comma-separated lists and can be repeated. A group selects its whole subtree, and a leading `/` is optional.
+
+```text
+gwr validate --group sales/orders,billing --env test,vprod,prod
+gwr render --gateway external --env prod --group /sales      # preview of the subtree
+```
 
 ### Environments and Secrets
 
@@ -434,11 +461,11 @@ spec:
 - **Only the agent on the gateway resolves them**, see Delivery.
 - **Envoy's `config_dump` contains the hash, not the secret.** The admin interface is therefore available only via a Unix socket.
 
-Environment-specific values of a domain go into `domain.<env>.yaml`. It may only change values that exist in `domain.yaml`, never add or remove clients, APIs, plans or policies.
+Environment-specific values of a group go into `group.<env>.yaml`. It may only change values that exist in `group.yaml`, never add or remove clients, APIs, plans or policies.
 
 ## Enforcing Policies
 
-The platform can require or forbid policies for many APIs without the domain naming them in its API. `PolicyBinding` with `require` and `forbid` does this. What a policy does is described by its definition through category, capabilities and directions. The exact rules of resolution are in [specs/002-policy-resolution](../specs/002-policy-resolution/spec.md).
+The platform can require or forbid policies for many APIs without the owning team naming them in its API. `PolicyBinding` with `require` and `forbid` does this. What a policy does is described by its definition through category, capabilities and directions. The exact rules of resolution are in [specs/002-policy-resolution](../specs/002-policy-resolution/spec.md).
 
 ### Template, Category and Policy
 
@@ -452,7 +479,7 @@ A definition's name is unique at platform level. Different kinds of logging come
 
 ### Capabilities
 
-Capabilities describe what a policy does with the request. Every definition must declare them, including custom Wasm policies proposed by domains. The pipeline checks prohibitions against capabilities, not against names.
+Capabilities describe what a policy does with the request. Every definition must declare them, including custom Wasm policies proposed by teams. The pipeline checks prohibitions against capabilities, not against names.
 
 | Capability | Meaning |
 | --- | --- |
@@ -480,7 +507,7 @@ Envoy runs the same filter chain top to bottom for the request and in reverse fo
 | `custom` |  |
 | `pre-upstream` |  |
 
-Domains cannot choose a phase: a policy a domain adds goes to the default phase of its definition, which the platform maintains, and only platform bindings set `phase` (proposal, spec 002). If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
+Teams cannot choose a phase: a policy a team adds goes to the default phase of its definition, which the platform maintains, and only platform bindings set `phase` (proposal, spec 002). If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
 
 ```yaml
 # platform/policy-definitions/message-logging/1.0.0.yaml
@@ -519,7 +546,7 @@ spec:
       phase: auth
       config: { idHeader: x-client-id }
     - policy: audit-log              # named platform policy
-    - category: authentication       # domain chooses how
+    - category: authentication       # team chooses how
       oneOf: [client-contract@1, jwt@1]
   forbid:
     capabilities: [logs-headers, logs-body]
@@ -527,7 +554,7 @@ spec:
   reason: No personal data in logs (security)
 ```
 
-- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy on the same level. The domain can neither remove nor reorder them. Listing a required policy again creates no second policy; it can only tighten fields marked with `x-merge` (proposal, spec 002).
+- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy on the same level. The owning team can neither remove nor reorder them. Listing a required policy again creates no second policy; it can only tighten fields marked with `x-merge` (proposal, spec 002).
 - **`forbid`** prohibits capabilities or individual definitions. `message-logging` with `includeBody: false` stays allowed in prod, with `includeBody: true` it does not.
 - **Conflicts** between `require` and `forbid` fail the pipeline; the renderer never resolves them silently.
 - **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Labels and values come from a list the platform maintains (proposal: `LabelDefinition`, spec 002).
@@ -538,7 +565,7 @@ spec:
 | --- | --- | --- |
 | Platform | `PolicyBinding` | `client-contract` for all APIs |
 | Environment | `PolicyBinding` with `environments` | no logging of body and headers in prod |
-| Domain | `PolicyBinding` in the domain | IP allow list for all Orders APIs |
+| Group | `PolicyBinding` in a group, for its whole subtree, applied from the root down | IP allow list for all APIs under `sales` |
 | API | `spec.policies` | plans, own policies |
 | Route | `routes[].policies` | stricter limit for `POST /orders` |
 
@@ -553,7 +580,7 @@ metadata: { name: orders-webhook }
 spec:
   ref: client-contract
   scope:
-    api: orders/orders               # <domain>/<api>, because platform resources have no domain
+    api: sales/orders:orders
     routes: [{ path: /webhooks/payment, methods: [POST] }]   # empty = whole API
   environments: [test, prod]
   mode: replace                      # skip or replace
@@ -565,7 +592,7 @@ spec:
 
 - **Scope:** always one policy and one API, optionally individual routes and environments. Wildcards such as `api: "*"` are not allowed.
 - **`skip` or `replace`:** `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected.
-- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/exemptions/`, one from a domain rule an entry in `domain.yaml`.
+- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/exemptions/`, one from a group rule an entry in the `group.yaml` of the group that issued it.
 - **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error.
 - **Not exemptible** is anything marked `exemptible: false`.
 
@@ -576,10 +603,10 @@ In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `di
 `gwr explain` shows what finally applies to a route and where it comes from. The same output belongs in every pull request that changes policies, together with the number of APIs a selector matches.
 
 ```text
-$ gwr explain orders/orders POST /webhooks/payment --env prod
+$ gwr explain sales/orders:orders POST /webhooks/payment --env prod
 auth       hmac-signature@1       ← exemption orders-webhook (until 2027-06-30)
 post-auth  contract-rate-limit@1  ← platform: prod-baseline
-custom     ip-allowlist@1         ← domain orders, 10.20.0.0/16 (narrowed)
+custom     ip-allowlist@1         ← group sales, 10.20.0.0/16 (narrowed)
 ```
 
 ## Delivery
@@ -600,11 +627,11 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 
 Decided. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `push` needs registry credentials and a signing key, and runs only after the merge. Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Where `push --wait` reads the agents' status from is open.
 
-Proposal. `render` accepts the same scope options as `validate` (C-12), but needs exactly one `--gateway` and one `--env`, because a bundle belongs to one gateway and one environment. With `--domain`, `--changed-files` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other domains from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles.
+Proposal. `render` accepts the same scope options as `validate` (C-12), but needs exactly one `--gateway` and one `--env`, because a bundle belongs to one gateway and one environment. With `--group`, `--changed-files` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other groups from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles.
 
-Decided. `gwr` does not read Git: no branches, no history. The pipeline checks out the state to process and passes what `gwr` cannot see as options: changed paths (`--changed-files`) and the source revision for the manifest (`gwr bundle --revision`, stored as the OCI annotation `org.opencontainers.image.revision`). `diff` compares two rendered bundles, e.g. from the target branch and the pull request. In pull requests the pipeline should validate the whole repository anyway: it takes under 2 seconds and also finds errors a change causes in other domains. No command touches Git hosting or Vault: `gwr access request` and the other team commands (spec 006) only write files, the pipeline opens pull requests, and secrets are created outside Gatewright (decided).
+Decided. `gwr` does not read Git: no branches, no history. The pipeline checks out the state to process and passes what `gwr` cannot see as options: changed paths (`--changed-files`) and the source revision for the manifest (`gwr bundle --revision`, stored as the OCI annotation `org.opencontainers.image.revision`). `diff` compares two rendered bundles, e.g. from the target branch and the pull request. In pull requests the pipeline should validate the whole repository anyway: it takes under 2 seconds and also finds errors a change causes in other groups. No command touches Git hosting or Vault: `gwr access request` and the other team commands (spec 006) only write files, the pipeline opens pull requests, and secrets are created outside Gatewright (decided).
 
-Proposal (G-12). Promotion between environments is checked on the file system as well, neither against Git nor against the registry. An `Environment` can require that a revision went through another environment first, e.g. `promotion: { after: [test] }` in `prod`. The pipeline provides the bundle of the earlier stage as a file, usually an artifact of the same pipeline run, and `gwr push --env prod --promoted-from <test bundle>` checks that its manifest names environment `test`, the same revision and a successful push, which `push` records in a receipt file next to the bundle. `push` thus stays the only command with network access, and only for uploading.
+Proposal (G-12). Promotion between environments is checked on the file system as well, neither against Git nor against the registry. An `Environment` can require that a revision went through another environment first, e.g. `promotion: { after: [test] }` in `prod`. `gwr render` copies the rule into the bundle manifest. The pipeline provides the bundle of the earlier stage as a file, usually an artifact of the same pipeline run, and `gwr push --promoted-from <test bundle>` checks the receipt that `push` wrote next to the test bundle: environment `test`, same gateway, same revision (details in spec 005). `push` thus stays the only command with network access, and only for uploading.
 
 Whether `envoy --mode validate` also loads the LDS, CDS, RDS and ECDS files referenced via `path_config_source` is not documented (assessed only, [command line options](https://www.envoyproxy.io/docs/envoy/latest/operations/cli)). The end-to-end tests check this. If it does not, the pipeline starts Envoy briefly with the rendered files instead and reads `update_success` and `update_rejected`.
 
@@ -694,7 +721,7 @@ Containers of a pod are fixed at deployment, so the agent cannot add a new servi
 
 | Level | What is deployed | What the agent loads at runtime | Change of the validator code |
 | --- | --- | --- | --- |
-| Native validators (E-11, E-12) | one container per validator type (OAS, WSDL), image and digest from the `PolicyDefinition`, rendered into the pod spec | OAS, WSDL and XSD files from the domain's `files/` directory, delivered with the bundle | rollout of the pod |
+| Native validators (E-11, E-12) | one container per validator type (OAS, WSDL), image and digest from the `PolicyDefinition`, rendered into the pod spec | OAS, WSDL and XSD files from the group's `files/` directory, delivered with the bundle | rollout of the pod |
 | Generic host (E-13) | one `ext_proc` host container | Wasm modules, run outside Envoy in a standalone runtime, one socket per policy | none, like Wasm in Envoy |
 
 The first level covers V-01 and V-02, where the specs change often and the validator engine rarely. The second level lets the same Wasm module run inside Envoy (`type: wasm`) or isolated (`type: extProc`) by changing only the `implementation` block.
@@ -702,7 +729,7 @@ The first level covers V-01 and V-02, where the specs change often and the valid
 ```text
 /var/run/gwr/proc/oas.sock         # OAS validator
 /var/run/gwr/proc/wsdl.sock        # WSDL validator
-/etc/gwr/files/<domain>/...        # validator data, written by the agent
+/etc/gwr/files/<group-path>/...    # validator data, written by the agent
 ```
 
 As with Wasm, the agent writes the data first and only then the ECDS file that points to it. The validator watches its directory and switches atomically.
@@ -715,10 +742,10 @@ Decided. The bundle and the workload are rendered by separate commands, because 
 
 | Output | Command | Goes to | Changes with |
 | --- | --- | --- | --- |
-| Bundle | `gwr render`, `gwr bundle`, `gwr push` | OCI registry, loaded by the agent at runtime | domain and platform pull requests, often |
+| Bundle | `gwr render`, `gwr bundle`, `gwr push` | OCI registry, loaded by the agent at runtime | group and platform pull requests, often |
 | Workload | `gwr workload render` | cluster via Helm, Argo CD or Flux | platform pull requests, rarely |
 
-`gwr workload render` reads only platform resources: the `Gateway`, the `Environment` and all `PolicyDefinition`s with `local`. It renders every local service, not only those used by an API right now. Otherwise the first OAS policy in a domain pull request would trigger a pod rollout. Domain files are not needed, so the two pipelines stay separate.
+`gwr workload render` reads only platform resources: the `Gateway`, the `Environment` and all `PolicyDefinition`s with `local`. It renders every local service, not only those used by an API right now. Otherwise the first OAS policy in a group pull request would trigger a pod rollout. Group files are not needed, so the two pipelines stay separate.
 
 **Pod layout.** Agent and validators run as native sidecars (`initContainers` with `restartPolicy: Always`), each with a `startupProbe`; validators check for their socket. Kubernetes starts native sidecars in order and starts the next one only after the startup probe of the previous one has succeeded ([Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)). The order is agent, validators, Envoy, so Envoy only accepts traffic once configuration and all sockets are there (R-09).
 
@@ -742,6 +769,28 @@ spec:
   resources:
     envoy: { cpu: "1", memory: 512Mi }
 ```
+
+**Which APIs a gateway serves.** Decided. A gateway selects APIs by their labels, with the same selector form as `PolicyBinding` (spec 002). An optional `groups` list, maintained by the platform, limits which groups may appear on the gateway at all; each entry includes its subgroups.
+
+```yaml
+kind: Gateway
+metadata:
+  name: external
+spec:
+  apis:
+    selector:                       # same form as in PolicyBinding
+      exposure: In [external, partner]
+    groups: [billing, sales/orders] # optional, with subgroups
+```
+
+- **One gateway, no configuration.** An empty selector `{}` selects all APIs. That is the MVP case; teams configure nothing.
+- **The team decides per API, the platform per group.** The providing team sets `labels.exposure` on its API; the platform decides with `groups` which groups may be exposed. A matching API of a group that is not listed is an error, not silently left out.
+- **Fail closed, in the other direction than bindings.** A binding selects broadly (`NotIn [internal]`), so an unlabeled API gets the stricter policies. A gateway selects narrowly (`In [external]`), so an unlabeled API is never exposed by accident.
+- **Several gateways per API** are allowed, e.g. internal and external. Hosts are unique anyway (`API_HOST_DUPLICATE`).
+- **Not served anywhere** is a warning, so a forgotten label shows up in the pull request.
+- **Rendering:** `gwr render --gateway external` renders one HCM per group with at least one selected API, containing only the selected APIs and their contracts.
+
+Rejected alternatives: a list of groups alone puts all APIs of a group on the same gateway, so an internal API of an exposed group would be exposed as well. A `gateways` field in the API couples group files to gateway names, which may differ by region or environment; labels describe the API, the gateway decides.
 
 **Output formats.** The container fragment is the core; a complete Deployment is the same fragment with a wrapper.
 
@@ -823,7 +872,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Core libraries: model, loader, merge, validation, policy resolution, renderer | Go | packages used by `gwr` | G-01, G-03, G-05, R-01 | 001, 002, 003 |
 | Implementation adapters | Go | part of the renderer: one generic adapter each for `wasm`, `extProc` and `extAuthz`, one adapter per built-in Envoy filter for `type: envoy` | all policies | 003 |
 | Agent `gwr-agent` | Go | container image, native sidecar | E-04 to E-09, S-02 to S-04, R-05, R-06, R-09 | 004 |
-| Bundle format | Go package and spec | signed OCI artifact | G-08, E-06, E-07 | proposal: 005 |
+| Bundle format | Go package and spec | signed OCI artifact | G-08, E-06, E-07 | [005](../specs/005-bundle-format/spec.md), draft |
 | JSON Schemas per kind | JSON | embedded in `gwr`, published for editors | G-01, G-02 | 001 |
 | Standard policy catalog | YAML, Markdown | `PolicyDefinition` files and one page per policy | E-03, chapter 4 | per policy |
 | Wasm policy modules, e.g. `client-contract`, `message-logging` | Go or Rust (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
@@ -846,7 +895,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Contract | Between | Defined in |
 | --- | --- | --- |
 | Resource schemas | teams → `gwr` | `schemas/`, spec 001 |
-| Bundle format: manifest, file layout, placeholder syntax, signature, format version | renderer → agent | proposal: spec 005 |
+| Bundle format: manifest, file layout, placeholder syntax, signature, format version | renderer → agent | [spec 005](../specs/005-bundle-format/spec.md), draft |
 | Files on the gateway and socket paths | agent → Envoy, agent → validators, Envoy → validators | Delivery, spec 004 |
 | Custom policy contract: what every `wasm`, `extProc` and `extAuthz` policy receives and returns | renderer → Wasm modules and local services | own spec, see below |
 | ext_proc protocol | Envoy → validators | Envoy's ext_proc API plus the custom policy contract |
@@ -863,7 +912,7 @@ Decided. All custom policies share one format, so the renderer needs one generic
 | Configuration of the API | `config` as JSON in the plugin `configuration` | `config` as JSON in `grpc_initial_metadata` of the per-route overrides at the virtual host |
 | Configuration of a route | under a `gatewright` namespace in the route metadata, read via `xds.route_metadata` and `xds.route_name` | `grpc_initial_metadata` of the per-route overrides at the route |
 | Client context | `client_id` and contract from the dynamic metadata of `client-contract` | the same metadata, forwarded via `metadata_options` |
-| Data files | – | path under `/etc/gwr/files/<domain>/` in the configuration |
+| Data files | – | path under `/etc/gwr/files/<group-path>/` in the configuration |
 | Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same |
 | Failure | `onFailure: deny` | `failure_mode_allow: false` |
 
@@ -876,7 +925,7 @@ Decided. All custom policies share one format, so the renderer needs one generic
 | Repository | Content | Maintained by |
 | --- | --- | --- |
 | `gatewright` (this one, mono-repo) | code of all components, schemas, standard catalog, Wasm modules, validators, deployment templates, docs, specs | gateway developers |
-| configuration repository, one or more per organization | `platform/` and `domains/` as in spec 001 | platform team and domain teams |
+| configuration repository, one or more per organization | `platform/` and `groups/` as in spec 001 | platform team and owning teams |
 
 The split between tool and configuration is already set in spec 001. Within the tool, one repository is proposed because:
 
@@ -926,7 +975,7 @@ gatewright/
 │   ├── github/action.yml         # pipeline template for configuration repositories
 │   └── gitlab/gatewright.yml
 ├── build/<image>/Dockerfile      # one per container image
-├── examples/config-repo/         # example configuration repository: platform/, domains/
+├── examples/config-repo/         # example configuration repository: platform/, groups/
 ├── test/e2e/                     # pinned Envoy, agent and validators, real requests
 ├── testdata/                     # golden tests (spec 001 plan)
 ├── docs/                         # concept, runtime, decision records in docs/adr/
@@ -963,7 +1012,7 @@ The specification is split into separate chapters so that format, runtime and po
 | --- | --- | --- | --- |
 | 0 | Overview | goals, non-goals, terms, audiences | open |
 | 1 | Requirements | this feature list with IDs and phases | draft |
-| 2 | Resource model | Domain with clients and APIs, DomainOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, PolicyExemption, Gateway | draft, see spec 001 |
+| 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, PolicyExemption, Gateway | draft, see spec 001 |
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
 | 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | exists, needs revision |
@@ -994,11 +1043,12 @@ The first three items affect architecture and MVP the most.
 2. **How trustworthy are the clients?** Decided: not trusted. The first Wasm policies are still part of the MVP; the measures are listed under Choosing an Implementation Type.
 3. **What belongs in the MVP?** OAS and WSDL validation are in V1 because of the external service. If they are the main reason for the project, they should be in the MVP.
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
-5. **Where are clients managed?** Decided: in Git as entries in `domain.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
-6. **May the policy order be free?** Proposal: fixed phases per direction; domains cannot choose a phase, their policies go to the definition's default phase (see Enforcing Policies, spec 002).
+5. **Where are clients managed?** Decided: in Git as entries in `group.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
+6. **May the policy order be free?** Proposal: fixed phases per direction; teams cannot choose a phase, their policies go to the definition's default phase (see Enforcing Policies, spec 002).
 7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Proposal: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod. Spec 002 supports this with `x-merge: max` over the order of an `enum`.
 8. **Is the gateway used internally or published?** This affects name, license and documentation.
-9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Proposal: Go, one tool chain for the whole project. The choice can be made per module and is invisible to domains, because `implementation` names only image and digest.
+9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Proposal: Go, one tool chain for the whole project. The choice can be made per module and is invisible to teams, because `implementation` names only image and digest.
 10. **Which language for the WSDL validator?** XSD validation is weak in the Go ecosystem (assessed). Options are Go with libxml2 via cgo or a separate Java service. To be decided in the validator spec.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
+13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.

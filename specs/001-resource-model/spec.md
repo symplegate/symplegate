@@ -2,18 +2,18 @@
 
 Status: draft
 
-`gwr validate` loads the resources of a configuration repository, checks them against the resource model and reports all problems in one run, without network access. It can be limited to selected domains, environments or changed files. It is the first gate in every pull request and the foundation that the renderer (spec 003) builds on.
+`gwr validate` loads the resources of a configuration repository, checks them against the resource model and reports all problems in one run, without network access. It can be limited to selected groups, environments or changed files. It is the first gate in every pull request and the foundation that the renderer (spec 003) builds on.
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Resource Model", "Draft: Standard Policy Format" and "Enforcing Policies".
 
-## Design goal: minimal configuration for domain teams
+## Design goal: minimal configuration for teams
 
-A domain team maintains one file, `domain.yaml`, for everything it owns. Only contracts are separate files, because the providing team approves them and they have their own lifecycle. Every file states explicitly what it is; paths follow a convention that `gwr validate` checks against the content. Secrets are located by convention, and defaults come from definitions and the platform.
+A team maintains one file per group, `group.yaml`, for everything the group owns. Groups can be nested to mirror the organization. Only contracts are separate files, because the providing team approves them and they have their own lifecycle. Every file states explicitly what it is; paths follow a convention that `gwr validate` checks against the content. Secrets are located by convention, and defaults come from definitions and the platform.
 
 | Team | Writes |
 | --- | --- |
-| Consuming team | one entry under `clients` in its own `domain.yaml`; an access request via `gwr access request`, which creates a contract file |
-| Providing team | its APIs with plans and policies in its own `domain.yaml`; approves contract pull requests |
+| Consuming team | one entry under `clients` in its group's `group.yaml`; an access request via `gwr access request`, which creates a contract file |
+| Providing team | its APIs with plans and policies in its group's `group.yaml`; approves contract pull requests |
 | Platform team | environments, policy definitions, platform policies, bindings and exemptions |
 
 ## Requirements covered
@@ -22,11 +22,11 @@ A domain team maintains one file, `domain.yaml`, for everything it owns. Only co
 | --- | --- | --- |
 | G-01 | Versioned YAML format for APIs, policies, artifacts and credentials | all resource kinds, `apiVersion` |
 | G-02 | JSON Schemas for editor autocompletion | published schemas, same ones used for validation |
-| G-03 | Environments override values only, never structure | `domain.<env>.yaml` |
-| G-09 | Ownership per API and directory | one directory and one `domain.yaml` per domain |
+| G-03 | Environments override values only, never structure | `group.<env>.yaml` |
+| G-09 | Ownership per API and directory | one directory and one `group.yaml` per group, nested |
 | C-01 | `validate`: schema, references and conflicts, without network | the command |
 | C-08 | JSON and JUnit output, stable exit codes | output formats |
-| C-12 | Scope selection | `--domain`, `--env`, `--changed-files`, `-f`, `--platform`, `--context` |
+| C-12 | Scope selection | `--group`, `--env`, `--changed-files`, `-f`, `--platform`, `--context` |
 | S-01 | References instead of values | secrets located by convention, no literal secrets |
 | S-06 | No secrets in logs, diffs and error messages | message rules |
 
@@ -36,16 +36,16 @@ In scope:
 
 - Loading resources from a configuration repository.
 - Schema validation per kind.
-- Merging `domain.<env>.yaml` overrides.
+- Merging `group.<env>.yaml` overrides.
 - Reference resolution and existence checks.
-- Rules for domains, clients, APIs, plans, contracts, policies, definitions and environments.
+- Rules for groups, clients, APIs, plans, contracts, policies, definitions and environments.
 - Structural checks of bindings and exemptions (schema and references only).
 - Output in text, JSON and JUnit; exit codes.
 - Publishing the JSON Schemas.
 
 Out of scope (later specs):
 
-- Resolving the effective policy chain per API, route and environment: labels and selectors, cascade, `require`, `forbid`, `x-merge`, conflicts between bindings, applying exemptions. This is [spec 002](../002-policy-resolution/spec.md) (policy resolution), used by `validate`, `render` and `explain`.
+- Resolving the effective policy chain per API, route and environment: labels and selectors, cascade through the group tree, `require`, `forbid`, `x-merge`, conflicts between bindings, applying exemptions. This is [spec 002](../002-policy-resolution/spec.md) (policy resolution), used by `validate`, `render` and `explain`.
 - Rendering Envoy configuration (spec 003).
 - Resolving secrets, loading Wasm modules, the agent (spec 004).
 - `gwr client create` and `gwr access request` (spec 006, CLI for teams).
@@ -64,23 +64,24 @@ The configuration repository is where teams maintain their resources. It is sepa
 │   ├── bindings/<name>.yaml                       # kind: PolicyBinding (optional)
 │   ├── exemptions/<name>.yaml                     # kind: PolicyExemption (optional)
 │   └── labels/<name>.yaml                         # kind: LabelDefinition (optional, spec 002)
-└── domains/<domain>/
-    ├── domain.yaml                                # kind: Domain
-    ├── domain.<env>.yaml                          # kind: DomainOverride (optional)
-    ├── contracts/<client-domain>.<client>.<api>.yaml   # kind: Contract
-    └── files/                                     # optional: OAS, WSDL, XSD referenced by policies
+└── groups/<path>/                                 # e.g. groups/sales/orders/
+    ├── group.yaml                                 # kind: Group
+    ├── group.<env>.yaml                           # kind: GroupOverride (optional)
+    ├── contracts/<client-group-path>/<client>.<api>.yaml   # kind: Contract
+    ├── files/                                     # optional: OAS, WSDL, XSD referenced by policies
+    └── <subgroup>/                                # optional: nested group, same layout
 ```
 
 - **One resource per file.** A file with several YAML documents is an error.
 - **Files are self-describing.** Each file states its identity in its content: `metadata.name` (and `metadata.version` for definitions), or `client` and `api` for contracts. A file read on its own, in a diff or a log, says what it is.
 - **Paths are a checked convention.** Directory and file name must match the content and `kind` (`PATH_MISMATCH`). Renaming or moving a file therefore never changes a resource's identity silently.
-- Names (domains, clients, APIs, plans, environments, policies, bindings, exemptions, labels) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
+- Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
 
 ## Common envelope
 
 ```yaml
 apiVersion: gatewright.org/v1alpha1
-kind: Domain
+kind: Group
 metadata:
   name: billing
   labels: { team: billing }  # optional
@@ -88,20 +89,20 @@ spec: { ... }
 ```
 
 - `apiVersion` must be `gatewright.org/v1alpha1`. The group follows the Kubernetes convention so the kinds can become CRDs later without renaming.
-- `metadata.name` is required for every kind except `Contract`, whose identity is its `client` and `api`. `PolicyDefinition` additionally requires `metadata.version`, `DomainOverride` requires `metadata.environment`.
-- `metadata.labels` is optional (string to string) and informational only. Binding selectors use the labels of APIs (`apis.<name>.labels`), whose keys and values are defined by `LabelDefinition` resources (spec 002).
+- `metadata.name` is required for every kind except `Contract`, whose identity is its `client` and `api`. `PolicyDefinition` additionally requires `metadata.version`, `GroupOverride` requires `metadata.environment`.
+- `metadata.labels` is optional (string to string) and informational only. Binding and gateway selectors use the labels of APIs (`apis.<name>.labels`), whose keys and values are defined by `LabelDefinition` resources (spec 002).
 - Unknown fields are errors everywhere (`additionalProperties: false`), except inside `config` blocks, which are checked against the definition's `configSchema`.
 
 ## Resource kinds
 
-### Domain
+### Group
 
-Everything a domain owns, in one file.
+Everything a group owns, in one file. Groups can be nested; see "Groups and references" below.
 
 ```yaml
-# domains/billing/domain.yaml
+# groups/billing/group.yaml
 apiVersion: gatewright.org/v1alpha1
-kind: Domain
+kind: Group
 metadata:
   name: billing
 spec:
@@ -132,17 +133,17 @@ spec:
             - ref: rate-limit@1
               config: { requests: 5, per: 1s }
 
-  policies: {}                             # optional named policies of the domain
-  bindings: {}                             # optional domain bindings
-  exemptions: {}                           # optional exemptions from domain bindings
+  policies: {}                             # optional named policies of the group
+  bindings: {}                             # optional bindings for the group's subtree
+  exemptions: {}                           # optional exemptions from the group's bindings
 ```
 
 | Field | Required | Notes |
 | --- | --- | --- |
-| `owner` | yes | e-mail address, contact for all clients and APIs of the domain |
-| `clients.<name>.clientId` | no | defaults to `<name>`; must be unique across all domains |
-| `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<domain>/<client>` |
-| `apis.<name>.host` | yes | unique across all domains |
+| `owner` | top level only | e-mail address, contact for all clients and APIs of the group; inherited by subgroups that do not set it |
+| `clients.<name>.clientId` | no | defaults to `<name>`; must be unique across all groups |
+| `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<group-path>/<client>` |
+| `apis.<name>.host` | yes | unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL |
 | `apis.<name>.labels` | no | used by binding and gateway selectors; keys and values from `LabelDefinition` (spec 002) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
@@ -150,14 +151,33 @@ spec:
 | `apis.<name>.routes` | no | list of `{ path, methods?, policies }`; `path` is a prefix |
 | `policies`, `bindings`, `exemptions` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `PolicyExemption` |
 
-### DomainOverride
+#### Groups and references
 
-Values for one environment. It may only change values that exist in `domain.yaml`; it can never add or remove clients, APIs, plans, routes or policies.
+```text
+groups/
+├── sales/
+│   ├── group.yaml               # metadata.name: sales, owner required
+│   └── orders/
+│       └── group.yaml           # metadata.name: sales/orders, owner inherited
+└── billing/
+    └── group.yaml               # metadata.name: billing
+```
+
+- **Identity is the path.** `metadata.name` holds the full path below `groups/`, segments separated by `/`, and must match the directory (`PATH_MISMATCH`).
+- **Every group directory has a `group.yaml`,** also when it only structures, e.g. `sales` above.
+- **Segments** follow the name pattern, must not contain `--` and must not be `contracts` or `files`. A path has at most four segments.
+- **Exactly one owning group per resource:** a client or API belongs to the group whose `group.yaml` lists it.
+- **References within the own group** use the name only. **References across groups** have the form `<group-path>:<name>`, e.g. `sales/orders:orders-app`, and are allowed only in `Contract.spec.client`, `Contract.spec.api` and `scope.api` of a `PolicyExemption` (spec 002).
+- **Inheritance** of bindings, named policies and exemptions through the tree is resolved in spec 002. This spec checks only that `owner` is set on every top-level group.
+
+### GroupOverride
+
+Values for one environment. It may only change values that exist in `group.yaml`; it can never add or remove clients, APIs, plans, routes or policies.
 
 ```yaml
-# domains/billing/domain.prod.yaml
+# groups/billing/group.prod.yaml
 apiVersion: gatewright.org/v1alpha1
-kind: DomainOverride
+kind: GroupOverride
 metadata:
   name: billing
   environment: prod
@@ -174,12 +194,12 @@ Merge rules: maps are merged recursively, scalars are replaced, lists are replac
 ### Contract
 
 ```yaml
-# domains/billing/contracts/orders.orders-app.invoices.yaml
+# groups/billing/contracts/sales/orders/orders-app.invoices.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: Contract
 spec:
-  client: orders/orders-app
-  api: billing/invoices
+  client: sales/orders:orders-app
+  api: billing:invoices
   plan: gold
   environments: [test, prod]     # optional, default: all
   expires: 2027-12-31            # optional
@@ -188,8 +208,8 @@ spec:
   overrides: { requests: 250 }   # optional
 ```
 
-- A contract has no `metadata.name`; it is identified by `client` and `api`, both written as `<domain>/<name>`.
-- It lives in the directory of the domain in `api`, under the file name `<client-domain>.<client>.<api>.yaml`.
+- A contract has no `metadata.name`; it is identified by `client` and `api`, both written as `<group-path>:<name>`.
+- It lives in the directory of the group in `api`, under `contracts/<client-group-path>/<client>.<api>.yaml`.
 - **Suspend:** `suspended: true` blocks the client temporarily; `reason` is then required. The gateway answers `403 contract_suspended`.
 - **Revoke:** deleting the file ends access permanently. The gateway answers `403 no_contract`.
 - **Expire:** after `expires`, the contract no longer grants access. `validate` reports a warning; the renderer leaves the contract out. Expiry never fails validation, so it cannot block unrelated pull requests.
@@ -210,7 +230,7 @@ spec:
     pathPrefix: kv/gateway
 ```
 
-The secret store replaces a separate `SecretProvider` resource. A client's secret hash is found at `<pathPrefix>/<domain>/<client>` unless the client overrides `credential.path`.
+The secret store replaces a separate `SecretProvider` resource. A client's secret hash is found at `<pathPrefix>/<group-path>/<client>` unless the client overrides `credential.path`.
 
 ### PolicyDefinition
 
@@ -260,7 +280,7 @@ implementation:
 
 ### Policy, PolicyBinding, PolicyExemption, LabelDefinition
 
-On platform level these are files under `platform/policies/`, `platform/bindings/` and `platform/exemptions/`. On domain level they are entries in `domain.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level, under `platform/labels/`. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema and references only.
+On platform level these are files under `platform/policies/`, `platform/bindings/` and `platform/exemptions/`. On group level they are entries in `group.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level, under `platform/labels/`. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema and references only.
 
 ### Policy entries
 
@@ -270,7 +290,7 @@ A policy entry appears in `apis.<name>.policies`, in `routes[].policies`, in a `
 - ref: rate-limit@1          # definition reference
   config: { ... }            # validated against the definition's configSchema, without required
   directions: [request]      # optional subset of the definition's directions
-- policy: audit-log          # named policy: domain first, then platform
+- policy: audit-log          # named policy: own group, then up the tree, then platform
   directions: [response]
 ```
 
@@ -278,7 +298,7 @@ In `PolicyBinding.require`, entries may additionally carry `phase` (only in plat
 
 Each entry's `config` is checked against `configSchema` without `required`, because an entry may only tighten a policy that a higher level set (spec 002). Whether the merged configuration is complete is checked on the resolved policy (`RESOLVE_CONFIG`, spec 002).
 
-Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store. Properties marked `x-type: file` take a path relative to the domain directory, which must exist.
+Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store. Properties marked `x-type: file` take a path relative to the group directory, which must exist.
 
 ### Definition references
 
@@ -299,7 +319,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | `LOAD_YAML` | error | file is not valid YAML, including duplicate map keys |
 | `LOAD_MULTI_DOC` | error | file contains more than one YAML document |
 | `LOAD_UNKNOWN_FILE` | error | YAML file at a path that holds no resources (files under `files/` are exempt) |
-| `LOAD_NAME` | error | a name in `metadata.name` or a map key does not match the name pattern |
+| `LOAD_NAME` | error | a name in `metadata.name` or a map key does not match the name pattern; for `Group` and `GroupOverride` each path segment is checked |
 | `PATH_MISMATCH` | error | directory or file name does not match `kind`, `metadata.name`, `metadata.version`, `metadata.environment`, or a contract's `client` and `api` |
 | `SCHEMA` | error | resource violates the JSON Schema of its kind; one finding per violation |
 
@@ -307,27 +327,30 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `OVERRIDE_ENVIRONMENT` | error | `domain.<env>.yaml` names an environment that does not exist |
-| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `domain.yaml`, or changes the length of a list |
+| `OVERRIDE_ENVIRONMENT` | error | `group.<env>.yaml` names an environment that does not exist |
+| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, or changes the length of a list |
 
-All later rules run once on `domain.yaml` and once per environment on the merged result. A finding that occurs only after merging points to the line in the override file.
+All later rules run once on `group.yaml` and once per environment on the merged result. A finding that occurs only after merging points to the line in the override file.
 
 ### References
 
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `REF_NOT_FOUND` | error | referenced client, API, plan, environment, policy, binding or definition does not exist |
-| `REF_CROSS_DOMAIN` | error | `domain/name` used anywhere except `Contract.spec.client`, `Contract.spec.api` and `scope.api` of a platform `PolicyExemption` |
+| `REF_CROSS_GROUP` | error | `<group-path>:<name>` used anywhere except `Contract.spec.client`, `Contract.spec.api` and `PolicyExemption.spec.scope.api` |
 | `REF_VERSION` | error | no definition version matches `name@major` or `name@x.y.z` |
-| `REF_FORM` | error | bare definition name used where a version is required |
+| `REF_FORM` | error | bare definition name used where a version is required, or `Contract.spec.client` or `Contract.spec.api` not in the form `<group-path>:<name>` |
 
-### Domains, clients and APIs
+### Groups, clients and APIs
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `DOMAIN_OWNER` | error | `owner` is not an e-mail address |
-| `CLIENT_ID_DUPLICATE` | error | the same effective `clientId` in two clients, across all domains |
-| `API_HOST_DUPLICATE` | error | the same `host` in two APIs, across all domains |
+| `GROUP_OWNER` | error | `owner` is not an e-mail address, or missing on a top-level group |
+| `GROUP_MISSING` | error | a directory below `groups/` holds a subgroup or resources but no `group.yaml` |
+| `GROUP_SEGMENT` | error | a path segment contains `--` or is `contracts` or `files` |
+| `GROUP_DEPTH` | error | a group path has more than four segments |
+| `CLIENT_ID_DUPLICATE` | error | the same effective `clientId` in two clients, across all groups |
+| `API_HOST_DUPLICATE` | error | the same `host` in two APIs, across all groups |
 | `API_ROUTE_DUPLICATE` | error | two routes of one API with the same path and an overlapping method |
 
 ### Policies and definitions
@@ -341,9 +364,9 @@ All later rules run once on `domain.yaml` and once per environment on the merged
 | `POLICY_ENTRY_FORM` | error | entry has none or more than one of `ref`, `policy`, `category` |
 | `POLICY_CONFIG` | error | `config` violates the definition's `configSchema`, ignoring `required` |
 | `POLICY_DIRECTION` | error | `directions` not a subset of the definition's directions |
-| `POLICY_PHASE_DOMAIN` | error | `phase` set outside a platform `PolicyBinding` |
+| `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` set outside a platform `PolicyBinding` |
 | `POLICY_CREDENTIAL_LITERAL` | error | a property marked `x-type: credential` holds anything other than `{ credential: <path> }` |
-| `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file` names a file that does not exist in the domain directory |
+| `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file` names a file that does not exist in the group directory |
 | `POLICY_DUPLICATE_IN_CHAIN` | warning | the same definition appears twice in one `policies` list |
 
 ### Plans and contracts
@@ -383,7 +406,7 @@ The validation date is today in UTC, or the value of `--now` (`YYYY-MM-DD`) for 
 ## Command
 
 ```text
-gwr validate [path] [--domain <name>]... [--env <env>]... [--changed-files <file> | --changed-files -]
+gwr validate [path] [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--changed-files <file> | --changed-files -]
              [-f <file> | -f -]... [--platform <dir>] [--context repository|platform]
              [--format text|json|junit] [--strict] [--now YYYY-MM-DD]
 gwr schema export <dir>
@@ -395,21 +418,21 @@ gwr schema export <dir>
 
 ### Scope and context
 
-Not every run has to check every domain and environment. Two sets are distinguished:
+Not every run has to check every group and environment. Two sets are distinguished:
 
 - **Scope:** the resources whose findings are reported. Default: all resources of the repository.
-- **Context:** the resources loaded to resolve references and to run rules across domains. The platform is always part of the context, the rest of the repository by default as well.
+- **Context:** the resources loaded to resolve references and to run rules across groups. The platform is always part of the context, the rest of the repository by default as well.
 
 | Option | Effect |
 | --- | --- |
-| `--domain <name>` | adds all resources of the domain to the scope, including the contracts in its `contracts/` directory |
+| `--group <path>[,<path>]` | adds all resources of each group and its subgroups to the scope, including their `contracts/` directories; comma-separated or repeated, a leading `/` is optional |
 | `--changed-files <file>`, `--changed-files -` | reads changed paths, one per line and relative to `path`, from a file or standard input and adds the affected resources, see below |
 | `-f <file>`, `-f -` | adds resources from a file or from standard input, see below |
-| `--env <env>` | merges and checks only these environments; checks on `domain.yaml` itself always run. Default: all environments |
+| `--env <env>[,<env>]` | merges and checks only these environments, comma-separated or repeated; checks on `group.yaml` itself always run. Default: all environments |
 | `--platform <dir>` | reads platform resources from `<dir>` instead of `<path>/platform/`, e.g. when the platform lives in another repository |
 | `--context platform` | loads only the platform and the resources in scope; default is `repository` |
 
-- **Combining:** `--domain`, `--changed-files` and `-f` each add to the scope; without any of them, the scope is the whole repository. `--env` narrows the environments independently. `-f -` and `--changed-files -` cannot be combined, because both read standard input.
+- **Combining:** `--group`, `--changed-files` and `-f` each add to the scope; without any of them, the scope is the whole repository. `--env` narrows the environments independently. `-f -` and `--changed-files -` cannot be combined, because both read standard input.
 - **Reporting:** a finding is reported when the resource it points to is in scope. A finding that involves two resources, such as `API_HOST_DUPLICATE`, is reported when one of them is in scope.
 - **No Git.** `gwr` reads only the files below `path`, the platform directory and the `-f` inputs. It neither needs Git nor reads branches or history; the pipeline checks out the state to validate and passes everything else as options.
 - **The platform is required.** Without a readable platform directory, `validate` stops with exit code 2. Platform resources can be in scope (e.g. via `-f`), but never be left out of the context.
@@ -418,32 +441,34 @@ Not every run has to check every domain and environment. Two sets are distinguis
 
 | Changed file | Scope | Environments |
 | --- | --- | --- |
-| `domains/<d>/domain.yaml` | domain `<d>` and every contract that references one of its clients or APIs | all |
-| `domains/<d>/domain.<env>.yaml` | the same | only `<env>` |
-| `domains/<d>/contracts/<file>` | the contract | all of the contract |
-| `domains/<d>/files/<file>` | domain `<d>` | all |
-| `platform/environments/<env>.yaml` | all domains | only `<env>` |
-| `platform/policy-definitions/<name>/<version>.yaml` | the definition and every domain that references `<name>` | all |
-| any other file under `platform/` | all domains | all |
+| `groups/<g>/group.yaml` | group `<g>`, its subgroups, and every contract that references one of their clients or APIs | all |
+| `groups/<g>/group.<env>.yaml` | the same | only `<env>` |
+| `groups/<g>/contracts/<file>` | the contract | all of the contract |
+| `groups/<g>/files/<file>` | group `<g>` | all |
+| `platform/environments/<env>.yaml` | all groups | only `<env>` |
+| `platform/policy-definitions/<name>/<version>.yaml` | the definition and every group that references `<name>` | all |
+| any other file under `platform/` | all groups | all |
 
-A listed path that no longer exists counts as deleted, so deleting a client puts the contracts that still reference it in scope. Paths outside `platform/` and `domains/` are ignored. An explicit `--env` narrows the environments further.
+A change to a group puts its subgroups in scope because they inherit its bindings and named policies.
+
+A listed path that no longer exists counts as deleted, so deleting a client puts the contracts that still reference it in scope. Paths outside `platform/` and `groups/` are ignored. An explicit `--env` narrows the environments further.
 
 **`-f`** reads resources that are not, or not yet, in the repository, e.g. an editor buffer or a generated file:
 
 - A file or standard input may contain several YAML documents; each is one resource. `LOAD_MULTI_DOC` applies only to files in the repository.
 - A resource replaces the resource with the same identity in the context (kind and `metadata.name`, plus `metadata.version` for definitions and `metadata.environment` for overrides; `client` and `api` for contracts). Otherwise it is added.
-- Its domain follows from its content: `metadata.name` for `Domain` and `DomainOverride`, the domain of `api` for a `Contract`. Files referenced via `x-type: file` are resolved in that domain's directory in the repository.
+- Its group follows from its content: `metadata.name` for `Group` and `GroupOverride`, the group of `api` for a `Contract`. Files referenced via `x-type: file` are resolved in that group's directory in the repository.
 - `PATH_MISMATCH` and `LOAD_UNKNOWN_FILE` do not apply. Findings point to `<stdin>` or to the given file.
 
-**`--context platform`** checks resources without the rest of the repository, e.g. in a domain repository that holds only one domain. Checks that need resources outside the context are not run. Instead, `validate` reports one `SCOPE_UNCHECKED` finding per affected field with severity `info`: references to another domain in a contract, `CLIENT_ID_DUPLICATE` and `API_HOST_DUPLICATE`. Findings with severity `info` never change the exit code, also not with `--strict`.
+**`--context platform`** checks resources without the rest of the repository, e.g. in a repository that holds only one group. Checks that need resources outside the context are not run. Instead, `validate` reports one `SCOPE_UNCHECKED` finding per affected field with severity `info`: references to another group in a contract, `CLIENT_ID_DUPLICATE` and `API_HOST_DUPLICATE`. Findings with severity `info` never change the exit code, also not with `--strict`.
 
 ### Output
 
 Text, one line per finding:
 
 ```text
-domains/billing/contracts/orders.orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
-1 error, 0 warnings in 14 files (scope: domains billing, orders; environments: prod)
+groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
+1 error, 0 warnings in 14 files (scope: groups billing, sales/orders; environments: prod)
 ```
 
 JSON:
@@ -452,7 +477,7 @@ JSON:
 {
   "findings": [
     { "code": "CONTRACT_PLAN", "severity": "error",
-      "file": "domains/billing/contracts/orders.orders-app.invoices.yaml", "line": 6, "column": 9,
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml", "line": 6, "column": 9,
       "message": "plan \"platinum\" does not exist in api invoices" }
   ],
   "summary": { "errors": 1, "warnings": 0, "files": 14 }
@@ -467,31 +492,35 @@ JUnit: one `testsuite` named `gwr validate`, one `testcase` per file, one `failu
 | --- | --- |
 | 0 | no errors (warnings allowed unless `--strict`) |
 | 1 | at least one error |
-| 2 | usage error, the path or the platform directory cannot be read, an unknown `--domain` or `--env`, or `-f -` combined with `--changed-files -` |
+| 2 | usage error, the path or the platform directory cannot be read, an unknown `--group` or `--env`, or `-f -` combined with `--changed-files -` |
 
 ## Acceptance criteria
 
-1. A repository with the examples from this spec (domains `billing` and `orders` with `domain.yaml`, one `DomainOverride`, two contracts, environments `test` and `prod`, definitions `rate-limit`, `jwt` and `oas-validation`) validates with exit code 0 and no findings.
+1. A repository with the examples from this spec (groups `billing`, `sales` and `sales/orders` with `group.yaml`, one `GroupOverride`, two contracts, environments `test` and `prod`, definitions `rate-limit`, `jwt` and `oas-validation`) validates with exit code 0 and no findings.
 2. Every rule in this spec has at least one test repository that triggers exactly that finding, and the expected output is stored as a golden JSON file.
 3. A contract referencing plan `platinum`, which does not exist, produces exactly one `CONTRACT_PLAN` error with the correct file, line and column, and exit code 1.
-4. A contract file named `orders.orders-app.invoices.yaml` with `client: shipping/shipping-app` produces `PATH_MISMATCH`, and so does `domains/orders/domain.yaml` with `metadata.name: billing`.
-5. A `domain.prod.yaml` that adds a new client produces `OVERRIDE_STRUCTURE` pointing to the line in the override.
-6. A `domain.prod.yaml` that raises `rateLimit.requests` to `0` produces `PLAN_RATE_LIMIT` pointing to the line in the override.
+4. A contract file `contracts/sales/orders/orders-app.invoices.yaml` with `client: shipping:shipping-app` produces `PATH_MISMATCH`, and so does `groups/sales/orders/group.yaml` with `metadata.name: orders`.
+5. A `group.prod.yaml` that adds a new client produces `OVERRIDE_STRUCTURE` pointing to the line in the override.
+6. A `group.prod.yaml` that raises `rateLimit.requests` to `0` produces `PLAN_RATE_LIMIT` pointing to the line in the override.
 7. A policy config value under an `x-type: credential` property written as a literal string produces `POLICY_CREDENTIAL_LITERAL`, and the literal does not appear in text, JSON or JUnit output.
 8. With `--now 2027-06-01`, a contract expiring on 2027-05-31 produces only the warning `CONTRACT_EXPIRED` and exit code 0; with `--strict`, exit code 1.
 9. `gwr validate` performs no network access (verified by running the test suite with networking disabled).
 10. Two definitions `oas-validation@1.0.0` and `oas-validation@1.1.0` with `service: oas` and different `local.digest` values produce exactly one `DEF_SERVICE_IMAGE_CONFLICT`; a `local` block without `digest` produces `SCHEMA`.
 11. `gwr schema export` produces schemas that accept every valid test resource and reject every `SCHEMA` test case.
-12. Validating a repository with 50 domains, 200 clients, 100 APIs and 500 contracts completes in under 2 seconds on a CI runner.
-13. With an error in domain `orders`, `gwr validate --domain billing` exits with code 0 and reports nothing from `orders`; the contract `orders.orders-app.invoices.yaml` in `billing` still resolves `orders/orders-app`.
-14. `gwr validate --context platform --domain billing` on a repository without `domains/orders/` reports `SCOPE_UNCHECKED` (info) for `client: orders/orders-app` and exits with code 0, also with `--strict`.
+12. Validating a repository with 50 groups, 200 clients, 100 APIs and 500 contracts completes in under 2 seconds on a CI runner.
+13. With an error in group `sales/orders`, `gwr validate --group billing` exits with code 0 and reports nothing from `sales/orders`; the contract `contracts/sales/orders/orders-app.invoices.yaml` in `billing` still resolves `sales/orders:orders-app`.
+14. `gwr validate --context platform --group billing` on a repository without `groups/sales/` reports `SCOPE_UNCHECKED` (info) for `client: sales/orders:orders-app` and exits with code 0, also with `--strict`.
 15. A contract piped with `gwr validate -f -` that references plan `platinum` produces exactly one `CONTRACT_PLAN` pointing to `<stdin>`, replaces the contract with the same `client` and `api` in the repository, and no finding from other resources is reported.
-16. An API piped via `-f -` with the same `host` as an API in another domain produces `API_HOST_DUPLICATE`.
-17. With `--changed-files -` and the single line `domains/orders/domain.prod.yaml`, the scope is domain `orders` and the contracts referencing its clients or APIs, checked only for `prod`.
+16. An API piped via `-f -` with the same `host` as an API in another group produces `API_HOST_DUPLICATE`.
+17. With `--changed-files -` and the single line `groups/sales/group.prod.yaml`, the scope is the groups `sales` and `sales/orders` and the contracts referencing their clients or APIs, checked only for `prod`.
 18. `gwr validate` with a missing platform directory exits with code 2.
 19. `gwr validate` works without Git installed and in a directory that is not a Git repository.
+20. `gwr validate --group sales --env test,prod` checks `sales` and `sales/orders` in `test` and `prod` and nothing else; `--group /sales` and `--env test --env prod` give the same result.
+21. `groups/sales/orders/group.yaml` without `owner` is valid because `groups/sales/group.yaml` sets one; `groups/sales/group.yaml` without `owner` produces `GROUP_OWNER`.
+22. A group `a/b/c/d/e` produces `GROUP_DEPTH`, a segment `team--x` or `files` produces `GROUP_SEGMENT`, and `groups/sales/orders/group.yaml` without `groups/sales/group.yaml` produces `GROUP_MISSING`.
+23. `client: sales/orders/orders-app` in a contract produces `REF_FORM`.
 
 ## Open questions
 
-- Should `clientId` default to `<client>` or to `<domain>.<client>`? The second avoids collisions but makes IDs longer.
-- Should a domain be able to split `domain.yaml` into several files once it grows large, e.g. `apis/<name>.yaml`?
+- Should `clientId` default to `<client>` or to `<group-path>.<client>`? The second avoids collisions but makes IDs longer.
+- Should a group be able to split `group.yaml` into several files once it grows large, e.g. `apis/<name>.yaml`? With nesting, moving APIs into a subgroup is an alternative.

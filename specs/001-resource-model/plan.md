@@ -23,7 +23,7 @@ Follows the repository layout in [docs/concept.md](../../docs/concept.md), secti
 cmd/gwr/                 # main, cobra commands
 internal/model/          # Go types per kind, envelope, references
 internal/load/           # walk repository, parse YAML, check paths against content
-internal/merge/          # apply domain.<env>.yaml overrides, keep source positions
+internal/merge/          # apply group.<env>.yaml overrides, keep source positions
 internal/schema/         # compile and export the embedded JSON Schemas
 schemas/v1alpha1/        # *.json, one file per kind (source of truth)
 schemas/schemas.go       # embeds the files for internal/schema
@@ -34,11 +34,11 @@ testdata/validate/       # one directory per test case
 
 ## Data flow
 
-1. **Load:** walk `platform/` and `domains/*/`, parse each file into a `yaml.Node`, check directory and file name against `kind` and the names in the content, record file and positions. Loading errors become findings; the file is skipped for later stages. Then read the `-f` inputs; each of their resources replaces the loaded resource with the same identity or is added.
+1. **Load:** walk `platform/` and the tree below `groups/`, parse each file into a `yaml.Node`, check directory and file name against `kind` and the names in the content, record file and positions. Loading errors become findings; the file is skipped for later stages. Then read the `-f` inputs; each of their resources replaces the loaded resource with the same identity or is added.
 2. **Schema:** convert each node to a generic value and validate it against the kind's JSON Schema. Map schema errors back to node positions via the instance location (JSON pointer).
-3. **Merge:** for each environment, merge `domain.<env>.yaml` into `domain.yaml`. Every merged value keeps the `yaml.Node` it came from, so later findings point to the override line when the value came from there.
+3. **Merge:** for each environment, merge `group.<env>.yaml` into `group.yaml`. Every merged value keeps the `yaml.Node` it came from, so later findings point to the override line when the value came from there.
 4. **Decode:** decode the base and every merged variant into typed structs in `internal/model`.
-5. **Index:** build one index for the base and one per selected environment: clients by domain and name and by effective `clientId`, APIs by domain and name and by host, contracts by providing domain, definitions by name and version, named policies by domain and name.
+5. **Index:** build one index for the base and one per selected environment: groups by path with parent and children, clients by group path and name and by effective `clientId`, APIs by group path and name and by host, contracts by providing group, definitions by name and version, named policies by group path and name.
 6. **Rules:** run every rule against each index. A rule is a function `func(*Index, *Context) []Finding`. `Context` carries the validation date and the environment. Findings are deduplicated across environments.
 7. **Report:** keep only findings whose resource is in scope (for findings with two resources, one is enough), sort them and write the requested format. Compute the exit code.
 
@@ -51,7 +51,7 @@ Every finding carries the `yaml.Node` of the offending field, so line and column
 - Each `PolicyDefinition.interface.configSchema` is compiled once and cached by `(name, version)`.
 - The schema compiler registers the vocabulary extensions `x-merge` and `x-type` as annotations so that unknown keywords do not fail compilation.
 - `x-type: credential` properties are found by walking the compiled schema; their instance values are checked for the `{ credential: <path> }` form and masked before any message is built.
-- `x-type: file` properties are resolved relative to the domain directory and checked with `os.Stat`.
+- `x-type: file` properties are resolved relative to the group directory and checked with `os.Stat`.
 
 ## Testing
 
@@ -59,7 +59,7 @@ Every finding carries the `yaml.Node` of the offending field, so line and column
 - **One case per rule** plus `valid-examples` for acceptance criterion 1.
 - **No network:** tests run with `GOFLAGS=-mod=vendor` or a populated module cache and are checked in CI with networking disabled.
 - **Schema export:** a test exports the schemas to a temp dir and validates all test resources against them with the same library.
-- **Performance:** a benchmark generates 50 domains, 200 clients, 100 APIs and 500 contracts and asserts the run takes under 2 seconds.
+- **Performance:** a benchmark generates 50 groups in up to three levels, 200 clients, 100 APIs and 500 contracts and asserts the run takes under 2 seconds.
 
 ## CI
 

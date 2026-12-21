@@ -27,7 +27,7 @@ testdata/resolve/        # one directory per test case
 
 ## Input and output
 
-Resolution runs after the rules of spec 001, on the index per environment (spec 001 plan, step 5). The index already holds merged domains, decoded resources, definitions by name and version, and named policies by domain and name.
+Resolution runs after the rules of spec 001, on the index per environment (spec 001 plan, step 5). The index already holds merged groups, decoded resources, definitions by name and version, and named policies by group path and name. Resolution adds a lookup from each group to its ancestors.
 
 ```go
 type Model struct {
@@ -37,7 +37,7 @@ type Model struct {
 }
 
 type API struct {
-    Ref       Ref               // domain and name
+    Ref       Ref               // group path and name
     Labels    map[string]string
     Bindings  []Ref
     Routes    []RouteChain      // most specific first, default route last
@@ -65,7 +65,7 @@ type Instance struct {
 }
 
 type Source struct {
-    Level    Level              // platform, environment, domain, domainEnvironment, api, route
+    Level    Level              // platform, environment, group (with depth and environment flag), api, route
     Resource Ref
     Order    int                // position for sorting within a level
     Node     *yaml.Node         // file, line and column
@@ -79,7 +79,7 @@ type Source struct {
 For each environment and each API in the context:
 
 1. **Labels:** merge the API's labels with the built-in labels, check them against the `LabelDefinition`s.
-2. **Bindings:** match every platform binding and every binding of the API's domain whose `environments` include the environment. Selectors are parsed once per binding.
+2. **Bindings:** match every platform binding and every binding of each group on the API's group path whose `environments` include the environment. Selectors are parsed once per binding. `Under` compares path segments, not string prefixes.
 3. **Route chains:** one per declared route plus the default route.
 4. **Collect and group:** turn every entry into a `Source`, group by `ref:<definition>` or `policy:<name>`, check versions, compute directions and phases.
 5. **Merge:** sort the sources of an instance by level rank and order, then fold them with `xmerge.Merge(schema, inherited, value, sameLevel)`. Same-level values are combined first, then applied to the inherited value.
@@ -90,7 +90,7 @@ For each environment and each API in the context:
 
 `validate` calls `Resolve` twice per environment, once with exemptions and once without, and keeps findings from the second run that are not in the first, with the suffix "after exemptions expire". `render` calls it once.
 
-Entries with findings from spec 001 are dropped in step 4. An API whose `domain.yaml` cannot be decoded is skipped.
+Entries with findings from spec 001 are dropped in step 4. An API whose `group.yaml`, or that of a group above it, cannot be decoded is skipped.
 
 ## x-merge engine
 
@@ -115,4 +115,4 @@ Entries with findings from spec 001 are dropped in step 4. An API whose `domain.
 - **Property test:** same-level merging gives the same result for every permutation of bindings.
 - **Fuzzing:** `FuzzSelectorParse` for the selector grammar.
 - **Determinism:** resolve the valid examples twice and compare the JSON byte for byte.
-- **Benchmark:** the spec 001 benchmark repository extended with 3 environments, 10 bindings and 5 exemptions; `validate` stays under 2 seconds.
+- **Benchmark:** the spec 001 benchmark repository extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings and 5 exemptions; `validate` stays under 2 seconds.

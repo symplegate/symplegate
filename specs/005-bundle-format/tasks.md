@@ -1,0 +1,33 @@
+# 005 Tasks
+
+Work through in order. Tick off each task when its tests pass.
+
+## Manifest and directory
+
+- [ ] Manifest types, canonical JSON, `formatVersion` 1
+- [ ] Path rules and complete, sorted file list with SHA-256
+- [ ] Canonical YAML writer for Envoy resources, as `DiscoveryResponse` without `version_info`
+- [ ] Name rule `a-z`, `0-9`, `-` for resources and files; finding `BUNDLE_NAME`
+- [ ] Placeholder syntax and `credentials` entries; check that placeholders are whole scalars
+
+## Bundle
+
+- [ ] `gwr bundle <dir> --revision <rev> -o <dir>`: verify directory, set revision, write OCI image layout
+- [ ] Deterministic tar+gzip, no timestamps
+- [ ] Findings `BUNDLE_PATH`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_FORMAT`
+
+## Push
+
+- [ ] Upload, immutable tag, environment tag last; `PUSH_TAG_CONFLICT`; skip upload for identical digests
+- [ ] Signature as OCI referrer; verification for `--existing`
+- [ ] Receipt `push-receipt.json`
+- [ ] `--promoted-from` and findings `PROMOTION_REQUIRED`, `PROMOTION_RECEIPT`, `PROMOTION_ENVIRONMENT`, `PROMOTION_REVISION`
+- [ ] Refuse `partial: true` (`BUNDLE_PARTIAL`) and empty revision (`BUNDLE_REVISION_MISSING`)
+
+## Acceptance
+
+- [ ] Determinism test
+- [ ] Golden tests for the spec 001 example repository
+- [ ] Registry tests against an in-memory registry
+- [ ] Tests with networking disabled for `render` and `bundle`
+- [ ] Set status in `spec.md` to "implemented"

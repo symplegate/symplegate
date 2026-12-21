@@ -10,19 +10,19 @@ Work through in order. Tick off each task when its tests pass.
 
 ## Load
 
-- [ ] Walk `platform/` and `domains/<domain>/`, check paths against kind and names in the content
+- [ ] Walk `platform/` and the tree below `groups/`, check paths against kind and names in the content
 - [ ] Parse YAML into `yaml.Node`, keep file and position
 - [ ] Findings `LOAD_YAML`, `LOAD_MULTI_DOC`, `LOAD_UNKNOWN_FILE`, `LOAD_NAME`, `PATH_MISMATCH`
 
 ## Schema
 
-- [ ] JSON Schema per kind (`Domain`, `DomainOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `PolicyExemption`, `LabelDefinition`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`; fields of the policy kinds and `LabelDefinition` as in spec 002
+- [ ] JSON Schema per kind (`Group`, `GroupOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `PolicyExemption`, `LabelDefinition`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`; fields of the policy kinds and `LabelDefinition` as in spec 002
 - [ ] Validate each resource, map errors to node positions, finding `SCHEMA`
 - [ ] `gwr schema export <dir>`
 
 ## Merge
 
-- [ ] Merge `domain.<env>.yaml` into `domain.yaml` with source positions
+- [ ] Merge `group.<env>.yaml` into `group.yaml` with source positions
 - [ ] Findings `OVERRIDE_ENVIRONMENT`, `OVERRIDE_STRUCTURE`
 
 ## Model and index
@@ -32,10 +32,10 @@ Work through in order. Tick off each task when its tests pass.
 
 ## Rules
 
-- [ ] References: `REF_NOT_FOUND`, `REF_CROSS_DOMAIN`, `REF_VERSION`, `REF_FORM`
-- [ ] Domains, clients, APIs: `DOMAIN_OWNER`, `CLIENT_ID_DUPLICATE`, `API_HOST_DUPLICATE`, `API_ROUTE_DUPLICATE`
+- [ ] References: `REF_NOT_FOUND`, `REF_CROSS_GROUP`, `REF_VERSION`, `REF_FORM`
+- [ ] Groups, clients, APIs: `GROUP_OWNER`, `GROUP_MISSING`, `GROUP_SEGMENT`, `GROUP_DEPTH`, `CLIENT_ID_DUPLICATE`, `API_HOST_DUPLICATE`, `API_ROUTE_DUPLICATE`
 - [ ] Definitions: `DEF_SCHEMA_INVALID`, `DEF_WHEN`, `DEF_PHASE`, `DEF_SERVICE_IMAGE_CONFLICT`
-- [ ] Policy entries: `POLICY_ENTRY_FORM`, `POLICY_CONFIG` (without `required`), `POLICY_DIRECTION`, `POLICY_PHASE_DOMAIN`, `POLICY_CREDENTIAL_LITERAL`, `POLICY_FILE_NOT_FOUND`, `POLICY_DUPLICATE_IN_CHAIN`
+- [ ] Policy entries: `POLICY_ENTRY_FORM`, `POLICY_CONFIG` (without `required`), `POLICY_DIRECTION`, `POLICY_PHASE_OUTSIDE_BINDING`, `POLICY_CREDENTIAL_LITERAL`, `POLICY_FILE_NOT_FOUND`, `POLICY_DUPLICATE_IN_CHAIN`
 - [ ] Plans and contracts: `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION`, `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `CONTRACT_SUSPENDED_REASON`, `CONTRACT_OVERRIDE`, `CONTRACT_EXPIRED`, `CONTRACT_EXPIRING`
 - [ ] Exemptions: `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_WILDCARD`, `EXEMPTION_REPLACEMENT`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING`
 - [ ] `--now` flag for the validation date
@@ -43,7 +43,7 @@ Work through in order. Tick off each task when its tests pass.
 ## Scope and context
 
 - [ ] Separate scope and context in the index; report findings only for resources in scope
-- [ ] `--domain`, `--env`, `--platform`, `--context`
+- [ ] `--group` (subtrees) and `--env` as comma-separated, repeatable lists; `--platform`, `--context`
 - [ ] `-f <file>` and `-f -`: multi-document input, replace by identity, findings point to `<stdin>` or the file
 - [ ] `--changed-files`: read changed paths from a file or standard input, map them to scope and environments as in the spec
 - [ ] Finding `SCOPE_UNCHECKED` with severity `info`
@@ -60,5 +60,5 @@ Work through in order. Tick off each task when its tests pass.
 - [ ] One golden test case per rule
 - [ ] Test run with networking disabled
 - [ ] Schema export test
-- [ ] Benchmark (50 domains, 200 clients, 100 APIs, 500 contracts) under 2 seconds
+- [ ] Benchmark (50 groups, 200 clients, 100 APIs, 500 contracts) under 2 seconds
 - [ ] Set status in `spec.md` to "implemented"
