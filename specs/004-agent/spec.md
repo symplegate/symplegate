@@ -331,9 +331,9 @@ Hash values must be 64 lowercase hex characters; anything else is malformed.
 
 ### Rotation
 
-Two ways, per credential. Both are a proposal; which one applies is open question 5.
+Two ways, per credential (decided, Andreas, 2026-12-21): a client either pins its credential to a version or does not.
 
-| | Without `version` | With `version` (option) |
+| | Without `version` | With `version` |
 | --- | --- | --- |
 | Reference | `<pathPrefix>/<path>` | `<pathPrefix>/<path>`, version *n* of Vault KV version 2 |
 | Read | on bundle load, on `POST /sync` and every `refreshInterval` | on bundle load and on `POST /sync` only |
@@ -341,7 +341,7 @@ Two ways, per credential. Both are a proposal; which one applies is open questio
 | Overlap | `sha256Previous` in the new value | `sha256Previous` in the value of version *n* |
 | Load on the store | continuous | only when bundles are loaded |
 
-**With `version`:** the client entry names the version (e.g. `credential: { version: 8 }` in spec 001), the manifest's `credentials` entry carries it (spec 005), and the agent reads `<mount>/data/<rest>?version=8` (assessed, Vault KV version 2 API). A bundle then fixes exactly which hash is valid, a rotation shows up in Git, and between bundles the agent reads nothing. A version that was deleted, destroyed or pruned by the mount's `max_versions` counts as not found, so only that client is denied (see Missing values). The secret management outside Gatewright then has to open a pull request for every rotation. Versions exist only in `vault`; `gwr validate` would reject `version` with the stores `file` and `env` (spec 001). A platform rule could require `version` in prod.
+**With `version`:** the client entry names the version (`credential: { version: 8 }`, usually in `group.<env>.yaml`, spec 001), the manifest's `credentials` entry carries it (spec 005), and the agent reads `<mount>/data/<rest>?version=8` (assessed, Vault KV version 2 API). A bundle then fixes exactly which hash is valid, a rotation shows up in Git, and between bundles the agent reads nothing. A version that was deleted, destroyed or pruned by the mount's `max_versions` counts as not found, so only that client is denied (see Missing values). The secret management outside Gatewright then has to open a pull request for every rotation. Versions exist only in `vault`; `gwr validate` rejects `version` with the stores `file` and `env` (`CLIENT_CREDENTIAL_VERSION`, spec 001). Whether the platform can require `version`, e.g. in prod, is open.
 
 **Without `version`:** the agent reads the values every `credentials.refreshInterval` (load: see Load on registry and secret store). When a value changes, it rewrites only the files listed for that id in the manifest's `credentials` entry, with the same stages, confirmation and rollback as a bundle. Envoy does not restart. With `sha256Previous` the old and the new secret are both valid until the old hash is removed from the store (S-04). The organization's rotation process must keep `sha256Previous` for longer than `refreshInterval` after the new hash is written, so that every agent has read the new value before the old one disappears.
 
@@ -505,7 +505,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 005 | a missing client credential becomes an empty list instead of refusing the bundle | waiting for Andreas |
 | 005 | open question "Where does `push --wait` read the agents' status from?" answered by status records | waiting for Andreas |
 | 001 | remove `secretStore.type: kubernetes`; possibly fields for the KV mount and version | waiting for Andreas |
-| 001, 005 | optional `credential.version` on the client, carried as `version` in the manifest's `credentials` entry; only with `vault` | option, waiting for Andreas |
+| 001, 005 | optional `credential.version` on the client, allowed in overrides, carried as `version` in the manifest's `credentials` entry; only with `vault` (`CLIENT_CREDENTIAL_VERSION`) | decided, done in this pull request |
 | 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials, artifacts and sockets cover every slice | adopted in pull request #5 (`schedule`, step 7) |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
 
@@ -517,7 +517,7 @@ For Andreas:
 2. **Missing client hash:** deny only that client (proposal), or refuse the whole bundle as spec 005 says today?
 3. **Secret stores:** remove `kubernetes` (proposal) and move `vault` from V1 into the MVP, because the design relies on it in production?
 4. **New pods while the registry is down (E-09):** rely on a registry mirror in the cluster (proposal, no agent change), or give the agent a persistent cache volume?
-5. **Intervals and pinned versions:** take `pollInterval` and `credentialRefreshInterval` from the `Gateway` per environment (proposal), with defaults 30 s and 15 minutes, e.g. prod 10 s and 60 s elsewhere? And should a client be able to pin its credential to a Vault KV `version` (option from Andreas), so that the agent reads it only on bundle load and a rotation goes through a commit? Optionally the platform could require `version` in prod.
+5. **Intervals:** take `pollInterval` and `credentialRefreshInterval` from the `Gateway` per environment (proposal), with defaults 30 s and 15 minutes, e.g. prod 10 s and 60 s elsewhere? Pinned credential versions are decided; open is only whether the platform can require `version`, e.g. in prod.
 
 Technical:
 

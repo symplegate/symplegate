@@ -25,7 +25,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] Expected value formats; `AGENT_CREDENTIAL_MISSING`, `AGENT_CREDENTIAL_MALFORMED`, `AGENT_SECRET_STORE`
 - [ ] Missing client credentials as decided (open question 2)
 - [ ] `vault` store: Kubernetes login, renewal, KV version 2 (phase as decided, open question 3)
-- [ ] Pinned credential versions: read on bundle load and `/sync` only (if decided, open question 5)
+- [ ] Pinned credential versions: read on bundle load and `/sync` only, never refreshed
 
 ## Apply
 

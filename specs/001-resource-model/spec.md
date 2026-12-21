@@ -142,6 +142,7 @@ spec:
 | `owner` | top level only | e-mail address, contact for all clients and APIs of the group; inherited by subgroups that do not set it |
 | `clients.<name>.clientId` | no | defaults to `<name>`; must be unique across all groups |
 | `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<group-path>/<client>` |
+| `clients.<name>.credential.version` | no | pins the credential to one version of Vault KV version 2 (positive integer); without it the agent refreshes the newest value periodically, with it a rotation is a commit (spec 004) |
 | `apis.<name>.host` | yes | unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL |
 | `apis.<name>.labels` | no | used by binding selectors (spec 002) |
@@ -188,7 +189,7 @@ spec:
         gold: { rateLimit: { requests: 200 } }
 ```
 
-Merge rules: maps are merged recursively, scalars are replaced, lists are replaced as a whole and must keep their length. Every key in the override must exist in the base.
+Merge rules: maps are merged recursively, scalars are replaced, lists are replaced as a whole and must keep their length. Every key in the override must exist in the base. Exception: `clients.<name>.credential.path` and `clients.<name>.credential.version` may be set in an override even if the base does not set them, because they are values of one environment's secret store, not structure.
 
 ### Contract
 
@@ -324,7 +325,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `OVERRIDE_ENVIRONMENT` | error | `group.<env>.yaml` names an environment that does not exist |
-| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, or changes the length of a list |
+| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml` (except `credential.path` and `credential.version` of a client), or changes the length of a list |
 
 All later rules run once on `group.yaml` and once per environment on the merged result. A finding that occurs only after merging points to the line in the override file.
 
@@ -346,6 +347,7 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `GROUP_SEGMENT` | error | a path segment contains `--` or is `contracts` or `files` |
 | `GROUP_DEPTH` | error | a group path has more than four segments |
 | `CLIENT_ID_DUPLICATE` | error | the same effective `clientId` in two clients, across all groups |
+| `CLIENT_CREDENTIAL_VERSION` | error | `credential.version` is not a positive integer, or is set for an environment whose `secretStore.type` is not `vault` |
 | `API_HOST_DUPLICATE` | error | the same `host` in two APIs, across all groups |
 | `API_ROUTE_DUPLICATE` | error | two routes of one API with the same path and an overlapping method |
 

@@ -102,7 +102,7 @@ out/
     { "name": "oas", "image": "registry.internal/gateway/validators/oas", "digest": "sha256:9c2f..." }
   ],
   "credentials": [
-    { "id": "billing.billing-app", "path": "billing/billing-app", "format": "sha256-hex-list",
+    { "id": "billing.billing-app", "path": "billing/billing-app", "version": 8, "format": "sha256-hex-list",
       "files": ["envoy/ecds/billing-client-contract.yaml", "schedule/1/envoy/ecds/billing-client-contract.yaml"] }
   ],
   "schedule": [
@@ -132,7 +132,7 @@ out/
 | `files` | every file under `envoy/` and `files/` with type and SHA-256 of its content as rendered, i.e. with placeholders; the list is sorted by `path` and complete |
 | `artifacts` | Wasm modules with image and digest, and the path below `/etc/envoy/generated/` where the agent puts them; the path contains the digest, so a new module never overwrites one an active ECDS file still references; covers every slice |
 | `services` | local `ext_proc` services the bundle expects in the pod; the agent checks that `/var/run/gwr/proc/<name>.sock` exists before it applies the bundle; covers every slice |
-| `credentials` | one entry per placeholder: id, secret path relative to the environment's `pathPrefix`, value format, bundle paths of the files containing it, including files under `schedule/`; never a value |
+| `credentials` | one entry per placeholder: id, secret path relative to the environment's `pathPrefix`, optional `version` from the client's `credential.version` (spec 001), value format, bundle paths of the files containing it, including files under `schedule/`; never a value |
 | `schedule` | later time slices, see Schedule; an empty list if no expiry lies ahead |
 
 The manifest is written as canonical JSON: keys sorted, no insignificant whitespace, UTF-8.
