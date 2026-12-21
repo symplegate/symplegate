@@ -207,7 +207,7 @@ The agent writes in stages, so that a resource exists before anything references
 | 5 | removes files that are no longer listed and Wasm modules that no ECDS file references | – |
 
 - **Why this order:** routes and filter configurations reference clusters (e.g. `ext_authz`, the JWKS cluster of `jwt_authn`), clusters reference SDS secrets, listeners reference RDS and ECDS files. An HTTP filter whose ECDS configuration is missing answers `500` (documented, [extension configuration](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/extension)). Both gauges are documented ([cluster manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/upstream/cluster_manager/cluster_stats), [listener manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/stats)).
-- **Deviation from spec 005:** spec 005 writes "SDS, ECDS, RDS, CDS and finally LDS", i.e. routes before the clusters they point to. This spec writes CDS before ECDS and RDS. Spec 005 has to be aligned (see Changes needed in other specs).
+- **Same order in spec 005:** spec 005, step 7 of "Applying a bundle", uses these stages; this section adds what the agent waits for.
 - **New subscriptions:** an RDS or ECDS file of a new HCM has no subscription until LDS references it. Its version is confirmed in stage 4.
 - **Removals:** a cluster removed in stage 2 is gone before stage 3 removes the routes that still point to it. Those routes answer `503` for that short time, but they are being removed anyway. This is why the renderer must keep cluster names stable while an upstream exists, so a changed upstream changes a cluster instead of replacing it (spec 003).
 - **Writing a file:** write to a temporary file in the same directory, `fsync`, then rename it over the target. Without `watched_directory`, Envoy watches the path of each file for moves onto it (documented in the source, [filesystem_subscription_impl.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/extensions/config_subscription/filesystem/filesystem_subscription_impl.cc)). Files are never edited in place.
@@ -440,9 +440,9 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 005 | write order: CDS before ECDS and RDS, in stages with confirmation | proposed |
-| 005 | rendered xDS files are `DiscoveryResponse`s without `version_info`; the agent sets it | proposed |
-| 005 | resource and file names only `a-z`, `0-9`, `-` | proposed |
+| 005 | write order: CDS before ECDS and RDS, in stages with confirmation | adopted in pull request #5 |
+| 005 | rendered xDS files are `DiscoveryResponse`s without `version_info`; the agent sets it | adopted in pull request #5 |
+| 005 | resource and file names only `a-z`, `0-9`, `-` | adopted in pull request #5 (`BUNDLE_NAME`) |
 | 005 | a missing client credential becomes an empty list instead of refusing the bundle | waiting for Andreas |
 | 005 | open question "Where does `push --wait` read the agents' status from?" answered by status records | waiting for Andreas |
 | 001 | remove `secretStore.type: kubernetes`; possibly fields for the KV mount and version | waiting for Andreas |
