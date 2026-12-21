@@ -741,7 +741,7 @@ spec:
     envoy: { cpu: "1", memory: 512Mi }
 ```
 
-**Which APIs a gateway serves.** Proposal. A gateway selects APIs by their labels, with the same selector form as `PolicyBinding` (spec 002). An optional `domains` list, maintained by the platform, limits which domains may appear on the gateway at all.
+**Which APIs a gateway serves.** Decided. A gateway selects APIs by their labels, with the same selector form as `PolicyBinding` (spec 002). An optional `domains` list, maintained by the platform, limits which domains may appear on the gateway at all.
 
 ```yaml
 kind: Gateway
