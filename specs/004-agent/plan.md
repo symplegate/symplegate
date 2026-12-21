@@ -1,0 +1,106 @@
+# 004 Plan
+
+How `gwr-agent` is built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
+
+## Packages
+
+Follows the repository layout in [docs/concept.md](../../docs/concept.md), section "Components and Repository Structure".
+
+```text
+cmd/gwr-agent/              # main: configuration, signals, HTTP server, wiring
+internal/agent/             # sync loop, state machine, stages, rollback, drift check
+internal/agent/config       # GWR_AGENT_CONFIG and GWR_ENVOY_BOOTSTRAP, defaults, checks
+internal/agent/envoy        # admin socket client: /ready, /stats, /server_info
+internal/agent/files        # atomic writer, final content, version_info, removal
+internal/agent/state        # state.json and cached bundle content in /var/lib/gwr
+internal/agent/status       # /status, metrics, status records (V1)
+internal/bundle/            # manifest, path rules, digests (spec 005, shared with gwr)
+internal/bundle/ocilayout   # read OCI image layouts (spec 005, shared with gwr)
+internal/bundle/sign        # signature verification (spec 005, shared with gwr)
+internal/secrets/           # store interface; file, env, vault
+```
+
+The agent does not import `internal/render` or the Envoy API types from `go-control-plane`. It handles xDS files as YAML trees: it replaces placeholder nodes and sets `version_info`, nothing else. This keeps the image small (concept, "Separate binaries for CLI and agent").
+
+## Libraries
+
+Assessed, to be confirmed before implementation:
+
+| Purpose | Candidate |
+| --- | --- |
+| Registry access, OCI layout | `oras.land/oras-go/v2` (same as spec 005) |
+| Signature verification | as chosen in spec 005 |
+| Vault | plain HTTP client with the three calls needed (login, renew, KV read) instead of `github.com/hashicorp/vault/api`, to keep dependencies small |
+| Metrics | `github.com/prometheus/client_golang` |
+| YAML | `gopkg.in/yaml.v3` (`yaml.Node`) |
+| In-memory registry for tests | `github.com/google/go-containerregistry/pkg/registry` |
+
+## Sync loop
+
+One goroutine owns the state. Everything else sends events to it:
+
+```text
+events: tick(poll) | tick(refresh) | tick(drift) | sync request | envoy restarted | token due
+state:  starting → applying → idle ⇄ applying
+                          ↘ waiting (store, registry or Envoy unavailable, backoff)
+```
+
+- An apply is one function `apply(ctx, desired) (result, error)` that runs the checks, computes final content for every file, runs the stages and on failure the rollback. It returns the new state; the loop persists it before handling the next event.
+- A credential refresh computes final content from the cached rendered content of the applied bundle and calls the same stage runner with only the changed files.
+- Events that arrive during an apply set a flag; the loop runs one more check afterwards.
+
+## Final content and versions
+
+1. Parse the rendered file into a `yaml.Node`.
+2. Walk the tree; for every scalar whose value matches `^\$\{gwr:credential:([a-z0-9.-]+)\}$`, replace the node by a string scalar or a sequence, according to the format of the credential entry.
+3. Remove a top-level `version_info` if present (it should not be), encode, hash, set `version_info: v-<16 hex>`, encode again.
+4. Compare with the bytes on disk.
+
+The encoding must be stable for the same input, so that an unchanged file is not written again. `yaml.v3` with fixed indentation is enough for this; the rendered input is already canonical (spec 005).
+
+## Confirmation
+
+- One request per check: `GET /stats?format=json&filter=<regex>` with a regex over the roots of the subscriptions in the stage, the counters `update_rejected` and `update_failure`, `version_text`, `cluster_manager.warming_clusters`, `listener_manager.total_listeners_warming` and `server.uptime`.
+- Counters are read once before the stage and compared afterwards.
+- RDS statistics carry the HCM's `stat_prefix`. The agent matches `http\.[^.]+\.rds\.<name>\.` and requires exactly one match per route configuration.
+- Poll every 200 ms until confirmed, rejected or `confirmTimeout`.
+- Whether `/stats?format=json` lists text readouts such as `version_text` is assessed only; if not, the agent uses the text format.
+
+## Secret stores
+
+```go
+type Store interface {
+    // Get returns ErrNotFound only if the store answered that the path does not exist.
+    Get(ctx context.Context, path string) (map[string]string, error)
+}
+```
+
+- `file`: `os.ReadFile(filepath.Join(pathPrefix, path))`, JSON object. A missing file is `ErrNotFound`.
+- `env`: `os.LookupEnv`; the variable name is derived from the path. Two paths that map to the same variable name are a configuration error.
+- `vault`: login `POST /v1/auth/kubernetes/login`, renew `POST /v1/auth/token/renew-self`, read `GET /v1/<mount>/data/<rest>`; 404 is `ErrNotFound`, every other non-2xx answer an error. The token never leaves the client struct, and errors are built without request or response bodies.
+
+## State
+
+```text
+/var/lib/gwr/
+├── state.json                  # applied and previous digest, file versions and hashes, rejected digests
+├── bundles/<digest>/           # rendered content of the applied and the previous bundle
+└── wasm/<digest>.wasm          # modules, copied into /etc/envoy/generated/wasm/
+```
+
+- `state.json` is written by atomic rename after every apply and every refresh.
+- Older bundles and modules are removed once they are neither applied nor previous.
+
+## Testing
+
+- **Unit tests** with fakes: an admin server on a Unix socket that serves `/ready` and `/stats` from a scripted sequence (confirm, reject, timeout, restart), the in-memory registry, and in-memory secret stores that can return not found, malformed and unavailable.
+- **File writer tests** with a recording file system for the write order and for "no partly written file" (acceptance criteria 3 and 7).
+- **Leak test:** every test that uses credentials checks logs, `/status`, `/metrics` and status records for the test values (acceptance criterion 14).
+- **End-to-end tests** with the pinned Envoy, a local registry and a Vault dev server. They close the gaps marked as assessed in the spec:
+  - `version_text` per subscription for file-based LDS, CDS, RDS, ECDS and SDS;
+  - a rejected file keeps the previous configuration of its subscription;
+  - a rejected first LDS file leaves Envoy LIVE without listeners;
+  - an HTTP ECDS update applies to new streams without dropping existing connections (E-08);
+  - an Envoy restart reads the files and reports the same versions;
+  - a readiness probe of the Envoy container on the agent's port.
+- **No Kubernetes API:** the end-to-end setup runs the agent without a route to the Kubernetes API (acceptance criterion 15).

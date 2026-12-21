@@ -1,0 +1,61 @@
+# 004 Tasks
+
+Work through in order. Tick off each task when its tests pass. Bundle reading and signature verification come from spec 005 and must exist first.
+
+## Setup
+
+- [ ] Add `cmd/gwr-agent` with configuration loading, signal handling and the HTTP server (no logic yet)
+- [ ] `GWR_AGENT_CONFIG` and `GWR_ENVOY_BOOTSTRAP`: parse, defaults, checks; `AGENT_CONFIG`, `AGENT_BOOTSTRAP`
+- [ ] Write the bootstrap by atomic rename
+
+## Envoy admin client
+
+- [ ] Client over the Unix socket: `/ready`, `/stats` with filter, `/server_info`
+- [ ] Fake admin server for tests with scripted answers
+
+## Bundle source
+
+- [ ] Resolve the environment tag by HEAD request; registry auth file; `allowedSources`; `AGENT_REGISTRY`, `AGENT_SOURCE`
+- [ ] Local OCI image layout as source (`bundle.layout`)
+- [ ] Checks of spec 005 steps 1 to 5 with the agent's status codes; `limits` while unpacking
+
+## Credentials
+
+- [ ] `Store` interface; `file` and `env` stores
+- [ ] Expected value formats; `AGENT_CREDENTIAL_MISSING`, `AGENT_CREDENTIAL_MALFORMED`, `AGENT_SECRET_STORE`
+- [ ] Missing client credentials as decided (open question 2)
+- [ ] `vault` store: Kubernetes login, renewal, KV version 2 (phase as decided, open question 3)
+
+## Apply
+
+- [ ] Final content: placeholder replacement, `version_info`, comparison with disk
+- [ ] Atomic file writer with `fsync` and rename
+- [ ] Stages 1 to 5 with confirmation via statistics; `AGENT_ENVOY_UNAVAILABLE`, `AGENT_ENVOY_REJECTED`, `AGENT_ENVOY_TIMEOUT`
+- [ ] Rollback in reverse order, rejected digests
+- [ ] First apply without Envoy, later confirmation
+- [ ] Wasm modules by digest in the CNCF layout; validator data
+- [ ] Removal of files no longer listed and unreferenced modules
+
+## Running
+
+- [ ] Sync loop with poll, refresh and drift ticks, jitter and backoff
+- [ ] State in `/var/lib/gwr/`; continue after an agent restart without the registry
+- [ ] Credential rotation: rewrite only affected files
+- [ ] Envoy restart detection via `server.uptime`
+- [ ] Drift check; `AGENT_DRIFT`; `gwr_agent_in_sync`
+
+## Status
+
+- [ ] `/ready`, `/healthz`, `/envoy/ready`, `/status`, `/sync` with rate limit
+- [ ] Metrics as in the spec
+- [ ] JSON logs without values
+- [ ] Status records in the status repository (V1, if decided); `AGENT_STATUS_RECORD`
+
+## Acceptance
+
+- [ ] Unit tests for every status code
+- [ ] Write order and partial-write tests
+- [ ] Leak test for credential values
+- [ ] End-to-end tests with the pinned Envoy, a local registry and a Vault dev server, incl. the assessed points listed in the plan
+- [ ] End-to-end test without a route to the Kubernetes API
+- [ ] Set status in `spec.md` to "implemented"
