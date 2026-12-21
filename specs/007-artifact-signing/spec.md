@@ -15,7 +15,7 @@ The phase column is a proposal.
 | ID | Requirement | Covered here | Phase |
 | --- | --- | --- | --- |
 | I-01 | Every artifact class can be signed and verified, with one signature format | inventory, signature format | MVP for the format |
-| I-02 | Verification per environment and artifact class: `enforce`, `warn`, `off` | trust configuration, modes | MVP |
+| I-02 | Verification is opt-in per environment and artifact class: `enforce`, `warn`, `off` | trust configuration, modes | MVP |
 | I-03 | Trusted signers per environment: public keys or keyless identities, several at once for rotation | trust configuration | MVP keys, V1 keyless |
 | I-04 | `gwr push` signs the bundle with a key file, a KMS key or keyless | signing bundles | MVP key file, V1 others |
 | I-05 | The agent verifies the bundle signature before reading content, also when it restarts from its state | agent: bundles | MVP |
@@ -103,6 +103,8 @@ Sigstore covers keys, KMS and CI identities in one format and one library. An or
 
 `Environment` gets an optional `trust` block. It holds only public material.
 
+Decided (Andreas, 2026-12-21, open decision 19): verification is opt-in for every class, the bundle included. An environment without `trust`, or a class not listed under `verify`, is not verified, and `gwr validate` does not warn about it. That production has a `trust` block is therefore up to the platform team's review of `platform/` (CODEOWNERS).
+
 ```yaml
 # platform/environments/prod.yaml
 apiVersion: gatewright.org/v1alpha1
@@ -136,10 +138,14 @@ spec:
 ```
 
 ```yaml
-# platform/environments/dev.yaml (excerpt)
-  trust:
-    verify:
-      bundle: { mode: off }        # stated explicitly, visible in review
+# platform/environments/dev.yaml
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: dev
+spec:
+  secretStore: { type: file, pathPrefix: /secrets }
+  # no trust block: nothing is verified
 ```
 
 | Field | Rule |
@@ -153,8 +159,7 @@ spec:
 | `verify.<class>` | class is one of `bundle`, `wasm`, `image`, `release`, `receipt` |
 | `verify.<class>.mode` | `enforce` (default), `warn` or `off` |
 | `verify.<class>.signers` | required unless `mode: off`; names from `signers`; one valid signature from any listed signer is enough |
-| `verify.bundle` | required in every environment (proposal, open decision 19); `mode: off` must be written explicitly |
-| other classes | not listed means `off` |
+| no `trust`, or a class not listed | the class is not verified, as with `mode: off` (decided) |
 
 Modes:
 
@@ -162,7 +167,7 @@ Modes:
 | --- | --- | --- |
 | `enforce` | the artifact is refused; error | production |
 | `warn` | the artifact is used; warning and metric | introducing signatures without blocking |
-| `off` | nothing is checked, nothing is requested from the registry | local development, `gwr run` |
+| `off` | nothing is checked, nothing is requested from the registry | switching a class off for a while without removing its signers; leaving the class out has the same effect |
 
 A signature is valid if it verifies against one of the listed signers and signs exactly the artifact's digest; for keyless signers, the certificate's issuer and subject also match and its timestamp lies within the certificate's validity.
 
@@ -209,7 +214,7 @@ The release workflow of the tool repository signs everything it publishes:
 
 ### Agent: bundles (I-05)
 
-This replaces the section "Signature" and step 2 of "Applying a bundle" in spec 005:
+Spec 005 refers to this section in "Signature" and in step 2 of "Applying a bundle":
 
 1. Resolve the environment tag to a digest (unchanged).
 2. Unless `verify.bundle.mode` is `off`: list the referrers of the digest, take those with the Sigstore bundle artifact type, and verify them against the bundle signers until one is valid. Only then read the config blob.
@@ -264,7 +269,6 @@ If the catalog is copied into configuration repositories by a command (open deci
 | `TRUST_SIGNER_UNKNOWN` | `validate`, error | `verify.<class>.signers` names a signer not in `signers` |
 | `TRUST_SIGNERS_MISSING` | `validate`, error | `mode` is `enforce` or `warn` but `signers` is empty |
 | `TRUST_ROOT_MISSING` | `validate`, error | `keyless.trustedRoot` does not exist below `platform/trust/` or is not a trusted root |
-| `TRUST_BUNDLE_MISSING` | `validate`, error | an environment without `verify.bundle` (open decision 19) |
 | `TRUST_SIGNER_UNUSED` | `validate`, warning | a signer no class refers to |
 | `PUSH_SIGNATURE_REQUIRED` | `push`, error | the manifest requires a signature and no sign option is given |
 | `PUSH_SIGN_FAILED` | `push`, error | signing or the self-check failed |
@@ -283,14 +287,14 @@ Exit codes and output formats follow spec 001.
 1. A bundle signed with `gwr push --sign-key` verifies with `cosign verify --key`, and a bundle signed with `cosign sign --key` is accepted by the agent. The same holds for a Wasm module signed with cosign.
 2. With `bundle` in `enforce`, the agent refuses an unsigned bundle, a bundle signed with a key not listed and a bundle whose signature belongs to another digest; it reports `AGENT_SIGNATURE`, and no file on the gateway changes.
 3. With `bundle` in `warn`, the same three bundles are applied, `AGENT_SIGNATURE` is reported as a warning, and `gwr_agent_signature_checks_total{class="bundle",result=~"invalid|missing"}` increases.
-4. With `bundle: { mode: off }`, a recording registry shows no referrers request.
+4. With no `trust` block, and with `bundle: { mode: off }`, a recording registry shows no referrers request.
 5. Rotation: with signers `old` and `new` listed, bundles signed by either are applied; after `old` is removed and the pod is rolled out, a bundle signed only by `old` is refused.
 6. With `wasm` in `enforce`, a bundle that references a module without a valid signature from the `wasm` signers is refused with `AGENT_ARTIFACT_SIGNATURE`; a module verified once is not verified again on the next poll.
 7. `gwr push` without a sign option for a manifest with `signature.required: true` fails with `PUSH_SIGNATURE_REQUIRED` and uploads no blob.
 8. `gwr push --existing` refuses a bundle without a valid signature from the environment's bundle signers with `PUSH_SIGNATURE_INVALID` and moves no tag.
 9. With networking limited to a test registry, agent verification and `push --sign-key` succeed and contact no other host.
 10. A state volume changed between two container restarts leads to `AGENT_STATE_SIGNATURE`; the agent loads the bundle from the registry again and `/ready` is 503 until it is applied.
-11. `gwr validate` reports `TRUST_SIGNER_INVALID`, `TRUST_SIGNER_UNKNOWN`, `TRUST_SIGNERS_MISSING`, `TRUST_ROOT_MISSING` and `TRUST_BUNDLE_MISSING` for one fixture each; an environment with `bundle: { mode: off }` passes.
+11. `gwr validate` reports `TRUST_SIGNER_INVALID`, `TRUST_SIGNER_UNKNOWN`, `TRUST_SIGNERS_MISSING`, and `TRUST_ROOT_MISSING` for one fixture each; an environment without `trust` passes without findings.
 12. `gwr workload render --format admission-policy --engine kyverno` for the example gateway names the Envoy, agent and validator images by digest with the `image` signers, and the policy is accepted by a test cluster with Kyverno (end-to-end, V1).
 13. For every release, CI verifies each published artifact with `cosign verify` or `cosign verify-blob` against the documented release identity.
 14. No log line, receipt or status answer of a test run contains private key material.
@@ -299,8 +303,8 @@ Exit codes and output formats follow spec 001.
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 001 | `Environment.spec.trust` in schema and model; the `TRUST_*` findings of this spec; `platform/trust/` as a known directory for trusted roots | to be adopted in this pull request once open decisions 19 and 20 are decided |
-| 005 | done: section "Signature" names the format and points to this spec, the open question on the format is closed. Still open: manifest field `signature.required`; `push` sign options, self-check and `PUSH_SIGNATURE_REQUIRED`; `push --existing` verifies against the environment; receipt signature (Later) | to be adopted in this pull request once open decisions 19 and 20 are decided |
+| 001 | `Environment.spec.trust` in the example, the `TRUST_*` findings under "Trust", `platform/trust/` in the layout and as a data directory, acceptance criterion 24 | done in this pull request |
+| 005 | format; manifest field `signature.required`; `push --sign-key`, self-check, `PUSH_SIGNATURE_REQUIRED`, `PUSH_SIGN_FAILED`, `PUSH_SIGNATURE_INVALID`; `push --existing --platform` verifies against the environment; verification modes in step 2; acceptance criteria 7, 9, 10 and 14 | done in this pull request; `--sign-kms` and `--sign-keyless` after open decision 20; receipt signature later |
 | 004 | `trust` in `GWR_AGENT_CONFIG` is a copy of `Environment.spec.trust` with embedded trusted roots; mode handling; Wasm signature check (replaces "No separate module signature"); signature stored in the state and checked after restarts; `bundle.layout` verifies only unless `mode: off`; new codes and metric | announced to the spec 004 thread |
 | 003 | `gwr render` sets `signature.required` in the manifest; later `promotion.signers` | for spec 003 |
 | workload spec | `--format admission-policy`; trust and trusted roots in the agent configuration | for the later workload spec |
@@ -310,13 +314,12 @@ Exit codes and output formats follow spec 001.
 For Andreas:
 
 1. **Exceptions:** may status records and workload output stay unsigned, for the reasons under Inventory?
-2. **Bundle default** (open decision 19): every environment must state `verify.bundle`, and `off` must be explicit (proposal); or everything opt-in; or the bundle signature always required as spec 005 says today?
-3. **Network for signing** (open decision 20): signing with a KMS key or keyless contacts hosts other than the registry, and `hashivault://` would mean `gwr` contacts Vault. Allow both for `push` only, with every host named by an option (proposal), or allow only key files?
+2. **Network for signing** (open decision 20): signing with a KMS key or keyless contacts hosts other than the registry, and `hashivault://` would mean `gwr` contacts Vault. Allow both for `push` only, with every host named by an option (proposal), or allow only key files?
 
 Technical:
 
-4. Registries without the OCI 1.1 referrers API: should the agent also read cosign's older tag format (`sha256-<digest>.sig`)? Proposal: no.
-5. Rollback protection (I-13): anyone who can push to the bundle repository can move the environment tag to an older bundle that is validly signed. Idea: `push --existing` adds a fresh signature with a trusted timestamp, and the agent refuses a bundle whose newest signature is older than the applied one. Needs a timestamp authority, so it does not work with plain keys.
-6. Should `trust` be able to require build provenance (SLSA) or an SBOM as signed attestations, e.g. for Wasm modules and images (I-12)?
-7. Which admission engine is generated first, Kyverno or the Sigstore policy-controller?
-8. Who refreshes trusted roots in `platform/trust/` when a Sigstore instance rotates its keys? Proposal: a scheduled pipeline job in the configuration repository opens a pull request.
+3. Registries without the OCI 1.1 referrers API: should the agent also read cosign's older tag format (`sha256-<digest>.sig`)? Proposal: no.
+4. Rollback protection (I-13): anyone who can push to the bundle repository can move the environment tag to an older bundle that is validly signed. Idea: `push --existing` adds a fresh signature with a trusted timestamp, and the agent refuses a bundle whose newest signature is older than the applied one. Needs a timestamp authority, so it does not work with plain keys.
+5. Should `trust` be able to require build provenance (SLSA) or an SBOM as signed attestations, e.g. for Wasm modules and images (I-12)?
+6. Which admission engine is generated first, Kyverno or the Sigstore policy-controller?
+7. Who refreshes trusted roots in `platform/trust/` when a Sigstore instance rotates its keys? Proposal: a scheduled pipeline job in the configuration repository opens a pull request.

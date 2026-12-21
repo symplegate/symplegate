@@ -63,7 +63,8 @@ The configuration repository is where teams maintain their resources. It is sepa
 │   ├── policies/<name>.yaml                       # kind: Policy (optional)
 │   ├── policy-bindings/<name>.yaml                # kind: PolicyBinding (optional)
 │   ├── policy-exemptions/<name>.yaml              # kind: PolicyExemption (optional)
-│   └── label-definitions/<name>.yaml              # kind: LabelDefinition (optional, spec 002)
+│   ├── label-definitions/<name>.yaml              # kind: LabelDefinition (optional, spec 002)
+│   └── trust/<name>.json                          # optional: Sigstore trusted roots for keyless signers (spec 007)
 └── groups/<path>/                                 # e.g. groups/sales/orders/
     ├── group.yaml                                 # kind: Group
     ├── group.<env>.yaml                           # kind: GroupOverride (optional)
@@ -75,7 +76,7 @@ The configuration repository is where teams maintain their resources. It is sepa
 - **One resource per file.** A file with several YAML documents is an error.
 - **Files are self-describing.** Each file states its identity in its content: `metadata.name` (and `metadata.version` for definitions), or `client` and `api` for contracts. A file read on its own, in a diff or a log, says what it is.
 - **Paths are a checked convention.** Directory and file name must match the content and `kind` (`PATH_MISMATCH`). Renaming or moving a file therefore never changes a resource's identity silently.
-- **Directories are named after their kind:** the kind in plural, in lower case with `-` between words, without abbreviations, e.g. `PolicyBinding` in `policy-bindings/` and `LabelDefinition` in `label-definitions/`. Directories that hold data instead of resources, such as `files/`, keep their own name.
+- **Directories are named after their kind:** the kind in plural, in lower case with `-` between words, without abbreviations, e.g. `PolicyBinding` in `policy-bindings/` and `LabelDefinition` in `label-definitions/`. Directories that hold data instead of resources, such as `files/` and `platform/trust/`, keep their own name.
 - Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
 
 ## Common envelope
@@ -233,6 +234,20 @@ spec:
 
 The secret store replaces a separate `SecretProvider` resource. A client's secret hash is found at `<pathPrefix>/<group-path>/<client>` unless the client overrides `credential.path`.
 
+`trust` is optional and holds the public keys or keyless identities whose signatures the environment accepts, and a verification mode per artifact class. Without it nothing is verified (decided). Fields, modes and their effect are defined in [spec 007](../007-artifact-signing/spec.md); `gwr validate` checks them with the rules under Trust.
+
+```yaml
+spec:
+  trust:
+    signers:
+      - name: config-pipeline-prod
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          ...
+    verify:
+      bundle: { signers: [config-pipeline-prod] }    # mode enforce by default
+```
+
 ### PolicyDefinition
 
 ```yaml
@@ -320,7 +335,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | --- | --- | --- |
 | `LOAD_YAML` | error | file is not valid YAML, including duplicate map keys |
 | `LOAD_MULTI_DOC` | error | file contains more than one YAML document |
-| `LOAD_UNKNOWN_FILE` | error | YAML file at a path that holds no resources (files under `files/` are exempt) |
+| `LOAD_UNKNOWN_FILE` | error | YAML file at a path that holds no resources (files under `files/` and `platform/trust/` are exempt) |
 | `LOAD_NAME` | error | a name in `metadata.name` or a map key does not match the name pattern; for `Group` and `GroupOverride` each path segment is checked |
 | `PATH_MISMATCH` | error | directory or file name does not match `kind`, `metadata.name`, `metadata.version`, `metadata.environment`, or a contract's `client` and `api` |
 | `SCHEMA` | error | resource violates the JSON Schema of its kind; one finding per violation |
@@ -394,6 +409,20 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `EXEMPTION_REPLACEMENT` | error | `mode: replace` without `replacement`, or `replacement` with another mode |
 | `EXEMPTION_EXPIRED` | warning | `expires` in the past; the exemption no longer applies |
 | `EXEMPTION_EXPIRING` | warning | `expires` within the next 30 days |
+
+### Trust
+
+Rules for `Environment.spec.trust`, defined in spec 007:
+
+| Code | Severity | Rule |
+| --- | --- | --- |
+| `TRUST_SIGNER_INVALID` | error | invalid PEM or key type, both or neither of `publicKey` and `keyless`, both or neither of `subject` and `subjectRegexp`, invalid or unanchored regexp |
+| `TRUST_SIGNER_UNKNOWN` | error | `verify.<class>.signers` names a signer not in `signers` |
+| `TRUST_SIGNERS_MISSING` | error | `mode` is `enforce` or `warn` but `signers` is empty |
+| `TRUST_ROOT_MISSING` | error | `keyless.trustedRoot` does not exist below `platform/trust/` or is not a Sigstore trusted root |
+| `TRUST_SIGNER_UNUSED` | warning | a signer no class refers to |
+
+An environment without `trust` produces no finding.
 
 Expiry is always a warning. Time passing must never turn a passing repository into a failing one; expired contracts and exemptions are simply left out, and the gateway switches them off at their expiry instant by itself (spec 002). `EXEMPTION_TOO_LONG` can only become true when an exemption is written or changed, never by time passing.
 
@@ -521,6 +550,7 @@ JUnit: one `testsuite` named `gwr validate`, one `testcase` per file, one `failu
 21. `groups/sales/orders/group.yaml` without `owner` is valid because `groups/sales/group.yaml` sets one; `groups/sales/group.yaml` without `owner` produces `GROUP_OWNER`.
 22. A group `a/b/c/d/e` produces `GROUP_DEPTH`, a segment `team--x` or `files` produces `GROUP_SEGMENT`, and `groups/sales/orders/group.yaml` without `groups/sales/group.yaml` produces `GROUP_MISSING`.
 23. `client: sales/orders/orders-app` in a contract produces `REF_FORM`.
+24. An environment whose `trust.verify.bundle.signers` names an unknown signer produces `TRUST_SIGNER_UNKNOWN`; an environment without `trust` produces no finding.
 
 ## Open questions
 

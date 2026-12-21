@@ -21,7 +21,8 @@ Work through in order. Tick off each task when its tests pass.
 ## Push
 
 - [ ] Upload, immutable tag, environment tag last; `PUSH_TAG_CONFLICT`; skip upload for identical digests
-- [ ] Signature as OCI referrer; verification for `--existing`
+- [ ] Signature as OCI referrer with `--sign-key`, self-check, `PUSH_SIGN_FAILED`; `signature.required` and `PUSH_SIGNATURE_REQUIRED` (spec 007)
+- [ ] `--existing --platform <dir>` verifies against the environment's bundle signers; `PUSH_SIGNATURE_INVALID`
 - [ ] Receipt `push-receipt.json`
 - [ ] `--promoted-from` and findings `PROMOTION_REQUIRED`, `PROMOTION_RECEIPT`, `PROMOTION_ENVIRONMENT`, `PROMOTION_REVISION`
 - [ ] Refuse `partial: true` (`BUNDLE_PARTIAL`) and empty revision (`BUNDLE_REVISION_MISSING`)

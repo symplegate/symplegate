@@ -170,7 +170,7 @@ Decided (Andreas, 2026-12-21): every artifact can be signed and verified, option
 | ID | Feature | Phase |
 | --- | --- | --- |
 | I-01 | Every artifact class can be signed and verified, with one signature format | MVP |
-| I-02 | Verification per environment and artifact class: `enforce`, `warn`, `off` | MVP |
+| I-02 | Verification is opt-in per environment and artifact class: `enforce`, `warn`, `off` | MVP |
 | I-03 | Trusted signers per environment: public keys or keyless identities, several at once for rotation | MVP for keys, V1 for keyless |
 | I-04 | `push` signs the bundle with a key file, a KMS key or keyless | MVP for key files, V1 for the others |
 | I-05 | The agent verifies the bundle signature before reading content, also after a restart | MVP |
@@ -898,7 +898,7 @@ Decided (Andreas, 2026-12-21): every artifact Gatewright produces or loads can b
 
 Files inside the bundle need no signature of their own: the signed manifest lists the SHA-256 of each. Status records and workload output stay unsigned (proposal): neither is loaded by a Gatewright component, and a forged status record cannot change a gateway.
 
-**Optional per environment.** `Environment` gets a `trust` block with signers (public keys or keyless CI identities) and a mode per artifact class: `enforce`, `warn` or `off`. Proposal: every environment states the bundle mode explicitly, so production is never unprotected by an oversight, while `dev` can write `mode: off`.
+**Optional per environment.** `Environment` gets a `trust` block with signers (public keys or keyless CI identities) and a mode per artifact class: `enforce`, `warn` or `off`. Decided (Andreas, 2026-12-21): everything is opt-in, the bundle included. An environment without `trust` verifies nothing, as in `dev` or local runs; the platform team's review of `platform/` has to make sure production has the block.
 
 ```yaml
 spec:
@@ -1116,5 +1116,5 @@ The first three items affect architecture and MVP the most.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
 18. **Which signature format?** Decided (Andreas, 2026-12-21): Sigstore, cosign 3 bundles as OCI 1.1 referrers and `.sigstore.json` files: keys, KMS and keyless CI identities in one format and one Go library, verified by Kyverno (documented) and the Sigstore policy-controller (assessed). Rejected: Notation. See spec 007.
-19. **Is the bundle signature required?** Decided: signatures are optional (Andreas). Proposal: every `Environment` must state `trust.verify.bundle`, and switching it off needs an explicit `mode: off`. Alternatives: everything opt-in, or the bundle signature always required as spec 005 says today.
+19. **Is the bundle signature required?** Decided (Andreas, 2026-12-21): no, everything is opt-in. An environment without `trust` verifies nothing, the bundle included, and `gwr validate` does not warn about it. Rejected: every environment must state the bundle mode explicitly, and the bundle signature always required. See spec 007.
 20. **May `push` contact a KMS or Sigstore services?** Key files need no network besides the registry. KMS and keyless signing contact further hosts, and a Vault Transit key would mean `gwr` contacts Vault. Proposal: allowed for `push` only, each host named by an option. See spec 007.
