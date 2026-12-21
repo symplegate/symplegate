@@ -23,7 +23,7 @@ Background: [docs/concept.md](../../docs/concept.md), sections "Groups and Refer
 
 In scope:
 
-- Fields of `Policy`, `PolicyBinding` and `PolicyExemption`, and the new optional kind `LabelDefinition`. Spec 001 checks their schema and references; this spec defines what they mean.
+- Fields of `Policy`, `PolicyBinding` and `Exemption`, and the new optional kind `LabelDefinition`. Spec 001 checks their schema and references; this spec defines what they mean.
 - Labels and selectors.
 - Which bindings apply to an API, through the group tree.
 - Building policy instances from entries and merging their configuration across levels (`x-merge`).
@@ -84,7 +84,7 @@ apis:
 ```
 
 - Keys and values follow the name pattern of spec 001 (lowercase letters, digits and `-`).
-- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group and `gatewright.org/api` with its name. Teams cannot set keys with the prefix `gatewright.org/`.
+- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group, `gatewright.org/api` with its name and `gatewright.org/version` with its version, e.g. `v2` for `invoices-v2` and `v1` for a name without suffix (spec 008). Teams cannot set keys with the prefix `gatewright.org/`.
 - `metadata.labels` of any kind stay informational and are never used by selectors.
 - An API's labels in an environment are its labels after merging `group.<env>.yaml`, plus the built-in labels. Labels are not inherited from groups; the group is selected with `gatewright.org/group`.
 
@@ -158,7 +158,7 @@ selector: {}
 
 ## Policy resources
 
-`Policy`, `PolicyBinding` and `PolicyExemption` have the same `spec` as a platform file and as an entry in `group.yaml` (under `policies`, `policyBindings` and `policyExemptions`), except where noted.
+`Policy`, `PolicyBinding` and `Exemption` have the same `spec` as a platform file and as an entry in `group.yaml` (under `policies`, `policyBindings` and `exemptions`), except where noted.
 
 ### Policy
 
@@ -238,12 +238,12 @@ spec:
 - `place` lets the platform give a group or a set of APIs another phase for a policy than the definition's default, permanently and without forcing the policy on anyone. Teams still cannot choose phases themselves.
 - A phase given as a string must exist in every direction of the instance. Only `custom` exists in both directions; a policy with both directions and a platform phase needs the map form, e.g. `{ request: pre-upstream, response: pre-client }`.
 
-### PolicyExemption
+### Exemption
 
 ```yaml
-# platform/policy-exemptions/orders-webhook.yaml
+# platform/exemptions/orders-webhook.yaml
 apiVersion: gatewright.org/v1alpha1
-kind: PolicyExemption
+kind: Exemption
 metadata:
   name: orders-webhook
 spec:
@@ -261,9 +261,9 @@ spec:
 ```
 
 ```yaml
-# platform/policy-exemptions/invoices-incident-logging.yaml
+# platform/exemptions/invoices-incident-logging.yaml
 apiVersion: gatewright.org/v1alpha1
-kind: PolicyExemption
+kind: Exemption
 metadata:
   name: invoices-incident-logging
 spec:
@@ -280,12 +280,13 @@ spec:
 
 | Field | Required | Notes |
 | --- | --- | --- |
-| `ref` | yes | bare definition name |
+| `ref` | yes, unless `rule` | bare definition name |
+| `rule` | instead of `ref` | exempts from a rule of a ruleset instead of a policy; form and effect in [spec 008](../008-api-governance/spec.md), all following sections apply to `ref` |
 | `binding` | no | limits the exemption to one binding of its level |
 | `scope.api` | yes | the API, no wildcards; form see below |
 | `scope.routes` | no | items `{ path, methods? }`, each equal to a declared route of the API |
 | `environments` | no | default: all environments |
-| `mode` | yes | `skip` or `replace` for a requirement, `allow` for a prohibition |
+| `mode` | with `ref` | `skip` or `replace` for a requirement, `allow` for a prohibition |
 | `replacement` | with `replace` | an entry of the form `ref` or `policy` |
 | `reason` | yes | shown in findings and in `gwr explain` |
 | `ticket` | no | free text |
@@ -360,7 +361,7 @@ apis:
 ```
 
 - `drop` lists instance ids as in the resolved model: the definition name, the entry's `id` or the policy name. The route chain ignores the API's entries for these instances.
-- Only the API's own entries can be dropped. If an entry of a binding remains for the instance after exemptions, the instance stays and the finding is `RESOLVE_DROP_REQUIRED`; leaving out a required policy needs a `PolicyExemption`.
+- Only the API's own entries can be dropped. If an entry of a binding remains for the instance after exemptions, the instance stays and the finding is `RESOLVE_DROP_REQUIRED`; leaving out a required policy needs an `Exemption`.
 - An id that matches no instance with an entry of the API is `RESOLVE_DROP_UNKNOWN`.
 - All checks still run on the route chain. A platform requirement such as `{ category: authentication, oneOf: [...] }` for external APIs fails with `RESOLVE_REQUIREMENT_UNMET` if the route drops its only authentication.
 - This keeps new routes protected: a new route gets every policy of its API, so a forgotten `drop` leaves a route protected, while a forgotten policy entry would leave it open.
@@ -384,8 +385,9 @@ The definition's `configSchema` states per property how values of different leve
 - **Subsets:** array elements are compared by equality. For items with `x-type: cidr`, an element is in the inherited value if it lies inside one of its networks, e.g. `10.20.0.0/16` inside `10.0.0.0/8`.
 - **Objects** without `x-merge` are merged property by property. On an object, only `override` is allowed; it replaces the whole object.
 - **Unset values:** a property no higher level set may be set by the first level that sets it; levels below follow the rules above.
+- **Values from the API:** a property with `x-from: api.openapi` or `x-from: api.wsdl` that no level sets takes the value of this API field (spec 008). A platform binding can thus require `oas-validation` for many APIs, and each one uses its own document. An API without the field leaves the property unset.
 - **Completeness:** spec 001 checks each entry's `config` against `configSchema` without `required`, so a lower level can name only the property it tightens. After merging, the instance's configuration must satisfy the full schema, including `required` (`RESOLVE_CONFIG`). Defaults of the schema are applied after merging.
-- **Provenance:** for every property, the resolved model records the level and the entry that set the final value.
+- **Provenance:** for every property, the resolved model records the level and the entry that set the final value, or the API field for `x-from`.
 
 Violations: changing a locked value is `RESOLVE_LOCKED`; a value against the direction of `min`, `max` or `intersect` is `RESOLVE_LOOSENED`; different values for a locked or `override` property on the same level are `RESOLVE_CONFLICT`.
 
@@ -466,7 +468,7 @@ An exemption is active in an environment at an instant if the environment is lis
 - the instance's definition name is `ref`;
 - for `skip` and `replace`, the instance has an entry from a binding of the exemption's level; for `allow`, a binding of the exemption's level forbids the instance. A platform exemption covers platform bindings (levels platform and environment), a group exemption the bindings of its own group; with `binding`, only that binding.
 
-Approval follows the level of the rule: an exemption from a platform rule is a file under `platform/policy-exemptions/`, which `CODEOWNERS` assigns to the platform team, so the platform team must approve every exemption from its requirements and prohibitions.
+Approval follows the level of the rule: an exemption from a platform rule is a file under `platform/exemptions/`, which `CODEOWNERS` assigns to the platform team, so the platform team must approve every exemption from its requirements and prohibitions.
 
 Effect:
 
@@ -509,7 +511,8 @@ Contracts and exemptions expire on a date. So that an expiry takes effect on the
 
 - **Expiry instant:** `expires: <date>` holds through the end of that day in UTC. The expiry instant is the following midnight UTC: `expires: 2027-03-31` ends at `2027-04-01T00:00:00Z`, which is 01:00 in Berlin in winter and 02:00 in summer.
 - **Reference date:** today in UTC, or `--now`, as the validation date in spec 001. Resolution at a date uses midnight UTC of that date; since every expiry instant is a midnight, the state holds for the whole day.
-- **Boundaries:** the distinct expiry instants after the reference date of all contracts and exemptions that apply in the environment, sorted ascending. Several expiries on the same day form one boundary.
+- **Boundaries:** the distinct expiry instants after the reference date of all contracts and exemptions that apply in the environment, and the sunset of every API with `afterSunset: gone` (spec 008), sorted ascending. Several on the same day form one boundary. Exemptions from rules (`rule`) have no effect on the gateway and form no boundary.
+- **Sunset:** `sunset: <date>` holds through the end of that day in UTC, like `expires`. In the slices from the following midnight on, an API with `afterSunset: gone` has `gone: true` in the resolved model and neither route chains nor contracts.
 - **Slices:** slice 0 is the resolved model at the reference date. Slice *n* is the resolved model at boundary *n*. Each slice is complete and independent of the others. Contracts and exemptions that expired before the reference date are in no slice.
 
 Example: with the reference date 2027-01-15, the contract `sales/orders:orders-app` for `billing:invoices` expiring on 2027-03-31 and the exemption `orders-webhook` expiring on 2027-06-30 give three slices for `prod`:
@@ -546,7 +549,8 @@ The resolved model is the output of resolution and the input of the renderer. `g
   "apis": [
     {
       "api": "billing:invoices",
-      "labels": { "exposure": "partner", "gatewright.org/api": "invoices", "gatewright.org/group": "billing" },
+      "labels": { "exposure": "partner", "gatewright.org/api": "invoices", "gatewright.org/group": "billing",
+                  "gatewright.org/version": "v1" },
       "bindings": ["prod-baseline"],
       "routes": [
         {
@@ -584,9 +588,10 @@ The resolved model is the output of resolution and the input of the renderer. `g
 
 - `from` is the start of the slice, `until` the next boundary; the last slice has no `until`.
 - A route that drops policies has `dropped` with their ids.
+- An API after its sunset with `afterSunset: gone` has `gone: true` and empty `routes` and `contracts`; the renderer answers its requests with `410` (spec 003).
 - `id` is the entry's `id` if set, otherwise the definition name for `ref` instances and the policy name for `policy` instances; a second instance of the same definition without `id` in one list gets the suffix `#2`.
 - Platform resources are named by their name, group resources as `<group-path>:<name>`, e.g. a group binding `sales:sales-networks`.
-- `configSources` maps each property to the index of the entry in `sources` that set its final value.
+- `configSources` maps each property to the index of the entry in `sources` that set its final value, or to the API field, e.g. `"api.openapi"`.
 - `exemption` is added to an instance that replaced another one, with the exemption's name, mode, replaced instance and expiry date.
 - APIs are sorted by group path and name, routes from most to least specific with the default route last, instances in `instances` by id; `request` and `response` hold the execution order.
 - Values of properties marked `x-type: credential` appear only as their reference `{ "credential": "<path>" }` (S-06).
