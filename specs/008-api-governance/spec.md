@@ -428,7 +428,7 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 
 ## Changes needed in other specs
 
-This spec does not edit the other specs while they are under review.
+The other specs adopt these changes once open decisions 21 and 22 are made.
 
 | Spec | Change |
 | --- | --- |
