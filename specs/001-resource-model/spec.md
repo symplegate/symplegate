@@ -148,7 +148,7 @@ spec:
 | `apis.<name>.labels` | no | free labels (keys and values with the name pattern), used by binding and gateway selectors; optionally checked by a `LabelDefinition` (spec 002) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
-| `apis.<name>.routes` | no | list of `{ path, methods?, policies }`; `path` is a prefix |
+| `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
 | `policies`, `bindings`, `exemptions` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `PolicyExemption` |
 
 #### Groups and references
@@ -329,7 +329,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `OVERRIDE_ENVIRONMENT` | error | `group.<env>.yaml` names an environment that does not exist |
-| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, or changes the length of a list |
+| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, changes the length of a list, or changes a route's `drop` |
 
 All later rules run once on `group.yaml` and once per environment on the merged result. A finding that occurs only after merging points to the line in the override file.
 

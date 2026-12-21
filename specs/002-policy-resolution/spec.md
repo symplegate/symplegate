@@ -38,6 +38,7 @@ Out of scope:
 
 - How instances become Envoy filters, per-route configuration, and whether one instance needs two filters (spec 003).
 - Which APIs a gateway serves (`Gateway` kind, later spec). Decided: a gateway selects APIs with the selector defined here.
+- Bindings per gateway, e.g. a WAF only on the external gateway. Decided: later; an optional `gateways` field in `PolicyBinding` can be added without changing existing files. Until then a binding applies to an API on every gateway that serves it, and resolution runs per environment, not per gateway.
 - How the bundle stores time slices (spec 005) and how the agent switches between them (spec 004). This spec defines the slices.
 - The content of the standard policy catalog.
 
@@ -316,7 +317,7 @@ The levels, from highest to lowest:
 
 Each API has one route chain per declared route and one for the default route. For each route chain:
 
-1. **Collect** the entries that apply: the `ref` and `policy` entries in `require` of every matching binding, the API's `policies`, and, for a declared route, the route's `policies`. The default route has no route entries.
+1. **Collect** the entries that apply: the `ref` and `policy` entries in `require` of every matching binding, the API's `policies`, and, for a declared route, the route's `policies`. A declared route leaves out the API's entries for the instances in its `drop` list (see below). The default route has no route entries.
 2. **Group** entries into instances:
    - `ref` entries without `id` and with the same definition name form one instance, across all levels.
    - `ref` entries with the same `id` form one instance, across all levels. An `id` gives a policy its own instance next to the one of the same definition without `id`: a team can add its own `header-mutation` next to the one the platform requires, instead of tightening it. Entries with one `id` must reference the same definition.
@@ -343,6 +344,28 @@ apis:
 ```
 
 Route chains do not inherit from each other. The chain of `/invoices/export` consists of the API's entries and its own, not those of the route `/invoices`.
+
+**Dropping a policy on a route** (decided). A declared route can leave out a policy that its own API sets, e.g. `jwt` on a public health check:
+
+```yaml
+apis:
+  orders:
+    policies:
+      - ref: jwt@1
+        config: { issuer: https://login.example.com }
+    routes:
+      - path: /health
+        methods: [GET]
+        drop: [jwt]
+```
+
+- `drop` lists instance ids as in the resolved model: the definition name, the entry's `id` or the policy name. The route chain ignores the API's entries for these instances.
+- Only the API's own entries can be dropped. If an entry of a binding remains for the instance after exemptions, the instance stays and the finding is `RESOLVE_DROP_REQUIRED`; leaving out a required policy needs a `PolicyExemption`.
+- An id that matches no instance with an entry of the API is `RESOLVE_DROP_UNKNOWN`.
+- All checks still run on the route chain. A platform requirement such as `{ category: authentication, oneOf: [...] }` for external APIs fails with `RESOLVE_REQUIREMENT_UNMET` if the route drops its only authentication.
+- This keeps new routes protected: a new route gets every policy of its API, so a forgotten `drop` leaves a route protected, while a forgotten policy entry would leave it open.
+- `drop` is the same in every environment; `group.<env>.yaml` cannot change it (`OVERRIDE_STRUCTURE`, spec 001).
+- In Envoy, the renderer disables the filter for the route (spec 003), with the same per-route `disabled: true` as for `skip` (concept); not yet tested in a running Envoy.
 
 ## Merging configuration
 
@@ -407,7 +430,7 @@ A `require` entry `{ category, oneOf }` inserts nothing. It asserts that every r
 
 ## Dependencies between policies
 
-Proposal. A definition can declare facts it provides to later policies and facts it requires from earlier ones, in two new interface fields:
+Decided. A definition can declare facts it provides to later policies and facts it requires from earlier ones, in two new interface fields:
 
 ```yaml
 kind: PolicyDefinition
@@ -423,8 +446,9 @@ spec:
 | Fact | Meaning | Typically provided by |
 | --- | --- | --- |
 | `client-identity` | `client_id` and contract of the calling client as dynamic metadata (concept, "Custom Policy Contract") | `client-contract` |
+| `jwt-claims` | validated claims of the token; V1, together with A-06 (access by scopes, roles and claims) | `jwt` |
 
-- The list of facts is fixed by `gwr`; new facts come with a release.
+- The list of facts is fixed by `gwr`; new facts come with a release. The MVP has `client-identity`; `jwt-claims` follows in V1 with A-06, so that a check of scopes or claims cannot run before the token is validated (decided).
 - An instance that requires a fact needs an instance that provides it at an earlier position of the request chain. An instance in the response direction may rely on any instance of the request chain. Otherwise the finding is `RESOLVE_DEPENDENCY`.
 - This enforces the rule from the concept that the plan-based rate limit runs after `client-contract`, so nobody can use up another client's quota.
 - An API with plans or with contracts active in the environment, where a route chain has no instance providing `client-identity`, gets the warning `RESOLVE_CONTRACTS_UNENFORCED`: its contracts would grant nothing and its plans would limit nothing. Routes where an active exemption removed the providing instance are not reported; the exemption documents the reason.
@@ -555,6 +579,7 @@ The resolved model is the output of resolution and the input of the renderer. `g
 ```
 
 - `from` is the start of the slice, `until` the next boundary; the last slice has no `until`.
+- A route that drops policies has `dropped` with their ids.
 - `id` is the entry's `id` if set, otherwise the definition name for `ref` instances and the policy name for `policy` instances; a second instance of the same definition without `id` in one list gets the suffix `#2`.
 - Platform resources are named by their name, group resources as `<group-path>:<name>`, e.g. a group binding `sales:sales-networks`.
 - `configSources` maps each property to the index of the entry in `sources` that set its final value.
@@ -575,6 +600,7 @@ gwr explain --binding <name> | --binding <group-path>:<name> [--env <env>[,<env>
 - `--env` takes a comma-separated list and can be repeated, as in spec 001; the output has one section per environment.
 - `--binding` lists the APIs a binding matches per environment, with their number. This belongs in every pull request that changes a binding or a label.
 - `explain` shows the slice that contains `--now` (default: today in UTC). The text output ends with `changes`: the later boundaries that change the shown chains or contracts, with their date and cause. `--slices` shows every slice from `--now` on.
+- Instances that a route drops are listed after the chain as `dropped <id> ← route`.
 - `-f` shows the effect of resources that are not yet in the repository, e.g. a changed binding in an editor; scope and context work as in spec 001.
 - Exit codes: 0 if the shown chains resolve without errors, 1 if they have errors (the output then lists the findings), 2 for usage errors and an unknown API, binding or environment.
 
@@ -641,6 +667,8 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `RESOLVE_DEPENDENCY` | error | an instance requires a fact that no earlier instance provides |
 | `RESOLVE_CONTRACTS_UNENFORCED` | warning | an API with plans or active contracts has a route chain without `client-identity` |
 | `RESOLVE_ALLOW_EXPIRED` | warning | a forbidden instance was allowed by an exemption that has expired; it is left out |
+| `RESOLVE_DROP_REQUIRED` | error | a route drops an instance that a binding still contributes to |
+| `RESOLVE_DROP_UNKNOWN` | error | a route drops an id that matches no instance with an entry of the API |
 
 ### Exemptions
 
@@ -682,9 +710,8 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 25. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings, 5 exemptions and 50 contracts with different expiry dates, still completes in under 2 seconds.
 26. With `--now 2027-01-15`, `prod` has the three slices of the example in "Time slices", with boundaries `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`. With `--now 2027-04-01`, there are two slices and the contract of `orders-app` is in neither. A second contract expiring on 2027-03-31 adds no boundary.
 27. An exemption expiring on 2027-06-30 skips a required policy whose configuration the API does not complete: with `--now 2027-01-15`, `validate` reports `RESOLVE_CONFIG` with the suffix "from 2027-07-01" and exits with code 1.
+28. An API in `sales/orders` with `jwt@1` and a route `GET /health` with `drop: [jwt]`: that route has no `jwt`; every other route and the default route keep it. `drop: [client-contract]` where `prod-baseline` requires it produces `RESOLVE_DROP_REQUIRED` for `prod`; `drop: [waf]` without such an API entry produces `RESOLVE_DROP_UNKNOWN`. With a platform requirement `{ category: authentication, oneOf: [jwt] }`, `drop: [jwt]` produces `RESOLVE_REQUIREMENT_UNMET` on that route.
 
 ## Open questions
 
-1. **May a route drop a policy of its own API?** Proposal: no; a policy that does not apply everywhere goes on the routes that need it.
-2. **Gateway-specific bindings:** should a binding select by gateway, e.g. a WAF only on the external gateway? Then resolution would run per gateway. Not needed while labels describe exposure.
-3. **More facts:** besides `client-identity`, e.g. `jwt-claims` for A-06?
+None at the moment.

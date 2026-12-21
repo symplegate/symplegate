@@ -6,7 +6,8 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 - [ ] JSON Schema for the optional `LabelDefinition` in `schemas/v1alpha1/`, loaded from `platform/labels/<name>.yaml`; label keys and values with the name pattern
 - [ ] Fields of `Policy`, `PolicyBinding` and `PolicyExemption` as in this spec, incl. entry `id`, `place`, `binding`, `mode: allow`, `scope.api` in both forms and `phase` as string or map
-- [ ] `PolicyDefinition.interface.provides` and `requires` with the fixed list of facts
+- [ ] `PolicyDefinition.interface.provides` and `requires` with the fixed list of facts (`client-identity`; `jwt-claims` with A-06 in V1)
+- [ ] `drop` on declared routes
 - [ ] `x-type: duration` and `x-type: cidr` as schema annotations
 
 ## Labels and selectors
@@ -21,6 +22,7 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 - [ ] Route chains for declared routes and the default route
 - [ ] Collect entries with level and order, group into instances by `ref`, `id` and `policy`; look up named policies up the group tree
 - [ ] Versions, directions and phases per instance, incl. `place`
+- [ ] `drop` on routes; findings `RESOLVE_DROP_REQUIRED`, `RESOLVE_DROP_UNKNOWN`
 - [ ] Findings `BINDING_EMPTY`, `BINDING_PHASE`, `BINDING_ONEOF_CATEGORY`, `BINDING_NO_MATCH`, `RESOLVE_AMBIGUOUS`, `RESOLVE_VERSION_CONFLICT`
 
 ## Configuration
