@@ -31,7 +31,7 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | A-04 | API key | Envoy `api_key_auth` | V1 |
 | A-05 | IP allow list and deny list | Envoy `rbac` | MVP |
 | A-06 | Access by scopes, roles and claims | Envoy `jwt_authn` + `rbac` | V1 |
-| A-07 | mTLS with client certificate | Envoy TLS context + `rbac` | V1 |
+| A-07 | mTLS with client certificate | validated at the load balancer, forwarded as a header (e.g. `x-forwarded-client-cert`) + `rbac`; to be clarified | V1 |
 | A-08 | External decision, e.g. OPA | Envoy `ext_authz` | V1 |
 | A-09 | OAuth2 token introspection (opaque tokens) | `ext_authz` service | Later |
 | A-10 | OIDC login for browsers | Envoy `oauth2` | Later |
@@ -42,8 +42,8 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 
 | ID | Policy | Implementation | Phase |
 | --- | --- | --- | --- |
-| V-01 | OAS validator: path, method, parameters, headers, body | external service (`ext_proc`) | V1 |
-| V-02 | WSDL validator: SOAP envelope, operation, XSD | external service (`ext_proc`) | V1 |
+| V-01 | OAS validator: path, method, parameters, headers, body; report or reject | external service (`ext_proc`) | V1 |
+| V-02 | WSDL validator: SOAP envelope, operation, XSD; report or reject | external service (`ext_proc`) | V1 |
 | V-03 | JSON Schema validation without a full OAS | external service (`ext_proc`) | Later |
 | V-04 | Validate responses against OAS or WSDL, report only or block | external service (`ext_proc`) | Later |
 | V-05 | Maximum size of body and headers | Envoy `buffer` + HCM limits | MVP |
@@ -126,6 +126,8 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | C-06 | `test` | run sample requests against an API | V1 |
 | C-07 | `policy new` | scaffold a custom policy | Later |
 | C-08 | Output as JSON and JUnit, stable exit codes | for all commands | MVP |
+| C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | V1 |
+| C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 
 ### Extensions and Artifacts
 
@@ -141,6 +143,9 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | E-08 | Swap at runtime without dropping connections | V1 |
 | E-09 | Local cache, start even if the registry is unreachable | V1 |
 | E-10 | SDK and test harness for custom Wasm policies | V1 |
+| E-11 | Local `ext_proc` services in the gateway pod, reachable only via Unix socket | V1 |
+| E-12 | Load validator data (OAS, WSDL, XSD) at runtime without restarting the validator | V1 |
+| E-13 | Generic `ext_proc` host that runs Wasm modules outside Envoy | Later |
 
 ### Credentials
 
@@ -163,13 +168,14 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | R-04 | Deployment on VMs (systemd) and cloud container services | V1 |
 | R-05 | Last valid configuration stays active on errors | MVP |
 | R-06 | Changes without restart and with graceful connection draining | MVP |
-| R-07 | TLS at the gateway, certificates per domain | V1 |
+| R-07 | Dropped: TLS terminates at the load balancer, certificates are managed there (see Open Decisions, item 1) | – |
 | R-08 | Correct client IP behind load balancers | MVP |
 | R-09 | Health and readiness only after configuration is loaded | MVP |
 | R-10 | Admin interface reachable only via Unix socket | MVP |
 | R-11 | Serve multiple gateways from one repository | V1 |
 | R-12 | Operation without internet access | Later |
 | R-13 | Central xDS control plane instead of files | Later |
+| R-14 | Hardened gateway pod: ServiceAccount token only for the agent, read-only root file systems, one UID per container | V1 |
 
 ## Draft: Standard Policy Format
 
@@ -260,7 +266,14 @@ implementation:
 | `extProc` | body validation, OAS, WSDL, large libraries | extra network call and separate operations |
 | `extAuthz` | pure yes/no decisions | no general body transformation |
 
-Envoy rates the security posture of its Wasm extension as unknown and recommends it only when clients and backends are trusted ([Envoy documentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/wasm/v3/wasm.proto)). Publicly reachable APIs need a deliberate decision on this.
+Envoy rates the security posture of its Wasm extension as unknown and recommends it only when clients and backends are trusted ([Envoy documentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/wasm/v3/wasm.proto)). Decided: clients are not trusted, and the first Wasm policies are still part of the MVP (E-01). The risk is accepted and reduced as follows:
+
+- **Only platform modules.** Wasm modules are built, signed and pinned by digest by the platform team (E-06, E-07). Domains can propose modules but cannot load their own.
+- **Artifacts are not public.** The registry is private and holds only compiled binaries, not source code. This does not replace the other measures, since a binary can be analyzed.
+- **Fail closed.** Wasm policies use `onFailure: deny`.
+- **Isolation from secrets.** The Vault token stays in the agent container, not in Envoy (see Agent as Sidecar).
+- **Untrusted bodies go to `ext_proc`.** Decided: parsing untrusted bodies (V-01 to V-04, V-06, X-03) runs in a separate process via `ext_proc`, not in Envoy, so a parser flaw cannot affect Envoy or other APIs (see Local ext_proc Services). Wasm stays for small logic on headers.
+- **Proposal:** the test harness (E-10) includes fuzzing with malformed input.
 
 ## Resource Model
 
@@ -615,7 +628,7 @@ Native sidecars are enabled by default from Kubernetes 1.29. Separate containers
 
 ### Wasm Artifacts
 
-Decided: the agent loads the artifacts. Wasm modules are stored as OCI artifacts in the registry and pinned by digest in the `implementation` of their `PolicyDefinition`. There is no separate artifact resource.
+Decided: the agent loads the artifacts. Wasm modules are stored as OCI artifacts in a private registry and pinned by digest in the `implementation` of their `PolicyDefinition`. There is no separate artifact resource. Only compiled binaries are distributed, never the source code.
 
 ```yaml
 implementation:
@@ -625,6 +638,112 @@ implementation:
 ```
 
 The agent puts the module into the shared volume and only then writes the ECDS file that points to it via `vm_config.code.local`. Envoy thus never sees a reference to a missing module. The agent deletes old modules only once no ECDS file points to them anymore.
+
+### Local ext_proc Services
+
+Decided: validators that parse untrusted bodies run as separate containers in the gateway pod and talk to Envoy via gRPC over a Unix socket in a shared volume. They are never in the agent container, which holds the Vault token, and they receive no secrets.
+
+- **Unix socket:** Envoy supports Unix domain socket addresses (`pipe`, [address.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/address.proto)). `ext_proc` references a cluster via `envoy_grpc`; that cluster gets a `pipe` endpoint and HTTP/2. The combination has not yet been tested in a running Envoy.
+- **Fail closed:** `failure_mode_allow` defaults to `false` and `message_timeout` to 200 ms ([ext_proc.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/extensions/filters/http/ext_proc/v3/ext_proc.proto)). If the validator crashes or hangs, only the affected request is rejected.
+- **Size limits stay in Envoy** (V-05), so oversized bodies never reach the validator.
+
+**Rule (decided): dynamic code only as Wasm, native code only as a container image.**
+
+- **Native `ext_proc` code** is a container image. A `PolicyDefinition` with `implementation.type: extProc` names it in the optional `local` block; without `local`, `service` is an external service as before. `gwr workload render` turns it into a container of the gateway pod (see Integrating Local Services). A new or changed validator image means a pod rollout with connection draining.
+- **The agent does not run native binaries.** A runner that starts binaries fetched at runtime would bypass image scanning, signature checks at admission (e.g. Kyverno with cosign) and per-container permissions, would have no sandbox, and would make all binaries share one container. With untrusted clients this is the part that must stay hardened.
+- **Code changes rarely, data often.** The agent loads only data (OAS, WSDL, XSD) at runtime, so frequent changes need no rollout.
+
+```yaml
+kind: PolicyDefinition
+metadata: { name: oas-validation, version: 1.0.0 }
+spec:
+  interface:
+    category: validation
+    directions: [request, response]
+    capabilities: [reads-body, can-reject]
+  implementation:
+    type: extProc
+    service: oas                    # socket /var/run/gwr/proc/oas.sock
+    local:                          # optional: runs in the gateway pod
+      image: registry.internal/gateway/validators/oas:1.0.0
+      digest: sha256:9c2f...
+      resources: { cpu: 500m, memory: 256Mi }
+    needs: [requestHeaders, requestBody]
+    timeout: 200ms
+    onFailure: deny
+```
+
+Containers of a pod are fixed at deployment, so the agent cannot add a new service at runtime. Two levels follow from this:
+
+| Level | What is deployed | What the agent loads at runtime | Change of the validator code |
+| --- | --- | --- | --- |
+| Native validators (E-11, E-12) | one container per validator type (OAS, WSDL), image and digest from the `PolicyDefinition`, rendered into the pod spec | OAS, WSDL and XSD files from the domain's `files/` directory, delivered with the bundle | rollout of the pod |
+| Generic host (E-13) | one `ext_proc` host container | Wasm modules, run outside Envoy in a standalone runtime, one socket per policy | none, like Wasm in Envoy |
+
+The first level covers V-01 and V-02, where the specs change often and the validator engine rarely. The second level lets the same Wasm module run inside Envoy (`type: wasm`) or isolated (`type: extProc`) by changing only the `implementation` block.
+
+```text
+/var/run/gwr/proc/oas.sock         # OAS validator
+/var/run/gwr/proc/wsdl.sock        # WSDL validator
+/etc/gwr/files/<domain>/...        # validator data, written by the agent
+```
+
+As with Wasm, the agent writes the data first and only then the ECDS file that points to it. The validator watches its directory and switches atomically.
+
+`local` is used instead of `sidecar` because the same definition applies to Docker Compose and VMs. If two definitions use the same `service`, they must point to the same image and digest; otherwise validation fails.
+
+### Integrating Local Services
+
+Decided. The bundle and the workload are rendered by separate commands, because they have different consumers and change at a different pace:
+
+| Output | Command | Goes to | Changes with |
+| --- | --- | --- | --- |
+| Bundle | `gwr render` | OCI registry, loaded by the agent at runtime | domain and platform pull requests, often |
+| Workload | `gwr workload render` | cluster via Helm, Argo CD or Flux | platform pull requests, rarely |
+
+`gwr workload render` reads only platform resources: the `Gateway`, the `Environment` and all `PolicyDefinition`s with `local`. It renders every local service, not only those used by an API right now. Otherwise the first OAS policy in a domain pull request would trigger a pod rollout. Domain files are not needed, so the two pipelines stay separate.
+
+**Pod layout.** Agent and validators run as native sidecars (`initContainers` with `restartPolicy: Always`), each with a `startupProbe`; validators check for their socket. Kubernetes starts native sidecars in order and starts the next one only after the startup probe of the previous one has succeeded ([Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)). The order is agent, validators, Envoy, so Envoy only accepts traffic once configuration and all sockets are there (R-09).
+
+**Hardening (R-14).** Assessed, not yet tested:
+
+- `automountServiceAccountToken: false` on the pod. Only the agent container gets the ServiceAccount token, as a projected volume. Otherwise a compromised validator could log in to Vault.
+- Every container: `readOnlyRootFilesystem`, `runAsNonRoot`, no capabilities, its own UID. Sockets are readable only by Envoy and the respective validator.
+- Limitation: all containers share the pod's network. A `NetworkPolicy` applies to the whole pod, not per container.
+
+**Gateway parameters.** A new platform kind `Gateway` holds what the workload needs and the bundle does not. It also allows several gateways from one repository (R-11). Values such as `replicas` can differ per environment (G-03); the format is still open.
+
+```yaml
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata:
+  name: main
+spec:
+  envoy: { image: envoyproxy/envoy:v1.36.2, digest: sha256:... }
+  agent: { image: registry.internal/gateway-agent:1.0, digest: sha256:... }
+  replicas: 3
+  resources:
+    envoy: { cpu: "1", memory: 512Mi }
+```
+
+**Output formats.** The container fragment is the core; a complete Deployment is the same fragment with a wrapper.
+
+```text
+gwr workload render --gateway main --env prod --format <format>
+  containers        initContainers (agent, validators), volumes, volumeMounts for Envoy
+  helm-values       the same fragment as a values file
+  kustomize-patch   patch for an existing Deployment
+  kubernetes        complete Deployment
+  compose           later (R-03)
+gwr workload verify <manifest.yaml | ->
+```
+
+**Existing Helm chart.**
+
+1. **Chart you maintain:** the template takes over `.Values.gatewright.initContainers` and `.Values.gatewright.volumes` once. The pipeline then runs `helm upgrade -f values.yaml -f gatewright-values.yaml`.
+2. **Chart you cannot change:** `helm upgrade --post-renderer` with the `kustomize-patch` from `gwr`. The chart stays as it is.
+
+A fragment cannot enforce pod-level settings such as `automountServiceAccountToken: false`. `gwr workload verify` therefore checks the final manifest, e.g. `helm template … | gwr workload verify -`: required sidecars, digests, startup order and hardening. The pipeline fails if anything is missing. The same check can detect drift against the running cluster (G-07).
 
 ### Files on the Gateway
 
@@ -681,10 +800,10 @@ Important decisions are additionally recorded as short decision records (ADRs), 
 The first three items affect architecture and MVP the most.
 
 1. **Where does TLS terminate?** Decided: at the upstream load balancer, not in Envoy. The hairpin architecture therefore stays.
-2. **How trustworthy are the clients?** This determines whether Wasm policies are acceptable for public APIs.
+2. **How trustworthy are the clients?** Decided: not trusted. The first Wasm policies are still part of the MVP; the measures are listed under Choosing an Implementation Type.
 3. **What belongs in the MVP?** OAS and WSDL validation are in V1 because of the external service. If they are the main reason for the project, they should be in the MVP.
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Decided: in Git as entries in `domain.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
 6. **May the policy order be free?** Proposal: fixed phases per direction, domains write only to `custom` (see Enforcing Policies).
-7. **What happens on OAS or WSDL violations?** Block, report only, or different per environment.
+7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Proposal: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod.
 8. **Is the gateway used internally or published?** This affects name, license and documentation.
