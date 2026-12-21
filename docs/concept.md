@@ -507,7 +507,7 @@ Envoy runs the same filter chain top to bottom for the request and in reverse fo
 | `custom` |  |
 | `pre-upstream` |  |
 
-Teams cannot choose a phase: a policy a team adds goes to the default phase of its definition, which the platform maintains, and only platform bindings set `phase` (proposal, spec 002). If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
+Teams cannot choose a phase: a policy a team adds goes to the default phase of its definition, which the platform maintains. Only platform bindings set a phase, with `phase` in `require` or with `place` for selected APIs (decided, spec 002). If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
 
 ```yaml
 # platform/policy-definitions/message-logging/1.0.0.yaml
@@ -554,7 +554,7 @@ spec:
   reason: No personal data in logs (security)
 ```
 
-- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy on the same level. The owning team can neither remove nor reorder them. Listing a required policy again creates no second policy; it can only tighten fields marked with `x-merge` (proposal, spec 002).
+- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy on the same level. The owning team can neither remove nor reorder them. Decided: listing a required policy again creates no second policy and can only tighten fields marked with `x-merge`; with an `id`, a team adds its own instance of the same definition next to the required one (spec 002).
 - **`forbid`** prohibits capabilities or individual definitions. `message-logging` with `includeBody: false` stays allowed in prod, with `includeBody: true` it does not.
 - **Conflicts** between `require` and `forbid` fail the pipeline; the renderer never resolves them silently.
 - **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Decided: labels are free, as in Kubernetes, and a selector can also be written as `team: payments`, like `matchLabels`. For labels that platform rules rely on, the platform can restrict the values and make the label required with a `LabelDefinition`, so typos fail validation instead of silently bypassing a binding (spec 002).
@@ -569,7 +569,7 @@ spec:
 | API | `spec.policies` | plans, own policies |
 | Route | `routes[].policies` | stricter limit for `POST /orders` |
 
-Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there. Same-level conflicts, ordering within a phase and the exact merge rules are in spec 002.
+Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there; only an exemption approved by the level that issued them lifts them, for a limited time. A team can tighten a required policy by listing it again, or add its own instance of the same definition with an `id`. A platform binding can move a policy to another phase for selected APIs with `place`, e.g. `jwt` after `client-contract` for one group. Same-level conflicts, ordering within a phase and the exact merge rules are in spec 002.
 
 ### Exemptions
 
@@ -583,7 +583,7 @@ spec:
     api: sales/orders:orders
     routes: [{ path: /webhooks/payment, methods: [POST] }]   # empty = whole API
   environments: [test, prod]
-  mode: replace                      # skip or replace
+  mode: replace                      # skip, replace or allow
   replacement: { ref: hmac-signature@1 }
   reason: The payment provider's webhook cannot send a client_id
   ticket: SEC-1234
@@ -591,7 +591,7 @@ spec:
 ```
 
 - **Scope:** always one policy and one API, optionally individual routes and environments. Wildcards such as `api: "*"` are not allowed.
-- **`skip` or `replace`:** `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected.
+- **`skip` or `replace`** exempt from a requirement: `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected. **`allow`** lifts a prohibition, e.g. body logging for one API during an incident; after expiry the policy is left out again (decided, spec 002).
 - **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/exemptions/`, one from a group rule an entry in the `group.yaml` of the group that issued it.
 - **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error.
 - **Not exemptible** is anything marked `exemptible: false`.

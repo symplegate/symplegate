@@ -5,7 +5,7 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 ## Schemas
 
 - [ ] JSON Schema for the optional `LabelDefinition` in `schemas/v1alpha1/`, loaded from `platform/labels/<name>.yaml`; label keys and values with the name pattern
-- [ ] Fields of `Policy`, `PolicyBinding` and `PolicyExemption` as in this spec, incl. `binding`, `scope.api` in both forms and `phase` as string or map
+- [ ] Fields of `Policy`, `PolicyBinding` and `PolicyExemption` as in this spec, incl. entry `id`, `place`, `binding`, `mode: allow`, `scope.api` in both forms and `phase` as string or map
 - [ ] `PolicyDefinition.interface.provides` and `requires` with the fixed list of facts
 - [ ] `x-type: duration` and `x-type: cidr` as schema annotations
 
@@ -19,8 +19,8 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 - [ ] Match platform bindings and the bindings of every group on the API's group path per environment
 - [ ] Route chains for declared routes and the default route
-- [ ] Collect entries with level and order, group into instances by `ref` and `policy`; look up named policies up the group tree
-- [ ] Versions, directions and phases per instance
+- [ ] Collect entries with level and order, group into instances by `ref`, `id` and `policy`; look up named policies up the group tree
+- [ ] Versions, directions and phases per instance, incl. `place`
 - [ ] Findings `BINDING_EMPTY`, `BINDING_PHASE`, `BINDING_ONEOF_CATEGORY`, `BINDING_NO_MATCH`, `RESOLVE_AMBIGUOUS`, `RESOLVE_VERSION_CONFLICT`
 
 ## Configuration
@@ -34,6 +34,7 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 - [ ] Active exemptions per environment and date, matching by API, route, definition and level
 - [ ] `skip` and `replace`, position of the replacement, `oneOf` satisfied by a replacement
+- [ ] `allow` for prohibitions; leave out instances of expired `allow` exemptions with `RESOLVE_ALLOW_EXPIRED`
 - [ ] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`
 
 ## Checks and order

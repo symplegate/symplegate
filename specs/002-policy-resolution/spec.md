@@ -37,7 +37,7 @@ Out of scope:
 
 - How instances become Envoy filters, per-route configuration, and whether one instance needs two filters (spec 003).
 - Which APIs a gateway serves (`Gateway` kind, later spec). Decided: a gateway selects APIs with the selector defined here.
-- Enforcing an expiry date at runtime between two renders (open question 2).
+- Enforcing an expiry date at runtime between two renders (open question 1).
 - The content of the standard policy catalog.
 
 ## Terms
@@ -203,6 +203,21 @@ spec:
   reason: Baseline for APIs reachable from outside
 ```
 
+```yaml
+# platform/bindings/sales-jwt-late.yaml
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: sales-jwt-late
+spec:
+  selector:
+    gatewright.org/group: Under [sales]
+  place:
+    - ref: jwt                        # moves jwt wherever it is used, inserts nothing
+      phase: { request: post-auth }
+  reason: Sales checks JWTs only after the client contract
+```
+
 | Field | Required | Notes |
 | --- | --- | --- |
 | `environments` | no | default: all environments |
@@ -211,11 +226,13 @@ spec:
 | `require[].phase` | no | only in platform bindings; a phase name, or a map per direction like `defaultPhase` |
 | `forbid.capabilities` | no | capability names |
 | `forbid.definitions` | no | `name` (any version) or `name@major` |
+| `place` | no | only in platform bindings; items `{ ref, phase }` that move every instance of the definition `ref` (`name` or `name@major`) to `phase` without inserting it |
 | `exemptible` | no | default `true`; `false` rejects every exemption from this binding |
 | `reason` | yes | shown in findings and in `gwr explain` |
 
-- A binding needs at least one of `require` and `forbid`.
-- A group binding applies to the APIs of its group and of all groups below it. It cannot set `phase`.
+- A binding needs at least one of `require`, `forbid` and `place`.
+- A group binding applies to the APIs of its group and of all groups below it. It cannot set `phase` and has no `place`.
+- `place` lets the platform give a group or a set of APIs another phase for a policy than the definition's default, permanently and without forcing the policy on anyone. Teams still cannot choose phases themselves.
 - A phase given as a string must exist in every direction of the instance. Only `custom` exists in both directions; a policy with both directions and a platform phase needs the map form, e.g. `{ request: pre-upstream, response: pre-client }`.
 
 ### PolicyExemption
@@ -233,11 +250,29 @@ spec:
     api: sales/orders:orders           # <group-path>:<api>, see below
     routes: [{ path: /webhooks/payment, methods: [POST] }]   # optional, empty = all routes
   environments: [test, prod]           # optional, default: all
-  mode: replace                        # skip or replace
+  mode: replace                        # skip, replace or allow
   replacement: { ref: hmac-signature@1 }
   reason: The payment provider's webhook cannot send a client_id
   ticket: SEC-1234                     # optional
   expires: 2027-06-30
+```
+
+```yaml
+# platform/exemptions/invoices-incident-logging.yaml
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyExemption
+metadata:
+  name: invoices-incident-logging
+spec:
+  ref: message-logging
+  binding: prod-baseline
+  scope:
+    api: billing:invoices
+  environments: [prod]
+  mode: allow                          # lifts the prohibition of logs-body
+  reason: Analysis of incident INC-4711
+  ticket: INC-4711
+  expires: 2027-01-22
 ```
 
 | Field | Required | Notes |
@@ -247,7 +282,7 @@ spec:
 | `scope.api` | yes | the API, no wildcards; form see below |
 | `scope.routes` | no | items `{ path, methods? }`, each equal to a declared route of the API |
 | `environments` | no | default: all environments |
-| `mode` | yes | `skip` or `replace` |
+| `mode` | yes | `skip` or `replace` for a requirement, `allow` for a prohibition |
 | `replacement` | with `replace` | an entry of the form `ref` or `policy` |
 | `reason` | yes | shown in findings and in `gwr explain` |
 | `ticket` | no | free text |
@@ -281,17 +316,29 @@ Each API has one route chain per declared route and one for the default route. F
 
 1. **Collect** the entries that apply: the `ref` and `policy` entries in `require` of every matching binding, the API's `policies`, and, for a declared route, the route's `policies`. The default route has no route entries.
 2. **Group** entries into instances:
-   - `ref` entries with the same definition name form one instance, across all levels.
+   - `ref` entries without `id` and with the same definition name form one instance, across all levels.
+   - `ref` entries with the same `id` form one instance, across all levels. An `id` gives a policy its own instance next to the one of the same definition without `id`: a team can add its own `header-mutation` next to the one the platform requires, instead of tightening it. Entries with one `id` must reference the same definition.
    - `policy` entries with the same policy name, resolved to the same named policy, form one instance. A named policy cannot be tightened by lower levels; listing it again changes nothing but its directions.
    - A definition can thus appear in several instances, e.g. a required `policy: audit-log` and the owning team's own `ref: message-logging@1`.
-   - If the same definition appears twice as `ref` in one list (`POLICY_DUPLICATE_IN_CHAIN`, spec 001), both become separate instances, and a `ref` entry of a lower level for that definition is `RESOLVE_AMBIGUOUS`.
-3. **Version:** all entries of one instance must resolve to the same definition version (`RESOLVE_VERSION_CONFLICT`). `@1` resolves to the highest version 1.x, as in spec 001.
+   - If the same definition appears twice as `ref` without `id` in one list (`POLICY_DUPLICATE_IN_CHAIN`, spec 001), both become separate instances, and a `ref` entry without `id` of a lower level for that definition is `RESOLVE_AMBIGUOUS`.
+3. **Version:** all entries of one instance must resolve to the same definition and version (`RESOLVE_VERSION_CONFLICT`). `@1` resolves to the highest version 1.x, as in spec 001.
 4. **Configuration:** merged from the highest level down, see Merging Configuration.
 5. **Directions:** the union of the directions of all entries; an entry without `directions` has all directions of the definition. A lower level can add a direction to an instance but never remove one.
-6. **Phase per direction:** the `phase` of the highest-level binding entry that sets one; otherwise the definition's `defaultPhase`; otherwise `custom`. Entries in groups never set a phase: a policy a team adds goes to the default phase of its definition, which the platform maintains. Bindings of the same level that set different phases for one instance are `RESOLVE_CONFLICT`.
+6. **Phase per direction:** the phase set by platform bindings, through `phase` in a `require` entry or through a matching `place`; otherwise the definition's `defaultPhase`; otherwise `custom`. Entries in groups never set a phase: a policy a team adds goes to the default phase of its definition, which the platform maintains. Platform bindings that set different phases for one instance are `RESOLVE_CONFLICT`.
 7. **Sources:** every contributing entry is recorded with its level, resource, file and line.
 
-Listing a required policy again in a group binding, an API or a route therefore creates no second instance: a `ref` entry tightens the required instance, a `policy` entry changes nothing.
+Decided: both are possible. Listing a required policy again without `id` in a group binding, an API or a route creates no second instance: a `ref` entry tightens the required instance, a `policy` entry changes nothing. With an `id`, the entry adds an instance of its own, which runs in addition to the required one and can never weaken it.
+
+```yaml
+apis:
+  orders:
+    policies:
+      - ref: rate-limit@1
+        config: { requests: 100 }          # tightens the required 1000 per second
+      - ref: header-mutation@1
+        id: add-team-headers               # own instance next to the platform's
+        config: { add: { x-team: orders } }
+```
 
 Route chains do not inherit from each other. The chain of `/invoices/export` consists of the API's entries and its own, not those of the route `/invoices`.
 
@@ -348,7 +395,7 @@ Each instance is placed in the request chain, the response chain or both, accord
 - An instance is forbidden if its definition is listed in `forbid.definitions`, or if one of its effective capabilities is listed in `forbid.capabilities`.
 - **Effective capabilities:** the definition's capabilities, where an item with `when: config.<property>` counts only if the property is `true` in the merged configuration (its schema default if unset, otherwise `false`), and an item with `directions` counts only if the instance runs in one of them.
 - **Findings:** if the instance's highest-level entry is in an API or a route, the finding is `RESOLVE_FORBIDDEN` at that entry. If a binding inserted it, it is `RESOLVE_REQUIRE_FORBID_CONFLICT` at both bindings, whichever levels they are on, e.g. a group binding that forbids what a platform binding requires. The renderer never resolves a conflict.
-- Lower levels cannot lift a prohibition. In this spec exemptions cannot lift one either (open question 1).
+- Lower levels cannot lift a prohibition. Only an exemption with `mode: allow` from the level that issued it can, for a limited time; see Exemptions.
 
 Example: the binding `prod-baseline` forbids `logs-body` in `prod`. An API using `message-logging@1` with `includeBody: true` gets `RESOLVE_FORBIDDEN` for `prod` only; in `test` it is allowed. With `includeBody: false` it is allowed in both.
 
@@ -387,25 +434,29 @@ An exemption is active in an environment if the environment is listed (or `envir
 - the API is `scope.api`;
 - the route is listed in `scope.routes`, or `scope.routes` is empty (all route chains of the API, including the default route);
 - the instance's definition name is `ref`;
-- the instance has an entry from a binding of the exemption's level: a platform exemption covers platform bindings (levels platform and environment), a group exemption the bindings of its own group; with `binding`, only that binding.
+- for `skip` and `replace`, the instance has an entry from a binding of the exemption's level; for `allow`, a binding of the exemption's level forbids the instance. A platform exemption covers platform bindings (levels platform and environment), a group exemption the bindings of its own group; with `binding`, only that binding.
+
+Approval follows the level of the rule: an exemption from a platform rule is a file under `platform/exemptions/`, which `CODEOWNERS` assigns to the platform team, so the platform team must approve every exemption from its requirements and prohibitions.
 
 Effect:
 
 - **`skip`** removes the entries of the covered bindings from the instance. Entries of other levels for the same definition remain and form the instance as if the binding did not require it; an exemption removes a rule, not the owning team's own choice. Without remaining entries, the instance is removed.
 - **`replace`** does the same and inserts the replacement as a new instance at the position of the removed one. It must support every direction of the removed instance (`EXEMPTION_DIRECTION`). It satisfies every `oneOf` requirement that the removed instance satisfied, as long as the requirement comes from the exemption's level or a lower one, so a group exemption never satisfies a requirement of the platform or of a group above it.
 - The replacement is checked like every instance: prohibitions, dependencies and configuration apply.
+- **`allow`** lifts the prohibitions of the covered bindings for the instance in the scope. Prohibitions of other bindings still apply. Example: during an incident, `invoices-incident-logging` allows `message-logging` with `includeBody: true` for `billing:invoices` in `prod` for one month, although `prod-baseline` forbids `logs-body`.
+- **After an `allow` expires,** the instance it allowed is left out of the chain, and `validate` reports the warning `RESOLVE_ALLOW_EXPIRED` instead of `RESOLVE_FORBIDDEN`. The prohibition thus applies again without a pull request failing; the team then removes the entry.
 
 Findings:
 
-- An exemption that matches an instance of a binding with `exemptible: false` is `EXEMPTION_NOT_EXEMPTIBLE`.
-- An exemption in a group whose `ref` is required for the API only by bindings of other levels is `EXEMPTION_LEVEL`; it belongs with the platform or the group that issued the rule.
+- An exemption that matches an instance of a binding with `exemptible: false`, as a requirement or as a prohibition, is `EXEMPTION_NOT_EXEMPTIBLE`.
+- An exemption in a group whose `ref` is required or forbidden for the API only by bindings of other levels is `EXEMPTION_LEVEL`; it belongs with the platform or the group that issued the rule.
 - A group exemption whose `scope.api` lies outside the group's subtree is `EXEMPTION_SCOPE`.
 - A route in `scope.routes` that is not a declared route of the API, with the same path and the same methods, is `EXEMPTION_ROUTE_NOT_FOUND`.
 - An active exemption that matches no instance in any of its environments is the warning `EXEMPTION_UNUSED`.
 
 ### Independence from time
 
-`gwr validate` resolves every route chain twice: with the exemptions active at the validation date, and with no exemptions, i.e. the state after all of them have expired. An error that occurs only in the second variant is reported with the suffix "after exemptions expire". This keeps the rule from spec 001 that time passing never turns a passing repository into a failing one. `gwr render` uses only the first variant.
+`gwr validate` resolves every route chain twice: with the exemptions active at the validation date, and with no exemptions, i.e. the state after all of them have expired. In the second variant, instances that an `allow` exemption covers are left out, as after its expiry. An error that occurs only in the second variant is reported with the suffix "after exemptions expire". This keeps the rule from spec 001 that time passing never turns a passing repository into a failing one. `gwr render` uses only the first variant.
 
 ## Route selection
 
@@ -473,7 +524,7 @@ The resolved model is the output of resolution and the input of the renderer. `g
 }
 ```
 
-- `id` is the definition name for `ref` instances and the policy name for `policy` instances; a second instance of the same definition in one list gets the suffix `#2`.
+- `id` is the entry's `id` if set, otherwise the definition name for `ref` instances and the policy name for `policy` instances; a second instance of the same definition without `id` in one list gets the suffix `#2`.
 - Platform resources are named by their name, group resources as `<group-path>:<name>`, e.g. a group binding `sales:sales-networks`.
 - `configSources` maps each property to the index of the entry in `sources` that set its final value.
 - `exemption` is added to an instance that replaced another one, with the exemption's name, mode, replaced instance and expiry date.
@@ -534,8 +585,8 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `BINDING_EMPTY` | error | neither `require` nor `forbid` |
-| `BINDING_PHASE` | error | `phase` names a phase that does not exist in a direction of the instance |
+| `BINDING_EMPTY` | error | none of `require`, `forbid` and `place` |
+| `BINDING_PHASE` | error | `phase` in `require` or `place` names a phase that does not exist in a direction of the instance |
 | `BINDING_ONEOF_CATEGORY` | error | a definition in `oneOf` has another category than `category` |
 | `BINDING_NO_MATCH` | warning | the binding matches no API in any of its environments; only with `--context repository` |
 | `DEF_MERGE` | error | `x-merge` on a type that does not support it, e.g. `min` on a string without `enum` or `x-type: duration`, `intersect` on a scalar |
@@ -544,24 +595,25 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `RESOLVE_AMBIGUOUS` | error | a `ref` entry of a lower level matches two instances of the same definition |
-| `RESOLVE_VERSION_CONFLICT` | error | entries of one instance resolve to different definition versions |
+| `RESOLVE_AMBIGUOUS` | error | a `ref` entry without `id` of a lower level matches two instances of the same definition |
+| `RESOLVE_VERSION_CONFLICT` | error | entries of one instance resolve to different definitions or versions |
 | `RESOLVE_LOCKED` | error | a lower level changes a property without `x-merge` |
 | `RESOLVE_LOOSENED` | error | a lower level changes a property against the direction of its `x-merge` |
-| `RESOLVE_CONFLICT` | error | entries of the same level set different values for a locked or `override` property, or different phases |
+| `RESOLVE_CONFLICT` | error | entries of the same level set different values for a locked or `override` property, or platform bindings set different phases |
 | `RESOLVE_CONFIG` | error | the merged configuration of an instance violates `configSchema`, e.g. a `required` property is missing |
 | `RESOLVE_FORBIDDEN` | error | an instance added by an API or route is forbidden by a binding |
 | `RESOLVE_REQUIRE_FORBID_CONFLICT` | error | an instance inserted by a binding is forbidden by a binding |
 | `RESOLVE_REQUIREMENT_UNMET` | error | a route chain has no instance from `oneOf` of a category requirement |
 | `RESOLVE_DEPENDENCY` | error | an instance requires a fact that no earlier instance provides |
 | `RESOLVE_CONTRACTS_UNENFORCED` | warning | an API with plans or active contracts has a route chain without `client-identity` |
+| `RESOLVE_ALLOW_EXPIRED` | warning | a forbidden instance was allowed by an exemption that has expired; it is left out |
 
 ### Exemptions
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `EXEMPTION_NOT_EXEMPTIBLE` | error | the exemption matches an instance of a binding with `exemptible: false` |
-| `EXEMPTION_LEVEL` | error | a group exemption for a policy that only bindings of other levels require |
+| `EXEMPTION_NOT_EXEMPTIBLE` | error | the exemption matches a requirement or prohibition of a binding with `exemptible: false` |
+| `EXEMPTION_LEVEL` | error | a group exemption for a policy that only bindings of other levels require or forbid |
 | `EXEMPTION_SCOPE` | error | a group exemption names an API outside the group's subtree |
 | `EXEMPTION_ROUTE_NOT_FOUND` | error | a route in `scope.routes` is not a declared route of the API |
 | `EXEMPTION_DIRECTION` | error | the replacement does not support every direction of the replaced instance |
@@ -584,18 +636,20 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 13. Two instances in phase `custom` with both directions, one from a platform binding and one from the API, run platform first on the request and API first on the response.
 14. With the exemption `orders-webhook`, the route chain of `POST /webhooks/payment` in `prod` has `hmac-signature` at the position of `client-contract`; the default route still has `client-contract`. With `--now 2027-07-01`, the route has `client-contract` again, `validate` reports only `EXEMPTION_EXPIRED` (spec 001) and exits with code 0.
 15. An exemption from a binding with `exemptible: false` produces `EXEMPTION_NOT_EXEMPTIBLE`. An exemption in `sales/orders` from a policy that only a binding in `sales` requires produces `EXEMPTION_LEVEL`. An exemption in `sales` for `billing:invoices` produces `EXEMPTION_SCOPE`.
-16. `contract-rate-limit` requires `client-identity`; replacing `client-contract` with a replacement that does not provide it produces `RESOLVE_DEPENDENCY` on that route.
-17. A binding in `sales` forbids a capability of a policy that a platform binding requires, and a platform exemption skips that policy for the API: `validate` reports `RESOLVE_REQUIRE_FORBID_CONFLICT` with the suffix "after exemptions expire".
-18. A contract with plan `gold` (`requests: 100`, `200` in `group.prod.yaml`) and `overrides: { requests: 250 }` resolves to 250 in `prod`; with `suspended: true` its status is `suspended`; after `expires` and in an environment it does not list, it is absent.
-19. `gwr explain --binding prod-baseline --env prod` lists every matching API and their number.
-20. Resolving the same input twice gives byte-identical `gwr explain --format json` output.
-21. Resolution performs no network access and works without Git, as in spec 001.
-22. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings and 5 exemptions, still completes in under 2 seconds.
+16. A platform binding requires `header-mutation@1` that removes `x-internal`. An API entry `header-mutation@1` with `id: add-team-headers` gives two instances in phase `custom`, the platform's first. The same entry without `id` and with a different value for a locked property produces `RESOLVE_LOCKED`.
+17. With the binding `sales-jwt-late`, `jwt` of an API in `sales/orders` is in phase `post-auth`, of an API in `billing` in `auth`, and APIs under `sales` without `jwt` get none. A second platform binding that places `jwt` in `pre-auth` for the same API produces `RESOLVE_CONFLICT`; `place` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
+18. With the exemption `invoices-incident-logging`, `message-logging` with `includeBody: true` on `billing:invoices` produces no finding in `prod`. With `--now 2027-01-23`, the instance is missing from the chain, `validate` reports `RESOLVE_ALLOW_EXPIRED` and `EXEMPTION_EXPIRED` as warnings and exits with code 0. Against a binding with `exemptible: false`, the exemption produces `EXEMPTION_NOT_EXEMPTIBLE`.
+19. `contract-rate-limit` requires `client-identity`; replacing `client-contract` with a replacement that does not provide it produces `RESOLVE_DEPENDENCY` on that route.
+20. A binding in `sales` forbids a capability of a policy that a platform binding requires, and a platform exemption skips that policy for the API: `validate` reports `RESOLVE_REQUIRE_FORBID_CONFLICT` with the suffix "after exemptions expire".
+21. A contract with plan `gold` (`requests: 100`, `200` in `group.prod.yaml`) and `overrides: { requests: 250 }` resolves to 250 in `prod`; with `suspended: true` its status is `suspended`; after `expires` and in an environment it does not list, it is absent.
+22. `gwr explain --binding prod-baseline --env prod` lists every matching API and their number.
+23. Resolving the same input twice gives byte-identical `gwr explain --format json` output.
+24. Resolution performs no network access and works without Git, as in spec 001.
+25. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings and 5 exemptions, still completes in under 2 seconds.
 
 ## Open questions
 
-1. **Can an exemption lift a prohibition?** Proposal: no, exemptions apply only to `require`. Lifting a `forbid`, e.g. body logging for one API during an incident, would need its own mode and makes the strongest rules the weakest point.
-2. **Who enforces expiry on the date itself?** Resolution evaluates `expires` at the render date, so an expired contract or exemption stays active on the gateway until the next push. Proposal: the pipeline templates (G-11) render and push every environment once a day. Alternative: the bundle carries expiry dates and the agent (spec 004) removes entries itself.
-3. **May a route drop a policy of its own API?** Proposal: no; a policy that does not apply everywhere goes on the routes that need it.
-4. **Gateway-specific bindings:** should a binding select by gateway, e.g. a WAF only on the external gateway? Then resolution would run per gateway. Not needed while labels describe exposure.
-5. **More facts:** besides `client-identity`, e.g. `jwt-claims` for A-06?
+1. **Who enforces expiry on the date itself?** Resolution evaluates `expires` at the render date, so an expired contract or exemption stays active on the gateway until the next push. Proposal: the pipeline templates (G-11) render and push every environment once a day. Alternative: the bundle carries expiry dates and the agent (spec 004) removes entries itself.
+2. **May a route drop a policy of its own API?** Proposal: no; a policy that does not apply everywhere goes on the routes that need it.
+3. **Gateway-specific bindings:** should a binding select by gateway, e.g. a WAF only on the external gateway? Then resolution would run per gateway. Not needed while labels describe exposure.
+4. **More facts:** besides `client-identity`, e.g. `jwt-claims` for A-06?

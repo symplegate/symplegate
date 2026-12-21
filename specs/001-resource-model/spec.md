@@ -290,6 +290,7 @@ A policy entry appears in `apis.<name>.policies`, in `routes[].policies`, in a `
 - ref: rate-limit@1          # definition reference
   config: { ... }            # validated against the definition's configSchema, without required
   directions: [request]      # optional subset of the definition's directions
+  id: add-team-headers       # optional: own instance instead of tightening (spec 002)
 - policy: audit-log          # named policy: own group, then up the tree, then platform
   directions: [response]
 ```
@@ -364,10 +365,10 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `POLICY_ENTRY_FORM` | error | entry has none or more than one of `ref`, `policy`, `category` |
 | `POLICY_CONFIG` | error | `config` violates the definition's `configSchema`, ignoring `required` |
 | `POLICY_DIRECTION` | error | `directions` not a subset of the definition's directions |
-| `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` set outside a platform `PolicyBinding` |
+| `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` or `place` set outside a platform `PolicyBinding` |
 | `POLICY_CREDENTIAL_LITERAL` | error | a property marked `x-type: credential` holds anything other than `{ credential: <path> }` |
 | `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file` names a file that does not exist in the group directory |
-| `POLICY_DUPLICATE_IN_CHAIN` | warning | the same definition appears twice in one `policies` list |
+| `POLICY_DUPLICATE_IN_CHAIN` | warning | the same definition appears twice without `id` in one `policies` list, or two entries in one list share an `id` |
 
 ### Plans and contracts
 
@@ -389,7 +390,7 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `EXEMPTION_EXPIRES_MISSING` | error | `expires` missing |
 | `EXEMPTION_TOO_LONG` | error | `expires` more than 180 days after the validation date |
 | `EXEMPTION_WILDCARD` | error | `*` in `scope.api` or in a route path |
-| `EXEMPTION_REPLACEMENT` | error | `mode: replace` without `replacement`, or `replacement` with `mode: skip` |
+| `EXEMPTION_REPLACEMENT` | error | `mode: replace` without `replacement`, or `replacement` with another mode |
 | `EXEMPTION_EXPIRED` | warning | `expires` in the past; the exemption no longer applies |
 | `EXEMPTION_EXPIRING` | warning | `expires` within the next 30 days |
 

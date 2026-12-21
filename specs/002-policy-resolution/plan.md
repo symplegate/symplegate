@@ -81,9 +81,9 @@ For each environment and each API in the context:
 1. **Labels:** merge the API's labels with the built-in labels; check labels that have a `LabelDefinition`.
 2. **Bindings:** match every platform binding and every binding of each group on the API's group path whose `environments` include the environment. Selectors are parsed once per binding. `Under` compares path segments, not string prefixes.
 3. **Route chains:** one per declared route plus the default route.
-4. **Collect and group:** turn every entry into a `Source`, group by `ref:<definition>` or `policy:<name>`, check versions, compute directions and phases.
+4. **Collect and group:** turn every entry into a `Source`, group by `ref:<definition>`, `id:<id>` or `policy:<name>`, check definitions and versions, compute directions and phases (`require[].phase`, `place`, `defaultPhase`).
 5. **Merge:** sort the sources of an instance by level rank and order, then fold them with `xmerge.Merge(schema, inherited, value, sameLevel)`. Same-level values are combined first, then applied to the inherited value.
-6. **Exemptions:** apply active exemptions; remember which instances were removed by which exemption for `RESOLVE_CONTRACTS_UNENFORCED` and for the `oneOf` rule.
+6. **Exemptions:** apply active `skip` and `replace` exemptions; remember which instances were removed by which exemption for `RESOLVE_CONTRACTS_UNENFORCED` and for the `oneOf` rule. Record active `allow` exemptions for step 7, and leave out instances covered by expired ones.
 7. **Checks:** completeness against the full `configSchema` with defaults, effective capabilities, `forbid`, `oneOf`, dependencies.
 8. **Order:** compute the sort key `(phase, level, order)` per direction; reverse the key within each response phase.
 9. **Contracts:** filter by environment and date, apply plan and overrides.
