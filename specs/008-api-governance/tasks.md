@@ -35,7 +35,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## Exemptions
 
-- [ ] `rule` in `PolicyExemption`; finding `EXEMPTION_FORM`; existing exemption findings for rules
+- [ ] `rule` in `Exemption`; finding `EXEMPTION_FORM`; existing exemption findings for rules
 - [ ] Severity after expiry, depending on whether the target changed
 
 ## Report and catalog

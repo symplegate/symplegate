@@ -202,7 +202,7 @@ platform/                                   # owned by the platform team (CODEOW
 │   └── api-rules/openapi/style.yaml        # Spectral file, named by a rule: files/api-rules/openapi/style.yaml
 ├── label-definitions/
 │   └── exposure.yaml                       # allowed values of a label that selectors rely on
-└── policy-exemptions/
+└── exemptions/
     └── orders-legacy-host.yaml             # exemptions from platform rules
 groups/
 ├── billing/
@@ -212,7 +212,7 @@ groups/
 │           ├── invoices/openapi.yaml       # named by the API: files/api-specs/invoices/openapi.yaml
 │           └── invoices-v2/openapi.yaml
 └── sales/
-    ├── group.yaml                          # optional: rulesets and policyExemptions for sales and below
+    ├── group.yaml                          # optional: rulesets and exemptions for sales and below
     └── orders/
         └── group.yaml                      # API orders; the rulesets of sales apply here as well
 ```
@@ -409,12 +409,12 @@ A new rule usually meets APIs that violate it. `enforce` says what happens:
 
 ## Exemptions
 
-`PolicyExemption` (spec 002) gets the field `rule` as an alternative to `ref`:
+`Exemption` (spec 002) gets the field `rule` as an alternative to `ref`. The kind was called `PolicyExemption` before; because it now covers policies and rules, it is named `Exemption` (decided).
 
 ```yaml
-# platform/policy-exemptions/orders-legacy-host.yaml
+# platform/exemptions/orders-legacy-host.yaml
 apiVersion: gatewright.org/v1alpha1
-kind: PolicyExemption
+kind: Exemption
 metadata:
   name: orders-legacy-host
 spec:
@@ -427,7 +427,7 @@ spec:
 ```
 
 - `rule` is `<ruleset>/<rule>`, or `<ruleset>/<rule>/<openapi rule>` for a single rule of a Spectral file. Exactly one of `ref` and `rule` is set (`EXEMPTION_FORM`); with `rule`, `mode`, `replacement`, `binding` and `scope.routes` are not allowed.
-- Location, approval, `environments`, the maximum of 180 days and the findings for expiry are the same as for policies: a platform rule is exempted under `platform/policy-exemptions/`, a group rule under `policyExemptions` in the `group.yaml` that defines the ruleset.
+- Location, approval, `environments`, the maximum of 180 days and the findings for expiry are the same as for policies: a platform rule is exempted under `platform/exemptions/`, a group rule under `exemptions` in the `group.yaml` that defines the ruleset.
 - An exemption from a rule with `target: removed-api` names an API that is gone after the change. A missing API is therefore `EXEMPTION_UNUSED` instead of `REF_NOT_FOUND` for these rules.
 - For a group of APIs that can never meet a rule, the selector of the ruleset is the right place, not a chain of exemptions.
 - **After expiry,** the violation is a warning as long as the target is unchanged. As soon as someone changes the target, `enforce` applies again. Time alone never blocks a pull request, and an expired exemption still does not last forever.
@@ -560,7 +560,7 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 | Spec | Change | State |
 | --- | --- | --- |
 | 001 | API fields `description`, `docs`, `openapi`, `wsdl`, `lifecycle`; kind `Ruleset` under `platform/rulesets/` and `rulesets` in `group.yaml`; `files/` with `api-specs/`, `api-rules/` and `policy-data/`, findings `FILE_LOCATION` and `FILE_UNUSED`; option `--base`; finding fields `rule` and `docs`; `lifecycle` cannot be overridden | adopted |
-| 002 | `x-from` in `configSchema`; `rule` in `PolicyExemption`; the sunset of an API with `afterSunset: gone` as a boundary of time slices | adopted |
+| 002 | `x-from` in `configSchema`; `PolicyExemption` renamed to `Exemption` (also in spec 001) with the field `rule`; the sunset of an API with `afterSunset: gone` as a boundary of time slices | adopted |
 | 005 | files named by `x-from` go into the bundle like every `x-type: file`; documents that no policy uses stay out | adopted |
 | 003 | lifecycle headers in the virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` | for spec 003 |
 | 001, 002 | version derived from the API name; built-in label `gatewright.org/version` | after open decision 23 |
@@ -576,7 +576,7 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 | JSON Schema fragments | good for required fields and patterns, but no conditions across several fields, and the messages are hard to understand |
 | A fixed list of checks with parameters | simple to use, but every new requirement of an organization would need a `gwr` release |
 | Rulesets and profiles as separate kinds, as in MuleSoft API Governance, where a [profile](https://docs.mulesoft.com/api-governance) applies rulesets to a filtered set of APIs (documented) | one more kind for little gain; two `Ruleset` files can share one Spectral file |
-| A kind of its own for exemptions from rules | same life cycle, approval and findings as `PolicyExemption`; one place shows all exemptions |
+| A kind of its own for exemptions from rules | same life cycle, approval and findings as `Exemption`; one place shows all exemptions |
 
 ## Acceptance criteria
 
@@ -605,5 +605,4 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 1. Should platform rulesets be allowed to use custom JavaScript functions in Spectral files? Proposal: only when a real style guide needs one, and then only from `platform/files/api-rules/`.
 2. Should a deprecated API log which clients still use it? The access log contains `client_id` anyway (O-01); an evaluation is a matter of the log system.
 3. Which rules make sense for WSDL documents (P-11)? Spectral reads only JSON and YAML.
-4. Is `PolicyExemption` still the right name once it also covers rules, or should it become `Exemption`, with the directory `exemptions/` and the key `exemptions`?
-5. How does a platform binding pass a file of its own to all APIs, e.g. WAF rules? Paths in a policy's config are relative to the group directory today (spec 001). Proposal: in platform resources they are relative to `platform/`. To be decided with the first policy that needs it.
+4. How does a platform binding pass a file of its own to all APIs, e.g. WAF rules? Paths in a policy's config are relative to the group directory today (spec 001). Proposal: in platform resources they are relative to `platform/`. To be decided with the first policy that needs it.
