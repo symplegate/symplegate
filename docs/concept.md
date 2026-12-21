@@ -387,7 +387,7 @@ spec:
   expires: 2027-12-31
 ```
 
-The consuming team requests access with `gwr access request`, which opens a pull request adding the contract file to the provider's directory. Per `CODEOWNERS`, the providing team must approve. Changing the plan is also a change to the contract. `overrides` allows exceptions for individual contracts, for example `requests: 250`.
+The consuming team requests access with `gwr access request`, which only writes the contract file into the provider's directory; the pipeline opens the pull request. Per `CODEOWNERS`, the providing team must approve. Changing the plan is also a change to the contract. `overrides` allows exceptions for individual contracts, for example `requests: 250`.
 
 ### Suspending, Revoking and Expiring Contracts
 
@@ -427,8 +427,8 @@ spec:
 ```
 
 - **No credential configuration for clients.** The hash of `billing/billing-app` is at `kv/gateway/billing/billing-app`. A client may override the path with `credential.path` if needed.
-- **Vault stores only the hash.** `gwr client create` generates a random 32-byte secret, shows it once and stores only its SHA-256 hash.
-- **The pipeline never sees values.** It only checks that the environment and its secret store exist.
+- **Vault stores only the hash.** Decided: `gwr` does not write to Vault. After a new client is merged, a provisioning job of the pipeline generates a random 32-byte secret and writes only its SHA-256 hash to the client's path. Proposal: the job has its own Vault role that may write only below `pathPrefix`, and it hands the secret over in a path that only the consuming team can read, from where the team or its application fetches it.
+- **The render pipeline never sees values.** `validate`, `render`, `bundle` and `push` only check that the environment and its secret store exist; only the provisioning job touches Vault.
 - **Only the agent on the gateway resolves them**, see Delivery.
 - **Envoy's `config_dump` contains the hash, not the secret.** The admin interface is therefore available only via a Unix socket.
 
@@ -600,7 +600,7 @@ Decided. The three steps are separate commands. `render` and `bundle` need neith
 
 Proposal. `render` accepts the same scope options as `validate` (C-12), but needs exactly one `--gateway` and one `--env`, because a bundle belongs to one gateway and one environment. With `--domain`, `--changed-files` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other domains from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles.
 
-Decided. `gwr` does not read Git: no branches, no history. The pipeline checks out the state to process and passes what `gwr` cannot see as options: changed paths (`--changed-files`) and the source revision for the manifest (`gwr bundle --revision`, stored as the OCI annotation `org.opencontainers.image.revision`). `diff` compares two rendered bundles, e.g. from the target branch and the pull request. In pull requests the pipeline should validate the whole repository anyway: it takes under 2 seconds and also finds errors a change causes in other domains. The only command that touches Git hosting is `gwr access request` for teams (spec 006); whether it opens the pull request itself or only writes the contract file is open.
+Decided. `gwr` does not read Git: no branches, no history. The pipeline checks out the state to process and passes what `gwr` cannot see as options: changed paths (`--changed-files`) and the source revision for the manifest (`gwr bundle --revision`, stored as the OCI annotation `org.opencontainers.image.revision`). `diff` compares two rendered bundles, e.g. from the target branch and the pull request. In pull requests the pipeline should validate the whole repository anyway: it takes under 2 seconds and also finds errors a change causes in other domains. No command touches Git hosting or Vault: `gwr access request` and the other team commands (spec 006) only write files, and the pipeline opens pull requests and creates Vault entries (decided).
 
 Proposal (G-12). Promotion between environments is checked on the file system as well, neither against Git nor against the registry. An `Environment` can require that a revision went through another environment first, e.g. `promotion: { after: [test] }` in `prod`. The pipeline provides the bundle of the earlier stage as a file, usually an artifact of the same pipeline run, and `gwr push --env prod --promoted-from <test bundle>` checks that its manifest names environment `test`, the same revision and a successful push, which `push` records in a receipt file next to the bundle. `push` thus stays the only command with network access, and only for uploading.
 
