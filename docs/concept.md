@@ -132,6 +132,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
 | C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--platform <dir>`, `--context` with `repository` or `platform`; details in spec 001 | MVP |
+| C-13 | `explain` | show the resolved policy chain of an API or route and where each policy comes from, and which APIs a binding matches; details in spec 002 | MVP |
 
 ### Extensions and Artifacts
 
@@ -289,7 +290,7 @@ A team maintains one file per group, `group.yaml`, for everything the group owns
 platform/
 ├── environments/<env>.yaml                    # incl. secret store
 ├── policy-definitions/<name>/<version>.yaml   # incl. Wasm image and digest
-├── policies/  bindings/  exemptions/          # optional
+├── policies/  policy-bindings/  policy-exemptions/  label-definitions/   # optional
 groups/<path>/                                 # nested, e.g. groups/sales/orders/
 ├── group.yaml                                 # owner, clients, APIs with plans and policies
 ├── group.<env>.yaml                           # optional: values for one environment
@@ -313,9 +314,10 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 | `Contract` | `groups/<provider-path>/contracts/` | requested by consumer, approved by provider | grants a client one API with one plan |
 | `Environment` | `platform/environments/` | platform team | environment name and secret store |
 | `PolicyDefinition` | `platform/policy-definitions/` | platform team | template of a policy: interface and implementation, incl. Wasm module |
-| `Policy` | platform file or entry in `group.yaml` | platform or owning team | configured use of a definition, when several APIs or bindings share it (from V1) |
-| `PolicyBinding` | platform file or entry in `group.yaml` | platform or owning team | required and forbidden policies for many APIs |
-| `PolicyExemption` | file or entry at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
+| `Policy` | `platform/policies/` or `policies` in `group.yaml` | platform or owning team | configured use of a definition, when several APIs or bindings share it (from V1) |
+| `PolicyBinding` | `platform/policy-bindings/` or `policyBindings` in `group.yaml` | platform or owning team | required and forbidden policies for many APIs |
+| `PolicyExemption` | `platform/policy-exemptions/` or `policyExemptions` in `group.yaml`, at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
+| `LabelDefinition` | `platform/label-definitions/` | platform team | optional: allowed values of a label and whether every API must set it (spec 002) |
 
 `Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `group.yaml`, not separate files.
 
@@ -396,9 +398,11 @@ The consuming team requests access with `gwr access request`, which only writes 
 | --- | --- | --- |
 | Suspend | `suspended: true` with `reason` | temporarily, e.g. abuse or an incident; lifted by resetting the value |
 | Revoke | delete the contract file | permanently; history stays in Git, new access needs a new request |
-| Expire | `expires` | automatically on that date |
+| Expire | `expires` | automatically at the end of that day (UTC), without a new push |
 
 In Envoy all three remove the client from the `client-contract` filter configuration. A suspended contract answers `403 contract_suspended` instead of `403 no_contract`, so the consuming team can tell it was blocked, not forgotten. For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so time passing never blocks unrelated pull requests.
+
+Expiry takes effect on the gateway without a pipeline run, so a failed pipeline cannot keep access open. Decided: the bundle carries, for every upcoming expiry, the files that change and the instant, and the agent replaces them at that instant. The agent needs no knowledge of contracts or policies, and every future state is validated in the pull request (spec 002, "Time slices"; bundle and agent in specs 005 and 004).
 
 ### Groups and References
 
@@ -463,7 +467,7 @@ Environment-specific values of a group go into `group.<env>.yaml`. It may only c
 
 ## Enforcing Policies
 
-The platform can require or forbid policies for many APIs without the owning team naming them in its API. `PolicyBinding` with `require` and `forbid` does this. What a policy does is described by its definition through category, capabilities and directions.
+The platform can require or forbid policies for many APIs without the owning team naming them in its API. `PolicyBinding` with `require` and `forbid` does this. What a policy does is described by its definition through category, capabilities and directions. The exact rules of resolution are in [specs/002-policy-resolution](../specs/002-policy-resolution/spec.md).
 
 ### Template, Category and Policy
 
@@ -505,7 +509,7 @@ Envoy runs the same filter chain top to bottom for the request and in reverse fo
 | `custom` |  |
 | `pre-upstream` |  |
 
-Teams write only to `custom`; all other phases belong to the platform. If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
+Teams cannot choose a phase: a policy a team adds goes to the default phase of its definition, which the platform maintains. Only platform bindings set a phase, with `phase` in `require` or with `place` for selected APIs (decided, spec 002). If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
 
 ```yaml
 # platform/policy-definitions/message-logging/1.0.0.yaml
@@ -533,7 +537,7 @@ In the API, a policy can select a subset with `directions: [response]`. Without 
 ### Bindings
 
 ```yaml
-# platform/bindings/prod-baseline.yaml
+# platform/policy-bindings/prod-baseline.yaml
 kind: PolicyBinding
 metadata: { name: prod-baseline }
 spec:
@@ -552,10 +556,10 @@ spec:
   reason: No personal data in logs (security)
 ```
 
-- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy on the same level. The owning team can neither remove nor reorder them. Listing a required policy itself is an error.
+- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy on the same level. The owning team can neither remove nor reorder them. Decided: listing a required policy again creates no second policy and can only tighten fields marked with `x-merge`; with an `id`, a team adds its own instance of the same definition next to the required one. A route can leave out a policy of its own API with `drop`, e.g. `jwt` on a health check, but never a required one (spec 002).
 - **`forbid`** prohibits capabilities or individual definitions. `message-logging` with `includeBody: false` stays allowed in prod, with `includeBody: true` it does not.
 - **Conflicts** between `require` and `forbid` fail the pipeline; the renderer never resolves them silently.
-- **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Labels and values come from a fixed platform list.
+- **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Decided: labels are free, as in Kubernetes, and a selector can also be written as `team: payments`, like `matchLabels`. For labels that platform rules rely on, the platform can restrict the values and make the label required with a `LabelDefinition`, so typos fail validation instead of silently bypassing a binding (spec 002).
 
 ### Cascade
 
@@ -567,12 +571,12 @@ spec:
 | API | `spec.policies` | plans, own policies |
 | Route | `routes[].policies` | stricter limit for `POST /orders` |
 
-Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there.
+Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there; only an exemption approved by the level that issued them lifts them, for a limited time. A team can tighten a required policy by listing it again, or add its own instance of the same definition with an `id`. A platform binding can move a policy to another phase for selected APIs with `place`, e.g. `jwt` after `client-contract` for one group. Same-level conflicts, ordering within a phase and the exact merge rules are in spec 002.
 
 ### Exemptions
 
 ```yaml
-# platform/exemptions/orders-webhook.yaml (exemption from a platform rule)
+# platform/policy-exemptions/orders-webhook.yaml (exemption from a platform rule)
 kind: PolicyExemption
 metadata: { name: orders-webhook }
 spec:
@@ -581,7 +585,7 @@ spec:
     api: sales/orders:orders
     routes: [{ path: /webhooks/payment, methods: [POST] }]   # empty = whole API
   environments: [test, prod]
-  mode: replace                      # skip or replace
+  mode: replace                      # skip, replace or allow
   replacement: { ref: hmac-signature@1 }
   reason: The payment provider's webhook cannot send a client_id
   ticket: SEC-1234
@@ -589,9 +593,9 @@ spec:
 ```
 
 - **Scope:** always one policy and one API, optionally individual routes and environments. Wildcards such as `api: "*"` are not allowed.
-- **`skip` or `replace`:** `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected.
-- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/exemptions/`, one from a group rule an entry in the `group.yaml` of the group that issued it.
-- **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error.
+- **`skip` or `replace`** exempt from a requirement: `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected. **`allow`** lifts a prohibition, e.g. body logging for one API during an incident; after expiry the policy is left out again (decided, spec 002).
+- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/policy-exemptions/`, one from a group rule an entry under `policyExemptions` in the `group.yaml` of the group that issued it.
+- **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error. The gateway switches at the expiry instant by itself, as for contracts, and `gwr validate` already checks the state after expiry when the exemption is written (spec 002).
 - **Not exemptible** is anything marked `exemptible: false`.
 
 In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `disabled: true`. This has not yet been tested in a running Envoy.
@@ -1050,8 +1054,8 @@ The first three items affect architecture and MVP the most.
 3. **What belongs in the MVP?** OAS and WSDL validation are in V1 because of the external service. If they are the main reason for the project, they should be in the MVP.
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Decided: in Git as entries in `group.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
-6. **May the policy order be free?** Proposal: fixed phases per direction, teams write only to `custom` (see Enforcing Policies).
-7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Proposal: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod.
+6. **May the policy order be free?** Decided: fixed phases per direction; teams cannot choose a phase, their policies go to the definition's default phase. Only platform bindings set a phase, with `phase` in `require` or with `place` (see Enforcing Policies, spec 002).
+7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Decided: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod. Spec 002 supports this with `x-merge: max` over the order of an `enum`.
 8. **Is the gateway used internally or published?** This affects name, license and documentation.
 9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Proposal: Go, one tool chain for the whole project. The choice can be made per module and is invisible to teams, because `implementation` names only image and digest.
 10. **Which language for the WSDL validator?** XSD validation is weak in the Go ecosystem (assessed). Options are Go with libxml2 via cgo or a separate Java service. To be decided in the validator spec.
