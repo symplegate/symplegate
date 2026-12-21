@@ -313,7 +313,7 @@ spec:
 ```
 
 - `rule` is `<ruleset>/<rule>`, or `<ruleset>/<rule>/<openapi rule>` for a single rule of a Spectral file. Exactly one of `ref` and `rule` is set (`EXEMPTION_FORM`); with `rule`, `mode`, `replacement`, `binding` and `scope.routes` are not allowed.
-- Location, approval, `environments`, the maximum of 180 days and the findings for expiry are the same as for policies: a platform rule is exempted under `platform/policy-exemptions/`, a group rule in the `group.yaml` that defines the ruleset.
+- Location, approval, `environments`, the maximum of 180 days and the findings for expiry are the same as for policies: a platform rule is exempted under `platform/policy-exemptions/`, a group rule under `policyExemptions` in the `group.yaml` that defines the ruleset.
 - An exemption from a rule with `target: removed-api` names an API that is gone after the change. A missing API is therefore `EXEMPTION_UNUSED` instead of `REF_NOT_FOUND` for these rules.
 - For a group of APIs that can never meet a rule, the selector of the ruleset is the right place, not a chain of exemptions.
 - **After expiry,** the violation is a warning as long as the target is unchanged. As soon as someone changes the target, `enforce` applies again. Time alone never blocks a pull request, and an expired exemption still does not last forever.
@@ -479,4 +479,4 @@ Technical:
 3. Should platform rulesets be allowed to use custom JavaScript functions in Spectral files? Proposal: only when a real style guide needs one, and then only from `platform/files/`.
 4. Should a deprecated API log which clients still use it? The access log contains `client_id` anyway (O-01); an evaluation is a matter of the log system.
 5. Which rules make sense for WSDL documents (P-11)? Spectral reads only JSON and YAML.
-6. Is `PolicyExemption` still the right name once it also covers rules, or should it become `Exemption`, with the directory `exemptions/`?
+6. Is `PolicyExemption` still the right name once it also covers rules, or should it become `Exemption`, with the directory `exemptions/` and the key `exemptions`?

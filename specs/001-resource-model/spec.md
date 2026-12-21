@@ -135,8 +135,8 @@ spec:
               config: { requests: 5, per: 1s }
 
   policies: {}                             # optional named policies of the group
-  bindings: {}                             # optional bindings for the group's subtree
-  exemptions: {}                           # optional exemptions from the group's bindings
+  policyBindings: {}                       # optional bindings for the group's subtree
+  policyExemptions: {}                     # optional exemptions from the group's bindings
 ```
 
 | Field | Required | Notes |
@@ -150,7 +150,7 @@ spec:
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
 | `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
-| `policies`, `bindings`, `exemptions` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `PolicyExemption` |
+| `policies`, `policyBindings`, `policyExemptions` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `PolicyExemption`; keys are named after the kind, like the platform directories |
 
 #### Groups and references
 

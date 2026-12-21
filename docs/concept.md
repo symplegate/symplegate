@@ -335,11 +335,11 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 | `Contract` | `groups/<provider-path>/contracts/` | requested by consumer, approved by provider | grants a client one API with one plan |
 | `Environment` | `platform/environments/` | platform team | environment name and secret store |
 | `PolicyDefinition` | `platform/policy-definitions/` | platform team | template of a policy: interface and implementation, incl. Wasm module |
-| `Policy` | platform file or entry in `group.yaml` | platform or owning team | configured use of a definition, when several APIs or bindings share it (from V1) |
-| `PolicyBinding` | platform file or entry in `group.yaml` | platform or owning team | required and forbidden policies for many APIs |
-| `PolicyExemption` | file or entry at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
+| `Policy` | `platform/policies/` or `policies` in `group.yaml` | platform or owning team | configured use of a definition, when several APIs or bindings share it (from V1) |
+| `PolicyBinding` | `platform/policy-bindings/` or `policyBindings` in `group.yaml` | platform or owning team | required and forbidden policies for many APIs |
+| `PolicyExemption` | `platform/policy-exemptions/` or `policyExemptions` in `group.yaml`, at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
 | `LabelDefinition` | `platform/label-definitions/` | platform team | optional: allowed values of a label and whether every API must set it (spec 002) |
-| `Ruleset` | platform file or entry in `group.yaml` | platform or owning team | proposal: rules for the definition of APIs, checked by `gwr validate` (spec 008) |
+| `Ruleset` | `platform/rulesets/` or `rulesets` in `group.yaml` | platform or owning team | proposal: rules for the definition of APIs, checked by `gwr validate` (spec 008) |
 
 `Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `group.yaml`, not separate files.
 
@@ -616,7 +616,7 @@ spec:
 
 - **Scope:** always one policy and one API, optionally individual routes and environments. Wildcards such as `api: "*"` are not allowed.
 - **`skip` or `replace`** exempt from a requirement: `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected. **`allow`** lifts a prohibition, e.g. body logging for one API during an incident; after expiry the policy is left out again (decided, spec 002).
-- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/policy-exemptions/`, one from a group rule an entry in the `group.yaml` of the group that issued it.
+- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/policy-exemptions/`, one from a group rule an entry under `policyExemptions` in the `group.yaml` of the group that issued it.
 - **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error. The gateway switches at the expiry instant by itself, as for contracts, and `gwr validate` already checks the state after expiry when the exemption is written (spec 002).
 - **Not exemptible** is anything marked `exemptible: false`.
 
