@@ -2,11 +2,11 @@
 
 Status: draft
 
-`gwr-agent` runs as a native sidecar next to the official Envoy image. It writes the Envoy bootstrap, follows the environment tag of its gateway in the OCI registry, verifies and loads bundles and Wasm modules, inserts credential values from the secret store and writes the files that Envoy reads via file-based xDS. It checks that Envoy accepted every file and restores the previous files if Envoy rejects one. It is the only component that reads the secret store.
+`gwr-agent` runs as a native sidecar next to the official Envoy image. It writes the Envoy bootstrap, follows the environment tag of its gateway in the OCI registry, verifies and loads bundles and Wasm modules, inserts credential values from the secret store and writes the files that Envoy reads via file-based xDS. It checks that Envoy accepted every file and restores the previous files if Envoy rejects one. It switches to the next time slice of a bundle when its instant has passed, so contracts and exemptions expire on time without a pipeline run. It is the only component that reads the secret store.
 
 This spec defines the agent's configuration, its lifecycle, how it applies bundles and credentials, its endpoints, metrics and status codes, and how it reports status to the pipeline.
 
-Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Components and Repository Structure". The bundle format is defined in spec 005 (`specs/005-bundle-format/`, draft, pull request #5). This spec builds on it and lists the changes it needs there under "Changes needed in other specs".
+Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Components and Repository Structure". Time slices are defined in spec 002 (`specs/002-policy-resolution/`, section "Time slices", pull request #7). The bundle format is defined in spec 005 (`specs/005-bundle-format/`, draft, pull request #5). This spec builds on it and lists the changes it needs there under "Changes needed in other specs".
 
 ## Requirements covered
 
@@ -33,6 +33,7 @@ The phase column is a proposal.
 | C-04 | `push --wait` | status records (proposal) | V1 |
 | G-07 | Detect drift | in-sync state per agent, file integrity check | V1 |
 | G-12 | Promotion rules | applied state in the receipt (proposal) | V1 |
+| – | Expiry of contracts and exemptions on time, without a pipeline run (decided, spec 002) | time slices | with contract expiry |
 
 ## Scope
 
@@ -41,6 +42,7 @@ In scope:
 - The configuration the agent receives from the workload.
 - Startup, running, on-demand sync, restarts and shutdown.
 - Applying a bundle: stages, write order, confirmation, rollback, removing old files.
+- Switching between the time slices of a bundle.
 - Credentials: secret stores, expected value format, refresh, missing values.
 - Wasm modules, validator data and the agent's state.
 - Endpoints, metrics, logs and status codes.
@@ -48,7 +50,8 @@ In scope:
 
 Out of scope:
 
-- Bundle format, manifest, placeholders and signature format (spec 005).
+- Bundle format, manifest, placeholders, signature format and how time slices are stored (spec 005).
+- Which slices exist and what they contain (spec 002, rendered by spec 003).
 - How Envoy resources are rendered (spec 003).
 - Pod spec, volumes, UIDs, probes as Kubernetes YAML and the bootstrap template (workload spec, later).
 - Local validators and the ext_proc library (own spec).
@@ -143,7 +146,7 @@ The bootstrap must not contain placeholders. The agent checks that it is a YAML 
 
 1. Read and check the configuration. On error log `AGENT_CONFIG` and exit with code 1; Kubernetes restarts the container.
 2. Write `/etc/envoy/generated/bootstrap.yaml` by atomic rename.
-3. If `/var/lib/gwr/state.json` exists, the agent container restarted while the pod kept running. Load the state, check the files on disk against it (see Drift) and continue with Running. `/ready` returns 200 as soon as the files match.
+3. If `/var/lib/gwr/state.json` exists, the agent container restarted while the pod kept running. Load the state, check the files on disk against it (see Drift), switch to the effective time slice if a boundary passed meanwhile, and continue with Running. `/ready` returns 200 as soon as the files match.
 4. Otherwise log in to the secret store, resolve the environment tag and apply the bundle as described in First apply.
 5. `/ready` returns 200. Kubernetes then starts the next sidecar and finally Envoy.
 
@@ -156,6 +159,7 @@ If step 4 fails, the agent retries with backoff (1 s, doubling up to 30 s) and `
 | `bundle.pollInterval` (10 s) | resolves the environment tag to a digest with a HEAD request on the manifest and applies the bundle if the digest differs from the applied one and is not marked as rejected |
 | `credentials.refreshInterval` (60 s) | reads all credential values and rewrites the files whose values changed |
 | 60 s | checks the files on disk and the versions Envoy reports against its state (see Drift) |
+| at the next boundary of the applied bundle | switches to the next time slice (see Time slices) |
 | at two thirds of the Vault token's TTL | renews the token; logs in again if renewal fails |
 
 All intervals get a random jitter of ±10 %, so replicas do not poll in lockstep. Only one apply runs at a time; triggers that arrive during an apply are merged into one follow-up check.
@@ -245,9 +249,23 @@ Files on disk and Envoy's running configuration then match again. This matters b
 
 ### First apply
 
-At startup Envoy is not running yet. The agent runs the checks, writes all files in stage order without waiting and makes `/ready` return 200. As soon as the admin socket answers, it confirms all versions.
+At startup Envoy is not running yet. The agent runs the checks, computes the effective time slice, writes all files in stage order without waiting and makes `/ready` return 200. As soon as the admin socket answers, it confirms all versions.
 
 If Envoy rejected a file at startup, there is no previous configuration to return to. A rejected LDS file does not stop Envoy from starting: it becomes LIVE without listeners (documented in the source, `LdsApiImpl::onConfigUpdateFailed` in [lds_api.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/common/listener_manager/lds_api.cc)). Envoy's own `/ready` would then report ready. `/envoy/ready` of the agent therefore stays 503 until the first bundle is confirmed, so the pod never receives traffic. The agent reports `AGENT_ENVOY_REJECTED` and waits for a new digest.
+
+## Time slices
+
+Contracts and exemptions expire at midnight UTC after their `expires` date. So that an expiry takes effect even if no pipeline runs, a bundle holds slice 0 and, for every later boundary, the instant and the files that differ from the previous slice (decided, spec 002; storage in spec 005). The agent knows nothing about contracts or policies: it replaces files at an instant.
+
+- **Effective slice:** the last slice whose instant is not after the current time in UTC. The agent computes the files of the effective slice by applying the differences of all passed slices in order to slice 0.
+- **Loading a bundle:** the agent applies the effective slice directly. It never writes slice 0 first and the later slices afterwards, so an expired contract is not active even for a moment. This also holds for First apply and after an agent restart.
+- **Checks once per bundle:** all checks before writing (signature, digests, paths, limits, artifacts, credentials) cover every slice when the bundle is loaded, so a later slice cannot fail on them.
+- **At a boundary:** the agent writes the files that change with the same stages, confirmation and rollback as a new bundle. Files a slice removes are removed in stage 5.
+- **Timing:** a timer is set to the next boundary, and every poll tick also compares the wall clock with it, so a clock correction cannot delay a switch by more than `bundle.pollInterval`. A slice is thus active within seconds after its instant, plus the time for confirmation.
+- **Rejected slice:** if Envoy rejects the files of a slice, the previous slice stays active, the agent reports `AGENT_SLICE_REJECTED` as error and retries only when a credential value changes or a new bundle arrives. If the pipeline validates every slice with Envoy (spec 003), only real credential values can cause this. An expiry that could not be applied is visible through `gwr_agent_in_sync` and the status code.
+- **New bundle:** replaces the previous bundle together with its boundaries and timer.
+- **Credentials:** refresh and rotation apply to the files of the effective slice; values are resolved for all slices when the bundle is loaded.
+- **Clock:** the agent uses the node's clock in UTC. That nodes are synchronized via NTP is assessed only; a clock that runs behind delays an expiry by the same amount.
 
 ## Credentials
 
@@ -303,7 +321,7 @@ The agent reads all values every `credentials.refreshInterval`. With 200 clients
 - **Wasm modules:** pulled as `image@digest`. The image must match `allowedSources`. The agent accepts OCI artifacts in the [Wasm OCI artifact layout](https://tag-runtime.cncf.io/wgs/wasm/deliverables/wasm-oci-artifact/) of the CNCF with exactly one layer of media type `application/wasm` (documented there); other formats are an open question. It checks the layer digest and `limits.wasmBytes` and writes the module to the path from the manifest (`wasm/<name>-<digest>.wasm`), which is never overwritten.
 - **No separate module signature:** the signed manifest pins the module's digest, so the bundle signature covers the module.
 - **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/<path>` by atomic rename, before the ECDS file that points to it. The validator watches its directory and switches when it sees the move (concept, Local ext_proc Services).
-- **State in `/var/lib/gwr/`:** `state.json` (applied and previous digest, version and SHA-256 of every written file, rejected digests), the rendered content of the applied and the previous bundle with placeholders, and Wasm modules by digest. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
+- **State in `/var/lib/gwr/`:** `state.json` (applied and previous digest, applied time slice, version and SHA-256 of every written file, rejected digests and slices), the rendered content of the applied and the previous bundle with placeholders, and Wasm modules by digest. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
 - **Registry unreachable:** running pods are not affected (R-05). An agent restart continues from the state without the registry, and an Envoy restart reads the files from its volume. A new pod needs the registry; see open questions (E-09).
 
 ## Endpoints
@@ -326,7 +344,9 @@ On `listen` (default `:8081`):
   "gateway": "main",
   "environment": "prod",
   "desired": { "digest": "sha256:...", "revision": "3f2c1ab9e0d4" },
-  "applied": { "digest": "sha256:...", "revision": "3f2c1ab9e0d4", "at": "2026-12-21T17:00:00Z" },
+  "applied": { "digest": "sha256:...", "revision": "3f2c1ab9e0d4", "at": "2026-12-21T17:00:00Z",
+               "slice": { "index": 1, "from": "2027-04-01T00:00:00Z" } },
+  "nextSlice": { "index": 2, "from": "2027-07-01T00:00:00Z" },
   "inSync": true,
   "envoy": { "live": true, "confirmed": true },
   "credentials": { "total": 212, "missing": ["billing.new-app"] },
@@ -341,7 +361,10 @@ No endpoint returns a credential value, a token or file content.
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
 | `gwr_agent_bundle_info` | gauge, always 1 | `state` (`desired`, `applied`), `digest`, `revision` | which bundle the tag points to and which one runs |
-| `gwr_agent_in_sync` | gauge | – | 1 if the applied digest equals the desired one and files and Envoy versions match the state |
+| `gwr_agent_in_sync` | gauge | – | 1 if the applied digest equals the desired one, the effective time slice is applied, and files and Envoy versions match the state |
+| `gwr_agent_slice` | gauge | – | index of the applied time slice |
+| `gwr_agent_slice_from_timestamp_seconds` | gauge | – | instant of the applied time slice |
+| `gwr_agent_next_slice_timestamp_seconds` | gauge | – | instant of the next boundary; absent if there is none |
 | `gwr_agent_apply_total` | counter | `result` (`applied`, `refused`, `rejected`) | applies by outcome |
 | `gwr_agent_apply_duration_seconds` | histogram | – | from tag check to the last confirmed stage |
 | `gwr_agent_last_apply_timestamp_seconds` | gauge | – | time of the last applied bundle |
@@ -374,6 +397,7 @@ JSON lines on standard output with time, level, code, message and, where relevan
 | `AGENT_ENVOY_UNAVAILABLE` | warning | admin socket does not answer | no apply, retry |
 | `AGENT_ENVOY_REJECTED` | error | Envoy rejected a file | rollback, digest marked |
 | `AGENT_ENVOY_TIMEOUT` | error | no confirmation within `confirmTimeout` | rollback, digest marked |
+| `AGENT_SLICE_REJECTED` | error | Envoy rejected the files of a time slice | previous slice stays active, retry on credential change or new bundle |
 | `AGENT_DRIFT` | warning | file on disk or version in Envoy differs from the state | file written again |
 | `AGENT_STATUS_RECORD` | warning | status record could not be written (V1) | retry, no effect on the gateway |
 
@@ -384,14 +408,14 @@ Every 60 seconds the agent compares:
 - the SHA-256 of every file on disk with its state; a difference is written back with the content from the state and reported as `AGENT_DRIFT`;
 - the `version_text` of every subscription with the version in its state; a difference after an Envoy restart is treated like a rejection in First apply.
 
-Together with the comparison of desired and applied digest this gives `gwr_agent_in_sync`. Each agent thus detects drift between the environment tag and its own gateway (G-07) without a central component; an alert on `gwr_agent_in_sync == 0` for some minutes covers it in monitoring. The comparison of rendered bundles stays with `gwr diff` (C-03), and drift of the pod spec with `gwr workload verify` (C-10).
+Together with the comparison of desired and applied digest and of effective and applied time slice this gives `gwr_agent_in_sync`. Each agent thus detects drift between the environment tag and its own gateway (G-07) without a central component; an alert on `gwr_agent_in_sync == 0` for some minutes covers it in monitoring. The comparison of rendered bundles stays with `gwr diff` (C-03), and drift of the pod spec with `gwr workload verify` (C-10).
 
 ## Status records
 
 Proposal, V1. `push --wait` (C-04), promotion (G-12) and an overview of all replicas need a place outside the pod where the agents report which bundle they run.
 
 - **Where:** a separate repository in the same registry, e.g. `registry.internal/gatewright/status/main`, configured as `status.repository`.
-- **What:** after every result for a digest, the agent pushes a small OCI artifact with `artifactType` `application/vnd.gatewright.status.v1` and an empty layer list. Its config blob is JSON with gateway, environment, pod name, digest, revision, result (`applied` or `rejected`), status codes and time. No values.
+- **What:** after every result for a digest, the agent pushes a small OCI artifact with `artifactType` `application/vnd.gatewright.status.v1` and an empty layer list. Its config blob is JSON with gateway, environment, pod name, digest, revision, applied time slice, result (`applied` or `rejected`), status codes and time. No values.
 - **Tag:** `<environment>-<digest, 12 hex>-<result>-<pod>`, written once and never moved.
 - **`push --wait`:** lists the tags of the status repository with the prefix `<environment>-<digest, 12 hex>-`. It succeeds once `--min-agents` (default 1) different pods report `applied`, fails with exit code 1 as soon as one reports `rejected`, and gives up after `--wait-timeout` (default 5 minutes). `push` thus still contacts only the registry.
 - **Promotion:** `push --wait` writes the number of agents that applied the bundle into the receipt. An `Environment` could later require it in addition to the successful push.
@@ -434,7 +458,11 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 13. A second `POST /sync` within 5 seconds returns 429.
 14. Logs, `/status`, `/metrics` and status records of a test run contain none of the test's credential values.
 15. In an end-to-end test with network restrictions, the agent contacts only the registry, the secret store and the admin socket, and no Kubernetes API.
-16. Status records (V1): after an apply, the status repository holds a tag `<environment>-<digest>-applied-<pod>`; `push --wait --min-agents 2` succeeds once two pods report `applied` and fails when one reports `rejected`.
+16. With a test clock and a bundle with a boundary at `2027-04-01T00:00:00Z`: before the instant slice 0 is applied; within `bundle.pollInterval` after it, the files of slice 1 are confirmed and `/status` shows slice 1.
+17. A bundle loaded after its first boundary is applied as slice 1 directly; the recording file writer shows no write of a file that exists only in slice 0.
+18. An agent restarted after a boundary that passed while it was down applies the effective slice before `/ready` returns 200.
+19. If Envoy rejects the files of slice 1, slice 0 stays active, `AGENT_SLICE_REJECTED` is reported and `gwr_agent_in_sync` is 0.
+20. Status records (V1): after an apply, the status repository holds a tag `<environment>-<digest>-applied-<pod>`; `push --wait --min-agents 2` succeeds once two pods report `applied` and fails when one reports `rejected`.
 
 ## Changes needed in other specs
 
@@ -446,6 +474,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 005 | a missing client credential becomes an empty list instead of refusing the bundle | waiting for Andreas |
 | 005 | open question "Where does `push --wait` read the agents' status from?" answered by status records | waiting for Andreas |
 | 001 | remove `secretStore.type: kubernetes`; possibly fields for the KV mount and version | waiting for Andreas |
+| 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials and digests cover every slice | announced to pull request #5 by the spec 002 thread |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
 
 ## Open questions

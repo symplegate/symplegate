@@ -36,6 +36,13 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] Wasm modules by digest in the CNCF layout; validator data
 - [ ] Removal of files no longer listed and unreferenced modules
 
+## Time slices
+
+- [ ] Build the file sets of all slices on load; checks cover every slice
+- [ ] Effective slice for now; apply it directly on load, first apply and restart
+- [ ] Boundary timer plus wall-clock check on every poll tick; `Clock` interface for tests
+- [ ] `AGENT_SLICE_REJECTED`; slice in state, `/status`, metrics and status records
+
 ## Running
 
 - [ ] Sync loop with poll, refresh and drift ticks, jitter and backoff

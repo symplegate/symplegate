@@ -40,7 +40,7 @@ Assessed, to be confirmed before implementation:
 One goroutine owns the state. Everything else sends events to it:
 
 ```text
-events: tick(poll) | tick(refresh) | tick(drift) | sync request | envoy restarted | token due
+events: tick(poll) | tick(refresh) | tick(drift) | boundary due | sync request | envoy restarted | token due
 state:  starting → applying → idle ⇄ applying
                           ↘ waiting (store, registry or Envoy unavailable, backoff)
 ```
@@ -48,6 +48,14 @@ state:  starting → applying → idle ⇄ applying
 - An apply is one function `apply(ctx, desired) (result, error)` that runs the checks, computes final content for every file, runs the stages and on failure the rollback. It returns the new state; the loop persists it before handling the next event.
 - A credential refresh computes final content from the cached rendered content of the applied bundle and calls the same stage runner with only the changed files.
 - Events that arrive during an apply set a flag; the loop runs one more check afterwards.
+- The loop reads time only through a `Clock` interface, so tests can move time across slice boundaries.
+
+## Time slices
+
+- On load, the agent builds the file set of every slice in memory: slice 0 from the layer, each later slice by applying its changed and removed files to the previous one. All files of all slices go through the checks once.
+- `effective(now)` returns the index of the last slice whose instant is not after `now`. Load, restart and boundary all call the same function `applySlice(bundle, index)`, which diffs the target file set against the state and runs the stages.
+- The boundary timer uses `time.Timer`; the poll tick additionally compares `Clock.Now()` with the next instant, which covers wall-clock corrections the monotonic timer does not see.
+- A rejected slice is stored as `(digest, slice)` in `state.json`; a credential change or a new digest clears it.
 
 ## Final content and versions
 
@@ -95,6 +103,7 @@ type Store interface {
 
 - **Unit tests** with fakes: an admin server on a Unix socket that serves `/ready` and `/stats` from a scripted sequence (confirm, reject, timeout, restart), the in-memory registry, and in-memory secret stores that can return not found, malformed and unavailable.
 - **File writer tests** with a recording file system for the write order and for "no partly written file" (acceptance criteria 3 and 7).
+- **Time slice tests** with a fake clock: switch at the instant, direct load of a later slice, restart after a boundary, rejected slice (acceptance criteria 16 to 19).
 - **Leak test:** every test that uses credentials checks logs, `/status`, `/metrics` and status records for the test values (acceptance criterion 14).
 - **End-to-end tests** with the pinned Envoy, a local registry and a Vault dev server. They close the gaps marked as assessed in the spec:
   - `version_text` per subscription for file-based LDS, CDS, RDS, ECDS and SDS;
