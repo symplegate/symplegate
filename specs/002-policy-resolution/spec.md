@@ -84,7 +84,7 @@ apis:
 ```
 
 - Keys and values follow the name pattern of spec 001 (lowercase letters, digits and `-`).
-- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group and `gatewright.org/api` with its name. Teams cannot set keys with the prefix `gatewright.org/`.
+- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group, `gatewright.org/api` with its name and `gatewright.org/version` with its version, e.g. `v2` for `invoices-v2` and `v1` for a name without suffix (spec 008). Teams cannot set keys with the prefix `gatewright.org/`.
 - `metadata.labels` of any kind stay informational and are never used by selectors.
 - An API's labels in an environment are its labels after merging `group.<env>.yaml`, plus the built-in labels. Labels are not inherited from groups; the group is selected with `gatewright.org/group`.
 
@@ -549,7 +549,8 @@ The resolved model is the output of resolution and the input of the renderer. `g
   "apis": [
     {
       "api": "billing:invoices",
-      "labels": { "exposure": "partner", "gatewright.org/api": "invoices", "gatewright.org/group": "billing" },
+      "labels": { "exposure": "partner", "gatewright.org/api": "invoices", "gatewright.org/group": "billing",
+                  "gatewright.org/version": "v1" },
       "bindings": ["prod-baseline"],
       "routes": [
         {

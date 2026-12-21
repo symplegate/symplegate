@@ -331,15 +331,17 @@ rules:
 
 ## API versions
 
-Proposal, open decision 23. An incompatible version is an API of its own (see Built-in rules). So that rules can select versions and compare them, `gwr` derives the version from the name:
+Decided (open decision 23): the version is part of the name. An incompatible version is an API of its own (see Built-in rules). So that rules can select versions and compare them, `gwr` derives the version from the name:
 
 | Name | Family (`api.family`) | Version (`api.version`) | Label `gatewright.org/version` |
 | --- | --- | --- | --- |
 | `invoices` | `invoices` | 1 | `v1` |
 | `invoices-v2` | `invoices` | 2 | `v2` |
 | `payments-v0` | `payments` | 0 | `v0` |
+| `invoices-2` | `invoices-2` | 1 | `v1` |
 
-- The version is the suffix `-v<number>` without leading zeros. Without a suffix it is 1. Teams configure nothing.
+- The version is the suffix `-v<number>` without leading zeros. Without a suffix it is 1, so an API with a single version needs no version at all.
+- Any other ending is part of the name. `invoices-2` in the table is thus a different API, most likely a typo; the rule `version-suffix` below warns about it.
 - A family consists of the APIs of one group with the same family name. Two APIs with the same version in it, e.g. `invoices` and `invoices-v1`, are `API_VERSION_DUPLICATE`.
 - `gatewright.org/version` is a built-in label (spec 002). It therefore also works in a `PolicyBinding`, e.g. to require another policy from version 2 on.
 - Every version has its own host, because a host belongs to exactly one API (spec 001). Versions in the path (`/v1/...`, `/v2/...`) on one host are routes of a single API. They share contracts, labels and lifecycle, and rules tell them apart with `target: route`.
@@ -384,6 +386,10 @@ rules:
   document-version:
     check: api.openapi == "" || api.document.version.startsWith(string(api.version) + ".")
     message: The major version in the OpenAPI document matches the name of the API
+  version-suffix:
+    check: '!api.name.matches("[0-9]$") || api.name.matches("-v(0|[1-9][0-9]*)$")'
+    message: Write versions as -v<number>, e.g. invoices-v2
+    enforce: warn
 ```
 
 `previous` and `versions` describe the current state, so these rules need no `--base` and are not change rules.
@@ -563,14 +569,16 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 | 002 | `x-from` in `configSchema`; `PolicyExemption` renamed to `Exemption` (also in spec 001) with the field `rule`; the sunset of an API with `afterSunset: gone` as a boundary of time slices | adopted |
 | 005 | files named by `x-from` go into the bundle like every `x-type: file`; documents that no policy uses stay out | adopted |
 | 003 | lifecycle headers in the virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` | for spec 003 |
-| 001, 002 | version derived from the API name; built-in label `gatewright.org/version` | after open decision 23 |
+| 001, 002 | version derived from the API name; built-in label `gatewright.org/version` | adopted |
 
 ## Alternatives considered
 
 | Alternative | Why not |
 | --- | --- |
-| A field `version` and a reference to the previous version (open decision 23) | names stay free, but every team has to maintain two more fields, and a forgotten one takes the API out of the rules |
-| Several versions inside one API entry (open decision 23) | shows versions as one unit, but contracts, routes, labels, host and lifecycle would all need a version level in specs 001 and 002 |
+| `invoices@2` like the reference to a policy definition (rejected, open decision 23) | looks the same but means something else: `jwt@1` picks the highest version 1.x, `invoices@2` would be the name of one API. Names would also need a second form for Envoy, where `@` is not allowed (spec 005) |
+| A list of versions without names, the version coming from the document (rejected, open decision 23) | contracts, exemptions and `group.<env>.yaml` could not refer to one version, and an API without a document would have none |
+| A field `version` and a reference to the previous version (rejected, open decision 23) | names stay free, but every team has to maintain two more fields, and a forgotten one takes the API out of the rules |
+| Several versions inside one API entry (rejected, open decision 23) | shows versions as one unit, but contracts, routes, labels, host and lifecycle would all need a version level in specs 001 and 002 |
 | Rego (OPA) instead of CEL | more powerful, but the common case, a condition on one field, gets longer, and it does not replace the Spectral format for OpenAPI documents; see [rule-languages.md](rule-languages.md). Organizations that already use OPA can run it as a separate pipeline step on the same files |
 | Spectral for all rules, also for `group.yaml` | sees only one file: no values of an environment, no inherited owner, no contracts, no resolved policies |
 | JSON Schema fragments | good for required fields and patterns, but no conditions across several fields, and the messages are hard to understand |
