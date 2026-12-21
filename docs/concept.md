@@ -602,7 +602,7 @@ Proposal. `render` accepts the same scope options as `validate` (C-12), but need
 
 Decided. `gwr` does not read Git: no branches, no history. The pipeline checks out the state to process and passes what `gwr` cannot see as options: changed paths (`--changed-files`) and the source revision for the manifest (`gwr bundle --revision`, stored as the OCI annotation `org.opencontainers.image.revision`). `diff` compares two rendered bundles, e.g. from the target branch and the pull request. In pull requests the pipeline should validate the whole repository anyway: it takes under 2 seconds and also finds errors a change causes in other domains. No command touches Git hosting or Vault: `gwr access request` and the other team commands (spec 006) only write files, the pipeline opens pull requests, and secrets are created outside Gatewright (decided).
 
-Proposal (G-12). Promotion between environments is checked on the file system as well, neither against Git nor against the registry. An `Environment` can require that a revision went through another environment first, e.g. `promotion: { after: [test] }` in `prod`. The pipeline provides the bundle of the earlier stage as a file, usually an artifact of the same pipeline run, and `gwr push --env prod --promoted-from <test bundle>` checks that its manifest names environment `test`, the same revision and a successful push, which `push` records in a receipt file next to the bundle. `push` thus stays the only command with network access, and only for uploading.
+Proposal (G-12). Promotion between environments is checked on the file system as well, neither against Git nor against the registry. An `Environment` can require that a revision went through another environment first, e.g. `promotion: { after: [test] }` in `prod`. `gwr render` copies the rule into the bundle manifest. The pipeline provides the bundle of the earlier stage as a file, usually an artifact of the same pipeline run, and `gwr push --promoted-from <test bundle>` checks the receipt that `push` wrote next to the test bundle: environment `test`, same gateway, same revision (details in spec 005). `push` thus stays the only command with network access, and only for uploading.
 
 Whether `envoy --mode validate` also loads the LDS, CDS, RDS and ECDS files referenced via `path_config_source` is not documented (assessed only, [command line options](https://www.envoyproxy.io/docs/envoy/latest/operations/cli)). The end-to-end tests check this. If it does not, the pipeline starts Envoy briefly with the rendered files instead and reads `update_success` and `update_rejected`.
 
@@ -741,6 +741,28 @@ spec:
     envoy: { cpu: "1", memory: 512Mi }
 ```
 
+**Which APIs a gateway serves.** Proposal. A gateway selects APIs by their labels, with the same selector form as `PolicyBinding` (spec 002). An optional `domains` list, maintained by the platform, limits which domains may appear on the gateway at all.
+
+```yaml
+kind: Gateway
+metadata:
+  name: external
+spec:
+  apis:
+    selector:                       # same form as in PolicyBinding
+      exposure: In [external, partner]
+    domains: [billing, orders]      # optional
+```
+
+- **One gateway, no configuration.** An empty selector `{}` selects all APIs. That is the MVP case; domain teams configure nothing.
+- **The domain decides per API, the platform per domain.** The providing team sets `labels.exposure` on its API; the platform decides with `domains` which domains may be exposed. A matching API of a domain that is not listed is an error, not silently left out.
+- **Fail closed, in the other direction than bindings.** A binding selects broadly (`NotIn [internal]`), so an unlabeled API gets the stricter policies. A gateway selects narrowly (`In [external]`), so an unlabeled API is never exposed by accident.
+- **Several gateways per API** are allowed, e.g. internal and external. Hosts are unique anyway (`API_HOST_DUPLICATE`).
+- **Not served anywhere** is a warning, so a forgotten label shows up in the pull request.
+- **Rendering:** `gwr render --gateway external` renders one HCM per domain with at least one selected API, containing only the selected APIs and their contracts.
+
+Rejected alternatives: a list of domains alone puts all APIs of a domain on the same gateway, so an internal API of an exposed domain would be exposed as well. A `gateways` field in the API couples domain files to gateway names, which may differ by region or environment; labels describe the API, the gateway decides.
+
 **Output formats.** The container fragment is the core; a complete Deployment is the same fragment with a wrapper.
 
 ```text
@@ -821,7 +843,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Core libraries: model, loader, merge, validation, policy resolution, renderer | Go | packages used by `gwr` | G-01, G-03, G-05, R-01 | 001, 002, 003 |
 | Implementation adapters | Go | part of the renderer: one generic adapter each for `wasm`, `extProc` and `extAuthz`, one adapter per built-in Envoy filter for `type: envoy` | all policies | 003 |
 | Agent `gwr-agent` | Go | container image, native sidecar | E-04 to E-09, S-02 to S-04, R-05, R-06, R-09 | 004 |
-| Bundle format | Go package and spec | signed OCI artifact | G-08, E-06, E-07 | proposal: 005 |
+| Bundle format | Go package and spec | signed OCI artifact | G-08, E-06, E-07 | [005](../specs/005-bundle-format/spec.md), draft |
 | JSON Schemas per kind | JSON | embedded in `gwr`, published for editors | G-01, G-02 | 001 |
 | Standard policy catalog | YAML, Markdown | `PolicyDefinition` files and one page per policy | E-03, chapter 4 | per policy |
 | Wasm policy modules, e.g. `client-contract`, `message-logging` | Go or Rust (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
@@ -844,7 +866,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Contract | Between | Defined in |
 | --- | --- | --- |
 | Resource schemas | teams → `gwr` | `schemas/`, spec 001 |
-| Bundle format: manifest, file layout, placeholder syntax, signature, format version | renderer → agent | proposal: spec 005 |
+| Bundle format: manifest, file layout, placeholder syntax, signature, format version | renderer → agent | [spec 005](../specs/005-bundle-format/spec.md), draft |
 | Files on the gateway and socket paths | agent → Envoy, agent → validators, Envoy → validators | Delivery, spec 004 |
 | Custom policy contract: what every `wasm`, `extProc` and `extAuthz` policy receives and returns | renderer → Wasm modules and local services | own spec, see below |
 | ext_proc protocol | Envoy → validators | Envoy's ext_proc API plus the custom policy contract |
