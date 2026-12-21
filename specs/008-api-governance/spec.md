@@ -198,7 +198,7 @@ A rule has exactly one of `check`, `openapi` and `builtin`, and:
 
 | Variable | Fields |
 | --- | --- |
-| `api` | `group`, `name`, `owner` (inherited if the group sets none), `host`, `upstream`, `labels`, `description`, `docs`, `openapi`, `wsdl`, `lifecycle` (`deprecated`, `sunset`, `successor`, `afterSunset`), `document` (`title`, `version`, `servers`), `routes`, `plans`, `contracts` |
+| `api` | `group`, `name`, `owner` (inherited if the group sets none), `host`, `upstream`, `labels`, `description`, `docs`, `openapi`, `wsdl`, `lifecycle` (`deprecated`, `sunset`, `successor`, `afterSunset`), `document` (`title`, `version`, `servers`, `securitySchemes`), `routes`, `plans`, `contracts` |
 | `route` | `path`, `methods`, `default`, `drop`, `policies` |
 | `route.policies[]` | the resolved instances of spec 002: `id`, `name`, `version`, `category`, `directions`, `config`, `required` (true if a binding contributes) |
 | `plan` | `name`, `rateLimit` |

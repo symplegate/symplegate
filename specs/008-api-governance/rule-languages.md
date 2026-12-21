@@ -74,6 +74,106 @@ All examples were run once in throwaway scripts: CEL with `cel-go` v0.30.0, the 
 
 A CEL rule states what must be true. A Rego rule describes the violation, i.e. the opposite, and builds the finding itself. Rego can define helper functions and combine any data; CEL deliberately cannot.
 
+## Rego for OpenAPI documents?
+
+Rego can check OpenAPI documents, too. The security scanner KICS ships 194 OpenAPI checks in Rego (counted in v2.2.3). The question is what the platform team has to write itself. The same three rules in both forms:
+
+```yaml
+# Spectral format
+rules:
+  operation-operationId:
+    description: Every operation has an operationId
+    severity: error
+    given: $.paths[*][get,put,post,delete,patch]
+    then: { field: operationId, function: truthy }
+  paths-kebab-case:
+    description: Paths use lower case and hyphens
+    severity: error
+    given: $.paths[*]~
+    then:
+      function: pattern
+      functionOptions: { match: "^(/|[a-z0-9-.]+|{[a-zA-Z0-9_]+})+$" }
+  response-properties-camel-case:
+    description: Properties in responses use camelCase
+    severity: error
+    given: $.paths[*][*].responses[*].content[*].schema.properties[*]~
+    then: { function: casing, functionOptions: { type: camel } }
+```
+
+```rego
+# Rego
+package openapi
+
+methods := {"get", "put", "post", "delete", "patch"}
+
+deny contains sprintf("%s %s: every operation needs an operationId", [method, path]) if {
+	some path, item in input.paths
+	some method, operation in item
+	method in methods
+	not operation.operationId
+}
+
+deny contains sprintf("%s: paths use lower case and hyphens", [path]) if {
+	some path, _ in input.paths
+	not regex.match(`^(/|[a-z0-9-.]+|\{[a-zA-Z0-9_]+\})+$`, path)
+}
+
+deny contains sprintf("%s %s: property %s is not camelCase", [method, path, name]) if {
+	some path, item in input.paths
+	some method in methods
+	some response in item[method].responses
+	some media in response.content
+	some name, _ in resolve(media.schema).properties
+	not regex.match(`^[a-z][a-zA-Z0-9]*$`, name)
+}
+
+# local references only, one level
+resolve(schema) := object.get(input, split(trim_prefix(schema["$ref"], "#/"), "/"), {})
+
+resolve(schema) := schema if not schema["$ref"]
+```
+
+Both were run on a document with the path `/invoiceItems` without `operationId` and a property `invoice_id` in a shared schema, used by two operations (`vacuum` v0.43.2, OPA v1.12.0):
+
+| | Spectral format | Rego |
+| --- | --- | --- |
+| Findings | 3, each with line and column | 4, without a line; the property is reported once per operation |
+| References (`$ref`) | resolved by the engine | resolved by a function of our own, here only one level and only within the file |
+| Standard rules | `spectral:oas` and rulesets for the OWASP API Security Top 10 built in | none in OPA; KICS checks are written for KICS |
+| Existing style guides | can be used directly | have to be rewritten |
+| Comparison with the gateway | not possible, sees only the document | possible |
+
+That OPA reports no line numbers and does not resolve references is also what the author of an OPA bundle for OpenAPI describes ([Nordic APIs, 2022](https://nordicapis.com/how-to-validate-openapi-definitions-with-open-policy-agent-and-rego/)). `gwr` could resolve references and look up lines itself, but would then build what Spectral engines already do.
+
+**Where a general language is better:** comparing the document with the gateway. Example: the document promises a bearer token, but no `jwt` policy runs. This works in Rego and in CEL alike, not in the Spectral format:
+
+```yaml
+# CEL
+check: >-
+  api.document.securitySchemes.all(n, api.document.securitySchemes[n].scheme != "bearer")
+  || api.routes.exists(r, r.policies.exists(p, p.name == "jwt"))
+```
+
+```rego
+# Rego
+package cross
+
+deny contains sprintf("%s: the document promises %s, but no jwt policy runs on the gateway", [api.name, name]) if {
+	some api in input.apis
+	some name, scheme in api.document.components.securitySchemes
+	scheme.scheme == "bearer"
+	not has_policy(api, "jwt")
+}
+
+has_policy(api, definition) if {
+	some route in api.routes
+	some policy in route.policies
+	policy.name == definition
+}
+```
+
+The Spectral format therefore stays useful with either choice: for the content of the document. If Rego is chosen, it replaces CEL, not the Spectral format.
+
 ## Adoption
 
 | | CEL | Rego (OPA) | Spectral format |
