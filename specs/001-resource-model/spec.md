@@ -45,7 +45,7 @@ In scope:
 
 Out of scope (later specs):
 
-- Resolving the effective policy chain per API, route and environment: cascade through the group tree, `require`, `forbid`, `x-merge`, conflicts between bindings, applying exemptions. This is spec 002 (policy resolution), used by both `validate` and `render`.
+- Resolving the effective policy chain per API, route and environment: labels and selectors, cascade through the group tree, `require`, `forbid`, `x-merge`, conflicts between bindings, applying exemptions. This is [spec 002](../002-policy-resolution/spec.md) (policy resolution), used by `validate`, `render` and `explain`.
 - Rendering Envoy configuration (spec 003).
 - Resolving secrets, loading Wasm modules, the agent (spec 004).
 - `gwr client create` and `gwr access request` (spec 006, CLI for teams).
@@ -61,8 +61,9 @@ The configuration repository is where teams maintain their resources. It is sepa
 │   ├── environments/<env>.yaml                    # kind: Environment
 │   ├── policy-definitions/<name>/<version>.yaml   # kind: PolicyDefinition
 │   ├── policies/<name>.yaml                       # kind: Policy (optional)
-│   ├── bindings/<name>.yaml                       # kind: PolicyBinding (optional)
-│   └── exemptions/<name>.yaml                     # kind: PolicyExemption (optional)
+│   ├── policy-bindings/<name>.yaml                # kind: PolicyBinding (optional)
+│   ├── policy-exemptions/<name>.yaml              # kind: PolicyExemption (optional)
+│   └── label-definitions/<name>.yaml              # kind: LabelDefinition (optional, spec 002)
 └── groups/<path>/                                 # e.g. groups/sales/orders/
     ├── group.yaml                                 # kind: Group
     ├── group.<env>.yaml                           # kind: GroupOverride (optional)
@@ -74,7 +75,8 @@ The configuration repository is where teams maintain their resources. It is sepa
 - **One resource per file.** A file with several YAML documents is an error.
 - **Files are self-describing.** Each file states its identity in its content: `metadata.name` (and `metadata.version` for definitions), or `client` and `api` for contracts. A file read on its own, in a diff or a log, says what it is.
 - **Paths are a checked convention.** Directory and file name must match the content and `kind` (`PATH_MISMATCH`). Renaming or moving a file therefore never changes a resource's identity silently.
-- Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
+- **Directories are named after their kind:** the kind in plural, in lower case with `-` between words, without abbreviations, e.g. `PolicyBinding` in `policy-bindings/` and `LabelDefinition` in `label-definitions/`. Directories that hold data instead of resources, such as `files/`, keep their own name.
+- Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
 
 ## Common envelope
 
@@ -89,7 +91,7 @@ spec: { ... }
 
 - `apiVersion` must be `gatewright.org/v1alpha1`. The group follows the Kubernetes convention so the kinds can become CRDs later without renaming.
 - `metadata.name` is required for every kind except `Contract`, whose identity is its `client` and `api`. `PolicyDefinition` additionally requires `metadata.version`, `GroupOverride` requires `metadata.environment`.
-- `metadata.labels` is optional (string to string). Which labels are allowed is defined in spec 002.
+- `metadata.labels` is optional (string to string) and informational only. Binding and gateway selectors use the labels of APIs (`apis.<name>.labels`), which are free as in Kubernetes; an optional `LabelDefinition` restricts the values of a label and can make it required (spec 002).
 - Unknown fields are errors everywhere (`additionalProperties: false`), except inside `config` blocks, which are checked against the definition's `configSchema`.
 
 ## Resource kinds
@@ -133,8 +135,8 @@ spec:
               config: { requests: 5, per: 1s }
 
   policies: {}                             # optional named policies of the group
-  bindings: {}                             # optional bindings for the group's subtree
-  exemptions: {}                           # optional exemptions from the group's bindings
+  policyBindings: {}                       # optional bindings for the group's subtree
+  policyExemptions: {}                     # optional exemptions from the group's bindings
 ```
 
 | Field | Required | Notes |
@@ -144,11 +146,11 @@ spec:
 | `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<group-path>/<client>` |
 | `apis.<name>.host` | yes | unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL |
-| `apis.<name>.labels` | no | used by binding selectors (spec 002) |
+| `apis.<name>.labels` | no | free labels (keys and values with the name pattern), used by binding and gateway selectors; optionally checked by a `LabelDefinition` (spec 002) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
-| `apis.<name>.routes` | no | list of `{ path, methods?, policies }`; `path` is a prefix |
-| `policies`, `bindings`, `exemptions` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `PolicyExemption` |
+| `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
+| `policies`, `policyBindings`, `policyExemptions` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `PolicyExemption`; keys are named after the kind, like the platform directories |
 
 #### Groups and references
 
@@ -166,7 +168,7 @@ groups/
 - **Every group directory has a `group.yaml`,** also when it only structures, e.g. `sales` above.
 - **Segments** follow the name pattern, must not contain `--` and must not be `contracts` or `files`. A path has at most four segments.
 - **Exactly one owning group per resource:** a client or API belongs to the group whose `group.yaml` lists it.
-- **References within the own group** use the name only. **References across groups** have the form `<group-path>:<name>`, e.g. `sales/orders:orders-app`, and are allowed only in `Contract.spec.client` and `Contract.spec.api`.
+- **References within the own group** use the name only. **References across groups** have the form `<group-path>:<name>`, e.g. `sales/orders:orders-app`, and are allowed only in `Contract.spec.client`, `Contract.spec.api` and `scope.api` of a `PolicyExemption` (spec 002).
 - **Inheritance** of bindings, named policies and exemptions through the tree is resolved in spec 002. This spec checks only that `owner` is set on every top-level group.
 
 ### GroupOverride
@@ -211,7 +213,7 @@ spec:
 - It lives in the directory of the group in `api`, under `contracts/<client-group-path>/<client>.<api>.yaml`.
 - **Suspend:** `suspended: true` blocks the client temporarily; `reason` is then required. The gateway answers `403 contract_suspended`.
 - **Revoke:** deleting the file ends access permanently. The gateway answers `403 no_contract`.
-- **Expire:** after `expires`, the contract no longer grants access. `validate` reports a warning; the renderer leaves the contract out. Expiry never fails validation, so it cannot block unrelated pull requests.
+- **Expire:** `expires` holds through the end of that day in UTC; from the following midnight the contract grants no access. The gateway switches at that instant by itself, without a new push (spec 002, "Time slices"). `validate` reports a warning. Expiry never fails validation, so it cannot block unrelated pull requests.
 
 ### Environment
 
@@ -256,7 +258,8 @@ spec:
 - `directions` is a non-empty subset of `request`, `response`.
 - `defaultPhase` has one entry per direction. Request phases: `pre-auth`, `auth`, `post-auth`, `custom`, `pre-upstream`. Response phases: `post-upstream`, `custom`, `pre-client`. Default: `custom`.
 - `capabilities` entries are either a capability name or `{ name, when?, directions? }`. Names: `reads-body`, `modifies-headers`, `modifies-body`, `logs-metadata`, `logs-headers`, `logs-body`, `reads-secrets`, `calls-external`, `can-reject`. `when` has the form `config.<property>` and must name a boolean property of `configSchema`.
-- `configSchema` must be a valid JSON Schema (draft 2020-12). Allowed extensions: `x-merge` (`intersect`, `min`, `max`, `override`), `x-type: credential` and `x-type: file`.
+- `configSchema` must be a valid JSON Schema (draft 2020-12). Allowed extensions: `x-merge` (`intersect`, `min`, `max`, `override`), `x-type: credential`, `x-type: file`, `x-type: duration` and `x-type: cidr`. How `x-merge`, `duration` and `cidr` take effect is defined in spec 002.
+- `provides` and `requires` are optional lists of facts, free names with the name pattern chosen by the platform team, e.g. `client-identity`; their effect on the order of policies is defined in spec 002.
 - `implementation.type`:
   - `envoy`: requires `filter`.
   - `wasm`: requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex). This replaces a separate `Artifact` resource.
@@ -276,9 +279,9 @@ implementation:
   onFailure: deny
 ```
 
-### Policy, PolicyBinding, PolicyExemption
+### Policy, PolicyBinding, PolicyExemption, LabelDefinition
 
-On platform level these are files under `platform/policies/`, `platform/bindings/` and `platform/exemptions/`. On group level they are entries in `group.yaml`. The `spec` is the same in both places. Their fields are defined in `docs/concept.md`, section "Enforcing Policies"; this spec checks their schema and references only.
+On platform level these are files under `platform/policies/`, `platform/policy-bindings/` and `platform/policy-exemptions/`. On group level they are entries in `group.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level, under `platform/label-definitions/`. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema and references only.
 
 ### Policy entries
 
@@ -286,13 +289,16 @@ A policy entry appears in `apis.<name>.policies`, in `routes[].policies`, in a `
 
 ```yaml
 - ref: rate-limit@1          # definition reference
-  config: { ... }            # validated against the definition's configSchema
+  config: { ... }            # validated against the definition's configSchema, without required
   directions: [request]      # optional subset of the definition's directions
+  id: add-team-headers       # optional: own instance instead of tightening (spec 002)
 - policy: audit-log          # named policy: own group, then up the tree, then platform
   directions: [response]
 ```
 
-In `PolicyBinding.require`, entries may additionally carry `phase`, and a third form `{ category, oneOf: [<definition refs>] }`.
+In `PolicyBinding.require`, entries may additionally carry `phase` (only in platform bindings), and a third form `{ category, oneOf: [<definition refs>] }`.
+
+Each entry's `config` is checked against `configSchema` without `required`, because an entry may only tighten a policy that a higher level set (spec 002). Whether the merged configuration is complete is checked on the resolved policy (`RESOLVE_CONFIG`, spec 002).
 
 Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store. Properties marked `x-type: file` take a path relative to the group directory, which must exist.
 
@@ -324,7 +330,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `OVERRIDE_ENVIRONMENT` | error | `group.<env>.yaml` names an environment that does not exist |
-| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, or changes the length of a list |
+| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, changes the length of a list, or changes a route's `drop` |
 
 All later rules run once on `group.yaml` and once per environment on the merged result. A finding that occurs only after merging points to the line in the override file.
 
@@ -332,8 +338,8 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `REF_NOT_FOUND` | error | referenced client, API, plan, environment, policy or definition does not exist |
-| `REF_CROSS_GROUP` | error | `<group-path>:<name>` used anywhere except `Contract.spec.client` and `Contract.spec.api` |
+| `REF_NOT_FOUND` | error | referenced client, API, plan, environment, policy, binding or definition does not exist |
+| `REF_CROSS_GROUP` | error | `<group-path>:<name>` used anywhere except `Contract.spec.client`, `Contract.spec.api` and `PolicyExemption.spec.scope.api` |
 | `REF_VERSION` | error | no definition version matches `name@major` or `name@x.y.z` |
 | `REF_FORM` | error | bare definition name used where a version is required, or `Contract.spec.client` or `Contract.spec.api` not in the form `<group-path>:<name>` |
 
@@ -358,12 +364,12 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `DEF_PHASE` | error | `defaultPhase` names a phase that does not exist for that direction |
 | `DEF_SERVICE_IMAGE_CONFLICT` | error | two definitions (any versions) use the same `service`, but one has `local` and the other not, or their `local.image` or `local.digest` differ |
 | `POLICY_ENTRY_FORM` | error | entry has none or more than one of `ref`, `policy`, `category` |
-| `POLICY_CONFIG` | error | `config` violates the definition's `configSchema` |
+| `POLICY_CONFIG` | error | `config` violates the definition's `configSchema`, ignoring `required` |
 | `POLICY_DIRECTION` | error | `directions` not a subset of the definition's directions |
-| `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` set outside a `PolicyBinding` |
+| `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` or `place` set outside a platform `PolicyBinding` |
 | `POLICY_CREDENTIAL_LITERAL` | error | a property marked `x-type: credential` holds anything other than `{ credential: <path> }` |
 | `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file` names a file that does not exist in the group directory |
-| `POLICY_DUPLICATE_IN_CHAIN` | warning | the same definition appears twice in one `policies` list |
+| `POLICY_DUPLICATE_IN_CHAIN` | warning | the same definition appears twice without `id` in one `policies` list, or two entries in one list share an `id` |
 
 ### Plans and contracts
 
@@ -385,13 +391,13 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `EXEMPTION_EXPIRES_MISSING` | error | `expires` missing |
 | `EXEMPTION_TOO_LONG` | error | `expires` more than 180 days after the validation date |
 | `EXEMPTION_WILDCARD` | error | `*` in `scope.api` or in a route path |
-| `EXEMPTION_REPLACEMENT` | error | `mode: replace` without `replacement`, or `replacement` with `mode: skip` |
+| `EXEMPTION_REPLACEMENT` | error | `mode: replace` without `replacement`, or `replacement` with another mode |
 | `EXEMPTION_EXPIRED` | warning | `expires` in the past; the exemption no longer applies |
 | `EXEMPTION_EXPIRING` | warning | `expires` within the next 30 days |
 
-Expiry is always a warning. Time passing must never turn a passing repository into a failing one; the renderer simply leaves expired contracts and exemptions out. `EXEMPTION_TOO_LONG` can only become true when an exemption is written or changed, never by time passing.
+Expiry is always a warning. Time passing must never turn a passing repository into a failing one; expired contracts and exemptions are simply left out, and the gateway switches them off at their expiry instant by itself (spec 002). `EXEMPTION_TOO_LONG` can only become true when an exemption is written or changed, never by time passing.
 
-The validation date is today in UTC, or the value of `--now` (`YYYY-MM-DD`) for reproducible runs.
+The validation date is today in UTC, or the value of `--now` (`YYYY-MM-DD`) for reproducible runs. `gwr render` takes the same option as its reference date (spec 002).
 
 ## Messages and secrets
 
