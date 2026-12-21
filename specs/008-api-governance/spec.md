@@ -186,6 +186,34 @@ A rule has exactly one of `check`, `openapi` and `builtin`, and:
 - **Rules only add up.** Every matching ruleset of every level is checked. There is no merging, no order and no way for a lower level to switch off a rule of a higher one, so conflicts cannot occur; two contradicting rules both report.
 - **Rulesets do not stop a delivery.** `gwr validate` checks them, `gwr render` does not. A new rule can thus never block a rollback or an urgent change to an API that was fine yesterday. The platform team makes `gwr validate` a required check of the configuration repository; what must hold on the gateway in any case belongs in a binding.
 
+### Files
+
+Where the files of this spec lie in the configuration repository. The complete layout is in [spec 001](../001-resource-model/spec.md).
+
+```text
+platform/                                   # owned by the platform team (CODEOWNERS)
+├── rulesets/
+│   ├── external-apis.yaml                  # one Ruleset per file: selector, environments, enforce, rules
+│   ├── stable-versions.yaml
+│   └── version-change.yaml
+├── files/
+│   └── openapi/style.yaml                  # Spectral file, named by a rule: files/openapi/style.yaml
+├── label-definitions/
+│   └── exposure.yaml                       # allowed values of a label that selectors rely on
+└── policy-exemptions/
+    └── orders-legacy-host.yaml             # exemptions from platform rules
+groups/
+├── billing/
+│   ├── group.yaml                          # APIs invoices and invoices-v2 with labels, openapi, lifecycle
+│   └── files/
+│       ├── invoices.oas.yaml               # OpenAPI document, named by the API: files/invoices.oas.yaml
+│       └── invoices-v2.oas.yaml
+└── sales/
+    ├── group.yaml                          # optional: rulesets and policyExemptions for sales and below
+    └── orders/
+        └── group.yaml                      # API orders; the rulesets of sales apply here as well
+```
+
 ### Where a ruleset applies
 
 Four settings limit a ruleset, and all of them must fit: its level (platform or group), `selector`, `environments` and `enforce`. A rule that needs another area goes into a ruleset of its own; several rulesets can use the same Spectral file.
