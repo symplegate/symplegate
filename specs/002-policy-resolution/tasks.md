@@ -1,0 +1,65 @@
+# 002 Tasks
+
+Work through in order, after the tasks of spec 001. Tick off each task when its tests pass.
+
+## Schemas
+
+- [ ] JSON Schema for `LabelDefinition` in `schemas/v1alpha1/`, loaded from `platform/labels/<name>.yaml`
+- [ ] Fields of `Policy`, `PolicyBinding` and `PolicyExemption` as in this spec, incl. `binding`, `scope.api` in both forms and `phase` as string or map
+- [ ] `PolicyDefinition.interface.provides` and `requires` with the fixed list of facts
+- [ ] `x-type: duration` and `x-type: cidr` as schema annotations
+
+## Labels and selectors
+
+- [ ] `internal/selector`: parse `In`, `NotIn`, `Exists`, `DoesNotExist`; match against a label map; fuzz test
+- [ ] Effective labels per API and environment, built-in labels
+- [ ] Findings `LABEL_UNKNOWN`, `LABEL_VALUE`, `LABEL_RESERVED`, `LABEL_MISSING`, `SELECTOR_SYNTAX`, `SELECTOR_UNKNOWN`
+
+## Bindings and instances
+
+- [ ] Match platform and domain bindings per API and environment
+- [ ] Route chains for declared routes and the default route
+- [ ] Collect entries with level and order, group into instances by `ref` and `policy`
+- [ ] Versions, directions and phases per instance
+- [ ] Findings `BINDING_EMPTY`, `BINDING_PHASE`, `BINDING_ONEOF_CATEGORY`, `BINDING_NO_MATCH`, `RESOLVE_AMBIGUOUS`, `RESOLVE_VERSION_CONFLICT`
+
+## Configuration
+
+- [ ] x-merge engine with comparators for numbers, durations, enums, booleans, subsets and CIDRs
+- [ ] Provenance per property
+- [ ] Completeness against the full `configSchema` with defaults
+- [ ] Findings `DEF_MERGE`, `RESOLVE_LOCKED`, `RESOLVE_LOOSENED`, `RESOLVE_CONFLICT`, `RESOLVE_CONFIG`
+
+## Exemptions
+
+- [ ] Active exemptions per environment and date, matching by API, route, definition and level
+- [ ] `skip` and `replace`, position of the replacement, `oneOf` satisfied by a replacement
+- [ ] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`
+
+## Checks and order
+
+- [ ] Effective capabilities with `when` and `directions`
+- [ ] `forbid` by capability and definition; findings `RESOLVE_FORBIDDEN`, `RESOLVE_REQUIRE_FORBID_CONFLICT`
+- [ ] Category requirements; finding `RESOLVE_REQUIREMENT_UNMET`
+- [ ] Order per direction, response reversed within a phase
+- [ ] Dependencies; findings `RESOLVE_DEPENDENCY`, `RESOLVE_CONTRACTS_UNENFORCED`
+
+## Contracts
+
+- [ ] Contracts per API and environment: filter by environment and date, status, plan with overrides, credential reference
+
+## Commands
+
+- [ ] `gwr validate`: run resolution per environment, second run without exemptions, deduplicate findings
+- [ ] `gwr explain <domain>/<api> [<method> <path>]`: route selection, text and JSON output, exit codes
+- [ ] `gwr explain --binding`: matched APIs per environment
+- [ ] Mask values of `x-type: credential` properties in all outputs
+
+## Acceptance
+
+- [ ] Test repository `valid-examples` with all examples of this spec, golden `explain` output per route and environment
+- [ ] One golden test case per rule
+- [ ] x-merge table tests and same-level permutation test
+- [ ] Determinism test
+- [ ] Benchmark: 3 environments, 10 bindings, 5 exemptions on the spec 001 benchmark repository, under 2 seconds
+- [ ] Set status in `spec.md` to "implemented"

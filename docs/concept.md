@@ -132,6 +132,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
 | C-12 | Scope selection | for all commands that read resources: `--domain`, `--env`, `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--platform <dir>`, `--context` with `repository` or `platform`; details in spec 001 | MVP |
+| C-13 | `explain` | show the resolved policy chain of an API or route and where each policy comes from, and which APIs a binding matches; details in spec 002 | MVP |
 
 ### Extensions and Artifacts
 
@@ -289,7 +290,7 @@ A domain team maintains one file, `domain.yaml`, for everything it owns: its cli
 platform/
 ├── environments/<env>.yaml                    # incl. secret store
 ├── policy-definitions/<name>/<version>.yaml   # incl. Wasm image and digest
-├── policies/  bindings/  exemptions/          # optional
+├── policies/  bindings/  exemptions/  labels/ # optional
 domains/<domain>/
 ├── domain.yaml                                # owner, clients, APIs with plans and policies
 ├── domain.<env>.yaml                          # optional: values for one environment
@@ -315,6 +316,7 @@ domains/<domain>/
 | `Policy` | platform file or entry in `domain.yaml` | platform or domain team | configured use of a definition, when several APIs or bindings share it (from V1) |
 | `PolicyBinding` | platform file or entry in `domain.yaml` | platform or domain team | required and forbidden policies for many APIs |
 | `PolicyExemption` | file or entry at the level of the rule | requested by the domain, approved by the level of the rule | time-limited exemption from a rule |
+| `LabelDefinition` | `platform/labels/` | platform team | proposal (spec 002): a label key with its allowed values, used by binding and gateway selectors |
 
 `Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `domain.yaml`, not separate files.
 
@@ -436,7 +438,7 @@ Environment-specific values of a domain go into `domain.<env>.yaml`. It may only
 
 ## Enforcing Policies
 
-The platform can require or forbid policies for many APIs without the domain naming them in its API. `PolicyBinding` with `require` and `forbid` does this. What a policy does is described by its definition through category, capabilities and directions.
+The platform can require or forbid policies for many APIs without the domain naming them in its API. `PolicyBinding` with `require` and `forbid` does this. What a policy does is described by its definition through category, capabilities and directions. The exact rules of resolution are in [specs/002-policy-resolution](../specs/002-policy-resolution/spec.md).
 
 ### Template, Category and Policy
 
@@ -478,7 +480,7 @@ Envoy runs the same filter chain top to bottom for the request and in reverse fo
 | `custom` |  |
 | `pre-upstream` |  |
 
-Domains write only to `custom`; all other phases belong to the platform. If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
+Domains cannot choose a phase: a policy a domain adds goes to the default phase of its definition, which the platform maintains, and only platform bindings set `phase` (proposal, spec 002). If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
 
 ```yaml
 # platform/policy-definitions/message-logging/1.0.0.yaml
@@ -525,10 +527,10 @@ spec:
   reason: No personal data in logs (security)
 ```
 
-- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy on the same level. The domain can neither remove nor reorder them. Listing a required policy itself is an error.
+- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy on the same level. The domain can neither remove nor reorder them. Listing a required policy again creates no second policy; it can only tighten fields marked with `x-merge` (proposal, spec 002).
 - **`forbid`** prohibits capabilities or individual definitions. `message-logging` with `includeBody: false` stays allowed in prod, with `includeBody: true` it does not.
 - **Conflicts** between `require` and `forbid` fail the pipeline; the renderer never resolves them silently.
-- **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Labels and values come from a fixed platform list.
+- **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Labels and values come from a list the platform maintains (proposal: `LabelDefinition`, spec 002).
 
 ### Cascade
 
@@ -540,7 +542,7 @@ spec:
 | API | `spec.policies` | plans, own policies |
 | Route | `routes[].policies` | stricter limit for `POST /orders` |
 
-Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there.
+Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there. Same-level conflicts, ordering within a phase and the exact merge rules are in spec 002.
 
 ### Exemptions
 
@@ -551,7 +553,7 @@ metadata: { name: orders-webhook }
 spec:
   ref: client-contract
   scope:
-    api: orders
+    api: orders/orders               # <domain>/<api>, because platform resources have no domain
     routes: [{ path: /webhooks/payment, methods: [POST] }]   # empty = whole API
   environments: [test, prod]
   mode: replace                      # skip or replace
@@ -574,7 +576,7 @@ In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `di
 `gwr explain` shows what finally applies to a route and where it comes from. The same output belongs in every pull request that changes policies, together with the number of APIs a selector matches.
 
 ```text
-$ gwr explain orders POST /webhooks/payment --env prod
+$ gwr explain orders/orders POST /webhooks/payment --env prod
 auth       hmac-signature@1       ← exemption orders-webhook (until 2027-06-30)
 post-auth  contract-rate-limit@1  ← platform: prod-baseline
 custom     ip-allowlist@1         ← domain orders, 10.20.0.0/16 (narrowed)
@@ -993,8 +995,8 @@ The first three items affect architecture and MVP the most.
 3. **What belongs in the MVP?** OAS and WSDL validation are in V1 because of the external service. If they are the main reason for the project, they should be in the MVP.
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Decided: in Git as entries in `domain.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
-6. **May the policy order be free?** Proposal: fixed phases per direction, domains write only to `custom` (see Enforcing Policies).
-7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Proposal: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod.
+6. **May the policy order be free?** Proposal: fixed phases per direction; domains cannot choose a phase, their policies go to the definition's default phase (see Enforcing Policies, spec 002).
+7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Proposal: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod. Spec 002 supports this with `x-merge: max` over the order of an `enum`.
 8. **Is the gateway used internally or published?** This affects name, license and documentation.
 9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Proposal: Go, one tool chain for the whole project. The choice can be made per module and is invisible to domains, because `implementation` names only image and digest.
 10. **Which language for the WSDL validator?** XSD validation is weak in the Go ecosystem (assessed). Options are Go with libxml2 via cgo or a separate Java service. To be decided in the validator spec.

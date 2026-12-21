@@ -1,0 +1,552 @@
+# 002 Policy Resolution
+
+Status: draft
+
+`gwr` resolves, for every environment, API and route, which policies apply, in which order, with which configuration and where each of them comes from. Resolution combines policy definitions, named policies, bindings and exemptions of the platform and of the domain with the policies of the API and its routes, after `domain.<env>.yaml` has been merged. `gwr validate` runs it and reports its findings, `gwr render` (spec 003) renders its result, and `gwr explain` shows it.
+
+Background: [docs/concept.md](../../docs/concept.md), sections "Enforcing Policies" and "Draft: Standard Policy Format". The resource model and the checks that run before resolution are in [spec 001](../001-resource-model/spec.md).
+
+## Requirements covered
+
+| ID | Requirement | Covered here |
+| --- | --- | --- |
+| G-03 | Environments override values only | resolution per environment, after merging `domain.<env>.yaml` |
+| G-04 | Reusable policy sets | named policies, bindings with label selectors |
+| G-05 | Mandatory platform policies that teams cannot remove | `require`, `forbid`, cascade, exemptions |
+| G-06 | Readable diff of changes in the pull request | `gwr explain` output for pull requests (partly) |
+| C-01 | `validate` | resolution findings |
+| C-13 | `explain` | the command |
+| S-06 | No secrets in logs, diffs and error messages | output rules |
+
+## Scope
+
+In scope:
+
+- Fields of `Policy`, `PolicyBinding` and `PolicyExemption`, and the new kind `LabelDefinition`. Spec 001 checks their schema and references; this spec defines what they mean.
+- Labels and selectors.
+- Which bindings apply to an API.
+- Building policy instances from entries and merging their configuration across levels (`x-merge`).
+- Phases, directions and order of the chain of each route.
+- Prohibitions (`forbid`), requirements by category, dependencies between policies.
+- Exemptions.
+- Contracts that grant access to an API in an environment.
+- Findings and the command `gwr explain`.
+
+Out of scope:
+
+- How instances become Envoy filters, per-route configuration, and whether one instance needs two filters (spec 003).
+- Which APIs a gateway serves (`Gateway` kind, later spec). The proposal for it uses the selector defined here.
+- Enforcing an expiry date at runtime between two renders (open question 3).
+- The content of the standard policy catalog.
+
+## Terms
+
+| Term | Meaning |
+| --- | --- |
+| Entry | one item of a `policies` list, of `require`, or the content of a `Policy` (spec 001, "Policy entries") |
+| Instance | one policy in a resolved chain: one definition version with merged configuration, directions, phases and sources |
+| Route chain | the instances that apply to one route of an API, ordered per direction |
+| Declared route | an item of `apis.<name>.routes` |
+| Default route | all requests of an API that match no declared route |
+| Level | where an entry comes from, see Cascade |
+
+## Overview
+
+Resolution is a pure function. Its input is the platform, one domain merged for one environment, the contracts and a date; its output is the resolved model and findings. It needs no network, no Git and no secret store, and the same input always gives byte-identical output.
+
+For each environment and each API:
+
+1. **Labels:** compute the API's labels.
+2. **Bindings:** select the platform and domain bindings that match.
+3. **Instances:** for each route chain, collect the entries of all levels and merge them into instances.
+4. **Exemptions:** skip or replace instances.
+5. **Capabilities:** evaluate them on the merged configuration.
+6. **Checks:** prohibitions, requirements by category, dependencies, completeness of the configuration.
+7. **Order:** sort the instances per direction by phase and level.
+8. **Contracts:** list the contracts that grant access.
+
+## Labels and selectors
+
+### LabelDefinition
+
+Proposal (open question 1). The platform defines which labels exist and which values they may have.
+
+```yaml
+# platform/labels/exposure.yaml
+apiVersion: gatewright.org/v1alpha1
+kind: LabelDefinition
+metadata:
+  name: exposure
+spec:
+  description: Who can reach the API
+  values: [internal, partner, external]
+  required: true
+```
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `description` | yes | shown in `gwr explain` and in editor hints |
+| `values` | yes | non-empty list of unique names (name pattern of spec 001) |
+| `required` | no | default `false`; `true` means every API must set the label |
+
+- Labels on APIs (`apis.<name>.labels`) may use only defined keys and values.
+- **Built-in labels:** every API has `gatewright.org/domain` and `gatewright.org/api` with its domain and API name. Teams cannot set keys with the prefix `gatewright.org/`.
+- `metadata.labels` of any kind stay informational. They are not checked and never used by selectors.
+- An API's labels in an environment are its labels after merging `domain.<env>.yaml`, plus the built-in labels.
+
+### Selectors
+
+```yaml
+selector:
+  exposure: NotIn [internal]
+  data-class: In [confidential, restricted]
+```
+
+| Expression | Matches an API that |
+| --- | --- |
+| `In [a, b]` | has the label with one of the values |
+| `NotIn [a, b]` | does not have the label, or has it with another value |
+| `Exists` | has the label, with any value |
+| `DoesNotExist` | does not have the label |
+
+- All keys of a selector must match. `{}` matches every API.
+- The semantics are those of Kubernetes set-based selectors, where `notin` also selects resources without the key (documented, [Kubernetes labels](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)).
+- The expression is a string. In a YAML flow mapping it must be quoted: `{ exposure: "NotIn [internal]" }`.
+- Keys must be defined labels or built-in labels. Values of defined labels must be allowed values; values of built-in labels are not checked.
+- **Fail closed:** a binding that adds protection selects with `NotIn`, so an API without the label gets the stricter policies. Labels that bindings rely on should be `required`. A gateway that selects APIs with the same form does the opposite and selects narrowly with `In`, so an unlabeled API is never exposed by accident.
+
+## Policy resources
+
+`Policy`, `PolicyBinding` and `PolicyExemption` have the same `spec` as a platform file and as an entry in `domain.yaml` (under `policies`, `bindings` and `exemptions`), except where noted.
+
+### Policy
+
+```yaml
+# platform/policies/audit-log.yaml
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: audit-log
+spec:
+  ref: message-logging@1
+  config: { includeHeaders: false }
+  directions: [response]          # optional
+```
+
+- A `Policy` is an entry of the `ref` form with a name. It cannot reference another named policy.
+- An entry `policy: audit-log` behaves like the named policy written at the place where it is referenced. Its `directions`, if set, must be a subset of the named policy's directions.
+- Lookup: entries in a domain look in the domain's `policies` first, then on the platform (spec 001). Entries in platform bindings look only on the platform.
+
+### PolicyBinding
+
+```yaml
+# platform/bindings/prod-baseline.yaml
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: prod-baseline
+spec:
+  environments: [prod]
+  selector:
+    exposure: NotIn [internal]
+  require:
+    - ref: client-contract@1          # insert, with configuration
+      phase: auth
+      config: { idHeader: x-client-id }
+    - ref: contract-rate-limit@1
+      phase: post-auth
+    - policy: audit-log               # insert a named platform policy
+    - category: authentication        # assert, the domain chooses how
+      oneOf: [client-contract@1, jwt@1]
+  forbid:
+    capabilities: [logs-headers, logs-body]
+    definitions: [debug-echo]
+  exemptible: true
+  reason: Baseline for APIs reachable from outside
+```
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `environments` | no | default: all environments |
+| `selector` | yes | `{}` selects all APIs; in a domain binding, all APIs of the domain |
+| `require` | no | entries of the form `ref` or `policy` insert an instance; `{ category, oneOf }` asserts one |
+| `require[].phase` | no | only in platform bindings; a phase name, or a map per direction like `defaultPhase` |
+| `forbid.capabilities` | no | capability names |
+| `forbid.definitions` | no | `name` (any version) or `name@major` |
+| `exemptible` | no | default `true`; `false` rejects every exemption from this binding |
+| `reason` | yes | shown in findings and in `gwr explain` |
+
+- A binding needs at least one of `require` and `forbid`.
+- A domain binding applies only to APIs of its own domain and cannot set `phase`.
+- A phase given as a string must exist in every direction of the instance. Only `custom` exists in both directions; a policy with both directions and a platform phase needs the map form, e.g. `{ request: pre-upstream, response: pre-client }`.
+
+### PolicyExemption
+
+```yaml
+# platform/exemptions/orders-webhook.yaml
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyExemption
+metadata:
+  name: orders-webhook
+spec:
+  ref: client-contract
+  binding: prod-baseline               # optional
+  scope:
+    api: orders/orders                 # <domain>/<api> on the platform, <api> in domain.yaml
+    routes: [{ path: /webhooks/payment, methods: [POST] }]   # optional, empty = all routes
+  environments: [test, prod]           # optional, default: all
+  mode: replace                        # skip or replace
+  replacement: { ref: hmac-signature@1 }
+  reason: The payment provider's webhook cannot send a client_id
+  ticket: SEC-1234                     # optional
+  expires: 2027-06-30
+```
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `ref` | yes | bare definition name |
+| `binding` | no | limits the exemption to one binding of its level |
+| `scope.api` | yes | `<domain>/<api>` in a platform file, `<api>` in `domain.yaml`; no wildcards |
+| `scope.routes` | no | items `{ path, methods? }`, each equal to a declared route of the API |
+| `environments` | no | default: all environments |
+| `mode` | yes | `skip` or `replace` |
+| `replacement` | with `replace` | an entry of the form `ref` or `policy` |
+| `reason` | yes | shown in findings and in `gwr explain` |
+| `ticket` | no | free text |
+| `expires` | yes | at most 180 days after the validation date (spec 001) |
+
+A platform exemption names the API in the form `<domain>/<api>`, because platform resources have no domain. This is the only place besides contracts where the cross-domain form is allowed.
+
+## Cascade
+
+| Rank | Level | Entries from |
+| --- | --- | --- |
+| 1 | platform | platform bindings without `environments` |
+| 2 | environment | platform bindings with `environments` |
+| 3 | domain | domain bindings without `environments` |
+| 4 | domain environment | domain bindings with `environments` |
+| 5 | API | `apis.<name>.policies`, after merging `domain.<env>.yaml` |
+| 6 | route | `apis.<name>.routes[].policies` |
+
+- Rank 1 is the highest level. A lower level (larger rank) may only tighten what higher levels set. Prohibitions apply to all lower levels.
+- Within a level, entries are ordered by resource name (platform bindings by `metadata.name`, domain bindings by their key in `domain.yaml`), then by their position in the list.
+- A `policy:` entry has the level of the place where it is referenced, not of the place where the named policy is defined.
+
+## Building instances
+
+Each API has one route chain per declared route and one for the default route. For each route chain:
+
+1. **Collect** the entries that apply: the `ref` and `policy` entries in `require` of every matching binding, the API's `policies`, and, for a declared route, the route's `policies`. The default route has no route entries.
+2. **Group** entries into instances:
+   - `ref` entries with the same definition name form one instance, across all levels.
+   - `policy` entries with the same policy name form one instance. A named policy cannot be tightened by lower levels; listing it again changes nothing but its directions.
+   - A definition can thus appear in several instances, e.g. a required `policy: audit-log` and a domain's own `ref: message-logging@1`.
+   - If the same definition appears twice as `ref` in one list (`POLICY_DUPLICATE_IN_CHAIN`, spec 001), both become separate instances, and a `ref` entry of a lower level for that definition is `RESOLVE_AMBIGUOUS`.
+3. **Version:** all entries of one instance must resolve to the same definition version (`RESOLVE_VERSION_CONFLICT`). `@1` resolves to the highest version 1.x, as in spec 001.
+4. **Configuration:** merged from the highest level down, see Merging Configuration.
+5. **Directions:** the union of the directions of all entries; an entry without `directions` has all directions of the definition. A lower level can add a direction to an instance but never remove one.
+6. **Phase per direction:** the `phase` of the highest-level binding entry that sets one; otherwise the definition's `defaultPhase`; otherwise `custom`. Entries of a domain never set a phase: a policy a domain adds goes to the default phase of its definition, which the platform maintains. Bindings of the same level that set different phases for one instance are `RESOLVE_CONFLICT`.
+7. **Sources:** every contributing entry is recorded with its level, resource, file and line.
+
+Listing a required policy again in an API or route therefore creates no second instance: a `ref` entry tightens the required instance, a `policy` entry changes nothing.
+
+Route chains do not inherit from each other. The chain of `/invoices/export` consists of the API's entries and its own, not those of the route `/invoices`.
+
+## Merging configuration
+
+The definition's `configSchema` states per property how values of different levels are merged (`x-merge`):
+
+| `x-merge` | Types | A lower level may | Same level, different values |
+| --- | --- | --- | --- |
+| none (locked) | any | repeat the inherited value | conflict |
+| `override` | any | set any value | conflict |
+| `min` | ordered | set a value less than or equal to the inherited one | the smallest wins |
+| `max` | ordered | set a value greater than or equal to the inherited one | the largest wins |
+| `intersect` | array | set a subset of the inherited value | the intersection, which must not be empty |
+
+- **Ordered types:** numbers; durations, i.e. strings with `x-type: duration` of the form `<integer>(ms|s|m|h)`, by length of time; strings with `enum`, by their position in the enum (the first is the lowest); booleans, `false` before `true`.
+- **Example for an enum:** `mode: { enum: [report, reject], x-merge: max }` lets lower levels change `report` to `reject`, never back (concept, open decision 7).
+- **Subsets:** array elements are compared by equality. For items with `x-type: cidr`, an element is in the inherited value if it lies inside one of its networks, e.g. `10.20.0.0/16` inside `10.0.0.0/8`.
+- **Objects** without `x-merge` are merged property by property. On an object, only `override` is allowed; it replaces the whole object.
+- **Unset values:** a property no higher level set may be set by the first level that sets it; levels below follow the rules above.
+- **Completeness:** spec 001 checks each entry's `config` against `configSchema` without `required`, so a lower level can name only the property it tightens. After merging, the instance's configuration must satisfy the full schema, including `required` (`RESOLVE_CONFIG`). Defaults of the schema are applied after merging.
+- **Provenance:** for every property, the resolved model records the level and the entry that set the final value.
+
+Violations: changing a locked value is `RESOLVE_LOCKED`; a value against the direction of `min`, `max` or `intersect` is `RESOLVE_LOOSENED`; different values for a locked or `override` property on the same level are `RESOLVE_CONFLICT`.
+
+```yaml
+# platform/bindings/internal-networks.yaml, level platform
+- ref: ip-allow-list@1
+  config: { allow: [10.0.0.0/8] }           # allow: x-merge intersect, items x-type cidr
+# domains/orders/domain.yaml, api orders, level API
+- ref: ip-allow-list@1
+  config: { allow: [10.20.0.0/16] }         # narrows: allowed
+# same API, route POST /orders, level route
+- ref: ip-allow-list@1
+  config: { allow: [192.168.0.0/16] }       # RESOLVE_LOOSENED
+```
+
+## Phases and order
+
+Each instance is placed in the request chain, the response chain or both, according to its directions and its phase per direction.
+
+| Direction | Phases in order |
+| --- | --- |
+| request | `pre-auth`, `auth`, `post-auth`, `custom`, `pre-upstream` |
+| response | `post-upstream`, `custom`, `pre-client` |
+
+- **Within a phase, request:** sorted by the level rank, resource name and list position of the instance's highest-level entry. Platform policies thus come before domain policies, and a domain's list order is the execution order.
+- **Within a phase, response:** the reverse of the same key. Envoy invokes decoder filters in the configured order and encoder filters in reverse order (documented, [HTTP filters](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/http/http_filters#filter-ordering)). With the reverse order, platform policies stay outermost on both sides, and an instance whose request and response positions agree can be rendered as one filter. Whether an instance needs two filters is decided in spec 003.
+- A replacement takes the position of the instance it replaces.
+
+## Prohibitions
+
+- A binding's `forbid` applies to every route chain of every API it matches, in its environments, and to instances of all levels, including instances inserted by other bindings.
+- An instance is forbidden if its definition is listed in `forbid.definitions`, or if one of its effective capabilities is listed in `forbid.capabilities`.
+- **Effective capabilities:** the definition's capabilities, where an item with `when: config.<property>` counts only if the property is `true` in the merged configuration (its schema default if unset, otherwise `false`), and an item with `directions` counts only if the instance runs in one of them.
+- **Findings:** if the instance's highest-level entry is in an API or a route, the finding is `RESOLVE_FORBIDDEN` at that entry. If a binding inserted it, it is `RESOLVE_REQUIRE_FORBID_CONFLICT` at both bindings. A domain binding that forbids what a platform binding requires is the same conflict. The renderer never resolves a conflict.
+- Lower levels cannot lift a prohibition. In this spec exemptions cannot lift one either (open question 2).
+
+Example: the binding `prod-baseline` forbids `logs-body` in `prod`. An API using `message-logging@1` with `includeBody: true` gets `RESOLVE_FORBIDDEN` for `prod` only; in `test` it is allowed. With `includeBody: false` it is allowed in both.
+
+## Requirements by category
+
+A `require` entry `{ category, oneOf }` inserts nothing. It asserts that every route chain of every API the binding matches contains an instance whose definition is listed in `oneOf`, in any direction. Otherwise the finding is `RESOLVE_REQUIREMENT_UNMET`. Every definition in `oneOf` must have the given category (`BINDING_ONEOF_CATEGORY`).
+
+## Dependencies between policies
+
+Proposal. A definition can declare facts it provides to later policies and facts it requires from earlier ones, in two new interface fields:
+
+```yaml
+kind: PolicyDefinition
+metadata: { name: contract-rate-limit, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    defaultPhase: { request: post-auth }
+    requires: [client-identity]
+```
+
+| Fact | Meaning | Typically provided by |
+| --- | --- | --- |
+| `client-identity` | `client_id` and contract of the calling client as dynamic metadata (concept, "Custom Policy Contract") | `client-contract` |
+
+- The list of facts is fixed by `gwr`; new facts come with a release.
+- An instance that requires a fact needs an instance that provides it at an earlier position of the request chain. An instance in the response direction may rely on any instance of the request chain. Otherwise the finding is `RESOLVE_DEPENDENCY`.
+- This enforces the rule from the concept that the plan-based rate limit runs after `client-contract`, so nobody can use up another client's quota.
+- An API with plans or with contracts active in the environment, where a route chain has no instance providing `client-identity`, gets the warning `RESOLVE_CONTRACTS_UNENFORCED`: its contracts would grant nothing and its plans would limit nothing. Routes where an active exemption removed the providing instance are not reported; the exemption documents the reason.
+
+## Exemptions
+
+An exemption is active in an environment if the environment is listed (or `environments` is omitted) and `expires` is not before the resolution date. An active exemption applies to an instance in a route chain of an API when:
+
+- the API is `scope.api`;
+- the route is listed in `scope.routes`, or `scope.routes` is empty (all route chains of the API, including the default route);
+- the instance's definition name is `ref`;
+- the instance has an entry from a binding of the exemption's level: a platform exemption covers platform bindings (levels 1 and 2), a domain exemption the bindings of its domain (levels 3 and 4); with `binding`, only that binding.
+
+Effect:
+
+- **`skip`** removes the entries of the covered bindings from the instance. Entries of other levels for the same definition remain and form the instance as if the binding did not require it; an exemption removes a rule, not the domain's own choice. Without remaining entries, the instance is removed.
+- **`replace`** does the same and inserts the replacement as a new instance at the position of the removed one. It must support every direction of the removed instance (`EXEMPTION_DIRECTION`). It satisfies every `oneOf` requirement that the removed instance satisfied, as long as the requirement comes from the exemption's level or a lower one, so a domain exemption never satisfies a platform requirement.
+- The replacement is checked like every instance: prohibitions, dependencies and configuration apply.
+
+Findings:
+
+- An exemption that matches an instance of a binding with `exemptible: false` is `EXEMPTION_NOT_EXEMPTIBLE`.
+- A domain exemption whose `ref` is required for the API only by platform bindings is `EXEMPTION_LEVEL`; it must be a platform file.
+- A route in `scope.routes` that is not a declared route of the API, with the same path and the same methods, is `EXEMPTION_ROUTE_NOT_FOUND`.
+- An active exemption that matches no instance in any of its environments is the warning `EXEMPTION_UNUSED`.
+
+### Independence from time
+
+`gwr validate` resolves every route chain twice: with the exemptions active at the validation date, and with no exemptions, i.e. the state after all of them have expired. An error that occurs only in the second variant is reported with the suffix "after exemptions expire". This keeps the rule from spec 001 that time passing never turns a passing repository into a failing one. `gwr render` uses only the first variant.
+
+## Route selection
+
+`gwr explain` selects the route chain for a method and a path the same way the renderer routes requests (spec 003):
+
+- A declared route matches if the path equals its `path` or starts with its `path` followed by `/`, ignoring the query string, and, if it has `methods`, the method is listed. The path `/` matches every path. This is the behavior of Envoy's `path_separated_prefix` (documented, [route_components.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/route/v3/route_components.proto)), so `/api/dev` does not match `/api/developer`.
+- Of several matching routes, the one with the longest path wins; for equal paths, a route with `methods` wins over one without.
+- A request that matches no declared route uses the default route.
+
+## Contracts per API
+
+For each API and environment, the resolved model lists the contracts that grant access:
+
+- contracts whose `environments` include the environment or are omitted, and whose `expires` is not before the resolution date;
+- with status `active`, or `suspended` if `suspended: true` (the gateway answers `403 contract_suspended`);
+- with the effective rate limit: the plan's `rateLimit` after merging `domain.<env>.yaml`, where each key in the contract's `overrides` replaces the plan's value;
+- with the client's effective `clientId` and its credential reference: the path relative to the environment's `pathPrefix`, or the client's `credential.path`. Never a value.
+
+Expired contracts and contracts for other environments are left out.
+
+## Resolved model
+
+The resolved model is the output of resolution and the input of the renderer. `gwr explain --format json` prints it for the selected APIs.
+
+```json
+{
+  "environment": "prod",
+  "date": "2027-01-15",
+  "apis": [
+    {
+      "api": "billing/invoices",
+      "labels": { "exposure": "partner", "gatewright.org/api": "invoices", "gatewright.org/domain": "billing" },
+      "bindings": ["platform/prod-baseline"],
+      "routes": [
+        {
+          "route": { "path": "/invoices", "methods": ["POST"] },
+          "instances": [
+            {
+              "id": "client-contract",
+              "definition": "client-contract@1.3.0",
+              "directions": ["request"],
+              "phase": { "request": "auth" },
+              "config": { "idHeader": "x-client-id" },
+              "capabilities": ["can-reject", "reads-secrets"],
+              "provides": ["client-identity"],
+              "sources": [
+                { "level": "environment", "resource": "platform/prod-baseline",
+                  "file": "platform/bindings/prod-baseline.yaml", "line": 12 }
+              ],
+              "configSources": { "idHeader": 0 }
+            }
+          ],
+          "request": ["client-contract", "contract-rate-limit", "jwt", "rate-limit"],
+          "response": ["audit-log"]
+        },
+        { "route": { "default": true }, "instances": [], "request": [], "response": [] }
+      ],
+      "contracts": [
+        { "client": "orders/orders-app", "clientId": "orders-app", "plan": "gold", "status": "active",
+          "rateLimit": { "requests": 250, "per": "1s" }, "credential": "orders/orders-app",
+          "expires": "2027-12-31" }
+      ]
+    }
+  ]
+}
+```
+
+- `id` is the definition name for `ref` instances and the policy name for `policy` instances; a second instance of the same definition in one list gets the suffix `#2`.
+- `configSources` maps each property to the index of the entry in `sources` that set its final value.
+- `exemption` is added to an instance that replaced another one, with the exemption's name, mode, replaced instance and expiry date.
+- APIs are sorted by domain and name, routes from most to least specific with the default route last, instances in `instances` by id; `request` and `response` hold the execution order.
+- Values of properties marked `x-type: credential` appear only as their reference `{ "credential": "<path>" }` (S-06).
+
+## Command
+
+```text
+gwr explain <domain>/<api> [<method> <path>] --env <env> [path]
+            [--platform <dir>] [--context repository|platform] [-f <file> | -f -]...
+            [--format text|json] [--now YYYY-MM-DD]
+gwr explain --binding <name> | --binding <domain>/<name> [--env <env>]... [path] [--format text|json]
+```
+
+- With `<method> <path>`, `explain` shows the route chain that a request would use. Without them, it shows all route chains of the API.
+- `--binding` lists the APIs a binding matches per environment, with their number. This belongs in every pull request that changes a binding or a label.
+- `-f` shows the effect of resources that are not yet in the repository, e.g. a changed binding in an editor; scope and context work as in spec 001.
+- Exit codes: 0 if the shown chains resolve without errors, 1 if they have errors (the output then lists the findings), 2 for usage errors and an unknown API, binding or environment.
+
+```text
+$ gwr explain orders/orders POST /webhooks/payment --env prod
+route POST /webhooks/payment
+request
+  auth       hmac-signature@1.0.0       ← exemption orders-webhook, replaces client-contract (until 2027-06-30)
+  post-auth  contract-rate-limit@1.0.0  ← platform binding prod-baseline
+  custom     ip-allow-list@1.2.0        ← api orders; allow narrowed from platform binding internal-networks
+response
+  pre-client audit-log                  ← platform binding prod-baseline (message-logging@1.1.0)
+```
+
+In this example `hmac-signature` identifies the payment provider as a registered client and declares `provides: [client-identity]`, so `contract-rate-limit` keeps working on the webhook route.
+
+## Integration with validate and render
+
+- `gwr validate` resolves every API in the context for every environment in `--env` (default: all) and reports the findings of this spec together with those of spec 001. A finding is reported when the resource it points to is in scope; a finding that involves two resources is reported when one of them is in scope.
+- Entries with errors from spec 001, e.g. `REF_NOT_FOUND`, are left out of resolution, so the same problem is not reported twice.
+- A finding that occurs in many route chains is reported once per code and location. Its message names the number of affected route chains and the first one, e.g. `in prod on 12 routes (first: billing/invoices POST /invoices)`.
+- `gwr render` resolves one environment at the render date and refuses to render if resolution has errors (exit code 1).
+
+## Validation rules
+
+All rules follow spec 001: stable code, severity, file, line, column and message; all rules run; messages name fields by path, never by value.
+
+### Labels and selectors
+
+| Code | Severity | Rule |
+| --- | --- | --- |
+| `LABEL_UNKNOWN` | error | an API label key without a `LabelDefinition` |
+| `LABEL_VALUE` | error | an API label value not listed in `values` |
+| `LABEL_RESERVED` | error | a key with the prefix `gatewright.org/` set in a resource |
+| `LABEL_MISSING` | error | an API without a label marked `required`, checked per environment after merging |
+| `SELECTOR_SYNTAX` | error | an expression that is not `In [...]`, `NotIn [...]`, `Exists` or `DoesNotExist` |
+| `SELECTOR_UNKNOWN` | error | a selector key that is neither defined nor built-in, or a value not allowed by its `LabelDefinition` |
+
+### Bindings and definitions
+
+| Code | Severity | Rule |
+| --- | --- | --- |
+| `BINDING_EMPTY` | error | neither `require` nor `forbid` |
+| `BINDING_PHASE` | error | `phase` names a phase that does not exist in a direction of the instance |
+| `BINDING_ONEOF_CATEGORY` | error | a definition in `oneOf` has another category than `category` |
+| `BINDING_NO_MATCH` | warning | the binding matches no API in any of its environments; only with `--context repository` |
+| `DEF_MERGE` | error | `x-merge` on a type that does not support it, e.g. `min` on a string without `enum` or `x-type: duration`, `intersect` on a scalar |
+
+### Resolution
+
+| Code | Severity | Rule |
+| --- | --- | --- |
+| `RESOLVE_AMBIGUOUS` | error | a `ref` entry of a lower level matches two instances of the same definition |
+| `RESOLVE_VERSION_CONFLICT` | error | entries of one instance resolve to different definition versions |
+| `RESOLVE_LOCKED` | error | a lower level changes a property without `x-merge` |
+| `RESOLVE_LOOSENED` | error | a lower level changes a property against the direction of its `x-merge` |
+| `RESOLVE_CONFLICT` | error | entries of the same level set different values for a locked or `override` property, or different phases |
+| `RESOLVE_CONFIG` | error | the merged configuration of an instance violates `configSchema`, e.g. a `required` property is missing |
+| `RESOLVE_FORBIDDEN` | error | an instance added by an API or route is forbidden by a binding |
+| `RESOLVE_REQUIRE_FORBID_CONFLICT` | error | an instance inserted by a binding is forbidden by a binding |
+| `RESOLVE_REQUIREMENT_UNMET` | error | a route chain has no instance from `oneOf` of a category requirement |
+| `RESOLVE_DEPENDENCY` | error | an instance requires a fact that no earlier instance provides |
+| `RESOLVE_CONTRACTS_UNENFORCED` | warning | an API with plans or active contracts has a route chain without `client-identity` |
+
+### Exemptions
+
+| Code | Severity | Rule |
+| --- | --- | --- |
+| `EXEMPTION_NOT_EXEMPTIBLE` | error | the exemption matches an instance of a binding with `exemptible: false` |
+| `EXEMPTION_LEVEL` | error | a domain exemption for a policy that only platform bindings require |
+| `EXEMPTION_ROUTE_NOT_FOUND` | error | a route in `scope.routes` is not a declared route of the API |
+| `EXEMPTION_DIRECTION` | error | the replacement does not support every direction of the replaced instance |
+| `EXEMPTION_UNUSED` | warning | an active exemption matches no instance |
+
+## Acceptance criteria
+
+1. The example repository of spec 001, extended with the bindings `prod-baseline` and `internal-networks`, the label `exposure` and the exemption `orders-webhook` from this spec, validates with exit code 0. `gwr explain` for every route of every API in `test` and `prod` matches stored golden files in text and JSON.
+2. Every rule in this spec has at least one test repository that triggers exactly that finding, stored as a golden JSON file.
+3. A platform binding requires `ip-allow-list@1` with `allow: [10.0.0.0/8]` (`x-merge: intersect`, items `x-type: cidr`); the API sets `[10.20.0.0/16]`. The result is one instance with `[10.20.0.0/16]` whose `allow` comes from the API. A route setting `[192.168.0.0/16]` produces `RESOLVE_LOOSENED` at the route's line.
+4. `rate-limit` with `requests` (`x-merge: min`): platform 1000, API 100, route 5 gives 5 on the route and 100 on the default route. API 2000 produces `RESOLVE_LOOSENED`. Changing the locked `per` produces `RESOLVE_LOCKED`.
+5. Two platform bindings without `environments` require `rate-limit@1` with `requests` 100 and 50 and the same `per`: one instance with 50, no finding. With `per` 1s and 1m: `RESOLVE_CONFLICT` pointing to both bindings.
+6. The `prod` binding forbids `logs-body`. An API using `message-logging@1` with `includeBody: true` produces `RESOLVE_FORBIDDEN` for `prod` and no finding for `test`; with `includeBody: false`, no finding.
+7. A platform binding requires `message-logging@1` with `includeBody: true`, and `prod-baseline` forbids `logs-body`: `RESOLVE_REQUIRE_FORBID_CONFLICT` naming both bindings, exit code 1.
+8. `exposure: NotIn [internal]` matches an API without the label and an API with `partner`, but not one with `internal`. `exposure: In [external]` does not match an API without the label.
+9. A domain adds `jwt@1` with `defaultPhase: { request: auth }`: the instance is in phase `auth`, after the `auth` instances of platform bindings. A `phase` in the domain's entry produces `POLICY_PHASE_DOMAIN` (spec 001).
+10. Two instances in phase `custom` with both directions, one from a platform binding and one from the API, run platform first on the request and API first on the response.
+11. With the exemption `orders-webhook`, the route chain of `POST /webhooks/payment` in `prod` has `hmac-signature` at the position of `client-contract`; the default route still has `client-contract`. With `--now 2027-07-01`, the route has `client-contract` again, `validate` reports only `EXEMPTION_EXPIRED` (spec 001) and exits with code 0.
+12. An exemption from a binding with `exemptible: false` produces `EXEMPTION_NOT_EXEMPTIBLE`.
+13. `contract-rate-limit` requires `client-identity`; replacing `client-contract` with a replacement that does not provide it produces `RESOLVE_DEPENDENCY` on that route.
+14. A domain binding forbids a capability of a policy that a platform binding requires, and a platform exemption skips that policy for the API: `validate` reports `RESOLVE_REQUIRE_FORBID_CONFLICT` with the suffix "after exemptions expire".
+15. A contract with plan `gold` (`requests: 100`, `200` in `domain.prod.yaml`) and `overrides: { requests: 250 }` resolves to 250 in `prod`; with `suspended: true` its status is `suspended`; after `expires` and in an environment it does not list, it is absent.
+16. `gwr explain --binding prod-baseline --env prod` lists every matching API and their number.
+17. Resolving the same input twice gives byte-identical `gwr explain --format json` output.
+18. Resolution performs no network access and works without Git, as in spec 001.
+19. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, 10 platform bindings and 5 exemptions, still completes in under 2 seconds.
+
+## Open questions
+
+1. **Where are labels defined?** Proposal: the new kind `LabelDefinition` under `platform/labels/`, maintained by the platform team. Alternative: a fixed list built into `gwr`, which needs no new kind but cannot be adapted per organization.
+2. **Can an exemption lift a prohibition?** Proposal: no, exemptions apply only to `require`. Lifting a `forbid`, e.g. body logging for one API during an incident, would need its own mode and makes the strongest rules the weakest point.
+3. **Who enforces expiry on the date itself?** Resolution evaluates `expires` at the render date, so an expired contract or exemption stays active on the gateway until the next push. Proposal: the pipeline templates (G-11) render and push every environment once a day. Alternative: the bundle carries expiry dates and the agent (spec 004) removes entries itself.
+4. **May a route drop a policy of its own API?** Proposal: no; a policy that does not apply everywhere goes on the routes that need it.
+5. **Gateway-specific bindings:** should a binding select by gateway, e.g. a WAF only on the external gateway? Then resolution would run per gateway. Not needed while labels describe exposure.
+6. **More facts:** besides `client-identity`, e.g. `jwt-claims` for A-06?

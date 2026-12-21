@@ -16,7 +16,7 @@ Work through in order. Tick off each task when its tests pass.
 
 ## Schema
 
-- [ ] JSON Schema per kind (`Domain`, `DomainOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `PolicyExemption`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`
+- [ ] JSON Schema per kind (`Domain`, `DomainOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `PolicyExemption`, `LabelDefinition`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`; fields of the policy kinds and `LabelDefinition` as in spec 002
 - [ ] Validate each resource, map errors to node positions, finding `SCHEMA`
 - [ ] `gwr schema export <dir>`
 
@@ -35,7 +35,7 @@ Work through in order. Tick off each task when its tests pass.
 - [ ] References: `REF_NOT_FOUND`, `REF_CROSS_DOMAIN`, `REF_VERSION`, `REF_FORM`
 - [ ] Domains, clients, APIs: `DOMAIN_OWNER`, `CLIENT_ID_DUPLICATE`, `API_HOST_DUPLICATE`, `API_ROUTE_DUPLICATE`
 - [ ] Definitions: `DEF_SCHEMA_INVALID`, `DEF_WHEN`, `DEF_PHASE`, `DEF_SERVICE_IMAGE_CONFLICT`
-- [ ] Policy entries: `POLICY_ENTRY_FORM`, `POLICY_CONFIG`, `POLICY_DIRECTION`, `POLICY_PHASE_DOMAIN`, `POLICY_CREDENTIAL_LITERAL`, `POLICY_FILE_NOT_FOUND`, `POLICY_DUPLICATE_IN_CHAIN`
+- [ ] Policy entries: `POLICY_ENTRY_FORM`, `POLICY_CONFIG` (without `required`), `POLICY_DIRECTION`, `POLICY_PHASE_DOMAIN`, `POLICY_CREDENTIAL_LITERAL`, `POLICY_FILE_NOT_FOUND`, `POLICY_DUPLICATE_IN_CHAIN`
 - [ ] Plans and contracts: `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION`, `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `CONTRACT_SUSPENDED_REASON`, `CONTRACT_OVERRIDE`, `CONTRACT_EXPIRED`, `CONTRACT_EXPIRING`
 - [ ] Exemptions: `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_WILDCARD`, `EXEMPTION_REPLACEMENT`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING`
 - [ ] `--now` flag for the validation date

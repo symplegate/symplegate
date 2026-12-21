@@ -45,7 +45,7 @@ In scope:
 
 Out of scope (later specs):
 
-- Resolving the effective policy chain per API, route and environment: cascade, `require`, `forbid`, `x-merge`, conflicts between bindings, applying exemptions. This is spec 002 (policy resolution), used by both `validate` and `render`.
+- Resolving the effective policy chain per API, route and environment: labels and selectors, cascade, `require`, `forbid`, `x-merge`, conflicts between bindings, applying exemptions. This is [spec 002](../002-policy-resolution/spec.md) (policy resolution), used by `validate`, `render` and `explain`.
 - Rendering Envoy configuration (spec 003).
 - Resolving secrets, loading Wasm modules, the agent (spec 004).
 - `gwr client create` and `gwr access request` (spec 006, CLI for teams).
@@ -62,7 +62,8 @@ The configuration repository is where teams maintain their resources. It is sepa
 │   ├── policy-definitions/<name>/<version>.yaml   # kind: PolicyDefinition
 │   ├── policies/<name>.yaml                       # kind: Policy (optional)
 │   ├── bindings/<name>.yaml                       # kind: PolicyBinding (optional)
-│   └── exemptions/<name>.yaml                     # kind: PolicyExemption (optional)
+│   ├── exemptions/<name>.yaml                     # kind: PolicyExemption (optional)
+│   └── labels/<name>.yaml                         # kind: LabelDefinition (optional, spec 002)
 └── domains/<domain>/
     ├── domain.yaml                                # kind: Domain
     ├── domain.<env>.yaml                          # kind: DomainOverride (optional)
@@ -73,7 +74,7 @@ The configuration repository is where teams maintain their resources. It is sepa
 - **One resource per file.** A file with several YAML documents is an error.
 - **Files are self-describing.** Each file states its identity in its content: `metadata.name` (and `metadata.version` for definitions), or `client` and `api` for contracts. A file read on its own, in a diff or a log, says what it is.
 - **Paths are a checked convention.** Directory and file name must match the content and `kind` (`PATH_MISMATCH`). Renaming or moving a file therefore never changes a resource's identity silently.
-- Names (domains, clients, APIs, plans, environments, policies, bindings, exemptions) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
+- Names (domains, clients, APIs, plans, environments, policies, bindings, exemptions, labels) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
 
 ## Common envelope
 
@@ -88,7 +89,7 @@ spec: { ... }
 
 - `apiVersion` must be `gatewright.org/v1alpha1`. The group follows the Kubernetes convention so the kinds can become CRDs later without renaming.
 - `metadata.name` is required for every kind except `Contract`, whose identity is its `client` and `api`. `PolicyDefinition` additionally requires `metadata.version`, `DomainOverride` requires `metadata.environment`.
-- `metadata.labels` is optional (string to string). Which labels are allowed is defined in spec 002.
+- `metadata.labels` is optional (string to string) and informational only. Binding selectors use the labels of APIs (`apis.<name>.labels`), whose keys and values are defined by `LabelDefinition` resources (spec 002).
 - Unknown fields are errors everywhere (`additionalProperties: false`), except inside `config` blocks, which are checked against the definition's `configSchema`.
 
 ## Resource kinds
@@ -143,7 +144,7 @@ spec:
 | `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<domain>/<client>` |
 | `apis.<name>.host` | yes | unique across all domains |
 | `apis.<name>.upstream` | yes | `http` or `https` URL |
-| `apis.<name>.labels` | no | used by binding selectors (spec 002) |
+| `apis.<name>.labels` | no | used by binding and gateway selectors; keys and values from `LabelDefinition` (spec 002) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
 | `apis.<name>.routes` | no | list of `{ path, methods?, policies }`; `path` is a prefix |
@@ -236,7 +237,8 @@ spec:
 - `directions` is a non-empty subset of `request`, `response`.
 - `defaultPhase` has one entry per direction. Request phases: `pre-auth`, `auth`, `post-auth`, `custom`, `pre-upstream`. Response phases: `post-upstream`, `custom`, `pre-client`. Default: `custom`.
 - `capabilities` entries are either a capability name or `{ name, when?, directions? }`. Names: `reads-body`, `modifies-headers`, `modifies-body`, `logs-metadata`, `logs-headers`, `logs-body`, `reads-secrets`, `calls-external`, `can-reject`. `when` has the form `config.<property>` and must name a boolean property of `configSchema`.
-- `configSchema` must be a valid JSON Schema (draft 2020-12). Allowed extensions: `x-merge` (`intersect`, `min`, `max`, `override`), `x-type: credential` and `x-type: file`.
+- `configSchema` must be a valid JSON Schema (draft 2020-12). Allowed extensions: `x-merge` (`intersect`, `min`, `max`, `override`), `x-type: credential`, `x-type: file`, `x-type: duration` and `x-type: cidr`. How `x-merge`, `duration` and `cidr` take effect is defined in spec 002.
+- `provides` and `requires` are optional lists of facts from a fixed list, e.g. `client-identity`; their effect on the order of policies is defined in spec 002.
 - `implementation.type`:
   - `envoy`: requires `filter`.
   - `wasm`: requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex). This replaces a separate `Artifact` resource.
@@ -256,9 +258,9 @@ implementation:
   onFailure: deny
 ```
 
-### Policy, PolicyBinding, PolicyExemption
+### Policy, PolicyBinding, PolicyExemption, LabelDefinition
 
-On platform level these are files under `platform/policies/`, `platform/bindings/` and `platform/exemptions/`. On domain level they are entries in `domain.yaml`. The `spec` is the same in both places. Their fields are defined in `docs/concept.md`, section "Enforcing Policies"; this spec checks their schema and references only.
+On platform level these are files under `platform/policies/`, `platform/bindings/` and `platform/exemptions/`. On domain level they are entries in `domain.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level, under `platform/labels/`. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema and references only.
 
 ### Policy entries
 
@@ -266,13 +268,15 @@ A policy entry appears in `apis.<name>.policies`, in `routes[].policies`, in a `
 
 ```yaml
 - ref: rate-limit@1          # definition reference
-  config: { ... }            # validated against the definition's configSchema
+  config: { ... }            # validated against the definition's configSchema, without required
   directions: [request]      # optional subset of the definition's directions
 - policy: audit-log          # named policy: domain first, then platform
   directions: [response]
 ```
 
-In `PolicyBinding.require`, entries may additionally carry `phase`, and a third form `{ category, oneOf: [<definition refs>] }`.
+In `PolicyBinding.require`, entries may additionally carry `phase` (only in platform bindings), and a third form `{ category, oneOf: [<definition refs>] }`.
+
+Each entry's `config` is checked against `configSchema` without `required`, because an entry may only tighten a policy that a higher level set (spec 002). Whether the merged configuration is complete is checked on the resolved policy (`RESOLVE_CONFIG`, spec 002).
 
 Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store. Properties marked `x-type: file` take a path relative to the domain directory, which must exist.
 
@@ -312,8 +316,8 @@ All later rules run once on `domain.yaml` and once per environment on the merged
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `REF_NOT_FOUND` | error | referenced client, API, plan, environment, policy or definition does not exist |
-| `REF_CROSS_DOMAIN` | error | `domain/name` used anywhere except `Contract.spec.client` and `Contract.spec.api` |
+| `REF_NOT_FOUND` | error | referenced client, API, plan, environment, policy, binding or definition does not exist |
+| `REF_CROSS_DOMAIN` | error | `domain/name` used anywhere except `Contract.spec.client`, `Contract.spec.api` and `scope.api` of a platform `PolicyExemption` |
 | `REF_VERSION` | error | no definition version matches `name@major` or `name@x.y.z` |
 | `REF_FORM` | error | bare definition name used where a version is required |
 
@@ -335,9 +339,9 @@ All later rules run once on `domain.yaml` and once per environment on the merged
 | `DEF_PHASE` | error | `defaultPhase` names a phase that does not exist for that direction |
 | `DEF_SERVICE_IMAGE_CONFLICT` | error | two definitions (any versions) use the same `service`, but one has `local` and the other not, or their `local.image` or `local.digest` differ |
 | `POLICY_ENTRY_FORM` | error | entry has none or more than one of `ref`, `policy`, `category` |
-| `POLICY_CONFIG` | error | `config` violates the definition's `configSchema` |
+| `POLICY_CONFIG` | error | `config` violates the definition's `configSchema`, ignoring `required` |
 | `POLICY_DIRECTION` | error | `directions` not a subset of the definition's directions |
-| `POLICY_PHASE_DOMAIN` | error | `phase` set outside a `PolicyBinding` |
+| `POLICY_PHASE_DOMAIN` | error | `phase` set outside a platform `PolicyBinding` |
 | `POLICY_CREDENTIAL_LITERAL` | error | a property marked `x-type: credential` holds anything other than `{ credential: <path> }` |
 | `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file` names a file that does not exist in the domain directory |
 | `POLICY_DUPLICATE_IN_CHAIN` | warning | the same definition appears twice in one `policies` list |
