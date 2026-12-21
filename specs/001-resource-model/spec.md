@@ -62,7 +62,7 @@ The configuration repository is where teams maintain their resources. It is sepa
 │   ├── policy-definitions/<name>/<version>.yaml   # kind: PolicyDefinition
 │   ├── policies/<name>.yaml                       # kind: Policy (optional)
 │   ├── policy-bindings/<name>.yaml                # kind: PolicyBinding (optional)
-│   ├── policy-exemptions/<name>.yaml              # kind: PolicyExemption (optional)
+│   ├── exemptions/<name>.yaml                     # kind: Exemption (optional)
 │   ├── label-definitions/<name>.yaml              # kind: LabelDefinition (optional, spec 002)
 │   ├── rulesets/<name>.yaml                       # kind: Ruleset (optional, spec 008)
 │   └── files/                                     # optional: data that platform resources refer to, see Files
@@ -83,6 +83,7 @@ The configuration repository is where teams maintain their resources. It is sepa
 - **Paths are a checked convention.** Directory and file name must match the content and `kind` (`PATH_MISMATCH`). Renaming or moving a file therefore never changes a resource's identity silently.
 - **Directories are named after their kind:** the kind in plural, in lower case with `-` between words, without abbreviations, e.g. `PolicyBinding` in `policy-bindings/` and `LabelDefinition` in `label-definitions/`. Directories that hold data instead of resources, such as `files/`, keep their own name.
 - Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels, rulesets, rules) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
+- **An API's version is part of its name** (decided): an incompatible version is an API of its own with the suffix `-v<number>`, e.g. `invoices-v2`. A name without suffix is version 1. Rules for versions are in spec 008.
 
 ### Files
 
@@ -158,7 +159,7 @@ spec:
 
   policies: {}                             # optional named policies of the group
   policyBindings: {}                       # optional bindings for the group's subtree
-  policyExemptions: {}                     # optional exemptions from the group's bindings and rulesets
+  exemptions: {}                           # optional exemptions from the group's bindings and rulesets
   rulesets: {}                             # optional rules for API definitions in the group's subtree (spec 008)
 ```
 
@@ -178,7 +179,7 @@ spec:
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
 | `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
-| `policies`, `policyBindings`, `policyExemptions`, `rulesets` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `PolicyExemption`, `Ruleset`; keys are named after the kind, like the platform directories |
+| `policies`, `policyBindings`, `exemptions`, `rulesets` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `Exemption`, `Ruleset`; keys are named after the kind, like the platform directories |
 
 #### Groups and references
 
@@ -196,7 +197,7 @@ groups/
 - **Every group directory has a `group.yaml`,** also when it only structures, e.g. `sales` above.
 - **Segments** follow the name pattern, must not contain `--` and must not be `contracts` or `files`. A path has at most four segments.
 - **Exactly one owning group per resource:** a client or API belongs to the group whose `group.yaml` lists it.
-- **References within the own group** use the name only. **References across groups** have the form `<group-path>:<name>`, e.g. `sales/orders:orders-app`, and are allowed only in `Contract.spec.client`, `Contract.spec.api` and `scope.api` of a `PolicyExemption` (spec 002).
+- **References within the own group** use the name only. **References across groups** have the form `<group-path>:<name>`, e.g. `sales/orders:orders-app`, and are allowed only in `Contract.spec.client`, `Contract.spec.api` and `scope.api` of an `Exemption` (spec 002).
 - **Inheritance** of bindings, named policies and exemptions through the tree is resolved in spec 002. This spec checks only that `owner` is set on every top-level group.
 
 ### GroupOverride
@@ -307,9 +308,9 @@ implementation:
   onFailure: deny
 ```
 
-### Policy, PolicyBinding, PolicyExemption, LabelDefinition
+### Policy, PolicyBinding, Exemption, LabelDefinition
 
-On platform level these are files under `platform/policies/`, `platform/policy-bindings/` and `platform/policy-exemptions/`. On group level they are entries in `group.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level, under `platform/label-definitions/`. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema and references only.
+On platform level these are files under `platform/policies/`, `platform/policy-bindings/` and `platform/exemptions/`. On group level they are entries in `group.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level, under `platform/label-definitions/`. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema and references only.
 
 ### Ruleset
 
@@ -340,7 +341,7 @@ Config properties marked `x-type: credential` take `{ credential: <path> }`, a l
 | --- | --- |
 | `name@1` | highest version with major 1 |
 | `name@1.2.3` | exactly this version |
-| `name` | the definition name, any version (only in `PolicyExemption.ref` and `forbid.definitions`) |
+| `name` | the definition name, any version (only in `Exemption.ref` and `forbid.definitions`) |
 
 ## Validation rules
 
@@ -371,7 +372,7 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `REF_NOT_FOUND` | error | referenced client, API, plan, environment, policy, binding or definition does not exist |
-| `REF_CROSS_GROUP` | error | `<group-path>:<name>` used anywhere except `Contract.spec.client`, `Contract.spec.api` and `PolicyExemption.spec.scope.api` |
+| `REF_CROSS_GROUP` | error | `<group-path>:<name>` used anywhere except `Contract.spec.client`, `Contract.spec.api` and `Exemption.spec.scope.api` |
 | `REF_VERSION` | error | no definition version matches `name@major` or `name@x.y.z` |
 | `REF_FORM` | error | bare definition name used where a version is required, or `Contract.spec.client` or `Contract.spec.api` not in the form `<group-path>:<name>` |
 

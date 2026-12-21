@@ -23,7 +23,7 @@ Background: [docs/concept.md](../../docs/concept.md), sections "Groups and Refer
 
 In scope:
 
-- Fields of `Policy`, `PolicyBinding` and `PolicyExemption`, and the new optional kind `LabelDefinition`. Spec 001 checks their schema and references; this spec defines what they mean.
+- Fields of `Policy`, `PolicyBinding` and `Exemption`, and the new optional kind `LabelDefinition`. Spec 001 checks their schema and references; this spec defines what they mean.
 - Labels and selectors.
 - Which bindings apply to an API, through the group tree.
 - Building policy instances from entries and merging their configuration across levels (`x-merge`).
@@ -84,7 +84,7 @@ apis:
 ```
 
 - Keys and values follow the name pattern of spec 001 (lowercase letters, digits and `-`).
-- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group and `gatewright.org/api` with its name. An API with an OpenAPI or WSDL document also has `gatewright.org/stage` with `development` or `stable`, from the version of the document in this environment (spec 009). Teams cannot set keys with the prefix `gatewright.org/`.
+- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group, `gatewright.org/api` with its name and `gatewright.org/version` with its version, e.g. `v2` for `invoices-v2` and `v1` for a name without suffix (spec 008). An API with an OpenAPI or WSDL document also has `gatewright.org/stage` with `development` or `stable`, from the version of the document in this environment (spec 009). Teams cannot set keys with the prefix `gatewright.org/`.
 - `metadata.labels` of any kind stay informational and are never used by selectors.
 - An API's labels in an environment are its labels after merging `group.<env>.yaml`, plus the built-in labels. Labels are not inherited from groups; the group is selected with `gatewright.org/group`.
 
@@ -158,7 +158,7 @@ selector: {}
 
 ## Policy resources
 
-`Policy`, `PolicyBinding` and `PolicyExemption` have the same `spec` as a platform file and as an entry in `group.yaml` (under `policies`, `policyBindings` and `policyExemptions`), except where noted.
+`Policy`, `PolicyBinding` and `Exemption` have the same `spec` as a platform file and as an entry in `group.yaml` (under `policies`, `policyBindings` and `exemptions`), except where noted.
 
 ### Policy
 
@@ -238,12 +238,12 @@ spec:
 - `place` lets the platform give a group or a set of APIs another phase for a policy than the definition's default, permanently and without forcing the policy on anyone. Teams still cannot choose phases themselves.
 - A phase given as a string must exist in every direction of the instance. Only `custom` exists in both directions; a policy with both directions and a platform phase needs the map form, e.g. `{ request: pre-upstream, response: pre-client }`.
 
-### PolicyExemption
+### Exemption
 
 ```yaml
-# platform/policy-exemptions/orders-webhook.yaml
+# platform/exemptions/orders-webhook.yaml
 apiVersion: gatewright.org/v1alpha1
-kind: PolicyExemption
+kind: Exemption
 metadata:
   name: orders-webhook
 spec:
@@ -261,9 +261,9 @@ spec:
 ```
 
 ```yaml
-# platform/policy-exemptions/invoices-incident-logging.yaml
+# platform/exemptions/invoices-incident-logging.yaml
 apiVersion: gatewright.org/v1alpha1
-kind: PolicyExemption
+kind: Exemption
 metadata:
   name: invoices-incident-logging
 spec:
@@ -361,7 +361,7 @@ apis:
 ```
 
 - `drop` lists instance ids as in the resolved model: the definition name, the entry's `id` or the policy name. The route chain ignores the API's entries for these instances.
-- Only the API's own entries can be dropped. If an entry of a binding remains for the instance after exemptions, the instance stays and the finding is `RESOLVE_DROP_REQUIRED`; leaving out a required policy needs a `PolicyExemption`.
+- Only the API's own entries can be dropped. If an entry of a binding remains for the instance after exemptions, the instance stays and the finding is `RESOLVE_DROP_REQUIRED`; leaving out a required policy needs an `Exemption`.
 - An id that matches no instance with an entry of the API is `RESOLVE_DROP_UNKNOWN`.
 - All checks still run on the route chain. A platform requirement such as `{ category: authentication, oneOf: [...] }` for external APIs fails with `RESOLVE_REQUIREMENT_UNMET` if the route drops its only authentication.
 - This keeps new routes protected: a new route gets every policy of its API, so a forgotten `drop` leaves a route protected, while a forgotten policy entry would leave it open.
@@ -468,7 +468,7 @@ An exemption is active in an environment at an instant if the environment is lis
 - the instance's definition name is `ref`;
 - for `skip` and `replace`, the instance has an entry from a binding of the exemption's level; for `allow`, a binding of the exemption's level forbids the instance. A platform exemption covers platform bindings (levels platform and environment), a group exemption the bindings of its own group; with `binding`, only that binding.
 
-Approval follows the level of the rule: an exemption from a platform rule is a file under `platform/policy-exemptions/`, which `CODEOWNERS` assigns to the platform team, so the platform team must approve every exemption from its requirements and prohibitions.
+Approval follows the level of the rule: an exemption from a platform rule is a file under `platform/exemptions/`, which `CODEOWNERS` assigns to the platform team, so the platform team must approve every exemption from its requirements and prohibitions.
 
 Effect:
 
@@ -550,7 +550,7 @@ The resolved model is the output of resolution and the input of the renderer. `g
     {
       "api": "billing:invoices",
       "labels": { "exposure": "partner", "gatewright.org/api": "invoices", "gatewright.org/group": "billing",
-                  "gatewright.org/stage": "stable" },
+                  "gatewright.org/stage": "stable", "gatewright.org/version": "v1" },
       "bindings": ["prod-baseline"],
       "routes": [
         {

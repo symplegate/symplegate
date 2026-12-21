@@ -314,7 +314,7 @@ A team maintains one file per group, `group.yaml`, for everything the group owns
 platform/
 ├── environments/<env>.yaml                    # incl. secret store
 ├── policy-definitions/<name>/<version>.yaml   # incl. Wasm image and digest
-├── policies/  policy-bindings/  policy-exemptions/  label-definitions/   # optional
+├── policies/  policy-bindings/  exemptions/  label-definitions/   # optional
 ├── rulesets/  files/api-rules/                # optional, proposal: rules for API definitions (spec 008)
 groups/<path>/                                 # nested, e.g. groups/sales/orders/
 ├── group.yaml                                 # owner, clients, APIs with plans and policies
@@ -341,7 +341,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 | `PolicyDefinition` | `platform/policy-definitions/` | platform team | template of a policy: interface and implementation, incl. Wasm module |
 | `Policy` | `platform/policies/` or `policies` in `group.yaml` | platform or owning team | configured use of a definition, when several APIs or bindings share it (from V1) |
 | `PolicyBinding` | `platform/policy-bindings/` or `policyBindings` in `group.yaml` | platform or owning team | required and forbidden policies for many APIs |
-| `PolicyExemption` | `platform/policy-exemptions/` or `policyExemptions` in `group.yaml`, at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
+| `Exemption` | `platform/exemptions/` or `exemptions` in `group.yaml`, at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
 | `LabelDefinition` | `platform/label-definitions/` | platform team | optional: allowed values of a label and whether every API must set it (spec 002) |
 | `Ruleset` | `platform/rulesets/` or `rulesets` in `group.yaml` | platform or owning team | proposal: rules for the definition of APIs, checked by `gwr validate` (spec 008) |
 
@@ -602,8 +602,8 @@ Lower levels may only tighten. The definition sets how a field is merged with `x
 ### Exemptions
 
 ```yaml
-# platform/policy-exemptions/orders-webhook.yaml (exemption from a platform rule)
-kind: PolicyExemption
+# platform/exemptions/orders-webhook.yaml (exemption from a platform rule)
+kind: Exemption
 metadata: { name: orders-webhook }
 spec:
   ref: client-contract
@@ -620,7 +620,7 @@ spec:
 
 - **Scope:** always one policy and one API, optionally individual routes and environments. Wildcards such as `api: "*"` are not allowed.
 - **`skip` or `replace`** exempt from a requirement: `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected. **`allow`** lifts a prohibition, e.g. body logging for one API during an incident; after expiry the policy is left out again (decided, spec 002).
-- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/policy-exemptions/`, one from a group rule an entry under `policyExemptions` in the `group.yaml` of the group that issued it.
+- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/exemptions/`, one from a group rule an entry under `exemptions` in the `group.yaml` of the group that issued it.
 - **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error. The gateway switches at the expiry instant by itself, as for contracts, and `gwr validate` already checks the state after expiry when the exemption is written (spec 002).
 - **Not exemptible** is anything marked `exemptible: false`.
 
@@ -673,8 +673,8 @@ spec:
 - **Three rule forms** (languages decided, open decision 21)**:** an expression in CEL over the API with its routes, plans, contracts and resolved policies; a ruleset in the Spectral format for the OpenAPI document; built-in checks such as incompatible changes.
 - **Step-by-step introduction:** `enforce: warn` only reports, `new` blocks new violations and leaves existing ones as warnings, `all` blocks every violation. For `new` and for rules about changes, the pipeline passes the state before the change as a directory (`gwr validate --base`); `gwr` still reads no Git.
 - **Where rules apply:** the platform decides per ruleset with a selector on labels, group, API or version, and with a list of environments. `selector: {}` covers everything.
-- **Versions:** an incompatible version is an API of its own. `gwr` derives the version from the name (`invoices-v2` is version 2 of `invoices`), so rules can select versions (`gatewright.org/version: NotIn [v1]`) and compare them, e.g. "the previous version must be deprecated" (proposal, open decision 23).
-- **Levels:** groups can add rulesets for their subtree. Rules only add up; nobody can switch off a rule from above. Exemptions use `PolicyExemption` with the field `rule`, with expiry and approval as for policies.
+- **Versions:** an incompatible version is an API of its own. `gwr` derives the version from the name (`invoices-v2` is version 2 of `invoices`), so rules can select versions (`gatewright.org/version: NotIn [v1]`) and compare them, e.g. "the previous version must be deprecated" (version in the name decided, open decision 23).
+- **Levels:** groups can add rulesets for their subtree. Rules only add up; nobody can switch off a rule from above. Exemptions use `Exemption` with the field `rule`, with expiry and approval as for policies.
 - **The OpenAPI or WSDL document becomes a field of the API.** Rules, reports and validator policies use the same document, and a platform binding can require `oas-validation` for all external APIs without knowing their files.
 - **Lifecycle:** the gateway announces deprecation and sunset with the standard headers `Deprecation` ([RFC 9745](https://datatracker.ietf.org/doc/html/rfc9745)) and `Sunset` ([RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)); `gwr report` lists the clients that still have to migrate. What happens after the sunset is configurable per API (decided): with `afterSunset: keep` it keeps running, with `gone` the gateway answers `410 Gone` from that date on.
 
@@ -1093,7 +1093,7 @@ The specification is split into separate chapters so that format, runtime and po
 | --- | --- | --- | --- |
 | 0 | Overview | goals, non-goals, terms, audiences | open |
 | 1 | Requirements | this feature list with IDs and phases | draft |
-| 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, PolicyExemption, Gateway; proposal: Ruleset | draft, see specs 001 and 008 |
+| 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, Exemption, Gateway; proposal: Ruleset | draft, see specs 001 and 008 |
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
 | 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | exists, needs revision |
@@ -1135,5 +1135,5 @@ The first three items affect architecture and MVP the most.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
 21. **Which language for governance rules?** Decided: CEL for rules about API definitions and the Spectral format for OpenAPI documents, both embedded in `gwr`. Rejected: Rego (OPA). It could replace CEL, but not the Spectral format, needs longer rules for simple conditions, and there is no existing OPA installation to build on. Examples and figures on adoption and maintenance are in [rule-languages.md](../specs/008-api-governance/rule-languages.md).
 22. **What happens after the sunset date of an API?** Decided: configurable per API with `afterSunset`. `keep` only announces the date and leaves the API running, `gone` makes the gateway answer `410 Gone` from that date on, switched by a time slice. Proposal: `keep` is the default; the platform can prescribe a value with a ruleset. See spec 008.
-23. **How does `gwr` know the version of an API?** Proposal: from the name, `invoices-v2` is version 2 of `invoices`, and a name without suffix is version 1. Alternatives: a field `version` with a reference to the previous version, or several versions inside one API entry.
+23. **How does `gwr` know the version of an API?** Decided: from the name. `invoices-v2` is version 2 of `invoices`, and a name without suffix is version 1. Rejected: `invoices@2`, a field `version`, a list of versions without names, and several versions inside one API entry; the reasons are in spec 008.
 24. **How is an API document marked as in development or stable?** Decided: by its semantic version, `1.5.0-dev.3` is in development and `1.5.0` is stable. Rejected: a field `stage` in `group.yaml`, which could contradict the document, and the place, i.e. a document in `group.<env>.yaml` is in development and one in `group.yaml` is stable, which cannot express a new API without a stable version. See spec 009.
