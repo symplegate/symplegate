@@ -52,7 +52,7 @@ state:  starting → applying → idle ⇄ applying
 ## Final content and versions
 
 1. Parse the rendered file into a `yaml.Node`.
-2. Walk the tree; for every scalar whose value matches `^\$\{gwr:credential:([a-z0-9.-]+)\}$`, replace the node by a string scalar or a sequence, according to the format of the credential entry.
+2. Walk the tree; for every scalar whose value matches `^\$\{gwr:credential:([^}]+)\}$`, replace the node by a string scalar or a sequence, according to the format of the credential entry.
 3. Remove a top-level `version_info` if present (it should not be), encode, hash, set `version_info: v-<16 hex>`, encode again.
 4. Compare with the bytes on disk.
 

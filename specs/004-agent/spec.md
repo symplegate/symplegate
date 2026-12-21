@@ -261,7 +261,7 @@ If Envoy rejected a file at startup, there is no previous configuration to retur
 | `kubernetes` | – | conflicts with the decision that the agent does not talk to the Kubernetes API; proposal: remove it from spec 001 and use `file` with a mounted Secret |
 | cloud secret managers | later | – |
 
-`<path>` is the `path` of the manifest's `credentials` entry, relative to `pathPrefix` (spec 005).
+`<path>` is the `path` of the manifest's `credentials` entry, relative to `pathPrefix` (spec 005). For a client it is `<group-path>/<client>`, e.g. `sales/orders/orders-app` (concept, Groups and References).
 
 ### Vault
 
@@ -302,7 +302,7 @@ The agent reads all values every `credentials.refreshInterval`. With 200 clients
 
 - **Wasm modules:** pulled as `image@digest`. The image must match `allowedSources`. The agent accepts OCI artifacts in the [Wasm OCI artifact layout](https://tag-runtime.cncf.io/wgs/wasm/deliverables/wasm-oci-artifact/) of the CNCF with exactly one layer of media type `application/wasm` (documented there); other formats are an open question. It checks the layer digest and `limits.wasmBytes` and writes the module to the path from the manifest (`wasm/<name>-<digest>.wasm`), which is never overwritten.
 - **No separate module signature:** the signed manifest pins the module's digest, so the bundle signature covers the module.
-- **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<domain>/<path>` by atomic rename, before the ECDS file that points to it. The validator watches its directory and switches when it sees the move (concept, Local ext_proc Services).
+- **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/<path>` by atomic rename, before the ECDS file that points to it. The validator watches its directory and switches when it sees the move (concept, Local ext_proc Services).
 - **State in `/var/lib/gwr/`:** `state.json` (applied and previous digest, version and SHA-256 of every written file, rejected digests), the rendered content of the applied and the previous bundle with placeholders, and Wasm modules by digest. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
 - **Registry unreachable:** running pods are not affected (R-05). An agent restart continues from the state without the registry, and an Envoy restart reads the files from its volume. A new pod needs the registry; see open questions (E-09).
 
@@ -425,7 +425,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 4. A bundle that changes only one contract rewrites exactly one ECDS file; `listener_manager.lds.update_attempt` does not change.
 5. A bundle with an ECDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
 6. If Envoy rejects the LDS file of the first bundle, Envoy's `/ready` returns 200 but `/envoy/ready` returns 503.
-7. A domain removed in a new bundle: its RDS and ECDS files are deleted only after LDS is confirmed; a Wasm module is deleted only once no ECDS file references it.
+7. A group removed in a new bundle: the RDS and ECDS files of its HCM are deleted only after LDS is confirmed; a Wasm module is deleted only once no ECDS file references it.
 8. Changing a client's hash in the store changes the ECDS file within `refreshInterval` plus confirmation; no other file is written and Envoy does not restart. With `sha256Previous` set, requests with the old and the new secret succeed.
 9. With the secret store unreachable, no file changes, `AGENT_SECRET_STORE` is reported, and the gateway keeps serving; when the store is back, the pending bundle is applied.
 10. A client whose hash is not found is denied, all other clients work, and `/status` lists its credential id (if the proposal under Missing values is accepted).
