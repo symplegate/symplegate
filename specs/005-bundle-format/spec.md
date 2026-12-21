@@ -63,7 +63,7 @@ out/
 │   ├── rds/<route-config>.yaml    # one resource per file
 │   ├── ecds/<filter-config>.yaml  # one resource per file
 │   └── sds/<secret>.yaml          # one resource per file
-├── files/<group-path>/<digest>/<path>   # validator data referenced via x-type: file, also with x-from
+├── files/<group-path>/<digest>/<path>   # validator data referenced via x-type: file, also with x-from; <path> is the path below files/ of the group
 └── schedule/<n>/envoy/...         # files that change at boundary n (see Schedule)
 ```
 
@@ -92,7 +92,7 @@ out/
   "files": [
     { "path": "envoy/lds.yaml", "type": "lds", "sha256": "..." },
     { "path": "envoy/ecds/billing-client-contract.yaml", "type": "ecds", "sha256": "..." },
-    { "path": "files/billing/9f2c4e1ab03d/invoices/1.4.2/openapi.yaml", "type": "data", "sha256": "..." }
+    { "path": "files/billing/9f2c4e1ab03d/api-specs/invoices/1.4.2/openapi.yaml", "type": "data", "sha256": "..." }
   ],
   "artifacts": [
     { "type": "wasm", "name": "client-contract",

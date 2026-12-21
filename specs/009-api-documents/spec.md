@@ -32,7 +32,7 @@ In scope:
 Out of scope:
 
 - The validator itself, e.g. which parts of a request it checks (own spec for V-01 and V-02).
-- Schemas that belong to a single policy instead of an API, e.g. a JSON Schema for V-03. They stay a property with `x-type: file` in the policy's `config`; versions and stages do not apply to them.
+- Schemas that belong to a single policy instead of an API, e.g. a JSON Schema for V-03. They lie under `files/policy-data/` (spec 001) and stay a property with `x-type: file` in the policy's `config`; versions and stages do not apply to them.
 - Generating `group.yaml` from a document (G-10).
 - A portal that publishes documents. `gwr report --format json` provides version, stage and path per environment for one.
 
@@ -53,7 +53,7 @@ Teams therefore name the document once, at the API, and never in the policy:
 # groups/billing/group.yaml, excerpt
 apis:
   invoices:
-    openapi: files/invoices/1.4.2/openapi.yaml
+    openapi: files/api-specs/invoices/1.4.2/openapi.yaml
     policies:
       - ref: oas-validation@1        # takes the document from openapi
 ```
@@ -86,8 +86,8 @@ Decided (open decision 24): the version of a document shows whether it is in dev
 - **Why the version:** semantic versioning already defines both rules. A version with a suffix after a hyphen is a pre-release that may still break, and a released version must not be modified (documented, [items 3 and 9](https://semver.org/)). Build tools already produce such versions, the stage cannot contradict the document, and everyone who reads the document sees it.
 - **`deprecated` is not a stage of a document.** An API is deprecated, not a file; see `lifecycle` in spec 008.
 - **Development and `v0` differ.** `v0` is an API without a promise of compatibility that real clients may use, also in `prod`. A development document is an unfinished version that never reaches `prod`.
-- **WSDL has no version field** (documented, [WSDL 1.1](https://www.w3.org/TR/wsdl.html)). Its version is the name of the directory that contains the document, e.g. `files/ledger/2.1.0/ledger.wsdl`.
-- **The path is free for OpenAPI,** e.g. `files/invoices.oas.yaml`. `gwr document import` uses one directory per version. When a new version replaces an old one, Git recognizes the moved file as a rename and the pull request shows only the changed lines. The first development version next to a stable one appears as a new file (both tested with a small document); there `openapi-breaking` points out what matters for clients.
+- **WSDL has no version field** (documented, [WSDL 1.1](https://www.w3.org/TR/wsdl.html)). Its version is the name of the directory that contains the document, e.g. `files/api-specs/ledger/2.1.0/ledger.wsdl`.
+- **For OpenAPI, the path below `files/api-specs/` is free** (spec 001), e.g. `files/api-specs/invoices/openapi.yaml`. `gwr document import` uses one directory per version. When a new version replaces an old one, Git recognizes the moved file as a rename and the pull request shows only the changed lines. The first development version next to a stable one appears as a new file (both tested with a small document); there `openapi-breaking` points out what matters for clients.
 
 The stage is available in three places:
 
@@ -106,7 +106,7 @@ The stage is available in three places:
 apis:
   invoices:
     upstream: https://invoices.internal
-    openapi: files/invoices/1.4.2/openapi.yaml
+    openapi: files/api-specs/invoices/1.4.2/openapi.yaml
 ```
 
 ```yaml
@@ -114,7 +114,7 @@ apis:
 apis:
   invoices:
     upstream: https://invoices.test.internal
-    openapi: files/invoices/1.5.0-dev.3/openapi.yaml
+    openapi: files/api-specs/invoices/1.5.0-dev.3/openapi.yaml
 ```
 
 | Step | `group.yaml` | `group.test.yaml` | `test` validates against | `prod` validates against |
@@ -146,6 +146,7 @@ spec:
 ```
 
 - **`document-immutable`** is a new built-in rule and, like `openapi-breaking`, a change rule that needs `--base`. It is violated if the document of the API has the same stable version as in the base but other content. Comments and formatting do not count, files the document references do. Going back to an older version is allowed, so a rollback by Git revert (G-08) passes.
+- **Shared files,** e.g. `files/api-specs/shared/types.xsd`, belong to every document that references them. Changing one violates `immutable` for all stable documents that use it. A shared file therefore needs a new path for new content, e.g. `shared/1.1.0/types.xsd`.
 - **`openapi-breaking`** (spec 008) compares a stable document with the base, as before. A development document is compared with the document in `group.yaml` instead, and violations are only warnings. The team thus sees early that `1.5.0` would break clients, but can keep working. If `group.yaml` itself names a development version, there is nothing to compare with.
 - **Bindings can treat both stages differently,** e.g. only report violations of a development document but reject requests that violate a stable one:
 
@@ -174,7 +175,7 @@ A new API has no stable document yet, so its first version, e.g. `1.0.0-dev.1`, 
 apis:
   refunds:
     environments: [test]             # optional, default: all
-    openapi: files/refunds/1.0.0-dev.1/openapi.yaml
+    openapi: files/api-specs/refunds/1.0.0-dev.1/openapi.yaml
 ```
 
 - In other environments the API does not exist: no routes, no checks, no contracts.
@@ -190,16 +191,16 @@ gwr document import <group-path>:<api> <file> [--env <env>[,<env>]...] [--versio
 ```text
 $ gwr document import billing:invoices ../invoices/build/openapi.yaml --env test
 version    1.5.0-dev.3 (development)
-written    groups/billing/files/invoices/1.5.0-dev.3/openapi.yaml
-           groups/billing/files/invoices/1.5.0-dev.3/schemas/money.yaml
+written    groups/billing/files/api-specs/invoices/1.5.0-dev.3/openapi.yaml
+           groups/billing/files/api-specs/invoices/1.5.0-dev.3/schemas/money.yaml
 changed    groups/billing/group.test.yaml: openapi 1.5.0-dev.2 -> 1.5.0-dev.3
-removed    groups/billing/files/invoices/1.5.0-dev.2/
+removed    groups/billing/files/api-specs/invoices/1.5.0-dev.2/
 ```
 
-- **Copies** the document and every file it references into `files/<api>/<version>/`. References must be relative and stay inside the directory of the document.
+- **Copies** the document and every file it references into `files/api-specs/<api>/<version>/`. References must be relative and stay inside the directory of the document.
 - **Stable version:** sets `openapi` or `wsdl` in `group.yaml` and removes overrides that name a lower version. An override with a higher one, e.g. `1.6.0-dev.1`, stays.
 - **Development version:** sets the override of the environments in `--env`; `group.yaml` must already name a document, because an override cannot add a field (spec 001). Without `--env`, it is written to `group.yaml`, which is allowed only if no stable version stands there.
-- **Removes** version directories of this API that nothing in the repository references anymore. Older versions remain in the Git history.
+- **Removes** version directories of this API that nothing in the repository references anymore. Otherwise `gwr validate` would report them as `FILE_UNUSED` (spec 001). Older versions remain in the Git history.
 - **`--version`** is required for WSDL and not allowed for OpenAPI.
 - **Refuses** a stable version that already exists with other content (`DOCUMENT_CHANGED`) and leaves all files unchanged.
 - **Changes only files.** Like the other team commands (spec 006) it uses neither Git nor the network; the pipeline commits and opens the pull request (decided, concept). All other lines and comments in `group.yaml` stay as they are.
@@ -246,7 +247,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 ## Acceptance criteria
 
-1. In the example of "Development in test, stable in prod", `oas-validation` resolves to `files/invoices/1.5.0-dev.3/openapi.yaml` in `test` and to `files/invoices/1.4.2/openapi.yaml` in `prod`. `gwr explain` shows the API field and the file that sets it.
+1. In the example of "Development in test, stable in prod", `oas-validation` resolves to `files/api-specs/invoices/1.5.0-dev.3/openapi.yaml` in `test` and to `files/api-specs/invoices/1.4.2/openapi.yaml` in `prod`. `gwr explain` shows the API field and the file that sets it.
 2. `1.5.0-dev.3`, `1.5.0-rc.1` and `1.5.0-SNAPSHOT` have the stage `development`; `1.5.0` and `1.5.0+build.7` have the stage `stable`; `1.5`, `v1` and `2026-12-21` are `DOCUMENT_VERSION`.
 3. With the ruleset `stable-documents`, a development version in `group.yaml` produces `RULE_VIOLATED` for `released` in `prod`, unless the API has `environments: [test]`.
 4. A changed description in the stable version 1.4.2 produces `RULE_VIOLATED` for `immutable`, also if only a referenced file changed. A changed comment, a new version, going back from 1.5.0 to 1.4.2 and a changed development version do not.

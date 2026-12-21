@@ -13,7 +13,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## Rulesets
 
-- [ ] JSON Schema for `Ruleset`; load from `platform/rulesets/` and from `rulesets` in `group.yaml`; `platform/files/` as a known directory
+- [ ] JSON Schema for `Ruleset`; load from `platform/rulesets/` and from `rulesets` in `group.yaml`; `files/api-rules/` as a known directory
 - [ ] Select APIs per ruleset and environment; finding `RULESET_NO_MATCH`
 - [ ] Input variables per target, unset values as in the spec, credentials only as references
 - [ ] Variables `previous` and `versions`
@@ -24,7 +24,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 - [ ] Compare `vacuum` with Spectral on the standard rulesets and at least one published style guide
 - [ ] Check Spectral files: only local `extends`, no custom functions; finding `RULESET_OPENAPI`
-- [ ] Run OpenAPI rules, map severity and location
+- [ ] Run OpenAPI rules, map severity and location; the same document in YAML and JSON gives the same findings
 
 ## Base and enforcement
 
