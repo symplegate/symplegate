@@ -61,9 +61,9 @@ The configuration repository is where teams maintain their resources. It is sepa
 │   ├── environments/<env>.yaml                    # kind: Environment
 │   ├── policy-definitions/<name>/<version>.yaml   # kind: PolicyDefinition
 │   ├── policies/<name>.yaml                       # kind: Policy (optional)
-│   ├── bindings/<name>.yaml                       # kind: PolicyBinding (optional)
-│   ├── exemptions/<name>.yaml                     # kind: PolicyExemption (optional)
-│   └── labels/<name>.yaml                         # kind: LabelDefinition (optional, spec 002)
+│   ├── policy-bindings/<name>.yaml                # kind: PolicyBinding (optional)
+│   ├── policy-exemptions/<name>.yaml              # kind: PolicyExemption (optional)
+│   └── label-definitions/<name>.yaml              # kind: LabelDefinition (optional, spec 002)
 └── groups/<path>/                                 # e.g. groups/sales/orders/
     ├── group.yaml                                 # kind: Group
     ├── group.<env>.yaml                           # kind: GroupOverride (optional)
@@ -75,6 +75,7 @@ The configuration repository is where teams maintain their resources. It is sepa
 - **One resource per file.** A file with several YAML documents is an error.
 - **Files are self-describing.** Each file states its identity in its content: `metadata.name` (and `metadata.version` for definitions), or `client` and `api` for contracts. A file read on its own, in a diff or a log, says what it is.
 - **Paths are a checked convention.** Directory and file name must match the content and `kind` (`PATH_MISMATCH`). Renaming or moving a file therefore never changes a resource's identity silently.
+- **Directories are named after their kind:** the kind in plural, in lower case with `-` between words, without abbreviations, e.g. `PolicyBinding` in `policy-bindings/` and `LabelDefinition` in `label-definitions/`. Directories that hold data instead of resources, such as `files/`, keep their own name.
 - Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
 
 ## Common envelope
@@ -280,7 +281,7 @@ implementation:
 
 ### Policy, PolicyBinding, PolicyExemption, LabelDefinition
 
-On platform level these are files under `platform/policies/`, `platform/bindings/` and `platform/exemptions/`. On group level they are entries in `group.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level, under `platform/labels/`. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema and references only.
+On platform level these are files under `platform/policies/`, `platform/policy-bindings/` and `platform/policy-exemptions/`. On group level they are entries in `group.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level, under `platform/label-definitions/`. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema and references only.
 
 ### Policy entries
 
