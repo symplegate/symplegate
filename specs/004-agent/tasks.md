@@ -17,7 +17,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 - [ ] Resolve the environment tag by HEAD request; registry auth file; `allowedSources`; `AGENT_REGISTRY`, `AGENT_SOURCE`
 - [ ] Local OCI image layout as source (`bundle.layout`)
-- [ ] Checks of spec 005 steps 1 to 5 with the agent's status codes; `limits` while unpacking
+- [ ] Checks of spec 005 steps 1 to 6 with the agent's status codes; `limits` while unpacking
 
 ## Credentials
 

@@ -211,7 +211,7 @@ The agent writes in stages, so that a resource exists before anything references
 | 5 | removes files that are no longer listed and Wasm modules that no ECDS file references | – |
 
 - **Why this order:** routes and filter configurations reference clusters (e.g. `ext_authz`, the JWKS cluster of `jwt_authn`), clusters reference SDS secrets, listeners reference RDS and ECDS files. An HTTP filter whose ECDS configuration is missing answers `500` (documented, [extension configuration](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/extension)). Both gauges are documented ([cluster manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/upstream/cluster_manager/cluster_stats), [listener manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/stats)).
-- **Same order in spec 005:** spec 005, step 7 of "Applying a bundle", uses these stages; this section adds what the agent waits for.
+- **Same order in spec 005:** spec 005, step 8 of "Applying a bundle", uses these stages; this section adds what the agent waits for.
 - **New subscriptions:** an RDS or ECDS file of a new HCM has no subscription until LDS references it. Its version is confirmed in stage 4.
 - **Removals:** a cluster removed in stage 2 is gone before stage 3 removes the routes that still point to it. Those routes answer `503` for that short time, but they are being removed anyway. This is why the renderer must keep cluster names stable while an upstream exists, so a changed upstream changes a cluster instead of replacing it (spec 003).
 - **Writing a file:** write to a temporary file in the same directory, `fsync`, then rename it over the target. Without `watched_directory`, Envoy watches the path of each file for moves onto it (documented in the source, [filesystem_subscription_impl.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/extensions/config_subscription/filesystem/filesystem_subscription_impl.cc)). Files are never edited in place.
@@ -255,12 +255,12 @@ If Envoy rejected a file at startup, there is no previous configuration to retur
 
 ## Time slices
 
-Contracts and exemptions expire at midnight UTC after their `expires` date. So that an expiry takes effect even if no pipeline runs, a bundle holds slice 0 and, for every later boundary, the instant and the files that differ from the previous slice (decided, spec 002; storage in spec 005). The agent knows nothing about contracts or policies: it replaces files at an instant.
+Contracts and exemptions expire at midnight UTC after their `expires` date. So that an expiry takes effect even if no pipeline runs, a bundle holds slice 0 and, for every later boundary, the instant and the files that differ from the previous slice (decided, spec 002; stored as `schedule` in the manifest, spec 005). The agent knows nothing about contracts or policies: it replaces files at an instant.
 
 - **Effective slice:** the last slice whose instant is not after the current time in UTC. The agent computes the files of the effective slice by applying the differences of all passed slices in order to slice 0.
 - **Loading a bundle:** the agent applies the effective slice directly. It never writes slice 0 first and the later slices afterwards, so an expired contract is not active even for a moment. This also holds for First apply and after an agent restart.
 - **Checks once per bundle:** all checks before writing (signature, digests, paths, limits, artifacts, credentials) cover every slice when the bundle is loaded, so a later slice cannot fail on them.
-- **At a boundary:** the agent writes the files that change with the same stages, confirmation and rollback as a new bundle. Files a slice removes are removed in stage 5.
+- **At a boundary:** the agent runs steps 7 to 10 of spec 005 again with the bundle it has already verified and fetches nothing: it writes the files that change with the same stages, confirmation and rollback as a new bundle, and removes the files the slice no longer has in stage 5.
 - **Timing:** a timer is set to the next boundary, and every poll tick also compares the wall clock with it, so a clock correction cannot delay a switch by more than `bundle.pollInterval`. A slice is thus active within seconds after its instant, plus the time for confirmation.
 - **Rejected slice:** if Envoy rejects the files of a slice, the previous slice stays active, the agent reports `AGENT_SLICE_REJECTED` as error and retries only when a credential value changes or a new bundle arrives. If the pipeline validates every slice with Envoy (spec 003), only real credential values can cause this. An expiry that could not be applied is visible through `gwr_agent_in_sync` and the status code.
 - **New bundle:** replaces the previous bundle together with its boundaries and timer.
@@ -474,7 +474,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 005 | a missing client credential becomes an empty list instead of refusing the bundle | waiting for Andreas |
 | 005 | open question "Where does `push --wait` read the agents' status from?" answered by status records | waiting for Andreas |
 | 001 | remove `secretStore.type: kubernetes`; possibly fields for the KV mount and version | waiting for Andreas |
-| 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials and digests cover every slice | announced to pull request #5 by the spec 002 thread |
+| 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials, artifacts and sockets cover every slice | adopted in pull request #5 (`schedule`, step 7) |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
 
 ## Open questions
