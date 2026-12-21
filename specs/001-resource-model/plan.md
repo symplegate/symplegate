@@ -17,13 +17,16 @@ Minimum Go version: 1.24.
 
 ## Module layout
 
+Follows the repository layout in [docs/concept.md](../../docs/concept.md), section "Components and Repository Structure".
+
 ```text
 cmd/gwr/                 # main, cobra commands
 internal/model/          # Go types per kind, envelope, references
 internal/load/           # walk repository, parse YAML, check paths against content
 internal/merge/          # apply domain.<env>.yaml overrides, keep source positions
-internal/schema/         # embedded JSON Schemas per kind, export
-internal/schema/kinds/   # *.json, one file per kind (source of truth)
+internal/schema/         # compile and export the embedded JSON Schemas
+schemas/v1alpha1/        # *.json, one file per kind (source of truth)
+schemas/schemas.go       # embeds the files for internal/schema
 internal/validate/       # rule engine and rules, one file per rule group
 internal/report/         # text, JSON, JUnit writers
 testdata/validate/       # one directory per test case

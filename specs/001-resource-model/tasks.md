@@ -16,7 +16,7 @@ Work through in order. Tick off each task when its tests pass.
 
 ## Schema
 
-- [ ] JSON Schema per kind (`Domain`, `DomainOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `PolicyExemption`) in `internal/schema/kinds/`, embedded
+- [ ] JSON Schema per kind (`Domain`, `DomainOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `PolicyExemption`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`
 - [ ] Validate each resource, map errors to node positions, finding `SCHEMA`
 - [ ] `gwr schema export <dir>`
 

@@ -113,6 +113,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | G-08 | Rollback via Git revert | MVP |
 | G-09 | Ownership per API and directory | V1 |
 | G-10 | Generate API scaffold from OAS or WSDL | Later |
+| G-11 | Pipeline templates for configuration repositories (GitHub Actions, GitLab CI) | V1 |
 
 ### CLI for Pipelines
 
@@ -279,7 +280,7 @@ Envoy rates the security posture of its Wasm extension as unknown and recommends
 
 A domain team maintains one file, `domain.yaml`, for everything it owns: its clients as a consumer and its APIs with plans and policies as a provider. Contracts are separate files because the providing team approves them and they have their own lifecycle. Every file states explicitly what it is; paths follow a convention that `gwr validate` checks against the content. Secrets are located by convention, and defaults come from definitions and the platform. The exact format and validation rules are in [specs/001-resource-model](../specs/001-resource-model/spec.md).
 
-### Repository Layout
+### Configuration Repository Layout
 
 ```text
 platform/
@@ -764,6 +765,131 @@ A new contract changes only one ECDS file; Envoy does not replace a listener for
 
 Later, the agent can speak xDS via gRPC over the Unix socket instead of writing files. Envoy then acknowledges every update directly, and the one-resource-per-file rule goes away. Bundle, renderer and YAML resources stay the same; only Envoy's bootstrap configuration changes.
 
+## Components and Repository Structure
+
+Proposal. Gatewright consists of components that are built in this project, components that are only used and configured, and contracts between them. All code lives in one tool repository (this one, as a mono-repo); teams maintain their resources in separate configuration repositories.
+
+### Components Built Here
+
+| Component | Language | Delivered as | Feature IDs | Spec |
+| --- | --- | --- | --- | --- |
+| CLI `gwr` | Go | binary, container image for pipelines | C-01 to C-10, G-02, G-06 | 001, 002, 003, 006 |
+| Core libraries: model, loader, merge, validation, policy resolution, renderer | Go | packages used by `gwr` | G-01, G-03, G-05, R-01 | 001, 002, 003 |
+| Envoy filter adapters | Go | part of the renderer, one adapter per built-in Envoy filter | all definitions with `type: envoy` | 003 |
+| Agent `gwr-agent` | Go | container image, native sidecar | E-04 to E-09, S-02 to S-04, R-05, R-06, R-09 | 004 |
+| Bundle format | Go package and spec | signed OCI artifact | G-08, E-06, E-07 | proposal: 005 |
+| JSON Schemas per kind | JSON | embedded in `gwr`, published for editors | G-01, G-02 | 001 |
+| Standard policy catalog | YAML, Markdown | `PolicyDefinition` files and one page per policy | E-03, chapter 4 | per policy |
+| Wasm policy modules, e.g. `client-contract`, `message-logging` | Go or Rust (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
+| Wasm SDK helpers and test harness | same as the modules | library, test tool with fuzzing | E-10 | open |
+| ext_proc library | Go | package: gRPC over Unix socket, data reload, startup probe | E-11, E-12 | open |
+| Local validators `oas` and `wsdl` | Go for OAS, WSDL open (open decision 10) | container images | V-01, V-02, V-04 | open |
+| Generic ext_proc host | Go | container image | E-13 | later |
+| Workload rendering incl. Envoy bootstrap | Go, templates | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | later spec |
+| Reference Helm chart and Compose setup | YAML | chart as OCI artifact, Compose file | R-03, C-05 | open |
+| Pipeline templates | YAML | GitHub Action, GitLab CI template | G-11 | open |
+| Example configuration repository | YAML | examples and test fixture | – | – |
+| End-to-end tests | Go, Docker | CI job against the pinned Envoy | chapter 12 | – |
+
+**Used, not built:** Envoy (official image, R-02), `envoyproxy/ratelimit` (T-02, T-03), Vault and cloud secret managers (S-03), an OCI registry, the OpenTelemetry Collector (O-06, O-07), OPA (A-08).
+
+**Envoy configuration is never maintained by hand.** In the tool repository it appears only as the bootstrap template of workload rendering, as golden files of renderer tests and as examples in [runtime/](runtime/). Generated LDS, CDS, RDS and ECDS files exist only in the bundle and on the gateway.
+
+### Contracts Between Components
+
+| Contract | Between | Defined in |
+| --- | --- | --- |
+| Resource schemas | teams → `gwr` | `schemas/`, spec 001 |
+| Bundle format: manifest, file layout, placeholder syntax, signature, format version | renderer → agent | proposal: spec 005 |
+| Files on the gateway and socket paths | agent → Envoy, agent → validators, Envoy → validators | Delivery, spec 004 |
+| ext_proc protocol | Envoy → validators | Envoy's ext_proc API; how a validator learns which data file applies to a request is open |
+| Workload | `gwr workload render` → cluster | later spec |
+
+These contracts are the main reason for one tool repository: a change to the bundle format changes renderer, agent and their tests in one pull request.
+
+### Repositories
+
+| Repository | Content | Maintained by |
+| --- | --- | --- |
+| `gatewright` (this one, mono-repo) | code of all components, schemas, standard catalog, Wasm modules, validators, deployment templates, docs, specs | gateway developers |
+| configuration repository, one or more per organization | `platform/` and `domains/` as in spec 001 | platform team and domain teams |
+
+The split between tool and configuration is already set in spec 001. Within the tool, one repository is proposed because:
+
+- renderer and agent share the bundle format, and catalog definitions belong to their filter adapters;
+- schemas, specs and code change in the same pull request;
+- `gwr` and `gwr-agent` are released together under one version;
+- one CI is enough; path filters keep build times low.
+
+A split becomes useful when:
+
+- Gatewright is published (open decision 8) while some Wasm modules or validators stay internal; their sources then move to a private repository;
+- a component gets its own team or tool chain with its own release cycle, e.g. a WSDL validator in Java;
+- teams create new configuration repositories regularly; a template repository then replaces `examples/config-repo/`.
+
+### Layout of the Tool Repository
+
+```text
+gatewright/
+├── cmd/
+│   ├── gwr/                      # CLI for pipelines and teams
+│   ├── gwr-agent/                # sidecar next to Envoy
+│   ├── oas-validator/            # local ext_proc service (V-01)
+│   └── wsdl-validator/           # local ext_proc service (V-02), if written in Go
+├── internal/
+│   ├── model/ load/ merge/ validate/ report/   # spec 001
+│   ├── resolve/                  # effective policy chain (spec 002)
+│   ├── render/                   # Envoy xDS from the resolved model (spec 003)
+│   │   └── filters/              # one adapter per built-in Envoy filter
+│   ├── bundle/                   # bundle format, OCI push and pull, signatures
+│   ├── agent/                    # sync loop, file writer, admin socket (spec 004)
+│   ├── secrets/                  # secret store clients: file, environment, Vault
+│   ├── workload/                 # workload render and verify, Envoy bootstrap template
+│   └── extproc/                  # shared ext_proc server for local validators
+├── schemas/
+│   ├── v1alpha1/<kind>.json      # one JSON Schema per kind (source of truth)
+│   └── schemas.go                # embeds the files for gwr
+├── catalog/
+│   └── policy-definitions/<name>/<version>.yaml   # standard definitions, docs per policy
+├── wasm/                         # own Go module or Cargo workspace
+│   ├── policies/<name>/          # platform Wasm modules
+│   └── harness/                  # test harness and fuzzing (E-10)
+├── deploy/
+│   ├── helm/gatewright/          # reference chart (R-03)
+│   └── compose/                  # local gateway for gwr run (C-05) and end-to-end tests
+├── ci/
+│   ├── github/action.yml         # pipeline template for configuration repositories
+│   └── gitlab/gatewright.yml
+├── build/<image>/Dockerfile      # one per container image
+├── examples/config-repo/         # example configuration repository: platform/, domains/
+├── test/e2e/                     # pinned Envoy, agent and validators, real requests
+├── testdata/                     # golden tests (spec 001 plan)
+├── docs/                         # concept, runtime, decision records in docs/adr/
+├── specs/                        # one directory per feature
+├── go.mod                        # one Go module for everything except wasm/
+└── Makefile
+```
+
+- **One Go module** `github.com/andreaseri/gatewright` for everything except `wasm/`. `wasm/` has its own module or Cargo workspace because it builds for a different target (`GOOS=wasip1`) and needs different dependencies.
+- **`internal/`** because there is no public Go API yet.
+- **`schemas/` at the top level:** editors and the non-Go parts reference the files directly, and `gwr schema export` writes the same files. A small package in `schemas/` embeds them, because `go:embed` cannot reach parent directories.
+- **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog. How the catalog gets into a configuration repository is open (open decision 12).
+- **Separate binaries for CLI and agent:** the agent holds the Vault token and needs neither the renderer nor the Envoy API types, so its image stays small and has fewer dependencies (assessed).
+- **End-to-end tests** run the gateway with the pinned Envoy and close the gaps marked "not yet tested" in this document: ext_proc over a Unix socket, `disabled: true` per route, `STRICT_DNS`, a rejected update keeping the previous configuration.
+
+### Versions and Releases
+
+| What | Version | Tag |
+| --- | --- | --- |
+| `gwr`, `gwr-agent`, bundle format | shared | `v0.1.0` |
+| Wasm module | own, per module | `wasm/<name>/v1.0.0` |
+| validator | own, per validator | `validators/<name>/v1.0.0` |
+| catalog definition | in the file name `<name>/<version>.yaml` | – |
+| Helm chart | own | `chart/v0.1.0` |
+
+- The renderer writes the bundle format version into the manifest, and the agent states which versions it reads. Mixed versions during a rollout are thus detected, not misread.
+- The Envoy version is pinned in one place and used by `envoy --mode validate` in CI, by the end-to-end tests and as the default in `Gateway`. The Go types of the Envoy API from `go-control-plane` are updated with it. Its `envoy` module has its own tags such as `envoy/v1.32.2` (documented in the release list); whether they follow Envoy releases exactly is assessed only.
+
 ## Specification Outline
 
 The specification is split into separate chapters so that format, runtime and policies can mature independently. The existing [runtime/TECHNICAL_SPECIFICATION.md](runtime/TECHNICAL_SPECIFICATION.md) mainly covers chapter 5.
@@ -807,3 +933,7 @@ The first three items affect architecture and MVP the most.
 6. **May the policy order be free?** Proposal: fixed phases per direction, domains write only to `custom` (see Enforcing Policies).
 7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Proposal: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod.
 8. **Is the gateway used internally or published?** This affects name, license and documentation.
+9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Proposal: Go, one tool chain for the whole project. The choice can be made per module and is invisible to domains, because `implementation` names only image and digest.
+10. **Which language for the WSDL validator?** XSD validation is weak in the Go ecosystem (assessed). Options are Go with libxml2 via cgo or a separate Java service. To be decided in the validator spec.
+11. **How are `type: envoy` definitions mapped to Envoy?** Proposal: one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files. Alternative: a template in the definition, which would need no `gwr` release for a new filter but moves logic into YAML.
+12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.

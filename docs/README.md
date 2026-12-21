@@ -2,7 +2,7 @@
 
 | Document | Content |
 | --- | --- |
-| [concept.md](concept.md) | feature wishlist, policy format, resource model, policy enforcement, delivery, open decisions |
+| [concept.md](concept.md) | feature wishlist, policy format, resource model, policy enforcement, delivery, components and repository structure, open decisions |
 | [runtime/TECHNICAL_SPECIFICATION.md](runtime/TECHNICAL_SPECIFICATION.md) | runtime model: one Envoy, public listener, one HCM per domain via loopback (hairpin), file-based xDS |
 | [runtime/envoy-two-stage-multi-hcm-example.yaml](runtime/envoy-two-stage-multi-hcm-example.yaml) | working example of the two-stage setup |
 
