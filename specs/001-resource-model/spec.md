@@ -48,6 +48,7 @@ Out of scope (later specs):
 - Rendering Envoy configuration (spec 003).
 - Resolving secrets, loading Wasm modules, the agent (spec 004).
 - `gwr client create` and `gwr access request` (spec 006, CLI for teams).
+- The `Gateway` kind, `gwr workload render` and `gwr workload verify` (later spec). This spec only validates the `local` block of a definition.
 
 ## Configuration repository layout
 
@@ -238,7 +239,21 @@ spec:
 - `implementation.type`:
   - `envoy`: requires `filter`.
   - `wasm`: requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex). This replaces a separate `Artifact` resource.
-  - `extProc` or `extAuthz`: require `service`, `timeout` and `onFailure` (`deny` or `allow`).
+  - `extProc` or `extAuthz`: require `service`, `timeout` and `onFailure` (`deny` or `allow`). `service` matches the name pattern.
+  - `extProc` or `extAuthz` may have a `local` block: the service then runs in the gateway pod and is reached via the Unix socket `/var/run/gwr/proc/<service>.sock`. Without `local`, `service` is an external service. `local` requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex); `resources` (`cpu`, `memory` as Kubernetes quantities) is optional.
+
+```yaml
+implementation:
+  type: extProc
+  service: oas
+  local:                         # optional: runs in the gateway pod
+    image: registry.internal/gateway/validators/oas:1.0.0
+    digest: sha256:9c2f...
+    resources: { cpu: 500m, memory: 256Mi }
+  needs: [requestHeaders, requestBody]
+  timeout: 200ms
+  onFailure: deny
+```
 
 ### Policy, PolicyBinding, PolicyExemption
 
@@ -317,6 +332,7 @@ All later rules run once on `domain.yaml` and once per environment on the merged
 | `DEF_SCHEMA_INVALID` | error | `configSchema` is not a valid JSON Schema |
 | `DEF_WHEN` | error | `when` names a property that is missing or not boolean |
 | `DEF_PHASE` | error | `defaultPhase` names a phase that does not exist for that direction |
+| `DEF_SERVICE_IMAGE_CONFLICT` | error | two definitions (any versions) use the same `service`, but one has `local` and the other not, or their `local.image` or `local.digest` differ |
 | `POLICY_ENTRY_FORM` | error | entry has none or more than one of `ref`, `policy`, `category` |
 | `POLICY_CONFIG` | error | `config` violates the definition's `configSchema` |
 | `POLICY_DIRECTION` | error | `directions` not a subset of the definition's directions |
@@ -413,8 +429,9 @@ JUnit: one `testsuite` named `gwr validate`, one `testcase` per file, one `failu
 7. A policy config value under an `x-type: credential` property written as a literal string produces `POLICY_CREDENTIAL_LITERAL`, and the literal does not appear in text, JSON or JUnit output.
 8. With `--now 2027-06-01`, a contract expiring on 2027-05-31 produces only the warning `CONTRACT_EXPIRED` and exit code 0; with `--strict`, exit code 1.
 9. `gwr validate` performs no network access (verified by running the test suite with networking disabled).
-10. `gwr schema export` produces schemas that accept every valid test resource and reject every `SCHEMA` test case.
-11. Validating a repository with 50 domains, 200 clients, 100 APIs and 500 contracts completes in under 2 seconds on a CI runner.
+10. Two definitions `oas-validation@1.0.0` and `oas-validation@1.1.0` with `service: oas` and different `local.digest` values produce exactly one `DEF_SERVICE_IMAGE_CONFLICT`; a `local` block without `digest` produces `SCHEMA`.
+11. `gwr schema export` produces schemas that accept every valid test resource and reject every `SCHEMA` test case.
+12. Validating a repository with 50 domains, 200 clients, 100 APIs and 500 contracts completes in under 2 seconds on a CI runner.
 
 ## Open questions
 
