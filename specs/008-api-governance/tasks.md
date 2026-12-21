@@ -7,6 +7,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] API fields `description`, `docs`, `openapi`, `wsdl` in schema and model; finding `API_DOCUMENT_INVALID`
 - [ ] `x-from` in `configSchema`: allowed sources, applied after merging, source shown in `gwr explain`
 - [ ] `lifecycle`: schema, no override per environment, findings `API_LIFECYCLE_DATES`, `API_SUNSET_PASSED`, unknown successor
+- [ ] API versions: family, version and `gatewright.org/version` from the name; finding `API_VERSION_DUPLICATE`
 - [ ] Header values from `lifecycle` for the renderer
 - [ ] `afterSunset`: sunset as a boundary of time slices with `gone`, `410` with `api_sunset` in the resolved model
 
@@ -15,6 +16,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] JSON Schema for `Ruleset`; load from `platform/rulesets/` and from `rulesets` in `group.yaml`; `platform/files/` as a known directory
 - [ ] Select APIs per ruleset and environment; finding `RULESET_NO_MATCH`
 - [ ] Input variables per target, unset values as in the spec, credentials only as references
+- [ ] Variables `previous` and `versions`
 - [ ] Compile expressions with type check, `days()`, cost limit; findings `RULESET_EXPRESSION`, `RULE_FAILED`
 - [ ] Evaluate rules per target, deduplicate across environments; finding `RULE_VIOLATED` with `rule` and `docs` in all output formats
 

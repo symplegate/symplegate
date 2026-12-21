@@ -134,6 +134,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | P-10 | Standard rulesets in the catalog as a starting point | V1 |
 | P-11 | Rules for the content of WSDL documents | Later |
 | P-12 | Switch an API off after its sunset date, configurable per API | V1 |
+| P-13 | API versions: derived from the name, selectable in rulesets and bindings, rules between versions | V1 |
 
 ### CLI for Pipelines
 
@@ -668,6 +669,8 @@ spec:
 
 - **Three rule forms** (languages decided, open decision 21)**:** an expression in CEL over the API with its routes, plans, contracts and resolved policies; a ruleset in the Spectral format for the OpenAPI document; built-in checks such as incompatible changes.
 - **Step-by-step introduction:** `enforce: warn` only reports, `new` blocks new violations and leaves existing ones as warnings, `all` blocks every violation. For `new` and for rules about changes, the pipeline passes the state before the change as a directory (`gwr validate --base`); `gwr` still reads no Git.
+- **Where rules apply:** the platform decides per ruleset with a selector on labels, group, API or version, and with a list of environments. `selector: {}` covers everything.
+- **Versions:** an incompatible version is an API of its own. `gwr` derives the version from the name (`invoices-v2` is version 2 of `invoices`), so rules can select versions (`gatewright.org/version: NotIn [v1]`) and compare them, e.g. "the previous version must be deprecated" (proposal, open decision 23).
 - **Levels:** groups can add rulesets for their subtree. Rules only add up; nobody can switch off a rule from above. Exemptions use `PolicyExemption` with the field `rule`, with expiry and approval as for policies.
 - **The OpenAPI or WSDL document becomes a field of the API.** Rules, reports and validator policies use the same document, and a platform binding can require `oas-validation` for all external APIs without knowing their files.
 - **Lifecycle:** the gateway announces deprecation and sunset with the standard headers `Deprecation` ([RFC 9745](https://datatracker.ietf.org/doc/html/rfc9745)) and `Sunset` ([RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)); `gwr report` lists the clients that still have to migrate. What happens after the sunset is configurable per API (decided): with `afterSunset: keep` it keeps running, with `gone` the gateway answers `410 Gone` from that date on.
@@ -1119,3 +1122,4 @@ The first three items affect architecture and MVP the most.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
 21. **Which language for governance rules?** Decided: CEL for rules about API definitions and the Spectral format for OpenAPI documents, both embedded in `gwr`. Rejected: Rego (OPA). It could replace CEL, but not the Spectral format, needs longer rules for simple conditions, and there is no existing OPA installation to build on. Examples and figures on adoption and maintenance are in [rule-languages.md](../specs/008-api-governance/rule-languages.md).
 22. **What happens after the sunset date of an API?** Decided: configurable per API with `afterSunset`. `keep` only announces the date and leaves the API running, `gone` makes the gateway answer `410 Gone` from that date on, switched by a time slice. Proposal: `keep` is the default; the platform can prescribe a value with a ruleset. See spec 008.
+23. **How does `gwr` know the version of an API?** Proposal: from the name, `invoices-v2` is version 2 of `invoices`, and a name without suffix is version 1. Alternatives: a field `version` with a reference to the previous version, or several versions inside one API entry.

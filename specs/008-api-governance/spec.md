@@ -26,6 +26,7 @@ The phase column is a proposal.
 | P-10 | Standard rulesets in the catalog as a starting point | V1 |
 | P-11 | Rules for the content of WSDL documents | Later |
 | P-12 | Switch an API off after its sunset date, configurable per API (decided) | V1 |
+| P-13 | API versions: derived from the name, selectable in rulesets and bindings, rules between versions | V1 |
 | C-14 | `gwr report` | V1 |
 | G-05 | Mandatory platform policies that teams cannot remove | spec 002; the table below shows which means fits which requirement |
 | G-09 | Ownership per API and directory | group rulesets, owners in the report |
@@ -67,6 +68,7 @@ In scope:
 - The kind `Ruleset`, its three rule forms and its step-by-step introduction.
 - Comparison with an earlier state through `--base`.
 - Exemptions from rules.
+- API versions, as far as rules select or compare them.
 - Findings, `gwr report` and standard rulesets.
 
 Out of scope:
@@ -184,6 +186,26 @@ A rule has exactly one of `check`, `openapi` and `builtin`, and:
 - **Rules only add up.** Every matching ruleset of every level is checked. There is no merging, no order and no way for a lower level to switch off a rule of a higher one, so conflicts cannot occur; two contradicting rules both report.
 - **Rulesets do not stop a delivery.** `gwr validate` checks them, `gwr render` does not. A new rule can thus never block a rollback or an urgent change to an API that was fine yesterday. The platform team makes `gwr validate` a required check of the configuration repository; what must hold on the gateway in any case belongs in a binding.
 
+### Where a ruleset applies
+
+Four settings limit a ruleset, and all of them must fit: its level (platform or group), `selector`, `environments` and `enforce`. A rule that needs another area goes into a ruleset of its own; several rulesets can use the same Spectral file.
+
+| Applies to | Setting |
+| --- | --- |
+| all APIs | platform ruleset with `selector: {}` |
+| APIs reachable from outside, incl. those without the label | `exposure: NotIn [internal]` |
+| exactly the partner APIs | `exposure: partner` |
+| APIs that meet several conditions | `exposure: In [partner, external]` and `data-class: confidential` |
+| a group and everything below it | `gatewright.org/group: Under [sales]`, or a ruleset in the `group.yaml` of `sales` |
+| a single API | `gatewright.org/group: billing` and `gatewright.org/api: invoices` |
+| only one environment | `environments: [prod]` |
+| all versions from 2 on | `gatewright.org/version: NotIn [v1]` (see API versions) |
+| new APIs and new violations only | `enforce: new` |
+| certain routes, e.g. below `/v2/` | `target: route` and a condition on `route.path` |
+
+- **Teams cannot leave the area of a platform ruleset.** The built-in labels for group, name and version are set by `gwr`. For labels that teams set themselves, a `LabelDefinition` with `required: true` and a selector with `NotIn` make a missing or misspelled label lead to the stricter rules.
+- **Stricter from now on:** use `enforce: new` and not a selector on the version. It also covers a new API with a completely new name.
+
 ### Expression rules
 
 Decided (open decision 21). `check` is an expression in the Common Expression Language (CEL) that must be true. CEL is the language of Kubernetes `ValidatingAdmissionPolicy` ([documented](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)); it is not Turing complete ([documented](https://github.com/google/cel-go)) and has no access to files or the network.
@@ -198,7 +220,7 @@ Decided (open decision 21). `check` is an expression in the Common Expression La
 
 | Variable | Fields |
 | --- | --- |
-| `api` | `group`, `name`, `owner` (inherited if the group sets none), `host`, `upstream`, `labels`, `description`, `docs`, `openapi`, `wsdl`, `lifecycle` (`deprecated`, `sunset`, `successor`, `afterSunset`), `document` (`title`, `version`, `servers`, `securitySchemes`), `routes`, `plans`, `contracts` |
+| `api` | `group`, `name`, `family`, `version` (see API versions), `owner` (inherited if the group sets none), `host`, `upstream`, `labels`, `description`, `docs`, `openapi`, `wsdl`, `lifecycle` (`deprecated`, `sunset`, `successor`, `afterSunset`), `document` (`title`, `version`, `servers`, `securitySchemes`), `routes`, `plans`, `contracts` |
 | `route` | `path`, `methods`, `default`, `drop`, `policies` |
 | `route.policies[]` | the resolved instances of spec 002: `id`, `name`, `version`, `category`, `directions`, `config`, `required` (true if a binding contributes) |
 | `plan` | `name`, `rateLimit` |
@@ -206,6 +228,7 @@ Decided (open decision 21). `check` is an expression in the Common Expression La
 | `environment` | name of the environment |
 | `today` | validation date (spec 001), midnight UTC |
 | `old` | the target as it is in the base, `null` if it is new |
+| `previous`, `versions` | other versions of the API, see API versions; not with `removed-api` |
 
 - **Unset is never missing.** An unset string is `""`, an unset list or map is empty, an unset date is `null`. Expressions need no `has()`.
 - **Dates** are timestamps at midnight UTC. `days(<n>)` is a duration; CEL itself has no unit for days.
@@ -274,6 +297,65 @@ rules:
     check: old.lifecycle.sunset != null && old.lifecycle.sunset < today
     message: Announce the sunset and wait for it before removing the API
 ```
+
+## API versions
+
+Proposal, open decision 23. An incompatible version is an API of its own (see Built-in rules). So that rules can select versions and compare them, `gwr` derives the version from the name:
+
+| Name | Family (`api.family`) | Version (`api.version`) | Label `gatewright.org/version` |
+| --- | --- | --- | --- |
+| `invoices` | `invoices` | 1 | `v1` |
+| `invoices-v2` | `invoices` | 2 | `v2` |
+| `payments-v0` | `payments` | 0 | `v0` |
+
+- The version is the suffix `-v<number>` without leading zeros. Without a suffix it is 1. Teams configure nothing.
+- A family consists of the APIs of one group with the same family name. Two APIs with the same version in it, e.g. `invoices` and `invoices-v1`, are `API_VERSION_DUPLICATE`.
+- `gatewright.org/version` is a built-in label (spec 002). It therefore also works in a `PolicyBinding`, e.g. to require another policy from version 2 on.
+- Every version has its own host, because a host belongs to exactly one API (spec 001). Versions in the path (`/v1/...`, `/v2/...`) on one host are routes of a single API. They share contracts, labels and lifecycle, and rules tell them apart with `target: route`.
+- A minor version is a compatible change of the same API. It appears only in the OpenAPI document (`api.document.version`).
+
+**Within a version** the API stays compatible, except for a preview `v0`:
+
+```yaml
+# platform/rulesets/stable-versions.yaml, excerpt
+selector:
+  gatewright.org/version: NotIn [v0]
+enforce: all
+rules:
+  compatible:
+    builtin: openapi-breaking
+    message: Publish incompatible changes as the next version, e.g. invoices-v2
+  stable-host:
+    check: old == null || api.host == old.host
+    message: Clients depend on the host; publish a new version instead
+```
+
+**Between versions**, expressions read two more variables: `previous` is the next lower existing version of the family, or `null`; `versions` lists all versions of the family in ascending order, including the API itself. Both have the fields of `api`.
+
+```yaml
+# platform/rulesets/version-change.yaml, excerpt
+selector: {}
+enforce: all
+rules:
+  previous-deprecated:
+    check: previous == null || previous.lifecycle.deprecated != null
+    message: Deprecate the previous version together with the new one
+  deprecated-needs-newer:
+    check: api.lifecycle.deprecated == null || versions.exists(v, v.version > api.version)
+    message: Offer a newer version before deprecating this one
+    enforce: warn
+  parallel-versions:
+    check: versions.filter(v, v.lifecycle.deprecated == null).size() <= 2
+    message: At most two versions may be active at the same time
+  same-exposure:
+    check: previous == null || api.labels.exposure == previous.labels.exposure
+    message: A new version keeps the exposure of the previous one
+  document-version:
+    check: api.openapi == "" || api.document.version.startsWith(string(api.version) + ".")
+    message: The major version in the OpenAPI document matches the name of the API
+```
+
+`previous` and `versions` describe the current state, so these rules need no `--base` and are not change rules.
 
 ## Introducing rules
 
@@ -411,7 +493,8 @@ The catalog contains rulesets as a starting point (P-10). Like definitions, they
 | `api-lifecycle` | 180 days between deprecation and sunset, successor or documentation for deprecated APIs, no new contracts on deprecated APIs, contracts end with the sunset, no removal before the sunset | `all` |
 | `openapi-baseline` | operation ids, descriptions, declared error responses, `servers` contains the API's host | `warn` |
 | `openapi-security` | rules based on the OWASP API Security Top 10 | `warn` |
-| `openapi-compatible` | `builtin: openapi-breaking` | `new` |
+| `openapi-compatible` | `builtin: openapi-breaking` for every version except `v0` | `new` |
+| `api-versions` | rules between versions as in the example above | `warn` |
 
 ## Validation rules
 
@@ -420,6 +503,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `API_DOCUMENT_INVALID` | error | the file in `openapi` or `wsdl` is not a valid document of this type, or refers to something outside the group's `files/` |
+| `API_VERSION_DUPLICATE` | error | two APIs of a group have the same family and version, e.g. `invoices` and `invoices-v1` |
 | `API_LIFECYCLE_DATES` | error | `sunset` lies before `deprecated` |
 | `API_SUNSET_PASSED` | warning | `sunset` lies in the past, but the API still exists |
 | `RULESET_EXPRESSION` | error | `check` does not compile, uses a variable its target does not have, or is not a boolean |
@@ -448,11 +532,14 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 | 002 | `x-from` in `configSchema`; `rule` in `PolicyExemption`; the sunset of an API with `afterSunset: gone` as a boundary of time slices | adopted |
 | 005 | files named by `x-from` go into the bundle like every `x-type: file`; documents that no policy uses stay out | adopted |
 | 003 | lifecycle headers in the virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` | for spec 003 |
+| 001, 002 | version derived from the API name; built-in label `gatewright.org/version` | after open decision 23 |
 
 ## Alternatives considered
 
 | Alternative | Why not |
 | --- | --- |
+| A field `version` and a reference to the previous version (open decision 23) | names stay free, but every team has to maintain two more fields, and a forgotten one takes the API out of the rules |
+| Several versions inside one API entry (open decision 23) | shows versions as one unit, but contracts, routes, labels, host and lifecycle would all need a version level in specs 001 and 002 |
 | Rego (OPA) instead of CEL | more powerful, but the common case, a condition on one field, gets longer, and it does not replace the Spectral format for OpenAPI documents; see [rule-languages.md](rule-languages.md). Organizations that already use OPA can run it as a separate pipeline step on the same files |
 | Spectral for all rules, also for `group.yaml` | sees only one file: no values of an environment, no inherited owner, no contracts, no resolved policies |
 | JSON Schema fragments | good for required fields and patterns, but no conditions across several fields, and the messages are hard to understand |
@@ -478,6 +565,8 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 14. `lifecycle` with `sunset` before `deprecated` produces `API_LIFECYCLE_DATES`. The example in "API lifecycle" yields exactly the headers shown. With `afterSunset: gone`, `prod` has the boundary `2028-01-01T00:00:00Z`; the slice from there on answers `410` with `api_sunset` for `invoices` and is unchanged for all other APIs. With `keep`, there is no such boundary.
 15. `gwr render` produces the same output with and without rulesets.
 16. A repository with 100 APIs, 5 rulesets with 10 expression rules each and 500 contracts still validates in under 2 seconds without OpenAPI rules. With 100 OpenAPI documents of 100 KB each and `openapi-baseline`, it stays under 15 seconds on a CI runner (target, not measured).
+17. `billing:invoices-v2` has the family `invoices`, version 2 and the label `gatewright.org/version: v2`; `billing:invoices` has version 1. With `invoices-v1` added, `API_VERSION_DUPLICATE` is reported. A ruleset with `gatewright.org/version: NotIn [v1]` applies to `invoices-v2` only.
+18. Without `lifecycle` on `invoices`, `invoices-v2` produces `RULE_VIOLATED` for `previous-deprecated`, also without `--base`. A third active version produces it for `parallel-versions`.
 
 ## Open questions
 
