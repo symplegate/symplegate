@@ -1,10 +1,10 @@
 # Rule languages compared
 
-As of 2026-12-21. Basis for open decision 21: in which language does the platform team write governance rules? Compared are CEL, the Spectral ruleset format and Rego (OPA). The decision itself is recorded in [docs/concept.md](../../docs/concept.md).
+As of 2026-12-21. Basis for open decision 21: in which language does the platform team write governance rules? Compared are CEL, the Spectral ruleset format and Rego (OPA).
 
 ## Result
 
-Proposal: CEL for rules about API definitions, the Spectral format for OpenAPI documents.
+Decided (Andreas, 2026-12-21; recorded in [docs/concept.md](../../docs/concept.md)): CEL for rules about API definitions, the Spectral format for OpenAPI documents.
 
 Gatewright is a new development without an existing OPA installation or Rego rules (Andreas, 2026-12-21). The main reason to choose Rego does not apply.
 

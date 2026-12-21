@@ -107,7 +107,7 @@ apis:
 
 All fields stay optional in the resource model. Whether an organization requires them is the decision of its rulesets.
 
-**The document belongs to the API, not to a policy.** Until now, only the configuration of a validator policy names the document. As an API field it is available to rules and reports, also for APIs that do not validate requests. Validator policies take it from there: a property of a `configSchema` can name an API field as its source with `x-from`.
+**The document belongs to the API, not to a policy.** As an API field it is available to rules and reports, also for APIs that do not validate requests. Validator policies take it from there: a property of a `configSchema` can name an API field as its source with `x-from`.
 
 ```yaml
 # platform/policy-definitions/oas-validation/1.1.0.yaml, excerpt
@@ -119,7 +119,7 @@ configSchema:
     mode: { type: string, enum: [report, reject], default: reject, x-merge: max }
 ```
 
-If no level sets the property, it takes the value of the API field after merging and before the completeness check of spec 002. A platform binding can then require `oas-validation@1` for all external APIs without knowing their documents, which is not possible today: the owning team would have to list the policy again just to set `spec`. An API without a document gets `RESOLVE_CONFIG`. Allowed sources are `api.openapi` and `api.wsdl`.
+If no level sets the property, it takes the value of the API field after merging and before the completeness check of spec 002. A platform binding can then require `oas-validation@1` for all external APIs without knowing their documents. Without `x-from`, the owning team would have to list the policy again just to set `spec`. An API without a document gets `RESOLVE_CONFIG`. Allowed sources are `api.openapi` and `api.wsdl`.
 
 ## Ruleset
 
@@ -186,7 +186,7 @@ A rule has exactly one of `check`, `openapi` and `builtin`, and:
 
 ### Expression rules
 
-`check` is an expression in the Common Expression Language (CEL) that must be true. CEL is the language of Kubernetes `ValidatingAdmissionPolicy` ([documented](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)); it is not Turing complete ([documented](https://github.com/google/cel-go)) and has no access to files or the network.
+Decided (open decision 21). `check` is an expression in the Common Expression Language (CEL) that must be true. CEL is the language of Kubernetes `ValidatingAdmissionPolicy` ([documented](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)); it is not Turing complete ([documented](https://github.com/google/cel-go)) and has no access to files or the network.
 
 | `target` | Evaluated for | Variables besides `environment`, `today` and `old` |
 | --- | --- | --- |
@@ -215,7 +215,7 @@ A rule has exactly one of `check`, `openapi` and `builtin`, and:
 
 ### OpenAPI rules
 
-`openapi` names a ruleset file in the Spectral format, the format most API style guides are published in. `gwr` runs it on the document in `openapi` of every matching API. APIs without an OpenAPI document are skipped; a `check` can require one.
+Decided (open decision 21). `openapi` names a ruleset file in the Spectral format, the format most API style guides are published in. `gwr` runs it on the document in `openapi` of every matching API. APIs without an OpenAPI document are skipped; a `check` can require one.
 
 ```yaml
 # platform/files/openapi/style.yaml (Spectral format)
@@ -233,7 +233,7 @@ rules:
 
 - **Severity:** `error` in the Spectral file follows `enforce`; `warn` is always a warning; `info` and `hint` are shown as `info`.
 - **Offline:** `extends` may name the built-in rulesets and files next to the ruleset file, no URLs. `$ref` in a document must stay inside the group's `files/` directory.
-- **No custom functions.** Spectral allows functions in JavaScript. They would run foreign code in every pipeline, so they are `RULESET_OPENAPI` for now (open question 2).
+- **No custom functions.** Spectral allows functions in JavaScript. They would run foreign code in every pipeline, so they are `RULESET_OPENAPI` for now (open question 1).
 - **Location:** the finding points to the line in the OpenAPI document and names both rules, e.g. `external-apis/openapi-style/paths-kebab-case`.
 
 ### Built-in rules
@@ -440,22 +440,20 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 
 - **Several environments:** a violation that occurs in every environment is reported once, as in spec 001.
 
-## Changes needed in other specs
+## Changes in other specs
 
-The other specs adopt these changes once open decision 21 is made.
-
-| Spec | Change |
-| --- | --- |
-| 001 | API fields `description`, `docs`, `openapi`, `wsdl`, `lifecycle`; kind `Ruleset` under `platform/rulesets/` and `rulesets` in `group.yaml`; directory `platform/files/`; option `--base`; finding fields `rule` and `docs`; `lifecycle` cannot be overridden |
-| 002 | `x-from` in `configSchema`; `rule` in `PolicyExemption`; the sunset of an API with `afterSunset: gone` as a boundary of time slices, shown in `gwr explain` |
-| 003 | lifecycle headers in the virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` |
-| 005 | the file named by `x-from` goes into the bundle like every `x-type: file`; documents that no policy uses stay out |
+| Spec | Change | State |
+| --- | --- | --- |
+| 001 | API fields `description`, `docs`, `openapi`, `wsdl`, `lifecycle`; kind `Ruleset` under `platform/rulesets/` and `rulesets` in `group.yaml`; directory `platform/files/`; option `--base`; finding fields `rule` and `docs`; `lifecycle` cannot be overridden | adopted |
+| 002 | `x-from` in `configSchema`; `rule` in `PolicyExemption`; the sunset of an API with `afterSunset: gone` as a boundary of time slices | adopted |
+| 005 | files named by `x-from` go into the bundle like every `x-type: file`; documents that no policy uses stay out | adopted |
+| 003 | lifecycle headers in the virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` | for spec 003 |
 
 ## Alternatives considered
 
 | Alternative | Why not |
 | --- | --- |
-| Rego (OPA) for all rules | more powerful, but one more language for the platform team, and the common case, a condition on one field, gets longer. Organizations that already use OPA can run it as a separate pipeline step on the same files |
+| Rego (OPA) instead of CEL | more powerful, but the common case, a condition on one field, gets longer, and it does not replace the Spectral format for OpenAPI documents; see [rule-languages.md](rule-languages.md). Organizations that already use OPA can run it as a separate pipeline step on the same files |
 | Spectral for all rules, also for `group.yaml` | sees only one file: no values of an environment, no inherited owner, no contracts, no resolved policies |
 | JSON Schema fragments | good for required fields and patterns, but no conditions across several fields, and the messages are hard to understand |
 | A fixed list of checks with parameters | simple to use, but every new requirement of an organization would need a `gwr` release |
@@ -483,13 +481,7 @@ The other specs adopt these changes once open decision 21 is made.
 
 ## Open questions
 
-For Andreas:
-
-1. **Rule language** (open decision 21): CEL for definitions plus the Spectral format for OpenAPI documents (proposal), or Rego for everything? Examples and figures on adoption and maintenance are in [rule-languages.md](rule-languages.md).
-
-Technical:
-
-2. Should platform rulesets be allowed to use custom JavaScript functions in Spectral files? Proposal: only when a real style guide needs one, and then only from `platform/files/`.
-3. Should a deprecated API log which clients still use it? The access log contains `client_id` anyway (O-01); an evaluation is a matter of the log system.
-4. Which rules make sense for WSDL documents (P-11)? Spectral reads only JSON and YAML.
-5. Is `PolicyExemption` still the right name once it also covers rules, or should it become `Exemption`, with the directory `exemptions/` and the key `exemptions`?
+1. Should platform rulesets be allowed to use custom JavaScript functions in Spectral files? Proposal: only when a real style guide needs one, and then only from `platform/files/`.
+2. Should a deprecated API log which clients still use it? The access log contains `client_id` anyway (O-01); an evaluation is a matter of the log system.
+3. Which rules make sense for WSDL documents (P-11)? Spectral reads only JSON and YAML.
+4. Is `PolicyExemption` still the right name once it also covers rules, or should it become `Exemption`, with the directory `exemptions/` and the key `exemptions`?

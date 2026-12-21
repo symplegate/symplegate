@@ -63,11 +63,11 @@ out/
 │   ├── rds/<route-config>.yaml    # one resource per file
 │   ├── ecds/<filter-config>.yaml  # one resource per file
 │   └── sds/<secret>.yaml          # one resource per file
-├── files/<group-path>/<path>      # validator data referenced via x-type: file
+├── files/<group-path>/<path>      # validator data referenced via x-type: file, also with x-from
 └── schedule/<n>/envoy/...         # files that change at boundary n (see Schedule)
 ```
 
-- `envoy/` corresponds to `/etc/envoy/generated/` on the gateway, without the bootstrap (written from the workload) and without `wasm/` (fetched by the agent, see artifacts). `files/` corresponds to `/etc/gwr/files/`.
+- `envoy/` corresponds to `/etc/envoy/generated/` on the gateway, without the bootstrap (written from the workload) and without `wasm/` (fetched by the agent, see artifacts). `files/` corresponds to `/etc/gwr/files/` and holds only documents that a resolved policy uses; an OpenAPI document that only rulesets read (spec 008) stays out.
 - File names are the resource names. RDS, ECDS and SDS files hold exactly one resource each, because Envoy rejects such files with more than one (see concept, chapter 5 revisions).
 - **Names:** resource names and file names (without `.yaml`) use only `a-z`, `0-9` and `-`, so they appear unchanged in Envoy's statistic names, which the agent reads (spec 004).
 - **File content:** every xDS file is a `DiscoveryResponse` with `resources` and without `version_info`. The agent sets `version_info` to a hash of the final content after substitution and uses it to confirm that Envoy took the file (spec 004).

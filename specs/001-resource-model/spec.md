@@ -63,12 +63,14 @@ The configuration repository is where teams maintain their resources. It is sepa
 │   ├── policies/<name>.yaml                       # kind: Policy (optional)
 │   ├── policy-bindings/<name>.yaml                # kind: PolicyBinding (optional)
 │   ├── policy-exemptions/<name>.yaml              # kind: PolicyExemption (optional)
-│   └── label-definitions/<name>.yaml              # kind: LabelDefinition (optional, spec 002)
+│   ├── label-definitions/<name>.yaml              # kind: LabelDefinition (optional, spec 002)
+│   ├── rulesets/<name>.yaml                       # kind: Ruleset (optional, spec 008)
+│   └── files/                                     # optional: files referenced by rulesets
 └── groups/<path>/                                 # e.g. groups/sales/orders/
     ├── group.yaml                                 # kind: Group
     ├── group.<env>.yaml                           # kind: GroupOverride (optional)
     ├── contracts/<client-group-path>/<client>.<api>.yaml   # kind: Contract
-    ├── files/                                     # optional: OAS, WSDL, XSD referenced by policies
+    ├── files/                                     # optional: OAS, WSDL, XSD referenced by APIs and policies
     └── <subgroup>/                                # optional: nested group, same layout
 ```
 
@@ -76,7 +78,7 @@ The configuration repository is where teams maintain their resources. It is sepa
 - **Files are self-describing.** Each file states its identity in its content: `metadata.name` (and `metadata.version` for definitions), or `client` and `api` for contracts. A file read on its own, in a diff or a log, says what it is.
 - **Paths are a checked convention.** Directory and file name must match the content and `kind` (`PATH_MISMATCH`). Renaming or moving a file therefore never changes a resource's identity silently.
 - **Directories are named after their kind:** the kind in plural, in lower case with `-` between words, without abbreviations, e.g. `PolicyBinding` in `policy-bindings/` and `LabelDefinition` in `label-definitions/`. Directories that hold data instead of resources, such as `files/`, keep their own name.
-- Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
+- Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels, rulesets, rules) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
 
 ## Common envelope
 
@@ -116,6 +118,8 @@ spec:
 
   apis:                                    # billing as provider
     invoices:
+      description: Create and query invoices for partners
+      openapi: files/invoices.oas.yaml
       host: invoices.example.com
       upstream: https://invoices.internal
       labels: { exposure: partner }
@@ -125,8 +129,7 @@ spec:
       policies:
         - ref: jwt@1
           config: { issuer: https://login.example.com, audiences: [invoices] }
-        - ref: oas-validation@1
-          config: { spec: files/invoices.oas.yaml }
+        - ref: oas-validation@1            # takes the document from openapi (spec 008)
       routes:
         - path: /invoices
           methods: [POST]
@@ -136,7 +139,8 @@ spec:
 
   policies: {}                             # optional named policies of the group
   policyBindings: {}                       # optional bindings for the group's subtree
-  policyExemptions: {}                     # optional exemptions from the group's bindings
+  policyExemptions: {}                     # optional exemptions from the group's bindings and rulesets
+  rulesets: {}                             # optional rules for API definitions in the group's subtree (spec 008)
 ```
 
 | Field | Required | Notes |
@@ -146,11 +150,15 @@ spec:
 | `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<group-path>/<client>` |
 | `apis.<name>.host` | yes | unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL |
+| `apis.<name>.description` | no | one or two sentences |
+| `apis.<name>.docs` | no | `https` URL of the documentation |
+| `apis.<name>.openapi`, `apis.<name>.wsdl` | no | OpenAPI or WSDL document, relative to the group directory; at most one of the two (spec 008) |
+| `apis.<name>.lifecycle` | no | `{ deprecated, sunset?, successor?, afterSunset? }` (spec 008) |
 | `apis.<name>.labels` | no | free labels (keys and values with the name pattern), used by binding and gateway selectors; optionally checked by a `LabelDefinition` (spec 002) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
 | `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
-| `policies`, `policyBindings`, `policyExemptions` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `PolicyExemption`; keys are named after the kind, like the platform directories |
+| `policies`, `policyBindings`, `policyExemptions`, `rulesets` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `PolicyExemption`, `Ruleset`; keys are named after the kind, like the platform directories |
 
 #### Groups and references
 
@@ -258,7 +266,7 @@ spec:
 - `directions` is a non-empty subset of `request`, `response`.
 - `defaultPhase` has one entry per direction. Request phases: `pre-auth`, `auth`, `post-auth`, `custom`, `pre-upstream`. Response phases: `post-upstream`, `custom`, `pre-client`. Default: `custom`.
 - `capabilities` entries are either a capability name or `{ name, when?, directions? }`. Names: `reads-body`, `modifies-headers`, `modifies-body`, `logs-metadata`, `logs-headers`, `logs-body`, `reads-secrets`, `calls-external`, `can-reject`. `when` has the form `config.<property>` and must name a boolean property of `configSchema`.
-- `configSchema` must be a valid JSON Schema (draft 2020-12). Allowed extensions: `x-merge` (`intersect`, `min`, `max`, `override`), `x-type: credential`, `x-type: file`, `x-type: duration` and `x-type: cidr`. How `x-merge`, `duration` and `cidr` take effect is defined in spec 002.
+- `configSchema` must be a valid JSON Schema (draft 2020-12). Allowed extensions: `x-merge` (`intersect`, `min`, `max`, `override`), `x-type: credential`, `x-type: file`, `x-type: duration`, `x-type: cidr` and `x-from` (`api.openapi` or `api.wsdl`, only together with `x-type: file`). How `x-merge`, `duration`, `cidr` and `x-from` take effect is defined in spec 002.
 - `provides` and `requires` are optional lists of facts, free names with the name pattern chosen by the platform team, e.g. `client-identity`; their effect on the order of policies is defined in spec 002.
 - `implementation.type`:
   - `envoy`: requires `filter`.
@@ -282,6 +290,10 @@ implementation:
 ### Policy, PolicyBinding, PolicyExemption, LabelDefinition
 
 On platform level these are files under `platform/policies/`, `platform/policy-bindings/` and `platform/policy-exemptions/`. On group level they are entries in `group.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level, under `platform/label-definitions/`. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema and references only.
+
+### Ruleset
+
+Rules for the definition of APIs, as files under `platform/rulesets/` or as entries under `rulesets` in `group.yaml`. Fields, meaning and findings are defined in [spec 008](../008-api-governance/spec.md).
 
 ### Policy entries
 
@@ -330,7 +342,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `OVERRIDE_ENVIRONMENT` | error | `group.<env>.yaml` names an environment that does not exist |
-| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, changes the length of a list, or changes a route's `drop` |
+| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, changes the length of a list, or changes a route's `drop` or an API's `lifecycle` |
 
 All later rules run once on `group.yaml` and once per environment on the merged result. A finding that occurs only after merging points to the line in the override file.
 
@@ -368,7 +380,7 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `POLICY_DIRECTION` | error | `directions` not a subset of the definition's directions |
 | `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` or `place` set outside a platform `PolicyBinding` |
 | `POLICY_CREDENTIAL_LITERAL` | error | a property marked `x-type: credential` holds anything other than `{ credential: <path> }` |
-| `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file` names a file that does not exist in the group directory |
+| `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file`, `openapi` or `wsdl` of an API, or `openapi` of a rule names a file that does not exist in the group directory, or below `platform/` for platform rulesets |
 | `POLICY_DUPLICATE_IN_CHAIN` | warning | the same definition appears twice without `id` in one `policies` list, or two entries in one list share an `id` |
 
 ### Plans and contracts
@@ -410,12 +422,13 @@ The validation date is today in UTC, or the value of `--now` (`YYYY-MM-DD`) for 
 ```text
 gwr validate [path] [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--changed-files <file> | --changed-files -]
              [-f <file> | -f -]... [--platform <dir>] [--context repository|platform]
-             [--format text|json|junit] [--strict] [--now YYYY-MM-DD]
+             [--base <dir>] [--format text|json|junit] [--strict] [--now YYYY-MM-DD]
 gwr schema export <dir>
 ```
 
 - `path` is the root of the configuration repository and defaults to the current directory.
 - `--strict` treats warnings as errors.
+- `--base <dir>` names a directory with the state before the change, for rules that compare (spec 008).
 - `gwr schema export` writes one JSON Schema file per kind into `<dir>`. These are the same schemas `validate` uses.
 
 ### Scope and context
@@ -436,7 +449,7 @@ Not every run has to check every group and environment. Two sets are distinguish
 
 - **Combining:** `--group`, `--changed-files` and `-f` each add to the scope; without any of them, the scope is the whole repository. `--env` narrows the environments independently. `-f -` and `--changed-files -` cannot be combined, because both read standard input.
 - **Reporting:** a finding is reported when the resource it points to is in scope. A finding that involves two resources, such as `API_HOST_DUPLICATE`, is reported when one of them is in scope.
-- **No Git.** `gwr` reads only the files below `path`, the platform directory and the `-f` inputs. It neither needs Git nor reads branches or history; the pipeline checks out the state to validate and passes everything else as options.
+- **No Git.** `gwr` reads only the files below `path`, the platform directory, the `-f` inputs and the `--base` directory. It neither needs Git nor reads branches or history; the pipeline checks out the state to validate and passes everything else as options.
 - **The platform is required.** Without a readable platform directory, `validate` stops with exit code 2. Platform resources can be in scope (e.g. via `-f`), but never be left out of the context.
 
 **`--changed-files`** maps changed paths to the scope. The pipeline decides what counts as changed, e.g. `git diff --name-only origin/main...HEAD | gwr validate --changed-files -`:
@@ -485,6 +498,8 @@ JSON:
   "summary": { "errors": 1, "warnings": 0, "files": 14 }
 }
 ```
+
+Findings of rulesets additionally have `rule` and, if set, `docs` (spec 008).
 
 JUnit: one `testsuite` named `gwr validate`, one `testcase` per file, one `failure` per error finding.
 

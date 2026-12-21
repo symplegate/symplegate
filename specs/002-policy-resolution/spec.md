@@ -280,12 +280,13 @@ spec:
 
 | Field | Required | Notes |
 | --- | --- | --- |
-| `ref` | yes | bare definition name |
+| `ref` | yes, unless `rule` | bare definition name |
+| `rule` | instead of `ref` | exempts from a rule of a ruleset instead of a policy; form and effect in [spec 008](../008-api-governance/spec.md), all following sections apply to `ref` |
 | `binding` | no | limits the exemption to one binding of its level |
 | `scope.api` | yes | the API, no wildcards; form see below |
 | `scope.routes` | no | items `{ path, methods? }`, each equal to a declared route of the API |
 | `environments` | no | default: all environments |
-| `mode` | yes | `skip` or `replace` for a requirement, `allow` for a prohibition |
+| `mode` | with `ref` | `skip` or `replace` for a requirement, `allow` for a prohibition |
 | `replacement` | with `replace` | an entry of the form `ref` or `policy` |
 | `reason` | yes | shown in findings and in `gwr explain` |
 | `ticket` | no | free text |
@@ -384,8 +385,9 @@ The definition's `configSchema` states per property how values of different leve
 - **Subsets:** array elements are compared by equality. For items with `x-type: cidr`, an element is in the inherited value if it lies inside one of its networks, e.g. `10.20.0.0/16` inside `10.0.0.0/8`.
 - **Objects** without `x-merge` are merged property by property. On an object, only `override` is allowed; it replaces the whole object.
 - **Unset values:** a property no higher level set may be set by the first level that sets it; levels below follow the rules above.
+- **Values from the API:** a property with `x-from: api.openapi` or `x-from: api.wsdl` that no level sets takes the value of this API field (spec 008). A platform binding can thus require `oas-validation` for many APIs, and each one uses its own document. An API without the field leaves the property unset.
 - **Completeness:** spec 001 checks each entry's `config` against `configSchema` without `required`, so a lower level can name only the property it tightens. After merging, the instance's configuration must satisfy the full schema, including `required` (`RESOLVE_CONFIG`). Defaults of the schema are applied after merging.
-- **Provenance:** for every property, the resolved model records the level and the entry that set the final value.
+- **Provenance:** for every property, the resolved model records the level and the entry that set the final value, or the API field for `x-from`.
 
 Violations: changing a locked value is `RESOLVE_LOCKED`; a value against the direction of `min`, `max` or `intersect` is `RESOLVE_LOOSENED`; different values for a locked or `override` property on the same level are `RESOLVE_CONFLICT`.
 
@@ -509,7 +511,8 @@ Contracts and exemptions expire on a date. So that an expiry takes effect on the
 
 - **Expiry instant:** `expires: <date>` holds through the end of that day in UTC. The expiry instant is the following midnight UTC: `expires: 2027-03-31` ends at `2027-04-01T00:00:00Z`, which is 01:00 in Berlin in winter and 02:00 in summer.
 - **Reference date:** today in UTC, or `--now`, as the validation date in spec 001. Resolution at a date uses midnight UTC of that date; since every expiry instant is a midnight, the state holds for the whole day.
-- **Boundaries:** the distinct expiry instants after the reference date of all contracts and exemptions that apply in the environment, sorted ascending. Several expiries on the same day form one boundary.
+- **Boundaries:** the distinct expiry instants after the reference date of all contracts and exemptions that apply in the environment, and the sunset of every API with `afterSunset: gone` (spec 008), sorted ascending. Several on the same day form one boundary. Exemptions from rules (`rule`) have no effect on the gateway and form no boundary.
+- **Sunset:** `sunset: <date>` holds through the end of that day in UTC, like `expires`. In the slices from the following midnight on, an API with `afterSunset: gone` has `gone: true` in the resolved model and neither route chains nor contracts.
 - **Slices:** slice 0 is the resolved model at the reference date. Slice *n* is the resolved model at boundary *n*. Each slice is complete and independent of the others. Contracts and exemptions that expired before the reference date are in no slice.
 
 Example: with the reference date 2027-01-15, the contract `sales/orders:orders-app` for `billing:invoices` expiring on 2027-03-31 and the exemption `orders-webhook` expiring on 2027-06-30 give three slices for `prod`:
@@ -584,9 +587,10 @@ The resolved model is the output of resolution and the input of the renderer. `g
 
 - `from` is the start of the slice, `until` the next boundary; the last slice has no `until`.
 - A route that drops policies has `dropped` with their ids.
+- An API after its sunset with `afterSunset: gone` has `gone: true` and empty `routes` and `contracts`; the renderer answers its requests with `410` (spec 003).
 - `id` is the entry's `id` if set, otherwise the definition name for `ref` instances and the policy name for `policy` instances; a second instance of the same definition without `id` in one list gets the suffix `#2`.
 - Platform resources are named by their name, group resources as `<group-path>:<name>`, e.g. a group binding `sales:sales-networks`.
-- `configSources` maps each property to the index of the entry in `sources` that set its final value.
+- `configSources` maps each property to the index of the entry in `sources` that set its final value, or to the API field, e.g. `"api.openapi"`.
 - `exemption` is added to an instance that replaced another one, with the exemption's name, mode, replaced instance and expiry date.
 - APIs are sorted by group path and name, routes from most to least specific with the default route last, instances in `instances` by id; `request` and `response` hold the execution order.
 - Values of properties marked `x-type: credential` appear only as their reference `{ "credential": "<path>" }` (S-06).
