@@ -62,7 +62,7 @@ out/
 │   ├── rds/<route-config>.yaml    # one resource per file
 │   ├── ecds/<filter-config>.yaml  # one resource per file
 │   └── sds/<secret>.yaml          # one resource per file
-└── files/<domain>/<path>          # validator data referenced via x-type: file
+└── files/<group-path>/<path>      # validator data referenced via x-type: file
 ```
 
 - `envoy/` corresponds to `/etc/envoy/generated/` on the gateway, without the bootstrap (written from the workload) and without `wasm/` (fetched by the agent, see artifacts). `files/` corresponds to `/etc/gwr/files/`.
@@ -109,7 +109,7 @@ out/
 | `formatVersion` | integer, incremented on every incompatible change; the agent refuses versions it does not know |
 | `gateway`, `environment` | the agent refuses a bundle for another gateway or environment than it is configured for |
 | `revision` | source revision, set by `gwr bundle --revision`; opaque string; required by `push` |
-| `partial` | `true` if rendered with `--domain`, `--changed-files` or `-f` (spec 001); `push` and the agent refuse partial bundles |
+| `partial` | `true` if rendered with `--group`, `--changed-files` or `-f` (spec 001); `push` and the agent refuse partial bundles |
 | `generator`, `envoy` | informational; `envoy.version` is the version the pipeline validated against |
 | `promotion` | copied from the `Environment`; lets `push` check promotion without reading the repository |
 | `files` | every file under `envoy/` and `files/` with type and SHA-256 of its content as rendered, i.e. with placeholders; the list is sorted by `path` and complete |
@@ -234,7 +234,7 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 1. Rendering the example repository of spec 001 twice produces byte-identical directories; bundling both with the same revision produces the same manifest digest.
 2. No credential value appears in any rendered file. Every credential is a placeholder that is a whole scalar, and every placeholder is listed in `credentials`.
 3. Adding a file to the rendered directory makes `gwr bundle` fail with `BUNDLE_UNLISTED_FILE`; changing a file makes it fail with `BUNDLE_DIGEST`.
-4. A bundle rendered with `--domain billing` has `partial: true`, and `gwr push` refuses it with `BUNDLE_PARTIAL` and exit code 1.
+4. A bundle rendered with `--group billing` has `partial: true`, and `gwr push` refuses it with `BUNDLE_PARTIAL` and exit code 1.
 5. The OCI layout has `artifactType`, the config media type and exactly one layer, carries `org.opencontainers.image.revision` and has no creation timestamp.
 6. Against a local test registry, `push` sets `prod-<revision>` and `prod`. Pushing the same bundle again uploads no blob. Pushing a different bundle under the same immutable tag fails with `PUSH_TAG_CONFLICT`.
 7. `push --existing prod-<revision>` moves `prod` to the earlier bundle after verifying its signature.
@@ -245,7 +245,7 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 ## Open questions
 
 - Signature format: Sigstore bundle via OCI referrers, or Notation? Both are assessed only.
-- Should validator data get its own layer per domain, so a large OAS change does not re-transfer everything?
+- Should validator data get its own layer per group, so a large OAS change does not re-transfer everything?
 - Which Envoy fields are really passed on unchecked, so placeholders can stand there? To be verified per filter in spec 003 and in the end-to-end tests.
 - Where does `push --wait` read the agents' status from? Spec 004 (PR 6) proposes status records in a separate registry repository.
 - Should a missing client hash block only that client instead of refusing the whole bundle (step 6)? Asked in spec 004 (PR 6).
