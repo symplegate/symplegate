@@ -291,6 +291,7 @@ A new rule usually meets APIs that violate it. `enforce` says what happens:
 
 - A violation already exists if the same rule fails for the same target and environment in the base. For OpenAPI rules, the location inside the document (JSON path) must be the same as well.
 - Without `--base`, `gwr` cannot tell new from existing violations. A rule with `new` then reports warnings, together with `RULE_NEEDS_BASE`.
+- A new configuration repository without APIs needs no steps: its rules start with `all`, because there is nothing that could violate them yet. The steps are for rules that come later.
 - There is no date at which a rule switches from `warn` to `all` by itself. That would turn passing repositories into failing ones overnight; the switch is a pull request.
 
 ## Exemptions
@@ -402,9 +403,9 @@ sales/orders:orders   team-sales@example.com     exposure=partner
 
 ## Standard rulesets
 
-The catalog contains rulesets as a starting point (P-10). Like definitions, they are copied into the configuration repository and adapted there (open decision 12).
+The catalog contains rulesets as a starting point (P-10). Like definitions, they are copied into the configuration repository and adapted there (open decision 12). In a repository without APIs, all of them start with `all`, except for rules the organization wants only as advice.
 
-| Ruleset | Content | Suggested start |
+| Ruleset | Content | Suggested start with existing APIs |
 | --- | --- | --- |
 | `api-baseline` | description, OpenAPI or WSDL document, HTTPS upstream | `new` |
 | `api-lifecycle` | 180 days between deprecation and sunset, successor or documentation for deprecated APIs, no new contracts on deprecated APIs, contracts end with the sunset, no removal before the sunset | `all` |

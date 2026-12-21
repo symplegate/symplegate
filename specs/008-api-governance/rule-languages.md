@@ -6,6 +6,8 @@ As of 2026-12-21. Basis for open decision 21: in which language does the platfor
 
 Proposal: CEL for rules about API definitions, the Spectral format for OpenAPI documents.
 
+Gatewright is a new development without an existing OPA installation or Rego rules (Andreas, 2026-12-21). The main reason to choose Rego does not apply.
+
 - **CEL** has the shortest rules for our case, is embedded in Kubernetes and Envoy, and is actively developed. Platform teams that write Kubernetes admission policies know it already.
 - **Rego** is the most mature choice with the largest community and the most regular releases. It pays off when an organization already uses OPA or needs rules across many resources. For conditions on single fields it is longer.
 - **The Spectral format** is what existing OpenAPI style guides are written in, and several API tools read it. The risk lies in the engines, not in the format: the original tool has a large backlog and mostly receives updates, and `vacuum` depends on one person. The engine is therefore an internal detail of `gwr` and can be replaced without changing a rule.
@@ -172,7 +174,7 @@ has_policy(api, definition) if {
 }
 ```
 
-The Spectral format therefore stays useful with either choice: for the content of the document. If Rego is chosen, it replaces CEL, not the Spectral format.
+The Spectral format therefore stays useful with either choice, also without an existing style guide: for the content of the document, with ready-made rules, references and line numbers. If Rego is chosen, it replaces CEL, not the Spectral format.
 
 ## Adoption
 
