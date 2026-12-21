@@ -24,7 +24,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 - [ ] Compare `vacuum` with Spectral on the standard rulesets and at least one published style guide
 - [ ] Check Spectral files: only local `extends`, no custom functions; finding `RULESET_OPENAPI`
-- [ ] Run OpenAPI rules, map severity and location
+- [ ] Run OpenAPI rules, map severity and location; the same document in YAML and JSON gives the same findings
 
 ## Base and enforcement
 

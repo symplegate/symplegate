@@ -103,7 +103,7 @@ apis:
 | --- | --- | --- |
 | `description` | no | one or two sentences |
 | `docs` | no | `https` URL for people who use the API |
-| `openapi` | no | OpenAPI 3.x document, relative to the group directory |
+| `openapi` | no | OpenAPI 3.x document in YAML or JSON, relative to the group directory |
 | `wsdl` | no | WSDL document, relative to the group directory; only one of `openapi` and `wsdl` |
 | `lifecycle` | no | see API lifecycle |
 
@@ -122,6 +122,8 @@ configSchema:
 ```
 
 If no level sets the property, it takes the value of the API field after merging and before the completeness check of spec 002. A platform binding can then require `oas-validation@1` for all external APIs without knowing their documents. Without `x-from`, the owning team would have to list the policy again just to set `spec`. An API without a document gets `RESOLVE_CONFIG`. Allowed sources are `api.openapi` and `api.wsdl`.
+
+**YAML or JSON.** An OpenAPI document may be written in either format (documented, [OpenAPI Specification](https://spec.openapis.org/oas/v3.0.3#format)). Rules, comparison and validation work on the content, so switching the format alone is not a change of the API. A minified JSON document is valid too, but all findings then point to line 1.
 
 ## Ruleset
 
