@@ -116,6 +116,25 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | G-11 | Pipeline templates for configuration repositories (GitHub Actions, GitLab CI) | V1 |
 | G-12 | Promotion rules between environments, e.g. prod only after the same revision was in test | V1 |
 
+### API Governance
+
+Rules of the platform for how APIs are defined, documented, changed and retired. Required and forbidden policies are G-05. Proposal, details in [specs/008-api-governance](../specs/008-api-governance/spec.md).
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| P-01 | Rulesets: the platform, or a group for its subtree, sets rules for API definitions; APIs are selected by label | V1 |
+| P-02 | API metadata: description, documentation link, and the OpenAPI or WSDL document as fields of the API | MVP |
+| P-03 | Rules as expressions over APIs, routes, plans, contracts and resolved policies | V1 |
+| P-04 | Rules for OpenAPI documents in the Spectral ruleset format | V1 |
+| P-05 | Detect incompatible changes of OpenAPI documents | V1 |
+| P-06 | Introduce rules step by step: warn, then block new violations, then block all | V1 |
+| P-07 | Time-limited exemptions from rules, approved by the level that issued the rule | V1 |
+| P-08 | API lifecycle: deprecation, sunset and successor, announced to clients in response headers | V1 |
+| P-09 | Governance report per API, group and rule | V1 |
+| P-10 | Standard rulesets in the catalog as a starting point | V1 |
+| P-11 | Rules for the content of WSDL documents | Later |
+| P-12 | Switch an API off at its sunset date (open decision 22) | Later |
+
 ### CLI for Pipelines
 
 | ID | Command | Purpose | Phase |
@@ -133,6 +152,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
 | C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--platform <dir>`, `--context` with `repository` or `platform`; details in spec 001 | MVP |
 | C-13 | `explain` | show the resolved policy chain of an API or route and where each policy comes from, and which APIs a binding matches; details in spec 002 | MVP |
+| C-14 | `report` | governance report: which API meets which rule, exemptions, lifecycle and affected clients; details in spec 008 | V1 |
 
 ### Extensions and Artifacts
 
@@ -291,6 +311,7 @@ platform/
 ├── environments/<env>.yaml                    # incl. secret store
 ├── policy-definitions/<name>/<version>.yaml   # incl. Wasm image and digest
 ├── policies/  bindings/  exemptions/  labels/ # optional
+├── rulesets/  files/                          # optional, proposal: rules for API definitions (spec 008)
 groups/<path>/                                 # nested, e.g. groups/sales/orders/
 ├── group.yaml                                 # owner, clients, APIs with plans and policies
 ├── group.<env>.yaml                           # optional: values for one environment
@@ -318,6 +339,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 | `PolicyBinding` | platform file or entry in `group.yaml` | platform or owning team | required and forbidden policies for many APIs |
 | `PolicyExemption` | file or entry at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
 | `LabelDefinition` | `platform/labels/` | platform team | optional: allowed values of a label and whether every API must set it (spec 002) |
+| `Ruleset` | platform file or entry in `group.yaml` | platform or owning team | proposal: rules for the definition of APIs, checked by `gwr validate` (spec 008) |
 
 `Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `group.yaml`, not separate files.
 
@@ -611,6 +633,45 @@ post-auth  contract-rate-limit@1  ← platform: prod-baseline
 custom     ip-allowlist@1         ← group sales, 10.20.0.0/16 (narrowed)
 ```
 
+## Governing API Definitions
+
+Proposal. Bindings govern what runs on the gateway. The platform also wants to govern how APIs are defined: that each one is documented, follows the naming scheme, keeps its clients working and is retired in an orderly way. The exact rules are in [specs/008-api-governance](../specs/008-api-governance/spec.md).
+
+| Means | Governs | Example |
+| --- | --- | --- |
+| `PolicyBinding` | what runs on the gateway | external APIs need authentication, no body logging in prod |
+| `LabelDefinition` | labels and their values | every API states its `exposure` |
+| `Ruleset` | how an API is defined and may change | description and OpenAPI document required, hosts end with `.example.com`, no incompatible changes |
+| `lifecycle` of an API | how an API is retired | deprecated from 2027-04-01, available until 2027-12-31 |
+
+Whatever must hold for a request on the gateway is a binding; whatever must hold for the definition is a ruleset. `gwr validate` checks rulesets in the pull request, `gwr render` ignores them, so a new rule never blocks a rollback.
+
+```yaml
+# platform/rulesets/external-apis.yaml
+kind: Ruleset
+metadata: { name: external-apis }
+spec:
+  description: Definition standards for APIs that partners or customers use
+  selector:
+    exposure: NotIn [internal]
+  enforce: all                       # warn, new or all
+  rules:
+    documented:
+      check: api.description.size() >= 20 && (api.openapi != "" || api.wsdl != "")
+      message: Set a description of at least 20 characters and an OpenAPI or WSDL document
+    openapi-style:
+      openapi: files/openapi/style.yaml     # Spectral format
+    compatible:
+      builtin: openapi-breaking
+      message: Publish incompatible changes as a new API, e.g. invoices-v2
+```
+
+- **Three rule forms:** an expression in CEL over the API with its routes, plans, contracts and resolved policies; a ruleset in the Spectral format for the OpenAPI document; built-in checks such as incompatible changes.
+- **Step-by-step introduction:** `enforce: warn` only reports, `new` blocks new violations and leaves existing ones as warnings, `all` blocks every violation. For `new` and for rules about changes, the pipeline passes the state before the change as a directory (`gwr validate --base`); `gwr` still reads no Git.
+- **Levels:** groups can add rulesets for their subtree. Rules only add up; nobody can switch off a rule from above. Exemptions use `PolicyExemption` with the field `rule`, with expiry and approval as for policies.
+- **The OpenAPI or WSDL document becomes a field of the API.** Rules, reports and validator policies use the same document, and a platform binding can require `oas-validation` for all external APIs without knowing their files.
+- **Lifecycle:** the gateway announces deprecation and sunset with the standard headers `Deprecation` ([RFC 9745](https://datatracker.ietf.org/doc/html/rfc9745)) and `Sunset` ([RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)); `gwr report` lists the clients that still have to migrate.
+
 ## Delivery
 
 The YAML resources become Envoy configuration in two steps. The renderer in the pipeline produces a versioned bundle without secrets. An agent running as a sidecar next to Envoy loads the bundle and Wasm artifacts, inserts the values from Vault and writes the files that Envoy reads via file-based xDS.
@@ -877,6 +938,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Bundle format | Go package and spec | signed OCI artifact | G-08, E-06, E-07 | [005](../specs/005-bundle-format/spec.md), draft |
 | JSON Schemas per kind | JSON | embedded in `gwr`, published for editors | G-01, G-02 | 001 |
 | Standard policy catalog | YAML, Markdown | `PolicyDefinition` files and one page per policy | E-03, chapter 4 | per policy |
+| Standard rulesets | YAML, Markdown | `Ruleset` and Spectral files in the catalog | P-10 | 008 |
 | Wasm policy modules, e.g. `client-contract`, `message-logging` | Go or Rust (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
 | Wasm SDK helpers and test harness | same as the modules | library, test tool with fuzzing | E-10 | open |
 | ext_proc library | Go | package: gRPC over Unix socket, data reload, startup probe | E-11, E-12 | open |
@@ -966,7 +1028,8 @@ gatewright/
 │   ├── v1alpha1/<kind>.json      # one JSON Schema per kind (source of truth)
 │   └── schemas.go                # embeds the files for gwr
 ├── catalog/
-│   └── policy-definitions/<name>/<version>.yaml   # standard definitions, docs per policy
+│   ├── policy-definitions/<name>/<version>.yaml   # standard definitions, docs per policy
+│   └── rulesets/<name>.yaml                       # standard rulesets (spec 008, proposal)
 ├── wasm/                         # own Go module or Cargo workspace
 │   ├── policies/<name>/          # platform Wasm modules
 │   └── harness/                  # test harness and fuzzing (E-10)
@@ -1014,7 +1077,7 @@ The specification is split into separate chapters so that format, runtime and po
 | --- | --- | --- | --- |
 | 0 | Overview | goals, non-goals, terms, audiences | open |
 | 1 | Requirements | this feature list with IDs and phases | draft |
-| 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, PolicyExemption, Gateway | draft, see spec 001 |
+| 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, PolicyExemption, Gateway; proposal: Ruleset | draft, see specs 001 and 008 |
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
 | 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | exists, needs revision |
@@ -1054,3 +1117,5 @@ The first three items affect architecture and MVP the most.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
+21. **Which language for governance rules?** Proposal: CEL for rules about API definitions and the Spectral format for OpenAPI documents, both embedded in `gwr`. Alternative: Rego (OPA) for everything, more powerful, but one more language for the platform team. See spec 008.
+22. **What happens at the sunset date of an API?** Proposal: nothing on the gateway; clients are informed by headers beforehand, `validate` warns afterwards, and the owning team removes the API. Alternative: the gateway answers `410 Gone` from that date on, switched by a time slice. See spec 008.
