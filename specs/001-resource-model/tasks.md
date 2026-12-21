@@ -10,9 +10,9 @@ Work through in order. Tick off each task when its tests pass.
 
 ## Load
 
-- [ ] Walk `platform/` and `domains/<domain>/`, map path to kind and names
+- [ ] Walk `platform/` and `domains/<domain>/`, check paths against kind and names in the content
 - [ ] Parse YAML into `yaml.Node`, keep file and position
-- [ ] Findings `LOAD_YAML`, `LOAD_MULTI_DOC`, `LOAD_KIND`, `LOAD_UNKNOWN_FILE`, `LOAD_NAME`
+- [ ] Findings `LOAD_YAML`, `LOAD_MULTI_DOC`, `LOAD_UNKNOWN_FILE`, `LOAD_NAME`, `PATH_MISMATCH`
 
 ## Schema
 
@@ -36,7 +36,7 @@ Work through in order. Tick off each task when its tests pass.
 - [ ] Domains, clients, APIs: `DOMAIN_OWNER`, `CLIENT_ID_DUPLICATE`, `API_HOST_DUPLICATE`, `API_ROUTE_DUPLICATE`
 - [ ] Definitions: `DEF_SCHEMA_INVALID`, `DEF_WHEN`, `DEF_PHASE`
 - [ ] Policy entries: `POLICY_ENTRY_FORM`, `POLICY_CONFIG`, `POLICY_DIRECTION`, `POLICY_PHASE_DOMAIN`, `POLICY_CREDENTIAL_LITERAL`, `POLICY_FILE_NOT_FOUND`, `POLICY_DUPLICATE_IN_CHAIN`
-- [ ] Plans and contracts: `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION`, `CONTRACT_FILENAME`, `CONTRACT_API`, `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `CONTRACT_SUSPENDED_REASON`, `CONTRACT_OVERRIDE`, `CONTRACT_EXPIRED`, `CONTRACT_EXPIRING`
+- [ ] Plans and contracts: `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION`, `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `CONTRACT_SUSPENDED_REASON`, `CONTRACT_OVERRIDE`, `CONTRACT_EXPIRED`, `CONTRACT_EXPIRING`
 - [ ] Exemptions: `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_WILDCARD`, `EXEMPTION_REPLACEMENT`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING`
 - [ ] `--now` flag for the validation date
 

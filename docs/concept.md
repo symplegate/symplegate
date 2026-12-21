@@ -213,6 +213,9 @@ A definition has two sections. Domains see and use `interface`. `implementation`
 # platform/policy-definitions/rate-limit/1.0.0.yaml
 apiVersion: gateway/v1alpha1
 kind: PolicyDefinition
+metadata:
+  name: rate-limit
+  version: 1.0.0
 spec:
   interface:                        # visible to domains
     category: traffic
@@ -261,7 +264,7 @@ Envoy rates the security posture of its Wasm extension as unknown and recommends
 
 ## Resource Model
 
-A domain team maintains one file, `domain.yaml`, for everything it owns: its clients as a consumer and its APIs with plans and policies as a provider. Contracts are separate files because the providing team approves them and they have their own lifecycle. Names and domains come from paths, secrets are located by convention, and defaults come from definitions and the platform. The exact format and validation rules are in [specs/001-resource-model](../specs/001-resource-model/spec.md).
+A domain team maintains one file, `domain.yaml`, for everything it owns: its clients as a consumer and its APIs with plans and policies as a provider. Contracts are separate files because the providing team approves them and they have their own lifecycle. Every file states explicitly what it is; paths follow a convention that `gwr validate` checks against the content. Secrets are located by convention, and defaults come from definitions and the platform. The exact format and validation rules are in [specs/001-resource-model](../specs/001-resource-model/spec.md).
 
 ### Repository Layout
 
@@ -330,6 +333,8 @@ flowchart LR
 # domains/orders/domain.yaml
 apiVersion: gateway/v1alpha1
 kind: Domain
+metadata:
+  name: orders
 spec:
   owner: team-orders@example.com
   clients:
@@ -338,6 +343,8 @@ spec:
 # domains/billing/domain.yaml
 apiVersion: gateway/v1alpha1
 kind: Domain
+metadata:
+  name: billing
 spec:
   owner: team-billing@example.com
   apis:
@@ -356,7 +363,7 @@ apiVersion: gateway/v1alpha1
 kind: Contract
 spec:
   client: orders/orders-app
-  api: invoices
+  api: billing/invoices
   plan: gold
   environments: [test, prod]
   reason: Create invoices for orders
@@ -379,10 +386,10 @@ In Envoy all three remove the client from the `client-contract` filter configura
 
 A domain corresponds to a Kubernetes namespace: it defines where a name is unique and who owns a resource. Platform resources have no domain, like `ClusterRole` in Kubernetes.
 
-- **Within the own domain** the name is enough, e.g. `api: invoices` in a contract.
-- **Across domains** the form is `domain/name`, e.g. `client: orders/orders-app`. This is only allowed in the contract, the one resource that grants access. It corresponds to `ReferenceGrant` in the Kubernetes Gateway API, which also lives with the referenced side.
+- **Within the own domain** the name is enough, e.g. `policy: audit-log` in an API.
+- **Across domains** the form is `domain/name`, e.g. `client: orders/orders-app`. This is only allowed in the contract, the one resource that grants access; it writes both `client` and `api` in this form. It corresponds to `ReferenceGrant` in the Kubernetes Gateway API, which also lives with the referenced side.
 - **Platform resources** can be referenced anywhere without prefix, e.g. `ref: jwt@1`.
-- **The domain is the directory name.** Ownership is enforced by `CODEOWNERS` on `domains/<domain>/`, optionally with a different group for `contracts/`.
+- **The domain is named in the file** (`metadata.name` in `domain.yaml`) and must match its directory. Ownership is enforced by `CODEOWNERS` on `domains/<domain>/`, optionally with a different group for `contracts/`.
 
 Access is always referenced explicitly, never via label selectors. The consuming team sets the labels on its own resources and could otherwise grant itself access. Selectors exist only in `PolicyBinding`.
 
@@ -392,6 +399,8 @@ Access is always referenced explicitly, never via label selectors. The consuming
 # platform/environments/prod.yaml
 apiVersion: gateway/v1alpha1
 kind: Environment
+metadata:
+  name: prod
 spec:
   secretStore:
     type: vault
@@ -457,6 +466,7 @@ Domains write only to `custom`; all other phases belong to the platform. If a po
 ```yaml
 # platform/policy-definitions/message-logging/1.0.0.yaml
 kind: PolicyDefinition
+metadata: { name: message-logging, version: 1.0.0 }
 spec:
   interface:
     category: logging
@@ -481,6 +491,7 @@ In the API, a policy can select a subset with `directions: [response]`. Without 
 ```yaml
 # platform/bindings/prod-baseline.yaml
 kind: PolicyBinding
+metadata: { name: prod-baseline }
 spec:
   environments: [prod]
   selector: {}                       # empty = all APIs
@@ -519,6 +530,7 @@ Lower levels may only tighten. The definition sets how a field is merged with `x
 ```yaml
 # platform/exemptions/orders-webhook.yaml (exemption from a platform rule)
 kind: PolicyExemption
+metadata: { name: orders-webhook }
 spec:
   ref: client-contract
   scope:

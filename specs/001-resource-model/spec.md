@@ -8,7 +8,7 @@ Background: [docs/concept.md](../../docs/concept.md), sections "Resource Model",
 
 ## Design goal: minimal configuration for domain teams
 
-A domain team maintains one file, `domain.yaml`, for everything it owns. Only contracts are separate files, because the providing team approves them and they have their own lifecycle. Names and domains come from paths, secrets are located by convention, and defaults come from definitions and the platform.
+A domain team maintains one file, `domain.yaml`, for everything it owns. Only contracts are separate files, because the providing team approves them and they have their own lifecycle. Every file states explicitly what it is; paths follow a convention that `gwr validate` checks against the content. Secrets are located by convention, and defaults come from definitions and the platform.
 
 | Team | Writes |
 | --- | --- |
@@ -69,8 +69,8 @@ The configuration repository is where teams maintain their resources. It is sepa
 ```
 
 - **One resource per file.** A file with several YAML documents is an error.
-- **Names come from paths.** There is no `metadata.name`. The domain is the directory name, a policy definition's name and version are its directory and file name, a contract's client and API are encoded in its file name.
-- **The path decides the kind.** `kind` must match it.
+- **Files are self-describing.** Each file states its identity in its content: `metadata.name` (and `metadata.version` for definitions), or `client` and `api` for contracts. A file read on its own, in a diff or a log, says what it is.
+- **Paths are a checked convention.** Directory and file name must match the content and `kind` (`PATH_MISMATCH`). Renaming or moving a file therefore never changes a resource's identity silently.
 - Names (domains, clients, APIs, plans, environments, policies, bindings, exemptions) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
 
 ## Common envelope
@@ -78,13 +78,15 @@ The configuration repository is where teams maintain their resources. It is sepa
 ```yaml
 apiVersion: gateway/v1alpha1
 kind: Domain
-metadata:                  # optional
-  labels: { team: billing }
+metadata:
+  name: billing
+  labels: { team: billing }  # optional
 spec: { ... }
 ```
 
 - `apiVersion` must be `gateway/v1alpha1`.
-- `metadata` is optional and holds only `labels` (string to string). Which labels are allowed is defined in spec 002.
+- `metadata.name` is required for every kind except `Contract`, whose identity is its `client` and `api`. `PolicyDefinition` additionally requires `metadata.version`, `DomainOverride` requires `metadata.environment`.
+- `metadata.labels` is optional (string to string). Which labels are allowed is defined in spec 002.
 - Unknown fields are errors everywhere (`additionalProperties: false`), except inside `config` blocks, which are checked against the definition's `configSchema`.
 
 ## Resource kinds
@@ -97,6 +99,8 @@ Everything a domain owns, in one file.
 # domains/billing/domain.yaml
 apiVersion: gateway/v1alpha1
 kind: Domain
+metadata:
+  name: billing
 spec:
   owner: team-billing@example.com
 
@@ -151,6 +155,9 @@ Values for one environment. It may only change values that exist in `domain.yaml
 # domains/billing/domain.prod.yaml
 apiVersion: gateway/v1alpha1
 kind: DomainOverride
+metadata:
+  name: billing
+  environment: prod
 spec:
   apis:
     invoices:
@@ -169,7 +176,7 @@ apiVersion: gateway/v1alpha1
 kind: Contract
 spec:
   client: orders/orders-app
-  api: invoices
+  api: billing/invoices
   plan: gold
   environments: [test, prod]     # optional, default: all
   expires: 2027-12-31            # optional
@@ -178,8 +185,8 @@ spec:
   overrides: { requests: 250 }   # optional
 ```
 
-- The contract lives in the providing domain's directory. `api` names an API of that domain.
-- The file name is `<client-domain>.<client>.<api>.yaml` and must match `client` and `api`.
+- A contract has no `metadata.name`; it is identified by `client` and `api`, both written as `<domain>/<name>`.
+- It lives in the directory of the domain in `api`, under the file name `<client-domain>.<client>.<api>.yaml`.
 - **Suspend:** `suspended: true` blocks the client temporarily; `reason` is then required. The gateway answers `403 contract_suspended`.
 - **Revoke:** deleting the file ends access permanently. The gateway answers `403 no_contract`.
 - **Expire:** after `expires`, the contract no longer grants access. `validate` reports a warning; the renderer leaves the contract out. Expiry never fails validation, so it cannot block unrelated pull requests.
@@ -190,6 +197,8 @@ spec:
 # platform/environments/prod.yaml
 apiVersion: gateway/v1alpha1
 kind: Environment
+metadata:
+  name: prod
 spec:
   secretStore:
     type: vault                  # vault, kubernetes, file, env
@@ -206,6 +215,9 @@ The secret store replaces a separate `SecretProvider` resource. A client's secre
 # platform/policy-definitions/rate-limit/1.0.0.yaml
 apiVersion: gateway/v1alpha1
 kind: PolicyDefinition
+metadata:
+  name: rate-limit
+  version: 1.0.0
 spec:
   interface:
     category: traffic
@@ -266,9 +278,9 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | --- | --- | --- |
 | `LOAD_YAML` | error | file is not valid YAML, including duplicate map keys |
 | `LOAD_MULTI_DOC` | error | file contains more than one YAML document |
-| `LOAD_KIND` | error | `kind` does not match the file's path |
 | `LOAD_UNKNOWN_FILE` | error | YAML file at a path that holds no resources (files under `files/` are exempt) |
-| `LOAD_NAME` | error | a name taken from a path or a map key does not match the name pattern |
+| `LOAD_NAME` | error | a name in `metadata.name` or a map key does not match the name pattern |
+| `PATH_MISMATCH` | error | directory or file name does not match `kind`, `metadata.name`, `metadata.version`, `metadata.environment`, or a contract's `client` and `api` |
 | `SCHEMA` | error | resource violates the JSON Schema of its kind; one finding per violation |
 
 ### Overrides
@@ -285,7 +297,7 @@ All later rules run once on `domain.yaml` and once per environment on the merged
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `REF_NOT_FOUND` | error | referenced client, API, plan, environment, policy or definition does not exist |
-| `REF_CROSS_DOMAIN` | error | `domain/name` used anywhere except `Contract.spec.client` |
+| `REF_CROSS_DOMAIN` | error | `domain/name` used anywhere except `Contract.spec.client` and `Contract.spec.api` |
 | `REF_VERSION` | error | no definition version matches `name@major` or `name@x.y.z` |
 | `REF_FORM` | error | bare definition name used where a version is required |
 
@@ -319,8 +331,6 @@ All later rules run once on `domain.yaml` and once per environment on the merged
 | --- | --- | --- |
 | `PLAN_RATE_LIMIT` | error | `plans.<name>.rateLimit` violates the `configSchema` of the latest `rate-limit` definition |
 | `PLAN_NO_DEFINITION` | error | plans exist but no `rate-limit` definition exists |
-| `CONTRACT_FILENAME` | error | file name does not match `client` and `api` |
-| `CONTRACT_API` | error | `api` is not an API of the contract's domain |
 | `CONTRACT_PLAN` | error | plan does not exist in that API |
 | `CONTRACT_ENVIRONMENT` | error | an environment that does not exist |
 | `CONTRACT_SUSPENDED_REASON` | error | `suspended: true` without `reason` |
@@ -397,7 +407,7 @@ JUnit: one `testsuite` named `gwr validate`, one `testcase` per file, one `failu
 1. A repository with the examples from this spec (domains `billing` and `orders` with `domain.yaml`, one `DomainOverride`, two contracts, environments `test` and `prod`, definitions `rate-limit`, `jwt` and `oas-validation`) validates with exit code 0 and no findings.
 2. Every rule in this spec has at least one test repository that triggers exactly that finding, and the expected output is stored as a golden JSON file.
 3. A contract referencing plan `platinum`, which does not exist, produces exactly one `CONTRACT_PLAN` error with the correct file, line and column, and exit code 1.
-4. A contract file named `orders.orders-app.invoices.yaml` with `client: shipping/shipping-app` produces `CONTRACT_FILENAME`.
+4. A contract file named `orders.orders-app.invoices.yaml` with `client: shipping/shipping-app` produces `PATH_MISMATCH`, and so does `domains/orders/domain.yaml` with `metadata.name: billing`.
 5. A `domain.prod.yaml` that adds a new client produces `OVERRIDE_STRUCTURE` pointing to the line in the override.
 6. A `domain.prod.yaml` that raises `rateLimit.requests` to `0` produces `PLAN_RATE_LIMIT` pointing to the line in the override.
 7. A policy config value under an `x-type: credential` property written as a literal string produces `POLICY_CREDENTIAL_LITERAL`, and the literal does not appear in text, JSON or JUnit output.

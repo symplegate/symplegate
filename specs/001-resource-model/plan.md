@@ -20,7 +20,7 @@ Minimum Go version: 1.24.
 ```text
 cmd/gwr/                 # main, cobra commands
 internal/model/          # Go types per kind, envelope, references
-internal/load/           # walk repository, parse YAML, map path to kind and names
+internal/load/           # walk repository, parse YAML, check paths against content
 internal/merge/          # apply domain.<env>.yaml overrides, keep source positions
 internal/schema/         # embedded JSON Schemas per kind, export
 internal/schema/kinds/   # *.json, one file per kind (source of truth)
@@ -31,7 +31,7 @@ testdata/validate/       # one directory per test case
 
 ## Data flow
 
-1. **Load:** walk `platform/` and `domains/*/`, parse each file into a `yaml.Node`, derive kind and names from the path, record file and positions. Loading errors become findings; the file is skipped for later stages.
+1. **Load:** walk `platform/` and `domains/*/`, parse each file into a `yaml.Node`, check directory and file name against `kind` and the names in the content, record file and positions. Loading errors become findings; the file is skipped for later stages.
 2. **Schema:** convert each node to a generic value and validate it against the kind's JSON Schema. Map schema errors back to node positions via the instance location (JSON pointer).
 3. **Merge:** for each environment, merge `domain.<env>.yaml` into `domain.yaml`. Every merged value keeps the `yaml.Node` it came from, so later findings point to the override line when the value came from there.
 4. **Decode:** decode the base and every merged variant into typed structs in `internal/model`.
