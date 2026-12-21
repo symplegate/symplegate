@@ -410,6 +410,40 @@ A domain corresponds to a Kubernetes namespace: it defines where a name is uniqu
 
 Access is always referenced explicitly, never via label selectors. The consuming team sets the labels on its own resources and could otherwise grant itself access. Selectors exist only in `PolicyBinding`.
 
+### Proposal: Groups Instead of Domains
+
+Open decision 13. Domains are flat today. An organization is a tree, e.g. a division with departments and teams. Proposal: replace the domain by a group that can be nested. Everything a domain does today, a group does, plus inheritance down the tree.
+
+```text
+groups/
+├── sales/
+│   ├── group.yaml                       # kind: Group, metadata.name: sales
+│   └── orders/
+│       ├── group.yaml                   # metadata.name: sales/orders
+│       ├── group.prod.yaml              # optional: values for prod
+│       ├── contracts/billing/orders-app.invoices.yaml
+│       └── files/
+└── billing/
+    ├── group.yaml
+    └── contracts/sales/orders/orders-app.invoices.yaml   # contract for an API of billing
+```
+
+- **Exactly one owning group per resource.** A client or API belongs to the group whose `group.yaml` lists it. Cross-cutting categories stay labels. With several owning groups, bindings of groups that are not ancestors of each other would have no order, locked fields would conflict, and it would be unclear who approves an exemption.
+- **Identity is the path.** `metadata.name` holds the full path (`sales/orders`) and must match the directory. Segments follow the name pattern, must not contain `--` and must not be `contracts` or `files`. At most four levels.
+- **Inheritance down the tree.** The cascade becomes platform, environment, then every group from the root down to the owning group, then API and route. Lower levels may only tighten, as before. `owner` is required at the top level and inherited below. Named policies are looked up from the owning group up to the platform. An exemption lives with the group that issued the rule. `CODEOWNERS` on `groups/<path>/` covers subgroups automatically.
+- **References** name group and resource with `:` between them, because the path itself contains `/`: `client: sales/orders:orders-app`, `api: billing:invoices`. Within the own group the name is enough.
+- **Contracts** live in the providing group under `contracts/<client-group-path>/<client>.<api>.yaml`.
+- **Secrets** are found at `<pathPrefix>/<group-path>/<client>`, e.g. `kv/gateway/sales/orders/orders-app`.
+- **Selectors** get the built-in label `gatewright.org/group` with the path and an operator for subtrees, e.g. `gatewright.org/group: Under [sales]`. A `Gateway` lists allowed `groups`; each entry includes its subgroups.
+- **Envoy:** one HCM per group that has APIs, named by its path with `--` between segments (`sales--orders`), so names stay within `a-z`, `0-9` and `-` (spec 005).
+
+**CLI.** `--group` replaces `--domain`. Like `--env`, it takes a comma-separated list and can be repeated. A group selects its whole subtree, and a leading `/` is optional.
+
+```text
+gwr validate --group sales/orders,billing --env test,vprod,prod
+gwr render --gateway external --env prod --group /sales      # preview of the subtree
+```
+
 ### Environments and Secrets
 
 ```yaml
@@ -1022,3 +1056,4 @@ The first three items affect architecture and MVP the most.
 10. **Which language for the WSDL validator?** XSD validation is weak in the Go ecosystem (assessed). Options are Go with libxml2 via cgo or a separate Java service. To be decided in the validator spec.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
+13. **Flat domains or nested groups?** Proposal: nested groups, see Proposal: Groups Instead of Domains. Affects spec 001, 002, 004 and 005 and the decision of one HCM per domain.
