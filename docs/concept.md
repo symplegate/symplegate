@@ -731,7 +731,7 @@ spec:
 
 ```text
 gwr workload render --gateway main --env prod --format <format>
-  containers        initContainers (agent, validators), volumes, volumeMounts for Envoy
+  containers        initContainers (agent, validators), volumes, args and volumeMounts for Envoy
   helm-values       the same fragment as a values file
   kustomize-patch   patch for an existing Deployment
   kubernetes        complete Deployment
@@ -739,24 +739,38 @@ gwr workload render --gateway main --env prod --format <format>
 gwr workload verify <manifest.yaml | ->
 ```
 
-**Where the Envoy configuration lives in Kubernetes.** Proposal. Only the Envoy bootstrap is a ConfigMap; the rendered xDS files are not.
+**Where the Envoy configuration lives in Kubernetes.** Proposal. No ConfigMap is needed: the agent writes every file Envoy reads, including the bootstrap.
 
 | Part | Rendered by | Reaches the pod via | Changes take effect |
 | --- | --- | --- | --- |
-| Bootstrap: node, admin socket, `path_config_source` for `lds.yaml` and `cds.yaml` | `gwr workload render` | ConfigMap, mounted read-only into Envoy; its content hash as a pod annotation | by a rollout, since Envoy reads the bootstrap only at startup |
+| Bootstrap: node, admin socket, `path_config_source` for `lds.yaml` and `cds.yaml`, stats sinks | `gwr workload render` | environment variable `GWR_ENVOY_BOOTSTRAP` of the agent container; the agent writes it to `/etc/envoy/generated/bootstrap.yaml` before Envoy starts | by a rollout: a changed bootstrap changes the pod spec, and Envoy reads the bootstrap only at startup |
 | LDS, CDS, RDS, ECDS, SDS | `gwr render` | bundle in the OCI registry, written by the agent into the `generated` volume | at runtime, without restart |
 
-The xDS files do not go into a ConfigMap, because:
+The bootstrap does not go into a ConfigMap, because a changed ConfigMap alone does not restart the pod and would need a hash annotation, the fragment and the Kustomize patch would need one more resource, and Compose and VMs would need a different path. With the agent, the same mechanism works everywhere.
+
+The xDS files do not go into a ConfigMap either, because:
 
 - a ConfigMap holds at most 1 MiB and is meant for non-confidential data, while the agent inserts credential hashes into the files ([Kubernetes documentation](https://kubernetes.io/docs/concepts/configuration/configmap/));
 - a mounted ConfigMap is updated only after the kubelet sync period plus the cache delay (documented in the same place), too slow for suspending a client;
-- the pipeline would need write access to the cluster, contrary to the decided pull model, and Compose and VMs would need a different path.
+- the pipeline would need write access to the cluster, contrary to the decided pull model.
 
-Envoy could read xDS files from a ConfigMap: `watched_directory` in `path_config_source` exists for the symlink swap Kubernetes uses on ConfigMap updates (documented, [config_source.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/config_source.proto)).
+Envoy could read files from a ConfigMap: `watched_directory` in `path_config_source` exists for the symlink swap Kubernetes uses on ConfigMap updates (documented, [config_source.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/config_source.proto)).
+
+The Helm values from `gwr workload render --format helm-values` therefore contain only container fragments:
+
+```yaml
+# gatewright-values.yaml
+gatewright:
+  initContainers: [...]    # agent (incl. GWR_ENVOY_BOOTSTRAP), validators
+  volumes: [...]           # generated, admin, sockets, validator data
+  envoy:
+    args: ["-c", "/etc/envoy/generated/bootstrap.yaml"]
+    volumeMounts: [...]    # generated (read-only), admin, sockets
+```
 
 **Existing Helm chart.**
 
-1. **Chart you maintain:** the template takes over `.Values.gatewright.initContainers` and `.Values.gatewright.volumes` once. The pipeline then runs `helm upgrade -f values.yaml -f gatewright-values.yaml`.
+1. **Chart you maintain:** the template takes over `.Values.gatewright.initContainers`, `.Values.gatewright.volumes` and, for the Envoy container, `.Values.gatewright.envoy.args` and `.Values.gatewright.envoy.volumeMounts` once. The pipeline then runs `helm upgrade -f values.yaml -f gatewright-values.yaml`.
 2. **Chart you cannot change:** `helm upgrade --post-renderer` with the `kustomize-patch` from `gwr`. The chart stays as it is.
 
 A fragment cannot enforce pod-level settings such as `automountServiceAccountToken: false`. `gwr workload verify` therefore checks the final manifest, e.g. `helm template … | gwr workload verify -`: required sidecars, digests, startup order and hardening. The pipeline fails if anything is missing. The same check can detect drift against the running cluster (G-07).
@@ -765,6 +779,7 @@ A fragment cannot enforce pod-level settings such as `automountServiceAccountTok
 
 ```text
 /etc/envoy/generated/      # tmpfs, readable only by Envoy
+├── bootstrap.yaml         # written once at startup
 ├── lds.yaml               # listeners, filter chains
 ├── cds.yaml               # upstreams
 ├── rds/<hcm>.yaml         # routes, one file per HCM
