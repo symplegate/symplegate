@@ -173,7 +173,7 @@ A failed poll never changes the running configuration (R-05). On `429 Too Many R
 
 ### Load on registry and secret store
 
-Proposal. Both intervals come from the `Gateway` (`spec.agent.pollInterval`, `spec.agent.credentialRefreshInterval`) and can differ per environment like `replicas` (concept, Gateway parameters; the format of per-environment values is still open). `gwr workload render` writes them into `GWR_AGENT_CONFIG`. Without a value the defaults above apply.
+Decided (Andreas, 2026-12-21). Both intervals come from the `Gateway` (`spec.agent.pollInterval`, `spec.agent.credentialRefreshInterval`) and can differ per environment like `replicas` (concept, Gateway parameters; the format of per-environment values is still open). `gwr workload render` writes them into `GWR_AGENT_CONFIG`. Without a value the defaults above apply.
 
 The load grows with the number of agents, i.e. gateways × environments × replicas. Example: 200 gateways in 4 environments with 2 replicas each are 1,600 agents.
 
@@ -457,7 +457,7 @@ Proposal, V1. `push --wait` (C-04), promotion (G-12) and an overview of all repl
 - **Where:** a separate repository in the same registry, e.g. `registry.internal/gatewright/status/main`, configured as `status.repository`.
 - **What:** after every result for a digest, the agent pushes a small OCI artifact with `artifactType` `application/vnd.gatewright.status.v1` and an empty layer list. Its config blob is JSON with gateway, environment, pod name, digest, revision, applied time slice, result (`applied` or `rejected`), status codes and time. No values.
 - **Tag:** `<environment>-<digest, 12 hex>-<result>-<pod>`, written once and never moved.
-- **`push --wait`:** lists the tags of the status repository with the prefix `<environment>-<digest, 12 hex>-`. It succeeds once `--min-agents` (default 1) different pods report `applied`, fails with exit code 1 as soon as one reports `rejected`, and gives up after `--wait-timeout` (default 5 minutes). `push` thus still contacts only the registry.
+- **`push --wait`:** belongs to the call that moves the environment tag, i.e. `push` without `--hold` or `push --existing` (spec 007, decision 20). It lists the tags of the status repository with the prefix `<environment>-<digest, 12 hex>-`. It succeeds once `--min-agents` (default 1) different pods report `applied`, fails with exit code 1 as soon as one reports `rejected`, and gives up after `--wait-timeout` (default 5 minutes). `push` thus still contacts only the registry.
 - **Promotion:** `push --wait` writes the number of agents that applied the bundle into the receipt. An `Environment` could later require it in addition to the successful push.
 - **Separate repository:** registries grant push rights per repository. An agent allowed to push to the bundle repository could move the environment tag to an older, still validly signed bundle.
 - **Retention:** a retention rule of the registry deletes status tags after e.g. 30 days.
@@ -529,7 +529,7 @@ For Andreas:
 2. **Missing client hash:** deny only that client (proposal), or refuse the whole bundle as spec 005 says today?
 3. **Secret stores:** remove `kubernetes` (proposal) and move `vault` from V1 into the MVP, because the design relies on it in production?
 4. **New pods while the registry is down (E-09):** rely on a registry mirror in the cluster (proposal, no agent change), or give the agent a persistent cache volume?
-5. **Intervals:** take `pollInterval` and `credentialRefreshInterval` from the `Gateway` per environment (proposal), with defaults 30 s and 15 minutes, e.g. prod 10 s and 60 s elsewhere? Pinned credential versions are decided; open is only whether the platform can require `version`, e.g. in prod.
+5. **Pinned versions in prod:** may the platform require `credential.version`, e.g. in prod? Intervals and pinned versions themselves are decided.
 
 Technical:
 
