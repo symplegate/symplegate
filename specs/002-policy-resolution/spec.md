@@ -158,7 +158,7 @@ selector: {}
 
 ## Policy resources
 
-`Policy`, `PolicyBinding` and `PolicyExemption` have the same `spec` as a platform file and as an entry in `group.yaml` (under `policies`, `bindings` and `exemptions`), except where noted.
+`Policy`, `PolicyBinding` and `PolicyExemption` have the same `spec` as a platform file and as an entry in `group.yaml` (under `policies`, `policyBindings` and `policyExemptions`), except where noted.
 
 ### Policy
 
