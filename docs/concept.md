@@ -115,6 +115,8 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | G-10 | Generate API scaffold from OAS or WSDL | Later |
 | G-11 | Pipeline templates for configuration repositories (GitHub Actions, GitLab CI) | V1 |
 | G-12 | Promotion rules between environments, e.g. prod only after the same revision was in test | V1 |
+| G-13 | Version and stage of API documents: `development` or `stable`; stable versions never change, `prod` takes only stable ones; details in spec 009 (proposal) | V1 |
+| G-14 | Take over API documents from the team's own repository, with all files they reference; details in spec 009 (proposal) | V1 |
 
 ### API Governance
 
@@ -154,6 +156,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--platform <dir>`, `--context` with `repository` or `platform`; details in spec 001 | MVP |
 | C-13 | `explain` | show the resolved policy chain of an API or route and where each policy comes from, and which APIs a binding matches; details in spec 002 | MVP |
 | C-14 | `report` | governance report: which API meets which rule, exemptions, lifecycle and affected clients; details in spec 008 | V1 |
+| C-15 | `document import` | copy an API document into the configuration repository and set it at the API, without Git or network access; details in spec 009 (proposal) | V1 |
 
 ### Extensions and Artifacts
 
@@ -675,6 +678,16 @@ spec:
 - **The OpenAPI or WSDL document becomes a field of the API.** Rules, reports and validator policies use the same document, and a platform binding can require `oas-validation` for all external APIs without knowing their files.
 - **Lifecycle:** the gateway announces deprecation and sunset with the standard headers `Deprecation` ([RFC 9745](https://datatracker.ietf.org/doc/html/rfc9745)) and `Sunset` ([RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)); `gwr report` lists the clients that still have to migrate. What happens after the sunset is configurable per API (decided): with `afterSunset: keep` it keeps running, with `gone` the gateway answers `410 Gone` from that date on.
 
+### Versions of API Documents
+
+Proposal, details in [specs/009-api-documents](../specs/009-api-documents/spec.md). The OpenAPI or WSDL document of an API lies in the configuration repository, next to `group.yaml`. Teams name it once, in the field `openapi` or `wsdl` of the API; validator policies take it from there. Three things have a version: the policy (`oas-validation@1`), the API (`invoices-v2`) and the document (`1.5.0`).
+
+- **Import:** the pipeline of the team's own repository calls `gwr document import`, which copies the document with all files it references and sets the field. The pipeline opens the pull request. A link to a registry instead of the content would need network access in `validate` and hide the change from the review.
+- **Stage from the version** (decided, open decision 24): `1.5.0-dev.3` in `info.version` is in development and may change at any time, `1.5.0` is stable and never changes. WSDL has no version field; there the directory below the API counts, e.g. `files/api-specs/ledger/2.1.0/`. For OpenAPI this directory is optional but must match the document.
+- **Per environment:** `group.yaml` names the stable document, `group.test.yaml` can override it with a development version. A ruleset keeps development versions out of `prod`.
+- **New API:** `environments: [test]` at the API keeps it out of `prod` until its first stable version.
+- **On the gateway,** every document lies with its referenced files in a directory named by its digest, so a request never sees a mix of old and new files (assessed).
+
 ## Delivery
 
 The YAML resources become Envoy configuration in two steps. The renderer in the pipeline produces a versioned bundle without secrets. An agent running as a sidecar next to Envoy loads the bundle and Wasm artifacts, inserts the values from Vault and writes the files that Envoy reads via file-based xDS.
@@ -803,7 +816,7 @@ The first level covers V-01 and V-02, where the specs change often and the valid
 ```text
 /var/run/gwr/proc/oas.sock         # OAS validator
 /var/run/gwr/proc/wsdl.sock        # WSDL validator
-/etc/gwr/files/<group-path>/...    # validator data, written by the agent
+/etc/gwr/files/<group-path>/<digest>/...   # validator data, written by the agent
 ```
 
 As with Wasm, the agent writes the data first and only then the ECDS file that points to it. The validator watches its directory and switches atomically.
@@ -987,7 +1000,7 @@ Decided. All custom policies share one format, so the renderer needs one generic
 | Configuration of the API | `config` as JSON in the plugin `configuration` | `config` as JSON in `grpc_initial_metadata` of the per-route overrides at the virtual host |
 | Configuration of a route | under a `gatewright` namespace in the route metadata, read via `xds.route_metadata` and `xds.route_name` | `grpc_initial_metadata` of the per-route overrides at the route |
 | Client context | `client_id` and contract from the dynamic metadata of `client-contract` | the same metadata, forwarded via `metadata_options` |
-| Data files | – | path under `/etc/gwr/files/<group-path>/` in the configuration |
+| Data files | – | path under `/etc/gwr/files/<group-path>/<digest>/` in the configuration |
 | Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same |
 | Failure | `onFailure: deny` | `failure_mode_allow: false` |
 
@@ -1135,3 +1148,4 @@ The first three items affect architecture and MVP the most.
 21. **Which language for governance rules?** Decided: CEL for rules about API definitions and the Spectral format for OpenAPI documents, both embedded in `gwr`. Rejected: Rego (OPA). It could replace CEL, but not the Spectral format, needs longer rules for simple conditions, and there is no existing OPA installation to build on. Examples and figures on adoption and maintenance are in [rule-languages.md](../specs/008-api-governance/rule-languages.md).
 22. **What happens after the sunset date of an API?** Decided: configurable per API with `afterSunset`. `keep` only announces the date and leaves the API running, `gone` makes the gateway answer `410 Gone` from that date on, switched by a time slice. Proposal: `keep` is the default; the platform can prescribe a value with a ruleset. See spec 008.
 23. **How does `gwr` know the version of an API?** Decided: from the name. `invoices-v2` is version 2 of `invoices`, and a name without suffix is version 1. Rejected: `invoices@2`, a field `version`, a list of versions without names, and several versions inside one API entry; the reasons are in spec 008.
+24. **How is an API document marked as in development or stable?** Decided: by its semantic version, `1.5.0-dev.3` is in development and `1.5.0` is stable. Rejected: a field `stage` in `group.yaml`, which could contradict the document, and the place, i.e. a document in `group.<env>.yaml` is in development and one in `group.yaml` is stable, which cannot express a new API without a stable version. See spec 009.
