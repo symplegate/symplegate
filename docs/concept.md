@@ -1,0 +1,662 @@
+# API Gateway: Feature Wishlist and Specification Outline
+
+As of: 2026-12-21
+
+## Vision
+
+An API gateway built on Envoy and controlled entirely by declarative, platform-independent YAML files in Git. Every policy has the same format, whether it is backed by a built-in Envoy filter, a Wasm module or an external service.
+
+**Guardrails**
+
+- **Git is the only source of truth.** Changes go through pull request, validation and merge.
+- **Users never write Envoy YAML.** Only the renderer knows Envoy.
+- **Filter chains are chosen per API.** Selection, order and configuration may differ per domain.
+- **Built-in Envoy filters first.** Custom code is written only where Envoy offers nothing suitable.
+- **Fail closed.** If a security policy fails, the request is rejected.
+- **No secrets in Git.** Git holds references only.
+
+The phases in the tables below are a proposal: **MVP** (first usable version), **V1** (production use) and **Later**.
+
+## Feature Wishlist: Policies
+
+Most of it can be covered with built-in Envoy filters. Custom extensions are needed mainly for OAS and WSDL validation, payload logging, and client ID/secret in custom headers. The "Implementation" column is a first estimate and must be checked against the chosen Envoy version before building.
+
+### Authentication and Authorization
+
+| ID | Policy | Implementation | Phase |
+| --- | --- | --- | --- |
+| A-01 | Validate JWT: signature, issuer, audience, expiry, JWKS | Envoy `jwt_authn` | MVP |
+| A-02 | Client ID and secret via HTTP Basic | Envoy `basic_auth` | MVP |
+| A-03 | Client ID and secret in custom headers | Wasm or `ext_authz` | V1 |
+| A-04 | API key | Envoy `api_key_auth` | V1 |
+| A-05 | IP allow list and deny list | Envoy `rbac` | MVP |
+| A-06 | Access by scopes, roles and claims | Envoy `jwt_authn` + `rbac` | V1 |
+| A-07 | mTLS with client certificate | Envoy TLS context + `rbac` | V1 |
+| A-08 | External decision, e.g. OPA | Envoy `ext_authz` | V1 |
+| A-09 | OAuth2 token introspection (opaque tokens) | `ext_authz` service | Later |
+| A-10 | OIDC login for browsers | Envoy `oauth2` | Later |
+| A-11 | HMAC signature, e.g. for webhooks | Wasm | Later |
+| A-12 | Inject credentials towards the backend | Envoy `credential_injector` | V1 |
+
+### Validation and Protection
+
+| ID | Policy | Implementation | Phase |
+| --- | --- | --- | --- |
+| V-01 | OAS validator: path, method, parameters, headers, body | external service (`ext_proc`) | V1 |
+| V-02 | WSDL validator: SOAP envelope, operation, XSD | external service (`ext_proc`) | V1 |
+| V-03 | JSON Schema validation without a full OAS | external service (`ext_proc`) | Later |
+| V-04 | Validate responses against OAS or WSDL, report only or block | external service (`ext_proc`) | Later |
+| V-05 | Maximum size of body and headers | Envoy `buffer` + HCM limits | MVP |
+| V-06 | Protection against overly deep or large JSON and XML, incl. XXE | Wasm or `ext_proc` | V1 |
+| V-07 | Required headers, strip internal headers | Envoy `header_mutation` + `rbac` or Wasm | MVP |
+| V-08 | CORS | Envoy `cors` | MVP |
+| V-09 | CSRF protection | Envoy `csrf` | Later |
+| V-10 | WAF with OWASP rules | Coraza as Wasm module | Later |
+
+### Traffic Management
+
+| ID | Policy | Implementation | Phase |
+| --- | --- | --- | --- |
+| T-01 | Rate limiting per gateway instance | Envoy `local_ratelimit` | MVP |
+| T-02 | Rate limiting across all instances | Envoy `ratelimit` + service | V1 |
+| T-03 | Limits per client, API or contract (SLA tiers) | Envoy `ratelimit` with descriptors | V1 |
+| T-04 | Daily or monthly quotas | service with storage | Later |
+| T-05 | Timeouts and retries | Envoy route | MVP |
+| T-06 | Circuit breaker and outlier detection | Envoy cluster | V1 |
+| T-07 | Overload protection | Envoy `adaptive_concurrency` or `admission_control` | Later |
+| T-08 | Canary and weighted routing | Envoy route | V1 |
+| T-09 | Traffic mirroring | Envoy route | Later |
+| T-10 | Response caching | Envoy `cache` | Later |
+| T-11 | Fault and delay injection for testing | Envoy `fault` | Later |
+
+### Transformation and Protocols
+
+| ID | Policy | Implementation | Phase |
+| --- | --- | --- | --- |
+| X-01 | Set, change, remove headers | Envoy `header_mutation` | MVP |
+| X-02 | Rewrite path and host, redirects | Envoy route | MVP |
+| X-03 | Transform JSON body | Wasm or `ext_proc` | Later |
+| X-04 | SOAP to REST and back | external service (`ext_proc`) | Later |
+| X-05 | REST to gRPC | Envoy `grpc_json_transcoder` | Later |
+| X-06 | Compression | Envoy `compressor` | V1 |
+| X-07 | Pass through WebSocket, SSE and gRPC | Envoy HCM and route | V1 |
+| X-08 | AI traffic: token limits, MCP | open | Later |
+
+### Logging and Observability
+
+| ID | Policy | Implementation | Phase |
+| --- | --- | --- | --- |
+| O-01 | Message logging: metadata and selected headers as JSON | Envoy access log | MVP |
+| O-02 | Message logging with body | external service (`ext_proc`) | V1 |
+| O-03 | Mask sensitive fields before writing | together with O-02 | V1 |
+| O-04 | Generate and propagate a correlation ID | Envoy HCM | MVP |
+| O-05 | Metrics per API, client and policy | Envoy statistics | V1 |
+| O-06 | Distributed tracing with OpenTelemetry | Envoy HCM | V1 |
+| O-07 | Log targets: stdout, OTLP, Kafka | Envoy or collector | V1 |
+| O-08 | Uniform error format for all policies | Envoy `local_reply_config` | MVP |
+
+## Feature Wishlist: Platform
+
+The platform makes sure definitions are validated, artifacts are loaded and changes take effect without downtime.
+
+### Definitions and GitOps
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| G-01 | Versioned YAML format for APIs, policies, artifacts and credentials | MVP |
+| G-02 | JSON Schemas for editor autocompletion | MVP |
+| G-03 | Environments (dev, test, prod) override values only, never structure | MVP |
+| G-04 | Reusable policy sets, e.g. "partner-api" | V1 |
+| G-05 | Mandatory platform policies that teams cannot remove | V1 |
+| G-06 | Readable diff of changes in the pull request | V1 |
+| G-07 | Detect drift between Git and the running gateway | V1 |
+| G-08 | Rollback via Git revert | MVP |
+| G-09 | Ownership per API and directory | V1 |
+| G-10 | Generate API scaffold from OAS or WSDL | Later |
+
+### CLI for Pipelines
+
+| ID | Command | Purpose | Phase |
+| --- | --- | --- | --- |
+| C-01 | `validate` | check schema, references and conflicts, without network access | MVP |
+| C-02 | `render` | produce the final Envoy configuration | MVP |
+| C-03 | `diff` | difference to a version or to the running gateway | V1 |
+| C-04 | `apply` | publish and wait for Envoy to accept | V1 |
+| C-05 | `run` | start the gateway locally | V1 |
+| C-06 | `test` | run sample requests against an API | V1 |
+| C-07 | `policy new` | scaffold a custom policy | Later |
+| C-08 | Output as JSON and JUnit, stable exit codes | for all commands | MVP |
+
+### Extensions and Artifacts
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| E-01 | Custom policies as Wasm modules | MVP |
+| E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | V1 |
+| E-03 | Policy catalog with version, schema, description and examples | V1 |
+| E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | V1 |
+| E-05 | Sources: Git, OCI registry, HTTPS, S3-compatible | V1 |
+| E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |
+| E-07 | Verify signatures, approved sources only | V1 |
+| E-08 | Swap at runtime without dropping connections | V1 |
+| E-09 | Local cache, start even if the registry is unreachable | V1 |
+| E-10 | SDK and test harness for custom Wasm policies | V1 |
+
+### Credentials
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| S-01 | References instead of values in all definitions | MVP |
+| S-02 | Sources: file and environment variable | MVP |
+| S-03 | Sources: Kubernetes Secrets, Vault, cloud secret managers | V1 |
+| S-04 | Rotation without restart | V1 |
+| S-05 | Client management with ID, secret hash and contract | V1 |
+| S-06 | No secrets in logs, diffs and error messages | MVP |
+
+### Runtime and Deployment
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| R-01 | Separate filter chain per domain | MVP |
+| R-02 | Container image with pinned Envoy version | MVP |
+| R-03 | Deployment via Docker Compose and Kubernetes (Helm) | MVP |
+| R-04 | Deployment on VMs (systemd) and cloud container services | V1 |
+| R-05 | Last valid configuration stays active on errors | MVP |
+| R-06 | Changes without restart and with graceful connection draining | MVP |
+| R-07 | TLS at the gateway, certificates per domain | V1 |
+| R-08 | Correct client IP behind load balancers | MVP |
+| R-09 | Health and readiness only after configuration is loaded | MVP |
+| R-10 | Admin interface reachable only via Unix socket | MVP |
+| R-11 | Serve multiple gateways from one repository | V1 |
+| R-12 | Operation without internet access | Later |
+| R-13 | Central xDS control plane instead of files | Later |
+
+## Draft: Standard Policy Format
+
+The format separates **what** a policy offers from **how** Envoy implements it. Teams see only the name and the configuration. The implementation can be swapped later without changing API definitions.
+
+### Using Policies in an API
+
+The order of the list is the execution order.
+
+```yaml
+apiVersion: gateway/v1alpha1
+kind: Api
+metadata:
+  name: orders
+spec:
+  host: orders.example.com
+  upstream: https://orders.internal
+  policies:
+    - ref: ip-allow-list@1
+      config:
+        allow: [10.0.0.0/8]
+    - ref: jwt@1
+      config:
+        issuer: https://login.example.com
+        audiences: [orders]
+    - ref: rate-limit@1
+      config:
+        requests: 100
+        per: 1m
+    - ref: oas-validation@1
+      config:
+        spec: { artifact: orders-oas }
+    - ref: message-logging@1
+      config:
+        headers: [x-request-id]
+```
+
+### Defining a Policy
+
+A definition has two sections. Domains see and use `interface`. `implementation` belongs to the platform only and may change as long as the interface stays the same; such a change is only a new minor or patch version. Example for a built-in Envoy filter:
+
+```yaml
+apiVersion: gateway/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: rate-limit
+  version: 1.0.0
+spec:
+  interface:                        # visible to domains
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      required: [requests, per]
+      properties:
+        requests: { type: integer, minimum: 1, x-merge: min }
+        per: { type: string, enum: [1s, 1m, 1h] }
+  implementation:                   # platform only
+    type: envoy
+    filter: envoy.filters.http.local_ratelimit
+```
+
+For custom policies only the `implementation` block changes:
+
+```yaml
+# Wasm module in the gateway
+implementation:
+  type: wasm
+  artifact: header-guard-wasm
+  onFailure: deny
+
+# external service
+implementation:
+  type: extProc
+  service: oas-validator
+  needs: [requestHeaders, requestBody]
+  timeout: 200ms
+  onFailure: deny
+```
+
+### Choosing an Implementation Type
+
+| Type | Suited for | Drawback |
+| --- | --- | --- |
+| `envoy` | everything Envoy already does | limited to the filter's options |
+| `wasm` | small, fast logic on headers | limited libraries, a crash affects the gateway |
+| `extProc` | body validation, OAS, WSDL, large libraries | extra network call and separate operations |
+| `extAuthz` | pure yes/no decisions | no general body transformation |
+
+Envoy rates the security posture of its Wasm extension as unknown and recommends it only when clients and backends are trusted ([Envoy documentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/wasm/v3/wasm.proto)). Publicly reachable APIs need a deliberate decision on this.
+
+## Resource Model
+
+Three resources govern access to an API: `Client`, `Api` with plans, and `Contract`. A client can access several APIs through several contracts, and an API has many clients. The contract resolves this N:M relationship and connects exactly one client with exactly one API and one plan.
+
+### Resources
+
+| Resource | Scope | Maintained by | Purpose |
+| --- | --- | --- | --- |
+| `Client` | consumer's domain | consuming team | registered API consumer with `clientId` and a reference to its credential |
+| `Credential` | consumer's domain | consuming team | states where the secret hash is stored, not what it is |
+| `Api` | provider's domain | providing team | host, upstream, plans, own policies |
+| `Contract` | provider's domain | requested by consumer, approved by provider | grants a client one API with one plan |
+| `SecretProvider` | platform | platform team | access to Vault or another secret store |
+| `PolicyDefinition` | platform | platform team | template of a policy: schema, implementation, capabilities |
+| `Policy` | platform or domain | platform or domain team | configured use of a definition; a separate file when several APIs or bindings share it (from V1) |
+| `PolicyBinding` | platform or domain | platform or domain team | required and forbidden policies for many APIs |
+| `PolicyExemption` | level of the rule | requested by the domain, approved by the level of the rule | time-limited exemption from a rule |
+| `Artifact` | platform | platform team | Wasm module or spec file, pinned by digest |
+
+`Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer.
+
+### Relationships
+
+- **Contract to plan:** exactly one plan per contract, one plan in many contracts. A plan is the configuration of a rate limit per client: the `rateLimit` field is validated against the `configSchema` of the `rate-limit` definition. Further limits such as a daily quota get their own field later. A separate `kind: Plan` file is only worth it once several APIs of a domain share the same plans.
+- **Plan to API:** a plan always belongs to one API. `gold` at Orders and `gold` at Invoices are different plans.
+- **Client to API:** at most one contract per pair. Environments are listed in the contract.
+- **Client to credential:** exactly one, with up to two hashes for rotation.
+
+```mermaid
+flowchart LR
+    subgraph billing["Domain billing (consumer)"]
+        CL["Client<br/>clientId: billing-app"]
+        CR["Credential<br/>location of the hash in Vault"]
+    end
+    subgraph orders["Domain orders (provider)"]
+        CO["Contract<br/>client, api, plan"]
+        API["Api<br/>host, upstream, policies"]
+        PL["Plan<br/>rateLimit: 100 req/s"]
+    end
+    subgraph platform["Platform (no domain)"]
+        SP["SecretProvider"]
+        PB["PolicyBinding"]
+        PD["PolicyDefinition"]
+        AR["Artifact"]
+    end
+    CO -->|client| CL
+    CO -->|api| API
+    CO -->|plan| PL
+    API -->|defines| PL
+    CL -->|credentialRef| CR
+    CR -->|provider| SP
+```
+
+*The contract connects one client with one API and one plan. Arrow = references.*
+
+The contract lives in the provider's domain and is the only resource that references across domain boundaries. All domains use platform resources: `PolicyDefinition` via `ref`, `PolicyBinding` via selector.
+
+```yaml
+apiVersion: gateway/v1alpha1
+kind: Client
+metadata: { name: billing-app, domain: billing }
+spec:
+  clientId: billing-app
+  owner: team-billing@example.com
+  credentialRef: billing-app
+---
+kind: Api
+metadata: { name: orders, domain: orders }
+spec:
+  host: orders.example.com
+  upstream: https://orders.internal
+  plans:
+    basic:
+      rateLimit: { requests: 10, per: 1s }
+    gold:
+      rateLimit: { requests: 100, per: 1s }
+---
+kind: Contract
+metadata: { name: billing-app, domain: orders }   # lives with the provider
+spec:
+  client: billing/billing-app
+  api: orders
+  plan: gold
+  environments: [test, prod]
+  reason: Create invoices for orders
+  expires: 2027-12-31
+  suspended: false
+```
+
+The consuming team requests access with a pull request that adds a contract file to the provider's directory. Per `CODEOWNERS`, the providing team must approve. Changing the plan is also a change to the contract. `overrides` allows exceptions for individual contracts, for example `requests: 250`.
+
+### Domains and References
+
+A domain corresponds to a Kubernetes namespace: it defines where a name is unique and who owns a resource. Platform resources have no domain, like `ClusterRole` in Kubernetes.
+
+- **Within the own domain** the name is enough, e.g. `credentialRef: billing-app`. Credentials from other domains are not allowed.
+- **Across domains** the form is `domain/name`, e.g. `client: billing/billing-app`. This is only allowed in resources that grant access, i.e. in the contract. It corresponds to `ReferenceGrant` in the Kubernetes Gateway API, which also lives with the referenced side.
+- **Platform resources** can be referenced anywhere without prefix, e.g. `ref: jwt@1`.
+- **`metadata.domain` must match the directory.** Otherwise someone could bypass the `CODEOWNERS` check.
+
+Access is always referenced explicitly, never via label selectors. The consuming team sets the labels on the client and could otherwise grant itself access. Selectors exist only in `PolicyBinding`.
+
+### Referencing Secrets
+
+A client references a `Credential`, which only names the location of the value. A `SecretProvider` per environment describes how to reach the store. If the store changes, only `provider` changes.
+
+```yaml
+kind: Credential
+metadata: { name: billing-app, domain: billing }
+spec:
+  type: client-secret-hash
+  provider: vault-prod
+  path: kv/gateway/billing/billing-app
+  key: hashes
+---
+kind: SecretProvider
+metadata: { name: vault-prod }
+spec:
+  type: vault
+  address: https://vault.internal:8200
+  auth: { method: kubernetes, role: gateway-agent }
+```
+
+- **Vault stores only the hash.** The CLI generates a random 32-byte secret, shows it once and stores only its SHA-256 hash.
+- **The pipeline never sees values.** It only checks that credential and provider exist.
+- **Only the agent on the gateway resolves them**, see Delivery.
+- **Envoy's `config_dump` contains the hash, not the secret.** The admin interface is therefore available only via a Unix socket.
+
+## Enforcing Policies
+
+The platform can require or forbid policies for many APIs without the domain naming them in its API. `PolicyBinding` with `require` and `forbid` does this. What a policy does is described by its definition through category, capabilities and directions.
+
+### Template, Category and Policy
+
+| Level | What | Example | Kubernetes analogy |
+| --- | --- | --- | --- |
+| Category | what a policy does functionally, fixed list of the platform | `logging`, `authentication` | – |
+| `PolicyDefinition` | template: implementation, schema, capabilities, version | `kafka-log`, `access-log` | `IngressClass` |
+| `Policy` | configured use of a definition, inline in `spec.policies` or as a separate file | `audit-log` with `includeHeaders: true` | `Ingress` |
+
+A definition's name is unique at platform level. Different kinds of logging come from another definition in the same category or from a different configuration. A policy does not copy its definition, it references it. `@1` in `client-contract@1` means the latest version 1.x. Bug fixes thus reach all policies; incompatible changes only come with `@2`.
+
+### Capabilities
+
+Capabilities describe what a policy does with the request. Every definition must declare them, including custom Wasm policies proposed by domains. The pipeline checks prohibitions against capabilities, not against names.
+
+| Capability | Meaning |
+| --- | --- |
+| `reads-body` | reads the body |
+| `modifies-headers` | changes, sets or removes headers |
+| `modifies-body` | changes the body |
+| `logs-metadata` | logs status, duration, route, `client_id` |
+| `logs-headers` | logs header values |
+| `logs-body` | logs the body |
+| `reads-secrets` | receives values from a credential |
+| `calls-external` | calls another service |
+| `can-reject` | can reject the request |
+
+Capabilities can depend on the configuration (`when`) and be limited to one direction. They are a declaration by the author, not a technical barrier. New definitions with `reads-secrets` or `modifies-body` therefore need a security team review before they are allowed in prod.
+
+### Directions and Phases
+
+Envoy runs the same filter chain top to bottom for the request and in reverse for the response. Without separate phases, logging would see the response before `pii-masking` masks it. Each direction therefore has its own phases.
+
+| Request | Response |
+| --- | --- |
+| `pre-auth` | `post-upstream` |
+| `auth` | `custom` |
+| `post-auth` | `pre-client` |
+| `custom` |  |
+| `pre-upstream` |  |
+
+Domains write only to `custom`; all other phases belong to the platform. If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
+
+```yaml
+kind: PolicyDefinition
+metadata: { name: message-logging, version: 1.0.0 }
+spec:
+  interface:
+    category: logging
+    directions: [request, response]
+    defaultPhase: { request: pre-upstream, response: pre-client }
+    capabilities:
+      - logs-metadata
+      - { name: logs-headers, when: config.includeHeaders }
+      - { name: reads-body, when: config.includeBody }
+      - { name: logs-body, when: config.includeBody }
+    configSchema: { ... }
+  implementation:
+    type: wasm
+    artifact: message-logging-1.0.0
+```
+
+In the API, a policy can select a subset with `directions: [response]`. Without it, all directions of the definition apply.
+
+### Bindings
+
+```yaml
+kind: PolicyBinding                  # platform, no domain
+metadata: { name: prod-baseline }
+spec:
+  environments: [prod]
+  selector: {}                       # empty = all APIs
+  require:
+    - ref: client-contract@1         # definition with configuration
+      phase: auth
+      config: { idHeader: x-client-id }
+    - policy: audit-log              # named platform policy
+    - category: authentication       # domain chooses how
+      oneOf: [client-contract@1, jwt@1]
+  forbid:
+    capabilities: [logs-headers, logs-body]
+  exemptible: false
+  reason: No personal data in logs (security)
+```
+
+- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy on the same level. The domain can neither remove nor reorder them. Listing a required policy itself is an error.
+- **`forbid`** prohibits capabilities or individual definitions. `message-logging` with `includeBody: false` stays allowed in prod, with `includeBody: true` it does not.
+- **Conflicts** between `require` and `forbid` fail the pipeline; the renderer never resolves them silently.
+- **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Labels and values come from a fixed platform list.
+
+### Cascade
+
+| Level | Resource | Example |
+| --- | --- | --- |
+| Platform | `PolicyBinding` | `client-contract` for all APIs |
+| Environment | `PolicyBinding` with `environments` | no logging of body and headers in prod |
+| Domain | `PolicyBinding` in the domain | IP allow list for all Orders APIs |
+| API | `spec.policies` | plans, own policies |
+| Route | `routes[].policies` | stricter limit for `POST /orders` |
+
+Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there.
+
+### Exemptions
+
+```yaml
+kind: PolicyExemption
+metadata: { name: orders-webhook, domain: orders }
+spec:
+  ref: client-contract
+  scope:
+    api: orders
+    routes: [{ path: /webhooks/payment, methods: [POST] }]   # empty = whole API
+  environments: [test, prod]
+  mode: replace                      # skip or replace
+  replacement: { ref: hmac-signature@1 }
+  reason: The payment provider's webhook cannot send a client_id
+  ticket: SEC-1234
+  expires: 2027-06-30
+```
+
+- **Scope:** always one policy and one API, optionally individual routes and environments. Wildcards such as `api: "*"` are not allowed.
+- **`skip` or `replace`:** `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected.
+- **Approval:** by the level that issued the rule. The file lives in that level's directory.
+- **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance.
+- **Not exemptible** is anything marked `exemptible: false`.
+
+In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `disabled: true`. This has not yet been tested in a running Envoy.
+
+### Traceability
+
+`gwr explain` shows what finally applies to a route and where it comes from. The same output belongs in every pull request that changes policies, together with the number of APIs a selector matches.
+
+```text
+$ gwr explain orders POST /webhooks/payment --env prod
+auth       hmac-signature@1       ← exemption orders-webhook (until 2027-06-30)
+post-auth  contract-rate-limit@1  ← platform: prod-baseline
+custom     ip-allowlist@1         ← domain orders, 10.20.0.0/16 (narrowed)
+```
+
+## Delivery
+
+The YAML resources become Envoy configuration in two steps. The renderer in the pipeline produces a versioned bundle without secrets. An agent running as a sidecar next to Envoy loads the bundle and Wasm artifacts, inserts the values from Vault and writes the files that Envoy reads via file-based xDS.
+
+### Flow
+
+| Step | Does | Result |
+| --- | --- | --- |
+| Pipeline | check schema, references, contracts, prohibitions and required policies | errors in the pull request |
+| Renderer | resolve bindings and cascade, order filter chains by phase and direction, turn contracts into rate-limit entries | LDS, CDS, RDS and ECDS with placeholders for credentials |
+| Pipeline | `envoy --mode validate` against the result | Envoy confirms the configuration |
+| Pipeline | sign the bundle and push it to the OCI registry | versioned bundle, rollback by distributing the previous one |
+| Agent | load bundle and artifacts, insert credentials, write files via atomic rename | final files for Envoy |
+| Envoy | watch files and reload | new configuration without restart |
+
+In the pipeline Envoy validates with placeholders only. An error caused by real values shows up on the gateway. Envoy then rejects the update and keeps the previous configuration; the agent reports it.
+
+### Agent as Sidecar
+
+Decided: the agent runs as a native sidecar in the same pod as the official Envoy image. No custom Envoy image is needed. The agent is not a controller: it reads no resources such as `Client` or `Contract`, does not talk to the Kubernetes API and is not an xDS server.
+
+1. **Startup:** it authenticates to Vault with the pod's ServiceAccount, loads bundle and artifacts, verifies signatures and digests, and writes all files. Only then does Envoy start.
+2. **Running:** every few seconds it checks for new bundles and changed hashes, renews its Vault token and rewrites only affected files.
+3. **After every change:** it reads the counters `update_success` and `update_rejected` via the Unix socket and reports version and result as metrics.
+4. **On demand:** an endpoint triggers an immediate update, e.g. to suspend a client.
+
+```yaml
+spec:
+  initContainers:
+    - name: gateway-agent
+      image: registry.internal/gateway-agent:1.0
+      restartPolicy: Always          # native sidecar, keeps running
+      startupProbe:
+        httpGet: { path: /ready, port: 8081 }
+      volumeMounts:
+        - { name: generated, mountPath: /etc/envoy/generated }
+        - { name: admin, mountPath: /var/run/envoy }
+  containers:
+    - name: envoy
+      image: envoyproxy/envoy:v1.36.2
+      volumeMounts:
+        - { name: generated, mountPath: /etc/envoy/generated, readOnly: true }
+        - { name: admin, mountPath: /var/run/envoy }
+  volumes:
+    - { name: generated, emptyDir: { medium: Memory } }
+    - { name: admin, emptyDir: { medium: Memory } }
+```
+
+Native sidecars are enabled by default from Kubernetes 1.29. Separate containers keep the Vault token away from Envoy: whoever executes code in Envoy through a flaw in a Wasm filter cannot reach the token.
+
+### Wasm Artifacts
+
+Decided: the agent loads the artifacts. Wasm modules are stored as OCI artifacts in the registry and pinned by digest in the `Artifact`.
+
+```yaml
+kind: Artifact
+metadata: { name: client-contract-1.3.0 }
+spec:
+  type: wasm
+  image: registry.internal/gateway/policies/client-contract:1.3.0
+  digest: sha256:4b1e...
+  signedBy: platform-team
+```
+
+The agent puts the module into the shared volume and only then writes the ECDS file that points to it via `vm_config.code.local`. Envoy thus never sees a reference to a missing module. The agent deletes old modules only once no ECDS file points to them anymore.
+
+### Files on the Gateway
+
+```text
+/etc/envoy/generated/      # tmpfs, readable only by Envoy
+├── lds.yaml               # listeners, filter chains
+├── cds.yaml               # upstreams
+├── rds/<hcm>.yaml         # routes, one file per HCM
+├── ecds/<filter>.yaml     # configuration per filter, with hashes
+├── sds/<secret>.yaml      # mTLS to the backend
+└── wasm/<artifact>.wasm   # modules loaded by the agent
+/var/run/envoy/admin.sock  # admin interface
+```
+
+A new contract changes only one ECDS file; Envoy does not replace a listener for it. Only new filters or a different order change `lds.yaml`.
+
+### Later Stage
+
+Later, the agent can speak xDS via gRPC over the Unix socket instead of writing files. Envoy then acknowledges every update directly, and the one-resource-per-file rule goes away. Bundle, renderer and YAML resources stay the same; only Envoy's bootstrap configuration changes.
+
+## Specification Outline
+
+The specification is split into separate chapters so that format, runtime and policies can mature independently. The existing [runtime/TECHNICAL_SPECIFICATION.md](runtime/TECHNICAL_SPECIFICATION.md) mainly covers chapter 5.
+
+| No. | Chapter | Content | Status |
+| --- | --- | --- | --- |
+| 0 | Overview | goals, non-goals, terms, audiences | open |
+| 1 | Requirements | this feature list with IDs and phases | draft |
+| 2 | Resource model | Client, Credential, SecretProvider, Api with plans, Contract, PolicyDefinition, Policy, PolicyBinding, PolicyExemption, Artifact, Environment, Gateway | draft |
+| 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
+| 4 | Policy catalog | one page per policy: options, example, error codes | open |
+| 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | exists, needs revision |
+| 6 | Artifacts | sources, checksums, signatures, cache, swapping | open |
+| 7 | Credentials | sources, resolution, rotation, protection against disclosure | open |
+| 8 | CLI and GitOps | commands, exit codes, pipeline flow, rollback | open |
+| 9 | Deployment | container, Compose, Kubernetes, VM, cloud | partly exists |
+| 10 | Security | threat model, tenant isolation, Wasm approval | open |
+| 11 | Operations | logs, metrics, alerts, failure behavior | open |
+| 12 | Testing and acceptance | test levels and acceptance criteria per feature ID | partly exists |
+
+Important decisions are additionally recorded as short decision records (ADRs), for example on the hairpin architecture.
+
+### Revisions to Chapter 5
+
+- **Rate limit:** `filter_enabled` and `filter_enforced` must be set. Otherwise both are at 0% and the limit does not apply ([source](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/local_ratelimit/v3/local_rate_limit.proto)).
+- **Client IP:** the public HCM needs `use_remote_address: true`. Otherwise Envoy takes the address from the incoming `X-Forwarded-For`, and an IP allow list can be bypassed. Behind the load balancer, `xff_num_trusted_hops` must additionally be set in both HCMs to the number of upstream proxies ([source](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_conn_man/headers)).
+- **File source:** `path` is deprecated, its successor is `path_config_source` ([source](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/config_source.proto)).
+- **Admin interface:** only via a Unix socket, e.g. `pipe: { path: /var/run/envoy/admin.sock, mode: 0600 }`. It allows changing log levels and shutting Envoy down, and `config_dump` shows Wasm configurations unredacted.
+- **Backends with hostnames:** `STRICT_DNS` or `LOGICAL_DNS` instead of `STATIC`. Not yet tested with Envoy.
+- **RDS files:** one file per RouteConfiguration instead of a shared `rds.yaml`. Envoy rejects RDS, ECDS and SDS files with more than one resource (checked in the source code of version 1.36.2).
+
+## Open Decisions
+
+The first three items affect architecture and MVP the most.
+
+1. **Where does TLS terminate?** Decided: at the upstream load balancer, not in Envoy. The hairpin architecture therefore stays.
+2. **How trustworthy are the clients?** This determines whether Wasm policies are acceptable for public APIs.
+3. **What belongs in the MVP?** OAS and WSDL validation are in V1 because of the external service. If they are the main reason for the project, they should be in the MVP.
+4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
+5. **Where are clients managed?** Proposal: in Git as `Client` with contracts, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
+6. **May the policy order be free?** Proposal: fixed phases per direction, domains write only to `custom` (see Enforcing Policies).
+7. **What happens on OAS or WSDL violations?** Block, report only, or different per environment.
+8. **Is the gateway used internally or published?** This affects name, license and documentation.
