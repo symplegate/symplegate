@@ -2,7 +2,7 @@
 
 Status: draft
 
-A bundle is the complete Envoy configuration of one gateway in one environment, without secrets, as a signed OCI artifact. `gwr render` writes it as a directory, `gwr bundle` packs it, `gwr push` signs and uploads it, and the agent loads and applies it. This spec defines the rendered directory, the manifest, placeholders for credentials, the OCI mapping, tags, the push receipt and the rules the agent follows when it applies a bundle. It is the contract between the renderer (spec 003) and the agent (spec 004).
+A bundle is the complete Envoy configuration of one gateway in one environment, without secrets, as a signed OCI artifact. `gwr render` writes it as a directory, `gwr bundle` packs it, `gwr push` signs and uploads it, and the agent loads and applies it. This spec defines the rendered directory, the manifest, the schedule of later time slices, placeholders for credentials, the OCI mapping, tags, the push receipt and the rules the agent follows when it applies a bundle. It is the contract between the renderer (spec 003) and the agent (spec 004).
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Components and Repository Structure".
 
@@ -28,6 +28,7 @@ In scope:
 
 - Layout of the rendered directory and of the bundle.
 - The manifest `bundle.json`.
+- The schedule: how later time slices and their instants are stored (spec 002 defines the slices).
 - Placeholders for credentials.
 - Mapping to an OCI artifact, tags, signature.
 - Push receipt and promotion check.
@@ -37,19 +38,19 @@ In scope:
 Out of scope:
 
 - How the renderer produces Envoy resources (spec 003).
-- Agent internals: polling, secret store authentication, metrics, status endpoint (spec 004).
+- Agent internals: polling, secret store authentication, metrics, status endpoint, and how it times the switch to a later slice (spec 004).
 - Which APIs a gateway serves (`Gateway` kind, later spec).
 - Where `push --wait` reads the agents' status from (open).
 
 ## Overview
 
 ```text
-gwr render --gateway main --env prod -o out/        # directory, no network
-gwr bundle out/ --revision 3f2c1ab9e0d4 -o bundle/  # OCI image layout, no network
+gwr render --gateway main --env prod --now 2027-01-15 -o out/   # directory, no network
+gwr bundle out/ --revision 3f2c1ab9e0d4 -o bundle/              # OCI image layout, no network
 gwr push bundle/ --to registry.internal/gatewright/bundles/main [--promoted-from <dir>]
 ```
 
-`render` and `bundle` never access the network. `push` contacts only the registry given in `--to`. None of the three reads Git or a secret store.
+`render` and `bundle` never access the network. `push` contacts only the registry given in `--to`. None of the three reads Git or a secret store. The pipeline passes the commit date of the revision as `--now` (spec 002), so the output does not depend on the day the pipeline runs.
 
 ## Rendered directory
 
@@ -62,13 +63,15 @@ out/
 │   ├── rds/<route-config>.yaml    # one resource per file
 │   ├── ecds/<filter-config>.yaml  # one resource per file
 │   └── sds/<secret>.yaml          # one resource per file
-└── files/<group-path>/<path>      # validator data referenced via x-type: file
+├── files/<group-path>/<path>      # validator data referenced via x-type: file
+└── schedule/<n>/envoy/...         # files that change at boundary n (see Schedule)
 ```
 
 - `envoy/` corresponds to `/etc/envoy/generated/` on the gateway, without the bootstrap (written from the workload) and without `wasm/` (fetched by the agent, see artifacts). `files/` corresponds to `/etc/gwr/files/`.
 - File names are the resource names. RDS, ECDS and SDS files hold exactly one resource each, because Envoy rejects such files with more than one (see concept, chapter 5 revisions).
 - **Names:** resource names and file names (without `.yaml`) use only `a-z`, `0-9` and `-`, so they appear unchanged in Envoy's statistic names, which the agent reads (spec 004).
 - **File content:** every xDS file is a `DiscoveryResponse` with `resources` and without `version_info`. The agent sets `version_info` to a hash of the final content after substitution and uses it to confirm that Envoy took the file (spec 004).
+- `envoy/` holds slice 0, the state at the reference date. `schedule/<n>/` holds what changes at later boundaries.
 - Only regular files; no symbolic links, no absolute paths, no `..`.
 - **Canonical YAML:** keys sorted, no anchors or aliases, UTF-8, LF line endings, a final newline. The renderer re-encodes Envoy resources instead of writing the output of `protojson` directly, because that output is deliberately not stable across builds (documented, [protojson](https://pkg.go.dev/google.golang.org/protobuf/encoding/protojson)).
 
@@ -84,6 +87,7 @@ out/
   "generator": { "name": "gwr", "version": "0.1.0" },
   "envoy": { "version": "1.36.2" },
   "promotion": { "after": ["test"] },
+  "referenceTime": "2027-01-15T00:00:00Z",
   "files": [
     { "path": "envoy/lds.yaml", "type": "lds", "sha256": "..." },
     { "path": "envoy/ecds/billing-client-contract.yaml", "type": "ecds", "sha256": "..." },
@@ -99,7 +103,19 @@ out/
   ],
   "credentials": [
     { "id": "billing.billing-app", "path": "billing/billing-app", "format": "sha256-hex-list",
-      "files": ["envoy/ecds/billing-client-contract.yaml"] }
+      "files": ["envoy/ecds/billing-client-contract.yaml", "schedule/1/envoy/ecds/billing-client-contract.yaml"] }
+  ],
+  "schedule": [
+    { "slice": 1, "at": "2027-04-01T00:00:00Z",
+      "files": [
+        { "path": "schedule/1/envoy/ecds/billing-client-contract.yaml", "type": "ecds", "sha256": "..." }
+      ],
+      "remove": [] },
+    { "slice": 2, "at": "2027-07-01T00:00:00Z",
+      "files": [
+        { "path": "schedule/2/envoy/rds/sales--orders.yaml", "type": "rds", "sha256": "..." }
+      ],
+      "remove": ["envoy/ecds/sales--orders-hmac-signature.yaml"] }
   ]
 }
 ```
@@ -112,12 +128,25 @@ out/
 | `partial` | `true` if rendered with `--group`, `--changed-files` or `-f` (spec 001); `push` and the agent refuse partial bundles |
 | `generator`, `envoy` | informational; `envoy.version` is the version the pipeline validated against |
 | `promotion` | copied from the `Environment`; lets `push` check promotion without reading the repository |
+| `referenceTime` | midnight UTC of the reference date (`gwr render --now`, spec 002); slice 0 holds from then on; informational |
 | `files` | every file under `envoy/` and `files/` with type and SHA-256 of its content as rendered, i.e. with placeholders; the list is sorted by `path` and complete |
-| `artifacts` | Wasm modules with image and digest, and the path below `/etc/envoy/generated/` where the agent puts them; the path contains the digest, so a new module never overwrites one an active ECDS file still references |
-| `services` | local `ext_proc` services the bundle expects in the pod; the agent checks that `/var/run/gwr/proc/<name>.sock` exists before it applies the bundle |
-| `credentials` | one entry per placeholder: id, secret path relative to the environment's `pathPrefix`, value format, files containing it; never a value |
+| `artifacts` | Wasm modules with image and digest, and the path below `/etc/envoy/generated/` where the agent puts them; the path contains the digest, so a new module never overwrites one an active ECDS file still references; covers every slice |
+| `services` | local `ext_proc` services the bundle expects in the pod; the agent checks that `/var/run/gwr/proc/<name>.sock` exists before it applies the bundle; covers every slice |
+| `credentials` | one entry per placeholder: id, secret path relative to the environment's `pathPrefix`, value format, bundle paths of the files containing it, including files under `schedule/`; never a value |
+| `schedule` | later time slices, see Schedule; an empty list if no expiry lies ahead |
 
 The manifest is written as canonical JSON: keys sorted, no insignificant whitespace, UTF-8.
+
+## Schedule
+
+Contracts and exemptions expire. So that an expiry takes effect on the gateway at its instant, even if no pipeline runs that day, spec 002 resolves one complete state per time slice, and the agent switches between them by itself (decided). The bundle stores slice 0 under `envoy/` and, for every later slice, only the files that change, together with the instant from which they apply.
+
+- **Entries:** one per boundary of spec 002, sorted by `at`, with `slice` numbered 1, 2, … without gaps. Every `at` is later than `referenceTime` and than the `at` of the entry before it. Boundaries are midnights UTC, because `expires: 2027-03-31` holds until `2027-04-01T00:00:00Z` (spec 002).
+- **`files`:** the files of this slice that are new or differ from the previous slice, each with its full content. `path` is the path in the bundle, `schedule/<n>/<target>`; the target is the path without the `schedule/<n>/` prefix and always lies under `envoy/`. Directories use the slice number, not the instant, because `:` is not allowed in file names on every system.
+- **`remove`:** targets that the previous slice has and this slice does not have, sorted.
+- **Effective state** at an instant *t*: slice 0, then every entry with `at` ≤ *t* in order, writing its files to their targets and deleting its `remove` paths. The result equals the complete slice of spec 002; the entries only carry the difference.
+- **Everything is loaded up front.** Validator data under `files/`, `artifacts`, `services` and `credentials` cover every slice, so the agent fetches and checks all of them when it loads the bundle. Reaching a boundary then only replaces files and cannot fail on a missing module, socket or secret.
+- **Same revision, same bundle:** `render` has no time-dependent output other than what follows from `--now`. With the commit date as `--now`, the same revision always gives the same bundle, so time passing never causes `PUSH_TAG_CONFLICT`. A bundle that is pushed or loaded after some of its boundaries is still correct: the agent applies the slices whose instant has passed at once.
 
 ## Placeholders
 
@@ -187,15 +216,16 @@ After a successful push, `push` writes `push-receipt.json` next to the layout. I
 
 ## Applying a bundle
 
-The agent (spec 004) applies a bundle in this order. Any failure before step 7 leaves the gateway unchanged.
+The agent (spec 004) applies a bundle in this order. Any failure before step 8 leaves the gateway unchanged.
 
 1. Resolve the environment tag to a digest. If it equals the applied digest, stop.
 2. Verify the signature. Read the config blob; check `formatVersion`, `gateway`, `environment` and `partial`.
-3. Fetch the layer. Check every file against `files`: path rules, SHA-256, no unlisted files.
+3. Fetch the layer. Check every file against `files` and `schedule`: path rules, SHA-256, no unlisted files.
 4. Fetch every artifact by digest and verify it.
 5. Check that every socket listed in `services` exists.
-6. Resolve every entry in `credentials`. A missing or malformed value refuses the whole bundle (fail closed).
-7. Write files that changed after substitution, each by atomic rename, in stages so that referenced resources exist before the resources that reference them:
+6. Resolve every entry in `credentials`, including those that only later slices use. A missing or malformed value refuses the whole bundle (fail closed).
+7. Compute the effective state for the current time (see Schedule).
+8. Write files of the effective state that changed after substitution, each by atomic rename, in stages so that referenced resources exist before the resources that reference them:
 
    | Stage | Files | Reason |
    | --- | --- | --- |
@@ -205,19 +235,22 @@ The agent (spec 004) applies a bundle in this order. Any failure before step 7 l
    | 4 | LDS | |
 
    Each stage is confirmed via Envoy's statistics before the next one starts (spec 004).
-8. Delete files no longer listed, and Wasm modules no ECDS file references.
-9. If Envoy rejects an update, rewrite the files of the previous bundle and report both digests.
+9. Delete files that are not in the effective state, and Wasm modules no ECDS file references.
+10. If Envoy rejects an update, rewrite the files of the previous state and report both digests, and at a boundary the slice.
 
-The staged order and the rollback in step 9 are assessed: file-based xDS applies each file on its own, so a bundle cannot be switched atomically as a whole.
+At every later `at` of the applied bundle, the agent runs steps 7 to 10 again with the bundle it has already verified; it fetches nothing. How it times this and what it does after a restart is defined in spec 004.
+
+The staged order and the rollback in step 10 are assessed: file-based xDS applies each file on its own, so a bundle cannot be switched atomically as a whole.
 
 ## Findings and exit codes
 
 | Code | Command | Rule |
 | --- | --- | --- |
-| `BUNDLE_PATH` | `bundle` | absolute path, `..`, symbolic link or file outside `envoy/` and `files/` |
+| `BUNDLE_PATH` | `bundle` | absolute path, `..`, symbolic link or file outside `envoy/`, `files/` and `schedule/` |
 | `BUNDLE_NAME` | `bundle` | an xDS resource or file name with characters other than `a-z`, `0-9` and `-`, or a file in `envoy/` with `version_info` |
-| `BUNDLE_UNLISTED_FILE` | `bundle` | file in the directory but not in `files` |
-| `BUNDLE_DIGEST` | `bundle` | content does not match the SHA-256 in `files` |
+| `BUNDLE_UNLISTED_FILE` | `bundle` | file in the directory but neither in `files` nor in `schedule` |
+| `BUNDLE_DIGEST` | `bundle` | content does not match the SHA-256 in `files` or `schedule` |
+| `BUNDLE_SCHEDULE` | `bundle` | entries not numbered 1, 2, … in order; an `at` not after `referenceTime` or not after the previous entry; an entry with neither files nor removals; a target outside `envoy/`; a target both written and removed in one entry; a removal of a target the previous slice does not have |
 | `BUNDLE_FORMAT` | `bundle`, `push` | unknown `formatVersion` or invalid manifest |
 | `BUNDLE_PARTIAL` | `push` | `partial: true` |
 | `BUNDLE_REVISION_MISSING` | `push` | empty `revision` |
@@ -231,7 +264,7 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 
 ## Acceptance criteria
 
-1. Rendering the example repository of spec 001 twice produces byte-identical directories; bundling both with the same revision produces the same manifest digest.
+1. Rendering the example repository of spec 001 twice with the same `--now`, also on different days, produces byte-identical directories; bundling both with the same revision produces the same manifest digest.
 2. No credential value appears in any rendered file. Every credential is a placeholder that is a whole scalar, and every placeholder is listed in `credentials`.
 3. Adding a file to the rendered directory makes `gwr bundle` fail with `BUNDLE_UNLISTED_FILE`; changing a file makes it fail with `BUNDLE_DIGEST`.
 4. A bundle rendered with `--group billing` has `partial: true`, and `gwr push` refuses it with `BUNDLE_PARTIAL` and exit code 1.
@@ -241,6 +274,9 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 8. With `promotion.after: [test]`, `--promoted-from` a test receipt with the same revision passes; another revision fails with `PROMOTION_REVISION`, a receipt from `dev` with `PROMOTION_ENVIRONMENT`, no option with `PROMOTION_REQUIRED`.
 9. `render` and `bundle` pass with networking disabled; `push` contacts no host other than the registry in `--to`.
 10. Together with spec 004: a bundle with an invalid signature, another gateway or environment, `partial: true`, an unknown `formatVersion`, a missing socket or a missing credential is not applied, and the files on the gateway stay unchanged.
+11. For the example in spec 002, section "Time slices" (reference date 2027-01-15), `schedule` has two entries with `at` `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`, each holding only the files that differ from the previous slice. The effective state at `2027-07-01T00:00:00Z` has the same files as `envoy/` rendered with `--now 2027-07-01`.
+12. A schedule with a decreasing `at`, or with a removal of a target the previous slice does not have, fails with `BUNDLE_SCHEDULE`.
+13. Together with spec 004: an agent that loads the bundle after `2027-04-01T00:00:00Z` writes slice 1 directly; an agent that has slice 0 applied switches to slice 1 at that instant without contacting the registry.
 
 ## Open questions
 
@@ -249,3 +285,4 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 - Which Envoy fields are really passed on unchecked, so placeholders can stand there? To be verified per filter in spec 003 and in the end-to-end tests.
 - Where does `push --wait` read the agents' status from? Spec 004 (PR 6) proposes status records in a separate registry repository.
 - Should a missing client hash block only that client instead of refusing the whole bundle (step 6)? Asked in spec 004 (PR 6).
+- How does the pipeline run `envoy --mode validate` on later slices? Rendering again with `--now` set to each boundary date works today (criterion 11). A `render` option that also writes every later slice in full, only for validation, would save those runs.
