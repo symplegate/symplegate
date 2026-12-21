@@ -231,7 +231,7 @@ apis:
           per: 1m
       - ref: oas-validation@1
         config:
-          spec: files/orders.oas.yaml
+          spec: files/api-specs/orders/openapi.yaml
       - ref: message-logging@1
         config:
           headers: [x-request-id]
@@ -312,12 +312,12 @@ platform/
 ├── environments/<env>.yaml                    # incl. secret store
 ├── policy-definitions/<name>/<version>.yaml   # incl. Wasm image and digest
 ├── policies/  policy-bindings/  policy-exemptions/  label-definitions/   # optional
-├── rulesets/  files/                          # optional, proposal: rules for API definitions (spec 008)
+├── rulesets/  files/api-rules/                # optional, proposal: rules for API definitions (spec 008)
 groups/<path>/                                 # nested, e.g. groups/sales/orders/
 ├── group.yaml                                 # owner, clients, APIs with plans and policies
 ├── group.<env>.yaml                           # optional: values for one environment
 ├── contracts/<client-group-path>/<client>.<api>.yaml
-├── files/                                     # optional: OAS, WSDL, XSD
+├── files/                                     # optional: api-specs/ (OAS, WSDL, XSD), api-rules/, policy-data/
 └── <subgroup>/                                # optional, same layout
 ```
 
@@ -661,7 +661,7 @@ spec:
       check: api.description.size() >= 20 && (api.openapi != "" || api.wsdl != "")
       message: Set a description of at least 20 characters and an OpenAPI or WSDL document
     openapi-style:
-      openapi: files/openapi/style.yaml     # Spectral format
+      openapi: files/api-rules/openapi/style.yaml     # Spectral format
     compatible:
       builtin: openapi-breaking
       message: Publish incompatible changes as a new API, e.g. invoices-v2

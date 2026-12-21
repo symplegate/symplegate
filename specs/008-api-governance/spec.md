@@ -89,7 +89,7 @@ apis:
   invoices:
     description: Create and query invoices for partners
     docs: https://developer.example.com/invoices
-    openapi: files/invoices.oas.yaml
+    openapi: files/api-specs/invoices/openapi.yaml
     host: invoices.example.com
     upstream: https://invoices.internal
     labels: { exposure: partner }
@@ -159,7 +159,7 @@ spec:
       check: contract.expires != null && contract.expires <= today + days(366)
       message: Contracts must expire within one year
     openapi-style:
-      openapi: files/openapi/style.yaml
+      openapi: files/api-rules/openapi/style.yaml
       enforce: new
     compatible:
       builtin: openapi-breaking
@@ -184,13 +184,13 @@ A rule has exactly one of `check`, `openapi` and `builtin`, and:
 | `message` | with `check` and `builtin` | what to do, not only what is wrong |
 | `enforce`, `exemptible` | no | override the values of the ruleset |
 
-- **Levels:** platform rulesets are files under `platform/rulesets/` and apply to all APIs. A group can define its own under `rulesets` in `group.yaml`; they apply to the APIs of its subtree, like group bindings. Files referenced by a platform ruleset lie under `platform/files/`, those of a group ruleset under the group's `files/`.
+- **Levels:** platform rulesets are files under `platform/rulesets/` and apply to all APIs. A group can define its own under `rulesets` in `group.yaml`; they apply to the APIs of its subtree, like group bindings. Files referenced by a platform ruleset lie under `platform/files/api-rules/`, those of a group ruleset under the group's `files/api-rules/`.
 - **Rules only add up.** Every matching ruleset of every level is checked. There is no merging, no order and no way for a lower level to switch off a rule of a higher one, so conflicts cannot occur; two contradicting rules both report.
 - **Rulesets do not stop a delivery.** `gwr validate` checks them, `gwr render` does not. A new rule can thus never block a rollback or an urgent change to an API that was fine yesterday. The platform team makes `gwr validate` a required check of the configuration repository; what must hold on the gateway in any case belongs in a binding.
 
 ### Files
 
-Where the files of this spec lie in the configuration repository. The complete layout is in [spec 001](../001-resource-model/spec.md).
+Where the files of this spec lie in the configuration repository. The complete layout and the rules for `files/` are in [spec 001](../001-resource-model/spec.md).
 
 ```text
 platform/                                   # owned by the platform team (CODEOWNERS)
@@ -199,7 +199,7 @@ platform/                                   # owned by the platform team (CODEOW
 │   ├── stable-versions.yaml
 │   └── version-change.yaml
 ├── files/
-│   └── openapi/style.yaml                  # Spectral file, named by a rule: files/openapi/style.yaml
+│   └── api-rules/openapi/style.yaml        # Spectral file, named by a rule: files/api-rules/openapi/style.yaml
 ├── label-definitions/
 │   └── exposure.yaml                       # allowed values of a label that selectors rely on
 └── policy-exemptions/
@@ -208,8 +208,9 @@ groups/
 ├── billing/
 │   ├── group.yaml                          # APIs invoices and invoices-v2 with labels, openapi, lifecycle
 │   └── files/
-│       ├── invoices.oas.yaml               # OpenAPI document, named by the API: files/invoices.oas.yaml
-│       └── invoices-v2.oas.yaml
+│       └── api-specs/                      # one directory per API
+│           ├── invoices/openapi.yaml       # named by the API: files/api-specs/invoices/openapi.yaml
+│           └── invoices-v2/openapi.yaml
 └── sales/
     ├── group.yaml                          # optional: rulesets and policyExemptions for sales and below
     └── orders/
@@ -271,7 +272,7 @@ Decided (open decision 21). `check` is an expression in the Common Expression La
 Decided (open decision 21). `openapi` names a ruleset file in the Spectral format, the format most API style guides are published in. `gwr` runs it on the document in `openapi` of every matching API. APIs without an OpenAPI document are skipped; a `check` can require one.
 
 ```yaml
-# platform/files/openapi/style.yaml (Spectral format)
+# platform/files/api-rules/openapi/style.yaml (Spectral format)
 extends: [[spectral:oas, recommended]]
 rules:
   operation-operationId: error
@@ -498,7 +499,7 @@ billing:invoices      team-billing@example.com   exposure=partner
   lifecycle           deprecated 2027-04-01, sunset 2027-12-31, successor invoices-v2
   contracts           sales/orders:orders-app (team-sales@example.com), until 2027-12-31
   external-apis       4 met, 1 violated, 2 not checked
-    violated          openapi-style/operation-operationId: 3 places, first files/invoices.oas.yaml:41
+    violated          openapi-style/operation-operationId: 3 places, first files/api-specs/invoices/openapi.yaml:41
 billing:invoices-v2   team-billing@example.com   exposure=partner
   external-apis       5 met, 2 not checked
 sales/orders:orders   team-sales@example.com     exposure=partner
@@ -544,7 +545,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `RULE_NEEDS_BASE` | info | rules of the ruleset were not checked, or only as warnings, because `--base` is missing |
 | `EXEMPTION_FORM` | error | none or both of `ref` and `rule`, or a field that is not allowed with `rule` |
 
-- **Existing codes apply:** a missing document file is `POLICY_FILE_NOT_FOUND`, an unknown `successor` or `rule` is `REF_NOT_FOUND`, and `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_UNUSED`, `EXEMPTION_EXPIRED` and `EXEMPTION_TOO_LONG` apply to rules as they do to policies. For change rules, `EXEMPTION_UNUSED` is not reported, because after the merge nothing is left to exempt.
+- **Existing codes apply:** a missing document file is `POLICY_FILE_NOT_FOUND`, one in the wrong directory `FILE_LOCATION`, an unknown `successor` or `rule` is `REF_NOT_FOUND`, and `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_UNUSED`, `EXEMPTION_EXPIRED` and `EXEMPTION_TOO_LONG` apply to rules as they do to policies. For change rules, `EXEMPTION_UNUSED` is not reported, because after the merge nothing is left to exempt.
 - **Location:** findings point to the target, i.e. the entry of the API, route or plan in `group.yaml`, the contract file or the line in the OpenAPI document. A removed API has no location of its own; the finding points to the start of the group's `group.yaml`, or to its former path if the file is gone.
 - **Rule name:** JSON findings of rules have the additional fields `rule` and, if set, `docs`; the text output shows the rule in brackets:
 
@@ -558,7 +559,7 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 001 | API fields `description`, `docs`, `openapi`, `wsdl`, `lifecycle`; kind `Ruleset` under `platform/rulesets/` and `rulesets` in `group.yaml`; directory `platform/files/`; option `--base`; finding fields `rule` and `docs`; `lifecycle` cannot be overridden | adopted |
+| 001 | API fields `description`, `docs`, `openapi`, `wsdl`, `lifecycle`; kind `Ruleset` under `platform/rulesets/` and `rulesets` in `group.yaml`; `files/` with `api-specs/`, `api-rules/` and `policy-data/`, findings `FILE_LOCATION` and `FILE_UNUSED`; option `--base`; finding fields `rule` and `docs`; `lifecycle` cannot be overridden | adopted |
 | 002 | `x-from` in `configSchema`; `rule` in `PolicyExemption`; the sunset of an API with `afterSunset: gone` as a boundary of time slices | adopted |
 | 005 | files named by `x-from` go into the bundle like every `x-type: file`; documents that no policy uses stay out | adopted |
 | 003 | lifecycle headers in the virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` | for spec 003 |
@@ -585,22 +586,24 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 4. `check: api.hostname != ""` (unknown field), `check: route.path != ""` with target `api`, and `check: api.host` (not a boolean) each produce `RULESET_EXPRESSION` at the ruleset, also in a repository without APIs. `check: plan.rateLimit.burst <= 10` with target `plan` compiles and produces `RULE_FAILED` for a plan without `burst`.
 5. `enforce: new`: an API that violates `documented` in the base and in the current state produces a warning and exit code 0. A second API added with the same violation produces an error. Without `--base`, both produce warnings, and `RULE_NEEDS_BASE` is reported once.
 6. A contract with `expires` two years after `--now` that is not in the base produces `RULE_VIOLATED` for `contract-duration`. The same contract, unchanged in the base, produces nothing, at any `--now`.
-7. Removing an operation from `invoices.oas.yaml` produces `RULE_VIOLATED` for `compatible`; adding an optional parameter does not. With an exemption for `external-apis/compatible`, the removal produces no finding.
+7. Removing an operation from the OpenAPI document of `invoices` produces `RULE_VIOLATED` for `compatible`; adding an optional parameter does not. With an exemption for `external-apis/compatible`, the removal produces no finding.
 8. Removing the API `invoices` produces `RULE_VIOLATED` for `announced-removal`, unless its `sunset` in the base lies before `--now`.
 9. An OpenAPI document with the path `/invoiceItems` produces `RULE_VIOLATED` with `rule: external-apis/openapi-style/paths-kebab-case` at the line in the document. A Spectral file with `extends: https://...` or `functions` produces `RULESET_OPENAPI`, and no network access takes place.
 10. With the exemption `orders-legacy-host`, `orders` produces no finding for `host-domain` until `--now 2027-05-31`. With `--now 2027-06-01`, it produces a warning; if the pull request also changes `orders`, an error.
 11. An exemption with `rule` and `mode` produces `EXEMPTION_FORM`; one for a rule with `exemptible: false` produces `EXEMPTION_NOT_EXEMPTIBLE`; one in the group `sales` for a platform rule produces `EXEMPTION_LEVEL`.
 12. A ruleset in `sales` applies to `sales/orders:orders` and not to `billing:invoices`.
-13. A platform binding that requires `oas-validation@1` without `spec` resolves for `billing:invoices` to `spec: files/invoices.oas.yaml`, with the API field as its source in `gwr explain`. For a matching API without `openapi`, it produces `RESOLVE_CONFIG`.
+13. A platform binding that requires `oas-validation@1` without `spec` resolves for `billing:invoices` to `spec: files/api-specs/invoices/openapi.yaml`, with the API field as its source in `gwr explain`. For a matching API without `openapi`, it produces `RESOLVE_CONFIG`.
 14. `lifecycle` with `sunset` before `deprecated` produces `API_LIFECYCLE_DATES`. The example in "API lifecycle" yields exactly the headers shown. With `afterSunset: gone`, `prod` has the boundary `2028-01-01T00:00:00Z`; the slice from there on answers `410` with `api_sunset` for `invoices` and is unchanged for all other APIs. With `keep`, there is no such boundary.
 15. `gwr render` produces the same output with and without rulesets.
 16. A repository with 100 APIs, 5 rulesets with 10 expression rules each and 500 contracts still validates in under 2 seconds without OpenAPI rules. With 100 OpenAPI documents of 100 KB each and `openapi-baseline`, it stays under 15 seconds on a CI runner (target, not measured).
 17. `billing:invoices-v2` has the family `invoices`, version 2 and the label `gatewright.org/version: v2`; `billing:invoices` has version 1. With `invoices-v1` added, `API_VERSION_DUPLICATE` is reported. A ruleset with `gatewright.org/version: NotIn [v1]` applies to `invoices-v2` only.
 18. Without `lifecycle` on `invoices`, `invoices-v2` produces `RULE_VIOLATED` for `previous-deprecated`, also without `--base`. A third active version produces it for `parallel-versions`.
+19. `openapi: files/api-rules/openapi/style.yaml` at an API produces `FILE_LOCATION`, and an OpenAPI rule that names a file below `files/api-specs/` does so as well. A file below `files/` that nothing refers to produces the warning `FILE_UNUSED`; a file that is only referenced with `$ref` from a used document does not.
 
 ## Open questions
 
-1. Should platform rulesets be allowed to use custom JavaScript functions in Spectral files? Proposal: only when a real style guide needs one, and then only from `platform/files/`.
+1. Should platform rulesets be allowed to use custom JavaScript functions in Spectral files? Proposal: only when a real style guide needs one, and then only from `platform/files/api-rules/`.
 2. Should a deprecated API log which clients still use it? The access log contains `client_id` anyway (O-01); an evaluation is a matter of the log system.
 3. Which rules make sense for WSDL documents (P-11)? Spectral reads only JSON and YAML.
 4. Is `PolicyExemption` still the right name once it also covers rules, or should it become `Exemption`, with the directory `exemptions/` and the key `exemptions`?
+5. How does a platform binding pass a file of its own to all APIs, e.g. WAF rules? Paths in a policy's config are relative to the group directory today (spec 001). Proposal: in platform resources they are relative to `platform/`. To be decided with the first policy that needs it.

@@ -13,7 +13,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## Rulesets
 
-- [ ] JSON Schema for `Ruleset`; load from `platform/rulesets/` and from `rulesets` in `group.yaml`; `platform/files/` as a known directory
+- [ ] JSON Schema for `Ruleset`; load from `platform/rulesets/` and from `rulesets` in `group.yaml`; `files/api-rules/` as a known directory
 - [ ] Select APIs per ruleset and environment; finding `RULESET_NO_MATCH`
 - [ ] Input variables per target, unset values as in the spec, credentials only as references
 - [ ] Variables `previous` and `versions`

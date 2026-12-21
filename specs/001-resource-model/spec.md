@@ -65,12 +65,16 @@ The configuration repository is where teams maintain their resources. It is sepa
 │   ├── policy-exemptions/<name>.yaml              # kind: PolicyExemption (optional)
 │   ├── label-definitions/<name>.yaml              # kind: LabelDefinition (optional, spec 002)
 │   ├── rulesets/<name>.yaml                       # kind: Ruleset (optional, spec 008)
-│   └── files/                                     # optional: files referenced by rulesets
+│   └── files/                                     # optional: data that platform resources refer to, see Files
+│       └── api-rules/<format>/<file>              # e.g. openapi/style.yaml (spec 008)
 └── groups/<path>/                                 # e.g. groups/sales/orders/
     ├── group.yaml                                 # kind: Group
     ├── group.<env>.yaml                           # kind: GroupOverride (optional)
     ├── contracts/<client-group-path>/<client>.<api>.yaml   # kind: Contract
-    ├── files/                                     # optional: OAS, WSDL, XSD referenced by APIs and policies
+    ├── files/                                     # optional: data that the group's resources refer to, see Files
+    │   ├── api-specs/<api>/<file>                 # OpenAPI, WSDL, XSD
+    │   ├── api-rules/<format>/<file>              # for the group's own rulesets (spec 008)
+    │   └── policy-data/<definition>/<file>        # files named in a policy's config
     └── <subgroup>/                                # optional: nested group, same layout
 ```
 
@@ -79,6 +83,21 @@ The configuration repository is where teams maintain their resources. It is sepa
 - **Paths are a checked convention.** Directory and file name must match the content and `kind` (`PATH_MISMATCH`). Renaming or moving a file therefore never changes a resource's identity silently.
 - **Directories are named after their kind:** the kind in plural, in lower case with `-` between words, without abbreviations, e.g. `PolicyBinding` in `policy-bindings/` and `LabelDefinition` in `label-definitions/`. Directories that hold data instead of resources, such as `files/`, keep their own name.
 - Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels, rulesets, rules) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
+
+### Files
+
+Decided: data files lie in one directory `files/` per group and for the platform. The first level below it states the purpose, the second what the file belongs to.
+
+| Directory | Content | Second level | Named by |
+| --- | --- | --- | --- |
+| `files/api-specs/` | OpenAPI documents (YAML or JSON), WSDL, XSD | the API, e.g. `invoices/openapi.yaml` | `openapi` or `wsdl` of an API, `x-type: file` in a policy's config |
+| `files/api-rules/` | rules for API documents, e.g. in the Spectral format | the format, e.g. `openapi/style.yaml` | `openapi` of a rule in a `Ruleset` (spec 008) |
+| `files/policy-data/` | other files a policy needs | the policy definition, e.g. `waf/custom-rules.conf` | `x-type: file` in a policy's config |
+
+- **The field decides the type, not the file name.** `openapi` of an API expects an OpenAPI document, `openapi` of a rule a file in the Spectral format, and a policy defines what it expects.
+- **The first level is checked** (`FILE_LOCATION`), the second is a convention. Files that several APIs share can lie in a directory of their own, e.g. `api-specs/shared/types.xsd`.
+- **Unused files are reported** (`FILE_UNUSED`), so that old documents do not remain. Files that a used document refers to, e.g. with `$ref` or an XSD import, count as used.
+- **No resources and no secrets.** Resources never lie below `files/`. Secrets appear only as references, and Wasm modules come from the registry.
 
 ## Common envelope
 
@@ -119,7 +138,7 @@ spec:
   apis:                                    # billing as provider
     invoices:
       description: Create and query invoices for partners
-      openapi: files/invoices.oas.yaml
+      openapi: files/api-specs/invoices/openapi.yaml
       host: invoices.example.com
       upstream: https://invoices.internal
       labels: { exposure: partner }
@@ -312,7 +331,7 @@ In `PolicyBinding.require`, entries may additionally carry `phase` (only in plat
 
 Each entry's `config` is checked against `configSchema` without `required`, because an entry may only tighten a policy that a higher level set (spec 002). Whether the merged configuration is complete is checked on the resolved policy (`RESOLVE_CONFIG`, spec 002).
 
-Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store. Properties marked `x-type: file` take a path relative to the group directory, which must exist.
+Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store. Properties marked `x-type: file` take a path relative to the group directory, which must exist and lie below `files/policy-data/` or `files/api-specs/`.
 
 ### Definition references
 
@@ -381,6 +400,8 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` or `place` set outside a platform `PolicyBinding` |
 | `POLICY_CREDENTIAL_LITERAL` | error | a property marked `x-type: credential` holds anything other than `{ credential: <path> }` |
 | `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file`, `openapi` or `wsdl` of an API, or `openapi` of a rule names a file that does not exist in the group directory, or below `platform/` for platform rulesets |
+| `FILE_LOCATION` | error | a field names a file outside the directory for its purpose, see Files |
+| `FILE_UNUSED` | warning | a file below `files/` that no resource refers to, directly or through a document that refers to it |
 | `POLICY_DUPLICATE_IN_CHAIN` | warning | the same definition appears twice without `id` in one `policies` list, or two entries in one list share an `id` |
 
 ### Plans and contracts
