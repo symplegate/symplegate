@@ -16,7 +16,7 @@ Work through in order. Tick off each task when its tests pass.
 
 ## Schema
 
-- [ ] JSON Schema per kind (`Domain`, `DomainOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `PolicyExemption`) in `internal/schema/kinds/`, embedded
+- [ ] JSON Schema per kind (`Domain`, `DomainOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `PolicyExemption`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`
 - [ ] Validate each resource, map errors to node positions, finding `SCHEMA`
 - [ ] `gwr schema export <dir>`
 
@@ -39,6 +39,14 @@ Work through in order. Tick off each task when its tests pass.
 - [ ] Plans and contracts: `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION`, `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `CONTRACT_SUSPENDED_REASON`, `CONTRACT_OVERRIDE`, `CONTRACT_EXPIRED`, `CONTRACT_EXPIRING`
 - [ ] Exemptions: `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_WILDCARD`, `EXEMPTION_REPLACEMENT`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING`
 - [ ] `--now` flag for the validation date
+
+## Scope and context
+
+- [ ] Separate scope and context in the index; report findings only for resources in scope
+- [ ] `--domain`, `--env`, `--platform`, `--context`
+- [ ] `-f <file>` and `-f -`: multi-document input, replace by identity, findings point to `<stdin>` or the file
+- [ ] `--changed-files`: read changed paths from a file or standard input, map them to scope and environments as in the spec
+- [ ] Finding `SCOPE_UNCHECKED` with severity `info`
 
 ## Report
 
