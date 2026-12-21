@@ -6,7 +6,7 @@ How rulesets, the comparison with a base and `gwr report` are built. The spec in
 
 | Purpose | Library | Notes |
 | --- | --- | --- |
-| Expressions | `github.com/google/cel-go` v0.30 | Apache-2.0, Go 1.23 or later |
+| Expressions | `cel.dev/cel-go` v0.33 | Apache-2.0, Go 1.23 or later; until v0.31 the module path was `github.com/google/cel-go` |
 | OpenAPI rules in Spectral format | `github.com/daveshanley/vacuum` v0.43 | MIT, usable as a library; needs Go 1.26 |
 | Incompatible OpenAPI changes | `github.com/oasdiff/oasdiff` v1.46 | Apache-2.0, usable as a library; needs Go 1.26; one identifier per kind of change, supports `x-sunset` |
 
@@ -28,7 +28,7 @@ internal/ruleset/
   breaking.go            # openapi-breaking via oasdiff
   enforce.go             # severity from enforce, base and exemptions
 internal/base/           # load groups/ of the base, compare targets by identity
-internal/lifecycle/      # dates and header values, also used by the renderer (spec 003)
+internal/lifecycle/      # dates, header values and sunset boundary, also used by resolution and renderer
 internal/governance/     # report model, text, JSON and Markdown output
 cmd/gwr/report.go        # cobra command
 schemas/v1alpha1/ruleset.json
@@ -57,5 +57,5 @@ testdata/ruleset/        # one directory per test case
 - **Table test for severities:** every combination of `enforce`, base present or missing, violation new or existing, target changed or not, exemption missing, active or expired.
 - **Expressions:** all examples of the spec and of the standard rulesets compile and are evaluated against one matching and one violating API.
 - **No network:** a Spectral file with a remote `extends` and a document with a remote `$ref` are rejected with networking disabled.
-- **Lifecycle headers:** table test for the header values, incl. the change of year.
+- **Lifecycle:** table test for the header values and the sunset boundary, incl. the change of year.
 - **Benchmarks** of acceptance criterion 16.

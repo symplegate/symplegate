@@ -8,6 +8,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] `x-from` in `configSchema`: allowed sources, applied after merging, source shown in `gwr explain`
 - [ ] `lifecycle`: schema, no override per environment, findings `API_LIFECYCLE_DATES`, `API_SUNSET_PASSED`, unknown successor
 - [ ] Header values from `lifecycle` for the renderer
+- [ ] `afterSunset`: sunset as a boundary of time slices with `gone`, `410` with `api_sunset` in the resolved model
 
 ## Rulesets
 

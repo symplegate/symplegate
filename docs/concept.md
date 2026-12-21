@@ -133,7 +133,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | P-09 | Governance report per API, group and rule | V1 |
 | P-10 | Standard rulesets in the catalog as a starting point | V1 |
 | P-11 | Rules for the content of WSDL documents | Later |
-| P-12 | Switch an API off at its sunset date (open decision 22) | Later |
+| P-12 | Switch an API off after its sunset date, configurable per API | V1 |
 
 ### CLI for Pipelines
 
@@ -670,7 +670,7 @@ spec:
 - **Step-by-step introduction:** `enforce: warn` only reports, `new` blocks new violations and leaves existing ones as warnings, `all` blocks every violation. For `new` and for rules about changes, the pipeline passes the state before the change as a directory (`gwr validate --base`); `gwr` still reads no Git.
 - **Levels:** groups can add rulesets for their subtree. Rules only add up; nobody can switch off a rule from above. Exemptions use `PolicyExemption` with the field `rule`, with expiry and approval as for policies.
 - **The OpenAPI or WSDL document becomes a field of the API.** Rules, reports and validator policies use the same document, and a platform binding can require `oas-validation` for all external APIs without knowing their files.
-- **Lifecycle:** the gateway announces deprecation and sunset with the standard headers `Deprecation` ([RFC 9745](https://datatracker.ietf.org/doc/html/rfc9745)) and `Sunset` ([RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)); `gwr report` lists the clients that still have to migrate.
+- **Lifecycle:** the gateway announces deprecation and sunset with the standard headers `Deprecation` ([RFC 9745](https://datatracker.ietf.org/doc/html/rfc9745)) and `Sunset` ([RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)); `gwr report` lists the clients that still have to migrate. What happens after the sunset is configurable per API (decided): with `afterSunset: keep` it keeps running, with `gone` the gateway answers `410 Gone` from that date on.
 
 ## Delivery
 
@@ -1117,5 +1117,5 @@ The first three items affect architecture and MVP the most.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
-21. **Which language for governance rules?** Proposal: CEL for rules about API definitions and the Spectral format for OpenAPI documents, both embedded in `gwr`. Alternative: Rego (OPA) for everything, more powerful, but one more language for the platform team. See spec 008.
-22. **What happens at the sunset date of an API?** Proposal: nothing on the gateway; clients are informed by headers beforehand, `validate` warns afterwards, and the owning team removes the API. Alternative: the gateway answers `410 Gone` from that date on, switched by a time slice. See spec 008.
+21. **Which language for governance rules?** Proposal: CEL for rules about API definitions and the Spectral format for OpenAPI documents, both embedded in `gwr`. Alternative: Rego (OPA) for everything, more powerful, but one more language for the platform team. Examples and figures on adoption and maintenance are in [rule-languages.md](../specs/008-api-governance/rule-languages.md).
+22. **What happens after the sunset date of an API?** Decided: configurable per API with `afterSunset`. `keep` only announces the date and leaves the API running, `gone` makes the gateway answer `410 Gone` from that date on, switched by a time slice. Proposal: `keep` is the default; the platform can prescribe a value with a ruleset. See spec 008.

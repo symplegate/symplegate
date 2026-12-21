@@ -25,7 +25,7 @@ The phase column is a proposal.
 | P-09 | Governance report per API, group and rule | V1 |
 | P-10 | Standard rulesets in the catalog as a starting point | V1 |
 | P-11 | Rules for the content of WSDL documents | Later |
-| P-12 | Switch an API off at its sunset date (open decision 22) | Later |
+| P-12 | Switch an API off after its sunset date, configurable per API (decided) | V1 |
 | C-14 | `gwr report` | V1 |
 | G-05 | Mandatory platform policies that teams cannot remove | spec 002; the table below shows which means fits which requirement |
 | G-09 | Ownership per API and directory | group rulesets, owners in the report |
@@ -71,7 +71,7 @@ In scope:
 
 Out of scope:
 
-- Rendering the lifecycle headers (spec 003). This spec defines their content.
+- Rendering the lifecycle headers and the `410` answer (spec 003). This spec defines their content.
 - Rules for platform resources, clients or groups themselves. The platform team reviews its own files; clients have no fields that need rules beyond spec 001.
 - An API catalog or developer portal with search. `gwr report --format json` provides the data for one.
 - Approval workflows. `gwr` does not know who opened or approved a pull request.
@@ -198,7 +198,7 @@ A rule has exactly one of `check`, `openapi` and `builtin`, and:
 
 | Variable | Fields |
 | --- | --- |
-| `api` | `group`, `name`, `owner` (inherited if the group sets none), `host`, `upstream`, `labels`, `description`, `docs`, `openapi`, `wsdl`, `lifecycle` (`deprecated`, `sunset`, `successor`), `document` (`title`, `version`, `servers`), `routes`, `plans`, `contracts` |
+| `api` | `group`, `name`, `owner` (inherited if the group sets none), `host`, `upstream`, `labels`, `description`, `docs`, `openapi`, `wsdl`, `lifecycle` (`deprecated`, `sunset`, `successor`, `afterSunset`), `document` (`title`, `version`, `servers`), `routes`, `plans`, `contracts` |
 | `route` | `path`, `methods`, `default`, `drop`, `policies` |
 | `route.policies[]` | the resolved instances of spec 002: `id`, `name`, `version`, `category`, `directions`, `config`, `required` (true if a binding contributes) |
 | `plan` | `name`, `rateLimit` |
@@ -233,7 +233,7 @@ rules:
 
 - **Severity:** `error` in the Spectral file follows `enforce`; `warn` is always a warning; `info` and `hint` are shown as `info`.
 - **Offline:** `extends` may name the built-in rulesets and files next to the ruleset file, no URLs. `$ref` in a document must stay inside the group's `files/` directory.
-- **No custom functions.** Spectral allows functions in JavaScript. They would run foreign code in every pipeline, so they are `RULESET_OPENAPI` for now (open question 3).
+- **No custom functions.** Spectral allows functions in JavaScript. They would run foreign code in every pipeline, so they are `RULESET_OPENAPI` for now (open question 2).
 - **Location:** the finding points to the line in the OpenAPI document and names both rules, e.g. `external-apis/openapi-style/paths-kebab-case`.
 
 ### Built-in rules
@@ -337,6 +337,7 @@ An API without `lifecycle` is active. `lifecycle` announces its end:
 | `deprecated` | yes | first day on which the API is deprecated; may be in the future |
 | `sunset` | no | last day on which the API is available, like `expires` of a contract; not before `deprecated` |
 | `successor` | no | name of an API in the same group; for an API of another group, the page behind `docs` names it |
+| `afterSunset` | no | `keep` (default) or `gone`, see below |
 
 `lifecycle` cannot differ per environment (`OVERRIDE_STRUCTURE`), because clients see one API.
 
@@ -351,11 +352,23 @@ Link: <https://invoices-v2.example.com/>; rel="successor-version"
 
 - `Deprecation` is a structured date and may lie in the future; `Sunset` must not be earlier (documented, [RFC 9745](https://datatracker.ietf.org/doc/html/rfc9745)). `Sunset` is an HTTP date and only a hint; the API may stay available after it (documented, [RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)). It carries the midnight UTC after the last day. `successor-version` is defined in [RFC 5829](https://datatracker.ietf.org/doc/rfc5829) (documented).
 - The `Link` headers appear only if `docs` or `successor` is set. The successor's URL is its `host` in the environment.
-- The values do not depend on the current date, so no time slice is needed.
+- The values do not depend on the current date, so the headers need no time slice.
 - Both RFCs apply the header to the requested resource only. That it covers the whole API should be stated in the documentation behind `docs`.
 - In Envoy, `response_headers_to_add` of the API's virtual host adds them (field documented, [route_components.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/route/v3/route_components.proto)). Whether responses that a filter creates itself, e.g. `401`, carry them too is assessed as unlikely and must be tested; clients that only get rejections do not need them.
 
-**At the sunset date,** nothing changes on the gateway (proposal, open decision 22). `validate` reports `API_SUNSET_PASSED`, and the owning team removes the API with a pull request. Until then its clients keep working, which is the safer failure: an API that goes offline by itself at midnight, although a partner has not migrated, is an outage. The alternative (P-12) is a time slice (spec 002) that answers `410 Gone` from the sunset on.
+**After the sunset date** (decided: configurable per API). `afterSunset` says what the gateway does once the last day is over:
+
+| `afterSunset` | Gateway | Suited for |
+| --- | --- | --- |
+| `keep` (default) | nothing changes, clients keep working | APIs whose clients may be late; the owning team decides when to remove the API |
+| `gone` | answers every request to the API with `410 Gone` | a binding end date, e.g. agreed in a contract or for security reasons |
+
+- **`keep` is the default** (proposal), because an API that goes offline by itself at midnight although a partner has not migrated is an outage. The team that wants this says so explicitly.
+- **`gone` uses a time slice** (spec 002): the sunset is a boundary like the expiry of a contract. The state after it is validated in the pull request and part of the bundle, and the agent switches at midnight UTC after the last day, without a pipeline run. Until then nothing changes.
+- **The answer** is `410` with the error code `api_sunset` in the uniform error format (O-08) and the same headers as before, so clients find the successor. Policies no longer run: a client gets `410` instead of `401` or `403`, and no backend is contacted. In Envoy this is a `direct_response` in the virtual host, which can carry `response_headers_to_add` (documented, [route_components.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/route/v3/route_components.proto)); disabling all filters of the API at the same time is not yet tested in a running Envoy.
+- **Undo:** a later `sunset` or `keep` brings the API back with the next push.
+- **The platform can prescribe a value** with a rule, e.g. `check: api.lifecycle.sunset == null || api.lifecycle.afterSunset == "gone"` for all external APIs.
+- In both cases `validate` reports `API_SUNSET_PASSED` after the date until the owning team removes the API with a pull request.
 
 **Contracts** are the list of clients that must migrate. `gwr report` shows them for every deprecated API with the owner of the client's group. The standard rulesets contain rules for no new contracts on deprecated APIs and for contracts that end with the sunset at the latest.
 
@@ -428,13 +441,13 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 
 ## Changes needed in other specs
 
-The other specs adopt these changes once open decisions 21 and 22 are made.
+The other specs adopt these changes once open decision 21 is made.
 
 | Spec | Change |
 | --- | --- |
 | 001 | API fields `description`, `docs`, `openapi`, `wsdl`, `lifecycle`; kind `Ruleset` under `platform/rulesets/` and `rulesets` in `group.yaml`; directory `platform/files/`; option `--base`; finding fields `rule` and `docs`; `lifecycle` cannot be overridden |
-| 002 | `x-from` in `configSchema`; `rule` in `PolicyExemption` |
-| 003 | lifecycle headers in the virtual host; no evaluation of rulesets in `render` |
+| 002 | `x-from` in `configSchema`; `rule` in `PolicyExemption`; the sunset of an API with `afterSunset: gone` as a boundary of time slices, shown in `gwr explain` |
+| 003 | lifecycle headers in the virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` |
 | 005 | the file named by `x-from` goes into the bundle like every `x-type: file`; documents that no policy uses stay out |
 
 ## Alternatives considered
@@ -463,7 +476,7 @@ The other specs adopt these changes once open decisions 21 and 22 are made.
 11. An exemption with `rule` and `mode` produces `EXEMPTION_FORM`; one for a rule with `exemptible: false` produces `EXEMPTION_NOT_EXEMPTIBLE`; one in the group `sales` for a platform rule produces `EXEMPTION_LEVEL`.
 12. A ruleset in `sales` applies to `sales/orders:orders` and not to `billing:invoices`.
 13. A platform binding that requires `oas-validation@1` without `spec` resolves for `billing:invoices` to `spec: files/invoices.oas.yaml`, with the API field as its source in `gwr explain`. For a matching API without `openapi`, it produces `RESOLVE_CONFIG`.
-14. `lifecycle` with `sunset` before `deprecated` produces `API_LIFECYCLE_DATES`. The example in "API lifecycle" yields exactly the headers shown.
+14. `lifecycle` with `sunset` before `deprecated` produces `API_LIFECYCLE_DATES`. The example in "API lifecycle" yields exactly the headers shown. With `afterSunset: gone`, `prod` has the boundary `2028-01-01T00:00:00Z`; the slice from there on answers `410` with `api_sunset` for `invoices` and is unchanged for all other APIs. With `keep`, there is no such boundary.
 15. `gwr render` produces the same output with and without rulesets.
 16. A repository with 100 APIs, 5 rulesets with 10 expression rules each and 500 contracts still validates in under 2 seconds without OpenAPI rules. With 100 OpenAPI documents of 100 KB each and `openapi-baseline`, it stays under 15 seconds on a CI runner (target, not measured).
 
@@ -471,12 +484,11 @@ The other specs adopt these changes once open decisions 21 and 22 are made.
 
 For Andreas:
 
-1. **Rule language** (open decision 21): CEL for definitions plus the Spectral format for OpenAPI documents (proposal), or Rego for everything?
-2. **Sunset date** (open decision 22): only announce it (proposal), or switch the API off automatically with `410 Gone`?
+1. **Rule language** (open decision 21): CEL for definitions plus the Spectral format for OpenAPI documents (proposal), or Rego for everything? Examples and figures on adoption and maintenance are in [rule-languages.md](rule-languages.md).
 
 Technical:
 
-3. Should platform rulesets be allowed to use custom JavaScript functions in Spectral files? Proposal: only when a real style guide needs one, and then only from `platform/files/`.
-4. Should a deprecated API log which clients still use it? The access log contains `client_id` anyway (O-01); an evaluation is a matter of the log system.
-5. Which rules make sense for WSDL documents (P-11)? Spectral reads only JSON and YAML.
-6. Is `PolicyExemption` still the right name once it also covers rules, or should it become `Exemption`, with the directory `exemptions/` and the key `exemptions`?
+2. Should platform rulesets be allowed to use custom JavaScript functions in Spectral files? Proposal: only when a real style guide needs one, and then only from `platform/files/`.
+3. Should a deprecated API log which clients still use it? The access log contains `client_id` anyway (O-01); an evaluation is a matter of the log system.
+4. Which rules make sense for WSDL documents (P-11)? Spectral reads only JSON and YAML.
+5. Is `PolicyExemption` still the right name once it also covers rules, or should it become `Exemption`, with the directory `exemptions/` and the key `exemptions`?
