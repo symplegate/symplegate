@@ -739,7 +739,7 @@ gwr workload render --gateway main --env prod --format <format>
 gwr workload verify <manifest.yaml | ->
 ```
 
-**Where the Envoy configuration lives in Kubernetes.** Proposal. No ConfigMap is needed: the agent writes every file Envoy reads, including the bootstrap.
+**Where the Envoy configuration lives in Kubernetes.** Decided. No ConfigMap is needed: the agent writes every file Envoy reads, including the bootstrap.
 
 | Part | Rendered by | Reaches the pod via | Changes take effect |
 | --- | --- | --- | --- |
