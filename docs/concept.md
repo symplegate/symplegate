@@ -775,7 +775,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | --- | --- | --- | --- | --- |
 | CLI `gwr` | Go | binary, container image for pipelines | C-01 to C-10, G-02, G-06 | 001, 002, 003, 006 |
 | Core libraries: model, loader, merge, validation, policy resolution, renderer | Go | packages used by `gwr` | G-01, G-03, G-05, R-01 | 001, 002, 003 |
-| Envoy filter adapters | Go | part of the renderer, one adapter per built-in Envoy filter | all definitions with `type: envoy` | 003 |
+| Implementation adapters | Go | part of the renderer: one generic adapter each for `wasm`, `extProc` and `extAuthz`, one adapter per built-in Envoy filter for `type: envoy` | all policies | 003 |
 | Agent `gwr-agent` | Go | container image, native sidecar | E-04 to E-09, S-02 to S-04, R-05, R-06, R-09 | 004 |
 | Bundle format | Go package and spec | signed OCI artifact | G-08, E-06, E-07 | proposal: 005 |
 | JSON Schemas per kind | JSON | embedded in `gwr`, published for editors | G-01, G-02 | 001 |
@@ -802,10 +802,28 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Resource schemas | teams → `gwr` | `schemas/`, spec 001 |
 | Bundle format: manifest, file layout, placeholder syntax, signature, format version | renderer → agent | proposal: spec 005 |
 | Files on the gateway and socket paths | agent → Envoy, agent → validators, Envoy → validators | Delivery, spec 004 |
-| ext_proc protocol | Envoy → validators | Envoy's ext_proc API; how a validator learns which data file applies to a request is open |
+| Custom policy contract: what every `wasm`, `extProc` and `extAuthz` policy receives and returns | renderer → Wasm modules and local services | proposal: own spec, see below |
+| ext_proc protocol | Envoy → validators | Envoy's ext_proc API plus the custom policy contract |
 | Workload | `gwr workload render` → cluster | later spec |
 
 These contracts are the main reason for one tool repository: a change to the bundle format changes renderer, agent and their tests in one pull request.
+
+### Custom Policy Contract
+
+Proposal. All custom policies share one format, so the renderer needs one generic adapter per implementation type, not one per policy. A new Wasm module or local service then needs only a `PolicyDefinition` and an image, no `gwr` release. The Wasm SDK helpers and the ext_proc library implement the module side, so every custom policy reads its input the same way.
+
+| Part | Wasm | ext_proc |
+| --- | --- | --- |
+| Configuration of the API | `config` as JSON in the plugin `configuration` | `config` as JSON in `grpc_initial_metadata` of the per-route overrides at the virtual host |
+| Configuration of a route | under a `gatewright` namespace in the route metadata, read via `xds.route_metadata` and `xds.route_name` | `grpc_initial_metadata` of the per-route overrides at the route |
+| Client context | `client_id` and contract from the dynamic metadata of `client-contract` | the same metadata, forwarded via `metadata_options` |
+| Data files | – | path under `/etc/gwr/files/<domain>/` in the configuration |
+| Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same |
+| Failure | `onFailure: deny` | `failure_mode_allow: false` |
+
+- **Documented:** Wasm extensions read attributes such as `xds.route_name` and `xds.route_metadata` via `get_property` ([attributes](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/advanced/attributes)). `ExtProcPerRoute` applies to a virtual host or a route, and its `overrides` include `grpc_initial_metadata` and `metadata_options` ([ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto)).
+- **Assessed, not tested:** reading dynamic metadata from another filter in Wasm, and size limits for configuration passed as gRPC metadata.
+- **Built-in Envoy filters stay outside this contract.** Each has its own configuration and its own per-route configuration (e.g. `jwt_authn` names a requirement per route, `local_ratelimit` sets its own token bucket), and some policies produce several Envoy resources, such as `jwt_authn` plus `rbac` for A-06 or a cluster for `ext_authz`. See open decision 11.
 
 ### Repositories
 
@@ -816,7 +834,7 @@ These contracts are the main reason for one tool repository: a change to the bun
 
 The split between tool and configuration is already set in spec 001. Within the tool, one repository is proposed because:
 
-- renderer and agent share the bundle format, and catalog definitions belong to their filter adapters;
+- renderer and agent share the bundle format, the custom policy contract binds renderer, Wasm SDK helpers and ext_proc library, and catalog definitions belong to their filter adapters;
 - schemas, specs and code change in the same pull request;
 - `gwr` and `gwr-agent` are released together under one version;
 - one CI is enough; path filters keep build times low.
@@ -840,6 +858,7 @@ gatewright/
 │   ├── model/ load/ merge/ validate/ report/   # spec 001
 │   ├── resolve/                  # effective policy chain (spec 002)
 │   ├── render/                   # Envoy xDS from the resolved model (spec 003)
+│   │   ├── custom/               # generic adapters for wasm, extProc, extAuthz
 │   │   └── filters/              # one adapter per built-in Envoy filter
 │   ├── bundle/                   # bundle format, OCI push and pull, signatures
 │   ├── agent/                    # sync loop, file writer, admin socket (spec 004)
@@ -935,5 +954,5 @@ The first three items affect architecture and MVP the most.
 8. **Is the gateway used internally or published?** This affects name, license and documentation.
 9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Proposal: Go, one tool chain for the whole project. The choice can be made per module and is invisible to domains, because `implementation` names only image and digest.
 10. **Which language for the WSDL validator?** XSD validation is weak in the Go ecosystem (assessed). Options are Go with libxml2 via cgo or a separate Java service. To be decided in the validator spec.
-11. **How are `type: envoy` definitions mapped to Envoy?** Proposal: one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files. Alternative: a template in the definition, which would need no `gwr` release for a new filter but moves logic into YAML.
+11. **How are `type: envoy` definitions mapped to Envoy?** Custom policies use the generic custom policy contract. For built-in filters the proposal is one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Alternative: a template of the Envoy configuration in the definition, which would need no `gwr` release for a new filter but moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
