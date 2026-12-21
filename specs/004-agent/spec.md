@@ -89,7 +89,7 @@ gateway: main
 environment: prod
 bundle:
   repository: registry.internal/gatewright/bundles/main
-  pollInterval: 10s
+  pollInterval: 10s              # from Gateway.spec.agent, per environment
 registry:
   authFile: /var/run/secrets/gwr/registry/config.json
   allowedSources:
@@ -103,7 +103,7 @@ secretStore:                     # copy of Environment.spec.secretStore
   auth: { method: kubernetes, role: gateway-agent }
   pathPrefix: kv/gateway
 credentials:
-  refreshInterval: 60s
+  refreshInterval: 15m           # from Gateway.spec.agent, per environment
 confirmTimeout: 30s
 status:                          # V1, proposal
   repository: registry.internal/gatewright/status/main
@@ -115,12 +115,12 @@ status:                          # V1, proposal
 | `bundle.repository` | one of the two | one repository per gateway (spec 005) |
 | `bundle.layout` | one of the two | directory with an OCI image layout instead of a registry, for `gwr run` (C-05), tests and operation without a registry (R-12) |
 | `bundle.tag` | no | default: the value of `environment` |
-| `bundle.pollInterval` | no | default `10s`, minimum `2s` |
+| `bundle.pollInterval` | no | default `30s`, minimum `5s`; see Load on registry and secret store |
 | `registry.authFile` | no | registry credentials in Docker config format; without it the agent pulls anonymously |
 | `registry.allowedSources` | yes | repository prefixes; the bundle repository and every artifact in the manifest must match one |
 | `trust` | yes | keys or identities for the bundle signature; the form follows the signature format of spec 005, which is still open |
 | `secretStore` | yes | copy of `Environment.spec.secretStore` (spec 001), passed through by the workload |
-| `credentials.refreshInterval` | no | default `60s` |
+| `credentials.refreshInterval` | no | default `15m`, minimum `1m`; see Load on registry and secret store |
 | `credentials.caFile` | no | additional CA bundle for the secret store |
 | `confirmTimeout` | no | default `30s`, per stage |
 | `status.repository` | no | V1, proposal, see Status records |
@@ -156,13 +156,30 @@ If step 4 fails, the agent retries with backoff (1 s, doubling up to 30 s) and `
 
 | Every | The agent |
 | --- | --- |
-| `bundle.pollInterval` (10 s) | resolves the environment tag to a digest with a HEAD request on the manifest and applies the bundle if the digest differs from the applied one and is not marked as rejected |
-| `credentials.refreshInterval` (60 s) | reads all credential values and rewrites the files whose values changed |
+| `bundle.pollInterval` (30 s) | resolves the environment tag to a digest with a HEAD request on the manifest and applies the bundle if the digest differs from the applied one and is not marked as rejected |
+| `credentials.refreshInterval` (15 min) | reads all credential values and rewrites the files whose values changed; values are also read when a bundle is loaded and on `POST /sync` |
 | 60 s | checks the files on disk and the versions Envoy reports against its state (see Drift) |
 | at the next boundary of the applied bundle | switches to the next time slice (see Time slices) |
 | at two thirds of the Vault token's TTL | renews the token; logs in again if renewal fails |
 
 All intervals get a random jitter of ±10 %, so replicas do not poll in lockstep. Only one apply runs at a time; triggers that arrive during an apply are merged into one follow-up check.
+
+A failed poll never changes the running configuration (R-05). On `429 Too Many Requests` the agent waits at least as long as `Retry-After` says; on other errors it backs off exponentially from the poll interval up to 5 minutes, with jitter, and returns to the normal interval after the first success. Both are reported as `AGENT_REGISTRY` and counted in `gwr_agent_registry_throttled_total` or `gwr_agent_errors_total`. The same applies to the secret store.
+
+### Load on registry and secret store
+
+Proposal. Both intervals come from the `Gateway` (`spec.agent.pollInterval`, `spec.agent.credentialRefreshInterval`) and can differ per environment like `replicas` (concept, Gateway parameters; the format of per-environment values is still open). `gwr workload render` writes them into `GWR_AGENT_CONFIG`. Without a value the defaults above apply.
+
+The load grows with the number of agents, i.e. gateways × environments × replicas. Example: 200 gateways in 4 environments with 2 replicas each are 1,600 agents.
+
+| Request | Per minute | Example with 1,600 agents |
+| --- | --- | --- |
+| Tag check (HEAD on the manifest, no body) | agents × 60 / `pollInterval` | 10 s everywhere: 9,600; prod 10 s and 60 s elsewhere: 3,600; 30 s everywhere: 3,200 |
+| Bundle and module downloads | only when the digest changes | a push to one environment of one gateway: one download per replica |
+| Secret store reads | agents × credentials / `refreshInterval` | 200 credentials per gateway: 320,000 at 60 s, 21,000 at 15 min |
+
+- **Registry:** cloud registries throttle reads. Azure Container Registry, for example, allows about 10,000 reads (`GET`, `HEAD`) per minute per registry and 5,000 per identity in Basic and Standard, twice that in Premium, and answers `429` with `Retry-After` above it (documented, [service tiers](https://learn.microsoft.com/azure/container-registry/container-registry-skus), best effort without SLA). 9,600 per minute would be at the registry limit and above the limit of a single identity. Recommendation: a longer interval outside prod and one pull identity per environment.
+- **Secret store:** the larger load. Rotation does not need a short interval, because `sha256Previous` keeps the old secret valid during the switch; an urgent block goes through the bundle (suspending the contract) or `POST /sync`. Hence 15 minutes instead of 60 seconds. How much a Vault cluster sustains is assessed only.
 
 ### On demand
 
@@ -314,7 +331,7 @@ Hash values must be 64 lowercase hex characters; anything else is malformed.
 
 ### Rotation
 
-The agent reads all values every `credentials.refreshInterval`. With 200 clients, 3 replicas and 60 seconds that is about 10 reads per second against the store (assessed as acceptable). When a value changes, it rewrites only the files listed for that id in the manifest's `credentials` entry, with the same stages, confirmation and rollback as a bundle. Envoy does not restart. With `sha256Previous` the old and the new secret are both valid until the old hash is removed from the store (S-04).
+The agent reads all values every `credentials.refreshInterval` (load: see Load on registry and secret store). When a value changes, it rewrites only the files listed for that id in the manifest's `credentials` entry, with the same stages, confirmation and rollback as a bundle. Envoy does not restart. With `sha256Previous` the old and the new secret are both valid until the old hash is removed from the store (S-04). The organization's rotation process must keep `sha256Previous` for longer than `refreshInterval` after the new hash is written, so that every agent has read the new value before the old one disappears.
 
 ## Artifacts and state
 
@@ -370,6 +387,7 @@ No endpoint returns a credential value, a token or file content.
 | `gwr_agent_last_apply_timestamp_seconds` | gauge | – | time of the last applied bundle |
 | `gwr_agent_credentials_missing` | gauge | – | number of credential ids without a usable value |
 | `gwr_agent_errors_total` | counter | `code` | status codes of level warning and error |
+| `gwr_agent_registry_throttled_total` | counter | – | registry answers with `429` |
 | `gwr_agent_envoy_live` | gauge | – | 1 if Envoy's `/ready` answers 200 |
 
 ## Logs
@@ -382,7 +400,7 @@ JSON lines on standard output with time, level, code, message and, where relevan
 | --- | --- | --- | --- |
 | `AGENT_CONFIG` | error | invalid configuration | exit 1 |
 | `AGENT_BOOTSTRAP` | error | bootstrap missing, not a YAML mapping, or containing a placeholder | exit 1 |
-| `AGENT_REGISTRY` | warning | registry unreachable or authentication failed | retry, configuration stays |
+| `AGENT_REGISTRY` | warning | registry unreachable, throttled (`429`) or authentication failed | retry with backoff, configuration stays |
 | `AGENT_SIGNATURE` | error | signature missing or invalid | bundle refused |
 | `AGENT_TARGET` | error | manifest names another gateway or environment | bundle refused |
 | `AGENT_PARTIAL` | error | `partial: true` | bundle refused |
@@ -435,7 +453,7 @@ Alternatives:
 - **File permissions:** files in `/etc/envoy/generated/` get mode 0640 and Envoy's group, directories 0750; validator data gets mode 0644, because it contains no secrets. The agent runs with Envoy's group as its primary group. UIDs and groups come from the workload spec (assessed).
 - **Admin socket:** the agent uses only `GET /ready`, `GET /stats` and `GET /server_info`. It never calls mutating endpoints and never `/config_dump`, which shows Wasm configurations including hashes (concept).
 - **Endpoints:** no value in any answer; `/sync` takes no input and is rate-limited.
-- **Registry rights:** read for the bundle repository and the artifact repositories; push only for the status repository (V1).
+- **Registry rights:** read for the bundle repository and the artifact repositories; push only for the status repository (V1). One pull identity per environment, so a test environment cannot use up the rate limit of prod.
 
 ## Outside Kubernetes
 
@@ -462,7 +480,8 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 17. A bundle loaded after its first boundary is applied as slice 1 directly; the recording file writer shows no write of a file that exists only in slice 0.
 18. An agent restarted after a boundary that passed while it was down applies the effective slice before `/ready` returns 200.
 19. If Envoy rejects the files of slice 1, slice 0 stays active, `AGENT_SLICE_REJECTED` is reported and `gwr_agent_in_sync` is 0.
-20. Status records (V1): after an apply, the status repository holds a tag `<environment>-<digest>-applied-<pod>`; `push --wait --min-agents 2` succeeds once two pods report `applied` and fails when one reports `rejected`.
+20. A registry that answers `429` with `Retry-After: 20` gets no further request from the agent for 20 seconds; the running configuration does not change, and `gwr_agent_registry_throttled_total` increases.
+21. Status records (V1): after an apply, the status repository holds a tag `<environment>-<digest>-applied-<pod>`; `push --wait --min-agents 2` succeeds once two pods report `applied` and fails when one reports `rejected`.
 
 ## Changes needed in other specs
 
@@ -485,11 +504,12 @@ For Andreas:
 2. **Missing client hash:** deny only that client (proposal), or refuse the whole bundle as spec 005 says today?
 3. **Secret stores:** remove `kubernetes` (proposal) and move `vault` from V1 into the MVP, because the design relies on it in production?
 4. **New pods while the registry is down (E-09):** rely on a registry mirror in the cluster (proposal, no agent change), or give the agent a persistent cache volume?
+5. **Intervals:** take `pollInterval` and `credentialRefreshInterval` from the `Gateway` per environment (proposal), with defaults 30 s and 15 minutes; e.g. prod 10 s, other environments 60 s?
 
 Technical:
 
-5. Does `Environment.secretStore` need explicit fields for the Vault KV mount and version, or is "first segment of `pathPrefix`, version 2" enough?
-6. Which Wasm OCI formats besides the CNCF layout should the agent accept?
-7. Registry credentials: Docker config file from a Secret (proposal), workload identity of cloud registries, or from Vault?
-8. Graceful shutdown of Envoy needs `POST /drain_listeners` via the admin socket. Does the agent offer an endpoint for Envoy's `preStop` hook, or is this solved in the workload spec?
-9. E-05 lists Git, HTTPS and S3 as sources. Validator data travels in the bundle and Wasm modules in the registry, so the agent supports only OCI. Can E-05 be narrowed?
+6. Does `Environment.secretStore` need explicit fields for the Vault KV mount and version, or is "first segment of `pathPrefix`, version 2" enough?
+7. Which Wasm OCI formats besides the CNCF layout should the agent accept?
+8. Registry credentials: Docker config file from a Secret (proposal), workload identity of cloud registries, or from Vault?
+9. Graceful shutdown of Envoy needs `POST /drain_listeners` via the admin socket. Does the agent offer an endpoint for Envoy's `preStop` hook, or is this solved in the workload spec?
+10. E-05 lists Git, HTTPS and S3 as sources. Validator data travels in the bundle and Wasm modules in the registry, so the agent supports only OCI. Can E-05 be narrowed?

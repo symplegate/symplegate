@@ -46,6 +46,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 ## Running
 
 - [ ] Sync loop with poll, refresh and drift ticks, jitter and backoff
+- [ ] `429` with `Retry-After`, exponential backoff per remote, `gwr_agent_registry_throttled_total`; credential reads spread over the interval
 - [ ] State in `/var/lib/gwr/`; continue after an agent restart without the registry
 - [ ] Credential rotation: rewrite only affected files
 - [ ] Envoy restart detection via `server.uptime`

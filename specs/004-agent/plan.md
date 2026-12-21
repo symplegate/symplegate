@@ -57,6 +57,11 @@ state:  starting → applying → idle ⇄ applying
 - The boundary timer uses `time.Timer`; the poll tick additionally compares `Clock.Now()` with the next instant, which covers wall-clock corrections the monotonic timer does not see.
 - A rejected slice is stored as `(digest, slice)` in `state.json`; a credential change or a new digest clears it.
 
+## Backoff
+
+- One backoff state per remote (registry, secret store). `429` sets the next attempt to now plus `Retry-After` (seconds or HTTP date), never earlier than the exponential step; other errors double the wait from the poll interval up to 5 minutes, with ±10 % jitter.
+- Credential reads are spread evenly over `refreshInterval` instead of being sent in one burst.
+
 ## Final content and versions
 
 1. Parse the rendered file into a `yaml.Node`.
