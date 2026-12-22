@@ -107,6 +107,17 @@ func TestYAMLLoadRequiresOneDocument(t *testing.T) {
 	}
 }
 
+// yaml.Unmarshal reads only the first document and drops the rest silently.
+func TestYAMLUnmarshalIgnoresLaterDocuments(t *testing.T) {
+	var v map[string]any
+	if err := yaml.Unmarshal([]byte("a: 1\n---\nb: 2\n"), &v); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	if len(v) != 1 || v["a"] != 1 {
+		t.Errorf("got %v, want only the first document", v)
+	}
+}
+
 func TestYAMLSyntaxErrorIsLoadErrorWithPosition(t *testing.T) {
 	tests := []struct {
 		in           string
