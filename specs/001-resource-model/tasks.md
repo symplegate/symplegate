@@ -4,9 +4,9 @@ Work through in order. Tick off each task when its tests pass.
 
 ## Setup
 
-- [ ] Initialize Go module `github.com/andreaseri/gatewright`, Go 1.24
-- [ ] Add `cmd/gwr` with cobra root command and `validate` and `schema export` subcommands (no logic yet)
-- [ ] Add CI workflow: `go vet`, `staticcheck`, `go test ./...`
+- [x] Initialize Go module `github.com/andreaseri/gatewright`, Go 1.26
+- [x] Add `cmd/gwr` with cobra root command and `validate` and `schema export` subcommands (no logic yet)
+- [x] Add CI workflow: `go vet`, `staticcheck`, `go test ./...`
 
 ## Load
 
