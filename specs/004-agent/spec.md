@@ -18,9 +18,9 @@ The phase column is a proposal.
 | E-05 | Sources | OCI registry and local OCI image layout only (E-05 narrowed, decided) | MVP |
 | E-06 | Checksums are mandatory | every file, layer and module checked by digest | MVP |
 | E-07, I-05, I-06 | Verify signatures, approved sources only | bundle and Wasm signatures as configured in `Environment.trust` (spec 007, opt-in), `allowedSources` | MVP for bundles, V1 for Wasm modules |
-| E-08 | Swap at runtime without dropping connections | new modules and data under new paths, then ECDS; LDS only when listeners change | V1 |
+| E-08 | Swap at runtime without dropping connections | new modules and data under new paths, then the route files that use them; LDS only when listeners change | V1 |
 | E-09 | Local cache | state directory survives agent restarts; new pods start from a registry mirror in the cluster (decided) | V1 |
-| E-12 | Validator data at runtime | data written before the ECDS file that references it | V1 |
+| E-12 | Validator data at runtime | data written before the configuration that references it | V1 |
 | S-01, S-06 | References instead of values, no secrets in outputs | values only in the files for Envoy, never in logs, metrics or status | MVP |
 | S-02 | Sources: file and environment variable | `file` secret store; `env` for local runs | MVP |
 | S-03 | Sources: Vault and others | `vault` secret store | MVP for Vault (decided) |
@@ -239,7 +239,7 @@ The agent runs steps 1 to 6 of spec 005 before it writes anything: resolve the t
 
 Every xDS file in the bundle is a `DiscoveryResponse` with `resources` and without `version_info`. For every file the agent:
 
-1. replaces every placeholder node with its value (spec 005, Placeholders);
+1. replaces every placeholder with its value, also inside the JSON documents of Wasm policies (spec 005, Placeholders);
 2. sets `version_info` to `v-` followed by the first 16 hex characters of the SHA-256 of the final content without `version_info`;
 3. compares the result with the file on disk and writes it only if it differs.
 
@@ -255,7 +255,7 @@ The agent writes in stages, so that a resource exists before anything references
 | 2 | SDS, CDS | all written versions are confirmed and `cluster_manager.warming_clusters` is 0 |
 | 3 | ECDS, RDS | all written versions are confirmed whose subscription already exists |
 | 4 | LDS | the LDS version and all versions still open from stage 3 are confirmed, and `listener_manager.total_listeners_warming` is 0 |
-| 5 | removes files that are no longer listed, Wasm modules that no ECDS file references and validator data directories that no configuration references | – |
+| 5 | removes files that are no longer listed, Wasm modules that no configuration references and validator data directories that no configuration references | – |
 
 - **Why this order:** routes and filter configurations reference clusters (e.g. `ext_authz`, the JWKS cluster of `jwt_authn`), clusters reference SDS secrets, listeners reference RDS and ECDS files. An HTTP filter whose ECDS configuration is missing answers `500` (documented, [extension configuration](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/extension)). Both gauges are documented ([cluster manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/upstream/cluster_manager/cluster_stats), [listener manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/stats)).
 - **Same order in spec 005:** spec 005, step 8 of "Applying a bundle", uses these stages; this section adds what the agent waits for.
@@ -582,11 +582,11 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 1. With a valid bundle, the agent writes the bootstrap and all files before `/ready` returns 200. After Envoy starts, `version_text` of every subscription equals the version in the state, and `/envoy/ready` returns 200.
 2. A bundle with an invalid signature under `enforce`, another gateway or environment, `partial: true`, an unknown `formatVersion`, a source outside `allowedSources`, a missing socket or an unreachable secret store is not applied, the matching status code is reported, and no file on the gateway changes (together with spec 005, acceptance criterion 10).
 3. A recording file writer shows the order Wasm and data, SDS and CDS, ECDS and RDS, LDS, removals; every write is a rename in the same directory, and no reader ever sees a partly written file.
-4. A bundle that changes only one contract rewrites exactly one ECDS file; `listener_manager.lds.update_attempt` does not change.
-5. A bundle with an ECDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
+4. A bundle that changes only one contract rewrites exactly one RDS file; `listener_manager.lds.update_attempt` does not change.
+5. A bundle with an RDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
 6. If Envoy rejects the LDS file of the first bundle, Envoy's `/ready` returns 200 but `/envoy/ready` returns 503.
-7. A group removed in a new bundle: the RDS and ECDS files of its HCM are deleted only after LDS is confirmed; a Wasm module or a validator data directory is deleted only once no configuration references it.
-8. Changing a client's hash in the store changes the ECDS file within `refreshInterval` plus confirmation; no other file is written and Envoy does not restart. With `sha256Previous` set, requests with the old and the new secret succeed.
+7. A group removed in a new bundle: the RDS file of its HCM is deleted only after LDS is confirmed; a Wasm module or a validator data directory is deleted only once no configuration references it.
+8. Changing a client's hash in the store changes the RDS file of the group within `refreshInterval` plus confirmation; no other file is written and Envoy does not restart. With `sha256Previous` set, requests with the old and the new secret succeed.
 9. With the secret store unreachable, no file changes, `AGENT_SECRET_STORE` is reported, and the gateway keeps serving; when the store is back, the pending bundle is applied.
 10. A client whose hash is not found is denied, all other clients work, and `/status` lists its credential id.
 11. With the registry unreachable, the gateway keeps serving; a restarted agent container continues from its state and `/ready` returns 200 without the registry.
@@ -628,9 +628,9 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | workload | the tag of `Gateway.spec.agent.image` is the agent's release version | for the workload spec |
 | 005 | formats `pem-certificate` and `pem-private-key`; such placeholders stand in the `inline_string` of an SDS `tls_certificate` | proposal, done in this pull request |
 | 001 | `apis.<name>.upstreamTls` with `clientCertificate` and `ca` (S-07) | proposal, done in this pull request |
-| 003 | render `upstreamTls` as a cluster transport socket with an SDS `tls_certificate`; validate with fixed test values if `envoy --mode validate` parses SDS files | for spec 003 |
+| 003 | render `upstreamTls` as a cluster transport socket with an SDS `tls_certificate`; validate with fixed test values if `envoy --mode validate` parses SDS files | adopted in spec 003 |
 | – | workload: `envoy.version` in `GWR_AGENT_CONFIG` from `Gateway.spec.envoy.image` | for the workload spec |
-| 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
+| 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | adopted in spec 003 |
 
 ## Open questions
 

@@ -367,7 +367,7 @@ apis:
 - All checks still run on the route chain. A platform requirement such as `{ category: authentication, oneOf: [...] }` for external APIs fails with `RESOLVE_REQUIREMENT_UNMET` if the route drops its only authentication.
 - This keeps new routes protected: a new route gets every policy of its API, so a forgotten `drop` leaves a route protected, while a forgotten policy entry would leave it open.
 - `drop` is the same in every environment; `group.<env>.yaml` cannot change it (`OVERRIDE_STRUCTURE`, spec 001).
-- In Envoy, the renderer disables the filter for the route (spec 003), with the same per-route `disabled: true` as for `skip` (concept); not yet tested in a running Envoy.
+- In Envoy, the renderer disables the filter for the route (spec 003), with the same per-route `disabled: true` as for `skip` (concept); tested with Envoy 1.40.2.
 
 ## Merging configuration
 
@@ -450,7 +450,7 @@ Facts of the standard policies:
 
 | Fact | Meaning | Typically provided by |
 | --- | --- | --- |
-| `client-identity` | `client_id` and contract of the calling client as dynamic metadata (concept, "Custom Policy Contract") | `client-contract` |
+| `client-identity` | `client_id` and plan of the calling client as filter state (concept, "Custom Policy Contract"; spec 003) | `client-contract` |
 | `jwt-claims` | validated claims of the token; V1, together with A-06 (access by scopes, roles and claims) | `jwt` |
 
 - **Facts are free names** with the name pattern, like labels (decided). `gwr` checks only the order and needs no knowledge of what a fact means. A typo does not pass unnoticed: a `requires` that no earlier instance satisfies is `RESOLVE_DEPENDENCY`, and a fact that no definition provides is `DEF_FACT_UNPROVIDED`.
@@ -636,6 +636,7 @@ In this example `hmac-signature` identifies the payment provider as a registered
 - A change to a group's `group.yaml` puts its subgroups in scope (spec 001), because they inherit its bindings and named policies.
 - Entries with errors from spec 001, e.g. `REF_NOT_FOUND`, are left out of resolution, so the same problem is not reported twice. An API whose `group.yaml`, or the `group.yaml` of a group above it, cannot be decoded is skipped.
 - A finding that occurs in many route chains is reported once per code and location. Its message names the number of affected route chains and the first one, e.g. `in prod on 12 routes (first: billing:invoices POST /invoices)`.
+- `gwr validate` also reports the findings of spec 003 that depend only on the resolved model, e.g. `RENDER_ORDER` and `GATEWAY_GROUP_NOT_LISTED`.
 - `gwr render` resolves every slice of one environment from the reference date (`--now`) and refuses to render if any slice has errors (exit code 1).
 
 ## Validation rules

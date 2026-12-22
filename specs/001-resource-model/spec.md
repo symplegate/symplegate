@@ -182,7 +182,7 @@ spec:
 | `apis.<name>.labels` | no | free labels (keys and values with the name pattern), used by binding and gateway selectors; optionally checked by a `LabelDefinition` (spec 002) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
-| `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
+| `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix (format: `API_ROUTE_PATH`); `drop` lists ids of the API's policies that the route leaves out (spec 002) |
 | `policies`, `policyBindings`, `exemptions`, `rulesets` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `Exemption`, `Ruleset`; keys are named after the kind, like the platform directories |
 
 #### Groups and references
@@ -309,7 +309,7 @@ spec:
 - `provides` and `requires` are optional lists of facts, free names with the name pattern chosen by the platform team, e.g. `client-identity`; their effect on the order of policies is defined in spec 002.
 - `implementation.type`:
   - `envoy`: requires `filter`.
-  - `wasm`: requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex). This replaces a separate `Artifact` resource.
+  - `wasm`: requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex); `onFailure` is optional, default `deny`. This replaces a separate `Artifact` resource.
   - `extProc` or `extAuthz`: require `service`, `timeout` and `onFailure` (`deny` or `allow`). `service` matches the name pattern.
   - `extProc` or `extAuthz` may have a `local` block: the service then runs in the gateway pod and is reached via the Unix socket `/var/run/gwr/proc/<service>.sock`. Without `local`, `service` is an external service. `local` requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex); `resources` (`cpu`, `memory` as Kubernetes quantities) is optional.
 
@@ -325,6 +325,9 @@ implementation:
   timeout: 200ms
   onFailure: deny
 ```
+
+- `needs` is optional and states what a custom policy receives (proposal, spec 003): `requestHeaders`, `requestBody`, `responseHeaders`, `responseBody` for `extProc`; `contracts` for all three custom types: the API's contracts with client, plan and status; `credentialHashes` only for `wasm`: in addition the hashes of the client secrets. Other combinations are `DEF_NEEDS`.
+- An external service, i.e. without `local`, gets its address per environment from `Environment.spec.services.<service>.url` (proposal, V1, spec 003).
 
 ### Policy, PolicyBinding, Exemption, LabelDefinition
 
@@ -406,6 +409,7 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `CLIENT_CREDENTIAL_VERSION` | error | `credential.version` is not a positive integer, or is set for an environment whose `secretStore.type` is not `vault` |
 | `API_HOST_DUPLICATE` | error | the same `host` in two APIs, across all groups |
 | `API_ROUTE_DUPLICATE` | error | two routes of one API with the same path and an overlapping method |
+| `API_ROUTE_PATH` | error | `path` of a route does not start with `/`, ends with `/` (except `/` itself) or contains `?`, `#`, `%`, `//` or a segment `.` or `..`; it could never match a normalized request path (spec 003) |
 | `API_ENVIRONMENT` | error | `environments` of an API names an environment that does not exist |
 | `API_UPSTREAM_TLS` | error | `upstreamTls` with an `http` upstream, or `clientCertificate.version` with a secret store other than `vault` (proposal) |
 
@@ -416,6 +420,8 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `DEF_SCHEMA_INVALID` | error | `configSchema` is not a valid JSON Schema |
 | `DEF_WHEN` | error | `when` names a property that is missing or not boolean |
 | `DEF_PHASE` | error | `defaultPhase` names a phase that does not exist for that direction |
+| `DEF_NEEDS` | error | unknown entry in `needs`, or an entry that the implementation type does not support |
+| `DEF_ADAPTER_UNKNOWN`, `DEF_ADAPTER_SCHEMA` | error | `gwr` has no adapter for `implementation.filter`, or `configSchema` does not fit the adapter's configuration (spec 003) |
 | `DEF_SERVICE_IMAGE_CONFLICT` | error | two definitions (any versions) use the same `service`, but one has `local` and the other not, or their `local.image` or `local.digest` differ |
 | `POLICY_ENTRY_FORM` | error | entry has none or more than one of `ref`, `policy`, `category` |
 | `POLICY_CONFIG` | error | `config` violates the definition's `configSchema`, ignoring `required` |

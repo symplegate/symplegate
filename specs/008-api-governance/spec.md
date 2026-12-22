@@ -511,7 +511,7 @@ Link: <https://invoices-v2.example.com/>; rel="successor-version"
 - The `Link` headers appear only if `docs` or `successor` is set. The successor's URL is its `host` in the environment.
 - The values do not depend on the current date, so the headers need no time slice.
 - Both RFCs apply the header to the requested resource only. That it covers the whole API should be stated in the documentation behind `docs`.
-- In Envoy, `response_headers_to_add` of the API's virtual host adds them (field documented, [route_components.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/route/v3/route_components.proto)). Whether responses that a filter creates itself, e.g. `401`, carry them too is assessed as unlikely and must be tested; clients that only get rejections do not need them.
+- In Envoy, `response_headers_to_add` of the API's virtual host on the public listener adds them (spec 003). There they also appear on answers that a policy creates, e.g. `401` (tested with Envoy 1.36.2 and 1.40.2).
 
 **After the sunset date** (decided: configurable per API). `afterSunset` says what the gateway does once the last day is over:
 
@@ -522,7 +522,7 @@ Link: <https://invoices-v2.example.com/>; rel="successor-version"
 
 - **`keep` is the default** (proposal), because an API that goes offline by itself at midnight although a partner has not migrated is an outage. The team that wants this says so explicitly.
 - **`gone` uses a time slice** (spec 002): the sunset is a boundary like the expiry of a contract. The state after it is validated in the pull request and part of the bundle, and the agent switches at midnight UTC after the last day, without a pipeline run. Until then nothing changes.
-- **The answer** is `410` with the error code `api_sunset` in the uniform error format (O-08) and the same headers as before, so clients find the successor. Policies no longer run: a client gets `410` instead of `401` or `403`, and no backend is contacted. In Envoy this is a `direct_response` in the virtual host, which can carry `response_headers_to_add` (documented, [route_components.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/route/v3/route_components.proto)); disabling all filters of the API at the same time is not yet tested in a running Envoy.
+- **The answer** is `410` with the error code `api_sunset` in the uniform error format (O-08) and the same headers as before, so clients find the successor. Policies no longer run: a client gets `410` instead of `401` or `403`, and no backend is contacted. In Envoy this is a `direct_response` in the API's virtual host on the public listener, in front of all policies, with the same `response_headers_to_add` (tested, spec 003).
 - **Undo:** a later `sunset` or `keep` brings the API back with the next push.
 - **The platform can prescribe a value** with a rule, e.g. `check: api.lifecycle.sunset == null || api.lifecycle.afterSunset == "gone"` for all external APIs.
 - In both cases `validate` reports `API_SUNSET_PASSED` after the date until the owning team removes the API with a pull request.
@@ -608,7 +608,7 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 | 001 | API fields `description`, `docs`, `openapi`, `wsdl`, `lifecycle`; kind `Ruleset` under `platform/rulesets/` and `rulesets` in `group.yaml`; `files/` with `api-specs/`, `api-rules/` and `policy-data/`, findings `FILE_LOCATION` and `FILE_UNUSED`; option `--base`; finding fields `rule` and `docs`; `lifecycle` cannot be overridden | adopted |
 | 002 | `x-from` in `configSchema`; `PolicyExemption` renamed to `Exemption` (also in spec 001) with the field `rule`; the sunset of an API with `afterSunset: gone` as a boundary of time slices | adopted |
 | 005 | files named by `x-from` go into the bundle like every `x-type: file`; documents that no policy uses stay out | adopted |
-| 003 | lifecycle headers in the virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` | for spec 003 |
+| 003 | lifecycle headers in the public virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` | adopted in spec 003 |
 | 001, 002 | version derived from the API name; built-in label `gatewright.org/version` | adopted |
 | 002 | `scope.client` in `Exemption` as an alternative to `scope.api`, only with `rule` of a client rule | in pull request #6 |
 | 004 | rotation by pinned versions can be required per environment with a client rule | in pull request #6 |

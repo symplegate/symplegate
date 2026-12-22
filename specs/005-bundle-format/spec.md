@@ -64,7 +64,7 @@ out/
 │   ├── lds.yaml
 │   ├── cds.yaml
 │   ├── rds/<route-config>.yaml    # one resource per file
-│   ├── ecds/<filter-config>.yaml  # one resource per file
+│   ├── ecds/<filter-config>.yaml  # one resource per file; not generated at present (spec 003)
 │   └── sds/<secret>.yaml          # one resource per file
 ├── files/<group-path>/<digest>/<path>   # validator data referenced via x-type: file, also with x-from; <path> is the path below files/ of the group
 └── schedule/<n>/envoy/...         # files that change at boundary n (see Schedule)
@@ -90,14 +90,14 @@ out/
   "partial": false,
   "generator": { "name": "gwr", "version": "0.1.0" },
   "agent": { "minVersion": "0.1.0" },
-  "envoy": { "version": "1.36.2" },
+  "envoy": { "version": "1.40.2" },
   "promotion": { "after": ["test"] },
   "signature": { "required": true },
   "status": { "mode": "enforce", "signers": [ { "name": "agents-prod", "publicKey": "..." } ] },
   "referenceTime": "2027-01-15T00:00:00Z",
   "files": [
     { "path": "envoy/lds.yaml", "type": "lds", "sha256": "..." },
-    { "path": "envoy/ecds/billing-client-contract.yaml", "type": "ecds", "sha256": "..." },
+    { "path": "envoy/rds/billing.yaml", "type": "rds", "sha256": "..." },
     { "path": "files/billing/9f2c4e1ab03d/api-specs/invoices/1.4.2/openapi.yaml", "type": "data", "sha256": "..." }
   ],
   "artifacts": [
@@ -110,19 +110,19 @@ out/
   ],
   "credentials": [
     { "id": "billing.billing-app", "path": "billing/billing-app", "version": 8, "format": "sha256-hex-list",
-      "files": ["envoy/ecds/billing-client-contract.yaml", "schedule/1/envoy/ecds/billing-client-contract.yaml"] }
+      "files": ["envoy/rds/billing.yaml", "schedule/1/envoy/rds/billing.yaml"] }
   ],
   "schedule": [
     { "slice": 1, "at": "2027-04-01T00:00:00Z",
       "files": [
-        { "path": "schedule/1/envoy/ecds/billing-client-contract.yaml", "type": "ecds", "sha256": "..." }
+        { "path": "schedule/1/envoy/rds/billing.yaml", "type": "rds", "sha256": "..." }
       ],
       "remove": [] },
     { "slice": 2, "at": "2027-07-01T00:00:00Z",
       "files": [
         { "path": "schedule/2/envoy/rds/sales--orders.yaml", "type": "rds", "sha256": "..." }
       ],
-      "remove": ["envoy/ecds/sales--orders-hmac-signature.yaml"] }
+      "remove": [] }
   ]
 }
 ```
@@ -141,7 +141,7 @@ out/
 | `status` | only if the environment lists `status` under `trust.verify`: its `mode` and the public material of its signers (spec 007, I-14), so `push --wait` verifies status records without reading the repository |
 | `referenceTime` | midnight UTC of the reference date (`gwr render --now`, spec 002); slice 0 holds from then on; informational |
 | `files` | every file under `envoy/` and `files/` with type and SHA-256 of its content as rendered, i.e. with placeholders; the list is sorted by `path` and complete |
-| `artifacts` | Wasm modules with image and digest, and the path below `/etc/envoy/generated/` where the agent puts them; the path contains the digest, so a new module never overwrites one an active ECDS file still references; covers every slice |
+| `artifacts` | Wasm modules with image and digest, and the path below `/etc/envoy/generated/` where the agent puts them; the path contains the digest, so a new module never overwrites one that an active configuration still references; covers every slice |
 | `services` | local `ext_proc` services the bundle expects in the pod; the agent checks that `/var/run/gwr/proc/<name>.sock` exists before it applies the bundle; covers every slice |
 | `credentials` | one entry per placeholder: id, secret path relative to the environment's `pathPrefix`, optional `version` from the client's `credential.version` (spec 001), value format, bundle paths of the files containing it, including files under `schedule/`; never a value |
 | `schedule` | later time slices, see Schedule; an empty list if no expiry lies ahead |
@@ -161,8 +161,9 @@ Contracts and exemptions expire. So that an expiry takes effect on the gateway a
 
 ## Placeholders
 
-- **Syntax:** a YAML scalar whose entire value is `${gwr:credential:<id>}`. A placeholder never is part of a longer string and never a map key.
-- **Replacement:** the agent replaces the whole node with the value encoded according to `format`.
+- **Syntax:** `${gwr:credential:<id>}` as the entire value of a YAML scalar. A placeholder never is part of a longer string and never a map key.
+- **Inside JSON (spec 003):** the configuration of a Wasm policy is a JSON document stored in one YAML string. There a placeholder is the entire value of a JSON string. A scalar that contains `${gwr:credential:` without being a placeholder itself must therefore be a valid JSON document, otherwise the bundle is refused.
+- **Replacement:** the agent replaces the whole YAML node or JSON value with the value encoded according to `format`. For JSON it parses the document, replaces the value and writes it again as compact JSON with sorted keys, so a value can never break out of its position.
 
 | Format | Replacement |
 | --- | --- |
@@ -172,8 +173,8 @@ Contracts and exemptions expire. So that an expiry takes effect on the gateway a
 | `pem-certificate` | string scalar, PEM certificate chain, leaf first (S-07, proposal) |
 | `pem-private-key` | string scalar, PEM private key matching that leaf (S-07, proposal) |
 
-- **Only where Envoy does not check the format.** Placeholders appear only in configuration that Envoy passes on unchecked: Wasm plugin `configuration`, gRPC initial metadata and generic secrets in SDS files. This keeps `envoy --mode validate` working with placeholders in place. The renderer guarantees this (spec 003). Which fields Envoy leaves unchecked is assessed, not verified.
-- **Exception for certificates (S-07, proposal):** `pem-certificate` and `pem-private-key` stand in `certificate_chain.inline_string` and `private_key.inline_string` of an SDS `tls_certificate`, which Envoy parses as PEM when it builds the TLS context. The two entries share `path` and `version`, so the agent fills both from one read (spec 004). Whether `envoy --mode validate` reads SDS files is not documented (assessed); if it does, the pipeline validates a copy with fixed test values (spec 003).
+- **Only where Envoy does not check the format.** Placeholders appear only in configuration that Envoy passes on unchecked: Wasm plugin `configuration` (tested) and generic secrets in SDS files (assessed). Metadata for `ext_proc` services never contains any, because these services receive no secrets. The renderer guarantees this (spec 003).
+- **Exception for certificates (S-07, proposal):** `pem-certificate` and `pem-private-key` stand in `certificate_chain.inline_string` and `private_key.inline_string` of an SDS `tls_certificate`, which Envoy parses as PEM when it builds the TLS context. The two entries share `path` and `version`, so the agent fills both from one read (spec 004). The pipeline validates a copy with a test certificate (spec 003).
 - `render` never writes a credential value. Literal values in policy configuration are already rejected by `POLICY_CREDENTIAL_LITERAL` (spec 001).
 - The secret store's address and authentication are not part of the bundle. The agent gets them from the workload (`Environment.secretStore`).
 
@@ -247,13 +248,13 @@ The agent (spec 004) applies a bundle in this order. Any failure before step 8 l
 
    | Stage | Files | Reason |
    | --- | --- | --- |
-   | 1 | Wasm modules, data files | referenced by ECDS |
+   | 1 | Wasm modules, data files | referenced by filter configurations in RDS or ECDS |
    | 2 | SDS, CDS | clusters are referenced by routes and by `ext_proc` filters |
    | 3 | ECDS, RDS | referenced by listeners |
    | 4 | LDS | |
 
    Each stage is confirmed via Envoy's statistics before the next one starts (spec 004).
-9. Delete files that are not in the effective state, and Wasm modules no ECDS file references.
+9. Delete files that are not in the effective state, and Wasm modules no configuration references.
 10. If Envoy rejects an update, rewrite the files of the previous state and report both digests, and at a boundary the slice.
 
 At every later `at` of the applied bundle, the agent runs steps 7 to 10 again with the bundle it has already verified; it fetches nothing. How it times this and what it does after a restart is defined in spec 004.
@@ -287,7 +288,7 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 ## Acceptance criteria
 
 1. Rendering the example repository of spec 001 twice with the same `--now`, also on different days, produces byte-identical directories; bundling both with the same revision produces the same manifest digest.
-2. No credential value appears in any rendered file. Every credential is a placeholder that is a whole scalar, and every placeholder is listed in `credentials`.
+2. No credential value appears in any rendered file. Every credential is a placeholder that is a whole YAML scalar or a whole JSON string value in a Wasm configuration, and every placeholder is listed in `credentials`.
 3. Adding a file to the rendered directory makes `gwr bundle` fail with `BUNDLE_UNLISTED_FILE`; changing a file makes it fail with `BUNDLE_DIGEST`.
 4. A bundle rendered with `--group billing` has `partial: true`, and `gwr push` refuses it with `BUNDLE_PARTIAL` and exit code 1.
 5. The OCI layout has `artifactType`, the config media type and exactly one layer, carries `org.opencontainers.image.revision` and has no creation timestamp.
@@ -304,5 +305,5 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 ## Open questions
 
 - Should validator data get its own layer per group, so a large OAS change does not re-transfer everything?
-- Which Envoy fields are really passed on unchecked, so placeholders can stand there? To be verified per filter in spec 003 and in the end-to-end tests.
-- How does the pipeline run `envoy --mode validate` on later slices? Rendering again with `--now` set to each boundary date works today (criterion 11). A `render` option that also writes every later slice in full, only for validation, would save those runs.
+
+Answered in spec 003: placeholders stand only in Wasm configuration and SDS secrets, and `gwr render --validation-dir` writes one complete configuration per slice for `envoy --mode validate`.

@@ -26,7 +26,7 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | ID | Policy | Implementation | Phase |
 | --- | --- | --- | --- |
 | A-01 | Validate JWT: signature, issuer, audience, expiry, JWKS | Envoy `jwt_authn` | MVP |
-| A-02 | Client ID and secret via HTTP Basic | Envoy `basic_auth` | MVP |
+| A-02 | Client ID and secret via HTTP Basic | Wasm (`client-contract`); Envoy's `basic_auth` supports only SHA-1 hashes and no contracts (spec 003) | MVP |
 | A-03 | Client ID and secret in custom headers | Wasm or `ext_authz` | V1 |
 | A-04 | API key | Envoy `api_key_auth` | V1 |
 | A-05 | IP allow list and deny list | Envoy `rbac` | MVP |
@@ -648,7 +648,7 @@ spec:
 - **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error. The gateway switches at the expiry instant by itself, as for contracts, and `gwr validate` already checks the state after expiry when the exemption is written (spec 002).
 - **Not exemptible** is anything marked `exemptible: false`.
 
-In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `disabled: true`. This has not yet been tested in a running Envoy.
+In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `disabled: true` (tested, spec 003).
 
 ### Traceability
 
@@ -722,8 +722,8 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 | Step | Does | Result |
 | --- | --- | --- |
 | Pipeline | check schema, references, contracts, prohibitions and required policies | errors in the pull request |
-| `gwr render` | resolve bindings and cascade, order filter chains by phase and direction, turn contracts into rate-limit entries | LDS, CDS, RDS and ECDS with placeholders for credentials |
-| Pipeline | `envoy --mode validate` against the result | Envoy confirms the configuration |
+| `gwr render` | resolve bindings and cascade, order filter chains by phase and direction, turn contracts into rate-limit entries | LDS, CDS, RDS and SDS with placeholders for credentials |
+| Pipeline | `envoy --mode validate` against a self-contained copy of the result, one per time slice (spec 003) | Envoy confirms the configuration |
 | `gwr bundle` | pack the rendered files, validator data and manifest | bundle as a local OCI artifact |
 | `gwr push` | push the bundle to the OCI registry, move the environment's tag; cosign signs in between if required (spec 007) | versioned bundle, rollback by moving the tag back to the previous one |
 | Agent | load bundle and artifacts, insert credentials, write files via atomic rename | final files for Envoy |
@@ -737,7 +737,7 @@ Decided. `gwr` does not read Git: no branches, no history. The pipeline checks o
 
 Proposal (G-12). Promotion between environments is checked on the file system as well, neither against Git nor against the registry. An `Environment` can require that a revision went through another environment first, e.g. `promotion: { after: [test] }` in `prod`. `gwr render` copies the rule into the bundle manifest. The pipeline provides the bundle of the earlier stage as a file, usually an artifact of the same pipeline run, and `gwr push --promoted-from <test bundle>` checks the receipt that `push` wrote next to the test bundle: environment `test`, same gateway, same revision (details in spec 005). `push` thus stays the only command with network access, and only for uploading.
 
-Whether `envoy --mode validate` also loads the LDS, CDS, RDS and ECDS files referenced via `path_config_source` is not documented (assessed only, [command line options](https://www.envoyproxy.io/docs/envoy/latest/operations/cli)). The end-to-end tests check this. If it does not, the pipeline starts Envoy briefly with the rendered files instead and reads `update_success` and `update_rejected`.
+`envoy --mode validate` does not load files referenced via `path_config_source`: it reports success even with a broken `lds.yaml` (tested with 1.36.2 and 1.40.2). `gwr render --validation-dir` therefore also writes one self-contained configuration per time slice for this check, with everything inline and test values instead of placeholders (spec 003).
 
 In the pipeline Envoy validates with placeholders only. An error caused by real values shows up on the gateway. Envoy then rejects the update and keeps the previous configuration; the agent reports it.
 
@@ -747,7 +747,7 @@ Decided: the agent runs as a native sidecar in the same pod as the official Envo
 
 1. **Startup:** it writes the bootstrap, authenticates to Vault with the pod's ServiceAccount, loads bundle and artifacts, verifies signatures and digests, and writes all files. Only then does Envoy start.
 2. **Running:** it checks the environment tag every 30 seconds and the credential values every 15 minutes by default; both can be set per gateway and environment (decided). It renews its Vault token and rewrites only affected files. At every time slice boundary of the bundle it switches to the next slice, so contracts and exemptions expire on time without a pipeline run (decided, spec 002).
-3. **After every change:** it writes in stages, so that clusters exist before routes and RDS and ECDS files before the listeners that reference them. After each stage it checks via the Unix socket that Envoy reports the version it wrote for every file (`version_text`, set from `version_info`; documented in the source). If Envoy rejects a file, the agent writes back the previous files, so disk and running configuration match again. It reports version and result as metrics and in a status endpoint.
+3. **After every change:** it writes in stages, so that clusters exist before routes and route files before the listeners that reference them. After each stage it checks via the Unix socket that Envoy reports the version it wrote for every file (`version_text`, set from `version_info`; documented in the source). If Envoy rejects a file, the agent writes back the previous files, so disk and running configuration match again. It reports version and result as metrics and in a status endpoint.
 4. **On demand:** an endpoint triggers an immediate update, e.g. to suspend a client.
 5. **Shutdown:** Envoy's `preStop` hook calls the agent's `/envoy/drain`. The agent starts Envoy's graceful drain via the admin socket, stops writing files and answers once the drain time has passed; only then does Kubernetes send `SIGTERM` to Envoy (decided, Andreas, 2026-12-22). A NetworkPolicy keeps other pods away from the drain port.
 
@@ -767,7 +767,7 @@ spec:
         - { name: admin, mountPath: /var/run/envoy }
   containers:
     - name: envoy
-      image: envoyproxy/envoy:v1.36.2
+      image: envoyproxy/envoy:v1.40.2
       args: ["--drain-time-s", "30", ...]
       readinessProbe:                # served by the agent (proposal, spec 004)
         httpGet: { path: /envoy/ready, port: 8081 }
@@ -799,13 +799,13 @@ implementation:
   digest: sha256:4b1e...
 ```
 
-The agent puts the module into the shared volume and only then writes the ECDS file that points to it via `vm_config.code.local`. Envoy thus never sees a reference to a missing module. The agent deletes old modules only once no ECDS file points to them anymore.
+The agent puts the module into the shared volume and only then writes the route file whose policies point to it via `vm_config.code.local`. Envoy thus never sees a reference to a missing module. The agent deletes old modules only once no configuration points to them anymore.
 
 ### Local ext_proc Services
 
 Decided: validators that parse untrusted bodies run as separate containers in the gateway pod and talk to Envoy via gRPC over a Unix socket in a shared volume. They are never in the agent container, which holds the Vault token, and they receive no secrets.
 
-- **Unix socket:** Envoy supports Unix domain socket addresses (`pipe`, [address.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/address.proto)). `ext_proc` references a cluster via `envoy_grpc`; that cluster gets a `pipe` endpoint and HTTP/2. The combination has not yet been tested in a running Envoy.
+- **Unix socket:** Envoy supports Unix domain socket addresses (`pipe`, [address.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/address.proto)). `ext_proc` references a cluster via `envoy_grpc`; that cluster gets a `pipe` endpoint and HTTP/2. The combination works (tested, spec 003).
 - **Fail closed:** `failure_mode_allow` defaults to `false` and `message_timeout` to 200 ms ([ext_proc.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/extensions/filters/http/ext_proc/v3/ext_proc.proto)). If the validator crashes or hangs, only the affected request is rejected.
 - **Size limits stay in Envoy** (V-05), so oversized bodies never reach the validator.
 
@@ -850,7 +850,7 @@ The first level covers V-01 and V-02, where the specs change often and the valid
 /etc/gwr/files/<group-path>/<digest>/...   # validator data, written by the agent
 ```
 
-As with Wasm, the agent writes the data first and only then the ECDS file that points to it. The validator watches its directory and switches atomically.
+As with Wasm, the agent writes the data first and only then the configuration that points to it. The validator watches its directory and switches atomically.
 
 `local` is used instead of `sidecar` because the same definition applies to Docker Compose and VMs. If two definitions use the same `service`, they must point to the same image and digest; otherwise validation fails.
 
@@ -881,7 +881,7 @@ kind: Gateway
 metadata:
   name: main
 spec:
-  envoy: { image: envoyproxy/envoy:v1.36.2, digest: sha256:... }
+  envoy: { image: envoyproxy/envoy:v1.40.2, digest: sha256:... }
   agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:... }   # tag = release version (spec 004)
   replicas: 3
   resources:
@@ -927,7 +927,7 @@ gwr workload verify <manifest.yaml | ->
 | Part | Rendered by | Reaches the pod via | Changes take effect |
 | --- | --- | --- | --- |
 | Bootstrap: node, admin socket, `path_config_source` for `lds.yaml` and `cds.yaml`, stats sinks | `gwr workload render` | environment variable `GWR_ENVOY_BOOTSTRAP` of the agent container; the agent writes it to `/etc/envoy/generated/bootstrap.yaml` before Envoy starts | by a rollout: a changed bootstrap changes the pod spec, and Envoy reads the bootstrap only at startup |
-| LDS, CDS, RDS, ECDS, SDS | `gwr render` | bundle in the OCI registry, written by the agent into the `generated` volume | at runtime, without restart |
+| LDS, CDS, RDS, SDS | `gwr render` | bundle in the OCI registry, written by the agent into the `generated` volume | at runtime, without restart |
 
 The bootstrap does not go into a ConfigMap, because a changed ConfigMap alone does not restart the pod and would need a hash annotation, the fragment and the Kustomize patch would need one more resource, and Compose and VMs would need a different path. With the agent, the same mechanism works everywhere.
 
@@ -965,14 +965,15 @@ A fragment cannot enforce pod-level settings such as `automountServiceAccountTok
 ├── bootstrap.yaml         # written once at startup
 ├── lds.yaml               # listeners, filter chains
 ├── cds.yaml               # upstreams
-├── rds/<hcm>.yaml         # routes, one file per HCM
-├── ecds/<filter>.yaml     # configuration per filter, with hashes
+├── rds/<hcm>.yaml         # routes with their policies and hashes, one file per HCM
 ├── sds/<secret>.yaml      # mTLS to the backend
 └── wasm/<artifact>.wasm   # modules loaded by the agent
 /var/run/envoy/admin.sock  # admin interface
 ```
 
-A new contract changes only one ECDS file; Envoy does not replace a listener for it. Only new filters or a different order change `lds.yaml`.
+A new contract, a new policy or a different order changes only the route file of the group; Envoy does not replace a listener for it, and long-lived streams continue. The listeners contain only empty placeholders for policies, which the routes fill (proposal, open decision 25).
+
+The previous plan was one ECDS file per filter. It does not scale: Envoy opens one inotify instance per watched file, Linux allows 128 per user and node by default, and Envoy aborts when the limit is exceeded, also while running (tested, spec 003).
 
 ### Later Stage
 
@@ -1049,7 +1050,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 
 **Used, not built:** Envoy (official image, R-02), `envoyproxy/ratelimit` (T-02, T-03), Vault and cloud secret managers (S-03), an OCI registry, the OpenTelemetry Collector (O-06, O-07), OPA (A-08).
 
-**Envoy configuration is never maintained by hand.** In the tool repository it appears only as the bootstrap template of workload rendering, as golden files of renderer tests and as examples in [runtime/](runtime/). Generated LDS, CDS, RDS and ECDS files exist only in the bundle and on the gateway.
+**Envoy configuration is never maintained by hand.** In the tool repository it appears only as the bootstrap template of workload rendering, as golden files of renderer tests and as examples in [runtime/](runtime/). Generated LDS, CDS, RDS and SDS files exist only in the bundle and on the gateway.
 
 ### Contracts Between Components
 
@@ -1071,15 +1072,16 @@ Decided. All custom policies share one format, so the renderer needs one generic
 
 | Part | Wasm | ext_proc |
 | --- | --- | --- |
-| Configuration of the API | `config` as JSON in the plugin `configuration` | `config` as JSON in `grpc_initial_metadata` of the per-route overrides at the virtual host |
-| Configuration of a route | under a `gatewright` namespace in the route metadata, read via `xds.route_metadata` and `xds.route_name` | `grpc_initial_metadata` of the per-route overrides at the route |
-| Client context | `client_id` and contract from the dynamic metadata of `client-contract` | the same metadata, forwarded via `metadata_options` |
+| Configuration | one JSON document with `config`, `context` and, on request, `contracts`, as `StringValue` in the plugin `configuration` | the same document in the gRPC `initial_metadata` |
+| Configuration of a route | an own variant of the filter on that route with the merged configuration; the module needs no logic for routes | the same |
+| Client context | `client_id` and `plan` from the filter state that `client-contract` sets as Wasm properties | the same filter state, sent with `request_attributes` |
 | Data files | – | path under `/etc/gwr/files/<group-path>/<digest>/` in the configuration |
 | Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same |
 | Failure | `onFailure: deny` | `failure_mode_allow: false` |
 
-- **Documented:** Wasm extensions read attributes such as `xds.route_name` and `xds.route_metadata` via `get_property` ([attributes](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/advanced/attributes)). `ExtProcPerRoute` applies to a virtual host or a route, and its `overrides` include `grpc_initial_metadata` and `metadata_options` ([ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto)).
-- **Assessed, not tested:** reading dynamic metadata from another filter in Wasm, and size limits for configuration passed as gRPC metadata.
+- **Changed by spec 003** (proposal): the first version of this table used route metadata, `ExtProcPerRoute` and dynamic metadata. Every route now has its own policy chain (open decision 25), so per-route overrides are no longer needed. A Wasm module written in Go stores its results as filter state, not as dynamic metadata (tested).
+- **Documented:** Wasm extensions read attributes such as `xds.route_name` and `xds.route_metadata` via `get_property` ([attributes](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/advanced/attributes)).
+- **Tested:** reading the client identity in a later Wasm module, in `ext_proc`, in the rate limit and in the access log. **Assessed:** size limits for configuration passed as gRPC metadata; spec 003 allows 16 KiB.
 - **Built-in Envoy filters stay outside this contract.** Each has its own configuration and its own per-route configuration (e.g. `jwt_authn` names a requirement per route, `local_ratelimit` sets its own token bucket), and some policies produce several Envoy resources, such as `jwt_authn` plus `rbac` for A-06 or a cluster for `ext_authz`. See open decision 11.
 
 ### Repositories
@@ -1152,7 +1154,7 @@ gatewright/
 - **`schemas/` at the top level:** editors and the non-Go parts reference the files directly, and `gwr schema export` writes the same files. A small package in `schemas/` embeds them, because `go:embed` cannot reach parent directories.
 - **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog. How the catalog gets into a configuration repository is open (open decision 12).
 - **Separate binaries for CLI and agent:** the agent holds the Vault token and needs neither the renderer nor the Envoy API types, so its image stays small and has fewer dependencies (assessed).
-- **End-to-end tests** run the gateway with the pinned Envoy and close the gaps marked "not yet tested" in this document: ext_proc over a Unix socket, `disabled: true` per route, `STRICT_DNS`, a rejected update keeping the previous configuration.
+- **End-to-end tests** run the gateway with the pinned Envoy and repeat everything that specs mark as tested with throwaway configurations, and close the remaining gaps such as `STRICT_DNS`.
 
 ### Versions and Releases
 
@@ -1178,7 +1180,7 @@ The specification is split into separate chapters so that format, runtime and po
 | 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, Exemption, Gateway; proposal: Ruleset | draft, see specs 001 and 008 |
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
-| 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | exists, needs revision |
+| 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | draft, see spec 003; the older runtime document needs revision |
 | 6 | Artifacts | sources, checksums, signatures, cache, swapping | draft: loading, cache and swapping in spec 004, signatures in spec 007 |
 | 7 | Credentials | sources, resolution, rotation, protection against disclosure | draft, see spec 004 (agent) and spec 001 (references) |
 | 8 | CLI and GitOps | commands, exit codes, pipeline flow, rollback | open |
@@ -1226,3 +1228,5 @@ The first three items affect architecture and MVP the most.
 22. **What happens after the sunset date of an API?** Decided: configurable per API with `afterSunset`. `keep` only announces the date and leaves the API running, `gone` makes the gateway answer `410 Gone` from that date on, switched by a time slice. Proposal: `keep` is the default; the platform can prescribe a value with a ruleset. See spec 008.
 23. **How does `gwr` know the version of an API?** Decided: from the name. `invoices-v2` is version 2 of `invoices`, and a name without suffix is version 1. Rejected: `invoices@2`, a field `version`, a list of versions without names, and several versions inside one API entry; the reasons are in spec 008.
 24. **How is an API document marked as in development or stable?** Decided: by its semantic version, `1.5.0-dev.3` is in development and `1.5.0` is stable. Rejected: a field `stage` in `group.yaml`, which could contradict the document, and the place, i.e. a document in `group.<env>.yaml` is in development and one in `group.yaml` is stable, which cannot express a new API without a stable version. See spec 009.
+25. **How do policies reach Envoy?** Open, proposal in spec 003: the listeners contain fixed, empty slots, and the routes fill them through Envoy's `filter_chain` filter. All policy and contract changes are then route changes that interrupt no connection, and few files are watched. Drawbacks: it needs Envoy 1.39 or later (proposal: 1.40, since 1.36 is out of support since October 2026), the filter is new, and Envoy recommends it, like Wasm, only for trusted clients and backends. Alternatives: one ECDS file per filter (needs a raised kernel limit on every node), or all filters in the listener (every policy change ends long-lived streams of the group).
+26. **How does the public listener reach the HCM of a group?** Proposal in spec 003: through Envoy's internal listeners instead of loopback ports. They need no port per group, and other containers of the pod cannot reach them, so nobody can bypass the public listener. Tested alternatives that also work: loopback TCP and Unix sockets.
