@@ -364,7 +364,7 @@ Placeholders follow spec 005. This spec adds where they appear and one extension
 ## Time slices and manifest
 
 - Every slice of spec 002 is rendered on its own, by a function that depends only on the slice's model, `Gateway` and `Environment`. Slice *n* is therefore identical to a run with `--now` on that date (spec 005, criterion 11). Then files are compared, and the schedule gets the differences.
-- `render` writes all manifest fields except `revision`. `agent.minVersion` comes from a table of features per agent release, starting with `0.1.0`; if the agent in `Gateway.spec.agent.image` is older, `render` fails with `BUNDLE_AGENT_VERSION` (decided, spec 004). `signature.required`, `status` and `promotion` come from the `Environment` (spec 007).
+- `render` writes all manifest fields except `revision`. `agent.minVersion` comes from a table of features per agent release, starting with `0.1.0`; if the agent in `Gateway.spec.agent.image` is older, `render` fails with `BUNDLE_AGENT_VERSION`; if it is only older than `gwr` itself, `render` warns with `BUNDLE_AGENT_BEHIND` (both decided, spec 004). `signature.required`, `status` and `promotion` come from the `Environment` (spec 007).
 - The files are written as canonical YAML (spec 005). The same input gives the same bytes.
 
 ## Validation with Envoy

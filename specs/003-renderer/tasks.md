@@ -43,7 +43,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 - [ ] Lifecycle headers and `410 api_sunset` (V1)
 - [ ] All slices, differences, `schedule`; consistency test against runs with `--now`
-- [ ] Manifest: artifacts, services, credentials, `agent.minVersion` with `BUNDLE_AGENT_VERSION`, fields from `Environment`
+- [ ] Manifest: artifacts, services, credentials, `agent.minVersion` with `BUNDLE_AGENT_VERSION` and `BUNDLE_AGENT_BEHIND`, fields from `Environment`
 - [ ] `RENDER_SUBSCRIPTIONS`
 
 ## Command and validation
