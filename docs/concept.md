@@ -137,6 +137,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | P-11 | Rules for the content of WSDL documents | Later |
 | P-12 | Switch an API off after its sunset date, configurable per API | V1 |
 | P-13 | API versions: derived from the name, selectable in rulesets and bindings, rules between versions | V1 |
+| P-14 | Rules for clients, e.g. a pinned credential version in prod (decided) | V1 |
 
 ### CLI for Pipelines
 
@@ -670,10 +671,11 @@ spec:
       message: Publish incompatible changes as a new API, e.g. invoices-v2
 ```
 
-- **Three rule forms** (languages decided, open decision 21)**:** an expression in CEL over the API with its routes, plans, contracts and resolved policies; a ruleset in the Spectral format for the OpenAPI document; built-in checks such as incompatible changes.
+- **Three rule forms** (languages decided, open decision 21)**:** an expression in CEL over the API with its routes, plans, contracts and resolved policies, or over a client; a ruleset in the Spectral format for the OpenAPI document; built-in checks such as incompatible changes.
 - **Step-by-step introduction:** `enforce: warn` only reports, `new` blocks new violations and leaves existing ones as warnings, `all` blocks every violation. For `new` and for rules about changes, the pipeline passes the state before the change as a directory (`gwr validate --base`); `gwr` still reads no Git.
 - **Where rules apply:** the platform decides per ruleset with a selector on labels, group, API or version, and with a list of environments. `selector: {}` covers everything.
 - **Versions:** an incompatible version is an API of its own. `gwr` derives the version from the name (`invoices-v2` is version 2 of `invoices`), so rules can select versions (`gatewright.org/version: NotIn [v1]`) and compare them, e.g. "the previous version must be deprecated" (version in the name decided, open decision 23).
+- **Clients:** a rule with `target: client` checks the clients, e.g. that every client in `prod` pins its credential version, so that a rotation is a commit (decided, Andreas, 2026-12-22; spec 008, Client rules).
 - **Levels:** groups can add rulesets for their subtree. Rules only add up; nobody can switch off a rule from above. Exemptions use `Exemption` with the field `rule`, with expiry and approval as for policies.
 - **The OpenAPI or WSDL document becomes a field of the API.** Rules, reports and validator policies use the same document, and a platform binding can require `oas-validation` for all external APIs without knowing their files.
 - **Lifecycle:** the gateway announces deprecation and sunset with the standard headers `Deprecation` ([RFC 9745](https://datatracker.ietf.org/doc/html/rfc9745)) and `Sunset` ([RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)); `gwr report` lists the clients that still have to migrate. What happens after the sunset is configurable per API (decided): with `afterSunset: keep` it keeps running, with `gone` the gateway answers `410 Gone` from that date on.

@@ -27,6 +27,7 @@ The phase column is a proposal.
 | P-11 | Rules for the content of WSDL documents | Later |
 | P-12 | Switch an API off after its sunset date, configurable per API (decided) | V1 |
 | P-13 | API versions: derived from the name, selectable in rulesets and bindings, rules between versions | V1 |
+| P-14 | Rules for clients, e.g. a pinned credential version in prod (decided) | V1 |
 | C-14 | `gwr report` | V1 |
 | G-05 | Mandatory platform policies that teams cannot remove | spec 002; the table below shows which means fits which requirement |
 | G-09 | Ownership per API and directory | group rulesets, owners in the report |
@@ -55,6 +56,7 @@ Governance uses four means. Three of them exist already; this spec adds the last
 | Every API has a description and an OpenAPI or WSDL document | `Ruleset`: `check` |
 | Hosts follow a naming scheme, upstreams use HTTPS | `Ruleset`: `check` |
 | Contracts run for at most one year | `Ruleset`: `check` with `target: contract` |
+| Clients in prod pin their credential version | `Ruleset`: `check` with `target: client` |
 | OpenAPI documents follow the organization's style guide | `Ruleset`: `openapi` |
 | A published API stays compatible | `Ruleset`: `builtin: openapi-breaking` |
 | At least 180 days between deprecation and sunset | `Ruleset`: `check` |
@@ -74,7 +76,7 @@ In scope:
 Out of scope:
 
 - Rendering the lifecycle headers and the `410` answer (spec 003). This spec defines their content.
-- Rules for platform resources, clients or groups themselves. The platform team reviews its own files; clients have no fields that need rules beyond spec 001.
+- Rules for platform resources or groups themselves. The platform team reviews its own files. Clients are covered only by `target: client` (see Client rules).
 - An API catalog or developer portal with search. `gwr report --format json` provides the data for one.
 - Approval workflows. `gwr` does not know who opened or approved a pull request.
 - Checking the behavior of the backend against its document; that is V-01 and V-04.
@@ -180,7 +182,7 @@ A rule has exactly one of `check`, `openapi` and `builtin`, and:
 
 | Field | Required | Notes |
 | --- | --- | --- |
-| `target` | no | only with `check`: `api` (default), `route`, `plan`, `contract` or `removed-api` |
+| `target` | no | only with `check`: `api` (default), `route`, `plan`, `contract`, `client` or `removed-api` |
 | `message` | with `check` and `builtin` | what to do, not only what is wrong |
 | `enforce`, `exemptible` | no | override the values of the ruleset |
 
@@ -247,6 +249,7 @@ Decided (open decision 21). `check` is an expression in the Common Expression La
 | `route` | every declared route and the default route | `api`, `route` |
 | `plan` | every plan | `api`, `plan` |
 | `contract` | every contract of the API that applies in the environment | `api`, `contract` |
+| `client` | every client in the ruleset's reach, see Client rules | `client` |
 | `removed-api` | every API that exists in the base but no longer in the repository | none; `old` is the removed API |
 
 | Variable | Fields |
@@ -256,6 +259,7 @@ Decided (open decision 21). `check` is an expression in the Common Expression La
 | `route.policies[]` | the resolved instances of spec 002: `id`, `name`, `version`, `category`, `directions`, `config`, `required` (true if a binding contributes) |
 | `plan` | `name`, `rateLimit` |
 | `contract` | `client`, `clientOwner`, `plan`, `environments`, `expires`, `suspended`, `reason`, `overrides` |
+| `client` | `group`, `name`, `clientId`, `owner` (inherited if the group sets none), `credential` (`path` as the effective location below `pathPrefix`, `version`, `0` if the client pins none) |
 | `environment` | name of the environment |
 | `today` | validation date (spec 001), midnight UTC |
 | `old` | the target as it is in the base, `null` if it is new |
@@ -266,6 +270,34 @@ Decided (open decision 21). `check` is an expression in the Common Expression La
 - **Type-checked when loading.** An unknown field, a variable that does not exist for the target or a result that is not a boolean is `RULESET_EXPRESSION` at the ruleset, independent of the APIs.
 - **Fail closed.** If evaluation fails for a target, e.g. on a missing map key, the finding is `RULE_FAILED` and counts like a violation.
 - **Secrets:** `config` contains credentials only as references (S-01).
+
+### Client rules
+
+Decided (Andreas, 2026-12-22): rules with `target: client` check the clients of the groups, e.g. that every client in `prod` pins its credential to a version (spec 001, `credential.version`; spec 004, Rotation). A pinned version makes every rotation a commit, so the hash that is valid on the gateway is always visible in Git.
+
+```yaml
+# platform/rulesets/pinned-credentials.yaml
+apiVersion: gatewright.org/v1alpha1
+kind: Ruleset
+metadata:
+  name: pinned-credentials
+spec:
+  description: Clients in prod pin their credential version, so that a rotation is a commit
+  selector: {}
+  environments: [prod]
+  enforce: new
+  rules:
+    pinned-version:
+      target: client
+      check: client.credential.version > 0
+      message: Set credential.version in group.prod.yaml and raise it in a pull request to rotate
+```
+
+- **Reach:** clients carry no labels, so `selector` does not narrow client rules. A platform ruleset checks all clients, a group ruleset the clients of its subtree; `environments` and a condition on `client.group` narrow further.
+- **Merged state:** like all rules, client rules see the merged state of each environment, so a version set in `group.prod.yaml` counts for `prod`.
+- **Stores:** `credential.version` exists only with the secret store `vault` (`CLIENT_CREDENTIAL_VERSION`, spec 001). A ruleset that requires it lists only environments with `vault` in `environments`.
+- **Exemptions** name the client with `scope.client: <group-path>:<name>` instead of `scope.api`.
+- **Location:** a finding points to the client's entry in `group.yaml`, or in `group.<env>.yaml` if the environment's override sets the field the rule reads.
 
 ### OpenAPI rules
 
@@ -313,7 +345,7 @@ gwr validate --base ../base
 
 - `gwr` reads only `groups/` from the base and combines it with the platform resources of the current state. Both sides are thus judged by the same rules.
 - **Change rules** are rules whose expression reads `old` or `today`, rules with `target: removed-api`, `openapi-breaking` and `document-immutable`. They are checked only for targets that are new or differ from the base. `today` belongs here so that time alone never turns a passing repository into a failing one (principle of spec 001): a contract is judged when it is written or changed, not every day.
-- **Identity:** an API is the same if group path and name are the same, a route if path and methods are the same, a plan by its name, a contract by client and API.
+- **Identity:** an API is the same if group path and name are the same, a route if path and methods are the same, a plan by its name, a contract by client and API, a client by group path and name.
 - **Without `--base`,** change rules are not checked, and `validate` reports `RULE_NEEDS_BASE` (severity `info`) once per ruleset. The pipeline templates (G-11) always pass a base in pull requests.
 
 Examples:
@@ -438,6 +470,7 @@ spec:
 
 - `rule` is `<ruleset>/<rule>`, or `<ruleset>/<rule>/<openapi rule>` for a single rule of a Spectral file. Exactly one of `ref` and `rule` is set (`EXEMPTION_FORM`); with `rule`, `mode`, `replacement`, `binding` and `scope.routes` are not allowed.
 - Location, approval, `environments`, the maximum of 180 days and the findings for expiry are the same as for policies: a platform rule is exempted under `platform/exemptions/`, a group rule under `exemptions` in the `group.yaml` that defines the ruleset.
+- An exemption from a rule with `target: client` names the client in `scope.client` (`<group-path>:<name>`) instead of `scope.api`; a group exemption for a client outside its subtree is `EXEMPTION_SCOPE`.
 - An exemption from a rule with `target: removed-api` names an API that is gone after the change. A missing API is therefore `EXEMPTION_UNUSED` instead of `REF_NOT_FOUND` for these rules.
 - For a group of APIs that can never meet a rule, the selector of the ruleset is the right place, not a chain of exemptions.
 - **After expiry,** the violation is a warning as long as the target is unchanged. As soon as someone changes the target, `enforce` applies again. Time alone never blocks a pull request, and an expired exemption still does not last forever.
@@ -537,6 +570,7 @@ The catalog contains rulesets as a starting point (P-10). Like definitions, they
 | `openapi-security` | rules based on the OWASP API Security Top 10 | `warn` |
 | `openapi-compatible` | `builtin: openapi-breaking` for every version except `v0` | `new` |
 | `stable-documents` | only released documents in `prod`, and `builtin: document-immutable` (spec 009) | `all` |
+| `pinned-credentials` | every client in `prod` pins its credential version (see Client rules) | `warn` |
 | `api-versions` | rules between versions as in the example above | `warn` |
 
 ## Validation rules
@@ -551,14 +585,14 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `API_SUNSET_PASSED` | warning | `sunset` lies in the past, but the API still exists |
 | `RULESET_EXPRESSION` | error | `check` does not compile, uses a variable its target does not have, or is not a boolean |
 | `RULESET_OPENAPI` | error | the Spectral file is invalid, extends a URL or uses custom functions |
-| `RULESET_NO_MATCH` | warning | the ruleset matches no API; only with `--context repository` |
+| `RULESET_NO_MATCH` | warning | the ruleset matches no API, or, if it has only client rules, no client; only with `--context repository` |
 | `RULE_VIOLATED` | error or warning | a target violates a rule; `info` for OpenAPI rules with severity `info` or `hint` |
 | `RULE_FAILED` | error or warning | a rule could not be evaluated for a target; severity as for `RULE_VIOLATED` |
 | `RULE_NEEDS_BASE` | info | rules of the ruleset were not checked, or only as warnings, because `--base` is missing |
 | `EXEMPTION_FORM` | error | none or both of `ref` and `rule`, or a field that is not allowed with `rule` |
 
 - **Existing codes apply:** a missing document file is `POLICY_FILE_NOT_FOUND`, one in the wrong directory `FILE_LOCATION`, an unknown `successor` or `rule` is `REF_NOT_FOUND`, and `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_UNUSED`, `EXEMPTION_EXPIRED` and `EXEMPTION_TOO_LONG` apply to rules as they do to policies. For change rules, `EXEMPTION_UNUSED` is not reported, because after the merge nothing is left to exempt.
-- **Location:** findings point to the target, i.e. the entry of the API, route or plan in `group.yaml`, the contract file or the line in the OpenAPI document. A removed API has no location of its own; the finding points to the start of the group's `group.yaml`, or to its former path if the file is gone.
+- **Location:** findings point to the target, i.e. the entry of the API, route, plan or client in `group.yaml` (or `group.<env>.yaml`, see Client rules), the contract file or the line in the OpenAPI document. A removed API has no location of its own; the finding points to the start of the group's `group.yaml`, or to its former path if the file is gone.
 - **Rule name:** JSON findings of rules have the additional fields `rule` and, if set, `docs`; the text output shows the rule in brackets:
 
 ```text
@@ -576,6 +610,8 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 | 005 | files named by `x-from` go into the bundle like every `x-type: file`; documents that no policy uses stay out | adopted |
 | 003 | lifecycle headers in the virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` | for spec 003 |
 | 001, 002 | version derived from the API name; built-in label `gatewright.org/version` | adopted |
+| 002 | `scope.client` in `Exemption` as an alternative to `scope.api`, only with `rule` of a client rule | in pull request #6 |
+| 004 | rotation by pinned versions can be required per environment with a client rule | in pull request #6 |
 
 ## Alternatives considered
 
@@ -613,6 +649,7 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 17. `billing:invoices-v2` has the family `invoices`, version 2 and the label `gatewright.org/version: v2`; `billing:invoices` has version 1. With `invoices-v1` added, `API_VERSION_DUPLICATE` is reported. A ruleset with `gatewright.org/version: NotIn [v1]` applies to `invoices-v2` only.
 18. Without `lifecycle` on `invoices`, `invoices-v2` produces `RULE_VIOLATED` for `previous-deprecated`, also without `--base`. A third active version produces it for `parallel-versions`.
 19. `openapi: files/api-rules/openapi/style.yaml` at an API produces `FILE_LOCATION`, and an OpenAPI rule that names a file below `files/api-specs/` does so as well. A file below `files/` that nothing refers to produces the warning `FILE_UNUSED`; a file that is only referenced with `$ref` from a used document does not.
+20. With `pinned-credentials`, a client without `credential.version` produces `RULE_VIOLATED` with `rule: pinned-credentials/pinned-version` at its entry in `group.yaml` for `prod` and nothing for `test`; with `credential: { version: 8 }` in `group.prod.yaml`, nothing. An exemption with `scope.client` for that client lifts the finding, and `check: client.host != ""` with `target: client` produces `RULESET_EXPRESSION`.
 
 ## Open questions
 

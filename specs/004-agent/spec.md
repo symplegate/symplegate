@@ -348,7 +348,7 @@ Two ways, per credential (decided, Andreas, 2026-12-21): a client either pins it
 | Overlap | `sha256Previous` in the new value | `sha256Previous` in the value of version *n* |
 | Load on the store | continuous | only when bundles are loaded |
 
-**With `version`:** the client entry names the version (`credential: { version: 8 }`, usually in `group.<env>.yaml`, spec 001), the manifest's `credentials` entry carries it (spec 005), and the agent reads `<mount>/data/<rest>?version=8` (assessed, Vault KV version 2 API). A bundle then fixes exactly which hash is valid, a rotation shows up in Git, and between bundles the agent reads nothing. A version that was deleted, destroyed or pruned by the mount's `max_versions` counts as not found, so only that client is denied (see Missing values). The secret management outside Gatewright then has to open a pull request for every rotation. Versions exist only in `vault`; `gwr validate` rejects `version` with the stores `file` and `env` (`CLIENT_CREDENTIAL_VERSION`, spec 001). Whether the platform can require `version`, e.g. in prod, is open.
+**With `version`:** the client entry names the version (`credential: { version: 8 }`, usually in `group.<env>.yaml`, spec 001), the manifest's `credentials` entry carries it (spec 005), and the agent reads `<mount>/data/<rest>?version=8` (assessed, Vault KV version 2 API). A bundle then fixes exactly which hash is valid, a rotation shows up in Git, and between bundles the agent reads nothing. A version that was deleted, destroyed or pruned by the mount's `max_versions` counts as not found, so only that client is denied (see Missing values). The secret management outside Gatewright then has to open a pull request for every rotation. Versions exist only in `vault`; `gwr validate` rejects `version` with the stores `file` and `env` (`CLIENT_CREDENTIAL_VERSION`, spec 001). The platform can require `version` per environment with a rule with `target: client` (decided, Andreas, 2026-12-22; spec 008, Client rules); `gwr validate` checks it, the agent does not.
 
 **Without `version`:** the agent reads the values every `credentials.refreshInterval` (load: see Load on registry and secret store). When a value changes, it rewrites only the files listed for that id in the manifest's `credentials` entry, with the same stages, confirmation and rollback as a bundle. Envoy does not restart. With `sha256Previous` the old and the new secret are both valid until the old hash is removed from the store (S-04). The organization's rotation process must keep `sha256Previous` for longer than `refreshInterval` after the new hash is written, so that every agent has read the new value before the old one disappears.
 
@@ -517,6 +517,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 005 | open question "Where does `push --wait` read the agents' status from?" answered by status records | waiting for Andreas |
 | 001 | remove `secretStore.type: kubernetes`; possibly fields for the KV mount and version | waiting for Andreas |
 | 001, 005 | optional `credential.version` on the client, allowed in overrides, carried as `version` in the manifest's `credentials` entry; only with `vault` (`CLIENT_CREDENTIAL_VERSION`) | decided, done in this pull request |
+| 008, 002 | rules with `target: client` and `scope.client` in exemptions, so that the platform can require pinned versions, e.g. in prod (P-14) | decided, done in this pull request |
 | 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials, artifacts and sockets cover every slice | adopted in pull request #5 (`schedule`, step 7) |
 | 007 | `trust` as a copy of `Environment.spec.trust`, modes, Wasm signatures, signature in the state, new codes and metric | adopted from pull request #8 (decided) |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
@@ -529,7 +530,7 @@ For Andreas:
 2. **Missing client hash:** deny only that client (proposal), or refuse the whole bundle as spec 005 says today?
 3. **Secret stores:** remove `kubernetes` (proposal) and move `vault` from V1 into the MVP, because the design relies on it in production?
 4. **New pods while the registry is down (E-09):** rely on a registry mirror in the cluster (proposal, no agent change), or give the agent a persistent cache volume?
-5. **Pinned versions in prod:** may the platform require `credential.version`, e.g. in prod? Intervals and pinned versions themselves are decided.
+5. **Pinned versions in prod:** decided (Andreas, 2026-12-22): a `Ruleset` rule with `target: client` can require `credential.version` per environment (spec 008, Client rules). Intervals and pinned versions themselves were decided before.
 
 Technical:
 
