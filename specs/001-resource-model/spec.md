@@ -76,6 +76,7 @@ The configuration repository is where teams maintain their resources. It is sepa
     ├── files/                                     # optional: data that the group's resources refer to, see Files
     │   ├── api-specs/<api>/<file>                 # OpenAPI, WSDL, XSD
     │   ├── api-rules/<format>/<file>              # for the group's own rulesets (spec 008)
+    │   ├── ca-certificates/<file>                 # CA certificates named by upstreamTls.ca (spec 004)
     │   └── policy-data/<definition>/<file>        # files named in a policy's config
     └── <subgroup>/                                # optional: nested group, same layout
 ```
@@ -88,7 +89,7 @@ The configuration repository is where teams maintain their resources. It is sepa
 - **Names are compared exactly** as the file system lists them, also on file systems that ignore case.
 - **Contract paths** have the form `contracts/<client-group-path>/<client>.<api>.yaml` with one to four segments in `<client-group-path>`. Any other YAML file below `contracts/` is `LOAD_UNKNOWN_FILE`.
 - **A directory named `files` or `contracts`** below a group is the group's data or contract directory, unless it directly holds a `group.yaml`. Then it is a group, and `GROUP_SEGMENT` reports its name.
-- **YAML without anchors, aliases, merge keys and explicit tags.** Resource files use plain YAML; `LOAD_YAML` reports these four features. An empty document, such as the one after a trailing `---`, is ignored.
+- **YAML without anchors, aliases, merge keys and explicit tags** (decided, Andreas, 2026-12-22). Resource files use plain YAML; `LOAD_YAML` reports these four features. An empty document, such as the one after a trailing `---`, is ignored.
 - Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels, rulesets, rules) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
 - **An API's version is part of its name** (decided): an incompatible version is an API of its own with the suffix `-v<number>`, e.g. `invoices-v2`. A name without suffix is version 1. Rules for versions are in spec 008.
 
@@ -100,6 +101,7 @@ Decided: data files lie in one directory `files/` per group and for the platform
 | --- | --- | --- | --- |
 | `files/api-specs/` | OpenAPI documents (YAML or JSON), WSDL, XSD | the API, below it the version, e.g. `invoices/1.4.2/openapi.yaml` (spec 009) | `openapi` or `wsdl` of an API, `x-type: file` in a policy's config |
 | `files/api-rules/` | rules for API documents, e.g. in the Spectral format | the format, e.g. `openapi/style.yaml` | `openapi` of a rule in a `Ruleset` (spec 008) |
+| `files/ca-certificates/` | CA certificates (PEM) that a backend's certificate must chain to, only below a group | none, e.g. `invoices-backend.pem` | `upstreamTls.ca` of an API (spec 004) |
 | `files/policy-data/` | other files a policy needs | the policy definition, e.g. `waf/custom-rules.conf` | `x-type: file` in a policy's config |
 | `files/trusted-roots/` | Sigstore trusted roots (JSON), only below `platform/` | none, e.g. `github.json` | `keyless.trustedRoot` of a signer in `Environment.spec.trust` (spec 007) |
 
@@ -107,8 +109,8 @@ Decided: data files lie in one directory `files/` per group and for the platform
 - **The first level is checked** (`FILE_LOCATION`), the second is a convention. Files that several APIs share can lie in a directory of their own, e.g. `api-specs/shared/types.xsd`.
 - **Unused files are reported** (`FILE_UNUSED`), so that old documents do not remain. Files that a used document refers to, e.g. with `$ref` or an XSD import, count as used.
 - **No resources and no secrets.** Resources never lie below `files/`. Secrets appear only as references, and Wasm modules come from the registry.
-- **Platform files.** A path in a platform resource is relative to the platform directory and lies below `platform/files/`, in the first-level directory that a group uses for the same field: `trusted-roots/` for `keyless.trustedRoot`, `api-rules/` for `openapi` of a rule, and `policy-data/` or `api-specs/` for `x-type: file` in a platform `Policy`, `PolicyBinding` or `Exemption`. For `x-type: file` this answers open question 4 of spec 008.
-- **`upstreamTls.ca`** of an API names a PEM file anywhere below the group's `files/` (proposal, like `upstreamTls`).
+- **Platform files.** A path in a platform resource is relative to the platform directory and lies below `platform/files/`, in the first-level directory that a group uses for the same field: `trusted-roots/` for `keyless.trustedRoot`, `api-rules/` for `openapi` of a rule, and `policy-data/` or `api-specs/` for `x-type: file` in a platform `Policy`, `PolicyBinding` or `Exemption`. For `x-type: file` this answers open question 4 of spec 008 (decided, Andreas, 2026-12-22).
+- **`upstreamTls.ca`** of an API names a PEM file below the group's `files/ca-certificates/`; a path elsewhere is `FILE_LOCATION` (decided, Andreas, 2026-12-22). `upstreamTls` itself is a proposal.
 - **Order of checks.** A path that is absolute, leaves the group or platform directory, or lies outside the directory for its purpose is `FILE_LOCATION` and is not checked further. Otherwise a file that does not exist is `POLICY_FILE_NOT_FOUND`, or `TRUST_ROOT_MISSING` for a trusted root.
 - **Used files.** A file counts as used if `group.yaml`, any `group.<env>.yaml` of its group or a platform resource names it, whatever `--env` selects, or if a used document refers to it. References are followed in YAML and JSON documents (`$ref` with a relative file part), in WSDL and XSD (`location` and `schemaLocation` of `import` and `include`) and in rule files (relative entries of `extends`); the format is detected from the content. URLs are not followed. A document that cannot be parsed refers to nothing, and this spec reports nothing about its content. Spec 008 reports an invalid document named by `openapi` or `wsdl` (`API_DOCUMENT_INVALID`) and an invalid rule file (`RULESET_OPENAPI`).
 
@@ -185,7 +187,7 @@ spec:
 | `clients.<name>.credential.version` | no | pins the credential to one version of Vault KV version 2 (positive integer); without it the agent refreshes the newest value periodically, with it a rotation is a commit (spec 004) |
 | `apis.<name>.host` | yes | a lower-case DNS name without port; unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL with a host, an optional port and an optional path |
-| `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential; `ca` is a PEM file below the group's `files/` that the backend's certificate must chain to; both may differ per environment (S-07, proposal, spec 004) |
+| `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential; `ca` is a PEM file below the group's `files/ca-certificates/` that the backend's certificate must chain to; both may differ per environment (S-07, proposal, spec 004) |
 | `apis.<name>.description` | no | one or two sentences |
 | `apis.<name>.docs` | no | `https` URL of the documentation |
 | `apis.<name>.openapi`, `apis.<name>.wsdl` | no | OpenAPI or WSDL document, relative to the group directory; at most one of the two (spec 008); its version gives the stage `development` or `stable` (spec 009) |
@@ -238,7 +240,7 @@ spec:
 Merge rules: maps are merged recursively, scalars are replaced, lists are replaced as a whole and must keep their length. Every key in the override must exist in the base. Exception: `clients.<name>.credential.path` and `clients.<name>.credential.version` may be set in an override even if the base does not set them or has no `credential`, because they are values of one environment's secret store, not structure.
 
 - `spec` has the structure of `Group.spec` with no field required. The items of a list keep their required fields, because a list replaces the base list as a whole. A null value is `SCHEMA`; an override cannot unset a value.
-- `policyBindings`, `exemptions` and `rulesets` cannot appear in an override (`SCHEMA` at the key), because they limit themselves with `environments`.
+- `policyBindings`, `exemptions` and `rulesets` cannot appear in an override (`SCHEMA` at the key), because they limit themselves with `environments` (decided, Andreas, 2026-12-22).
 - The items of a list are not compared with the base, only its length, except a route's `drop` (compared with the `drop` of the route at the same position in the base `routes`) and an API's `environments`. These two and an API's `lifecycle` are compared by value: repeating the value of `group.yaml` is not a finding.
 - A key, list or value that breaks a merge rule is reported with `OVERRIDE_STRUCTURE` and left out; the rest of the override is merged.
 - The environment of an override is the one its file name states, or its `metadata.environment` for a `-f` input; a `metadata.environment` that differs from the file name is `PATH_MISMATCH`. An override for an environment that does not exist is reported with `OVERRIDE_ENVIRONMENT` at `metadata.environment` and not merged.
@@ -330,7 +332,8 @@ spec:
 - `implementation.type`:
   - `envoy`: requires `filter`.
   - `wasm`: requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex). This replaces a separate `Artifact` resource.
-  - `extProc` or `extAuthz`: require `service`, `timeout` and `onFailure` (`deny` or `allow`). `service` matches the name pattern, and `timeout` has the form `<integer>(ms|s|m|h)`. `extProc` may list `needs`, a list of strings such as `requestHeaders` and `requestBody` (proposal: the values are not restricted yet). `onFailure` exists only for these two types.
+  - `extProc` or `extAuthz`: require `service`, `timeout` and `onFailure` (`deny` or `allow`). `service` matches the name pattern, and `timeout` has the form `<integer>(ms|s|m|h)`. `onFailure` exists only for these two types.
+  - `wasm`, `extProc` and `extAuthz` may list `needs`, a list of strings such as `requestHeaders` and `requestBody`. Interim rule (decided, Andreas, 2026-12-22): this spec does not restrict the values; spec 003 adds the fixed set per implementation type and `DEF_NEEDS`.
   - `extProc` or `extAuthz` may have a `local` block: the service then runs in the gateway pod and is reached via the Unix socket `/var/run/gwr/proc/<service>.sock`. Without `local`, `service` is an external service. `local` requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex); `resources` (`cpu`, `memory` as Kubernetes quantities) is optional.
 
 ```yaml
@@ -526,7 +529,7 @@ Rules for `Environment.spec.trust`, defined in spec 007:
 | `TRUST_ROOT_MISSING` | error | `keyless.trustedRoot` names no existing file, or the file is not a Sigstore trusted root (a JSON object whose `mediaType` starts with `application/vnd.dev.sigstore.trustedroot` and that has a non-empty `certificateAuthorities` list); a path outside `files/trusted-roots/` produces `FILE_LOCATION` |
 | `TRUST_SIGNER_UNUSED` | warning | a signer no class refers to, whatever the class's `mode` |
 
-An environment without `trust` produces no finding.
+An environment without `trust` produces no finding. The trusted-root check of `TRUST_ROOT_MISSING` looks at the structure of the file only; gwr has no Sigstore library (decided, Andreas, 2026-12-22).
 
 ## Messages and secrets
 
@@ -568,7 +571,7 @@ Not every run has to check every group and environment. Two sets are distinguish
 | `--context platform` | loads only the platform, the resources in scope and the `group.yaml` files of the groups above them; default is `repository` |
 
 - **Combining:** `--group`, `--changed-files` and `-f` each add to the scope; without any of them, the scope is the whole repository. `--env` narrows the environments independently. `-f -` cannot be given twice or combined with `--changed-files -`, because both read standard input.
-- **Environments:** limiting the environments, with `--env` or through `--changed-files`, takes the files `group.<env>.yaml` and `platform/environments/<env>.yaml` of the other environments out of scope. Their findings are not reported and they are not counted in `summary.files`.
+- **Environments:** limiting the environments, with `--env` or through `--changed-files`, takes the files `group.<env>.yaml` and `platform/environments/<env>.yaml` of the other environments out of scope (decided, Andreas, 2026-12-22). Their findings are not reported and they are not counted in `summary.files`.
 - **Reporting:** a finding is reported when the resource it points to is in scope. A finding that involves two resources, such as `API_HOST_DUPLICATE`, is reported when one of them is in scope. A finding that points to a file instead of a resource belongs to the resource its path states, if any, such as a contract; otherwise to the group whose directory holds the file, including its `contracts/` and `files/`, or to the file itself below the platform directory. `GROUP_MISSING`, `GROUP_SEGMENT` and `GROUP_DEPTH` belong to the group of the directory they name; `GROUP_MISSING` also to every group below it.
 - **No Git.** `gwr` reads only the files below `path`, the platform directory, the `-f` inputs and the `--base` directory. It neither needs Git nor reads branches or history; the pipeline checks out the state to validate and passes everything else as options.
 - **The platform is required.** Without a readable platform directory, `validate` stops with exit code 2. Platform resources can be in scope (e.g. via `-f`), but never be left out of the context.
