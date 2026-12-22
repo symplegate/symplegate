@@ -27,7 +27,7 @@ The phase column is a proposal.
 | I-11 | Signed push receipts for promotion | receipts | Later |
 | I-12 | Build provenance and SBOM as signed attestations | open questions | Later |
 | I-13 | Protection against moving the environment tag back to an older, validly signed bundle | open questions | Later |
-| I-14 | The agent can sign its status records; `push --wait` verifies them | status records | V1, with status records |
+| I-14 | The agent can sign its status records; `push --wait` verifies them | status records | V1 |
 | I-15 | The pipeline can sign the workload output; the deploy step verifies it | workload output | V1 |
 | C-04 | `push` uploads and moves tags; `--hold` and `--existing` around the signing step | signing bundles | MVP |
 | E-06 | Checksums are mandatory | digests stay the basis; signatures sign digests | MVP |
@@ -70,7 +70,7 @@ Out of scope:
 | Envoy image | `image` | upstream | the platform, after mirroring (see Release artifacts) | as above |
 | `gwr` binaries, checksum file, catalog archive, Helm chart | `release` | release pipeline of the tool repository | that pipeline | pipeline templates before running `gwr`; catalog import; deploy step |
 | Push receipt | `receipt` | `gwr push` | the pipeline, with `cosign sign-blob` | `gwr push --promoted-from` |
-| Status records (spec 004, proposal) | `status` | agent | the agent, with a key per environment from the secret store | `gwr push --wait` |
+| Status records (spec 004, optional) | `status` | agent | the agent, with a key per environment from the secret store | `gwr push --wait` |
 | Workload output: Envoy bootstrap, Helm values, manifests | – | `gwr workload render` | the pipeline, with cosign | the deploy step or the GitOps tool |
 
 No artifact is exempt (I-01). Two are signed by a different party than the rest: status records by the agent (I-14), the workload output by the pipeline that deploys it (I-15).
@@ -265,7 +265,7 @@ The pipeline signs `push-receipt.json` with `cosign sign-blob` and stores `push-
 
 ### Status records (I-14, V1)
 
-Only together with status records (spec 004, proposal). Opt-in like everything else: the agent signs only if its configuration has `status.signingKey`.
+Decided (Andreas, 2026-12-22): status records are optional, written only if the agent has `status.repository` (spec 004), and so is their signature: the agent signs only if its configuration also has `status.signingKey`.
 
 - **Key:** one key pair per environment, created outside Gatewright like the credentials. The private key is a PEM value `{"value": "<PEM>"}` in the secret store at the full path given in `status.signingKey`; the agent reads and refreshes it with the other secret-store values (spec 004), never from Git or from the bundle. The public key is a signer in `Environment.spec.trust`, listed under `verify.status`.
 - **Signing:** the agent uploads the status record by digest, signs the digest, uploads the Sigstore bundle as a referrer and sets the tag last, so `push --wait` never sees a record before its signature. If the key cannot be read, the agent writes the record unsigned and reports `AGENT_STATUS_SIGN`; the mode on the verifying side decides whether it counts.
@@ -341,7 +341,7 @@ Exit codes and output formats follow spec 001.
 | 005 | format; manifest field `signature.required`; `push --hold`; `PUSH_SIGNATURE_REQUIRED`, `PUSH_SIGNATURE_INVALID`; `push --existing --platform` verifies against the environment and moves the tag; receipt written by the call that moves the tag; verification modes in step 2 | done in this pull request; receipt signature later |
 | 004 | `trust` in `GWR_AGENT_CONFIG` is a copy of `Environment.spec.trust` with embedded trusted roots; mode handling; Wasm signature check (replaces "No separate module signature"); signature stored in the state and checked after restarts; `bundle.layout` verifies only unless `mode: off`; new codes and metric | adopted in pull request #6 |
 | 004 | status records (V1): agent setting `status.signingKey`, signing before the tag is set, `AGENT_STATUS_SIGN` (I-14) | adopted in pull request #6 |
-| 005 | manifest field `status` with mode and signers for `push --wait` (I-14) | once status records are decided |
+| 005 | manifest field `status` with mode and signers for `push --wait` (I-14); open question on `push --wait` removed | done in this pull request |
 | 003 | `gwr render` sets `signature.required` in the manifest; later `promotion.signers` and `status` | for spec 003 |
 | workload spec | `--format admission-policy`; trust and trusted roots in the agent configuration | for the later workload spec |
 

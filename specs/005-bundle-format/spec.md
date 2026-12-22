@@ -40,7 +40,7 @@ Out of scope:
 - How the renderer produces Envoy resources (spec 003).
 - Agent internals: polling, secret store authentication, metrics, status endpoint, and how it times the switch to a later slice (spec 004).
 - Which APIs a gateway serves (`Gateway` kind, later spec).
-- Where `push --wait` reads the agents' status from (open).
+- The status records that `push --wait` reads (spec 004).
 
 ## Overview
 
@@ -91,6 +91,7 @@ out/
   "envoy": { "version": "1.36.2" },
   "promotion": { "after": ["test"] },
   "signature": { "required": true },
+  "status": { "mode": "enforce", "signers": [ { "name": "agents-prod", "publicKey": "..." } ] },
   "referenceTime": "2027-01-15T00:00:00Z",
   "files": [
     { "path": "envoy/lds.yaml", "type": "lds", "sha256": "..." },
@@ -133,6 +134,7 @@ out/
 | `generator`, `envoy` | informational; `envoy.version` is the version the pipeline validated against |
 | `promotion` | copied from the `Environment`; lets `push` check promotion without reading the repository |
 | `signature.required` | `true` if the environment's `trust.verify.bundle.mode` is `enforce` (spec 007); `push` then uploads only with `--hold`, and the environment tag moves only through `push --existing`, which verifies the signature |
+| `status` | only if the environment lists `status` under `trust.verify`: its `mode` and the public material of its signers (spec 007, I-14), so `push --wait` verifies status records without reading the repository |
 | `referenceTime` | midnight UTC of the reference date (`gwr render --now`, spec 002); slice 0 holds from then on; informational |
 | `files` | every file under `envoy/` and `files/` with type and SHA-256 of its content as rendered, i.e. with placeholders; the list is sorted by `path` and complete |
 | `artifacts` | Wasm modules with image and digest, and the path below `/etc/envoy/generated/` where the agent puts them; the path contains the digest, so a new module never overwrites one an active ECDS file still references; covers every slice |
@@ -294,6 +296,5 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 
 - Should validator data get its own layer per group, so a large OAS change does not re-transfer everything?
 - Which Envoy fields are really passed on unchecked, so placeholders can stand there? To be verified per filter in spec 003 and in the end-to-end tests.
-- Where does `push --wait` read the agents' status from? Spec 004 (PR 6) proposes status records in a separate registry repository.
 - Should a missing client hash block only that client instead of refusing the whole bundle (step 6)? Asked in spec 004 (PR 6).
 - How does the pipeline run `envoy --mode validate` on later slices? Rendering again with `--now` set to each boundary date works today (criterion 11). A `render` option that also writes every later slice in full, only for validation, would save those runs.

@@ -977,7 +977,7 @@ Decided (Andreas, 2026-12-21): every artifact Gatewright produces or loads can b
 | Status records (V1) | agent, with a key per environment from the secret store | `gwr push --wait` |
 | Workload output: bootstrap, Helm values, manifests (V1) | pipeline, with cosign | deploy step, or Flux itself |
 
-Files inside the bundle need no signature of their own: the signed manifest lists the SHA-256 of each. No artifact is exempt. Status records are signed by the agent, because a forged record could otherwise promote a bundle that never ran in `test`; this is the only place where a Gatewright binary signs.
+Files inside the bundle need no signature of their own: the signed manifest lists the SHA-256 of each. No artifact is exempt. Status records, optional like their signature (decided, Andreas, 2026-12-22), are signed by the agent, because a forged record could otherwise promote a bundle that never ran in `test`; this is the only place where a Gatewright binary signs.
 
 **Optional per environment.** `Environment` gets a `trust` block with signers (public keys or keyless CI identities) and a mode per artifact class: `enforce`, `warn` or `off`. Decided (Andreas, 2026-12-21): everything is opt-in, the bundle included. An environment without `trust` verifies nothing, as in `dev` or local runs; the platform team's review of `platform/` has to make sure production has the block.
 
