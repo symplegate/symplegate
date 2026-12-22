@@ -22,7 +22,7 @@ Work through in order, one pull request per section. Tick off each task when its
 - [x] Golden test harness (`args`, `stdin`, `exit`, `expected.*`, `GWR_UPDATE_GOLDEN`) and the meta test that every code defined so far has a case whose `expected.json` contains only that code
 - [x] Pin cobra `StringSlice` and `StringArray` and JSON `SetEscapeHTML(false)` with tests
 - [x] Test repository `valid-examples` with all examples from `spec.md`, no findings
-- [ ] CI: smoke job, `test-offline` job with networking disabled, `make guard-imports`
+- [x] CI: smoke job, `test-offline` job with networking disabled, `make guard-imports`
 
 ## Load
 
