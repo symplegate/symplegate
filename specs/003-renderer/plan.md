@@ -10,7 +10,7 @@ How `gwr render` is built. The spec in [spec.md](spec.md) is authoritative; this
 | Protobuf and JSON mapping | `google.golang.org/protobuf` |
 | YAML output | `go.yaml.in/yaml/v4`, as in spec 001 |
 
-Only `gwr` links the Envoy types; the agent does not (concept, "Layout of the Tool Repository").
+Only `gwr` links the Envoy types; the agent does not (concept, "Layout of the Tool Repository"). The packages the renderer needs, i.e. `envoy/config/...` and `envoy/extensions/...`, depend neither on `net/http` nor on `crypto/tls` or `os/exec` (checked with v1.40.0), so `make guard-imports` stays valid for `gwr render`.
 
 ## Module layout
 
