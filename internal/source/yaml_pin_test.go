@@ -189,6 +189,7 @@ func TestYAMLScalarTags(t *testing.T) {
 		{in: "0755", tag: "!!int", value: "0755"},
 		{in: "1e3", tag: "!!float", value: "1e3"},
 		{in: "1.0", tag: "!!float", value: "1.0"},
+		{in: "9223372036854775808", tag: "!!int", value: "9223372036854775808"},
 		{in: "99999999999999999999", tag: "!!float", value: "99999999999999999999"},
 		{in: ".inf", tag: "!!float", value: ".inf"},
 		{in: "~", tag: "!!null", value: "~"},
@@ -209,6 +210,7 @@ func TestYAMLNumberDecoding(t *testing.T) {
 		want any
 	}{
 		{in: "8", want: 8},
+		{in: "9223372036854775808", want: uint64(9223372036854775808)},
 		{in: "0755", want: 493},
 		{in: "1e3", want: float64(1000)},
 		{in: "1.0", want: float64(1)},

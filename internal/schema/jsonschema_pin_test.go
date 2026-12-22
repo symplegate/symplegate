@@ -124,6 +124,35 @@ func TestJSONSchemaLoaders(t *testing.T) {
 	}
 }
 
+// URLs below json-schema.org are served from the embedded metaschemas without
+// asking the loader, so gwr itself rejects a $ref that leaves a configSchema.
+func TestJSONSchemaMetaschemaURLsBypassTheLoader(t *testing.T) {
+	if _, err := compile(t, newCompiler(), map[string]string{
+		"r.json": `{"$ref":"https://json-schema.org/draft/2020-12/schema"}`,
+	}, "r.json"); err != nil {
+		t.Errorf("compile: %v, want the metaschema to be found without the loader", err)
+	}
+}
+
+// A required field added by then is reported at the object, and SchemaURL
+// names the then, so gwr can point to the field that the if tests.
+func TestJSONSchemaFailedThen(t *testing.T) {
+	s, err := compile(t, newCompiler(), map[string]string{
+		"s.json": `{"type":"object","properties":{"secretStore":{"type":"object","if":{"properties":{"type":{"const":"vault"}}},"then":{"required":["address"]}}}}`,
+	}, "s.json")
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	var ve *jsonschema.ValidationError
+	if !errors.As(s.Validate(map[string]any{"secretStore": map[string]any{"type": "vault"}}), &ve) {
+		t.Fatal("no validation error")
+	}
+	e := ve.Causes[0]
+	if _, ok := e.ErrorKind.(*kind.Required); !ok || !slices.Equal(e.InstanceLocation, []string{"secretStore"}) || !strings.HasSuffix(e.SchemaURL, "/properties/secretStore/then") {
+		t.Errorf("got %T at %q from %s, want Required at [secretStore] from .../then", e.ErrorKind, e.InstanceLocation, e.SchemaURL)
+	}
+}
+
 // Required and AdditionalProperties are reported at the object that is
 // incomplete or has the unknown key, not at the key itself.
 func TestJSONSchemaErrorLocations(t *testing.T) {
