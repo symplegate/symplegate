@@ -17,6 +17,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] Select APIs per ruleset and environment; finding `RULESET_NO_MATCH`
 - [ ] Input variables per target, unset values as in the spec, credentials only as references
 - [ ] Variables `previous` and `versions`
+- [ ] Target `client`: all clients in the ruleset's reach without `selector`, effective `credential.path`, `credential.version` `0` if unset, location in `group.<env>.yaml`; `scope.client` in exemptions; standard ruleset `pinned-credentials`
 - [ ] Compile expressions with type check, `days()`, cost limit; findings `RULESET_EXPRESSION`, `RULE_FAILED`
 - [ ] Evaluate rules per target, deduplicate across environments; finding `RULE_VIOLATED` with `rule` and `docs` in all output formats
 

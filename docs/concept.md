@@ -137,6 +137,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | P-11 | Rules for the content of WSDL documents | Later |
 | P-12 | Switch an API off after its sunset date, configurable per API | V1 |
 | P-13 | API versions: derived from the name, selectable in rulesets and bindings, rules between versions | V1 |
+| P-14 | Rules for clients, e.g. a pinned credential version in prod (decided) | V1 |
 
 ### CLI for Pipelines
 
@@ -166,11 +167,11 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | V1 |
 | E-03 | Policy catalog with version, schema, description and examples | V1 |
 | E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | V1 |
-| E-05 | Sources: Git, OCI registry, HTTPS, S3-compatible | V1 |
+| E-05 | Sources: OCI registry and local OCI image layout (narrowed, decided) | MVP |
 | E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |
 | E-07 | Verify signatures, approved sources only; details in I-01 to I-13 | V1 |
 | E-08 | Swap at runtime without dropping connections | V1 |
-| E-09 | Local cache, start even if the registry is unreachable | V1 |
+| E-09 | Local state across agent restarts; new pods start from a registry mirror in the cluster (decided) | V1 |
 | E-10 | SDK and test harness for custom Wasm policies | V1 |
 | E-11 | Local `ext_proc` services in the gateway pod, reachable only via Unix socket | V1 |
 | E-12 | Load validator data (OAS, WSDL, XSD) at runtime without restarting the validator | V1 |
@@ -181,11 +182,12 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | ID | Feature | Phase |
 | --- | --- | --- |
 | S-01 | References instead of values in all definitions | MVP |
-| S-02 | Sources: file and environment variable | MVP |
-| S-03 | Sources: Kubernetes Secrets, Vault, cloud secret managers | V1 |
+| S-02 | Sources: file, and environment variable for local runs | MVP |
+| S-03 | Sources: Vault (MVP, decided); cloud secret managers later. Kubernetes Secrets only as mounted files (S-02) | MVP for Vault |
 | S-04 | Rotation without restart | V1 |
 | S-05 | Client management with ID, secret hash and contract | V1 |
 | S-06 | No secrets in logs, diffs and error messages | MVP |
+| S-07 | Client certificates towards backends (mTLS), with rotation and expiry metric (proposal, spec 004) | V1 |
 
 ### Integrity and Signatures
 
@@ -692,10 +694,11 @@ spec:
       message: Publish incompatible changes as a new API, e.g. invoices-v2
 ```
 
-- **Three rule forms** (languages decided, open decision 21)**:** an expression in CEL over the API with its routes, plans, contracts and resolved policies; a ruleset in the Spectral format for the OpenAPI document; built-in checks such as incompatible changes.
+- **Three rule forms** (languages decided, open decision 21)**:** an expression in CEL over the API with its routes, plans, contracts and resolved policies, or over a client; a ruleset in the Spectral format for the OpenAPI document; built-in checks such as incompatible changes.
 - **Step-by-step introduction:** `enforce: warn` only reports, `new` blocks new violations and leaves existing ones as warnings, `all` blocks every violation. For `new` and for rules about changes, the pipeline passes the state before the change as a directory (`gwr validate --base`); `gwr` still reads no Git.
 - **Where rules apply:** the platform decides per ruleset with a selector on labels, group, API or version, and with a list of environments. `selector: {}` covers everything.
 - **Versions:** an incompatible version is an API of its own. `gwr` derives the version from the name (`invoices-v2` is version 2 of `invoices`), so rules can select versions (`gatewright.org/version: NotIn [v1]`) and compare them, e.g. "the previous version must be deprecated" (version in the name decided, open decision 23).
+- **Clients:** a rule with `target: client` checks the clients, e.g. that every client in `prod` pins its credential version, so that a rotation is a commit (decided, Andreas, 2026-12-22; spec 008, Client rules).
 - **Levels:** groups can add rulesets for their subtree. Rules only add up; nobody can switch off a rule from above. Exemptions use `Exemption` with the field `rule`, with expiry and approval as for policies.
 - **The OpenAPI or WSDL document becomes a field of the API.** Rules, reports and validator policies use the same document, and a platform binding can require `oas-validation` for all external APIs without knowing their files.
 - **Lifecycle:** the gateway announces deprecation and sunset with the standard headers `Deprecation` ([RFC 9745](https://datatracker.ietf.org/doc/html/rfc9745)) and `Sunset` ([RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)); `gwr report` lists the clients that still have to migrate. What happens after the sunset is configurable per API (decided): with `afterSunset: keep` it keeps running, with `gone` the gateway answers `410 Gone` from that date on.
@@ -726,7 +729,7 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 | Agent | load bundle and artifacts, insert credentials, write files via atomic rename | final files for Envoy |
 | Envoy | watch files and reload | new configuration without restart |
 
-Decided. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `push` needs registry credentials, and it runs only after the merge. Signing is done by cosign in the pipeline; `gwr` holds no private key (spec 007). Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Where `push --wait` reads the agents' status from is open.
+Decided. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `push` needs registry credentials, and it runs only after the merge. Signing is done by cosign in the pipeline; `gwr` holds no private key (spec 007). Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Decided: `push --wait` reads optional status records that the agents write to a separate repository of the same registry (spec 004, open decision 14).
 
 Proposal. `render` accepts the same scope options as `validate` (C-12), but needs exactly one `--gateway` and one `--env`, because a bundle belongs to one gateway and one environment. With `--group`, `--changed-files` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other groups from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles.
 
@@ -742,13 +745,17 @@ In the pipeline Envoy validates with placeholders only. An error caused by real 
 
 Decided: the agent runs as a native sidecar in the same pod as the official Envoy image. No custom Envoy image is needed. The agent is not a controller: it reads no resources such as `Client` or `Contract`, does not talk to the Kubernetes API and is not an xDS server.
 
-1. **Startup:** it authenticates to Vault with the pod's ServiceAccount, loads bundle and artifacts, verifies signatures and digests, and writes all files. Only then does Envoy start.
-2. **Running:** every few seconds it checks for new bundles and changed hashes, renews its Vault token and rewrites only affected files.
-3. **After every change:** it reads the counters `update_success` and `update_rejected` via the Unix socket and reports version and result as metrics.
+1. **Startup:** it writes the bootstrap, authenticates to Vault with the pod's ServiceAccount, loads bundle and artifacts, verifies signatures and digests, and writes all files. Only then does Envoy start.
+2. **Running:** it checks the environment tag every 30 seconds and the credential values every 15 minutes by default; both can be set per gateway and environment (decided). It renews its Vault token and rewrites only affected files. At every time slice boundary of the bundle it switches to the next slice, so contracts and exemptions expire on time without a pipeline run (decided, spec 002).
+3. **After every change:** it writes in stages, so that clusters exist before routes and RDS and ECDS files before the listeners that reference them. After each stage it checks via the Unix socket that Envoy reports the version it wrote for every file (`version_text`, set from `version_info`; documented in the source). If Envoy rejects a file, the agent writes back the previous files, so disk and running configuration match again. It reports version and result as metrics and in a status endpoint.
 4. **On demand:** an endpoint triggers an immediate update, e.g. to suspend a client.
+5. **Shutdown:** Envoy's `preStop` hook calls the agent's `/envoy/drain`. The agent starts Envoy's graceful drain via the admin socket, stops writing files and answers once the drain time has passed; only then does Kubernetes send `SIGTERM` to Envoy (decided, Andreas, 2026-12-22). A NetworkPolicy keeps other pods away from the drain port.
+
+Details, defaults and status codes are in [spec 004](../specs/004-agent/spec.md).
 
 ```yaml
 spec:
+  terminationGracePeriodSeconds: 45  # above the drain time of 30 seconds
   initContainers:
     - name: gateway-agent
       image: registry.internal/gateway-agent:1.0
@@ -761,6 +768,12 @@ spec:
   containers:
     - name: envoy
       image: envoyproxy/envoy:v1.36.2
+      args: ["--drain-time-s", "30", ...]
+      readinessProbe:                # served by the agent (proposal, spec 004)
+        httpGet: { path: /envoy/ready, port: 8081 }
+      lifecycle:
+        preStop:                     # drain before SIGTERM (spec 004)
+          httpGet: { path: /envoy/drain, port: 8082 }
       volumeMounts:
         - { name: generated, mountPath: /etc/envoy/generated, readOnly: true }
         - { name: admin, mountPath: /var/run/envoy }
@@ -770,6 +783,10 @@ spec:
 ```
 
 Native sidecars are enabled by default from Kubernetes 1.29. Separate containers keep the Vault token away from Envoy: whoever executes code in Envoy through a flaw in a Wasm filter cannot reach the token.
+
+Envoy's readiness is checked through the agent (proposal). The kubelet cannot reach the admin socket, and Envoy reports itself ready even without listeners if it rejects the first LDS file at startup (documented in the source, `lds_api.cc`). The agent's `/envoy/ready` returns 200 only once Envoy is ready and has confirmed the first bundle; after that it follows only Envoy, so an outage of registry or Vault never takes pods out of service.
+
+**Status of the agents.** Decided (Andreas, 2026-12-22; spec 004). Each agent compares the digest of the environment tag with the bundle it runs and reports this as a metric, which covers drift per gateway (G-07). For `push --wait` (C-04) and promotion (G-12), agents can write a small status record per result into a separate repository of the same registry; `push --wait` lists these, so `push` still contacts only the registry. Status records are optional (`status.repository`), and so is their signature (`status.signingKey`, spec 007). A Prometheus query and the Kubernetes API were rejected (open decision 14).
 
 ### Wasm Artifacts
 
@@ -865,7 +882,7 @@ metadata:
   name: main
 spec:
   envoy: { image: envoyproxy/envoy:v1.36.2, digest: sha256:... }
-  agent: { image: registry.internal/gateway-agent:1.0, digest: sha256:... }
+  agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:... }   # tag = release version (spec 004)
   replicas: 3
   resources:
     envoy: { cpu: "1", memory: 512Mi }
@@ -1147,7 +1164,7 @@ gatewright/
 | catalog definition | in the file name `<name>/<version>.yaml` | – |
 | Helm chart | own | `chart/v0.1.0` |
 
-- The renderer writes the bundle format version into the manifest, and the agent states which versions it reads. Mixed versions during a rollout are thus detected, not misread.
+- The renderer writes the bundle format version into the manifest, and the agent states which versions it reads. Mixed versions during a rollout are thus detected, not misread. Decided (Andreas, 2026-12-22; spec 004, Upgrades and versions): agents are upgraded first, gateway by gateway and at different times, so they may run different versions but never one older than the central pipeline's `gwr`; the pipeline moves to a new `gwr` once the oldest agent runs that release; the newest agent therefore reads every older bundle; Decided (Andreas, 2026-12-22): the manifest names the lowest agent version it needs (`agent.minVersion`); `gwr render` checks it against the agent of `Gateway.spec.agent` in the environment, so an incompatibility fails in the pull request. An older agent refuses the whole bundle, ignores unknown fields with a warning otherwise, and keeps running with its applied configuration in every case. `formatVersion` stays at 1 unless the manifest structure itself breaks. Optionally, `push --check-agents` also checks the agents that actually run, from their presence records.
 - The Envoy version is pinned in one place and used by `envoy --mode validate` in CI, by the end-to-end tests and as the default in `Gateway`. The Go types of the Envoy API from `go-control-plane` are updated with it. Its `envoy` module has its own tags such as `envoy/v1.32.2` (documented in the release list); whether they follow Envoy releases exactly is assessed only.
 
 ## Specification Outline
@@ -1162,8 +1179,8 @@ The specification is split into separate chapters so that format, runtime and po
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
 | 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | exists, needs revision |
-| 6 | Artifacts | sources, checksums, signatures, cache, swapping | open; signatures: draft, see spec 007 |
-| 7 | Credentials | sources, resolution, rotation, protection against disclosure | open |
+| 6 | Artifacts | sources, checksums, signatures, cache, swapping | draft: loading, cache and swapping in spec 004, signatures in spec 007 |
+| 7 | Credentials | sources, resolution, rotation, protection against disclosure | draft, see spec 004 (agent) and spec 001 (references) |
 | 8 | CLI and GitOps | commands, exit codes, pipeline flow, rollback | open |
 | 9 | Deployment | container, Compose, Kubernetes, VM, cloud | partly exists |
 | 10 | Security | threat model, tenant isolation, Wasm approval | open |
@@ -1198,6 +1215,10 @@ The first three items affect architecture and MVP the most.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
+14. **Where do agents report their status?** Decided (Andreas, 2026-12-22): optional status records in a separate repository of the registry, written by the agents and read by `push --wait`; optionally signed (spec 007, I-14). Rejected: `push --wait` queries the agents' metrics in Prometheus, where the agents would need no write access but every installation would need a Prometheus-compatible system. See spec 004.
+15. **What happens if a client's hash is missing in the secret store?** Decided (Andreas, 2026-12-22): the agent denies only that client and applies the rest, because refusing the whole bundle would let one client without a hash block every change on the gateway. An unreachable store never counts as missing. See specs 004 and 005.
+16. **Which secret stores, and when?** Decided (Andreas, 2026-12-22): `file` and `vault` in the MVP, `env` for local runs; `kubernetes` is removed, because the agent does not talk to the Kubernetes API and a mounted Secret works with `file`.
+17. **How does a new pod start while the registry is down (E-09)?** Decided (Andreas, 2026-12-22): a registry mirror or pull-through cache in the cluster, no change to the agent. Rejected: a persistent cache volume for the agent, which would not help a new pod on another node. Running pods and restarted containers are not affected either way.
 18. **Which signature format?** Decided (Andreas, 2026-12-21): Sigstore, cosign 3 bundles as OCI 1.1 referrers and `.sigstore.json` files: keys, KMS and keyless CI identities in one format and one Go library, verified by Kyverno (documented) and the Sigstore policy-controller (assessed). Rejected: Notation. See spec 007.
 19. **Is the bundle signature required?** Decided (Andreas, 2026-12-21): no, everything is opt-in. An environment without `trust` verifies nothing, the bundle included, and `gwr validate` does not warn about it. Rejected: every environment must state the bundle mode explicitly, and the bundle signature always required. See spec 007.
 20. **Does `gwr` sign the bundle?** Decided (Andreas, 2026-12-21): no. The pipeline signs with cosign between `gwr push --hold`, which sets only the immutable tag, and `gwr push --existing`, which verifies the signature against the environment's trust before it moves the environment tag. `gwr` thus holds no private key, contacts only the registry and never Vault, and every cosign method (key file, KMS, Vault Transit, keyless) works without a `gwr` release. Rejected: signing options in `gwr`. See spec 007.

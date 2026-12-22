@@ -4,7 +4,7 @@ Work through in order, after the tasks of specs 001, 002 and 008. Tick off each 
 
 ## Version and stage
 
-- [ ] Adopt the change in spec 004 (see "Changes in other specs")
+- [x] Adopt the change in spec 004 (see "Changes in other specs")
 - [ ] Version and stage from `info.version` or the version directory, which must match for OpenAPI; finding `DOCUMENT_VERSION`
 - [ ] `api.document.stage` in CEL, built-in label `gatewright.org/stage`
 - [ ] Field `environments` of an API; findings `API_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT`

@@ -283,7 +283,8 @@ spec:
 | `ref` | yes, unless `rule` | bare definition name |
 | `rule` | instead of `ref` | exempts from a rule of a ruleset instead of a policy; form and effect in [spec 008](../008-api-governance/spec.md), all following sections apply to `ref` |
 | `binding` | no | limits the exemption to one binding of its level |
-| `scope.api` | yes | the API, no wildcards; form see below |
+| `scope.api` | yes, unless `scope.client` | the API, no wildcards; form see below |
+| `scope.client` | instead of `scope.api` | only with `rule` of a rule with `target: client` (spec 008); the client in the same form as `scope.api` |
 | `scope.routes` | no | items `{ path, methods? }`, each equal to a declared route of the API |
 | `environments` | no | default: all environments |
 | `mode` | with `ref` | `skip` or `replace` for a requirement, `allow` for a prohibition |
@@ -292,7 +293,7 @@ spec:
 | `ticket` | no | free text |
 | `expires` | yes | at most 180 days after the validation date (spec 001) |
 
-`scope.api` is the only place besides contracts where the cross-group form `<group-path>:<name>` is allowed:
+`scope.api` and `scope.client` are the only places besides contracts where the cross-group form `<group-path>:<name>` is allowed:
 
 - **Platform exemption:** always `<group-path>:<api>`, because platform resources belong to no group.
 - **Group exemption:** `<api>` for an API of the group itself, `<group-path>:<api>` with the full path for an API in a group below it. An API outside the group's subtree is `EXEMPTION_SCOPE`.

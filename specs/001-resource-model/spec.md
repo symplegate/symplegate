@@ -170,8 +170,10 @@ spec:
 | `owner` | top level only | e-mail address, contact for all clients and APIs of the group; inherited by subgroups that do not set it |
 | `clients.<name>.clientId` | no | defaults to `<name>`; must be unique across all groups |
 | `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<group-path>/<client>` |
+| `clients.<name>.credential.version` | no | pins the credential to one version of Vault KV version 2 (positive integer); without it the agent refreshes the newest value periodically, with it a rotation is a commit (spec 004) |
 | `apis.<name>.host` | yes | unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL |
+| `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential; `ca` is a PEM file relative to the group directory that the backend's certificate must chain to; both may differ per environment (S-07, proposal, spec 004) |
 | `apis.<name>.description` | no | one or two sentences |
 | `apis.<name>.docs` | no | `https` URL of the documentation |
 | `apis.<name>.openapi`, `apis.<name>.wsdl` | no | OpenAPI or WSDL document, relative to the group directory; at most one of the two (spec 008); its version gives the stage `development` or `stable` (spec 009) |
@@ -221,7 +223,7 @@ spec:
         gold: { rateLimit: { requests: 200 } }
 ```
 
-Merge rules: maps are merged recursively, scalars are replaced, lists are replaced as a whole and must keep their length. Every key in the override must exist in the base.
+Merge rules: maps are merged recursively, scalars are replaced, lists are replaced as a whole and must keep their length. Every key in the override must exist in the base. Exception: `clients.<name>.credential.path` and `clients.<name>.credential.version` may be set in an override even if the base does not set them, because they are values of one environment's secret store, not structure.
 
 ### Contract
 
@@ -256,13 +258,13 @@ metadata:
   name: prod
 spec:
   secretStore:
-    type: vault                  # vault, kubernetes, file, env
+    type: vault                  # vault, file, env
     address: https://vault.internal:8200
     auth: { method: kubernetes, role: gateway-agent }
     pathPrefix: kv/gateway
 ```
 
-The secret store replaces a separate `SecretProvider` resource. A client's secret hash is found at `<pathPrefix>/<group-path>/<client>` unless the client overrides `credential.path`.
+`type` is `vault` or `file`; `env` is meant for local runs. There is no `kubernetes` type, because the agent does not talk to the Kubernetes API; a Secret mounted as a volume works with `file` (decided, Andreas, 2026-12-22; spec 004). The secret store replaces a separate `SecretProvider` resource. A client's secret hash is found at `<pathPrefix>/<group-path>/<client>` unless the client overrides `credential.path`.
 
 `trust` is optional and holds the public keys or keyless identities whose signatures the environment accepts, and a verification mode per artifact class. Without it nothing is verified (decided). Fields, modes and their effect are defined in [spec 007](../007-artifact-signing/spec.md); `gwr validate` checks them with the rules under Trust.
 
@@ -379,7 +381,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `OVERRIDE_ENVIRONMENT` | error | `group.<env>.yaml` names an environment that does not exist |
-| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml`, changes the length of a list, or changes a route's `drop` or an API's `lifecycle` or `environments` |
+| `OVERRIDE_STRUCTURE` | error | override adds a key that does not exist in `group.yaml` (except `credential.path` and `credential.version` of a client), changes the length of a list, or changes a route's `drop` or an API's `lifecycle` or `environments` |
 
 All later rules run once on `group.yaml` and once per environment on the merged result. In an environment that is not in its `environments`, an API is left out together with its contracts. A finding that occurs only after merging points to the line in the override file.
 
@@ -401,9 +403,11 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `GROUP_SEGMENT` | error | a path segment contains `--` or is `contracts` or `files` |
 | `GROUP_DEPTH` | error | a group path has more than four segments |
 | `CLIENT_ID_DUPLICATE` | error | the same effective `clientId` in two clients, across all groups |
+| `CLIENT_CREDENTIAL_VERSION` | error | `credential.version` is not a positive integer, or is set for an environment whose `secretStore.type` is not `vault` |
 | `API_HOST_DUPLICATE` | error | the same `host` in two APIs, across all groups |
 | `API_ROUTE_DUPLICATE` | error | two routes of one API with the same path and an overlapping method |
 | `API_ENVIRONMENT` | error | `environments` of an API names an environment that does not exist |
+| `API_UPSTREAM_TLS` | error | `upstreamTls` with an `http` upstream, or `clientCertificate.version` with a secret store other than `vault` (proposal) |
 
 ### Policies and definitions
 

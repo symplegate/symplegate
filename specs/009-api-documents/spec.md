@@ -233,7 +233,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | 002 | built-in label `gatewright.org/stage`; APIs outside their `environments` are missing from the resolved model | adopted |
 | 005 | referenced files in the bundle; path with digest | adopted |
 | 008 | `api.document.stage`; `builtin: document-immutable`; `openapi-breaking` for development documents; standard ruleset `stable-documents`; version and stage in `gwr report` | adopted |
-| 004 | data files under new paths instead of replacing them; delete old directories last | once spec 004 is on `main` (PR 6) |
+| 004 | data files under new paths instead of replacing them; delete old directories last | adopted in pull request #6 |
 
 ## Alternatives considered
 

@@ -1,0 +1,84 @@
+# 004 Tasks
+
+Work through in order. Tick off each task when its tests pass. Bundle reading and signature verification come from spec 005 and must exist first.
+
+## Setup
+
+- [ ] Add `cmd/gwr-agent` with configuration loading, signal handling and the HTTP server (no logic yet)
+- [ ] `GWR_AGENT_CONFIG` and `GWR_ENVOY_BOOTSTRAP`: parse, defaults, checks; `AGENT_CONFIG`, `AGENT_BOOTSTRAP`
+- [ ] Write the bootstrap by atomic rename
+
+## Envoy admin client
+
+- [ ] Client over the Unix socket: `/ready`, `/stats` with filter, `/server_info`, `POST /drain_listeners?graceful`
+- [ ] Fake admin server for tests with scripted answers
+
+## Bundle source
+
+- [ ] Resolve the environment tag by HEAD request; registry auth file; `allowedSources`; `AGENT_REGISTRY`, `AGENT_SOURCE`
+- [ ] Local OCI image layout as source (`bundle.layout`)
+- [ ] Checks of spec 005 steps 1 to 6 with the agent's status codes; `limits` while unpacking
+- [ ] Bundle signatures per `trust.verify.bundle`: `enforce`, `warn`, `off`, no referrers request without trust; also for `bundle.layout`; `AGENT_SIGNATURE`, `gwr_agent_signature_checks_total`
+- [ ] Store the valid signature in the state and verify it after a container restart; `AGENT_STATE_SIGNATURE`
+- [ ] Wasm module signatures per `trust.verify.wasm`, cached per digest (V1); `AGENT_ARTIFACT_SIGNATURE`
+
+## Credentials
+
+- [ ] `Store` interface; `file` and `env` stores
+- [ ] Expected value formats; `AGENT_CREDENTIAL_MISSING`, `AGENT_CREDENTIAL_MALFORMED`, `AGENT_SECRET_STORE`
+- [ ] Missing client credentials: empty list only for that client, never on an unreachable store (decided, open question 2)
+- [ ] `vault` store in the MVP: Kubernetes login, renewal, KV version 2, mount from the first segment of `pathPrefix` (decided, open questions 3 and 6)
+- [ ] Pinned credential versions: read on bundle load and `/sync` only, never refreshed
+- [ ] Certificates (S-07): formats `pem-certificate` and `pem-private-key`, one read per path and version, PEM and key checks, `AGENT_CERTIFICATE_EXPIRED`, expiry metric; `file` store reads a directory as one field per file (`tls.crt`, `tls.key`)
+
+## Apply
+
+- [ ] Final content: placeholder replacement, `version_info`, comparison with disk
+- [ ] Atomic file writer with `fsync` and rename
+- [ ] Stages 1 to 5 with confirmation via statistics; `AGENT_ENVOY_UNAVAILABLE`, `AGENT_ENVOY_REJECTED`, `AGENT_ENVOY_TIMEOUT`
+- [ ] Rollback in reverse order, rejected digests
+- [ ] First apply without Envoy, later confirmation
+- [ ] Wasm modules by digest in the CNCF layout; validator data under `<group-path>/<digest>/`, never replaced in place
+- [ ] Removal of files no longer listed, unreferenced modules and unreferenced validator data directories
+
+## Upgrades and versions
+
+- [ ] Own version and supported `formatVersion`s compiled in; `agent.minVersion` check with `AGENT_VERSION`; unknown fields ignored with `AGENT_FORMAT_UNKNOWN_FIELD`; `AGENT_FORMAT` for unknown format versions
+- [ ] `envoy.version` check before writing; `server_info` version parsing; `AGENT_ENVOY_VERSION`, `AGENT_ENVOY_MISMATCH`
+- [ ] Agent version, formats and Envoy version in `/status`, `gwr_agent_build_info` and status records
+- [ ] Golden bundles of every release as test inputs; later agents must write byte-identical files for them
+- [ ] Presence record `<environment>-presence-<pod>` every `status.presenceInterval` (V1, optional, with status records)
+
+## Time slices
+
+- [ ] Build the file sets of all slices on load; checks cover every slice
+- [ ] Effective slice for now; apply it directly on load, first apply and restart
+- [ ] Boundary timer plus wall-clock check on every poll tick; `Clock` interface for tests
+- [ ] `AGENT_SLICE_REJECTED`; slice in state, `/status`, metrics and status records
+
+## Running
+
+- [ ] Sync loop with poll, refresh and drift ticks, jitter and backoff
+- [ ] `429` with `Retry-After`, exponential backoff per remote, `gwr_agent_registry_throttled_total`; credential reads spread over the interval
+- [ ] State in `/var/lib/gwr/`; continue after an agent restart without the registry
+- [ ] Credential rotation: rewrite only affected files
+- [ ] Envoy restart detection via `server.uptime`
+- [ ] Drift check; `AGENT_DRIFT`; `gwr_agent_in_sync`
+- [ ] `/envoy/drain` on `drainListen`: drain once, `/envoy/ready` 503, no more writes, answer after `drainTime` (acceptance criterion 24)
+
+## Status
+
+- [ ] `/ready`, `/healthz`, `/envoy/ready`, `/status`, `/sync` with rate limit
+- [ ] Metrics as in the spec
+- [ ] JSON logs without values
+- [ ] Status records in the status repository (V1, only with `status.repository`); `AGENT_STATUS_RECORD`
+- [ ] Signed status records with `status.signingKey`: key from the secret store, signature referrer before the tag; `AGENT_STATUS_SIGN`, `gwr_agent_status_records_total` (spec 007, I-14)
+
+## Acceptance
+
+- [ ] Unit tests for every status code
+- [ ] Write order and partial-write tests
+- [ ] Leak test for credential values
+- [ ] End-to-end tests with the pinned Envoy, a local registry and a Vault dev server, incl. the assessed points listed in the plan
+- [ ] End-to-end test without a route to the Kubernetes API
+- [ ] Set status in `spec.md` to "implemented"
