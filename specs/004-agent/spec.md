@@ -609,7 +609,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 
 ## Open questions
 
-None. Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
+None. Two sections added on 2026-12-22 at Andreas's request are proposals to be confirmed in review: "Upgrades and versions" and "Certificates towards backends". Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
 
 1. **Status records:** optional status records in a separate repository of the registry, read by `push --wait`; signed only with `status.signingKey`. Prometheus and the Kubernetes API were the alternatives.
 2. **Missing client hash:** only that client is denied; spec 005 step 6 refuses the whole bundle only for other formats.
