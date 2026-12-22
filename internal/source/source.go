@@ -1,0 +1,188 @@
+// Package source reads YAML into a tree in which every node knows its file,
+// line and column. It is the only package of the validate pipeline that
+// imports the YAML library.
+//
+// Resource files use plain YAML (spec 001, Inputs): Parse reports anchors,
+// aliases, merge keys, explicit tags, duplicate and non-scalar keys as
+// problems, because the library leaves them in a node tree unchecked.
+package source
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+
+	"go.yaml.in/yaml/v4"
+)
+
+// Kind is the kind of a node.
+type Kind int
+
+const (
+	Scalar Kind = iota + 1
+	Mapping
+	Sequence
+)
+
+// Node is one node of a document. A mapping holds its keys and values in
+// Content as key, value, key, value; a sequence holds its items.
+type Node struct {
+	Kind Kind
+	// Tag is the resolved tag of a scalar: !!str, !!int, !!float, !!bool,
+	// !!null or !!timestamp.
+	Tag string
+	// Value is the text of a scalar.
+	Value string
+	// File is the file as written in findings.
+	File    string
+	Line    int
+	Column  int
+	Content []*Node
+}
+
+// Get returns the value of key in a mapping, or nil.
+func (n *Node) Get(key string) *Node {
+	_, v := n.Entry(key)
+	return v
+}
+
+// Entry returns the key node and the value of key in a mapping, or nils.
+func (n *Node) Entry(key string) (*Node, *Node) {
+	if n == nil || n.Kind != Mapping {
+		return nil, nil
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			return n.Content[i], n.Content[i+1]
+		}
+	}
+	return nil, nil
+}
+
+// Text returns the value of a string scalar, and whether n is one. A date
+// counts as a string, as in the schema stage.
+func (n *Node) Text() (string, bool) {
+	if n == nil || n.Kind != Scalar || (n.Tag != "!!str" && n.Tag != "!!timestamp") {
+		return "", false
+	}
+	return n.Value, true
+}
+
+// Document is one non-empty document of a file.
+type Document struct {
+	Root *Node
+	// Line and Column are where the document starts.
+	Line   int
+	Column int
+}
+
+// Problem is a reason why a file is not plain, valid YAML.
+type Problem struct {
+	Line    int
+	Column  int
+	Message string
+}
+
+// Parse reads every document of data. Empty documents are skipped. A syntax
+// error ends the file: Parse returns the problem and no documents. Other
+// problems are returned with the documents; the caller leaves the file out
+// if there are any.
+func Parse(file string, data []byte) (docs []*Document, problems []Problem) {
+	defer func() {
+		if recover() != nil {
+			docs, problems = nil, []Problem{{Line: 1, Column: 1, Message: "the YAML parser failed on this file"}}
+		}
+	}()
+	l, err := yaml.NewLoader(bytes.NewReader(data))
+	if err != nil {
+		return nil, []Problem{{Line: 1, Column: 1, Message: "the file cannot be read as YAML"}}
+	}
+	for {
+		var n yaml.Node
+		err := l.Load(&n)
+		if errors.Is(err, io.EOF) {
+			return docs, problems
+		}
+		if err != nil {
+			return nil, []Problem{syntaxProblem(err)}
+		}
+		if len(n.Content) != 1 {
+			continue
+		}
+		root := n.Content[0]
+		if root.Kind == yaml.ScalarNode && root.ShortTag() == "!!null" && root.Value == "" && root.Style&yaml.TaggedStyle == 0 && root.Tag != "!" && root.Anchor == "" {
+			continue // an empty document, such as the one after a trailing ---; an explicit null is a document
+		}
+		c := converter{file: file}
+		docs = append(docs, &Document{Root: c.node(root), Line: n.Line, Column: n.Column})
+		problems = append(problems, c.problems...)
+	}
+}
+
+// syntaxProblem turns a library error into a problem without its text,
+// which may quote the content (spec 001, Messages and secrets).
+func syntaxProblem(err error) Problem {
+	line, column := 1, 1
+	var le *yaml.LoadError
+	if errors.As(err, &le) && le.Mark.Line > 0 {
+		line, column = le.Mark.Line, max(le.Mark.Column, 1)
+	}
+	return Problem{Line: line, Column: column, Message: "the file is not valid YAML"}
+}
+
+type converter struct {
+	file     string
+	problems []Problem
+}
+
+func (c *converter) problem(n *yaml.Node, format string, args ...any) {
+	c.problems = append(c.problems, Problem{Line: n.Line, Column: n.Column, Message: fmt.Sprintf(format, args...)})
+}
+
+// node converts a library node and records what plain YAML does not allow.
+// It never follows an alias.
+func (c *converter) node(n *yaml.Node) *Node {
+	out := &Node{File: c.file, Line: n.Line, Column: n.Column}
+	if n.Anchor != "" {
+		c.problem(n, "anchors are not allowed")
+	}
+	if n.Style&yaml.TaggedStyle != 0 || n.Tag == "!" {
+		c.problem(n, "explicit tags are not allowed")
+	}
+	switch n.Kind {
+	case yaml.AliasNode:
+		c.problem(n, "aliases are not allowed")
+		out.Kind = Scalar
+		out.Tag = "!!null"
+	case yaml.ScalarNode:
+		out.Kind = Scalar
+		out.Tag = n.ShortTag()
+		out.Value = n.Value
+	case yaml.SequenceNode:
+		out.Kind = Sequence
+		for _, item := range n.Content {
+			out.Content = append(out.Content, c.node(item))
+		}
+	case yaml.MappingNode:
+		out.Kind = Mapping
+		seen := map[string]bool{}
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			switch {
+			case k.Kind == yaml.AliasNode:
+				// reported as an alias by c.node(k)
+			case k.Kind != yaml.ScalarNode:
+				c.problem(k, "a map key must be a scalar")
+			case k.Tag == "!!merge":
+				c.problem(k, "merge keys are not allowed")
+			case seen[k.Value]:
+				c.problem(k, "duplicate key %q", k.Value)
+			default:
+				seen[k.Value] = true
+			}
+			out.Content = append(out.Content, c.node(k), c.node(v))
+		}
+	}
+	return out
+}

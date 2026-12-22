@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "extra/empty.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "the file holds no document"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

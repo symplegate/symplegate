@@ -1,0 +1,6 @@
+--platform
+platform/
+--source
+sales=groups/sales/
+--source
+sales/orders=groups/sales/orders/

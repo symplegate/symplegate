@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GROUP_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "the Group billing of this override is not among the inputs"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}
