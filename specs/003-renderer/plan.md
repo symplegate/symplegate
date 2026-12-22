@@ -28,7 +28,7 @@ internal/render/
   errors.go            # local reply mappers
   placeholder.go       # ids, formats, collection of places for the manifest
   slices.go            # one state per slice, differences
-  manifest.go          # manifest fields, agent feature table
+  manifest.go          # manifest fields; agent.minVersion from the feature table in internal/bundle (spec 004)
   validation.go        # self-contained bootstrap per slice, test values, no-op module
   encode.go            # proto message to canonical YAML
   adapter/adapter.go   # interface and registry
