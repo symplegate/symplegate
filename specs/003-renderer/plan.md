@@ -8,7 +8,7 @@ How `gwr render` is built. The spec in [spec.md](spec.md) is authoritative; this
 | --- | --- |
 | Envoy API types and their `Validate` | `github.com/envoyproxy/go-control-plane/envoy` v1.40.0, updated together with the pinned Envoy version |
 | Protobuf and JSON mapping | `google.golang.org/protobuf` |
-| YAML output | `gopkg.in/yaml.v3`, as in spec 001 |
+| YAML output | `go.yaml.in/yaml/v4`, as in spec 001 |
 
 Only `gwr` links the Envoy types; the agent does not (concept, "Layout of the Tool Repository").
 
@@ -16,7 +16,8 @@ Only `gwr` links the Envoy types; the agent does not (concept, "Layout of the To
 
 ```text
 internal/render/
-  render.go            # entry point: Render(models, gateway, environment, opts) (*Output, []Finding)
+  render.go            # entry point: Render(models, gateway, environment, opts) (*Output, []Finding);
+                       # the models come from index.Build (spec 001) and resolve (spec 002)
   gateway.go           # API selection, groups, trusted proxies; also used by validate
   names.go             # resource names, shortening, uniqueness check
   ingress.go           # public listener and route configuration, lifecycle headers, 410
@@ -35,7 +36,7 @@ internal/render/
   filters/<name>/      # one package per built-in adapter with its JSON Schema
   custom/              # wasm.go, extproc.go, extauthz.go, document.go
 cmd/gwr/render.go      # cobra command
-testdata/render/       # one directory per test case
+testdata/render/       # one directory per test case, laid out like testdata/validate/
 test/e2e/render/       # tests with a running Envoy
 ```
 

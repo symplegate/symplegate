@@ -1,0 +1,228 @@
+package main
+
+// Golden tests. Each directory below testdata/validate is one case:
+//
+//	repo/          the configuration repository to validate
+//	expected.json  the JSON report (required)
+//	expected.txt   the text report (optional)
+//	expected.xml   the JUnit report (optional)
+//	args           extra arguments, one per line (optional)
+//	stdin          standard input (optional)
+//	exit           the exit code, 0 or 1; default 1 if expected.json has an
+//	               error, else 0. Cases with exit code 2 belong in the table
+//	               test of validate_test.go.
+//
+// Any other file in a case directory fails the test, so that a misspelled
+// name cannot drop a check.
+//
+// The test runs, inside the case directory,
+//
+//	gwr validate repo --format <format> --now 2027-06-01 <args>
+//
+// so a later --now in args wins. GWR_UPDATE_GOLDEN=1 rewrites the expected
+// files instead of comparing them.
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/andreaseri/gatewright/internal/finding"
+)
+
+const (
+	goldenRoot = "../../testdata/validate"
+	goldenNow  = "2027-06-01"
+)
+
+var updateGolden = os.Getenv("GWR_UPDATE_GOLDEN") == "1"
+
+type goldenCase struct {
+	name string
+	dir  string
+}
+
+func goldenCases(t *testing.T) []goldenCase {
+	t.Helper()
+	root, err := filepath.Abs(goldenRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []goldenCase
+	for _, e := range entries {
+		if e.IsDir() {
+			cases = append(cases, goldenCase{name: e.Name(), dir: filepath.Join(root, e.Name())})
+		}
+	}
+	if len(cases) == 0 {
+		t.Fatalf("no cases in %s", root)
+	}
+	return cases
+}
+
+var caseFiles = map[string]bool{
+	"repo": true, "expected.json": true, "expected.txt": true, "expected.xml": true,
+	"args": true, "stdin": true, "exit": true,
+}
+
+// checkFiles fails on any entry of the case directory that the harness does
+// not know.
+func (c goldenCase) checkFiles(t *testing.T) {
+	t.Helper()
+	entries, err := os.ReadDir(c.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if !caseFiles[e.Name()] {
+			t.Errorf("unknown file %s in the case", e.Name())
+		}
+	}
+}
+
+// optional reads a file of the case; a missing file is empty.
+func (c goldenCase) optional(t *testing.T, name string) (string, bool) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(c.dir, name))
+	if errors.Is(err, os.ErrNotExist) {
+		return "", false
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b), true
+}
+
+func (c goldenCase) args(t *testing.T) []string {
+	text, _ := c.optional(t, "args")
+	var args []string
+	for _, line := range strings.Split(text, "\n") {
+		if line != "" {
+			args = append(args, line)
+		}
+	}
+	return args
+}
+
+// run runs the case in the given format and returns stdout and the exit code.
+func (c goldenCase) run(t *testing.T, format string) (string, int) {
+	t.Helper()
+	stdin, _ := c.optional(t, "stdin")
+	args := append([]string{"validate", "repo", "--format", format, "--now", goldenNow}, c.args(t)...)
+	var stdout, stderr bytes.Buffer
+	exit := run(args, strings.NewReader(stdin), &stdout, &stderr)
+	if stderr.Len() > 0 {
+		t.Errorf("%s: stderr %q, want nothing", format, stderr.String())
+	}
+	return stdout.String(), exit
+}
+
+func (c goldenCase) compare(t *testing.T, name, got string) {
+	t.Helper()
+	path := filepath.Join(c.dir, name)
+	if updateGolden {
+		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Errorf("%s differs\ngot:\n%s\nwant:\n%s", name, got, want)
+	}
+}
+
+type goldenReport struct {
+	Findings []struct {
+		Code     string `json:"code"`
+		Severity string `json:"severity"`
+	} `json:"findings"`
+	Summary struct {
+		Errors int `json:"errors"`
+	} `json:"summary"`
+}
+
+func parseReport(t *testing.T, text string) goldenReport {
+	t.Helper()
+	var r goldenReport
+	if err := json.Unmarshal([]byte(text), &r); err != nil {
+		t.Fatalf("expected.json: %v", err)
+	}
+	return r
+}
+
+func TestGolden(t *testing.T) {
+	for _, c := range goldenCases(t) {
+		t.Run(c.name, func(t *testing.T) {
+			c.checkFiles(t)
+			t.Chdir(c.dir)
+			got, exit := c.run(t, "json")
+			c.compare(t, "expected.json", got)
+
+			wantExit := 0
+			if parseReport(t, got).Summary.Errors > 0 {
+				wantExit = 1
+			}
+			if text, ok := c.optional(t, "exit"); ok {
+				n, err := strconv.Atoi(strings.TrimSpace(text))
+				if err != nil {
+					t.Fatalf("exit: %v", err)
+				}
+				wantExit = n
+			}
+			if exit != wantExit {
+				t.Errorf("json: exit code %d, want %d", exit, wantExit)
+			}
+
+			for format, file := range map[string]string{"text": "expected.txt", "junit": "expected.xml"} {
+				if _, ok := c.optional(t, file); ok {
+					got, exit := c.run(t, format)
+					c.compare(t, file, got)
+					if exit != wantExit {
+						t.Errorf("%s: exit code %d, want %d", format, exit, wantExit)
+					}
+				}
+			}
+		})
+	}
+}
+
+// Every code that gwr defines has a case whose report contains that code
+// and no other (spec 001, acceptance criterion 2).
+func TestEveryDefinedCodeHasACase(t *testing.T) {
+	covered := map[finding.Code]bool{}
+	for _, c := range goldenCases(t) {
+		text, ok := c.optional(t, "expected.json")
+		if !ok {
+			t.Errorf("%s: no expected.json", c.name)
+			continue
+		}
+		r := parseReport(t, text)
+		codes := map[string]bool{}
+		for _, f := range r.Findings {
+			codes[f.Code] = true
+		}
+		if len(codes) == 1 {
+			for code := range codes {
+				covered[finding.Code(code)] = true
+			}
+		}
+	}
+	for _, code := range finding.Defined() {
+		if !covered[code] {
+			t.Errorf("%s has no case whose expected.json contains only that code", code)
+		}
+	}
+}

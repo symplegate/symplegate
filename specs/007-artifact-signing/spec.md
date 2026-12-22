@@ -123,7 +123,7 @@ spec:
         keyless:
           issuer: https://token.actions.githubusercontent.com
           subjectRegexp: ^https://github\.com/andreaseri/gatewright/\.github/workflows/release\.yml@refs/tags/.+$
-          trustedRoot: files/trusted-roots/github.json
+          trustedRoot: ../files/trusted-roots/github.json   # relative to this file (spec 001)
       - name: envoy-mirror
         publicKey: |
           -----BEGIN PUBLIC KEY-----
@@ -200,7 +200,7 @@ gwr push --existing prod-3f2c1ab9e0d4 --to $REPO --platform platform/   # verify
 
 - **`push --hold`** runs every check of spec 005 (partial bundle, revision, tag conflict, promotion), uploads blobs and manifest and sets the immutable tag. It does not move the environment tag and writes no receipt. It prints the digest and the immutable tag.
 - **cosign** signs the digest, never a tag, so nothing can be swapped in between the steps. It stores the Sigstore bundle as a referrer in the same repository.
-- **`push --existing <tag> --platform <dir>`** resolves the tag, reads `trust.verify.bundle` of the bundle's environment from `<dir>/environments/<env>.yaml` and verifies the referrers against its signers. Only if one signature is valid does it move the environment tag and write the receipt; otherwise `PUSH_SIGNATURE_INVALID`. Without `verify.bundle`, or with `mode: off`, it moves the tag without checking. The same call serves rollback (spec 005).
+- **`push --existing <tag> --platform <path>`** resolves the tag, reads `trust.verify.bundle` from the `Environment` of the bundle's environment among the platform inputs (spec 001) and verifies the referrers against its signers. Only if one signature is valid does it move the environment tag and write the receipt; otherwise `PUSH_SIGNATURE_INVALID`. Without `verify.bundle`, or with `mode: off`, it moves the tag without checking. The same call serves rollback (spec 005).
 - **Required signature:** `gwr render` sets `signature.required: true` in the manifest when `verify.bundle.mode` is `enforce`. `push` without `--hold` then fails with `PUSH_SIGNATURE_REQUIRED` before uploading anything, because it would move the environment tag to an unsigned bundle. Without `signature.required`, a single `push` uploads and moves the tag as before.
 - **No keys in `gwr`:** `gwr` has no signing option, holds no private key and contacts only the registry. It never contacts a KMS, Vault or a Sigstore service; the pipeline does that through cosign.
 - **Public transparency log:** cosign 3 uses the public Sigstore services by default. For private artifacts the pipeline must sign without them, with a signing configuration (`--signing-config`) that names only private services or none. `--tlog-upload` is deprecated since cosign 3.0.3 (documented, cosign changelog); the exact flags are to be confirmed (plan).

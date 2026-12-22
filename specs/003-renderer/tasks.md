@@ -5,7 +5,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 ## Basics
 
 - [ ] `go-control-plane` as dependency, pinned Envoy version in one place, checked against `RENDER_ENVOY_VERSION`
-- [ ] Kind `Gateway`: fields `apis`, `listener`, `envoy`, `agent`; findings `GATEWAY_NOT_FOUND`, `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`
+- [ ] Kind `Gateway`: schema, platform kind in spec 001, fields `apis`, `listener`, `envoy`, `agent`; findings `GATEWAY_NOT_FOUND`, `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`
 - [ ] Names: joining, shortening, uniqueness; property test
 - [ ] Canonical YAML from proto messages; determinism test
 - [ ] `API_ROUTE_PATH` in `gwr validate`
@@ -48,7 +48,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## Command and validation
 
-- [ ] `gwr render` with scope options and `partial`
+- [ ] `gwr render` with inputs and scope options of spec 001, and `partial`
 - [ ] `--validation-dir` and `--wasm-dir`, no-op module, test values
 - [ ] CI job: `envoy --mode validate` on every golden case
 

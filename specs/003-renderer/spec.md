@@ -148,7 +148,7 @@ Each served API becomes one virtual host in `rds/<group>.yaml`, with its `host` 
 | no timeout policy | Envoy's default of 15 s, written explicitly |
 
 - **Order.** Longer paths first; for equal paths, routes with `methods` first; then sorted by path and methods, so the output is stable. This is the selection rule of spec 002.
-- **Path format.** `path` must start with `/`, must not contain `?`, `#`, `%`, `//`, `.` or `..` segments, and must not end with `/` except for `/` itself (`API_ROUTE_PATH`, new in spec 001). Otherwise it could never match a normalized path.
+- **Path format.** In addition to the rules of spec 001, `path` must not contain `?`, `#`, `%`, `//` or a segment `.` or `..`, and must not end with `/` except for `/` itself (`API_ROUTE_PATH`). Otherwise it could never match a normalized path.
 - **Rewrites** happen in the router, after all policies. Policies therefore always see the path the client sent.
 - **Route name.** `<group-path>:<api> <methods> <path>`, e.g. `billing:invoices POST /invoices` or `billing:invoices default`, the notation of `gwr explain`. It appears in the access log as `%ROUTE_NAME%` and for custom policies as `xds.route_name` (tested).
 - **Route metadata.** Namespace `gatewright` with `api` and `log`, see Access log.
@@ -262,7 +262,14 @@ HTTP Basic with client ID and secret (A-02) does not use Envoy's `basic_auth` as
 }
 ```
 
-- **Contracts only on request.** The definition asks for them with `needs: [contracts]`, and for the hashes with `needs: [contracts, credentialHashes]` (proposal, extends spec 001). `credentialHashes` is allowed only for `wasm`, because services in the pod receive no secrets (concept); otherwise `DEF_NEEDS`.
+- **`needs`** in the definition states what the policy receives (spec 001 leaves the values to this spec). Any other value, or one the type does not support, is `DEF_NEEDS` (proposal):
+
+  | Value | Types | Gives |
+  | --- | --- | --- |
+  | `requestHeaders`, `requestBody`, `responseHeaders`, `responseBody` | `extProc`; `extAuthz` only the first two | parts of the message that Envoy sends to the service |
+  | `contracts` | all three | contracts of the API with client, plan and status |
+  | `credentialHashes` | `wasm`, only together with `contracts` | hashes of the client secrets; services in the pod receive no secrets (concept) |
+
 - **Configuration per route.** A route with another configuration gets its own variant of the filter in its slot. The module or service always receives one complete, merged configuration and needs no logic for routes. This replaces the route metadata and `ExtProcPerRoute` of the concept.
 
 | Part | `wasm` | `extProc` and `extAuthz` |
@@ -271,8 +278,7 @@ HTTP Basic with client ID and secret (A-02) does not use Envoy's `basic_auth` as
 | Client identity | property `client_id` or `filter_state["wasm.client_id"]` | `ext_proc`: `request_attributes` with `filter_state['wasm.client_id']` and `xds.route_name` |
 | Data files | none | path `/etc/gwr/files/<group-path>/<digest>/<path>` in `config` |
 | Rejection | local reply with status and the error code as body | `ImmediateResponse` with status, the code as body, `details: gwr.<code>` |
-| `onFailure: deny` | `failure_policy: FAIL_RELOAD` | `failure_mode_allow: false`, `status_on_error: 503` |
-| `onFailure: allow` | `FAIL_OPEN` | `failure_mode_allow: true` |
+| Failure | always denies: `failure_policy: FAIL_RELOAD`; `wasm` has no `onFailure` (spec 001) | `onFailure: deny`: `failure_mode_allow: false`, `status_on_error: 503`; `allow`: `failure_mode_allow: true` |
 
 - **`StringValue`, not `Struct`:** contrary to the documentation, a `Struct` reaches the module as binary protobuf, not as JSON (tested with 1.36.2 and 1.40.2).
 - **Identity:** the policy that provides `client-identity` sets the Wasm properties `client_id` and `plan`. Envoy stores them as filter state `wasm.client_id` and `wasm.plan`, which later Wasm modules, `ext_proc`, `local_ratelimit` and the access log can read (all tested). The concept assumed dynamic metadata.
@@ -374,7 +380,8 @@ Placeholders follow spec 005. This spec adds where they appear and one extension
 `gwr render --validation-dir check/` additionally writes one self-contained bootstrap per slice, `check/slice-<n>.yaml`: all listeners, routes and clusters inline, certificates replaced by an embedded test certificate, other placeholders by fixed test values.
 
 ```bash
-gwr render --gateway main --env prod --now "$COMMIT_DATE" -o out/ --validation-dir check/ [--wasm-dir modules/]
+gwr render --platform platform/ --source groups/ --gateway main --env prod --now "$COMMIT_DATE" \
+           -o out/ --validation-dir check/ [--wasm-dir modules/]
 for f in check/slice-*.yaml; do envoy --mode validate -c "$f"; done
 ```
 
@@ -393,13 +400,16 @@ Envoy opens one inotify instance per watched xDS file. Linux allows 128 per user
 ## Command
 
 ```text
-gwr render [path] --gateway <name> --env <env> -o <dir> [--now YYYY-MM-DD]
-           [--validation-dir <dir>] [--wasm-dir <dir>] [scope options of spec 001]
+gwr render --platform <path>... [--source [<group-path>=]<path>]... --gateway <name> --env <env> -o <dir>
+           [--now YYYY-MM-DD] [--validation-dir <dir>] [--wasm-dir <dir>]
+           [--group ...] [--changed-files ...] [-f ...] [--context repository|platform]
 ```
+
+- Inputs and scope options are those of spec 001. `Gateway` is a platform kind, so it is accepted only from a platform input. The output depends on the content of the resources, never on the names or places of their files.
 
 - Exactly one gateway and one environment. `-o` and `--validation-dir` must not exist or must be empty (exit code 2).
 - `render` first runs all checks of specs 001 and 002 on every slice and writes nothing if there is an error.
-- With `--group`, `--changed-files` or `-f` the result is a preview with `partial: true` (spec 005).
+- With `--group`, `--changed-files`, `-f` or `--context platform` the result is a preview with `partial: true` (spec 005).
 - No network, no Git, no secret store. Output formats and exit codes as in spec 001.
 
 ## Findings
@@ -409,9 +419,10 @@ gwr render [path] --gateway <name> --env <env> -o <dir> [--now YYYY-MM-DD]
 | `GATEWAY_NOT_FOUND` | error | `render` | no `Gateway` or `Environment` with this name |
 | `GATEWAY_GROUP_NOT_LISTED` | error | both | selector matches an API of a group that `apis.groups` does not list |
 | `GATEWAY_API_UNSERVED` | warning | `validate` | no gateway serves the API |
+| `API_ROUTE_PATH` | error | `validate` | `path` of a route could never match, see Routes |
 | `DEF_ADAPTER_UNKNOWN` | error | `validate` | no adapter for `implementation.filter` |
 | `DEF_ADAPTER_SCHEMA` | error | `validate` | `configSchema` does not fit the adapter's configuration |
-| `DEF_NEEDS` | error | `validate` | unknown entry in `needs`, or `credentialHashes` for a type other than `wasm` |
+| `DEF_NEEDS` | error | `validate` | unknown entry in `needs`, or one the implementation type does not support |
 | `RENDER_ENVOY_VERSION` | error | `render` | Envoy of the gateway older than 1.39, or tag is no version |
 | `RENDER_ORDER` | error | both | order needs a filter split that the adapter does not support |
 | `RENDER_CONFLICT` | error | both | two policies set the same field of a route |
@@ -425,7 +436,7 @@ gwr render [path] --gateway <name> --env <env> -o <dir> [--now YYYY-MM-DD]
 
 ## Acceptance criteria
 
-1. Rendering the example repository of spec 001 for `prod` gives the listeners `gwr---ingress`, `billing` and `sales--orders`, one route file each, no ECDS file, and passes `gwr bundle`. Two runs give identical bytes.
+1. Rendering the example configuration of spec 001 for `prod` gives the listeners `gwr---ingress`, `billing` and `sales--orders`, one route file each, no ECDS file, and passes `gwr bundle`. Two runs give identical bytes, also if the same resources lie in differently named files and directories.
 2. `envoy --mode validate` accepts every `slice-<n>.yaml` of the example. With an adapter that is changed to name a missing cluster, it fails.
 3. Slice *n* of a run equals slice 0 of a run with `--now` on the date of boundary *n*, file by file.
 4. For randomly generated chains, the enabled filters per route equal the resolved request order and, reversed, the response order (property test). A `cors` policy that would have to be split gives `RENDER_ORDER`.
@@ -462,8 +473,9 @@ If the slots prove unsuitable, only the step from adapter output to files change
 
 | Spec | Change | State |
 | --- | --- | --- |
-| concept | Custom Policy Contract (JSON document, filter state instead of dynamic metadata, no route metadata), delivery and file table without ECDS, `--mode validate`, A-02 through `client-contract`, open decisions 25 and 26 | in this pull request |
-| 001 | `API_ROUTE_PATH`; `needs` with `contracts` and `credentialHashes`; `DEF_NEEDS`; `Environment.spec.services` (V1) | in this pull request |
+| concept | Custom Policy Contract (JSON document, filter state instead of dynamic metadata, no route metadata), delivery and file table without ECDS, `--mode validate`, no `onFailure` for `wasm`, A-02 through `client-contract`, open decisions 25 and 26 | in this pull request |
+| 001 | pointers to `API_ROUTE_PATH` and to the values of `needs` | in this pull request |
+| 001 | schemas: `Gateway` as an eleventh kind and platform kind, `Environment.spec.services` (V1); the findings above are added to `gwr validate` | with the implementation of this spec |
 | 002 | `client-identity` as filter state; `GATEWAY_*` and `RENDER_*` findings that `validate` reports | in this pull request |
 | 004 | JSON inside a scalar when replacing placeholders; Wasm modules referenced by RDS files | in this pull request |
 | 005 | examples with route files instead of ECDS; extended placeholder rule; two open questions answered | in this pull request |

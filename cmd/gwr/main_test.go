@@ -1,0 +1,54 @@
+package main
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func TestRun(t *testing.T) {
+	tests := []struct {
+		name   string
+		args   []string
+		exit   int
+		stdout string // substring of stdout; empty means stdout must be empty
+		stderr string // prefix of the one line on stderr; empty means stderr must be empty
+	}{
+		{name: "help flag", args: []string{"--help"}, exit: exitOK, stdout: "validate"},
+		{name: "no arguments", args: []string{}, exit: exitOK, stdout: "validate"},
+		{name: "help command", args: []string{"help", "schema"}, exit: exitOK, stdout: "export"},
+		{name: "schema without subcommand", args: []string{"schema"}, exit: exitOK, stdout: "export"},
+		{name: "schema export is a stub", args: []string{"schema", "export", "out"}, exit: exitUsage, stderr: "gwr: not implemented"},
+		{name: "unknown flag", args: []string{"validate", "--group", "billing"}, exit: exitUsage, stderr: "gwr: unknown flag: --group"},
+		{name: "unknown command", args: []string{"render"}, exit: exitUsage, stderr: `gwr: unknown command "render"`},
+		{name: "misspelled command", args: []string{"valdate"}, exit: exitUsage, stderr: `gwr: unknown command "valdate"`},
+		{name: "unknown subcommand", args: []string{"schema", "bogus"}, exit: exitUsage, stderr: `gwr: unknown command "bogus"`},
+		{name: "unknown help topic", args: []string{"help", "bogus"}, exit: exitUsage, stderr: `gwr: unknown help topic "bogus"`},
+		{name: "no completion command", args: []string{"completion"}, exit: exitUsage, stderr: `gwr: unknown command "completion"`},
+		{name: "no hidden completion", args: []string{"__complete", "validate", ""}, exit: exitUsage, stderr: `gwr: unknown command "__complete"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			exit := run(tt.args, strings.NewReader(""), &stdout, &stderr)
+			if exit != tt.exit {
+				t.Errorf("exit code %d, want %d", exit, tt.exit)
+			}
+			if tt.stdout == "" && stdout.Len() > 0 {
+				t.Errorf("stdout %q, want empty", stdout.String())
+			}
+			if tt.stdout != "" && !strings.Contains(stdout.String(), tt.stdout) {
+				t.Errorf("stdout %q, want it to contain %q", stdout.String(), tt.stdout)
+			}
+			if tt.stderr == "" && stderr.Len() > 0 {
+				t.Errorf("stderr %q, want empty", stderr.String())
+			}
+			if tt.stderr != "" {
+				got := stderr.String()
+				if !strings.HasPrefix(got, tt.stderr) || strings.Count(got, "\n") != 1 || !strings.HasSuffix(got, "\n") {
+					t.Errorf("stderr %q, want one line starting with %q", got, tt.stderr)
+				}
+			}
+		})
+	}
+}

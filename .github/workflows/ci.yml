@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .tool-versions
+      - run: make check
+
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .tool-versions
+      - run: make build
+      - run: bin/gwr validate testdata/validate/valid-examples/repo --now 2027-06-01
+
+  # Spec 001, acceptance criterion 9: gwr validate performs no network access.
+  test-offline:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .tool-versions
+      - name: Fill the module and build caches, build gwr
+        run: |
+          go mod download
+          go test -count=1 -run '^$' ./...
+          make build
+      - name: Check that the sandbox has no network
+        run: |
+          # The same request works outside the sandbox, and the sandbox starts.
+          curl -sS --max-time 10 -o /dev/null https://proxy.golang.org/
+          sudo unshare --net -- true
+          if sudo unshare --net -- curl -sS --max-time 5 -o /dev/null https://proxy.golang.org/; then
+            echo "the sandbox reaches the network"
+            exit 1
+          fi
+      - name: Run the tests without network
+        run: |
+          sudo unshare --net -- sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
+            GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local \
+            go test -count=1 ./...
+      - name: Run gwr without network
+        run: |
+          sudo unshare --net -- sudo -u "$(id -un)" \
+            bin/gwr validate testdata/validate/valid-examples/repo --now 2027-06-01
