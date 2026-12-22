@@ -10,10 +10,11 @@ internal/signature/       # verify Sigstore bundles against keys and keyless ide
 internal/signature/oci    # list and read signature referrers (registry and OCI layout)
 internal/bundle/push      # --hold, --existing with verification, PUSH_* codes (spec 005)
 internal/agent/verify     # bundle and Wasm verification, state re-check, metric (spec 004)
+internal/agent/status     # sign status records with the key from the secret store (V1, I-14)
 internal/workload/        # admission policy output, trust in the agent configuration (later spec)
 ```
 
-`gwr` and `gwr-agent` share `internal/trust` and `internal/signature`, so both verify the same way. Neither binary signs (decided, open decision 20), so neither needs KMS client libraries.
+`gwr` and `gwr-agent` share `internal/trust` and `internal/signature`, so both verify the same way. `gwr` never signs (decided, open decision 20). The agent signs only its own status records (V1), with a key from the secret store, so neither binary needs KMS client libraries.
 
 ## Libraries
 

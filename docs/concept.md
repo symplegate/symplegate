@@ -206,6 +206,8 @@ Decided (Andreas, 2026-12-21): every artifact can be signed and verified, option
 | I-11 | Signed push receipts for promotion | Later |
 | I-12 | Build provenance and SBOM as signed attestations | Later |
 | I-13 | Protection against moving the environment tag back to an older, validly signed bundle | Later |
+| I-14 | The agent can sign its status records; `push --wait` verifies them | V1 |
+| I-15 | The pipeline can sign the workload output; the deploy step verifies it | V1 |
 
 ### Runtime and Deployment
 
@@ -972,8 +974,10 @@ Decided (Andreas, 2026-12-21): every artifact Gatewright produces or loads can b
 | Container images: agent, validators, `gwr`, Envoy (mirrored and signed by the platform) | release pipeline or platform | admission controller in the cluster; deploy step elsewhere |
 | `gwr` binaries, catalog, Helm chart | release pipeline | pipeline templates, catalog import, deploy step |
 | Push receipts (Later) | pipeline, with cosign | `gwr push --promoted-from` |
+| Status records (V1) | agent, with a key per environment from the secret store | `gwr push --wait` |
+| Workload output: bootstrap, Helm values, manifests (V1) | pipeline, with cosign | deploy step, or Flux itself |
 
-Files inside the bundle need no signature of their own: the signed manifest lists the SHA-256 of each. Status records and workload output stay unsigned (proposal): neither is loaded by a Gatewright component, and a forged status record cannot change a gateway.
+Files inside the bundle need no signature of their own: the signed manifest lists the SHA-256 of each. No artifact is exempt. Status records are signed by the agent, because a forged record could otherwise promote a bundle that never ran in `test`; this is the only place where a Gatewright binary signs.
 
 **Optional per environment.** `Environment` gets a `trust` block with signers (public keys or keyless CI identities) and a mode per artifact class: `enforce`, `warn` or `off`. Decided (Andreas, 2026-12-21): everything is opt-in, the bundle included. An environment without `trust` verifies nothing, as in `dev` or local runs; the platform team's review of `platform/` has to make sure production has the block.
 

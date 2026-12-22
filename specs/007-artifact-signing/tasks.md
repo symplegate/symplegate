@@ -35,6 +35,8 @@ Work through in order. Tick off each task when its tests pass. Tasks that depend
 - [ ] Pipeline templates: verify `gwr` and `cosign` before running them; `push --hold`, `cosign sign`, `push --existing`; cosign configured without public Sigstore services
 - [ ] `gwr workload render --format admission-policy` for Kyverno
 - [ ] Catalog import verifies the archive signature (after open decision 12)
+- [ ] Status records: agent signs with `status.signingKey`, signature before tag, `AGENT_STATUS_SIGN`; `push --wait` verifies against the manifest's `status` signers, `PUSH_STATUS_SIGNATURE`
+- [ ] Pipeline templates: optional `cosign sign-blob` for the workload output and `cosign verify-blob` in the deploy step
 
 ## Later
 
