@@ -36,7 +36,7 @@ The phase column is a proposal.
 | G-07 | Detect drift | in-sync state per agent, file integrity check | V1 |
 | G-12 | Promotion rules | applied state in the receipt (proposal) | V1 |
 | – | Expiry of contracts and exemptions on time, without a pipeline run (decided, spec 002) | time slices | with contract expiry |
-| – | Upgrades of agent, Envoy and bundle format without misread configuration (concept, Versions and Releases) | Upgrades and versions (proposal) | MVP |
+| – | Upgrades of agent, Envoy and bundle format without misread configuration (concept, Versions and Releases) | Upgrades and versions (decided; Envoy version check proposal) | MVP |
 
 ## Scope
 
@@ -47,7 +47,7 @@ In scope:
 - Applying a bundle: stages, write order, confirmation, rollback, removing old files.
 - Switching between the time slices of a bundle.
 - Credentials: secret stores, expected value format, refresh, missing values, client certificates towards backends (proposal).
-- Upgrades of the agent, of Envoy and of the bundle format (proposal).
+- Upgrades of the agent, of Envoy and of the bundle format (decided; the Envoy version check is a proposal).
 - Wasm modules, validator data and the agent's state.
 - Endpoints, metrics, logs and status codes.
 - Optional status records for `push --wait`, drift and promotion (decided).
@@ -433,7 +433,7 @@ Alternatives considered for agent compatibility (example: backend certificates a
 | a version skew rule, e.g. `gwr` at most one minor version ahead of the agent, as Kubernetes does for its components (documented, [version skew policy](https://kubernetes.io/releases/version-skew-policy/)) | `gwr` 0.4.0 and agent 0.3.0 are allowed, yet the certificate still is not understood | says which versions may meet, not which bundle needs what |
 | `push` also checks the agents that actually run, from their status records | during the rollout of 0.4.0 in `prod`, `push` waits until no pod reports 0.3.0 | offered as an option (`push --check-agents`), because it needs status records, which are optional |
 
-- **Envoy version:** the manifest's `envoy.version` names the Envoy version the bundle was rendered and validated for (spec 005). The agent refuses a bundle for a newer minor version than its `envoy.version` with `AGENT_ENVOY_VERSION`, before it writes anything, because the bundle may use fields that this Envoy does not know. Bundles for the same or an older minor version are accepted: in the v3 API no field is ever removed, and Envoy never removes the implementation of a deprecated field (documented, [API versioning](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/API_VERSIONING.md)). Patch versions are ignored.
+- **Envoy version (proposal):** the manifest's `envoy.version` names the Envoy version the bundle was rendered and validated for (spec 005). The agent refuses a bundle for a newer minor version than its `envoy.version` with `AGENT_ENVOY_VERSION`, before it writes anything, because the bundle may use fields that this Envoy does not know. Bundles for the same or an older minor version are accepted: in the v3 API no field is ever removed, and Envoy never removes the implementation of a deprecated field (documented, [API versioning](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/API_VERSIONING.md)). Patch versions are ignored.
 - **Why the configured version:** at the first apply Envoy is not running yet, so the agent compares with `envoy.version` from its configuration. Once Envoy runs, it reads `version` from `GET /server_info` (format `<revision>/<version>/<status>/<build type>/<TLS library>`, documented in source v1.36.2, `version.cc`) and reports `AGENT_ENVOY_MISMATCH` if the minor version differs, e.g. because the image was overridden.
 - **During an Envoy upgrade,** new pods start with the bundle that is still tagged, which is older and accepted. If the new bundle is pushed too early, old pods refuse it and keep running unchanged until they are replaced.
 - **Agent upgrades are pod rollouts.** The state lives in the pod's volume, so a new agent never reads the state of an older one. `/status`, `gwr_agent_build_info` and status records report the agent version, the formats it reads and the Envoy version, so the pipeline can see when every agent of an environment runs the new release.
@@ -637,7 +637,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 
 ## Open questions
 
-None. Two sections added on 2026-12-22 at Andreas's request are proposals to be confirmed in review: "Upgrades and versions" and "Certificates towards backends". Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
+None. Still proposals, to be confirmed in review: "Certificates towards backends" (S-07) and the Envoy version check in "Upgrades and versions"; the rest of that section is decided. Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
 
 1. **Status records:** optional status records in a separate repository of the registry, read by `push --wait`; signed only with `status.signingKey`. Prometheus and the Kubernetes API were the alternatives.
 2. **Missing client hash:** only that client is denied; spec 005 step 6 refuses the whole bundle only for other formats.
