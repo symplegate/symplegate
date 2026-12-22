@@ -428,7 +428,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 - `LOAD_YAML` points to the second occurrence of a duplicate key, to a non-scalar key, to the node that carries an anchor, alias, merge key or explicit tag, and for a syntax error to the position the parser reports.
 - A finding about a file as a whole points to line 1, column 1; `FILE_UNUSED` names the data file.
 - `GROUP_MISSING`, `SOURCE_GROUP` and `LOAD_DUPLICATE` point to the value that states the identity: `metadata.name` of a `Group`, a `GroupOverride` or a platform resource, `api` of a `Contract`. `SOURCE_KIND` points to the value of `kind`.
-- `GROUP_SEGMENT` and `GROUP_DEPTH` point to the value of `metadata.name` of the group, also for a `-f` input. `GROUP_SEGMENT` is reported for each group whose last segment breaks the rule, `GROUP_DEPTH` for each group with more than four segments whose parent does not have more than four; the groups below them get no further `GROUP_SEGMENT` or `GROUP_DEPTH`. `PLAN_NO_DEFINITION` points to the key `plans`.
+- `GROUP_SEGMENT` and `GROUP_DEPTH` point to the value of `metadata.name` of the group, also for a `-f` input. `GROUP_SEGMENT` is reported for each group whose last segment breaks the rule, `GROUP_DEPTH` for each group with more than four segments whose parent does not have more than four; a group whose path lies below a segment that contains `--` or below a fifth segment gets neither, whether or not the group above is among the inputs. `PLAN_NO_DEFINITION` points to the key `plans`.
 - `file` is the path of the file as the options state it, with `/`: the path of the input, followed by the path below it for a file found in a directory. A leading `./`, `.` segments and doubled `/` are removed. A `-f` input is written as given, standard input as `<stdin>`.
 - Lines and columns start at 1; columns count characters. In a file or input with several documents, lines count from its start.
 
@@ -447,7 +447,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `LOAD_YAML` | error | a resource file is not valid YAML, has a duplicate or a non-scalar map key, uses anchors, aliases, merge keys or explicit tags, or, if an input or `-f` names it, holds no document other than empty ones; also a file ending in `.yaml` or `.yml` below a directory that is not valid YAML, unless it is used as a data file |
-| `LOAD_NAME` | error | `metadata.name` (each path segment for `Group` and `GroupOverride`), `metadata.environment`, or a key of `clients`, `apis`, `plans`, `policies`, `policyBindings`, `exemptions`, `rulesets` or of a ruleset's `rules` does not match the name pattern or is longer than 63 characters |
+| `LOAD_NAME` | error | `metadata.name` (each path segment for `Group` and `GroupOverride`), `metadata.environment`, or a key of `clients`, `apis`, `plans`, `policies`, `policyBindings`, `exemptions`, `rulesets` or of a ruleset's `rules` does not match the name pattern or is longer than 63 characters; keys are checked where they are defined, in a `Group` and a `Ruleset`. A `GroupOverride` gets no `LOAD_NAME` for them: a key the `Group` lacks is `OVERRIDE_STRUCTURE`, one it has is reported in the `Group`, and `policyBindings`, `exemptions` and `rulesets` are `SCHEMA` in an override |
 | `LOAD_DUPLICATE` | error | two resources among the inputs have the same identity; one finding per occurrence after the first |
 | `SOURCE_KIND` | error | a platform resource read from a source |
 | `SOURCE_GROUP` | error | a `Group`, `GroupOverride` or `Contract` read from a bound source that belongs neither to the group of the source nor to a group below it |
@@ -650,7 +650,7 @@ groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRA
 1 error, 0 warnings in 5 files (scope: groups billing, sales/orders; environments: prod)
 ```
 
-The summary line is `<n> errors, <n> warnings in <n> files`, each noun in the singular for 1. `files` counts the resource files and `-f` inputs in scope, including those left out by a `LOAD_*` finding; data files are not counted. Findings with severity `info` are listed but not counted.
+The summary line is `<n> errors, <n> warnings in <n> files`, each noun in the singular for 1. `files` counts the resource files and `-f` inputs in scope, including those left out by a `LOAD_*` finding; data files are not counted. A `.yaml` or `.yml` file below a directory that is not valid YAML counts unless it is used as a data file. Findings with severity `info` are listed but not counted.
 
 The parenthesis appears only when `--group`, `-f`, `--changed-files` or `--env` is given, and reads `(scope: <scope>; environments: <environments>)`. `<scope>` is `all` without `--group`, `-f` and `--changed-files`; otherwise it joins with `, ` the parts `groups <g>, <g>` (the `--group` values without a leading `/`, sorted by name, without duplicates), `files <name>, <name>` (the `-f` inputs as written in findings, in the order given) and `changed files`, in this order. `<environments>` lists the environments checked for at least one unit in scope, sorted by name, or `all` if that is every environment.
 
