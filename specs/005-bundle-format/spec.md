@@ -129,7 +129,7 @@ out/
 
 | Field | Rule |
 | --- | --- |
-| `formatVersion` | integer, starts at 1 and matches the version in the media types; raised only if the manifest changes so much that an older agent could not read `agent.minVersion`, never for a new feature; the agent refuses versions it does not know (spec 004, Upgrades and versions) |
+| `formatVersion` | integer, starts at 1 and matches the version in the media types; raised only if the manifest changes so much that an older agent could not read `agent.minVersion`, never for a new feature; the agent refuses versions it does not know and keeps reading all earlier ones (spec 004, Upgrades and versions) |
 | `agent` | `minVersion`: the lowest agent version that understands every feature the bundle uses, from a table in `gwr`. `gwr render` fails with `BUNDLE_AGENT_VERSION` if the agent in `Gateway.spec.agent.image` of the environment is older; an older agent refuses the bundle and keeps running; unknown fields are ignored with a warning (decided, Andreas, 2026-12-22; spec 004) |
 | `gateway`, `environment` | the agent refuses a bundle for another gateway or environment than it is configured for |
 | `revision` | source revision, set by `gwr bundle --revision`; opaque string; required by `push` |
@@ -271,6 +271,7 @@ The staged order and the rollback in step 10 are assessed: file-based xDS applie
 | `BUNDLE_DIGEST` | `bundle` | content does not match the SHA-256 in `files` or `schedule` |
 | `BUNDLE_SCHEDULE` | `bundle` | entries not numbered 1, 2, … in order; an `at` not after `referenceTime` or not after the previous entry; an entry with neither files nor removals; a target outside `envoy/`; a target both written and removed in one entry; a removal of a target the previous slice does not have |
 | `BUNDLE_FORMAT` | `bundle`, `push` | unknown `formatVersion` or invalid manifest |
+| `BUNDLE_AGENT_BEHIND` | `render` | warning: `Gateway.spec.agent.image` of the environment is older than `gwr` itself; the pipeline should be upgraded only after all agents (spec 004) |
 | `BUNDLE_AGENT_VERSION` | `render`, `bundle` | the bundle needs a newer agent than the version of `Gateway.spec.agent.image` in the environment; the message names the feature and the version it needs |
 | `BUNDLE_PARTIAL` | `push` | `partial: true` |
 | `BUNDLE_REVISION_MISSING` | `push` | empty `revision` |
