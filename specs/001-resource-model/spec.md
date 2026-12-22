@@ -66,7 +66,8 @@ The configuration repository is where teams maintain their resources. It is sepa
 │   ├── label-definitions/<name>.yaml              # kind: LabelDefinition (optional, spec 002)
 │   ├── rulesets/<name>.yaml                       # kind: Ruleset (optional, spec 008)
 │   └── files/                                     # optional: data that platform resources refer to, see Files
-│       └── api-rules/<format>/<file>              # e.g. openapi/style.yaml (spec 008)
+│       ├── api-rules/<format>/<file>              # e.g. openapi/style.yaml (spec 008)
+│       └── trusted-roots/<name>.json              # Sigstore trusted roots for keyless signers (spec 007)
 └── groups/<path>/                                 # e.g. groups/sales/orders/
     ├── group.yaml                                 # kind: Group
     ├── group.<env>.yaml                           # kind: GroupOverride (optional)
@@ -94,6 +95,7 @@ Decided: data files lie in one directory `files/` per group and for the platform
 | `files/api-specs/` | OpenAPI documents (YAML or JSON), WSDL, XSD | the API, below it the version, e.g. `invoices/1.4.2/openapi.yaml` (spec 009) | `openapi` or `wsdl` of an API, `x-type: file` in a policy's config |
 | `files/api-rules/` | rules for API documents, e.g. in the Spectral format | the format, e.g. `openapi/style.yaml` | `openapi` of a rule in a `Ruleset` (spec 008) |
 | `files/policy-data/` | other files a policy needs | the policy definition, e.g. `waf/custom-rules.conf` | `x-type: file` in a policy's config |
+| `files/trusted-roots/` | Sigstore trusted roots (JSON), only below `platform/` | none, e.g. `github.json` | `keyless.trustedRoot` of a signer in `Environment.spec.trust` (spec 007) |
 
 - **The field decides the type, not the file name.** `openapi` of an API expects an OpenAPI document, `openapi` of a rule a file in the Spectral format, and a policy defines what it expects.
 - **The first level is checked** (`FILE_LOCATION`), the second is a convention. Files that several APIs share can lie in a directory of their own, e.g. `api-specs/shared/types.xsd`.
@@ -261,6 +263,20 @@ spec:
 ```
 
 The secret store replaces a separate `SecretProvider` resource. A client's secret hash is found at `<pathPrefix>/<group-path>/<client>` unless the client overrides `credential.path`.
+
+`trust` is optional and holds the public keys or keyless identities whose signatures the environment accepts, and a verification mode per artifact class. Without it nothing is verified (decided). Fields, modes and their effect are defined in [spec 007](../007-artifact-signing/spec.md); `gwr validate` checks them with the rules under Trust.
+
+```yaml
+spec:
+  trust:
+    signers:
+      - name: config-pipeline-prod
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          ...
+    verify:
+      bundle: { signers: [config-pipeline-prod] }    # mode enforce by default
+```
 
 ### PolicyDefinition
 
@@ -432,6 +448,20 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `EXEMPTION_EXPIRED` | warning | `expires` in the past; the exemption no longer applies |
 | `EXEMPTION_EXPIRING` | warning | `expires` within the next 30 days |
 
+### Trust
+
+Rules for `Environment.spec.trust`, defined in spec 007:
+
+| Code | Severity | Rule |
+| --- | --- | --- |
+| `TRUST_SIGNER_INVALID` | error | invalid PEM or key type, both or neither of `publicKey` and `keyless`, both or neither of `subject` and `subjectRegexp`, invalid or unanchored regexp |
+| `TRUST_SIGNER_UNKNOWN` | error | `verify.<class>.signers` names a signer not in `signers` |
+| `TRUST_SIGNERS_MISSING` | error | `mode` is `enforce` or `warn` but `signers` is empty |
+| `TRUST_ROOT_MISSING` | error | `keyless.trustedRoot` names no existing file, or the file is not a Sigstore trusted root; a path outside `files/trusted-roots/` produces `FILE_LOCATION` |
+| `TRUST_SIGNER_UNUSED` | warning | a signer no class refers to |
+
+An environment without `trust` produces no finding.
+
 Expiry is always a warning. Time passing must never turn a passing repository into a failing one; expired contracts and exemptions are simply left out, and the gateway switches them off at their expiry instant by itself (spec 002). `EXEMPTION_TOO_LONG` can only become true when an exemption is written or changed, never by time passing.
 
 The validation date is today in UTC, or the value of `--now` (`YYYY-MM-DD`) for reproducible runs. `gwr render` takes the same option as its reference date (spec 002).
@@ -561,6 +591,7 @@ JUnit: one `testsuite` named `gwr validate`, one `testcase` per file, one `failu
 21. `groups/sales/orders/group.yaml` without `owner` is valid because `groups/sales/group.yaml` sets one; `groups/sales/group.yaml` without `owner` produces `GROUP_OWNER`.
 22. A group `a/b/c/d/e` produces `GROUP_DEPTH`, a segment `team--x` or `files` produces `GROUP_SEGMENT`, and `groups/sales/orders/group.yaml` without `groups/sales/group.yaml` produces `GROUP_MISSING`.
 23. `client: sales/orders/orders-app` in a contract produces `REF_FORM`.
+24. An environment whose `trust.verify.bundle.signers` names an unknown signer produces `TRUST_SIGNER_UNKNOWN`; an environment without `trust` produces no finding.
 
 ## Open questions
 
