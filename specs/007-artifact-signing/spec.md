@@ -340,7 +340,7 @@ Exit codes and output formats follow spec 001.
 | 001 | `Environment.spec.trust` in the example, the `TRUST_*` findings under "Trust", `files/trusted-roots/` in the layout and in the Files table, acceptance criterion 24 | done in this pull request |
 | 005 | format; manifest field `signature.required`; `push --hold`; `PUSH_SIGNATURE_REQUIRED`, `PUSH_SIGNATURE_INVALID`; `push --existing --platform` verifies against the environment and moves the tag; receipt written by the call that moves the tag; verification modes in step 2 | done in this pull request; receipt signature later |
 | 004 | `trust` in `GWR_AGENT_CONFIG` is a copy of `Environment.spec.trust` with embedded trusted roots; mode handling; Wasm signature check (replaces "No separate module signature"); signature stored in the state and checked after restarts; `bundle.layout` verifies only unless `mode: off`; new codes and metric | adopted in pull request #6 |
-| 004 | status records (V1): agent setting `status.signingKey`, signing before the tag is set, `AGENT_STATUS_SIGN` (I-14) | sent to the spec 004 thread |
+| 004 | status records (V1): agent setting `status.signingKey`, signing before the tag is set, `AGENT_STATUS_SIGN` (I-14) | adopted in pull request #6 |
 | 005 | manifest field `status` with mode and signers for `push --wait` (I-14) | once status records are decided |
 | 003 | `gwr render` sets `signature.required` in the manifest; later `promotion.signers` and `status` | for spec 003 |
 | workload spec | `--format admission-policy`; trust and trusted roots in the agent configuration | for the later workload spec |
