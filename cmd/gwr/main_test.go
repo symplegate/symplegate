@@ -18,7 +18,6 @@ func TestRun(t *testing.T) {
 		{name: "no arguments", args: []string{}, exit: exitOK, stdout: "validate"},
 		{name: "help command", args: []string{"help", "schema"}, exit: exitOK, stdout: "export"},
 		{name: "schema without subcommand", args: []string{"schema"}, exit: exitOK, stdout: "export"},
-		{name: "validate is a stub", args: []string{"validate"}, exit: exitUsage, stderr: "gwr: not implemented"},
 		{name: "schema export is a stub", args: []string{"schema", "export", "out"}, exit: exitUsage, stderr: "gwr: not implemented"},
 		{name: "unknown flag", args: []string{"validate", "--group", "billing"}, exit: exitUsage, stderr: "gwr: unknown flag: --group"},
 		{name: "unknown command", args: []string{"render"}, exit: exitUsage, stderr: `gwr: unknown command "render"`},

@@ -1,0 +1,148 @@
+// Package finding defines what gwr reports: a finding with its code,
+// severity, position and message, the order of findings, and the registry of
+// codes. It imports no other package of gwr, so that every stage and every
+// later spec can report findings.
+package finding
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// Severity of a finding. Errors fail a run, warnings fail it only with
+// --strict, info never does.
+type Severity int
+
+const (
+	Info Severity = iota + 1
+	Warning
+	Error
+)
+
+func (s Severity) String() string {
+	switch s {
+	case Info:
+		return "info"
+	case Warning:
+		return "warning"
+	case Error:
+		return "error"
+	}
+	return fmt.Sprintf("Severity(%d)", int(s))
+}
+
+// Code is the stable identifier of a rule, such as CONTRACT_PLAN.
+type Code string
+
+var defined = map[Code]bool{}
+
+// Define registers a code and returns it. A package that reports findings
+// defines each of its codes once, in a package-level variable; defining a
+// code twice panics.
+func Define(name string) Code {
+	c := Code(name)
+	if defined[c] {
+		panic(fmt.Sprintf("finding: code %s defined twice", name))
+	}
+	defined[c] = true
+	return c
+}
+
+// Defined returns every defined code, sorted.
+func Defined() []Code {
+	codes := make([]Code, 0, len(defined))
+	for c := range defined {
+		codes = append(codes, c)
+	}
+	slices.Sort(codes)
+	return codes
+}
+
+// Position is where a finding points. File is relative to the repository
+// root and uses /, or is an -f input as given, or <stdin>. Line and Column
+// start at 1; a finding about a file as a whole is at 1:1.
+type Position struct {
+	File   string
+	Line   int
+	Column int
+}
+
+// UnitKind is the kind of a scope unit.
+type UnitKind int
+
+const (
+	// UnitGroup is a group; Key is its path, e.g. sales/orders.
+	UnitGroup UnitKind = iota + 1
+	// UnitContract is a contract; Key is "<client>><api>", both in the form
+	// <group-path>:<name>.
+	UnitContract
+	// UnitPlatform is a resource or other file below the platform directory;
+	// Key is its path relative to that directory, or for a piped resource
+	// the path its identity states.
+	UnitPlatform
+	// UnitFile is a file that no other unit holds: an -f input that does not
+	// parse, or a file directly below groups/; Key is the file as written in
+	// findings.
+	UnitFile
+)
+
+// Unit is a part of the repository that a scope can select. A finding
+// belongs to one or more units, e.g. two for findings that involve two
+// resources.
+type Unit struct {
+	Kind UnitKind
+	Key  string
+}
+
+// Finding is one problem found in a repository.
+type Finding struct {
+	Code     Code
+	Severity Severity
+	Position
+	Message string
+	Units   []Unit
+}
+
+// Compare orders findings by file (byte by byte), line, column, code and
+// message.
+func Compare(a, b Finding) int {
+	return cmp.Or(
+		strings.Compare(a.File, b.File),
+		cmp.Compare(a.Line, b.Line),
+		cmp.Compare(a.Column, b.Column),
+		strings.Compare(string(a.Code), string(b.Code)),
+		strings.Compare(a.Message, b.Message),
+	)
+}
+
+// Sort sorts findings in report order and drops exact duplicates: findings
+// with the same code, file, line, column and message. It reuses the slice.
+func Sort(fs []Finding) []Finding {
+	slices.SortStableFunc(fs, Compare)
+	return slices.CompactFunc(fs, func(a, b Finding) bool { return Compare(a, b) == 0 })
+}
+
+// Counts holds the number of findings per severity.
+type Counts struct {
+	Errors   int
+	Warnings int
+	Infos    int
+}
+
+// Count counts findings by severity.
+func Count(fs []Finding) Counts {
+	var c Counts
+	for _, f := range fs {
+		switch f.Severity {
+		case Error:
+			c.Errors++
+		case Warning:
+			c.Warnings++
+		case Info:
+			c.Infos++
+		}
+	}
+	return c
+}

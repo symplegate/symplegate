@@ -19,7 +19,7 @@ Minimum Go version: 1.26, the oldest release supported upstream in December 2026
 
 - **Variant:** the base `group.yaml`, or its merge with the override of one environment.
 - **Kind registry:** one table with, per kind, the directory pattern, the identity fields, the maps whose keys are names, and the schema file.
-- **Scope unit:** a group, a contract, a platform resource or any other file below the platform directory. The scope maps units to environments; the base variant is in scope for every unit in scope.
+- **Scope unit:** a group, a contract, a platform resource or any other file below the platform directory, or a file no other unit holds (an `-f` input that does not parse, a file directly below `groups/`). The scope maps units to environments; the base variant is in scope for every unit in scope.
 - **Context mode:** the value of `--context`.
 
 ## Module layout
@@ -114,7 +114,7 @@ Pinned by tests in `internal/source` and `internal/schema`, except the facts und
 
 ## Testing
 
-- **Golden tests:** each directory in `testdata/validate/<case>/` contains a `repo/` tree and an `expected.json`. The test runs the command in process with `--format json --now 2027-06-01`, followed by the lines of `args`, and compares `expected.json`; with `expected.txt` or `expected.xml` it runs again with `--format text` or `--format junit`. Optional per case: `args` (one argument per line), `stdin`, `exit`, `expected.txt`, `expected.xml`. `GWR_UPDATE_GOLDEN=1 go test ./...` rewrites golden files.
+- **Golden tests:** each directory in `testdata/validate/<case>/` contains a `repo/` tree and an `expected.json`. The test runs `gwr validate repo` in process, inside the case directory, with `--format json --now 2027-06-01`, followed by the lines of `args`, and compares `expected.json`; with `expected.txt` or `expected.xml` it runs again with `--format text` or `--format junit`. Optional per case: `args` (one argument per line), `stdin`, `exit`, `expected.txt`, `expected.xml`. `GWR_UPDATE_GOLDEN=1 go test ./...` rewrites golden files.
 - **Each case** is a minimal valid repository plus one defect, valid under the whole spec, not only under the stages built so far. A later change may alter an earlier `expected.json` only if its pull request names the case and the reason.
 - **At least one case per clause of each rule.** A meta test fails when a code that is defined has no case whose `expected.json` contains only that code; from the section Report and acceptance of `tasks.md` on, it also fails when one of the 56 codes of `spec.md` is not defined.
 - **`valid-examples`** holds the examples of `spec.md`, completed where the spec elides: environment `test`, definitions `rate-limit`, `jwt` and `oas-validation` in full, groups `sales` and `sales/orders`, a second contract, the OpenAPI file the example names, full digests and a real public key in the trust example.
