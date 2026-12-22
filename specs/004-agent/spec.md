@@ -31,6 +31,7 @@ The phase column is a proposal.
 | R-10 | Admin interface only via Unix socket | the agent is the only other user of the socket and only reads | MVP |
 | R-14 | Hardened pod | only the agent holds the ServiceAccount token and the Vault token | V1 |
 | C-04 | `push --wait` | status records (proposal) | V1 |
+| I-14 | Signed status records (spec 007) | `status.signingKey`, see Status records | V1, with status records |
 | G-07 | Detect drift | in-sync state per agent, file integrity check | V1 |
 | G-12 | Promotion rules | applied state in the receipt (proposal) | V1 |
 | – | Expiry of contracts and exemptions on time, without a pipeline run (decided, spec 002) | time slices | with contract expiry |
@@ -129,6 +130,7 @@ status:                          # V1, proposal
 | `credentials.caFile` | no | additional CA bundle for the secret store |
 | `confirmTimeout` | no | default `30s`, per stage |
 | `status.repository` | no | V1, proposal, see Status records |
+| `status.signingKey` | no | V1, with status records: full path of the private signing key in the secret store; without it records are unsigned (spec 007, I-14) |
 | `limits` | no | `bundleBytes` (default 64 MiB), `wasmBytes` (32 MiB), `files` (10000) |
 | `listen` | no | address of the HTTP endpoints, default `:8081` |
 
@@ -408,6 +410,7 @@ No endpoint returns a credential value, a token or file content.
 | `gwr_agent_errors_total` | counter | `code` | status codes of level warning and error |
 | `gwr_agent_registry_throttled_total` | counter | – | registry answers with `429` |
 | `gwr_agent_signature_checks_total` | counter | `class` (`bundle`, `wasm`, `state`), `result` (`valid`, `invalid`, `missing`) | signature checks (spec 007) |
+| `gwr_agent_status_records_total` | counter | `signed` (`true`, `false`), `result` (`written`, `failed`) | status records written (V1) |
 | `gwr_agent_envoy_live` | gauge | – | 1 if Envoy's `/ready` answers 200 |
 
 ## Logs
@@ -440,6 +443,7 @@ JSON lines on standard output with time, level, code, message and, where relevan
 | `AGENT_SLICE_REJECTED` | error | Envoy rejected the files of a time slice | previous slice stays active, retry on credential change or new bundle |
 | `AGENT_DRIFT` | warning | file on disk or version in Envoy differs from the state | file written again |
 | `AGENT_STATUS_RECORD` | warning | status record could not be written (V1) | retry, no effect on the gateway |
+| `AGENT_STATUS_SIGN` | warning | `status.signingKey` is set, but the key cannot be read or used (V1, spec 007) | record written unsigned; key read again with the next refresh |
 
 ## Drift
 
@@ -457,6 +461,7 @@ Proposal, V1. `push --wait` (C-04), promotion (G-12) and an overview of all repl
 - **Where:** a separate repository in the same registry, e.g. `registry.internal/gatewright/status/main`, configured as `status.repository`.
 - **What:** after every result for a digest, the agent pushes a small OCI artifact with `artifactType` `application/vnd.gatewright.status.v1` and an empty layer list. Its config blob is JSON with gateway, environment, pod name, digest, revision, applied time slice, result (`applied` or `rejected`), status codes and time. No values.
 - **Tag:** `<environment>-<digest, 12 hex>-<result>-<pod>`, written once and never moved.
+- **Signature (spec 007, I-14, opt-in):** only if `status.signingKey` is set. The key is a PEM value `{"value": "<PEM>"}` at that full path in the secret store, one key pair per environment, created outside Gatewright; the agent reads and refreshes it with the credentials (`credentials.refreshInterval`) and keeps it only in memory. It uploads the record by digest, signs the digest, uploads the Sigstore bundle as a referrer and sets the tag last, so `push --wait` never sees a record before its signature. If the key cannot be read, the record is written unsigned and `AGENT_STATUS_SIGN` reported; the mode on the verifying side decides whether it counts. `push --wait` verifies against the `status` signers that `gwr render` copies into the manifest (spec 005) and reports `PUSH_STATUS_SIGNATURE`. Keyless signing is not offered, because it would need Fulcio at runtime (spec 007, I-09).
 - **`push --wait`:** belongs to the call that moves the environment tag, i.e. `push` without `--hold` or `push --existing` (spec 007, decision 20). It lists the tags of the status repository with the prefix `<environment>-<digest, 12 hex>-`. It succeeds once `--min-agents` (default 1) different pods report `applied`, fails with exit code 1 as soon as one reports `rejected`, and gives up after `--wait-timeout` (default 5 minutes). `push` thus still contacts only the registry.
 - **Promotion:** `push --wait` writes the number of agents that applied the bundle into the receipt. An `Environment` could later require it in addition to the successful push.
 - **Separate repository:** registries grant push rights per repository. An agent allowed to push to the bundle repository could move the environment tag to an older, still validly signed bundle.
@@ -475,7 +480,8 @@ Alternatives:
 - **File permissions:** files in `/etc/envoy/generated/` get mode 0640 and Envoy's group, directories 0750; validator data gets mode 0644, because it contains no secrets. The agent runs with Envoy's group as its primary group. UIDs and groups come from the workload spec (assessed).
 - **Admin socket:** the agent uses only `GET /ready`, `GET /stats` and `GET /server_info`. It never calls mutating endpoints and never `/config_dump`, which shows Wasm configurations including hashes (concept).
 - **Endpoints:** no value in any answer; `/sync` takes no input and is rate-limited.
-- **Registry rights:** read for the bundle repository and the artifact repositories; push only for the status repository (V1). One pull identity per environment, so a test environment cannot use up the rate limit of prod.
+- **Status signing key:** like a credential value, it never appears in the state, a file, a log, a metric or a status record, and Envoy never sees it.
+- **Registry rights:** read for the bundle repository and the artifact repositories; push only for the status repository (V1), including the referrers of signed records. One pull identity per environment, so a test environment cannot use up the rate limit of prod.
 
 ## Outside Kubernetes
 
@@ -505,6 +511,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 20. A registry that answers `429` with `Retry-After: 20` gets no further request from the agent for 20 seconds; the running configuration does not change, and `gwr_agent_registry_throttled_total` increases.
 21. Status records (V1): after an apply, the status repository holds a tag `<environment>-<digest>-applied-<pod>`; `push --wait --min-agents 2` succeeds once two pods report `applied` and fails when one reports `rejected`.
 22. Signatures: the agent meets acceptance criteria 2, 3, 4, 6 and 10 of spec 007 (modes `enforce`, `warn` and `off`, no referrers request without `trust`, Wasm module signatures, stored signature after a restart).
+23. Signed status records (V1): with `status.signingKey`, the record's tag appears only after its signature referrer exists, and the signature verifies offline with the environment's public key. With the key missing from the store, the record is written unsigned, `AGENT_STATUS_SIGN` is reported, and `gwr_agent_status_records_total{signed="false"}` increases.
 
 ## Changes needed in other specs
 
@@ -520,6 +527,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 008, 002 | rules with `target: client` and `scope.client` in exemptions, so that the platform can require pinned versions, e.g. in prod (P-14) | decided, done in this pull request |
 | 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials, artifacts and sockets cover every slice | adopted in pull request #5 (`schedule`, step 7) |
 | 007 | `trust` as a copy of `Environment.spec.trust`, modes, Wasm signatures, signature in the state, new codes and metric | adopted from pull request #8 (decided) |
+| 007 | signed status records: `status.signingKey`, tag set after the signature, `AGENT_STATUS_SIGN` (I-14) | adopted from pull request #8 (proposal, with status records) |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
 
 ## Open questions
