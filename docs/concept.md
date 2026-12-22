@@ -1164,7 +1164,7 @@ gatewright/
 | catalog definition | in the file name `<name>/<version>.yaml` | – |
 | Helm chart | own | `chart/v0.1.0` |
 
-- The renderer writes the bundle format version into the manifest, and the agent states which versions it reads. Mixed versions during a rollout are thus detected, not misread. Proposal (spec 004, Upgrades and versions): an agent reads the format of its release and the one before, so agents are rolled out first and the pipeline's `gwr` afterwards; it refuses unknown manifest fields and bundles rendered for a newer Envoy minor version than its own.
+- The renderer writes the bundle format version into the manifest, and the agent states which versions it reads. Mixed versions during a rollout are thus detected, not misread. Proposal (spec 004, Upgrades and versions): an agent reads the format of its release and the one before, so agents are rolled out first and the pipeline's `gwr` afterwards; it ignores unknown manifest fields with a warning, refuses only bundles whose `requires` names a feature it does not know or that were rendered for a newer Envoy minor version than its own, and keeps running with its applied configuration in every case (Andreas, 2026-12-22: unknown fields must never stop the agent).
 - The Envoy version is pinned in one place and used by `envoy --mode validate` in CI, by the end-to-end tests and as the default in `Gateway`. The Go types of the Envoy API from `go-control-plane` are updated with it. Its `envoy` module has its own tags such as `envoy/v1.32.2` (documented in the release list); whether they follow Envoy releases exactly is assessed only.
 
 ## Specification Outline

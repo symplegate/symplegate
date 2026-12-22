@@ -127,7 +127,8 @@ out/
 
 | Field | Rule |
 | --- | --- |
-| `formatVersion` | integer, incremented on every incompatible change and on every new field; the agent refuses versions and fields it does not know, and reads the version of its release and the one before (spec 004, Upgrades and versions; proposal) |
+| `formatVersion` | integer, incremented when the meaning of an existing field changes; the agent refuses versions it does not know, and reads the version of its release and the one before (spec 004, Upgrades and versions; proposal) |
+| `requires` | optional list of features the agent must know to apply the bundle correctly; `gwr` lists a feature only if ignoring it would change what the gateway does. The agent ignores other unknown fields with a warning and refuses a bundle with an unknown feature here (proposal, spec 004) |
 | `gateway`, `environment` | the agent refuses a bundle for another gateway or environment than it is configured for |
 | `revision` | source revision, set by `gwr bundle --revision`; opaque string; required by `push` |
 | `partial` | `true` if rendered with `--group`, `--changed-files` or `-f` (spec 001); `push` and the agent refuse partial bundles |
