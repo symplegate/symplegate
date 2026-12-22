@@ -88,6 +88,7 @@ out/
   "revision": "3f2c1ab9e0d4",
   "partial": false,
   "generator": { "name": "gwr", "version": "0.1.0" },
+  "agent": { "minVersion": "0.1.0" },
   "envoy": { "version": "1.36.2" },
   "promotion": { "after": ["test"] },
   "signature": { "required": true },
@@ -127,8 +128,8 @@ out/
 
 | Field | Rule |
 | --- | --- |
-| `formatVersion` | integer, incremented when the meaning of an existing field changes; the agent refuses versions it does not know, and reads the version of its release and the one before (spec 004, Upgrades and versions; proposal) |
-| `requires` | optional list of features the agent must know to apply the bundle correctly; `gwr` lists a feature only if ignoring it would change what the gateway does. The agent ignores other unknown fields with a warning and refuses a bundle with an unknown feature here (proposal, spec 004) |
+| `formatVersion` | integer, incremented only if the structure of the manifest changes so that older agents cannot read it; the agent refuses versions it does not know (spec 004, Upgrades and versions) |
+| `agent` | `minVersion`: the lowest agent version that understands every feature the bundle uses, from a table in `gwr`. `gwr render` fails with `BUNDLE_AGENT_VERSION` if the agent in `Gateway.spec.agent.image` of the environment is older; an older agent refuses the bundle and keeps running; unknown fields are ignored with a warning (proposal following Andreas, 2026-12-22; spec 004) |
 | `gateway`, `environment` | the agent refuses a bundle for another gateway or environment than it is configured for |
 | `revision` | source revision, set by `gwr bundle --revision`; opaque string; required by `push` |
 | `partial` | `true` if rendered with `--group`, `--changed-files` or `-f` (spec 001); `push` and the agent refuse partial bundles |
@@ -268,6 +269,7 @@ The staged order and the rollback in step 10 are assessed: file-based xDS applie
 | `BUNDLE_DIGEST` | `bundle` | content does not match the SHA-256 in `files` or `schedule` |
 | `BUNDLE_SCHEDULE` | `bundle` | entries not numbered 1, 2, … in order; an `at` not after `referenceTime` or not after the previous entry; an entry with neither files nor removals; a target outside `envoy/`; a target both written and removed in one entry; a removal of a target the previous slice does not have |
 | `BUNDLE_FORMAT` | `bundle`, `push` | unknown `formatVersion` or invalid manifest |
+| `BUNDLE_AGENT_VERSION` | `render`, `bundle` | the bundle needs a newer agent than the version of `Gateway.spec.agent.image` in the environment; the message names the feature and the version it needs |
 | `BUNDLE_PARTIAL` | `push` | `partial: true` |
 | `BUNDLE_REVISION_MISSING` | `push` | empty `revision` |
 | `PUSH_TAG_CONFLICT` | `push` | immutable tag exists with a different digest |

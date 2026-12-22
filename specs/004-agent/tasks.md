@@ -43,7 +43,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 ## Upgrades and versions
 
-- [ ] Supported `formatVersion`s and `requires` features of the release in one place; unknown fields ignored with `AGENT_FORMAT_UNKNOWN_FIELD`; `AGENT_FORMAT` for unknown versions and required features
+- [ ] Own version and supported `formatVersion`s compiled in; `agent.minVersion` check with `AGENT_VERSION`; unknown fields ignored with `AGENT_FORMAT_UNKNOWN_FIELD`; `AGENT_FORMAT` for unknown format versions
 - [ ] `envoy.version` check before writing; `server_info` version parsing; `AGENT_ENVOY_VERSION`, `AGENT_ENVOY_MISMATCH`
 - [ ] Agent version, formats and Envoy version in `/status`, `gwr_agent_build_info` and status records
 
