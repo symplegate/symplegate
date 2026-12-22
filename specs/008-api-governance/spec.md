@@ -591,7 +591,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `RULE_NEEDS_BASE` | info | rules of the ruleset were not checked, or only as warnings, because `--base` is missing |
 | `EXEMPTION_FORM` | error | none or both of `ref` and `rule`, or a field that is not allowed with `rule` |
 
-- **Existing codes apply:** a missing document file is `POLICY_FILE_NOT_FOUND`, one in the wrong directory `FILE_LOCATION`, an unknown `successor` or `rule` is `REF_NOT_FOUND`, and `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_UNUSED`, `EXEMPTION_EXPIRED` and `EXEMPTION_TOO_LONG` apply to rules as they do to policies. For change rules, `EXEMPTION_UNUSED` is not reported, because after the merge nothing is left to exempt.
+- **Existing codes apply:** a missing document file is `POLICY_FILE_NOT_FOUND`, one in the wrong directory `FILE_LOCATION`, an unknown `successor` or `rule` is `REF_NOT_FOUND`, and `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_UNUSED`, `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING` and `EXEMPTION_WILDCARD` apply to rules as they do to policies. For change rules, `EXEMPTION_UNUSED` is not reported, because after the merge nothing is left to exempt.
 - **Location:** findings point to the target, i.e. the entry of the API, route, plan or client in `group.yaml` (or `group.<env>.yaml`, see Client rules), the contract file or the line in the OpenAPI document. A removed API has no location of its own; the finding points to the start of the group's `group.yaml`, or to its former path if the file is gone.
 - **Rule name:** JSON findings of rules have the additional fields `rule` and, if set, `docs`; the text output shows the rule in brackets:
 
@@ -656,4 +656,4 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 1. Should platform rulesets be allowed to use custom JavaScript functions in Spectral files? Proposal: only when a real style guide needs one, and then only from `platform/files/api-rules/`.
 2. Should a deprecated API log which clients still use it? The access log contains `client_id` anyway (O-01); an evaluation is a matter of the log system.
 3. Which rules make sense for WSDL documents (P-11)? Spectral reads only JSON and YAML.
-4. How does a platform binding pass a file of its own to all APIs, e.g. WAF rules? Paths in a policy's config are relative to the group directory today (spec 001). Proposal: in platform resources they are relative to `platform/`. To be decided with the first policy that needs it.
+4. How does a platform binding pass a file of its own to all APIs, e.g. WAF rules? Answered by spec 001 (decided, Andreas, 2026-12-22): in platform resources, paths in a policy's config are relative to the platform directory and lie below `platform/files/policy-data/` or `platform/files/api-specs/`.
