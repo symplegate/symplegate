@@ -29,6 +29,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] Missing client credentials: empty list only for that client, never on an unreachable store (decided, open question 2)
 - [ ] `vault` store in the MVP: Kubernetes login, renewal, KV version 2, mount from the first segment of `pathPrefix` (decided, open questions 3 and 6)
 - [ ] Pinned credential versions: read on bundle load and `/sync` only, never refreshed
+- [ ] Certificates (S-07): formats `pem-certificate` and `pem-private-key`, one read per path and version, PEM and key checks, `AGENT_CERTIFICATE_EXPIRED`, expiry metric; `file` store reads a directory as one field per file (`tls.crt`, `tls.key`)
 
 ## Apply
 
@@ -39,6 +40,12 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] First apply without Envoy, later confirmation
 - [ ] Wasm modules by digest in the CNCF layout; validator data under `<group-path>/<digest>/`, never replaced in place
 - [ ] Removal of files no longer listed, unreferenced modules and unreferenced validator data directories
+
+## Upgrades and versions
+
+- [ ] Supported `formatVersion`s of the release in one place; strict decoding of the manifest; `AGENT_FORMAT`
+- [ ] `envoy.version` check before writing; `server_info` version parsing; `AGENT_ENVOY_VERSION`, `AGENT_ENVOY_MISMATCH`
+- [ ] Agent version, formats and Envoy version in `/status`, `gwr_agent_build_info` and status records
 
 ## Time slices
 

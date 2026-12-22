@@ -173,6 +173,7 @@ spec:
 | `clients.<name>.credential.version` | no | pins the credential to one version of Vault KV version 2 (positive integer); without it the agent refreshes the newest value periodically, with it a rotation is a commit (spec 004) |
 | `apis.<name>.host` | yes | unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL |
+| `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential; `ca` is a PEM file relative to the group directory that the backend's certificate must chain to; both may differ per environment (S-07, proposal, spec 004) |
 | `apis.<name>.description` | no | one or two sentences |
 | `apis.<name>.docs` | no | `https` URL of the documentation |
 | `apis.<name>.openapi`, `apis.<name>.wsdl` | no | OpenAPI or WSDL document, relative to the group directory; at most one of the two (spec 008); its version gives the stage `development` or `stable` (spec 009) |
@@ -406,6 +407,7 @@ All later rules run once on `group.yaml` and once per environment on the merged 
 | `API_HOST_DUPLICATE` | error | the same `host` in two APIs, across all groups |
 | `API_ROUTE_DUPLICATE` | error | two routes of one API with the same path and an overlapping method |
 | `API_ENVIRONMENT` | error | `environments` of an API names an environment that does not exist |
+| `API_UPSTREAM_TLS` | error | `upstreamTls` with an `http` upstream, or `clientCertificate.version` with a secret store other than `vault` (proposal) |
 
 ### Policies and definitions
 

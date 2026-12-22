@@ -25,6 +25,7 @@ The phase column is a proposal.
 | S-02 | Sources: file and environment variable | `file` secret store; `env` for local runs | MVP |
 | S-03 | Sources: Vault and others | `vault` secret store | MVP for Vault (decided) |
 | S-04 | Rotation without restart | periodic refresh, previous hash stays valid | V1 |
+| S-07 | Client certificates towards backends (proposal) | formats `pem-certificate` and `pem-private-key`, checks, rotation, expiry metric | V1 |
 | R-05 | Last valid configuration stays active | checks before writing, rollback when Envoy rejects | MVP |
 | R-06 | Changes without restart, graceful draining | per-file updates in stages; `/envoy/drain` for Envoy's `preStop` hook | MVP |
 | R-09 | Ready only after configuration is loaded | `/ready` and `/envoy/ready` | MVP |
@@ -35,6 +36,7 @@ The phase column is a proposal.
 | G-07 | Detect drift | in-sync state per agent, file integrity check | V1 |
 | G-12 | Promotion rules | applied state in the receipt (proposal) | V1 |
 | – | Expiry of contracts and exemptions on time, without a pipeline run (decided, spec 002) | time slices | with contract expiry |
+| – | Upgrades of agent, Envoy and bundle format without misread configuration (concept, Versions and Releases) | Upgrades and versions (proposal) | MVP |
 
 ## Scope
 
@@ -44,7 +46,8 @@ In scope:
 - Startup, running, on-demand sync, restarts and shutdown.
 - Applying a bundle: stages, write order, confirmation, rollback, removing old files.
 - Switching between the time slices of a bundle.
-- Credentials: secret stores, expected value format, refresh, missing values.
+- Credentials: secret stores, expected value format, refresh, missing values, client certificates towards backends (proposal).
+- Upgrades of the agent, of Envoy and of the bundle format (proposal).
 - Wasm modules, validator data and the agent's state.
 - Endpoints, metrics, logs and status codes.
 - Optional status records for `push --wait`, drift and promotion (decided).
@@ -57,7 +60,7 @@ Out of scope:
 - How Envoy resources are rendered (spec 003).
 - Pod spec, volumes, UIDs, probes as Kubernetes YAML and the bootstrap template (workload spec, later).
 - Local validators and the ext_proc library (own spec).
-- Creating secrets and hashes: done outside Gatewright (decided).
+- Creating secrets, hashes and certificates: done outside Gatewright (decided).
 - xDS over gRPC instead of files (later stage, R-13).
 
 ## Overview
@@ -89,6 +92,8 @@ The workload (`gwr workload render`) passes two environment variables to the age
 # GWR_AGENT_CONFIG, shown as YAML
 gateway: main
 environment: prod
+envoy:
+  version: 1.36.2                # from Gateway.spec.envoy.image
 bundle:
   repository: registry.internal/gatewright/bundles/main
   pollInterval: 10s              # from Gateway.spec.agent, per environment
@@ -118,6 +123,7 @@ status:                          # V1, optional
 | Field | Required | Rule |
 | --- | --- | --- |
 | `gateway`, `environment` | yes | the agent refuses bundles whose manifest names another gateway or environment |
+| `envoy.version` | yes | version of the pod's Envoy image, e.g. `1.36.2`, rendered by the workload from `Gateway.spec.envoy`; see Upgrades and versions |
 | `bundle.repository` | one of the two | one repository per gateway (spec 005) |
 | `bundle.layout` | one of the two | directory with an OCI image layout instead of a registry, for `gwr run` (C-05), tests and operation without a registry (R-12) |
 | `bundle.tag` | no | default: the value of `environment` |
@@ -311,7 +317,7 @@ Contracts and exemptions expire at midnight UTC after their `expires` date. So t
 
 | `type` | Phase | Reads |
 | --- | --- | --- |
-| `file` | MVP | `<pathPrefix>/<path>` as a JSON object, e.g. a key of a mounted Kubernetes Secret placed at this path with `items[].path` |
+| `file` | MVP | `<pathPrefix>/<path>` as a JSON object, e.g. a key of a mounted Kubernetes Secret placed at this path with `items[].path`; a directory is read as one field per file (proposal, see Certificates towards backends) |
 | `env` | MVP | variable `GWR_CREDENTIAL_<PATH>` with a JSON object; `<PATH>` is the path in upper case with every character other than `A-Z` and `0-9` replaced by `_`; for local runs |
 | `vault` | MVP (decided) | KV version 2 at `<pathPrefix>/<path>` |
 | cloud secret managers | later | – |
@@ -337,6 +343,8 @@ Secrets and their hashes are created outside Gatewright (decided). The agent exp
 | `sha256-hex` | `sha256` | one string |
 | `sha256-hex-list` | `sha256`, optional `sha256Previous` | one or two strings; `sha256Previous` keeps the old secret valid during a rotation |
 | `string` | `value` | one string |
+| `pem-certificate` | `certificate` | certificate chain in PEM, leaf first (S-07, proposal) |
+| `pem-private-key` | `privateKey` | unencrypted private key in PEM that matches the leaf certificate (S-07, proposal) |
 
 Hash values must be 64 lowercase hex characters; anything else is malformed.
 
@@ -367,6 +375,21 @@ Two ways, per credential (decided, Andreas, 2026-12-21): a client either pins it
 
 **Without `version`:** the agent reads the values every `credentials.refreshInterval` (load: see Load on registry and secret store). When a value changes, it rewrites only the files listed for that id in the manifest's `credentials` entry, with the same stages, confirmation and rollback as a bundle. Envoy does not restart. With `sha256Previous` the old and the new secret are both valid until the old hash is removed from the store (S-04). The organization's rotation process must keep `sha256Previous` for longer than `refreshInterval` after the new hash is written, so that every agent has read the new value before the old one disappears.
 
+### Certificates towards backends
+
+Proposal (S-07). A client certificate that Envoy presents to an `https` backend (mTLS) is a credential like any other: the API references it in the resource model (`upstreamTls.clientCertificate`, spec 001), the secret store holds certificate and key, and the agent inserts them into the SDS file that the cluster uses (spec 003).
+
+```json
+{ "certificate": "-----BEGIN CERTIFICATE-----\n...", "privateKey": "-----BEGIN PRIVATE KEY-----\n..." }
+```
+
+- **Two entries, one value:** the manifest has one `pem-certificate` and one `pem-private-key` entry with the same `path` and `version` (spec 005). The agent reads such a path once per load or refresh and fills both from that one answer, so certificate and key always come from the same version of the secret.
+- **Checks before writing:** both parse as PEM, the chain starts with the leaf, and the key matches the leaf's public key. Otherwise the change is refused with `AGENT_CREDENTIAL_MALFORMED` and the previous files stay. A missing value refuses the bundle, as for every format other than client hashes.
+- **Expiry:** `gwr_agent_certificate_expiry_timestamp_seconds` and `/status` show `notAfter` of every applied leaf. A leaf past `notAfter` is still applied and reported as `AGENT_CERTIFICATE_EXPIRED`, because refusing it would not keep the connection to the backend working either.
+- **Rotation:** without `version`, the process that issues certificates writes the new pair into the store, and the agent picks it up within `credentials.refreshInterval`. No overlap is needed, because the backend trusts the issuing CA, not the single certificate; the new pair only has to be written at least `refreshInterval` before the old one expires. With `version`, a rotation is a commit, as for client hashes. The agent rewrites only the SDS file, with the same confirmation and rollback as any other file. Envoy uses the new certificate for new connections, and existing connections keep the old one (assessed).
+- **Mounted Kubernetes TLS Secret (proposal):** with the `file` store, a path that is a directory is read as one field per file, and the keys `tls.crt` and `tls.key` of a Kubernetes TLS Secret count as `certificate` and `privateKey`. A certificate from cert-manager can thus be mounted directly, without the agent talking to the Kubernetes API.
+- **Not covered:** issuing certificates, e.g. from the Vault PKI secrets engine, which would mean writing to Vault; encrypted private keys; certificates for the listeners, because TLS terminates at the load balancer (concept).
+
 ## Artifacts and state
 
 - **Wasm modules:** pulled as `image@digest`. The image must match `allowedSources`. The agent accepts OCI artifacts in the [Wasm OCI artifact layout](https://tag-runtime.cncf.io/wgs/wasm/deliverables/wasm-oci-artifact/) of the CNCF with exactly one layer of media type `application/wasm` (documented there); other formats are refused (decided). It checks the layer digest and `limits.wasmBytes` and writes the module to the path from the manifest (`wasm/<name>-<digest>.wasm`), which is never overwritten.
@@ -374,6 +397,24 @@ Two ways, per credential (decided, Andreas, 2026-12-21): a client either pins it
 - **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/<digest>/<path>` in stage 1, before the configuration that points to it. `<digest>` changes with the content (spec 005), so changed data always gets a new directory and an existing file is never replaced in place; a document and the files it references switch together. Old directories are removed in stage 5, once no configuration references them. Each file is still written by atomic rename, so a validator never reads a partly written file.
 - **State in `/var/lib/gwr/`:** `state.json` (applied and previous digest, the valid signature of the applied bundle, Wasm verification results, applied time slice, version and SHA-256 of every written file, rejected digests and slices), the rendered content of the applied and the previous bundle with placeholders, and Wasm modules by digest. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
 - **Registry unreachable:** running pods are not affected (R-05). An agent restart continues from the state without the registry, and an Envoy restart reads the files from its volume. A new pod needs the registry. For that case the installation runs a registry mirror or pull-through cache in the cluster, which also covers the container images; the agent does not change and has no persistent cache volume (E-09, decided, Andreas, 2026-12-22). A persistent volume would not help a new pod on another node anyway.
+
+## Upgrades and versions
+
+Proposal. `gwr`, `gwr-agent` and the bundle format share one version, Envoy has its own, pinned in `Gateway.spec.envoy` (concept, Versions and Releases). Agent and Envoy change with a pod rollout of the workload, the bundle format with the `gwr` the pipeline uses.
+
+| Upgrade | Rolled out by | Order |
+| --- | --- | --- |
+| agent, including a new bundle format | workload (`Gateway.spec.agent.image`) | first |
+| `gwr`, which writes the new bundle format | pipeline | after all agents of the environment run the new release |
+| Envoy | workload (`Gateway.spec.envoy.image`) | first |
+| bundles rendered for the new Envoy | pipeline | after the new pods run |
+
+- **Bundle formats:** an agent reads the `formatVersion` that `gwr` of its release writes and the one before. A release that changes the format thus ships an agent that reads both. An agent that gets a newer format refuses it with `AGENT_FORMAT` and keeps its configuration; its status record reports `rejected`, so `push --wait` fails instead of reporting success.
+- **Strict manifest:** the agent also refuses a manifest with a field it does not know (`AGENT_FORMAT`). An agent that ignored a new field could apply a wrong state, e.g. ignore `schedule` and keep expired contracts active. Every new manifest field therefore comes with a new `formatVersion`.
+- **Envoy version:** the manifest's `envoy.version` names the Envoy version the bundle was rendered and validated for (spec 005). The agent refuses a bundle for a newer minor version than its `envoy.version` with `AGENT_ENVOY_VERSION`, before it writes anything, because the bundle may use fields that this Envoy does not know. Bundles for the same or an older minor version are accepted: in the v3 API no field is ever removed, and Envoy never removes the implementation of a deprecated field (documented, [API versioning](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/API_VERSIONING.md)). Patch versions are ignored.
+- **Why the configured version:** at the first apply Envoy is not running yet, so the agent compares with `envoy.version` from its configuration. Once Envoy runs, it reads `version` from `GET /server_info` (format `<revision>/<version>/<status>/<build type>/<TLS library>`, documented in source v1.36.2, `version.cc`) and reports `AGENT_ENVOY_MISMATCH` if the minor version differs, e.g. because the image was overridden.
+- **During an Envoy upgrade,** new pods start with the bundle that is still tagged, which is older and accepted. If the new bundle is pushed too early, old pods refuse it and keep running unchanged until they are replaced.
+- **Agent upgrades are pod rollouts.** The state lives in the pod's volume, so a new agent never reads the state of an older one. `/status`, `gwr_agent_build_info` and status records report the agent version, the formats it reads and the Envoy version, so the pipeline can see when every agent of an environment runs the new release.
 
 ## Endpoints
 
@@ -399,8 +440,10 @@ On `listen` (default `:8081`):
                "slice": { "index": 1, "from": "2027-04-01T00:00:00Z" } },
   "nextSlice": { "index": 2, "from": "2027-07-01T00:00:00Z" },
   "inSync": true,
-  "envoy": { "live": true, "confirmed": true },
+  "agent": { "version": "0.1.0", "formats": [1] },
+  "envoy": { "live": true, "confirmed": true, "version": "1.36.2" },
   "credentials": { "total": 212, "missing": ["billing.new-app"] },
+  "certificates": [ { "id": "billing.invoices-upstream", "notAfter": "2027-03-01T12:00:00Z" } ],
   "lastError": { "code": "AGENT_SECRET_STORE", "at": "2026-12-21T16:58:00Z" }
 }
 ```
@@ -417,6 +460,8 @@ On `drainListen` (default `:8082`):
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
+| `gwr_agent_build_info` | gauge, always 1 | `version`, `formats` (e.g. `1,2`), `envoy` | agent version, bundle formats it reads, configured Envoy version |
+| `gwr_agent_certificate_expiry_timestamp_seconds` | gauge | `credential` | `notAfter` of the applied leaf certificate per `pem-certificate` id (S-07) |
 | `gwr_agent_bundle_info` | gauge, always 1 | `state` (`desired`, `applied`), `digest`, `revision` | which bundle the tag points to and which one runs |
 | `gwr_agent_in_sync` | gauge | – | 1 if the applied digest equals the desired one, the effective time slice is applied, and files and Envoy versions match the state |
 | `gwr_agent_slice` | gauge | – | index of the applied time slice |
@@ -448,14 +493,17 @@ JSON lines on standard output with time, level, code, message and, where relevan
 | `AGENT_STATE_SIGNATURE` | error | the stored bundle fails verification after a container restart | state discarded, bundle loaded again; `/ready` 503 until applied |
 | `AGENT_TARGET` | error | manifest names another gateway or environment | bundle refused |
 | `AGENT_PARTIAL` | error | `partial: true` | bundle refused |
-| `AGENT_FORMAT` | error | unknown `formatVersion` or invalid manifest | bundle refused |
+| `AGENT_FORMAT` | error | unknown `formatVersion`, unknown manifest field or invalid manifest | bundle refused |
+| `AGENT_ENVOY_VERSION` | error | the bundle was rendered for a newer Envoy minor version than `envoy.version` | bundle refused before anything is written |
+| `AGENT_ENVOY_MISMATCH` | warning | the running Envoy's `server_info` names another minor version than `envoy.version` | reported; checks keep using `envoy.version` |
 | `AGENT_CONTENT` | error | path rule, digest, unlisted file or limit violated | bundle refused |
 | `AGENT_SOURCE` | error | bundle repository or artifact outside `allowedSources` | bundle refused |
 | `AGENT_ARTIFACT` | error | module not found, wrong digest or unsupported format | bundle refused |
 | `AGENT_SERVICE_MISSING` | error | socket of a service listed in the manifest missing | bundle refused |
 | `AGENT_SECRET_STORE` | warning | store unreachable, login failed or server error | nothing written, retry |
 | `AGENT_CREDENTIAL_MISSING` | warning or error | value not found; level by format, see Missing values | client denied or bundle refused |
-| `AGENT_CREDENTIAL_MALFORMED` | warning or error | value has the wrong form | same as above |
+| `AGENT_CREDENTIAL_MALFORMED` | warning or error | value has the wrong form, or a private key does not match its certificate | same as above |
+| `AGENT_CERTIFICATE_EXPIRED` | warning | an applied leaf certificate is past its `notAfter` (S-07) | applied anyway; the backend decides |
 | `AGENT_ENVOY_UNAVAILABLE` | warning | admin socket does not answer | no apply, retry |
 | `AGENT_ENVOY_REJECTED` | error | Envoy rejected a file | rollback, digest marked |
 | `AGENT_ENVOY_TIMEOUT` | error | no confirmation within `confirmTimeout` | rollback, digest marked |
@@ -478,7 +526,7 @@ Together with the comparison of desired and applied digest and of effective and 
 Decided (Andreas, 2026-12-22), V1, optional. `push --wait` (C-04), promotion (G-12) and an overview of all replicas need a place outside the pod where the agents report which bundle they run. An agent writes status records only if `status.repository` is set, and signs them only if `status.signingKey` is set as well. An installation without status records does not use `push --wait`; it would find no records and give up after `--wait-timeout`.
 
 - **Where:** a separate repository in the same registry, e.g. `registry.internal/gatewright/status/main`, configured as `status.repository`.
-- **What:** after every result for a digest, the agent pushes a small OCI artifact with `artifactType` `application/vnd.gatewright.status.v1` and an empty layer list. Its config blob is JSON with gateway, environment, pod name, digest, revision, applied time slice, result (`applied` or `rejected`), status codes and time. No values.
+- **What:** after every result for a digest, the agent pushes a small OCI artifact with `artifactType` `application/vnd.gatewright.status.v1` and an empty layer list. Its config blob is JSON with gateway, environment, pod name, agent version, digest, revision, applied time slice, result (`applied` or `rejected`), status codes and time. No values.
 - **Tag:** `<environment>-<digest, 12 hex>-<result>-<pod>`, written once and never moved.
 - **Signature (spec 007, I-14, opt-in):** only if `status.signingKey` is set. The key is a PEM value `{"value": "<PEM>"}` at that full path in the secret store, one key pair per environment, created outside Gatewright; the agent reads and refreshes it with the credentials (`credentials.refreshInterval`) and keeps it only in memory. It uploads the record by digest, signs the digest, uploads the Sigstore bundle as a referrer and sets the tag last, so `push --wait` never sees a record before its signature. If the key cannot be read, the record is written unsigned and `AGENT_STATUS_SIGN` reported; the mode on the verifying side decides whether it counts. `push --wait` verifies against the `status` signers that `gwr render` copies into the manifest (spec 005) and reports `PUSH_STATUS_SIGNATURE`. Keyless signing is not offered, because it would need Fulcio at runtime (spec 007, I-09).
 - **`push --wait`:** belongs to the call that moves the environment tag, i.e. `push` without `--hold` or `push --existing` (spec 007, decision 20). It lists the tags of the status repository with the prefix `<environment>-<digest, 12 hex>-`. It succeeds once `--min-agents` (default 1) different pods report `applied`, fails with exit code 1 as soon as one reports `rejected`, and gives up after `--wait-timeout` (default 5 minutes). `push` thus still contacts only the registry.
@@ -533,6 +581,9 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 22. Signatures: the agent meets acceptance criteria 2, 3, 4, 6 and 10 of spec 007 (modes `enforce`, `warn` and `off`, no referrers request without `trust`, Wasm module signatures, stored signature after a restart).
 23. Signed status records (V1): with `status.signingKey`, the record's tag appears only after its signature referrer exists, and the signature verifies offline with the environment's public key. With the key missing from the store, the record is written unsigned, `AGENT_STATUS_SIGN` is reported, and `gwr_agent_status_records_total{signed="false"}` increases.
 24. Draining: `GET /envoy/drain` calls `POST /drain_listeners?graceful` on the admin socket exactly once, `/envoy/ready` then answers 503, the hook is answered after `drainTime`, and the recording file writer shows no write afterwards, also when a new bundle or a time slice boundary arrives. A second call during the drain does not reach Envoy. With the admin socket gone, the endpoint answers 503 at once.
+25. Formats: an agent of a release that reads formats 1 and 2 applies bundles of both. A bundle with `formatVersion: 3` or with an unknown manifest field is refused with `AGENT_FORMAT`, nothing is written, and the status record reports `rejected`.
+26. Envoy version: with `envoy.version: 1.36.2`, bundles for `1.35.4` and `1.36.0` are applied, a bundle for `1.37.0` is refused with `AGENT_ENVOY_VERSION` before any file is written, also at the first apply while Envoy is not running. A fake admin server reporting `.../1.37.1/Clean/RELEASE/BoringSSL` in `server_info` leads to `AGENT_ENVOY_MISMATCH`.
+27. Certificates: with a store value whose key does not match the certificate, the bundle is refused with `AGENT_CREDENTIAL_MALFORMED`. With a matching pair, the SDS file holds both PEM strings, `gwr_agent_certificate_expiry_timestamp_seconds` equals the leaf's `notAfter`, and a new pair in the store rewrites only that SDS file within `refreshInterval`. Certificate and key always come from one read of the store, also when the value changes between two refreshes. A directory with `tls.crt` and `tls.key` under the `file` store gives the same result.
 
 ## Changes needed in other specs
 
@@ -549,6 +600,11 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials, artifacts and sockets cover every slice | adopted in pull request #5 (`schedule`, step 7) |
 | 007 | `trust` as a copy of `Environment.spec.trust`, modes, Wasm signatures, signature in the state, new codes and metric | adopted from spec 007 (decided) |
 | 007 | signed status records: `status.signingKey`, tag set after the signature, `AGENT_STATUS_SIGN` (I-14) | adopted from spec 007 (with status records, optional) |
+| 005 | `envoy.version` is checked by the agent instead of being informational; unknown manifest fields are refused, so every new field needs a new `formatVersion` | proposal, done in this pull request |
+| 005 | formats `pem-certificate` and `pem-private-key`; such placeholders stand in the `inline_string` of an SDS `tls_certificate` | proposal, done in this pull request |
+| 001 | `apis.<name>.upstreamTls` with `clientCertificate` and `ca` (S-07) | proposal, done in this pull request |
+| 003 | render `upstreamTls` as a cluster transport socket with an SDS `tls_certificate`; validate with fixed test values if `envoy --mode validate` parses SDS files | for spec 003 |
+| – | workload: `envoy.version` in `GWR_AGENT_CONFIG` from `Gateway.spec.envoy.image` | for the workload spec |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
 
 ## Open questions

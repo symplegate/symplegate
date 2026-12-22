@@ -127,11 +127,12 @@ out/
 
 | Field | Rule |
 | --- | --- |
-| `formatVersion` | integer, incremented on every incompatible change; the agent refuses versions it does not know |
+| `formatVersion` | integer, incremented on every incompatible change and on every new field; the agent refuses versions and fields it does not know, and reads the version of its release and the one before (spec 004, Upgrades and versions; proposal) |
 | `gateway`, `environment` | the agent refuses a bundle for another gateway or environment than it is configured for |
 | `revision` | source revision, set by `gwr bundle --revision`; opaque string; required by `push` |
 | `partial` | `true` if rendered with `--group`, `--changed-files` or `-f` (spec 001); `push` and the agent refuse partial bundles |
-| `generator`, `envoy` | informational; `envoy.version` is the version the pipeline validated against |
+| `generator` | informational |
+| `envoy` | `version`: the Envoy version the bundle was rendered and validated for, from `Gateway.spec.envoy`. The agent refuses a bundle for a newer minor version than its own Envoy (proposal, spec 004) |
 | `promotion` | copied from the `Environment`; lets `push` check promotion without reading the repository |
 | `signature.required` | `true` if the environment's `trust.verify.bundle.mode` is `enforce` (spec 007); `push` then uploads only with `--hold`, and the environment tag moves only through `push --existing`, which verifies the signature |
 | `status` | only if the environment lists `status` under `trust.verify`: its `mode` and the public material of its signers (spec 007, I-14), so `push --wait` verifies status records without reading the repository |
@@ -165,8 +166,11 @@ Contracts and exemptions expire. So that an expiry takes effect on the gateway a
 | `string` | string scalar |
 | `sha256-hex` | string scalar, 64 lowercase hex characters |
 | `sha256-hex-list` | sequence of one or two such strings, for rotation |
+| `pem-certificate` | string scalar, PEM certificate chain, leaf first (S-07, proposal) |
+| `pem-private-key` | string scalar, PEM private key matching that leaf (S-07, proposal) |
 
 - **Only where Envoy does not check the format.** Placeholders appear only in configuration that Envoy passes on unchecked: Wasm plugin `configuration`, gRPC initial metadata and generic secrets in SDS files. This keeps `envoy --mode validate` working with placeholders in place. The renderer guarantees this (spec 003). Which fields Envoy leaves unchecked is assessed, not verified.
+- **Exception for certificates (S-07, proposal):** `pem-certificate` and `pem-private-key` stand in `certificate_chain.inline_string` and `private_key.inline_string` of an SDS `tls_certificate`, which Envoy parses as PEM when it builds the TLS context. The two entries share `path` and `version`, so the agent fills both from one read (spec 004). Whether `envoy --mode validate` reads SDS files is not documented (assessed); if it does, the pipeline validates a copy with fixed test values (spec 003).
 - `render` never writes a credential value. Literal values in policy configuration are already rejected by `POLICY_CREDENTIAL_LITERAL` (spec 001).
 - The secret store's address and authentication are not part of the bundle. The agent gets them from the workload (`Environment.secretStore`).
 

@@ -88,7 +88,8 @@ type Store interface {
 }
 ```
 
-- `file`: `os.ReadFile(filepath.Join(pathPrefix, path))`, JSON object. A missing file is `ErrNotFound`.
+- `file`: `os.ReadFile(filepath.Join(pathPrefix, path))`, JSON object; a directory gives one field per regular file, with `tls.crt` and `tls.key` mapped to `certificate` and `privateKey`. A missing file is `ErrNotFound`.
+- Certificates: `crypto/x509` and `crypto/tls.X509KeyPair` for the PEM and key checks (standard library).
 - `env`: `os.LookupEnv`; the variable name is derived from the path. Two paths that map to the same variable name are a configuration error.
 - `vault`: login `POST /v1/auth/kubernetes/login`, renew `POST /v1/auth/token/renew-self`, read `GET /v1/<mount>/data/<rest>`, with `?version=<n>` for a pinned credential; 404 is `ErrNotFound`, every other non-2xx answer an error. The token never leaves the client struct, and errors are built without request or response bodies.
 
