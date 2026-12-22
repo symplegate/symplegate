@@ -1112,7 +1112,9 @@ gatewright/
 │   ├── oas-validator/            # local ext_proc service (V-01)
 │   └── wsdl-validator/           # local ext_proc service (V-02), if written in Go
 ├── internal/
-│   ├── model/ load/ merge/ validate/ report/   # spec 001
+│   ├── finding/ source/ load/ schema/ merge/ model/ index/ validate/ report/   # spec 001
+│   ├── document/                 # files a document refers to (spec 001, extended by 009)
+│   ├── trust/                    # trust configuration and its checks (spec 001, extended by 007)
 │   ├── resolve/                  # effective policy chain (spec 002)
 │   ├── render/                   # Envoy xDS from the resolved model (spec 003)
 │   │   ├── custom/               # generic adapters for wasm, extProc, extAuthz
@@ -1151,6 +1153,8 @@ gatewright/
 - **Tool chain:** decided (Andreas, 2026-12-22): `go 1.26.0` in `go.mod`, the oldest Go release supported upstream in December 2026; the exact tool chain is pinned in `.tool-versions` for local runs and CI. YAML is read with `go.yaml.in/yaml/v4`, because it reports the column of syntax errors; `go.yaml.in/yaml/v3`, the continuation of the archived `gopkg.in/yaml.v3`, receives security fixes only and is the fallback.
 - **`internal/`** because there is no public Go API yet.
 - **`schemas/` at the top level:** editors and the non-Go parts reference the files directly, and `gwr schema export` writes the same files. A small package in `schemas/` embeds them, because `go:embed` cannot reach parent directories.
+- **Schemas check structure, rules check meaning:** decided (Andreas, 2026-12-22). The schemas check field names, types, fixed sets of values, required fields and value forms without a code of their own, such as a digest, a URL or a date. Every constraint with a finding code of its own, in any spec, is a rule in `gwr`, so a problem is reported once. Editors therefore see the structure but not those constraints.
+- **Spec 001 writes the schemas of the ten kinds of its layout:** decided (Andreas, 2026-12-22). They include the structural `Ruleset` schema and the fields that specs 002, 004, 007, 008 and 009 add, because unknown fields are errors; the rules of those specs stay with them. `promotion` in an `Environment` (spec 005) and the `Gateway` kind are not accepted until their specs add them to spec 001.
 - **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog. How the catalog gets into a configuration repository is open (open decision 12).
 - **Separate binaries for CLI and agent:** the agent holds the Vault token and needs neither the renderer nor the Envoy API types, so its image stays small and has fewer dependencies (assessed).
 - **End-to-end tests** run the gateway with the pinned Envoy and close the gaps marked "not yet tested" in this document: ext_proc over a Unix socket, `disabled: true` per route, `STRICT_DNS`, a rejected update keeping the previous configuration.
