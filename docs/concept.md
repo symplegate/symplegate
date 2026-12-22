@@ -167,11 +167,11 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | V1 |
 | E-03 | Policy catalog with version, schema, description and examples | V1 |
 | E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | V1 |
-| E-05 | Sources: Git, OCI registry, HTTPS, S3-compatible | V1 |
+| E-05 | Sources: OCI registry and local OCI image layout (narrowed, decided) | MVP |
 | E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |
 | E-07 | Verify signatures, approved sources only; details in I-01 to I-13 | V1 |
 | E-08 | Swap at runtime without dropping connections | V1 |
-| E-09 | Local cache, start even if the registry is unreachable | V1 |
+| E-09 | Local state across agent restarts; new pods start from a registry mirror in the cluster (decided) | V1 |
 | E-10 | SDK and test harness for custom Wasm policies | V1 |
 | E-11 | Local `ext_proc` services in the gateway pod, reachable only via Unix socket | V1 |
 | E-12 | Load validator data (OAS, WSDL, XSD) at runtime without restarting the validator | V1 |
@@ -182,8 +182,8 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | ID | Feature | Phase |
 | --- | --- | --- |
 | S-01 | References instead of values in all definitions | MVP |
-| S-02 | Sources: file and environment variable | MVP |
-| S-03 | Sources: Kubernetes Secrets, Vault, cloud secret managers | V1 |
+| S-02 | Sources: file, and environment variable for local runs | MVP |
+| S-03 | Sources: Vault (MVP, decided); cloud secret managers later. Kubernetes Secrets only as mounted files (S-02) | MVP for Vault |
 | S-04 | Rotation without restart | V1 |
 | S-05 | Client management with ID, secret hash and contract | V1 |
 | S-06 | No secrets in logs, diffs and error messages | MVP |
@@ -748,11 +748,13 @@ Decided: the agent runs as a native sidecar in the same pod as the official Envo
 2. **Running:** it checks the environment tag every 30 seconds and the credential values every 15 minutes by default; both can be set per gateway and environment (decided). It renews its Vault token and rewrites only affected files. At every time slice boundary of the bundle it switches to the next slice, so contracts and exemptions expire on time without a pipeline run (decided, spec 002).
 3. **After every change:** it writes in stages, so that clusters exist before routes and RDS and ECDS files before the listeners that reference them. After each stage it checks via the Unix socket that Envoy reports the version it wrote for every file (`version_text`, set from `version_info`; documented in the source). If Envoy rejects a file, the agent writes back the previous files, so disk and running configuration match again. It reports version and result as metrics and in a status endpoint.
 4. **On demand:** an endpoint triggers an immediate update, e.g. to suspend a client.
+5. **Shutdown:** Envoy's `preStop` hook calls the agent's `/envoy/drain`. The agent starts Envoy's graceful drain via the admin socket, stops writing files and answers once the drain time has passed; only then does Kubernetes send `SIGTERM` to Envoy (decided, Andreas, 2026-12-22). A NetworkPolicy keeps other pods away from the drain port.
 
 Details, defaults and status codes are in [spec 004](../specs/004-agent/spec.md).
 
 ```yaml
 spec:
+  terminationGracePeriodSeconds: 45  # above the drain time of 30 seconds
   initContainers:
     - name: gateway-agent
       image: registry.internal/gateway-agent:1.0
@@ -765,8 +767,12 @@ spec:
   containers:
     - name: envoy
       image: envoyproxy/envoy:v1.36.2
+      args: ["--drain-time-s", "30", ...]
       readinessProbe:                # served by the agent (proposal, spec 004)
         httpGet: { path: /envoy/ready, port: 8081 }
+      lifecycle:
+        preStop:                     # drain before SIGTERM (spec 004)
+          httpGet: { path: /envoy/drain, port: 8082 }
       volumeMounts:
         - { name: generated, mountPath: /etc/envoy/generated, readOnly: true }
         - { name: admin, mountPath: /var/run/envoy }
@@ -1209,9 +1215,9 @@ The first three items affect architecture and MVP the most.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
 14. **Where do agents report their status?** Decided (Andreas, 2026-12-22): optional status records in a separate repository of the registry, written by the agents and read by `push --wait`; optionally signed (spec 007, I-14). Rejected: `push --wait` queries the agents' metrics in Prometheus, where the agents would need no write access but every installation would need a Prometheus-compatible system. See spec 004.
-15. **What happens if a client's hash is missing in the secret store?** Proposal: the agent denies only that client and applies the rest. Spec 005 currently refuses the whole bundle, so one client without a hash would block every change on the gateway. An unreachable store never counts as missing.
-16. **Which secret stores, and when?** Proposal: `file` and `vault` in the MVP, `env` for local runs; remove `kubernetes`, because the agent does not talk to the Kubernetes API and a mounted Secret works with `file`.
-17. **How does a new pod start while the registry is down (E-09)?** Proposal: a registry mirror in the cluster, no change to the agent. Alternative: a persistent cache volume for the agent. Running pods and restarted containers are not affected either way.
+15. **What happens if a client's hash is missing in the secret store?** Decided (Andreas, 2026-12-22): the agent denies only that client and applies the rest, because refusing the whole bundle would let one client without a hash block every change on the gateway. An unreachable store never counts as missing. See specs 004 and 005.
+16. **Which secret stores, and when?** Decided (Andreas, 2026-12-22): `file` and `vault` in the MVP, `env` for local runs; `kubernetes` is removed, because the agent does not talk to the Kubernetes API and a mounted Secret works with `file`.
+17. **How does a new pod start while the registry is down (E-09)?** Decided (Andreas, 2026-12-22): a registry mirror or pull-through cache in the cluster, no change to the agent. Rejected: a persistent cache volume for the agent, which would not help a new pod on another node. Running pods and restarted containers are not affected either way.
 18. **Which signature format?** Decided (Andreas, 2026-12-21): Sigstore, cosign 3 bundles as OCI 1.1 referrers and `.sigstore.json` files: keys, KMS and keyless CI identities in one format and one Go library, verified by Kyverno (documented) and the Sigstore policy-controller (assessed). Rejected: Notation. See spec 007.
 19. **Is the bundle signature required?** Decided (Andreas, 2026-12-21): no, everything is opt-in. An environment without `trust` verifies nothing, the bundle included, and `gwr validate` does not warn about it. Rejected: every environment must state the bundle mode explicitly, and the bundle signature always required. See spec 007.
 20. **Does `gwr` sign the bundle?** Decided (Andreas, 2026-12-21): no. The pipeline signs with cosign between `gwr push --hold`, which sets only the immutable tag, and `gwr push --existing`, which verifies the signature against the environment's trust before it moves the environment tag. `gwr` thus holds no private key, contacts only the registry and never Vault, and every cosign method (key file, KMS, Vault Transit, keyless) works without a `gwr` release. Rejected: signing options in `gwr`. See spec 007.

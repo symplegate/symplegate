@@ -10,7 +10,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 ## Envoy admin client
 
-- [ ] Client over the Unix socket: `/ready`, `/stats` with filter, `/server_info`
+- [ ] Client over the Unix socket: `/ready`, `/stats` with filter, `/server_info`, `POST /drain_listeners?graceful`
 - [ ] Fake admin server for tests with scripted answers
 
 ## Bundle source
@@ -26,8 +26,8 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 - [ ] `Store` interface; `file` and `env` stores
 - [ ] Expected value formats; `AGENT_CREDENTIAL_MISSING`, `AGENT_CREDENTIAL_MALFORMED`, `AGENT_SECRET_STORE`
-- [ ] Missing client credentials as decided (open question 2)
-- [ ] `vault` store: Kubernetes login, renewal, KV version 2 (phase as decided, open question 3)
+- [ ] Missing client credentials: empty list only for that client, never on an unreachable store (decided, open question 2)
+- [ ] `vault` store in the MVP: Kubernetes login, renewal, KV version 2, mount from the first segment of `pathPrefix` (decided, open questions 3 and 6)
 - [ ] Pinned credential versions: read on bundle load and `/sync` only, never refreshed
 
 ## Apply
@@ -55,6 +55,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] Credential rotation: rewrite only affected files
 - [ ] Envoy restart detection via `server.uptime`
 - [ ] Drift check; `AGENT_DRIFT`; `gwr_agent_in_sync`
+- [ ] `/envoy/drain` on `drainListen`: drain once, `/envoy/ready` 503, no more writes, answer after `drainTime` (acceptance criterion 24)
 
 ## Status
 

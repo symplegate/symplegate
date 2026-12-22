@@ -234,7 +234,7 @@ The agent (spec 004) applies a bundle in this order. Any failure before step 8 l
 3. Fetch the layer. Check every file against `files` and `schedule`: path rules, SHA-256, no unlisted files.
 4. Fetch every artifact by digest and verify it.
 5. Check that every socket listed in `services` exists.
-6. Resolve every entry in `credentials`, including those that only later slices use. A missing or malformed value refuses the whole bundle (fail closed).
+6. Resolve every entry in `credentials`, including those that only later slices use. A missing or malformed value of format `sha256-hex-list` (a client's hash) becomes an empty list, so only that client is denied; any other missing or malformed value refuses the whole bundle (fail closed). An unreachable store never counts as missing: then nothing is written (decided, Andreas, 2026-12-22; spec 004, Missing values).
 7. Compute the effective state for the current time (see Schedule).
 8. Write files of the effective state that changed after substitution, each by atomic rename, in stages so that referenced resources exist before the resources that reference them:
 
@@ -286,7 +286,7 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 7. `push --existing prod-<revision> --platform <dir>` moves `prod` to the earlier bundle after verifying its signature against the bundle signers of `prod`; a bundle without a valid signature fails with `PUSH_SIGNATURE_INVALID` and no tag moves.
 8. With `promotion.after: [test]`, `--promoted-from` a test receipt with the same revision passes; another revision fails with `PROMOTION_REVISION`, a receipt from `dev` with `PROMOTION_ENVIRONMENT`, no option with `PROMOTION_REQUIRED`.
 9. `render` and `bundle` pass with networking disabled; `push`, also with `--hold` and `--existing`, contacts no host other than the registry in `--to`.
-10. Together with spec 004: a bundle with an invalid signature under `enforce`, another gateway or environment, `partial: true`, an unknown `formatVersion`, a missing socket or a missing credential is not applied, and the files on the gateway stay unchanged.
+10. Together with spec 004: a bundle with an invalid signature under `enforce`, another gateway or environment, `partial: true`, an unknown `formatVersion`, a missing socket or a missing credential other than a client hash is not applied, and the files on the gateway stay unchanged. A missing client hash denies only that client, and the rest of the bundle is applied.
 11. For the example in spec 002, section "Time slices" (reference date 2027-01-15), `schedule` has two entries with `at` `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`, each holding only the files that differ from the previous slice. The effective state at `2027-07-01T00:00:00Z` has the same files as `envoy/` rendered with `--now 2027-07-01`.
 12. A schedule with a decreasing `at`, or with a removal of a target the previous slice does not have, fails with `BUNDLE_SCHEDULE`.
 13. Together with spec 004: an agent that loads the bundle after `2027-04-01T00:00:00Z` writes slice 1 directly; an agent that has slice 0 applied switches to slice 1 at that instant without contacting the registry.
@@ -296,5 +296,4 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 
 - Should validator data get its own layer per group, so a large OAS change does not re-transfer everything?
 - Which Envoy fields are really passed on unchecked, so placeholders can stand there? To be verified per filter in spec 003 and in the end-to-end tests.
-- Should a missing client hash block only that client instead of refusing the whole bundle (step 6)? Asked in spec 004 (PR 6).
 - How does the pipeline run `envoy --mode validate` on later slices? Rendering again with `--now` set to each boundary date works today (criterion 11). A `render` option that also writes every later slice in full, only for validation, would save those runs.

@@ -257,13 +257,13 @@ metadata:
   name: prod
 spec:
   secretStore:
-    type: vault                  # vault, kubernetes, file, env
+    type: vault                  # vault, file, env
     address: https://vault.internal:8200
     auth: { method: kubernetes, role: gateway-agent }
     pathPrefix: kv/gateway
 ```
 
-The secret store replaces a separate `SecretProvider` resource. A client's secret hash is found at `<pathPrefix>/<group-path>/<client>` unless the client overrides `credential.path`.
+`type` is `vault` or `file`; `env` is meant for local runs. There is no `kubernetes` type, because the agent does not talk to the Kubernetes API; a Secret mounted as a volume works with `file` (decided, Andreas, 2026-12-22; spec 004). The secret store replaces a separate `SecretProvider` resource. A client's secret hash is found at `<pathPrefix>/<group-path>/<client>` unless the client overrides `credential.path`.
 
 `trust` is optional and holds the public keys or keyless identities whose signatures the environment accepts, and a verification mode per artifact class. Without it nothing is verified (decided). Fields, modes and their effect are defined in [spec 007](../007-artifact-signing/spec.md); `gwr validate` checks them with the rules under Trust.
 
