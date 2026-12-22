@@ -14,7 +14,7 @@ Background: [docs/concept.md](../../docs/concept.md), sections "Groups and Refer
 | G-04 | Reusable policy sets | named policies, bindings with label selectors |
 | G-05 | Mandatory platform policies that teams cannot remove | `require`, `forbid`, cascade, exemptions |
 | G-06 | Readable diff of changes in the pull request | `gwr explain` output for pull requests (partly) |
-| G-09 | Ownership per API and directory | inheritance through the group tree |
+| G-09 | Ownership per group and source | inheritance through the group tree |
 | C-01 | `validate` | resolution findings |
 | C-13 | `explain` | the command |
 | S-06 | No secrets in logs, diffs and error messages | output rules |
@@ -454,7 +454,7 @@ Facts of the standard policies:
 | `jwt-claims` | validated claims of the token; V1, together with A-06 (access by scopes, roles and claims) | `jwt` |
 
 - **Facts are free names** with the name pattern, like labels (decided). `gwr` checks only the order and needs no knowledge of what a fact means. A typo does not pass unnoticed: a `requires` that no earlier instance satisfies is `RESOLVE_DEPENDENCY`, and a fact that no definition provides is `DEF_FACT_UNPROVIDED`.
-- Only the platform team defines facts, because `PolicyDefinition` lives only under `platform/policy-definitions/`. Example: a custom Wasm policy `geo-lookup` with `provides: [geo-country]` and a policy `geo-block` with `requires: [geo-country]` that reads its result.
+- Only the platform team defines facts, because a `PolicyDefinition` is accepted only from a platform input (spec 001). Example: a custom Wasm policy `geo-lookup` with `provides: [geo-country]` and a policy `geo-block` with `requires: [geo-country]` that reads its result.
 - The standard policies document their facts in the table above: `client-identity` in the MVP, `jwt-claims` in V1 with A-06, so that a check of scopes or claims cannot run before the token is validated (decided).
 - An instance that requires a fact needs an instance that provides it at an earlier position of the request chain. An instance in the response direction may rely on any instance of the request chain. Otherwise the finding is `RESOLVE_DEPENDENCY`.
 - This enforces the rule from the concept that the plan-based rate limit runs after `client-contract`, so nobody can use up another client's quota.
@@ -469,7 +469,7 @@ An exemption is active in an environment at an instant if the environment is lis
 - the instance's definition name is `ref`;
 - for `skip` and `replace`, the instance has an entry from a binding of the exemption's level; for `allow`, a binding of the exemption's level forbids the instance. A platform exemption covers platform bindings (levels platform and environment), a group exemption the bindings of its own group; with `binding`, only that binding.
 
-Approval follows the level of the rule: an exemption from a platform rule is a file under `platform/exemptions/`, which `CODEOWNERS` assigns to the platform team, so the platform team must approve every exemption from its requirements and prohibitions.
+Approval follows the level of the rule: an exemption from a platform rule is a platform resource, accepted only from a platform input (spec 001), whose paths `CODEOWNERS` assigns to the platform team, so the platform team must approve every exemption from its requirements and prohibitions.
 
 Effect:
 
@@ -497,7 +497,7 @@ Findings:
 
 ## Contracts per API
 
-For each API and environment, the resolved model lists the contracts in the owning group's `contracts/` directory that grant access to it:
+For each API and environment, the resolved model lists the contracts of the owning group that grant access to it:
 
 - contracts whose `environments` include the environment or are omitted, and that have not expired at the slice's start (see Time slices);
 - with status `active`, or `suspended` if `suspended: true` (the gateway answers `403 contract_suspended`);
@@ -601,10 +601,11 @@ The resolved model is the output of resolution and the input of the renderer. `g
 ## Command
 
 ```text
-gwr explain <group-path>:<api> [<method> <path>] --env <env>[,<env>]... [path]
-            [--platform <dir>] [--context repository|platform] [-f <file> | -f -]...
+gwr explain <group-path>:<api> [<method> <path>] --env <env>[,<env>]...
+            --platform <path>... [--source [<group-path>=]<path>]... [--context repository|platform] [-f <file> | -f -]...
             [--format text|json] [--now YYYY-MM-DD] [--slices]
-gwr explain --binding <name> | --binding <group-path>:<name> [--env <env>[,<env>]...] [path] [--format text|json]
+gwr explain --binding <name> | --binding <group-path>:<name> [--env <env>[,<env>]...]
+            --platform <path>... [--source [<group-path>=]<path>]... [--format text|json]
 ```
 
 - With `<method> <path>`, `explain` shows the route chain that a request would use. Without them, it shows all route chains of the API.

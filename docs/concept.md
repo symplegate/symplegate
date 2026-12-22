@@ -111,7 +111,7 @@ The platform makes sure definitions are validated, artifacts are loaded and chan
 | G-06 | Readable diff of changes in the pull request | V1 |
 | G-07 | Detect drift between Git and the running gateway | V1 |
 | G-08 | Rollback via Git revert | MVP |
-| G-09 | Ownership per API and directory | V1 |
+| G-09 | Ownership per group and source | V1 |
 | G-10 | Generate API scaffold from OAS or WSDL | Later |
 | G-11 | Pipeline templates for configuration repositories (GitHub Actions, GitLab CI) | V1 |
 | G-12 | Promotion rules between environments, e.g. prod only after the same revision was in test | V1 |
@@ -154,11 +154,11 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | V1 |
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
-| C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--platform <dir>`, `--context` with `repository` or `platform`; details in spec 001 | MVP |
+| C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--context` with `repository` or `platform`; details in spec 001 | MVP |
 | C-13 | `explain` | show the resolved policy chain of an API or route and where each policy comes from, and which APIs a binding matches; details in spec 002 | MVP |
 | C-14 | `report` | governance report: which API meets which rule, exemptions, lifecycle and affected clients; details in spec 008 | V1 |
 | C-15 | `document import` | copy an API document into the configuration repository and set it at the API, without Git or network access; details in spec 009 (proposal) | V1 |
-| C-16 | Explicit inputs | for all commands that read resources: `--platform <path>` and `--source [<group>=]<path>` name the files and what they may define; nothing is derived from directory or file names (proposal, open decision 27) | MVP |
+| C-16 | Explicit inputs | for all commands that read resources: `--platform <path>` and `--source [<group-path>=]<path>` name the files and what they may define; nothing is derived from directory or file names (decided, open decision 27; details in spec 001) | MVP |
 
 ### Extensions and Artifacts
 
@@ -331,9 +331,11 @@ Envoy rates the security posture of its Wasm extension as unknown and recommends
 
 ## Resource Model
 
-A team maintains one file per group, `group.yaml`, for everything the group owns: its clients as a consumer and its APIs with plans and policies as a provider. Contracts are separate files because the providing team approves them and they have their own lifecycle. Every file states explicitly what it is; paths follow a convention that `gwr validate` checks against the content. Secrets are located by convention, and defaults come from definitions and the platform. The exact format and validation rules are in [specs/001-resource-model](../specs/001-resource-model/spec.md).
+A team maintains one file per group, `group.yaml`, for everything the group owns: its clients as a consumer and its APIs with plans and policies as a provider. Contracts are separate files because the providing team approves them and they have their own lifecycle. Every resource states explicitly what it is, and the command line names the files to read; `gwr` derives nothing from the name or place of a file (decided, see Explicit Inputs Instead of a Fixed Layout). Secrets are located by convention, and defaults come from definitions and the platform. The exact format and validation rules are in [specs/001-resource-model](../specs/001-resource-model/spec.md).
 
-### Configuration Repository Layout
+### Example Arrangement of a Configuration Repository
+
+`gwr` prescribes no layout (decided, Andreas, 2026-12-22, C-16). The arrangement below is the one that the examples in this document and in the specs use. An organization can arrange and name its files and directories in any other way and tells `gwr` with `--platform` and `--source` where they are.
 
 ```text
 platform/
@@ -346,7 +348,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 ├── group.<env>.yaml                           # optional: values for one environment
 ├── contracts/<client-group-path>/<client>.<api>.yaml
 ├── files/                                     # optional: api-specs/ (OAS, WSDL, XSD), api-rules/, policy-data/
-└── <subgroup>/                                # optional, same layout
+└── <subgroup>/                                # optional, same arrangement
 ```
 
 | Team | Writes |
@@ -357,7 +359,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 
 ### Resources
 
-| Resource | Location | Maintained by | Purpose |
+| Resource | Location in the example | Maintained by | Purpose |
 | --- | --- | --- | --- |
 | `Group` | `groups/<path>/group.yaml` | owning team | owner, clients, APIs with plans, policies and routes; optional group policies, bindings, exemptions |
 | `GroupOverride` | `groups/<path>/group.<env>.yaml` | owning team | values for one environment, never structure |
@@ -474,22 +476,22 @@ groups/
 ```
 
 - **Exactly one owning group per resource.** A client or API belongs to the group whose `group.yaml` lists it. Cross-cutting categories stay labels. With several owning groups, bindings of groups that are not ancestors of each other would have no order, locked fields would conflict, and it would be unclear who approves an exemption. Several groups can be selected at once only in the CLI.
-- **Identity is the path.** `metadata.name` holds the full path (`sales/orders`) and must match the directory. Segments follow the name pattern, must not contain `--` and must not be `contracts` or `files`. At most four levels. Every group directory has a `group.yaml`, also when it only structures.
-- **Inheritance down the tree.** The cascade runs from the platform and the environment through every group from the root down to the owning group, then to API and route. Lower levels may only tighten. `owner` is required at the top level and inherited below. Named policies are looked up from the owning group up to the platform. An exemption lives with the group that issued the rule. `CODEOWNERS` on `groups/<path>/` covers subgroups, optionally with a different team for `contracts/`.
+- **Identity is the group path.** `metadata.name` holds the full path (`sales/orders`); where the file lies plays no part. Segments follow the name pattern and must not contain `--`. At most four levels. Every group above a group has a `Group` of its own, also when it only structures.
+- **Inheritance down the tree.** The cascade runs from the platform and the environment through every group from the root down to the owning group, then to API and route. Lower levels may only tighten. `owner` is required at the top level and inherited below. Named policies are looked up from the owning group up to the platform. An exemption lives with the group that issued the rule. `CODEOWNERS` assigns the paths of a group's source to its team, and `--source <group-path>=<path>` makes sure that these paths define nothing but this group and the groups below it.
 - **Within the own group** the name is enough, e.g. `policy: audit-log` in an API.
 - **Across groups** the form is `<group-path>:<name>`, because the path itself contains `/`: `client: sales/orders:orders-app`, `api: billing:invoices`. This is only allowed in the contract, the one resource that grants access. It corresponds to `ReferenceGrant` in the Kubernetes Gateway API, which also lives with the referenced side.
 - **Platform resources** can be referenced anywhere without prefix, e.g. `ref: jwt@1`.
-- **Contracts** live in the providing group under `contracts/<client-group-path>/<client>.<api>.yaml`.
+- **Contracts** belong to the providing group, the group of their `api`, and must come from an input that may define it. In the example they lie under `contracts/<client-group-path>/<client>.<api>.yaml`.
 - **Selectors** get the built-in label `gatewright.org/group` with the path and an operator for subtrees, e.g. `gatewright.org/group: Under [sales]`.
 - **Envoy:** one HCM per group that has APIs, named by its path with `--` between segments (`sales--orders`), so names stay within `a-z`, `0-9` and `-` (spec 005).
 
 Access is always referenced explicitly, never via label selectors. The consuming team sets the labels on its own resources and could otherwise grant itself access. Selectors exist only in `PolicyBinding` and `Gateway`.
 
-**CLI.** `--group` and `--env` take comma-separated lists and can be repeated. A group selects its whole subtree, and a leading `/` is optional.
+**CLI.** `--group` and `--env` take comma-separated lists and can be repeated. A group selects its whole subtree, and a leading `/` is optional. Every command that reads resources also takes the inputs `--platform` and `--source` (C-16); shorter examples elsewhere in this document leave them out.
 
 ```text
-gwr validate --group sales/orders,billing --env test,vprod,prod
-gwr render --gateway external --env prod --group /sales      # preview of the subtree
+gwr validate --platform platform/ --source groups/ --group sales/orders,billing --env test,vprod,prod
+gwr render --platform platform/ --source groups/ --gateway external --env prod --group /sales      # preview of the subtree
 ```
 
 ### Environments and Secrets
@@ -516,9 +518,11 @@ spec:
 
 Environment-specific values of a group go into `group.<env>.yaml`. It may only change values that exist in `group.yaml`, never add or remove clients, APIs, plans or policies.
 
-### Proposal: Explicit Inputs Instead of a Fixed Layout
+### Explicit Inputs Instead of a Fixed Layout
 
-Proposal (open decision 27, C-16), not decided. With the fixed layout, `gwr` derives meaning from where a file lies. The question is whether options that name the files can replace the layout completely.
+Decided (Andreas, 2026-12-22, open decision 27, C-16): `gwr` prescribes no repository layout, because organizations differ in their structure and in their terms. The pipeline of an organization knows its arrangement and passes the files to `gwr`. Spec 001 works this out as variant C below with an optional binding, so that B is C without `<group-path>=`. Andreas ruled out the fixed layout (A); the choice between B and C and the details in spec 001 (which files are read, several resources per file, `FILE_UNUSED`, paths in output) are proposals.
+
+This section keeps the analysis behind the decision. Until then `gwr` derived meaning from where a file lies, and the question was whether options that name the files can replace the layout completely. "Today" below means the state before the decision.
 
 **Short answer.** Yes, with one part that can only move, not disappear. Every resource file already says what it is (`kind`, `metadata.name`, `client` and `api` of a contract), and spec 001 already defines a loader that ignores paths: the one behind `-f`. What the layout adds is partly a repetition of the content and partly replaceable by options. The part that stays is approval. Git hosting assigns reviewers by path only (GitHub: documented, [about code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners); other hosts: assessed), so something must state what the files below a path may define. Today the layout does that silently; without it, an option does.
 
@@ -583,7 +587,7 @@ gwr validate --platform platform/ \
 
 - **`--platform <path>`** names a file or directory, can be repeated, and is the only place from which platform kinds are accepted (`Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `Exemption`, `LabelDefinition`, `Ruleset`, `Gateway`).
 - **`--source [<group>=]<path>`** names a file or directory with `Group`, `GroupOverride` and `Contract` resources. With `<group>=`, every resource read from it must belong to that group or a group below it: a `Group` or `GroupOverride` by `metadata.name`, a `Contract` by the group of its `api`. The longest matching path decides.
-- **Directories are read recursively.** A YAML file with `apiVersion: gatewright.org/...` is a resource; every other file is data and is read only when a resource names it.
+- **Directories are read recursively.** A YAML file whose first document has the key `apiVersion` is a resource file; every other file is data and is read only when a resource names it.
 - **In C, the team `orders` cannot grant itself access.** A contract for `billing:invoices` in its own directory is refused, where B would accept it:
 
 ```text
@@ -626,7 +630,8 @@ Not pursued: D, because every new contract and override also changes a list in `
 - **The call without options.** Every command needs the inputs, and every pipeline job must pass the same ones. A new group with owners of its own needs a new `--source`, in addition to the `CODEOWNERS` line it needs today as well.
 - **Completeness by construction.** Today everything below `groups/` is the repository. A list can miss an entry, and because the agent replaces the whole configuration, a bundle rendered without one source removes its APIs from the gateway. Passing directories, keeping the list in one place and `diff` (C-03) before `push` reduce the risk.
 - **A known place for every resource.** People, documentation and writing commands can no longer derive a path. With bound sources `validate` still reports a contract that lies outside the provider's source.
-- **Checks on data files.** `FILE_LOCATION` goes. `FILE_UNUSED` can cover only files below the given sources and needs a rule for which of them count.
+- **Checks on data files.** `FILE_LOCATION` no longer checks the purpose of a directory, only that a named file lies inside the input of its resource. `FILE_UNUSED` covers only YAML files below a directory input (spec 001).
+- **Fewer suppressed findings.** Without the path, `gwr` cannot tell what an unreadable file was meant to define, so findings that only follow from the missing resource are reported as well (spec 001, Follow-up findings).
 - **Finer approval inside a group.** A separate owner for `contracts/` works today because a contract can lie nowhere else. Inside a source, any file may hold one.
 - **Deleted files without a base.** `--changed-files` cannot tell what a deleted path was. With `--base` it reads the file there; without, it selects everything the path's source may define.
 - **The same look of every configuration repository,** unless teams follow a recommended layout voluntarily.
@@ -634,7 +639,7 @@ Not pursued: D, because every new contract and override also changes a list in `
 **What is gained.**
 
 - **One loader instead of two.** The repository loader with its path pattern per kind goes; what remains is the loader behind `-f`.
-- **Fewer rules.** `PATH_MISMATCH`, `LOAD_UNKNOWN_FILE`, `FILE_LOCATION`, the reserved group names, the form of contract paths, the path table of `--changed-files` and the rules for which files are read go. New are `LOAD_DUPLICATE`, `SOURCE_KIND` and `SOURCE_GROUP`.
+- **Fewer rules.** `PATH_MISMATCH`, `LOAD_UNKNOWN_FILE`, `LOAD_MULTI_DOC`, the purpose directories below `files/`, the reserved group names, the form of contract paths, the path table of `--changed-files` and the rules for which files are read go. New are `LOAD_DUPLICATE`, `SOURCE_KIND` and `SOURCE_GROUP`.
 - **Identity is stated once,** so it cannot disagree with itself.
 - **Other arrangements become possible:** configuration next to the service code, one repository per team, the platform in a repository of its own, without rebuilding `groups/<path>/` in each.
 - **The approval boundary is visible** as one line per owner instead of a property of path patterns.
@@ -645,30 +650,30 @@ Other tools work the same way. Kong's decK takes state files, directories and st
 
 **Not covered.** The proposal removes what is derived from paths. Conventions inside the content stay: inheritance through the group tree by name, the secret location `<pathPrefix>/<group-path>/<client>`, the API version in the name, plans that use the `rate-limit` definition, and defaults from definitions.
 
-**Recommendation.** Variant C. `gwr` stops knowing any layout; the layout of spec 001 stays as the recommended arrangement in the example repository and in the pipeline templates (G-11), which carry the options. Existing repositories stay valid: `gwr validate --platform platform/ --source billing=groups/billing/ --source sales=groups/sales/` reads the layout above unchanged, except that file references in platform resources then start at their own file (`../files/trusted-roots/github.json` in `platform/environments/prod.yaml`). B is C without `<group>=` and fits a repository with a single owner. A remains the right choice if the call without options and one uniform repository matter more than the rules it costs.
+**Outcome.** `gwr` stops knowing any layout. The layout that spec 001 had until then stays as the arrangement of the examples, of the example repository and of the pipeline templates (G-11), which carry the options. A repository in that arrangement stays valid: `gwr validate --platform platform/ --source billing=groups/billing/ --source sales=groups/sales/` reads it unchanged, except that file references in platform resources start at their own file (`../files/trusted-roots/github.json` in `platform/environments/prod.yaml`). A source without `<group-path>=` is unbound, as in B, which fits a repository with a single owner.
 
-**Changes if accepted.**
+**Changes in the specs.**
 
 | Where | Change |
 | --- | --- |
-| Spec 001 | the layout becomes a recommended example; loading by `--platform` and `--source`; findings as listed above; file references relative to the naming file; `--changed-files` by kind; `[path]`, `--platform <dir>` and `--context` are revised |
-| Spec 002 | an exemption from a platform rule is a file in a platform source instead of below `platform/exemptions/` |
+| Spec 001 | the layout is an example; loading by `--platform` and `--source`; findings as listed above; file references relative to the naming file; `--changed-files` by kind; `[path]` and `--platform <dir>` are gone, and `--context platform` only declares the inputs incomplete; `plan.md` and `tasks.md` follow with the implementation |
+| Spec 002 | an exemption from a platform rule is a platform resource from a platform input instead of a file below `platform/exemptions/`; `gwr explain` takes the inputs |
 | Spec 005 | `<path>` in `files/<group-path>/<digest>/<path>` is relative to the lowest directory that holds the document and every file it refers to |
 | Spec 007 | `keyless.trustedRoot` is relative to the environment's file |
-| Spec 008 | `--base` reads the sources below `<dir>`; `$ref` must stay inside the source instead of the group's `files/` |
-| Spec 009 | a version field for WSDL; `DOCUMENT_VERSION` no longer compares a directory name; `gwr document import --to <dir>` |
+| Spec 008 | `--base` reads the same inputs below `<dir>`; `$ref` must stay inside the input instead of the group's `files/`; `gwr report` takes the inputs |
+| Spec 009 | field `wsdlVersion` for WSDL (proposal); `DOCUMENT_VERSION` no longer compares a directory name; `gwr document import --to <dir>` |
 | Spec 006 (not written) | `gwr access request` and `gwr client create` write to `-o <file>` or standard output |
-| This document | Configuration Repository Layout, Resources, Groups and References, G-09, C-12 |
+| This document | Example Arrangement of a Configuration Repository, Resources, Groups and References, G-09, C-12, C-16 |
 | Tool repository | test cases and the example repository |
 
-**Open points.**
+**Open points,** each with the proposal that spec 001 now holds.
 
 1. Where do the options live, since every command and every pipeline job needs the same ones? Proposal: in the pipeline templates; a file passed with one option can follow if the lists grow.
 2. May a source stay unbound (variant B) in a pipeline that pushes? Proposal: yes, the platform team decides.
-3. How does `gwr` tell a resource from a data file that is YAML as well? Proposal: by `apiVersion`.
-4. Does "one resource per file" (`LOAD_MULTI_DOC`) stay? It is no longer needed once paths carry no identity.
-5. Which files below a source count for `FILE_UNUSED`?
-6. The option names `--source` and `<group>=<path>` are working names.
+3. How does `gwr` tell a resource from a data file that is YAML as well? Proposal: by the key `apiVersion` in the first document.
+4. Does "one resource per file" (`LOAD_MULTI_DOC`) stay? Proposal: no, a file may hold several resources, since paths carry no identity.
+5. Which files below an input count for `FILE_UNUSED`? Proposal: only YAML files that are not resources, which also finds a resource whose `apiVersion` is missing.
+6. The option names `--source` and `<group-path>=<path>` and the codes `SOURCE_KIND`, `SOURCE_GROUP` and `LOAD_DUPLICATE` are working names.
 
 ## Enforcing Policies
 
@@ -1386,4 +1391,4 @@ The first three items affect architecture and MVP the most.
 22. **What happens after the sunset date of an API?** Decided: configurable per API with `afterSunset`. `keep` only announces the date and leaves the API running, `gone` makes the gateway answer `410 Gone` from that date on, switched by a time slice. Proposal: `keep` is the default; the platform can prescribe a value with a ruleset. See spec 008.
 23. **How does `gwr` know the version of an API?** Decided: from the name. `invoices-v2` is version 2 of `invoices`, and a name without suffix is version 1. Rejected: `invoices@2`, a field `version`, a list of versions without names, and several versions inside one API entry; the reasons are in spec 008.
 24. **How is an API document marked as in development or stable?** Decided: by its semantic version, `1.5.0-dev.3` is in development and `1.5.0` is stable. Rejected: a field `stage` in `group.yaml`, which could contradict the document, and the place, i.e. a document in `group.<env>.yaml` is in development and one in `group.yaml` is stable, which cannot express a new API without a stable version. See spec 009.
-27. **Fixed repository layout or explicit inputs?** Open, proposal: `gwr` reads the files named with `--platform` and `--source <group>=<path>`, the content alone says what a resource is, and a source may define only its group and the groups below it, which keeps approval by `CODEOWNERS`. Alternatives: the fixed layout of spec 001 (today), free files without bound sources, and lists of files inside the resources. See Proposal: Explicit Inputs Instead of a Fixed Layout. Items 25 and 26 are in pull request #12.
+27. **Fixed repository layout or explicit inputs?** Decided (Andreas, 2026-12-22): explicit inputs. `gwr` prescribes no layout, because organizations differ in their structure and in their terms; the pipeline passes the files. Worked out in spec 001: `gwr` reads the files named with `--platform` and `--source [<group-path>=]<path>`, the content alone says what a resource is, and a bound source may define only its group and the groups below it, which keeps approval by `CODEOWNERS`. Still proposals: whether a source may stay unbound, and the details listed under Explicit Inputs Instead of a Fixed Layout. Rejected: the fixed layout of spec 001. Not pursued: lists of files inside the resources. Items 25 and 26 are in pull request #12.

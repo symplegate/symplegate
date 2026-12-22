@@ -45,7 +45,8 @@ Out of scope:
 ## Overview
 
 ```text
-gwr render --gateway main --env prod --now 2027-01-15 -o out/   # directory, no network
+gwr render --platform platform/ --source groups/ \
+           --gateway main --env prod --now 2027-01-15 -o out/   # directory, no network
 gwr bundle out/ --revision 3f2c1ab9e0d4 -o bundle/              # OCI image layout, no network
 gwr push bundle/ --to registry.internal/gatewright/bundles/main [--hold] [--promoted-from <dir>] \
          [--status <repository> [--wait] [--check-agents]]
@@ -66,12 +67,12 @@ out/
 │   ├── rds/<route-config>.yaml    # one resource per file
 │   ├── ecds/<filter-config>.yaml  # one resource per file
 │   └── sds/<secret>.yaml          # one resource per file
-├── files/<group-path>/<digest>/<path>   # validator data referenced via x-type: file, also with x-from; <path> is the path below files/ of the group
+├── files/<group-path>/<digest>/<path>   # validator data referenced via x-type: file, also with x-from; <path>: see Validator data
 └── schedule/<n>/envoy/...         # files that change at boundary n (see Schedule)
 ```
 
 - `envoy/` corresponds to `/etc/envoy/generated/` on the gateway, without the bootstrap (written from the workload) and without `wasm/` (fetched by the agent, see artifacts). `files/` corresponds to `/etc/gwr/files/` and holds only documents that a resolved policy uses; an OpenAPI document that only rulesets read (spec 008) stays out.
-- **Validator data:** a document goes into the bundle with every file it references, directly or indirectly (`$ref` in OpenAPI, `import` and `include` in WSDL and XSD). `<path>` is the path below the group's `files/`, so relative references keep working. `<digest>` is the first 12 hex characters of the SHA-256 over the sorted list of these paths and the SHA-256 of each file. Changed content therefore gets a new path, and the configuration that points to it changes in the same bundle (spec 009).
+- **Validator data:** a document goes into the bundle with every file it references, directly or indirectly (`$ref` in OpenAPI, `import` and `include` in WSDL and XSD). `<path>` is the path relative to the lowest directory that holds the document and every file it references, so relative references keep working and the bundle does not depend on how the configuration arranges its directories (spec 001). `<digest>` is the first 12 hex characters of the SHA-256 over the sorted list of these paths and the SHA-256 of each file. Changed content therefore gets a new path, and the configuration that points to it changes in the same bundle (spec 009).
 - File names are the resource names. RDS, ECDS and SDS files hold exactly one resource each, because Envoy rejects such files with more than one (see concept, chapter 5 revisions).
 - **Names:** resource names and file names (without `.yaml`) use only `a-z`, `0-9` and `-`, so they appear unchanged in Envoy's statistic names, which the agent reads (spec 004).
 - **File content:** every xDS file is a `DiscoveryResponse` with `resources` and without `version_info`. The agent sets `version_info` to a hash of the final content after substitution and uses it to confirm that Envoy took the file (spec 004).
@@ -98,7 +99,7 @@ out/
   "files": [
     { "path": "envoy/lds.yaml", "type": "lds", "sha256": "..." },
     { "path": "envoy/ecds/billing-client-contract.yaml", "type": "ecds", "sha256": "..." },
-    { "path": "files/billing/9f2c4e1ab03d/api-specs/invoices/1.4.2/openapi.yaml", "type": "data", "sha256": "..." }
+    { "path": "files/billing/9f2c4e1ab03d/openapi.yaml", "type": "data", "sha256": "..." }
   ],
   "artifacts": [
     { "type": "wasm", "name": "client-contract",
@@ -133,7 +134,7 @@ out/
 | `agent` | `minVersion`: the lowest agent version that understands every feature the bundle uses, from a table in `gwr`. `gwr render` fails with `BUNDLE_AGENT_VERSION` if the agent in `Gateway.spec.agent.image` of the environment is older; an older agent refuses the bundle and keeps running; unknown fields are ignored with a warning (decided, Andreas, 2026-12-22; spec 004) |
 | `gateway`, `environment` | the agent refuses a bundle for another gateway or environment than it is configured for |
 | `revision` | source revision, set by `gwr bundle --revision`; opaque string; required by `push` |
-| `partial` | `true` if rendered with `--group`, `--changed-files` or `-f` (spec 001); `push` and the agent refuse partial bundles |
+| `partial` | `true` if rendered with `--group`, `--changed-files`, `-f` or `--context platform` (spec 001); `push` and the agent refuse partial bundles |
 | `generator` | informational |
 | `envoy` | `version`: the Envoy version the bundle was rendered and validated for, from `Gateway.spec.envoy`. The agent refuses a bundle for a newer minor version than its own Envoy (proposal, spec 004) |
 | `promotion` | copied from the `Environment`; lets `push` check promotion without reading the repository |

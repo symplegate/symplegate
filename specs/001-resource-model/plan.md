@@ -2,6 +2,8 @@
 
 How `gwr validate` is built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
 
+> **To revise (2026-12-22):** `spec.md` no longer prescribes a layout; `--platform` and `--source` name the inputs (section Inputs, open decision 27 of the concept). Still written for the fixed layout here: the kind registry's directory patterns, the scope unit, step 1 of the data flow, Files, Scope and the `repo/` trees of the golden tests. Revise them before the sections Load, Files, Scope and Changed files of `tasks.md` are implemented.
+
 ## Language and libraries
 
 Go for the whole tool chain: the CLI, the renderer and later the agent and a possible xDS server (`go-control-plane`). It produces a single static binary for pipelines and containers.
