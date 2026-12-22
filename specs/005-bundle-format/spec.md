@@ -47,7 +47,8 @@ Out of scope:
 ```text
 gwr render --gateway main --env prod --now 2027-01-15 -o out/   # directory, no network
 gwr bundle out/ --revision 3f2c1ab9e0d4 -o bundle/              # OCI image layout, no network
-gwr push bundle/ --to registry.internal/gatewright/bundles/main [--hold] [--promoted-from <dir>]
+gwr push bundle/ --to registry.internal/gatewright/bundles/main [--hold] [--promoted-from <dir>] \
+         [--status <repository> [--wait] [--check-agents]]
 cosign sign --yes --key "$KEY" registry.internal/gatewright/bundles/main@sha256:...   # only with --hold
 gwr push --existing prod-3f2c1ab9e0d4 --to registry.internal/gatewright/bundles/main --platform platform/
 ```
@@ -128,8 +129,8 @@ out/
 
 | Field | Rule |
 | --- | --- |
-| `formatVersion` | integer, incremented only if the structure of the manifest changes so that older agents cannot read it; the agent refuses versions it does not know (spec 004, Upgrades and versions) |
-| `agent` | `minVersion`: the lowest agent version that understands every feature the bundle uses, from a table in `gwr`. `gwr render` fails with `BUNDLE_AGENT_VERSION` if the agent in `Gateway.spec.agent.image` of the environment is older; an older agent refuses the bundle and keeps running; unknown fields are ignored with a warning (proposal following Andreas, 2026-12-22; spec 004) |
+| `formatVersion` | integer, starts at 1 and matches the version in the media types; raised only if the manifest changes so much that an older agent could not read `agent.minVersion`, never for a new feature; the agent refuses versions it does not know (spec 004, Upgrades and versions) |
+| `agent` | `minVersion`: the lowest agent version that understands every feature the bundle uses, from a table in `gwr`. `gwr render` fails with `BUNDLE_AGENT_VERSION` if the agent in `Gateway.spec.agent.image` of the environment is older; an older agent refuses the bundle and keeps running; unknown fields are ignored with a warning (decided, Andreas, 2026-12-22; spec 004) |
 | `gateway`, `environment` | the agent refuses a bundle for another gateway or environment than it is configured for |
 | `revision` | source revision, set by `gwr bundle --revision`; opaque string; required by `push` |
 | `partial` | `true` if rendered with `--group`, `--changed-files` or `-f` (spec 001); `push` and the agent refuse partial bundles |
@@ -274,6 +275,7 @@ The staged order and the rollback in step 10 are assessed: file-based xDS applie
 | `BUNDLE_REVISION_MISSING` | `push` | empty `revision` |
 | `PUSH_TAG_CONFLICT` | `push` | immutable tag exists with a different digest |
 | `PUSH_SIGNATURE_REQUIRED` | `push` | `signature.required: true` but no `--hold` |
+| `PUSH_AGENT_VERSION` | `push --check-agents` | an agent with a recent presence record is older than the bundle's `agent.minVersion` (optional check, spec 004, Status records) |
 | `PUSH_SIGNATURE_INVALID` | `push --existing` | the existing bundle has no valid signature from the environment's bundle signers |
 | `PROMOTION_REQUIRED` | `push` | `promotion.after` set but no `--promoted-from` |
 | `PROMOTION_RECEIPT` | `push` | no readable receipt in `--promoted-from` |
