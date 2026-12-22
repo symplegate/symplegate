@@ -30,7 +30,7 @@ The phase column is a proposal.
 | R-09 | Ready only after configuration is loaded | `/ready` and `/envoy/ready` | MVP |
 | R-10 | Admin interface only via Unix socket | the agent is the only other user of the socket and only reads | MVP |
 | R-14 | Hardened pod | only the agent holds the ServiceAccount token and the Vault token | V1 |
-| C-04 | `push --wait` | status records (proposal) | V1 |
+| C-04 | `push --wait` | optional status records (decided) | V1 |
 | I-14 | Signed status records (spec 007) | `status.signingKey`, see Status records | V1, with status records |
 | G-07 | Detect drift | in-sync state per agent, file integrity check | V1 |
 | G-12 | Promotion rules | applied state in the receipt (proposal) | V1 |
@@ -47,7 +47,7 @@ In scope:
 - Credentials: secret stores, expected value format, refresh, missing values.
 - Wasm modules, validator data and the agent's state.
 - Endpoints, metrics, logs and status codes.
-- Status records for `push --wait`, drift and promotion (proposal).
+- Optional status records for `push --wait`, drift and promotion (decided).
 
 Out of scope:
 
@@ -129,7 +129,7 @@ status:                          # V1, proposal
 | `credentials.refreshInterval` | no | default `15m`, minimum `1m`; see Load on registry and secret store |
 | `credentials.caFile` | no | additional CA bundle for the secret store |
 | `confirmTimeout` | no | default `30s`, per stage |
-| `status.repository` | no | V1, proposal, see Status records |
+| `status.repository` | no | V1, optional; without it the agent writes no status records, see Status records |
 | `status.signingKey` | no | V1, with status records: full path of the private signing key in the secret store; without it records are unsigned (spec 007, I-14) |
 | `limits` | no | `bundleBytes` (default 64 MiB), `wasmBytes` (32 MiB), `files` (10000) |
 | `listen` | no | address of the HTTP endpoints, default `:8081` |
@@ -456,7 +456,7 @@ Together with the comparison of desired and applied digest and of effective and 
 
 ## Status records
 
-Proposal, V1. `push --wait` (C-04), promotion (G-12) and an overview of all replicas need a place outside the pod where the agents report which bundle they run.
+Decided (Andreas, 2026-12-22), V1, optional. `push --wait` (C-04), promotion (G-12) and an overview of all replicas need a place outside the pod where the agents report which bundle they run. An agent writes status records only if `status.repository` is set, and signs them only if `status.signingKey` is set as well. An installation without status records does not use `push --wait`; it would find no records and give up after `--wait-timeout`.
 
 - **Where:** a separate repository in the same registry, e.g. `registry.internal/gatewright/status/main`, configured as `status.repository`.
 - **What:** after every result for a digest, the agent pushes a small OCI artifact with `artifactType` `application/vnd.gatewright.status.v1` and an empty layer list. Its config blob is JSON with gateway, environment, pod name, digest, revision, applied time slice, result (`applied` or `rejected`), status codes and time. No values.
@@ -521,20 +521,20 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 005 | rendered xDS files are `DiscoveryResponse`s without `version_info`; the agent sets it | adopted in pull request #5 |
 | 005 | resource and file names only `a-z`, `0-9`, `-` | adopted in pull request #5 (`BUNDLE_NAME`) |
 | 005 | a missing client credential becomes an empty list instead of refusing the bundle | waiting for Andreas |
-| 005 | open question "Where does `push --wait` read the agents' status from?" answered by status records | waiting for Andreas |
+| 005 | open question "Where does `push --wait` read the agents' status from?" answered by status records; manifest field `status` with mode and signers | decided, done in pull request #8 |
 | 001 | remove `secretStore.type: kubernetes`; possibly fields for the KV mount and version | waiting for Andreas |
 | 001, 005 | optional `credential.version` on the client, allowed in overrides, carried as `version` in the manifest's `credentials` entry; only with `vault` (`CLIENT_CREDENTIAL_VERSION`) | decided, done in this pull request |
 | 008, 002 | rules with `target: client` and `scope.client` in exemptions, so that the platform can require pinned versions, e.g. in prod (P-14) | decided, done in this pull request |
 | 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials, artifacts and sockets cover every slice | adopted in pull request #5 (`schedule`, step 7) |
 | 007 | `trust` as a copy of `Environment.spec.trust`, modes, Wasm signatures, signature in the state, new codes and metric | adopted from pull request #8 (decided) |
-| 007 | signed status records: `status.signingKey`, tag set after the signature, `AGENT_STATUS_SIGN` (I-14) | adopted from pull request #8 (proposal, with status records) |
+| 007 | signed status records: `status.signingKey`, tag set after the signature, `AGENT_STATUS_SIGN` (I-14) | adopted from pull request #8 (with status records, optional) |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
 
 ## Open questions
 
 For Andreas:
 
-1. **Status records:** should agents report to a separate status repository in the registry (proposal), or should `push --wait` query Prometheus?
+1. **Status records:** decided (Andreas, 2026-12-22): optional status records in a separate repository of the registry, read by `push --wait`; signed only with `status.signingKey`. Prometheus and the Kubernetes API were the alternatives.
 2. **Missing client hash:** deny only that client (proposal), or refuse the whole bundle as spec 005 says today?
 3. **Secret stores:** remove `kubernetes` (proposal) and move `vault` from V1 into the MVP, because the design relies on it in production?
 4. **New pods while the registry is down (E-09):** rely on a registry mirror in the cluster (proposal, no agent change), or give the agent a persistent cache volume?

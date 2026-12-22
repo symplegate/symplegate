@@ -61,7 +61,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] `/ready`, `/healthz`, `/envoy/ready`, `/status`, `/sync` with rate limit
 - [ ] Metrics as in the spec
 - [ ] JSON logs without values
-- [ ] Status records in the status repository (V1, if decided); `AGENT_STATUS_RECORD`
+- [ ] Status records in the status repository (V1, only with `status.repository`); `AGENT_STATUS_RECORD`
 - [ ] Signed status records with `status.signingKey`: key from the secret store, signature referrer before the tag; `AGENT_STATUS_SIGN`, `gwr_agent_status_records_total` (spec 007, I-14)
 
 ## Acceptance
