@@ -2,13 +2,13 @@
 
 Status: approved
 
-`gwr validate` loads the resources of a configuration repository, checks them against the resource model and reports all problems in one run, without network access. It can be limited to selected groups, environments or changed files. It is the first gate in every pull request and the foundation that the renderer (spec 003) builds on.
+`gwr validate` loads the resources that the command line names, checks them against the resource model and reports all problems in one run, without network access. It can be limited to selected groups, environments or changed files. It is the first gate in every pull request and the foundation that the renderer (spec 003) builds on.
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Resource Model", "Draft: Standard Policy Format" and "Enforcing Policies".
 
 ## Design goal: minimal configuration for teams
 
-A team maintains one file per group, `group.yaml`, for everything the group owns. Groups can be nested to mirror the organization. Only contracts are separate files, because the providing team approves them and they have their own lifecycle. Every file states explicitly what it is; paths follow a convention that `gwr validate` checks against the content. Secrets are located by convention, and defaults come from definitions and the platform.
+A team maintains one resource per group, the `Group`, for everything the group owns; the specs call it `group.yaml` after the example arrangement. Groups can be nested to mirror the organization. Only contracts are separate resources, because the providing team approves them and they have their own lifecycle. Every resource states explicitly what it is; where its file lies and what it is called is up to the organization (see Inputs). Secrets are located by convention, and defaults come from definitions and the platform.
 
 | Team | Writes |
 | --- | --- |
@@ -23,10 +23,11 @@ A team maintains one file per group, `group.yaml`, for everything the group owns
 | G-01 | Versioned YAML format for APIs, policies, artifacts and credentials | all resource kinds, `apiVersion` |
 | G-02 | JSON Schemas for editor autocompletion | published schemas, same ones used for validation |
 | G-03 | Environments override values only, never structure | `group.<env>.yaml` |
-| G-09 | Ownership per API and directory | one directory and one `group.yaml` per group, nested |
+| G-09 | Ownership per group and source | one `Group` per group, nested; a source bound to a group accepts only that group's resources |
 | C-01 | `validate`: schema, references and conflicts, without network | the command |
 | C-08 | JSON and JUnit output, stable exit codes | output formats |
-| C-12 | Scope selection | `--group`, `--env`, `--changed-files`, `-f`, `--platform`, `--context` |
+| C-12 | Scope selection | `--group`, `--env`, `--changed-files`, `-f`, `--context` |
+| C-16 | Explicit inputs | `--platform`, `--source`; no prescribed layout |
 | S-01 | References instead of values | secrets located by convention, no literal secrets |
 | S-06 | No secrets in logs, diffs and error messages | message rules |
 
@@ -34,7 +35,7 @@ A team maintains one file per group, `group.yaml`, for everything the group owns
 
 In scope:
 
-- Loading resources from a configuration repository.
+- Loading resources from the inputs that the command line names.
 - Schema validation per kind.
 - Merging `group.<env>.yaml` overrides.
 - Reference resolution and existence checks.
@@ -51,13 +52,35 @@ Out of scope (later specs):
 - `gwr client create` and `gwr access request` (spec 006, CLI for teams).
 - The `Gateway` kind, `gwr workload render` and `gwr workload verify` (later spec). This spec only validates the `local` block of a definition.
 
-## Configuration repository layout
+## Inputs
 
-The configuration repository is where teams maintain their resources. It is separate from this tool repository.
+Decided (Andreas, 2026-12-22, open decision 27 of the concept): `gwr` prescribes no layout for the files of a configuration, because organizations differ in their structure and in their terms. The content of a file says what a resource is. The command line says which files are read and what they may define. Nothing is derived from the name or place of a file or directory. The pipeline of an organization knows its arrangement and passes it. The rules below work this decision out; where they go beyond it they are a proposal.
+
+| Option | Reads | May define |
+| --- | --- | --- |
+| `--platform <path>` | a file, or a directory with everything below it; can be repeated, and at least one is required | resources of every kind |
+| `--source <path>` | the same; can be repeated | `Group`, `GroupOverride` and `Contract` of any group |
+| `--source <group-path>=<path>` | the same | `Group`, `GroupOverride` and `Contract` of this group and of the groups below it |
+
+- **Platform resources** are the resources of the kinds `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `Exemption`, `LabelDefinition` and `Ruleset`. They are accepted only from a platform input; in a source they are `SOURCE_KIND`. A platform input may hold groups as well, so a configuration with a single owner needs only `gwr validate --platform <dir>`.
+- **Bound sources.** With `<group-path>=`, every resource read from the source must belong to that group or to a group below it: a `Group` or `GroupOverride` by `metadata.name`, a `Contract` by the group of its `api`. Any other is `SOURCE_GROUP`. A team that approves the changes below a path, e.g. through `CODEOWNERS`, can then approve nothing but its own group: no contract for another group's API, no override of another group and no group outside its own subtree. A group may have several sources, and a source may be a single file. `<group-path>` has the form of a group path, with an optional leading `/`; it need not name a loaded group.
+- **Overlapping inputs.** A file that several inputs reach is read once and belongs to the input with the longest path. `--platform teams/platform/` inside `--source teams/` is thus a platform input, and `--source sales/orders=teams/sales/orders/` inside `--source sales=teams/sales/` limits that directory to `sales/orders`. The same path in two inputs is exit code 2.
+- **Paths** in options are relative to the working directory or absolute. `gwr` knows no repository root.
+- **Every command that reads resources takes these options:** `validate`, `explain`, `render`, `report`, `workload render` and the commands that write resources. Examples in the specs that show something else leave them out.
+- **Which files are read.** A file that an input names is a resource file. Below a directory that an input names, every file ending in `.yaml` or `.yml` is read: it is a resource file if the root of its first document is a mapping with the key `apiVersion`, and a data file otherwise. Every other file is a data file and is read only when a resource names it. Below a directory, files and directories whose name starts with `.` are skipped, and symbolic links are not followed.
+- **Several resources per file.** A resource file may hold several YAML documents; each is one resource. An empty document, such as the one after a trailing `---`, is ignored.
+- **Identity comes from the content only:** `kind` and `metadata.name`, plus `metadata.version` for a `PolicyDefinition` and `metadata.environment` for a `GroupOverride`; `client` and `api` for a `Contract`. A file read on its own, in a diff or a log, says what it is, and moving or renaming it changes nothing. Two resources with the same identity are `LOAD_DUPLICATE`.
+- **YAML without anchors, aliases, merge keys and explicit tags** (decided, Andreas, 2026-12-22). Resource files use plain YAML; `LOAD_YAML` reports these four features.
+- Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels, rulesets, rules) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
+- **An API's version is part of its name** (decided): an incompatible version is an API of its own with the suffix `-v<number>`, e.g. `invoices-v2`. A name without suffix is version 1. Rules for versions are in spec 008.
+
+### Example arrangement
+
+The examples in this spec and in the later ones use the arrangement below. It is an example and not a rule: the names of its files and directories carry no meaning, and any other arrangement is read the same way.
 
 ```text
 <repo>/
-├── platform/
+├── platform/                                      # --platform platform/
 │   ├── environments/<env>.yaml                    # kind: Environment
 │   ├── policy-definitions/<name>/<version>.yaml   # kind: PolicyDefinition
 │   ├── policies/<name>.yaml                       # kind: Policy (optional)
@@ -65,54 +88,56 @@ The configuration repository is where teams maintain their resources. It is sepa
 │   ├── exemptions/<name>.yaml                     # kind: Exemption (optional)
 │   ├── label-definitions/<name>.yaml              # kind: LabelDefinition (optional, spec 002)
 │   ├── rulesets/<name>.yaml                       # kind: Ruleset (optional, spec 008)
-│   └── files/                                     # optional: data that platform resources refer to, see Files
+│   └── files/                                     # optional: data that platform resources name, see Files
 │       ├── api-rules/<format>/<file>              # e.g. openapi/style.yaml (spec 008)
 │       ├── policy-data/<definition>/<file>        # files named in a platform policy's config
 │       └── trusted-roots/<name>.json              # Sigstore trusted roots for keyless signers (spec 007)
-└── groups/<path>/                                 # e.g. groups/sales/orders/
+└── groups/<path>/                                 # --source groups/, or --source <group-path>=groups/<path>/ per owner
     ├── group.yaml                                 # kind: Group
     ├── group.<env>.yaml                           # kind: GroupOverride (optional)
     ├── contracts/<client-group-path>/<client>.<api>.yaml   # kind: Contract
-    ├── files/                                     # optional: data that the group's resources refer to, see Files
+    ├── files/                                     # optional: data that the group's resources name, see Files
     │   ├── api-specs/<api>/<file>                 # OpenAPI, WSDL, XSD
     │   ├── api-rules/<format>/<file>              # for the group's own rulesets (spec 008)
     │   ├── ca-certificates/<file>                 # CA certificates named by upstreamTls.ca (spec 004)
     │   └── policy-data/<definition>/<file>        # files named in a policy's config
-    └── <subgroup>/                                # optional: nested group, same layout
+    └── <subgroup>/                                # optional: nested group, same arrangement
 ```
 
-- **One resource per file.** A file with several YAML documents is an error.
-- **Files are self-describing.** Each file states its identity in its content: `metadata.name` (and `metadata.version` for definitions), or `client` and `api` for contracts. A file read on its own, in a diff or a log, says what it is.
-- **Paths are a checked convention.** Directory and file name must match the content and `kind` (`PATH_MISMATCH`). Renaming or moving a file therefore never changes a resource's identity silently.
-- **Directories are named after their kind:** the kind in plural, in lower case with `-` between words, without abbreviations, e.g. `PolicyBinding` in `policy-bindings/` and `LabelDefinition` in `label-definitions/`. Directories that hold data instead of resources, such as `files/`, keep their own name.
-- **Which files are read.** `gwr validate` reads `groups/` and the platform directory. A resource file ends in `.yaml`. A file ending in `.yaml` or `.yml` whose path matches no pattern of this layout is `LOAD_UNKNOWN_FILE`, except below `files/`; other files outside `files/` are ignored. Files and directories whose name starts with `.` are skipped, and symbolic links are not followed.
-- **Names are compared exactly** as the file system lists them, also on file systems that ignore case.
-- **Contract paths** have the form `contracts/<client-group-path>/<client>.<api>.yaml` with one to four segments in `<client-group-path>`. Any other YAML file below `contracts/` is `LOAD_UNKNOWN_FILE`.
-- **A directory named `files` or `contracts`** below a group is the group's data or contract directory, unless it directly holds a `group.yaml`. Then it is a group, and `GROUP_SEGMENT` reports its name.
-- **YAML without anchors, aliases, merge keys and explicit tags** (decided, Andreas, 2026-12-22). Resource files use plain YAML; `LOAD_YAML` reports these four features. An empty document, such as the one after a trailing `---`, is ignored.
-- Names (group path segments, clients, APIs, plans, environments, policies, bindings, exemptions, labels, rulesets, rules) match `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`, at most 63 characters.
-- **An API's version is part of its name** (decided): an incompatible version is an API of its own with the suffix `-v<number>`, e.g. `invoices-v2`. A name without suffix is version 1. Rules for versions are in spec 008.
+```text
+# no check of who defines what
+gwr validate --platform platform/ --source groups/
+
+# one source per owning team
+gwr validate --platform platform/ \
+             --source billing=groups/billing/ \
+             --source sales=groups/sales/ \
+             --source sales/orders=groups/sales/orders/
+```
+
+**Terms.** After this arrangement, the specs write `group.yaml` for the `Group` resource of a group and `group.<env>.yaml` for its `GroupOverride` for the environment `<env>`, whatever their files are called.
 
 ### Files
 
-Decided: data files lie in one directory `files/` per group and for the platform. The first level below it states the purpose, the second what the file belongs to.
+Resources name data files by path. No directory is prescribed for them.
 
-| Directory | Content | Second level | Named by |
-| --- | --- | --- | --- |
-| `files/api-specs/` | OpenAPI documents (YAML or JSON), WSDL, XSD | the API, below it the version, e.g. `invoices/1.4.2/openapi.yaml` (spec 009) | `openapi` or `wsdl` of an API, `x-type: file` in a policy's config |
-| `files/api-rules/` | rules for API documents, e.g. in the Spectral format | the format, e.g. `openapi/style.yaml` | `openapi` of a rule in a `Ruleset` (spec 008) |
-| `files/ca-certificates/` | CA certificates (PEM) that a backend's certificate must chain to, only below a group | none, e.g. `invoices-backend.pem` | `upstreamTls.ca` of an API (spec 004) |
-| `files/policy-data/` | other files a policy needs | the policy definition, e.g. `waf/custom-rules.conf` | `x-type: file` in a policy's config |
-| `files/trusted-roots/` | Sigstore trusted roots (JSON), only below `platform/` | none, e.g. `github.json` | `keyless.trustedRoot` of a signer in `Environment.spec.trust` (spec 007) |
+| Field | Expects |
+| --- | --- |
+| `openapi` or `wsdl` of an API | an OpenAPI document (YAML or JSON) or a WSDL document, with the files it refers to, e.g. XSD (specs 008 and 009) |
+| `openapi` of a rule in a `Ruleset` | rules for API documents, e.g. in the Spectral format (spec 008) |
+| `upstreamTls.ca` of an API | CA certificates (PEM) that a backend's certificate must chain to (spec 004); `upstreamTls` itself is a proposal |
+| `x-type: file` in a policy's config | what the policy definition states, e.g. the rules of a WAF |
+| `keyless.trustedRoot` of a signer in `Environment.spec.trust` | a Sigstore trusted root (JSON) (spec 007) |
 
-- **The field decides the type, not the file name.** `openapi` of an API expects an OpenAPI document, `openapi` of a rule a file in the Spectral format, and a policy defines what it expects.
-- **The first level is checked** (`FILE_LOCATION`), the second is a convention. Files that several APIs share can lie in a directory of their own, e.g. `api-specs/shared/types.xsd`.
-- **Unused files are reported** (`FILE_UNUSED`), so that old documents do not remain. Files that a used document refers to, e.g. with `$ref` or an XSD import, count as used.
-- **No resources and no secrets.** Resources never lie below `files/`. Secrets appear only as references, and Wasm modules come from the registry.
-- **Platform files.** A path in a platform resource is relative to the platform directory and lies below `platform/files/`, in the first-level directory that a group uses for the same field: `trusted-roots/` for `keyless.trustedRoot`, `api-rules/` for `openapi` of a rule, and `policy-data/` or `api-specs/` for `x-type: file` in a platform `Policy`, `PolicyBinding` or `Exemption`. For `x-type: file` this answers open question 4 of spec 008 (decided, Andreas, 2026-12-22).
-- **`upstreamTls.ca`** of an API names a PEM file below the group's `files/ca-certificates/`; a path elsewhere is `FILE_LOCATION` (decided, Andreas, 2026-12-22). `upstreamTls` itself is a proposal.
-- **Order of checks.** A path that is absolute, leaves the group or platform directory, or lies outside the directory for its purpose is `FILE_LOCATION` and is not checked further. Otherwise a file that does not exist is `POLICY_FILE_NOT_FOUND`, or `TRUST_ROOT_MISSING` for a trusted root.
-- **Used files.** A file counts as used if `group.yaml`, any `group.<env>.yaml` of its group or a platform resource names it, whatever `--env` selects, or if a used document refers to it. References are followed in YAML and JSON documents (`$ref` with a relative file part), in WSDL and XSD (`location` and `schemaLocation` of `import` and `include`) and in rule files (relative entries of `extends`); the format is detected from the content. URLs are not followed. A document that cannot be parsed refers to nothing, and this spec reports nothing about its content. Spec 008 reports an invalid document named by `openapi` or `wsdl` (`API_DOCUMENT_INVALID`) and an invalid rule file (`RULESET_OPENAPI`).
+- **The field decides the type,** not the name or the place of the file. `openapi` of an API expects an OpenAPI document, `openapi` of a rule a file in the Spectral format, and a policy defines what it expects.
+- **A path is relative to the file that names it,** as `$ref` is in OpenAPI, and uses `/`. A value that `group.<env>.yaml` sets is relative to the file of that override.
+- **In output, a named file is written from the working directory,** like `file` of a finding: in findings, in `gwr report` and in the resolved model (spec 002). A value from `group.yaml` and one from `group.<env>.yaml` thus stay distinct even if the two files lie in different directories (proposal).
+- **A named file lies inside the input of its resource:** below the directory that the input names, or below the directory of the file if the input names a file. A path that is absolute or leads outside is `FILE_LOCATION` and is not checked further. A team can therefore not pull a file of another source, or of the machine that runs the pipeline, into a bundle.
+- **The file must exist** with exactly the name given, also on file systems that ignore case. Otherwise it is `POLICY_FILE_NOT_FOUND`, or `TRUST_ROOT_MISSING` for a trusted root.
+- **Used files.** A file counts as used if a resource names it, whatever `--env` selects, or if a used document refers to it. References are followed in YAML and JSON documents (`$ref` with a relative file part), in WSDL and XSD (`location` and `schemaLocation` of `import` and `include`) and in rule files (relative entries of `extends`); the format is detected from the content. URLs are not followed. A document that cannot be parsed refers to nothing, and this spec reports nothing about its content. Spec 008 reports an invalid document named by `openapi` or `wsdl` (`API_DOCUMENT_INVALID`) and an invalid rule file (`RULESET_OPENAPI`).
+- **Unused YAML files are reported** (`FILE_UNUSED`): a data file ending in `.yaml` or `.yml` below a directory that an input names, if it is not used. This finds documents that are left over and a resource whose key `apiVersion` is missing or misspelled. Other unused files are not reported, because `gwr` cannot tell whether they are meant for it.
+- **No secrets.** Secrets appear only as references, and Wasm modules come from the registry.
+- **Superseded by the decision above:** one directory `files/` with a directory per purpose, `files/ca-certificates/` for `upstreamTls.ca`, and paths of platform resources relative to the platform directory (all three from 2026-12-22). Open question 4 of spec 008 is answered by the rule that a path is relative to the file that names it.
 
 ## Common envelope
 
@@ -187,17 +212,18 @@ spec:
 | `clients.<name>.credential.version` | no | pins the credential to one version of Vault KV version 2 (positive integer); without it the agent refreshes the newest value periodically, with it a rotation is a commit (spec 004) |
 | `apis.<name>.host` | yes | a lower-case DNS name without port; unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL with a host, an optional port and an optional path |
-| `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential; `ca` is a PEM file below the group's `files/ca-certificates/` that the backend's certificate must chain to; both may differ per environment (S-07, proposal, spec 004) |
+| `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential; `ca` is the path of a PEM file (see Files) that the backend's certificate must chain to; both may differ per environment (S-07, proposal, spec 004) |
 | `apis.<name>.description` | no | one or two sentences |
 | `apis.<name>.docs` | no | `https` URL of the documentation |
-| `apis.<name>.openapi`, `apis.<name>.wsdl` | no | OpenAPI or WSDL document, relative to the group directory; at most one of the two (spec 008); its version gives the stage `development` or `stable` (spec 009) |
+| `apis.<name>.openapi`, `apis.<name>.wsdl` | no | path of an OpenAPI or WSDL document (see Files); at most one of the two (spec 008); its version gives the stage `development` or `stable` (spec 009) |
+| `apis.<name>.wsdlVersion` | no | semantic version of the WSDL document, which has no version field of its own; required with `wsdl` (`DOCUMENT_VERSION`, spec 009), and `SCHEMA` without it (proposal) |
 | `apis.<name>.environments` | no | environments in which the API exists, e.g. `[test]` for an API in development; default: all; cannot be overridden (spec 009) |
 | `apis.<name>.lifecycle` | no | `{ deprecated, sunset?, successor?, afterSunset? }` (spec 008) |
 | `apis.<name>.labels` | no | free labels (keys and values with the name pattern), used by binding and gateway selectors; optionally checked by a `LabelDefinition` (spec 002); keys of the form `gatewright.org/<name>` are accepted here and reported by spec 002 (`LABEL_RESERVED`) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
 | `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix and starts with `/`; `methods` are unique and in upper case; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
-| `policies`, `policyBindings`, `exemptions`, `rulesets` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `Exemption`, `Ruleset`; keys are named after the kind, like the platform directories |
+| `policies`, `policyBindings`, `exemptions`, `rulesets` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `Exemption`, `Ruleset`; keys are named after the kind |
 
 #### Groups and references
 
@@ -211,9 +237,9 @@ groups/
     └── group.yaml               # metadata.name: billing
 ```
 
-- **Identity is the path.** `metadata.name` holds the full path below `groups/`, segments separated by `/`, and must match the directory (`PATH_MISMATCH`).
-- **Every group directory has a `group.yaml`,** also when it only structures, e.g. `sales` above.
-- **Segments** follow the name pattern, must not contain `--` and must not be `contracts` or `files`. A path has at most four segments.
+- **Identity is the group path.** `metadata.name` holds the full path of the group, segments separated by `/`. The path states the place in the tree: `sales/orders` lies below `sales`. Directories need not repeat it; the tree above is the example arrangement.
+- **Every group has a `group.yaml`,** also when it only structures, e.g. `sales` above. For every `Group` with more than one segment, the `Group` directly above it must be among the inputs, and for every `GroupOverride` its `Group` (`GROUP_MISSING`).
+- **Segments** follow the name pattern and must not contain `--`. A path has at most four segments.
 - **Exactly one owning group per resource:** a client or API belongs to the group whose `group.yaml` lists it.
 - **References within the own group** use the name only. **References across groups** have the form `<group-path>:<name>`, e.g. `sales/orders:orders-app`, and are allowed only in `Contract.spec.client`, `Contract.spec.api`, and `scope.api` and `scope.client` of an `Exemption` (specs 002 and 008).
 - **Inheritance** of bindings, named policies and exemptions through the tree is resolved in spec 002. This spec checks only that `owner` is set on every top-level group.
@@ -243,7 +269,7 @@ Merge rules: maps are merged recursively, scalars are replaced, lists are replac
 - `policyBindings`, `exemptions` and `rulesets` cannot appear in an override (`SCHEMA` at the key), because they limit themselves with `environments` (decided, Andreas, 2026-12-22).
 - The items of a list are not compared with the base, only its length, except a route's `drop` (compared with the `drop` of the route at the same position in the base `routes`) and an API's `environments`. These two and an API's `lifecycle` are compared by value: repeating the value of `group.yaml` is not a finding.
 - A key, list or value that breaks a merge rule is reported with `OVERRIDE_STRUCTURE` and left out; the rest of the override is merged.
-- The environment of an override is the one its file name states, or its `metadata.environment` for a `-f` input; a `metadata.environment` that differs from the file name is `PATH_MISMATCH`. An override for an environment that does not exist is reported with `OVERRIDE_ENVIRONMENT` at `metadata.environment` and not merged.
+- The environment of an override is its `metadata.environment`. An override for an environment that does not exist is reported with `OVERRIDE_ENVIRONMENT` at `metadata.environment` and not merged.
 
 ### Contract
 
@@ -263,9 +289,9 @@ spec:
 ```
 
 - A contract has no `metadata.name`; it is identified by `client` and `api`, both written as `<group-path>:<name>`.
-- It lives in the directory of the group in `api`, under `contracts/<client-group-path>/<client>.<api>.yaml`.
+- It belongs to the group in `api`, the providing group. A source bound to a group accepts only the contracts of that group and of the groups below it (`SOURCE_GROUP`), so the team that owns the path approves them.
 - **Suspend:** `suspended: true` blocks the client temporarily; `reason` is then required. The gateway answers `403 contract_suspended`.
-- **Revoke:** deleting the file ends access permanently. The gateway answers `403 no_contract`.
+- **Revoke:** deleting the contract ends access permanently. The gateway answers `403 no_contract`.
 - **Expire:** `expires` holds through the end of that day in UTC; from the following midnight the contract grants no access. The gateway switches at that instant by itself, without a new push (spec 002, "Time slices"). `validate` reports a warning. Expiry never fails validation, so it cannot block unrelated pull requests.
 
 ### Environment
@@ -351,11 +377,11 @@ implementation:
 
 ### Policy, PolicyBinding, Exemption, LabelDefinition
 
-On platform level these are files under `platform/policies/`, `platform/policy-bindings/` and `platform/exemptions/`. On group level they are entries in `group.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level, under `platform/label-definitions/`. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema, references and policy entries, and the exemption rules below. In `Exemption`, `reason` and `scope` are required and `expires` is not, because `EXEMPTION_EXPIRES_MISSING` reports it; `ref` requires `mode`; `scope` needs exactly one of `api` and `client`, and `scope.client` needs `rule`; otherwise `SCHEMA` at the key `scope`. `rule` and `scope.client` (spec 008) are accepted.
+On platform level these are resources of their own, read from a platform input. On group level they are entries in `group.yaml`. The `spec` is the same in both places. `LabelDefinition` exists only on platform level. Their fields and meaning are defined in [spec 002](../002-policy-resolution/spec.md); this spec checks their schema, references and policy entries, and the exemption rules below. In `Exemption`, `reason` and `scope` are required and `expires` is not, because `EXEMPTION_EXPIRES_MISSING` reports it; `ref` requires `mode`; `scope` needs exactly one of `api` and `client`, and `scope.client` needs `rule`; otherwise `SCHEMA` at the key `scope`. `rule` and `scope.client` (spec 008) are accepted.
 
 ### Ruleset
 
-Rules for the definition of APIs, as files under `platform/rulesets/` or as entries under `rulesets` in `group.yaml`. Fields, meaning and findings are defined in [spec 008](../008-api-governance/spec.md). This spec checks the schema, the names and the files that rules name; it evaluates no rule.
+Rules for the definition of APIs, as resources of their own on platform level or as entries under `rulesets` in `group.yaml`. Fields, meaning and findings are defined in [spec 008](../008-api-governance/spec.md). This spec checks the schema, the names and the files that rules name; it evaluates no rule.
 
 ### Policy entries
 
@@ -376,7 +402,7 @@ The schema of an entry accepts `ref`, `policy`, `config`, `directions`, `id` and
 
 Each entry's `config` is checked against `configSchema` without `required`, because an entry may only tighten a policy that a higher level set (spec 002). Whether the merged configuration is complete is checked on the resolved policy (`RESOLVE_CONFIG`, spec 002). Without `required` means: errors of `required` and `dependentRequired` are dropped, and an `anyOf` or `oneOf` counts as matched when one of its branches fails only because of them. A `configSchema` that uses `unevaluatedProperties` or `unevaluatedItems` next to such a branch can still report a valid partial `config`.
 
-Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store; below such a property only `POLICY_CREDENTIAL_LITERAL` is reported, never `POLICY_CONFIG`. Properties marked `x-type: file` take a path relative to the group directory, or to the platform directory in a platform resource, which must exist and lie below `files/policy-data/` or `files/api-specs/`.
+Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store; below such a property only `POLICY_CREDENTIAL_LITERAL` is reported, never `POLICY_CONFIG`. Properties marked `x-type: file` take the path of a file, see Files.
 
 ### Definition references
 
@@ -400,29 +426,31 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 - For a missing field it points to the key of the entry that lacks it, such as `spec`, an API, a client or the first key of a list item; a missing top-level field points to the start of the document. Where another field makes it required, it points to that field: `suspended` for `reason`, `mode` for `replacement`, `ref` for `mode`, `type` for the fields of a `secretStore`, the class key under `verify` for its signers.
 - Where a rule is about two fields that are both present, the finding points to the value of: `upstreamTls` for `API_UPSTREAM_TLS`; `replacement` for `EXEMPTION_REPLACEMENT`; the later one of `ref`, `policy`, `category`, `config` and `id` for `POLICY_ENTRY_FORM`; the later one of `publicKey` and `keyless`, or of `subject` and `subjectRegexp`, for `TRUST_SIGNER_INVALID`; for `DEF_SERVICE_IMAGE_CONFLICT`, `local.image` if it differs, else `local.digest`, or `service` if only one definition has `local`.
 - `LOAD_YAML` points to the second occurrence of a duplicate key, to a non-scalar key, to the node that carries an anchor, alias, merge key or explicit tag, and for a syntax error to the position the parser reports.
-- A finding about a file as a whole points to line 1, column 1. `GROUP_MISSING` names the missing `group.yaml`, once per directory level; `FILE_UNUSED` names the data file.
+- A finding about a file as a whole points to line 1, column 1; `FILE_UNUSED` names the data file.
+- `GROUP_MISSING`, `SOURCE_GROUP` and `LOAD_DUPLICATE` point to the value that states the identity: `metadata.name` of a `Group`, a `GroupOverride` or a platform resource, `api` of a `Contract`. `SOURCE_KIND` points to the value of `kind`.
 - `GROUP_SEGMENT` and `GROUP_DEPTH` point to the value of `metadata.name` of the group, also for a `-f` input. `GROUP_SEGMENT` is reported for each group whose last segment breaks the rule, `GROUP_DEPTH` for each group with more than four segments whose parent does not have more than four; the groups below them get no further `GROUP_SEGMENT` or `GROUP_DEPTH`. `PLAN_NO_DEFINITION` points to the key `plans`.
-- `file` is relative to `path` and uses `/`. Platform files are written as `platform/<path>`, also with `--platform`; a `-f` input is written as given, standard input as `<stdin>`.
-- Lines and columns start at 1; columns count characters. In a `-f` input with several documents, lines count from the start of the input.
+- `file` is the path of the file as the options state it, with `/`: the path of the input, followed by the path below it for a file found in a directory. A leading `./`, `.` segments and doubled `/` are removed. A `-f` input is written as given, standard input as `<stdin>`.
+- Lines and columns start at 1; columns count characters. In a file or input with several documents, lines count from its start.
 
 **Follow-up findings.**
 
-- `LOAD_YAML`, `LOAD_MULTI_DOC` and `LOAD_UNKNOWN_FILE` leave the file out; `SCHEMA` on `apiVersion` or `kind` leaves the document out, and so does a known `kind` that does not match its directory (`PATH_MISMATCH` at `kind`); an unknown `kind` is only `SCHEMA`. A file or document left out keeps the identity its path states as a reference target: references to it, and checks that depend on it such as the inherited `owner` of its subgroups, produce no findings.
-- `PATH_MISMATCH` on a name, and `LOAD_NAME`, leave the resource in. A resource with `PATH_MISMATCH` keeps the identity its path states, so that files referring to it produce no further findings.
+- `LOAD_YAML` leaves the file out. `SCHEMA` on `apiVersion` or `kind`, `SOURCE_KIND` and `SOURCE_GROUP` leave the document out, and `LOAD_DUPLICATE` leaves out every occurrence but the first in sort order (file, line, column). A document left out keeps its identity as a reference target if its `kind` and identity fields can be read: references to it, and checks that depend on it such as the inherited `owner` of its subgroups, produce no findings.
+- A file left out by `LOAD_YAML` states no identity. Findings that report its resources as missing, such as `REF_NOT_FOUND` and `GROUP_MISSING`, are reported as well and disappear with the `LOAD_YAML`.
+- `LOAD_NAME` leaves the resource in.
 - A part of a resource with a `SCHEMA` finding is not checked by the rules: the client, API, plan, route, policy entry, signer or named entry that contains it, or else the field the finding points to. Its name still counts as a reference target.
 - Where a code names the problem more precisely, `REF_NOT_FOUND` is not reported: `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `API_ENVIRONMENT`, `OVERRIDE_ENVIRONMENT`. A check that depends on a reference that failed is skipped, for example `CONTRACT_PLAN` when the contract's API does not exist.
 
-**Findings that involve two resources.** `API_HOST_DUPLICATE`, `CLIENT_ID_DUPLICATE` and `DEF_SERVICE_IMAGE_CONFLICT` compare every occurrence with the first one in sort order (file, line, column) and report one finding per occurrence that conflicts with it, naming the first. Such a finding belongs to both resources and points to the one in scope, or to the later one if both are.
+**Findings that involve two resources.** `API_HOST_DUPLICATE`, `CLIENT_ID_DUPLICATE`, `DEF_SERVICE_IMAGE_CONFLICT` and `LOAD_DUPLICATE` compare every occurrence with the first one in sort order (file, line, column) and report one finding per occurrence that conflicts with it, naming the first. Such a finding belongs to both resources and points to the one in scope, or to the later one if both are.
 
 ### Loading and schema
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `LOAD_YAML` | error | file is not valid YAML, has a duplicate or a non-scalar map key, uses anchors, aliases, merge keys or explicit tags, or holds no document other than empty ones |
-| `LOAD_MULTI_DOC` | error | file contains more than one YAML document; empty documents do not count; reported once, at the `---` that starts the second document |
-| `LOAD_UNKNOWN_FILE` | error | file ending in `.yaml` or `.yml` at a path that matches no pattern of the layout (files under `files/` are exempt) |
+| `LOAD_YAML` | error | a resource file is not valid YAML, has a duplicate or a non-scalar map key, uses anchors, aliases, merge keys or explicit tags, or, if an input or `-f` names it, holds no document other than empty ones; also a file ending in `.yaml` or `.yml` below a directory that is not valid YAML, unless it is used as a data file |
 | `LOAD_NAME` | error | `metadata.name` (each path segment for `Group` and `GroupOverride`), `metadata.environment`, or a key of `clients`, `apis`, `plans`, `policies`, `policyBindings`, `exemptions`, `rulesets` or of a ruleset's `rules` does not match the name pattern or is longer than 63 characters |
-| `PATH_MISMATCH` | error | directory or file name does not match `kind`, `metadata.name`, `metadata.version`, `metadata.environment`, or a contract's `client` and `api`; one finding per field, at its value |
+| `LOAD_DUPLICATE` | error | two resources among the inputs have the same identity; one finding per occurrence after the first |
+| `SOURCE_KIND` | error | a platform resource read from a source |
+| `SOURCE_GROUP` | error | a `Group`, `GroupOverride` or `Contract` read from a bound source that belongs neither to the group of the source nor to a group below it |
 | `SCHEMA` | error | resource violates the JSON Schema of its kind, or holds a value that cannot be represented in JSON; one finding per innermost error, per missing required field and per unknown field |
 
 ### Overrides
@@ -447,15 +475,15 @@ A finding that occurs on `group.yaml` is reported once. A finding that occurs in
 | `REF_NOT_FOUND` | error | referenced client, API, environment, policy, binding or definition does not exist, where no more precise code applies (see Follow-up findings) |
 | `REF_CROSS_GROUP` | error | `<group-path>:<name>` used anywhere except `Contract.spec.client`, `Contract.spec.api`, `Exemption.spec.scope.api` and `Exemption.spec.scope.client` |
 | `REF_VERSION` | error | a definition of that name exists, but no version matches `name@major` or `name@x.y.z`; without any version of that name the finding is `REF_NOT_FOUND` |
-| `REF_FORM` | error | a definition reference in a form the field does not allow (see Definition references), or `Contract.spec.client`, `Contract.spec.api`, or `scope.api` of a platform `Exemption` not in the form `<group-path>:<name>`; such a field gets no `PATH_MISMATCH` or `REF_NOT_FOUND` |
+| `REF_FORM` | error | a definition reference in a form the field does not allow (see Definition references), or `Contract.spec.client`, `Contract.spec.api`, or `scope.api` of a platform `Exemption` not in the form `<group-path>:<name>`; such a field gets no `SOURCE_GROUP` or `REF_NOT_FOUND` |
 
 ### Groups, clients and APIs
 
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `GROUP_OWNER` | error | `owner` is not a single e-mail address without display name, or missing on a top-level group |
-| `GROUP_MISSING` | error | a directory below `groups/` has no `group.yaml` but holds a `group.<env>.yaml`, a `contracts/` or `files/` directory, or a subgroup |
-| `GROUP_SEGMENT` | error | a path segment contains `--` or is `contracts` or `files` |
+| `GROUP_MISSING` | error | a `Group` with more than one segment whose group directly above has no `Group` among the inputs, or a `GroupOverride` whose group has none |
+| `GROUP_SEGMENT` | error | a path segment contains `--` |
 | `GROUP_DEPTH` | error | a group path has more than four segments |
 | `CLIENT_ID_DUPLICATE` | error | the same effective `clientId` in two clients, across all groups |
 | `CLIENT_CREDENTIAL_VERSION` | error | `credential.version` is an integer below 1 (another type is `SCHEMA`), or is set for an environment whose `secretStore.type` is not `vault` |
@@ -477,9 +505,9 @@ A finding that occurs on `group.yaml` is reported once. A finding that occurs in
 | `POLICY_DIRECTION` | error | `directions` not a subset of the definition's directions, or, for a `policy` entry, of the named policy's directions (spec 002) |
 | `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` or `place` set outside a platform `PolicyBinding` |
 | `POLICY_CREDENTIAL_LITERAL` | error | a property marked `x-type: credential` holds anything other than `{ credential: <path> }` |
-| `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file`, `openapi`, `wsdl` or `upstreamTls.ca` of an API, or `openapi` of a rule names a file that does not exist in the group directory, or below `platform/` for platform resources |
-| `FILE_LOCATION` | error | a field names a file outside the directory for its purpose, see Files |
-| `FILE_UNUSED` | warning | a file below `files/` that no resource refers to, directly or through a document that refers to it |
+| `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file`, `openapi`, `wsdl` or `upstreamTls.ca` of an API, or `openapi` of a rule names a file that does not exist |
+| `FILE_LOCATION` | error | a field names a file with an absolute path or outside the input of its resource, see Files |
+| `FILE_UNUSED` | warning | a data file ending in `.yaml` or `.yml` below a directory that an input names and that no resource refers to, directly or through a document that refers to it |
 | `POLICY_DUPLICATE_IN_CHAIN` | warning | the same definition name appears in two `ref` entries without `id` in one list of an API, a route or `PolicyBinding.require`, or two entries in one list share an `id`; one finding per later occurrence |
 
 ### Plans and contracts
@@ -526,7 +554,7 @@ Rules for `Environment.spec.trust`, defined in spec 007:
 | `TRUST_SIGNER_INVALID` | error | `publicKey` is not one PEM block of type `PUBLIC KEY` holding an ECDSA P-256 or P-384, Ed25519 or RSA key of at least 2048 bits; both or neither of `publicKey` and `keyless`; both or neither of `subject` and `subjectRegexp`; a regexp that does not compile or does not start with `^` and end with an unescaped `$`; or a signer name used twice in one environment, at the later `name` |
 | `TRUST_SIGNER_UNKNOWN` | error | `verify.<class>.signers` names a signer not in `signers`; checked in every class, also with `mode: off` |
 | `TRUST_SIGNERS_MISSING` | error | `mode` is `enforce` or `warn`, also by default, but `signers` is missing or empty |
-| `TRUST_ROOT_MISSING` | error | `keyless.trustedRoot` names no existing file, or the file is not a Sigstore trusted root (a JSON object whose `mediaType` starts with `application/vnd.dev.sigstore.trustedroot` and that has a non-empty `certificateAuthorities` list); a path outside `files/trusted-roots/` produces `FILE_LOCATION` |
+| `TRUST_ROOT_MISSING` | error | `keyless.trustedRoot` names no existing file, or the file is not a Sigstore trusted root (a JSON object whose `mediaType` starts with `application/vnd.dev.sigstore.trustedroot` and that has a non-empty `certificateAuthorities` list); a path that is absolute or leads outside the input produces `FILE_LOCATION` |
 | `TRUST_SIGNER_UNUSED` | warning | a signer no class refers to, whatever the class's `mode` |
 
 An environment without `trust` produces no finding. The trusted-root check of `TRUST_ROOT_MISSING` looks at the structure of the file only; gwr has no Sigstore library (decided, Andreas, 2026-12-22).
@@ -541,13 +569,14 @@ An environment without `trust` produces no finding. The trusted-root check of `T
 ## Command
 
 ```text
-gwr validate [path] [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--changed-files <file> | --changed-files -]
-             [-f <file> | -f -]... [--platform <dir>] [--context repository|platform]
+gwr validate --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]...
+             [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--changed-files <file> | --changed-files -]
+             [--context repository|platform]
              [--base <dir>] [--format text|json|junit] [--strict] [--now YYYY-MM-DD]
 gwr schema export <dir>
 ```
 
-- `path` is the root of the configuration repository and defaults to the current directory.
+- `--platform` and `--source` name the inputs, see Inputs. There is no positional argument and no default input.
 - `--format` defaults to `text`.
 - `--strict` treats warnings as errors for the exit code; labels and counts stay the same.
 - `--now` must be a date in the form `YYYY-MM-DD` that exists in the calendar.
@@ -558,53 +587,58 @@ gwr schema export <dir>
 
 Not every run has to check every group and environment. Two sets are distinguished:
 
-- **Scope:** the resources whose findings are reported. Default: all resources of the repository.
-- **Context:** the resources loaded to resolve references and to run rules across groups. The platform is always part of the context, the rest of the repository by default as well.
+- **Scope:** the resources whose findings are reported. Default: all resources read.
+- **Context:** the resources loaded to resolve references and to run rules across groups, i.e. everything the inputs name. By default it counts as the whole configuration; `--context platform` states that it holds only part of the groups.
 
 | Option | Effect |
 | --- | --- |
-| `--group <path>[,<path>]` | adds all resources of each group and its subgroups to the scope, including their `contracts/` directories; comma-separated or repeated, a leading `/` is optional; a group is unknown if neither its directory below `groups/` nor a `Group` of that name exists |
-| `--changed-files <file>`, `--changed-files -` | reads changed paths, one per line and relative to `path`, from a file or standard input and adds the affected resources, see below |
+| `--group <path>[,<path>]` | adds all resources of each group and its subgroups to the scope, including the contracts for their APIs; comma-separated or repeated, a leading `/` is optional; a group is unknown if no `Group` of that name is loaded |
+| `--changed-files <file>`, `--changed-files -` | reads changed paths, one per line and relative to the working directory, from a file or standard input and adds the affected resources, see below |
 | `-f <file>`, `-f -` | adds resources from a file or from standard input, see below |
 | `--env <env>[,<env>]` | merges and checks only these environments, comma-separated or repeated; checks on `group.yaml` itself always run. Default: all environments. An environment is unknown if no `Environment` of that name exists |
-| `--platform <dir>` | reads platform resources from `<dir>` instead of `<path>/platform/`, e.g. when the platform lives in another repository |
-| `--context platform` | loads only the platform, the resources in scope and the `group.yaml` files of the groups above them; default is `repository` |
+| `--platform <path>`, `--source [<group-path>=]<path>` | name the inputs, see Inputs; the platform may lie in another repository |
+| `--context platform` | the inputs hold the platform and only part of the groups, see below; default is `repository` |
 
-- **Combining:** `--group`, `--changed-files` and `-f` each add to the scope; without any of them, the scope is the whole repository. `--env` narrows the environments independently. `-f -` cannot be given twice or combined with `--changed-files -`, because both read standard input.
-- **Environments:** limiting the environments, with `--env` or through `--changed-files`, takes the files `group.<env>.yaml` and `platform/environments/<env>.yaml` of the other environments out of scope (decided, Andreas, 2026-12-22). Their findings are not reported and they are not counted in `summary.files`.
-- **Reporting:** a finding is reported when the resource it points to is in scope. A finding that involves two resources, such as `API_HOST_DUPLICATE`, is reported when one of them is in scope. A finding that points to a file instead of a resource belongs to the resource its path states, if any, such as a contract; otherwise to the group whose directory holds the file, including its `contracts/` and `files/`, or to the file itself below the platform directory. `GROUP_MISSING`, `GROUP_SEGMENT` and `GROUP_DEPTH` belong to the group of the directory they name; `GROUP_MISSING` also to every group below it.
-- **No Git.** `gwr` reads only the files below `path`, the platform directory, the `-f` inputs and the `--base` directory. It neither needs Git nor reads branches or history; the pipeline checks out the state to validate and passes everything else as options.
-- **The platform is required.** Without a readable platform directory, `validate` stops with exit code 2. Platform resources can be in scope (e.g. via `-f`), but never be left out of the context.
+- **Combining:** `--group`, `--changed-files` and `-f` each add to the scope; without any of them, the scope is everything read. `--env` narrows the environments independently. `-f -` cannot be given twice or combined with `--changed-files -`, because both read standard input.
+- **Environments:** limiting the environments, with `--env` or through `--changed-files`, takes the `GroupOverride` and `Environment` resources of the other environments out of scope (decided, Andreas, 2026-12-22). Their findings are not reported, and a file that holds nothing else is not counted in `summary.files`.
+- **Reporting:** a finding is reported when the resource it points to is in scope. A finding that involves two resources, such as `API_HOST_DUPLICATE`, is reported when one of them is in scope. A finding that points to a file instead of a resource (`LOAD_YAML`, `FILE_UNUSED`) belongs to the group of the bound source that holds the file, and otherwise to the file itself, which is in scope when the scope is everything read or when `--changed-files` lists it. `GROUP_MISSING`, `GROUP_SEGMENT` and `GROUP_DEPTH` belong to the group they point to.
+- **No Git.** `gwr` reads only the inputs, the files their resources name, the `-f` inputs and the `--base` directory. It neither needs Git nor reads branches or history; the pipeline checks out the state to validate and passes everything else as options.
+- **The platform is required.** Without `--platform`, or with an input that does not exist or cannot be read, `validate` stops with exit code 2, so that no run silently misses the platform's rules. Platform resources can be in scope (e.g. via `-f`), but never be left out of the context.
 
-**`--changed-files`** maps changed paths to the scope. The pipeline decides what counts as changed, e.g. `git diff --name-only origin/main...HEAD | gwr validate --changed-files -`:
+**`--changed-files`** maps changed paths to the scope. The pipeline decides what counts as changed, e.g. `git diff --name-only origin/main...HEAD | gwr validate --platform platform/ --source groups/ --changed-files -`. Each path is looked up among the files that were read:
 
-| Changed file | Scope | Environments |
+| Changed path | Scope | Environments |
 | --- | --- | --- |
-| `groups/<g>/group.yaml` | group `<g>`, its subgroups, and every contract that references one of their clients or APIs | all |
-| `groups/<g>/group.<env>.yaml` | the same | only `<env>` |
-| `groups/<g>/contracts/<file>` | the contract, or group `<g>` if the path states no contract | all of the contract |
-| `groups/<g>/files/<file>` | group `<g>` | all |
-| `platform/environments/<env>.yaml` | the environment and all groups | only `<env>` |
-| `platform/policy-definitions/<name>/<version>.yaml` | the definition and every group that references `<name>` | all |
-| any other file under `platform/` | the changed resource or file, and all groups | all |
+| a resource file with a `Group` | the group, its subgroups, and every contract that references one of their clients or APIs | all |
+| a resource file with a `GroupOverride` | the same | only its environment |
+| a resource file with a `Contract` | the contract | all of the contract |
+| a resource file with an `Environment` | the environment and all groups | only that environment |
+| a resource file with a `PolicyDefinition` | the definition and every group that references its name | all |
+| a resource file with any other platform resource | the resource and all groups | all |
+| a data file that is used | the groups whose `group.yaml` or `group.<env>.yaml` names it, directly or through a document; the resource and all groups if a platform resource names it | all |
+| a data file that was read and is not used | the file itself | all |
+| a path that does not exist, or a file left out by `LOAD_YAML`, below a bound source | the group of the source, its subgroups, and every contract that references one of their clients or APIs | all |
+| the same below an unbound source or a platform input | all groups | all |
+| a path outside all inputs | nothing | |
 
-A change to a group puts its subgroups in scope because they inherit its bindings and named policies. In this table a group includes the contracts in its `contracts/` directory, as with `--group`. A group references a definition through an entry in its `group.yaml` or a `group.<env>.yaml`, including through a named policy it uses, and, for `rate-limit`, through its plans. A path below `groups/` that matches no row, such as `groups/<g>/notes.yaml`, puts the file itself and the group whose directory holds it in scope, for all environments.
+A file with several resources selects for each of them. A change to a group puts its subgroups in scope because they inherit its bindings and named policies. In this table a group includes its `group.<env>.yaml` and the contracts for its APIs, as with `--group`. A group references a definition through an entry in its `group.yaml` or a `group.<env>.yaml`, including through a named policy it uses, and, for `rate-limit`, through its plans.
 
-A listed path that no longer exists counts as deleted, so deleting a group puts the contracts that still reference its clients or APIs in scope. Paths outside `platform/` and `groups/` are ignored. An explicit `--env` narrows the environments further.
+A listed path that does not exist counts as deleted. `gwr` cannot know what the file held, so it selects everything that the input of the path may define; the contracts that reference a deleted group are found by their `client` and `api`. An explicit `--env` narrows the environments further.
 
-Several lines add up: the scopes unite, and so do the environments of each group; a row with "all" gives all. Contracts that reference a group are found by their place in the layout, so this works for deleted files as well. Blank lines, a trailing carriage return and a leading `./` are ignored, as are absolute paths. Input that selects nothing gives an empty scope: nothing is reported and the exit code is 0.
+Several lines add up: the scopes unite, and so do the environments of each group; a row with "all" gives all. Blank lines, a trailing carriage return and a leading `./` are ignored, as are absolute paths. Input that selects nothing gives an empty scope: nothing is reported and the exit code is 0.
 
-**`-f`** reads resources that are not, or not yet, in the repository, e.g. an editor buffer or a generated file:
+**`-f`** reads resources that are not, or not yet, among the inputs, e.g. an editor buffer or a generated file:
 
-- A file or standard input may contain several YAML documents; each is one resource. `LOAD_MULTI_DOC` applies only to files in the repository.
+- A file or standard input may contain several YAML documents; each is one resource, of any kind. `SOURCE_KIND` and `SOURCE_GROUP` do not apply, because the result is a preview: a bundle rendered with `-f` is partial and cannot be pushed (spec 005).
 - A resource replaces the resource with the same identity in the context (kind and `metadata.name`, plus `metadata.version` for definitions and `metadata.environment` for overrides; `client` and `api` for contracts). Otherwise it is added.
-- Its group follows from its content: `metadata.name` for `Group` and `GroupOverride`, the group of `api` for a `Contract`. Every file it names (`openapi`, `wsdl`, `upstreamTls.ca`, `x-type: file`, `openapi` of a rule, `keyless.trustedRoot`) is resolved in that group's directory in the repository, or in the platform directory for a platform resource.
-- `PATH_MISMATCH` and `LOAD_UNKNOWN_FILE` do not apply. Findings in a piped resource point to `<stdin>` or to the given file.
-- Without `--group` and `--changed-files`, the scope is the piped resources. A piped `Group` still gets the `group.<env>.yaml` files of the repository merged, and those files are in scope with it.
+- Its group follows from its content: `metadata.name` for `Group` and `GroupOverride`, the group of `api` for a `Contract`.
+- A resource that replaces a loaded one takes its place: every file it names (`openapi`, `wsdl`, `upstreamTls.ca`, `x-type: file`, `openapi` of a rule, `keyless.trustedRoot`) is resolved from the directory of the replaced resource's file and must lie inside that file's input. Otherwise paths are resolved from the directory of the `-f` file, or from the working directory for standard input, and only an absolute path is `FILE_LOCATION`.
+- Findings in a piped resource point to `<stdin>` or to the given file.
+- Without `--group` and `--changed-files`, the scope is the piped resources. A piped `Group` still gets the loaded `group.<env>.yaml` resources merged, and those are in scope with it.
 - A later document, in the same or a later input, replaces an earlier one with the same identity.
 - An input that is not valid YAML is `LOAD_YAML` at that input; an input that cannot be read is exit code 2.
 
-**`--context platform`** checks resources without the rest of the repository, e.g. in a repository that holds only one group. Besides the platform and the resources in scope, it loads the `group.yaml` files of the groups above them, for `owner` and named policies. Checks that need resources outside the context are not run. Instead, `validate` reports one `SCOPE_UNCHECKED` finding with severity `info` per reference into a group that is not loaded (a contract's `client` or `api`, or the `scope.api` of an exemption with `ref`), and per client and per API `host` in scope for `CLIENT_ID_DUPLICATE` and `API_HOST_DUPLICATE`, at `clientId` (the client's key if `clientId` is defaulted) and at `host`. Checks that depend on such a reference are skipped. With `--changed-files`, only the groups the paths name, their subgroups and their contracts are selected; rows that need other groups select nothing more. Findings with severity `info` never change the exit code, also not with `--strict`.
+**`--context platform`** checks resources without the rest of the configuration, e.g. in a repository that holds only one group: the inputs name the platform and that group. The `group.yaml` of every group above a loaded group must be among the inputs as well, for `owner` and named policies (`GROUP_MISSING`). Checks that need resources outside the context are not run. Instead, `validate` reports one `SCOPE_UNCHECKED` finding with severity `info` per reference into a group that is not loaded (a contract's `client` or `api`, or the `scope.api` of an exemption with `ref`), and per client and per API `host` in scope for `CLIENT_ID_DUPLICATE` and `API_HOST_DUPLICATE`, at `clientId` (the client's key if `clientId` is defaulted) and at `host`. Checks that depend on such a reference are skipped. With `--changed-files`, only the groups the paths name, their subgroups and their contracts are selected; rows that need other groups select nothing more. Findings with severity `info` never change the exit code, also not with `--strict`.
 
 ### Output
 
@@ -615,7 +649,7 @@ groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRA
 1 error, 0 warnings in 5 files (scope: groups billing, sales/orders; environments: prod)
 ```
 
-The summary line is `<n> errors, <n> warnings in <n> files`, each noun in the singular for 1. `files` counts the resource files and `-f` inputs in scope, including those left out by a `LOAD_*` finding; data files below `files/` are not counted. Findings with severity `info` are listed but not counted.
+The summary line is `<n> errors, <n> warnings in <n> files`, each noun in the singular for 1. `files` counts the resource files and `-f` inputs in scope, including those left out by a `LOAD_*` finding; data files are not counted. Findings with severity `info` are listed but not counted.
 
 The parenthesis appears only when `--group`, `-f`, `--changed-files` or `--env` is given, and reads `(scope: <scope>; environments: <environments>)`. `<scope>` is `all` without `--group`, `-f` and `--changed-files`; otherwise it joins with `, ` the parts `groups <g>, <g>` (the `--group` values without a leading `/`, sorted by name, without duplicates), `files <name>, <name>` (the `-f` inputs as written in findings, in the order given) and `changed files`, in this order. `<environments>` lists the environments checked for at least one unit in scope, sorted by name, or `all` if that is every environment.
 
@@ -651,16 +685,16 @@ JUnit: one `testsuite` named `gwr validate`; one `testcase` per file counted in 
 | --- | --- |
 | 0 | no errors (warnings allowed unless `--strict`) |
 | 1 | at least one error |
-| 2 | usage error (unknown command, option or value, more than one `path`, an invalid `--now`); the path, the platform directory, a repository file, or an `-f`, `--changed-files` or `--base` input cannot be read; an unknown `--group` or `--env`; `-f -` given twice or combined with `--changed-files -`; an internal error |
+| 2 | usage error (unknown command, option or value, a positional argument, no `--platform`, a malformed `--source`, the same path in two inputs, an invalid `--now`); an input, a file below it, or an `-f`, `--changed-files` or `--base` input cannot be read; an unknown `--group` or `--env`; `-f -` given twice or combined with `--changed-files -`; an internal error |
 
 With exit code 2, gwr prints one line `gwr: <message>` on standard error and nothing on standard output, in every format. The line may quote the offending option, argument or path and the reason the operating system gives; it never contains a value from a resource.
 
 ## Acceptance criteria
 
-1. A repository with the examples from this spec, completed where they elide values with `...` (groups `billing`, `sales` and `sales/orders` with `group.yaml`, one `GroupOverride`, two contracts, environments `test` and `prod`, definitions `rate-limit`, `jwt` and `oas-validation`), validates with `--now 2027-06-01` with exit code 0 and no findings.
-2. Every rule in this spec has at least one test repository per clause that triggers exactly that finding, and the expected output is stored as a golden JSON file.
+1. The examples from this spec in the example arrangement, completed where they elide values with `...` (groups `billing`, `sales` and `sales/orders` with `group.yaml`, one `GroupOverride`, two contracts, environments `test` and `prod`, definitions `rate-limit`, `jwt` and `oas-validation`), validate with `gwr validate --platform platform/ --source groups/ --now 2027-06-01` with exit code 0 and no findings. The same resources in another arrangement (other names of directories and files, `.yml`, several resources in one file, paths of named files adapted) give the same result, and so does one source per group.
+2. Every rule in this spec has at least one test case per clause that triggers exactly that finding, and the expected output is stored as a golden JSON file.
 3. A contract referencing plan `platinum`, which does not exist, produces exactly one `CONTRACT_PLAN` error with the correct file, line and column, and exit code 1.
-4. A contract file `contracts/sales/orders/orders-app.invoices.yaml` with `client: shipping:shipping-app` produces `PATH_MISMATCH`, and so does `groups/sales/orders/group.yaml` with `metadata.name: orders`.
+4. With `--source sales/orders=groups/sales/orders/`, a contract below that directory with `api: billing:invoices` produces `SOURCE_GROUP` at `api`, and so does a `Group` with `metadata.name: billing` at `metadata.name`; with `--source groups/` neither does. A `PolicyBinding` below a source produces `SOURCE_KIND`.
 5. A `group.prod.yaml` that adds a new client produces `OVERRIDE_STRUCTURE` pointing to the line in the override.
 6. A `group.prod.yaml` that sets `rateLimit.requests` to `0` produces `PLAN_RATE_LIMIT` pointing to the line in the override.
 7. A policy config value under an `x-type: credential` property written as a literal string produces `POLICY_CREDENTIAL_LITERAL`, and the literal does not appear in text, JSON or JUnit output.
@@ -668,21 +702,27 @@ With exit code 2, gwr prints one line `gwr: <message>` on standard error and not
 9. `gwr validate` performs no network access (verified by running the test suite with networking disabled).
 10. Two definitions `oas-validation@1.0.0` and `oas-validation@1.1.0` with `service: oas` and different `local.digest` values produce exactly one `DEF_SERVICE_IMAGE_CONFLICT`; a `local` block without `digest` produces `SCHEMA`.
 11. `gwr schema export` produces schemas that accept every valid test resource and reject every `SCHEMA` test case, except those for an unknown or missing `kind` and for a value that cannot be represented in JSON.
-12. Validating a repository with 50 groups, 200 clients, 100 APIs and 500 contracts completes in under 2 seconds on a CI runner.
-13. With an error in group `sales/orders`, `gwr validate --group billing` exits with code 0 and reports nothing from `sales/orders`; the contract `contracts/sales/orders/orders-app.invoices.yaml` in `billing` still resolves `sales/orders:orders-app`.
-14. `gwr validate --context platform --group billing` on a repository without `groups/sales/` reports `SCOPE_UNCHECKED` (info) for `client: sales/orders:orders-app` and exits with code 0, also with `--strict`.
-15. A contract piped with `gwr validate -f -` that references plan `platinum` produces exactly one `CONTRACT_PLAN` pointing to `<stdin>`, replaces the contract with the same `client` and `api` in the repository, and no finding from other resources is reported.
+12. Validating inputs with 50 groups, 200 clients, 100 APIs and 500 contracts completes in under 2 seconds on a CI runner.
+13. With an error in group `sales/orders`, `gwr validate --group billing` exits with code 0 and reports nothing from `sales/orders`; the contract of `billing` for `sales/orders:orders-app` still resolves that client.
+14. `gwr validate --context platform --platform platform/ --source groups/billing/`, with no `Group` of `sales` among the inputs, reports `SCOPE_UNCHECKED` (info) for `client: sales/orders:orders-app` and exits with code 0, also with `--strict`.
+15. A contract piped with `gwr validate -f -` that references plan `platinum` produces exactly one `CONTRACT_PLAN` pointing to `<stdin>`, replaces the contract with the same `client` and `api` among the inputs, and no finding from other resources is reported.
 16. A `Group` piped via `-f -` with an API that has the same `host` as an API in another group produces `API_HOST_DUPLICATE` pointing to `<stdin>`.
-17. With `--changed-files -` and the single line `groups/sales/group.prod.yaml`, the scope is the groups `sales` and `sales/orders` and the contracts referencing their clients or APIs, checked only for `prod`.
-18. `gwr validate` with a missing platform directory exits with code 2.
+17. With `--changed-files -` and a single line that names the file with the `GroupOverride` of `sales` for `prod`, whatever the file is called, the scope is the groups `sales` and `sales/orders` and the contracts referencing their clients or APIs, checked only for `prod`. A line that names a path that does not exist below `--source sales=groups/sales/` gives the same scope for all environments.
+18. `gwr validate` without `--platform`, or with an input that does not exist, exits with code 2.
 19. `gwr validate` works without Git installed and in a directory that is not a Git repository.
 20. `gwr validate --group sales --env test,prod` checks `sales` and `sales/orders` in `test` and `prod` and nothing else; `--group /sales` and `--env test --env prod` give the same result.
-21. `groups/sales/orders/group.yaml` without `owner` is valid because `groups/sales/group.yaml` sets one; `groups/sales/group.yaml` without `owner` produces `GROUP_OWNER`.
-22. A group `a/b/c/d/e` produces `GROUP_DEPTH`, a segment `team--x` or `files` produces `GROUP_SEGMENT`, and `groups/sales/orders/group.yaml` without `groups/sales/group.yaml` produces `GROUP_MISSING`.
+21. The `Group` `sales/orders` without `owner` is valid because the `Group` `sales` sets one; `sales` without `owner` produces `GROUP_OWNER`.
+22. A group `a/b/c/d/e` produces `GROUP_DEPTH`, a segment `team--x` produces `GROUP_SEGMENT`, a group named `files` produces no finding, and the `Group` `sales/orders` without a `Group` `sales` among the inputs produces `GROUP_MISSING`.
 23. `client: sales/orders/orders-app` in a contract produces `REF_FORM`.
 24. An environment whose `trust.verify.bundle.signers` names an unknown signer produces `TRUST_SIGNER_UNKNOWN`; an environment without `trust` produces no finding.
+25. Two files that each hold a `Group` with `metadata.name: billing` produce exactly one `LOAD_DUPLICATE`, at the later one in sort order, and the first one is used.
+26. `openapi: specs/invoices.yaml` in a `Group` is resolved from the directory of the file that holds the `Group`, and the same value in its `GroupOverride` from the directory of that file. A path that leads outside the input produces `FILE_LOCATION`, and an absolute path does so as well.
+27. Below a directory that an input names, a YAML file without `apiVersion` that nothing names produces the warning `FILE_UNUSED`, an OpenAPI document that an API names produces no finding, and a file that is not YAML produces no finding.
+28. `gwr validate` behaves the same whatever the names of files and directories are: no rule of this spec reads them, except to resolve the paths that options and resources state.
 
 ## Open questions
 
 - Should `clientId` default to `<client>` or to `<group-path>.<client>`? The second avoids collisions but makes IDs longer.
 - Should a group be able to split `group.yaml` into several files once it grows large, e.g. `apis/<name>.yaml`? With nesting, moving APIs into a subgroup is an alternative.
+- Should a file be able to hold the inputs, so that commands and pipeline jobs need not repeat `--platform` and `--source`? Proposal: later, if the lists grow; until then the pipeline templates (G-11) carry them.
+- Does `FILE_UNUSED` for YAML files only fit, or should it be dropped or cover more file types?

@@ -2,6 +2,8 @@
 
 Work through in order, one pull request per section. Tick off each task when its tests pass. From the skeleton on, every section also keeps `valid-examples` free of findings.
 
+> **To revise (2026-12-22):** `spec.md` no longer prescribes a layout; `--platform` and `--source` name the inputs (section Inputs, open decision 27 of the concept). The sections Load, Files, Scope, and Changed files and context below still list the fixed layout: `LOAD_MULTI_DOC`, `LOAD_UNKNOWN_FILE` and `PATH_MISMATCH` are gone, `LOAD_DUPLICATE`, `SOURCE_KIND` and `SOURCE_GROUP` are new, and the acceptance criteria 25 to 28 are new. Revise them before they are implemented.
+
 ## Setup
 
 - [x] Initialize Go module `github.com/andreaseri/gatewright`, Go 1.26
