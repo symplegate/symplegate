@@ -9,11 +9,11 @@ Go is proposed for the whole tool chain: the CLI, the renderer and later the age
 | Purpose | Library |
 | --- | --- |
 | CLI | `github.com/spf13/cobra` v1.10 |
-| YAML with line and column | `gopkg.in/yaml.v3` (`yaml.Node`) |
+| YAML with line and column | `go.yaml.in/yaml/v4` (`yaml.Node`), the actively developed major version from the maintainers of the archived `gopkg.in/yaml.v3`; it reports the column of syntax errors |
 | JSON Schema draft 2020-12 | `github.com/santhosh-tekuri/jsonschema/v6` |
 | Semver | `golang.org/x/mod/semver` |
 
-Minimum Go version: 1.24.
+Minimum Go version: 1.26, the oldest release supported upstream in December 2026. The exact tool chain is pinned in `.tool-versions`, which asdf and CI both read.
 
 ## Module layout
 
