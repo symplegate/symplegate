@@ -146,7 +146,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-01 | `validate` | check schema, references and conflicts, without network access | MVP |
 | C-02 | `render` | produce the Envoy configuration as files in a directory, with placeholders for credentials, without network access | MVP |
 | C-03 | `diff` | difference to a version or to the running gateway | V1 |
-| C-04 | `push` (formerly `apply`) | sign the bundle, push it to the OCI registry and move the environment's tag; `--wait` waits until the agents report the version as accepted (V1) | MVP |
+| C-04 | `push` (formerly `apply`) | push the bundle to the OCI registry and move the environment's tag; with `--hold` the pipeline signs it with cosign first, and `push --existing` moves the tag after verifying (spec 007); `--wait` waits until the agents report the version as accepted (V1) | MVP |
 | C-05 | `run` | start the gateway locally | V1 |
 | C-06 | `test` | run sample requests against an API | V1 |
 | C-07 | `policy new` | scaffold a custom policy | Later |
@@ -169,7 +169,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | V1 |
 | E-05 | Sources: Git, OCI registry, HTTPS, S3-compatible | V1 |
 | E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |
-| E-07 | Verify signatures, approved sources only | V1 |
+| E-07 | Verify signatures, approved sources only; details in I-01 to I-13 | V1 |
 | E-08 | Swap at runtime without dropping connections | V1 |
 | E-09 | Local cache, start even if the registry is unreachable | V1 |
 | E-10 | SDK and test harness for custom Wasm policies | V1 |
@@ -187,6 +187,28 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | S-04 | Rotation without restart | V1 |
 | S-05 | Client management with ID, secret hash and contract | V1 |
 | S-06 | No secrets in logs, diffs and error messages | MVP |
+
+### Integrity and Signatures
+
+Decided (Andreas, 2026-12-21): every artifact can be signed and verified, optionally. The IDs and phases are a proposal; details in [spec 007](../specs/007-artifact-signing/spec.md).
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| I-01 | Every artifact class can be signed and verified, with one signature format | MVP |
+| I-02 | Verification is opt-in per environment and artifact class: `enforce`, `warn`, `off` | MVP |
+| I-03 | Trusted signers per environment: public keys or keyless identities, several at once for rotation | MVP for keys, V1 for keyless |
+| I-04 | The pipeline signs the bundle with cosign between `push --hold` and `push --existing`; `gwr` only verifies | MVP |
+| I-05 | The agent verifies the bundle signature before reading content, also after a restart | MVP |
+| I-06 | The agent verifies Wasm module signatures | V1 |
+| I-07 | Signed release artifacts: binaries, images, Wasm modules, catalog, Helm chart | V1 |
+| I-08 | Admission policy for container images, generated from the environment's trust | V1 |
+| I-09 | Verification works offline: signatures travel with the artifact, trust roots with the configuration | MVP |
+| I-10 | Catalog import verifies the catalog signature | V1 |
+| I-11 | Signed push receipts for promotion | Later |
+| I-12 | Build provenance and SBOM as signed attestations | Later |
+| I-13 | Protection against moving the environment tag back to an older, validly signed bundle | Later |
+| I-14 | The agent can sign its status records; `push --wait` verifies them | V1 |
+| I-15 | The pipeline can sign the workload output; the deploy step verifies it | V1 |
 
 ### Runtime and Deployment
 
@@ -702,11 +724,11 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 | `gwr render` | resolve bindings and cascade, order filter chains by phase and direction, turn contracts into rate-limit entries | LDS, CDS, RDS and ECDS with placeholders for credentials |
 | Pipeline | `envoy --mode validate` against the result | Envoy confirms the configuration |
 | `gwr bundle` | pack the rendered files, validator data and manifest | bundle as a local OCI artifact |
-| `gwr push` | sign the bundle, push it to the OCI registry, move the environment's tag | versioned bundle, rollback by moving the tag back to the previous one |
+| `gwr push` | push the bundle to the OCI registry, move the environment's tag; cosign signs in between if required (spec 007) | versioned bundle, rollback by moving the tag back to the previous one |
 | Agent | load bundle and artifacts, insert credentials, write files via atomic rename | final files for Envoy |
 | Envoy | watch files and reload | new configuration without restart |
 
-Decided. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `push` needs registry credentials and a signing key, and runs only after the merge. Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Proposal: `push --wait` reads status records that the agents write to a separate repository of the same registry (spec 004, open decision 14).
+Decided. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `push` needs registry credentials, and it runs only after the merge. Signing is done by cosign in the pipeline; `gwr` holds no private key (spec 007). Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Decided: `push --wait` reads optional status records that the agents write to a separate repository of the same registry (spec 004, open decision 14).
 
 Proposal. `render` accepts the same scope options as `validate` (C-12), but needs exactly one `--gateway` and one `--env`, because a bundle belongs to one gateway and one environment. With `--group`, `--changed-files` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other groups from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles.
 
@@ -949,6 +971,48 @@ A new contract changes only one ECDS file; Envoy does not replace a listener for
 
 Later, the agent can speak xDS via gRPC over the Unix socket instead of writing files. Envoy then acknowledges every update directly, and the one-resource-per-file rule goes away. Bundle, renderer and YAML resources stay the same; only Envoy's bootstrap configuration changes.
 
+## Signatures
+
+Decided (Andreas, 2026-12-21): every artifact Gatewright produces or loads can be signed, and every component that uses it can verify the signature. Both are optional. The rest of this section is a proposal; the details are in [spec 007](../specs/007-artifact-signing/spec.md).
+
+**Where signatures are checked.** Digests (E-06) remain the basis: they pin exact content. A signature adds who produced it.
+
+| Artifact | Signed by | Verified by |
+| --- | --- | --- |
+| Bundle, incl. xDS files, validator data and time slices | pipeline of the configuration repository, with cosign between `gwr push --hold` and `gwr push --existing` | agent, before reading any content; `gwr push --existing` |
+| Wasm modules | release pipeline | agent, before writing the module |
+| Container images: agent, validators, `gwr`, Envoy (mirrored and signed by the platform) | release pipeline or platform | admission controller in the cluster; deploy step elsewhere |
+| `gwr` binaries, catalog, Helm chart | release pipeline | pipeline templates, catalog import, deploy step |
+| Push receipts (Later) | pipeline, with cosign | `gwr push --promoted-from` |
+| Status records (V1) | agent, with a key per environment from the secret store | `gwr push --wait` |
+| Workload output: bootstrap, Helm values, manifests (V1) | pipeline, with cosign | deploy step, or Flux itself |
+
+Files inside the bundle need no signature of their own: the signed manifest lists the SHA-256 of each. No artifact is exempt. Status records, optional like their signature (decided, Andreas, 2026-12-22), are signed by the agent, because a forged record could otherwise promote a bundle that never ran in `test`; this is the only place where a Gatewright binary signs.
+
+**Optional per environment.** `Environment` gets a `trust` block with signers (public keys or keyless CI identities) and a mode per artifact class: `enforce`, `warn` or `off`. Decided (Andreas, 2026-12-21): everything is opt-in, the bundle included. An environment without `trust` verifies nothing, as in `dev` or local runs; the platform team's review of `platform/` has to make sure production has the block.
+
+```yaml
+spec:
+  trust:
+    signers:
+      - name: config-pipeline-prod
+        publicKey: "-----BEGIN PUBLIC KEY-----\n..."
+      - name: gatewright-release
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: ^https://github\.com/andreaseri/gatewright/\.github/workflows/release\.yml@refs/tags/.+$
+          trustedRoot: files/trusted-roots/github.json
+    verify:
+      bundle: { signers: [config-pipeline-prod] }    # mode enforce by default
+      wasm:   { signers: [gatewright-release], mode: warn }
+```
+
+**Trust never comes from the artifact it protects.** The agent gets `trust` through the workload, not through the bundle, so changing it is a platform pull request and a rollout. Private keys never appear in Git or in a resource, and `gwr` never handles them.
+
+**Format.** Decided (Andreas, 2026-12-21): Sigstore bundles as written by cosign 3, stored as OCI 1.1 referrers next to OCI artifacts and as `.sigstore.json` files next to other files. cosign writes every signature, so the agent, `gwr` and admission controllers such as Kyverno verify the same format. Notation was the alternative for organizations with their own PKI (open decision 18). No Gatewright component contacts a Sigstore service; the pipeline configures cosign so that private artifacts do not end up in the public log.
+
+**Envoy does not check signatures.** Files read via `path_config_source` are not verified at all (documented: `PathConfigSource` has only `path` and `watched_directory`, [config_source.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/config_source.proto) in v1.36.2), and remote Wasm code is checked only by SHA-256 (documented: `RemoteDataSource` in [base.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/base.proto)). The agent is therefore the last point where signatures are verified; after that, only the volume's permissions protect the files.
+
 ## Components and Repository Structure
 
 Proposal. Gatewright consists of components that are built in this project, components that are only used and configured, and contracts between them. All code lives in one tool repository (this one, as a mono-repo); teams maintain their resources in separate configuration repositories.
@@ -986,6 +1050,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | --- | --- | --- |
 | Resource schemas | teams → `gwr` | `schemas/`, spec 001 |
 | Bundle format: manifest, file layout, placeholder syntax, signature, format version | renderer → agent | [spec 005](../specs/005-bundle-format/spec.md), draft |
+| Signature format and trust configuration | `gwr push` and release pipeline → agent, admission controller, pipelines | proposal: spec 007 |
 | Files on the gateway and socket paths | agent → Envoy, agent → validators, Envoy → validators | Delivery, spec 004 |
 | Custom policy contract: what every `wasm`, `extProc` and `extAuthz` policy receives and returns | renderer → Wasm modules and local services | own spec, see below |
 | ext_proc protocol | Envoy → validators | Envoy's ext_proc API plus the custom policy contract |
@@ -1107,7 +1172,7 @@ The specification is split into separate chapters so that format, runtime and po
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
 | 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | exists, needs revision |
-| 6 | Artifacts | sources, checksums, signatures, cache, swapping | open |
+| 6 | Artifacts | sources, checksums, signatures, cache, swapping | open; signatures: draft, see spec 007 |
 | 7 | Credentials | sources, resolution, rotation, protection against disclosure | open |
 | 8 | CLI and GitOps | commands, exit codes, pipeline flow, rollback | open |
 | 9 | Deployment | container, Compose, Kubernetes, VM, cloud | partly exists |
@@ -1147,6 +1212,9 @@ The first three items affect architecture and MVP the most.
 15. **What happens if a client's hash is missing in the secret store?** Proposal: the agent denies only that client and applies the rest. Spec 005 currently refuses the whole bundle, so one client without a hash would block every change on the gateway. An unreachable store never counts as missing.
 16. **Which secret stores, and when?** Proposal: `file` and `vault` in the MVP, `env` for local runs; remove `kubernetes`, because the agent does not talk to the Kubernetes API and a mounted Secret works with `file`.
 17. **How does a new pod start while the registry is down (E-09)?** Proposal: a registry mirror in the cluster, no change to the agent. Alternative: a persistent cache volume for the agent. Running pods and restarted containers are not affected either way.
+18. **Which signature format?** Decided (Andreas, 2026-12-21): Sigstore, cosign 3 bundles as OCI 1.1 referrers and `.sigstore.json` files: keys, KMS and keyless CI identities in one format and one Go library, verified by Kyverno (documented) and the Sigstore policy-controller (assessed). Rejected: Notation. See spec 007.
+19. **Is the bundle signature required?** Decided (Andreas, 2026-12-21): no, everything is opt-in. An environment without `trust` verifies nothing, the bundle included, and `gwr validate` does not warn about it. Rejected: every environment must state the bundle mode explicitly, and the bundle signature always required. See spec 007.
+20. **Does `gwr` sign the bundle?** Decided (Andreas, 2026-12-21): no. The pipeline signs with cosign between `gwr push --hold`, which sets only the immutable tag, and `gwr push --existing`, which verifies the signature against the environment's trust before it moves the environment tag. `gwr` thus holds no private key, contacts only the registry and never Vault, and every cosign method (key file, KMS, Vault Transit, keyless) works without a `gwr` release. Rejected: signing options in `gwr`. See spec 007.
 21. **Which language for governance rules?** Decided: CEL for rules about API definitions and the Spectral format for OpenAPI documents, both embedded in `gwr`. Rejected: Rego (OPA). It could replace CEL, but not the Spectral format, needs longer rules for simple conditions, and there is no existing OPA installation to build on. Examples and figures on adoption and maintenance are in [rule-languages.md](../specs/008-api-governance/rule-languages.md).
 22. **What happens after the sunset date of an API?** Decided: configurable per API with `afterSunset`. `keep` only announces the date and leaves the API running, `gone` makes the gateway answer `410 Gone` from that date on, switched by a time slice. Proposal: `keep` is the default; the platform can prescribe a value with a ruleset. See spec 008.
 23. **How does `gwr` know the version of an API?** Decided: from the name. `invoices-v2` is version 2 of `invoices`, and a name without suffix is version 1. Rejected: `invoices@2`, a field `version`, a list of versions without names, and several versions inside one API entry; the reasons are in spec 008.

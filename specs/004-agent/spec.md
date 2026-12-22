@@ -6,7 +6,7 @@ Status: draft
 
 This spec defines the agent's configuration, its lifecycle, how it applies bundles and credentials, its endpoints, metrics and status codes, and how it reports status to the pipeline.
 
-Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Components and Repository Structure". Time slices are defined in spec 002 (`specs/002-policy-resolution/`, section "Time slices", pull request #7). The bundle format is defined in [spec 005](../005-bundle-format/spec.md). This spec builds on it and lists the changes it needs there under "Changes needed in other specs".
+Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Components and Repository Structure". Time slices are defined in [spec 002](../002-policy-resolution/spec.md), section "Time slices". The bundle format is defined in [spec 005](../005-bundle-format/spec.md), signatures in [spec 007](../007-artifact-signing/spec.md). This spec builds on it and lists the changes it needs there under "Changes needed in other specs".
 
 ## Requirements covered
 
@@ -521,13 +521,13 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 005 | rendered xDS files are `DiscoveryResponse`s without `version_info`; the agent sets it | adopted in pull request #5 |
 | 005 | resource and file names only `a-z`, `0-9`, `-` | adopted in pull request #5 (`BUNDLE_NAME`) |
 | 005 | a missing client credential becomes an empty list instead of refusing the bundle | waiting for Andreas |
-| 005 | open question "Where does `push --wait` read the agents' status from?" answered by status records; manifest field `status` with mode and signers | decided, done in pull request #8 |
+| 005 | open question "Where does `push --wait` read the agents' status from?" answered by status records; manifest field `status` with mode and signers | decided, done in spec 005 |
 | 001 | remove `secretStore.type: kubernetes`; possibly fields for the KV mount and version | waiting for Andreas |
 | 001, 005 | optional `credential.version` on the client, allowed in overrides, carried as `version` in the manifest's `credentials` entry; only with `vault` (`CLIENT_CREDENTIAL_VERSION`) | decided, done in this pull request |
 | 008, 002 | rules with `target: client` and `scope.client` in exemptions, so that the platform can require pinned versions, e.g. in prod (P-14) | decided, done in this pull request |
 | 005 | time slices in the bundle: slice 0 plus, per boundary, the instant and the changed and removed files; credentials, artifacts and sockets cover every slice | adopted in pull request #5 (`schedule`, step 7) |
-| 007 | `trust` as a copy of `Environment.spec.trust`, modes, Wasm signatures, signature in the state, new codes and metric | adopted from pull request #8 (decided) |
-| 007 | signed status records: `status.signingKey`, tag set after the signature, `AGENT_STATUS_SIGN` (I-14) | adopted from pull request #8 (with status records, optional) |
+| 007 | `trust` as a copy of `Environment.spec.trust`, modes, Wasm signatures, signature in the state, new codes and metric | adopted from spec 007 (decided) |
+| 007 | signed status records: `status.signingKey`, tag set after the signature, `AGENT_STATUS_SIGN` (I-14) | adopted from spec 007 (with status records, optional) |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | for spec 003 |
 
 ## Open questions
