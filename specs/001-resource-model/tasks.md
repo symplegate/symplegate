@@ -15,14 +15,14 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Skeleton
 
-- [ ] Finding type: code, severity, file, line, column, message, scope units; sort and deduplication
-- [ ] JSON and text writers with `summary`; `--format text|json`
-- [ ] `[path]`, `--now`, `--strict`; exit codes 0, 1 and 2; one line on standard error for exit code 2
-- [ ] Pipeline function `index.Build` and the stages of `validate`, without rules
-- [ ] Golden test harness (`args`, `stdin`, `exit`, `expected.*`, `GWR_UPDATE_GOLDEN`) and the meta test that every code defined so far has a case whose `expected.json` contains only that code
-- [ ] Pin cobra `StringSlice` and `StringArray` and JSON `SetEscapeHTML(false)` with tests
-- [ ] Test repository `valid-examples` with all examples from `spec.md`, no findings
-- [ ] CI: smoke job, `test-offline` job with networking disabled, `make guard-imports`
+- [x] Finding type: code, severity, file, line, column, message, scope units; sort and deduplication
+- [x] JSON and text writers with `summary`; `--format text|json`
+- [x] `[path]`, `--now`, `--strict`; exit codes 0, 1 and 2; one line on standard error for exit code 2
+- [x] Pipeline: `index.Build` and `validate.Run`; the stages and rules follow in the next sections
+- [x] Golden test harness (`args`, `stdin`, `exit`, `expected.*`, `GWR_UPDATE_GOLDEN`) and the meta test that every code defined so far has a case whose `expected.json` contains only that code
+- [x] Pin cobra `StringSlice` and `StringArray` and JSON `SetEscapeHTML(false)` with tests
+- [x] Test repository `valid-examples` with all examples from `spec.md`, no findings
+- [x] CI: smoke job, `test-offline` job with networking disabled, `make guard-imports`
 
 ## Load
 
@@ -32,6 +32,7 @@ Work through in order, one pull request per section. Tick off each task when its
 - [ ] Findings `LOAD_YAML`, `LOAD_MULTI_DOC`, `LOAD_UNKNOWN_FILE`, `LOAD_NAME`, `PATH_MISMATCH`
 - [ ] Findings `GROUP_MISSING`, `GROUP_SEGMENT`, `GROUP_DEPTH`
 - [ ] Missing or unreadable platform directory, unreadable repository file: exit code 2
+- [ ] Count the resource files for `summary.files`; `valid-examples` then reports 11 files
 
 ## Schema
 
@@ -92,7 +93,7 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Report and acceptance
 
-- [ ] JUnit writer, added to the leak test; scope and environments in the text summary
+- [ ] JUnit writer and `--format junit`, added to the leak test; scope and environments in the text summary
 - [ ] The meta test also fails when one of the 56 codes of `spec.md` is not defined
 - [ ] Performance test (50 groups, 200 clients, 100 APIs, 500 contracts) under 2 seconds
 - [ ] Run without Git, outside a Git repository

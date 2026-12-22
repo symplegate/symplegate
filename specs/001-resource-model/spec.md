@@ -536,7 +536,7 @@ An environment without `trust` produces no finding. The trusted-root check of `T
 - Messages name fields by path (`apis.invoices.plans.gold.rateLimit.requests`), never by value, except names, references, versions and dates.
 - A value under a property marked `x-type: credential` never appears in any output.
 - Findings are sorted by file (byte by byte), line, column, code and message.
-- gwr writes every message itself. The texts of the libraries it uses never appear, because they contain values. Beyond these rules, message texts are fixed by the golden files of the tests, not by this spec.
+- gwr writes the message of every finding itself. The texts of the libraries it uses never appear in a finding, because they contain values. Beyond these rules, message texts are fixed by the golden files of the tests, not by this spec.
 
 ## Command
 
@@ -653,7 +653,7 @@ JUnit: one `testsuite` named `gwr validate`; one `testcase` per file counted in 
 | 1 | at least one error |
 | 2 | usage error (unknown command, option or value, more than one `path`, an invalid `--now`); the path, the platform directory, a repository file, or an `-f`, `--changed-files` or `--base` input cannot be read; an unknown `--group` or `--env`; `-f -` given twice or combined with `--changed-files -`; an internal error |
 
-With exit code 2, gwr prints one line `gwr: <message>` on standard error and nothing on standard output, in every format.
+With exit code 2, gwr prints one line `gwr: <message>` on standard error and nothing on standard output, in every format. The line may quote the offending option, argument or path and the reason the operating system gives; it never contains a value from a resource.
 
 ## Acceptance criteria
 
