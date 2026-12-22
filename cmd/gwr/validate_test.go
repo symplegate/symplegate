@@ -12,9 +12,9 @@ import (
 	"github.com/andreaseri/gatewright/internal/validate"
 )
 
-// emptyRepository returns a repository with an empty platform and no group,
-// valid under the whole spec.
-func emptyRepository(t *testing.T) string {
+// emptyConfiguration returns a directory with an empty platform/ and groups/
+// in the example arrangement of spec 001, valid under the whole spec.
+func emptyConfiguration(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	for _, sub := range []string{"platform", "groups"} {
@@ -25,7 +25,8 @@ func emptyRepository(t *testing.T) string {
 	return dir
 }
 
-func TestValidateEmptyRepository(t *testing.T) {
+func TestValidateEmptyConfiguration(t *testing.T) {
+	dir := emptyConfiguration(t)
 	for _, tt := range []struct {
 		format, want string
 	}{
@@ -33,56 +34,71 @@ func TestValidateEmptyRepository(t *testing.T) {
 		{format: "json", want: "{\n  \"findings\": [],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 0,\n    \"files\": 0\n  }\n}\n"},
 	} {
 		var stdout, stderr bytes.Buffer
-		exit := run([]string{"validate", emptyRepository(t), "--format", tt.format}, strings.NewReader(""), &stdout, &stderr)
+		args := []string{"validate", "--platform", filepath.Join(dir, "platform"), "--source", filepath.Join(dir, "groups"), "--format", tt.format}
+		exit := run(args, strings.NewReader(""), &stdout, &stderr)
 		if exit != exitOK || stdout.String() != tt.want || stderr.Len() > 0 {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q; want 0, %q, nothing", tt.format, exit, stdout.String(), stderr.String(), tt.want)
 		}
 	}
 }
 
-func TestValidateWithoutPathUsesTheCurrentDirectory(t *testing.T) {
-	t.Chdir(emptyRepository(t))
-	var stdout, stderr bytes.Buffer
-	if exit := run([]string{"validate"}, strings.NewReader(""), &stdout, &stderr); exit != exitOK || stderr.Len() > 0 {
-		t.Errorf("exit %d, stderr %q; want 0 and nothing", exit, stderr.String())
+// Inputs may be files or directories, relative to the working directory or
+// absolute, and a source may be bound to a group.
+func TestValidateInputs(t *testing.T) {
+	dir := emptyConfiguration(t)
+	if err := os.WriteFile(filepath.Join(dir, "groups", "billing.yaml"), []byte("# empty\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	for _, args := range [][]string{
+		{"--platform", "platform/"},
+		{"--platform", "platform", "--source", "groups"},
+		{"--platform", "./platform", "--source", "billing=groups/billing.yaml"},
+		{"--platform", filepath.Join(dir, "platform"), "--source", "/sales/orders=groups", "--source=billing=groups/billing.yaml"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if exit := run(append([]string{"validate"}, args...), strings.NewReader(""), &stdout, &stderr); exit != exitOK || stderr.Len() > 0 {
+			t.Errorf("%q: exit %d, stderr %q; want 0 and nothing", args, exit, stderr.String())
+		}
 	}
 }
 
 // Every case of exit code 2 prints nothing on stdout and one line on stderr.
 func TestValidateExitCode2(t *testing.T) {
-	dir := emptyRepository(t)
-	file := filepath.Join(dir, "file.yaml")
-	if err := os.WriteFile(file, []byte("a: 1\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	dir := emptyConfiguration(t)
+	platform := filepath.Join(dir, "platform")
 	unreadable := filepath.Join(dir, "unreadable")
 	if err := os.Mkdir(unreadable, 0o000); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(unreadable, 0o700) })
 
-	tests := []struct {
+	type row struct {
 		name   string
 		args   []string
 		stderr string
-	}{
-		{name: "missing path", args: []string{"validate", filepath.Join(dir, "missing")}, stderr: "gwr: cannot read the repository: "},
-		{name: "path is a file", args: []string{"validate", file}, stderr: "gwr: cannot read the repository: "},
-		{name: "two paths", args: []string{"validate", dir, dir}, stderr: "gwr: accepts at most 1 arg(s), received 2"},
-		{name: "date that does not exist", args: []string{"validate", dir, "--now", "2027-02-30"}, stderr: `gwr: invalid value "2027-02-30" for --now`},
-		{name: "date without leading zeros", args: []string{"validate", dir, "--now", "2027-1-5"}, stderr: `gwr: invalid value "2027-1-5" for --now`},
-		{name: "not a date", args: []string{"validate", dir, "--now", "tomorrow"}, stderr: `gwr: invalid value "tomorrow" for --now`},
-		{name: "unknown format", args: []string{"validate", dir, "--format", "xml"}, stderr: `gwr: invalid value "xml" for --format`},
-		{name: "empty date", args: []string{"validate", dir, "--now", ""}, stderr: `gwr: invalid value "" for --now`},
-		{name: "empty date with =", args: []string{"validate", dir, "--now="}, stderr: `gwr: invalid value "" for --now`},
-		{name: "strict with a value", args: []string{"validate", dir, "--strict=maybe"}, stderr: "gwr: invalid argument"},
+	}
+	tests := []row{
+		{name: "no input", args: []string{"validate"}, stderr: "gwr: --platform is required"},
+		{name: "no platform", args: []string{"validate", "--source", dir}, stderr: "gwr: --platform is required"},
+		{name: "positional argument", args: []string{"validate", dir}, stderr: `gwr: unexpected argument "` + dir + `"`},
+		{name: "empty platform", args: []string{"validate", "--platform", ""}, stderr: `gwr: invalid value "" for --platform`},
+		{name: "missing platform", args: []string{"validate", "--platform", filepath.Join(dir, "missing")}, stderr: "gwr: cannot read --platform " + dir + "/missing: "},
+		{name: "missing source", args: []string{"validate", "--platform", platform, "--source", "sales=" + filepath.Join(dir, "missing")}, stderr: "gwr: cannot read --source sales=" + dir + "/missing: "},
+		{name: "source without group path", args: []string{"validate", "--platform", platform, "--source", "=groups"}, stderr: `gwr: invalid value "=groups" for --source`},
+		{name: "source with a bad group path", args: []string{"validate", "--platform", platform, "--source", "Sales=groups"}, stderr: `gwr: invalid value "Sales=groups" for --source`},
+		{name: "source without path", args: []string{"validate", "--platform", platform, "--source", "sales="}, stderr: `gwr: invalid value "sales=" for --source`},
+		{name: "same path twice", args: []string{"validate", "--platform", platform, "--source", platform + "/"}, stderr: "gwr: --platform " + platform + " and --source " + platform + "/ name the same path"},
+		{name: "date that does not exist", args: []string{"validate", "--platform", platform, "--now", "2027-02-30"}, stderr: `gwr: invalid value "2027-02-30" for --now`},
+		{name: "date without leading zeros", args: []string{"validate", "--platform", platform, "--now", "2027-1-5"}, stderr: `gwr: invalid value "2027-1-5" for --now`},
+		{name: "not a date", args: []string{"validate", "--platform", platform, "--now", "tomorrow"}, stderr: `gwr: invalid value "tomorrow" for --now`},
+		{name: "empty date", args: []string{"validate", "--platform", platform, "--now", ""}, stderr: `gwr: invalid value "" for --now`},
+		{name: "empty date with =", args: []string{"validate", "--platform", platform, "--now="}, stderr: `gwr: invalid value "" for --now`},
+		{name: "unknown format", args: []string{"validate", "--platform", platform, "--format", "xml"}, stderr: `gwr: invalid value "xml" for --format`},
+		{name: "strict with a value", args: []string{"validate", "--platform", platform, "--strict=maybe"}, stderr: "gwr: invalid argument"},
 	}
 	if os.Geteuid() != 0 { // root reads any directory
-		tests = append(tests, struct {
-			name   string
-			args   []string
-			stderr string
-		}{name: "unreadable path", args: []string{"validate", unreadable}, stderr: "gwr: cannot read the repository: "})
+		tests = append(tests, row{name: "unreadable platform", args: []string{"validate", "--platform", unreadable}, stderr: "gwr: cannot read --platform " + unreadable + ": "})
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -160,7 +176,7 @@ func TestValidateExitCodesWithFindings(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fakeRun(t, returning(tt.findings...))
-			args := []string{"validate", "repo"}
+			args := []string{"validate", "--platform", "platform/"}
 			if tt.strict {
 				args = append(args, "--strict")
 			}
@@ -176,7 +192,7 @@ func TestValidateExitCodesWithFindings(t *testing.T) {
 func TestValidatePanicIsAnInternalError(t *testing.T) {
 	fakeRun(t, func(validate.Options) (validate.Result, error) { panic("marker-value") })
 	var stdout, stderr bytes.Buffer
-	exit := run([]string{"validate", "repo"}, strings.NewReader(""), &stdout, &stderr)
+	exit := run([]string{"validate", "--platform", "platform/"}, strings.NewReader(""), &stdout, &stderr)
 	if exit != exitUsage || stdout.Len() > 0 || stderr.String() != "gwr: internal error\n" {
 		t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, one line without the panic value", exit, stdout.String(), stderr.String())
 	}

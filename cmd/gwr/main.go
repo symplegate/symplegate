@@ -1,4 +1,4 @@
-// Command gwr checks Gatewright configuration repositories.
+// Command gwr checks Gatewright configurations.
 package main
 
 import (

@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/report"
 	"github.com/andreaseri/gatewright/internal/validate"
 )
@@ -17,10 +18,12 @@ import (
 var errFindings = errors.New("findings fail the run")
 
 type validateFlags struct {
-	format string
-	now    string
-	nowSet bool
-	strict bool
+	platforms []string
+	sources   []string
+	format    string
+	now       string
+	nowSet    bool
+	strict    bool
 }
 
 // runValidation runs the pipeline; tests replace it.
@@ -29,26 +32,29 @@ var runValidation = validate.Run
 func newValidateCommand() *cobra.Command {
 	var fl validateFlags
 	cmd := &cobra.Command{
-		Use:   "validate [path]",
-		Short: "Check a configuration repository against the resource model",
-		Args:  cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			path := "."
-			if len(args) == 1 {
-				path = args[0]
+		Use:   "validate --platform <path>... [--source [<group-path>=]<path>]...",
+		Short: "Check a configuration against the resource model",
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return fmt.Errorf("unexpected argument %q: name the inputs with --platform and --source", args[0])
 			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			fl.nowSet = cmd.Flags().Changed("now")
-			return runValidate(cmd, path, fl)
+			return runValidate(cmd, fl)
 		},
 	}
 	f := cmd.Flags()
+	f.StringArrayVar(&fl.platforms, "platform", nil, "a file or directory with platform resources; repeatable, at least one")
+	f.StringArrayVar(&fl.sources, "source", nil, "a file or directory with groups, overrides and contracts, as [<group-path>=]<path>; repeatable")
 	f.StringVar(&fl.format, "format", "text", "output format: text or json")
 	f.StringVar(&fl.now, "now", "", "validation date as YYYY-MM-DD (default: today in UTC)")
 	f.BoolVar(&fl.strict, "strict", false, "treat warnings as errors for the exit code")
 	return cmd
 }
 
-func runValidate(cmd *cobra.Command, path string, fl validateFlags) error {
+func runValidate(cmd *cobra.Command, fl validateFlags) error {
 	var write func(*cobra.Command, []finding.Finding, report.Summary) error
 	switch fl.format {
 	case "text":
@@ -66,7 +72,11 @@ func runValidate(cmd *cobra.Command, path string, fl validateFlags) error {
 	if err != nil {
 		return err
 	}
-	res, err := runValidation(validate.Options{Path: path, Now: now})
+	inputs, err := parseInputs(fl.platforms, fl.sources)
+	if err != nil {
+		return err
+	}
+	res, err := runValidation(validate.Options{Inputs: inputs, Now: now})
 	if err != nil {
 		return err
 	}
@@ -77,6 +87,27 @@ func runValidate(cmd *cobra.Command, path string, fl validateFlags) error {
 		return errFindings
 	}
 	return nil
+}
+
+// parseInputs reads the values of --platform and --source. Whether the
+// inputs can be read is checked by the pipeline.
+func parseInputs(platforms, sources []string) ([]load.Input, error) {
+	var inputs []load.Input
+	for _, v := range platforms {
+		in, err := load.ParsePlatform(v)
+		if err != nil {
+			return nil, err
+		}
+		inputs = append(inputs, in)
+	}
+	for _, v := range sources {
+		in, err := load.ParseSource(v)
+		if err != nil {
+			return nil, err
+		}
+		inputs = append(inputs, in)
+	}
+	return inputs, nil
 }
 
 // validationDate is the value of --now, or the current date in UTC if the

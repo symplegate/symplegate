@@ -2,7 +2,7 @@ package main
 
 // Golden tests. Each directory below testdata/validate is one case:
 //
-//	repo/          the configuration repository to validate
+//	repo/          the working directory of the run, holding the inputs
 //	expected.json  the JSON report (required)
 //	expected.txt   the text report (optional)
 //	expected.xml   the JUnit report (optional)
@@ -15,12 +15,17 @@ package main
 // Any other file in a case directory fails the test, so that a misspelled
 // name cannot drop a check.
 //
-// The test runs, inside the case directory,
+// The test runs, inside repo/,
 //
-//	gwr validate repo --format <format> --now 2027-06-01 <args>
+//	gwr validate <inputs> --format <format> --now 2027-06-01 <args>
 //
-// so a later --now in args wins. GWR_UPDATE_GOLDEN=1 rewrites the expected
-// files instead of comparing them.
+// so a later --now in args wins. <inputs> are those of the example
+// arrangement of spec 001: --platform platform/ and --source groups/, and
+// none if args names --platform or --source itself. Git keeps no empty
+// directory, so a case without platform/ gets an empty temporary one, and
+// --source groups/ is left out if groups/ does not exist. Paths in args and
+// findings are relative to repo/.
+// GWR_UPDATE_GOLDEN=1 rewrites the expected files instead of comparing them.
 
 import (
 	"bytes"
@@ -113,11 +118,40 @@ func (c goldenCase) args(t *testing.T) []string {
 	return args
 }
 
-// run runs the case in the given format and returns stdout and the exit code.
+// defaultInputs are the inputs of a case whose args name none, read from
+// the case's repo/ directory.
+func defaultInputs(t *testing.T, repo string, args []string) []string {
+	t.Helper()
+	for _, a := range args {
+		for _, opt := range []string{"--platform", "--source"} {
+			if a == opt || strings.HasPrefix(a, opt+"=") {
+				return nil
+			}
+		}
+	}
+	isDir := func(name string) bool {
+		info, err := os.Stat(filepath.Join(repo, name))
+		return err == nil && info.IsDir()
+	}
+	inputs := []string{"--platform", "platform/"}
+	if !isDir("platform") {
+		inputs = []string{"--platform", t.TempDir()}
+	}
+	if isDir("groups") {
+		inputs = append(inputs, "--source", "groups/")
+	}
+	return inputs
+}
+
+// run runs the case in the given format, inside repo/, and returns stdout
+// and the exit code.
 func (c goldenCase) run(t *testing.T, format string) (string, int) {
 	t.Helper()
 	stdin, _ := c.optional(t, "stdin")
-	args := append([]string{"validate", "repo", "--format", format, "--now", goldenNow}, c.args(t)...)
+	extra := c.args(t)
+	args := append([]string{"validate"}, defaultInputs(t, filepath.Join(c.dir, "repo"), extra)...)
+	args = append(args, "--format", format, "--now", goldenNow)
+	args = append(args, extra...)
 	var stdout, stderr bytes.Buffer
 	exit := run(args, strings.NewReader(stdin), &stdout, &stderr)
 	if stderr.Len() > 0 {
@@ -167,7 +201,7 @@ func TestGolden(t *testing.T) {
 	for _, c := range goldenCases(t) {
 		t.Run(c.name, func(t *testing.T) {
 			c.checkFiles(t)
-			t.Chdir(c.dir)
+			t.Chdir(filepath.Join(c.dir, "repo"))
 			got, exit := c.run(t, "json")
 			c.compare(t, "expected.json", got)
 
@@ -223,6 +257,26 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 	for _, code := range finding.Defined() {
 		if !covered[code] {
 			t.Errorf("%s has no case whose expected.json contains only that code", code)
+		}
+	}
+}
+
+func TestDefaultInputs(t *testing.T) {
+	repo := t.TempDir()
+	if got := defaultInputs(t, repo, nil); len(got) != 2 || got[0] != "--platform" || got[1] == "platform/" {
+		t.Errorf("no platform/ and no groups/: got %q, want an empty temporary platform only", got)
+	}
+	for _, d := range []string{"platform", "groups"} {
+		if err := os.Mkdir(filepath.Join(repo, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := strings.Join(defaultInputs(t, repo, nil), " "); got != "--platform platform/ --source groups/" {
+		t.Errorf("both directories: got %q", got)
+	}
+	for _, args := range [][]string{{"--platform", "x"}, {"--platform=x"}, {"--source", "a=b"}, {"--now", "2027-01-01", "--source=b"}} {
+		if got := defaultInputs(t, repo, args); got != nil {
+			t.Errorf("args %q: got %q, want none", args, got)
 		}
 	}
 }

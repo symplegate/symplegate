@@ -13,7 +13,7 @@ var errNotImplemented = errors.New("not implemented")
 func newRootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:                "gwr",
-		Short:              "Check Gatewright configuration repositories",
+		Short:              "Check Gatewright configurations",
 		SilenceUsage:       true,
 		SilenceErrors:      true,
 		DisableSuggestions: true, // suggestions would add lines to the error
