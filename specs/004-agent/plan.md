@@ -105,6 +105,17 @@ type Store interface {
 - `state.json` is written by atomic rename after every apply and every refresh.
 - Older bundles and modules are removed once they are neither applied nor previous.
 
+## Compatibility
+
+How the newest agent keeps applying every older bundle with the same result (spec, Upgrades and versions).
+
+- **Little to be compatible with.** The agent does not interpret Envoy configuration: it replaces placeholders, sets `version_info`, writes files in stages and follows `schedule`. New policies, filters or Envoy features in the rendered files need no agent change and no higher `agent.minVersion`. Agent changes are needed only for new manifest features, e.g. a new artifact kind, a new credential format or a new place for placeholders.
+- **One internal model.** `internal/bundle` has one decoder per `formatVersion`, each converting into a single internal model; all agent logic works on that model only. A new format adds a decoder and keeps the old ones. This is the pattern of Kubernetes' internal API version, to which every served version converts (assessed).
+- **Absent means old behavior.** Within a format, a new feature is a new optional field or a new enum value, e.g. `pem-certificate` in `credentials[].format`. A bundle without it behaves exactly as before. If the form of a feature changes, the agent reads the old and the new field into the same model.
+- **Branch on fields, never on versions.** The agent never decides by `generator.version` or by its own version how to apply a bundle; only the fields present decide. `agent.minVersion` is compared only to accept or refuse.
+- **One table of features.** A table in `internal/bundle` lists every manifest feature with the release that introduced it. `gwr` computes `agent.minVersion` from it, and the agent's decoders are tested against it, so both sides use the same source.
+- **Golden bundles.** `testdata/bundles/<release>/` keeps the acceptance-test bundles of every release with the files the agent wrote for them. Every build applies all of them and compares byte by byte (acceptance criterion 25). A difference fails the build, also for a bundle from the first release.
+
 ## Testing
 
 - **Unit tests** with fakes: an admin server on a Unix socket that serves `/ready` and `/stats` from a scripted sequence (confirm, reject, timeout, restart), the in-memory registry, and in-memory secret stores that can return not found, malformed and unavailable.
