@@ -1178,8 +1178,8 @@ The specification is split into separate chapters so that format, runtime and po
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
 | 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | exists, needs revision |
-| 6 | Artifacts | sources, checksums, signatures, cache, swapping | open; signatures: draft, see spec 007 |
-| 7 | Credentials | sources, resolution, rotation, protection against disclosure | open |
+| 6 | Artifacts | sources, checksums, signatures, cache, swapping | draft: loading, cache and swapping in spec 004, signatures in spec 007 |
+| 7 | Credentials | sources, resolution, rotation, protection against disclosure | draft, see spec 004 (agent) and spec 001 (references) |
 | 8 | CLI and GitOps | commands, exit codes, pipeline flow, rollback | open |
 | 9 | Deployment | container, Compose, Kubernetes, VM, cloud | partly exists |
 | 10 | Security | threat model, tenant isolation, Wasm approval | open |
