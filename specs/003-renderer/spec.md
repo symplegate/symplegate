@@ -396,13 +396,13 @@ A crashed module or an unreachable service writes nothing. Envoy therefore write
 
 ```json
 { "time": "2026-12-23T15:05:12.107Z", "level": "error", "event": "policy_failed", "route": "billing:invoices POST /invoices", "status": 503,
-  "requestId": "a8e77102-…", "traceparent": "00-4bf9…", "policies": { "slot-02": "oas-validation@1.0.0" }, "failedOpen": [],
+  "requestId": "a8e77102-…", "traceparent": "00-4bf9…", "policies": { "slot-02": "oas-validation@1.0.0" },
   "details": "ext_proc_error_gRPC_error_14{…No_such_file_or_directory…}" }
 ```
 
 - It is an entry in the access log of every group's HCM with a fixed condition: response code details of a failed policy (`wasm_fail_stream`, `ext_proc_error…`), or a service that failed open. Tested: stopped service with `onFailure: deny` and `allow`, timeout, crashed module; other requests give no line.
 - **Failed open:** with `onFailure: allow` the request succeeds, and only the filter state of `ext_proc` shows the failure, `filter_state['slot-02'].failed_open == 1` (tested; the field is missing in Envoy's documentation). It is stored under the name of the filter, so an `ext_proc` filter is named like its slot, not like the policy. The condition then is the same for all routes.
-- The route metadata `gatewright.policies` maps slots to policies, so the line names them.
+- The route metadata `gatewright.policies` maps slots to policies, so the line names them. If a service failed open, the line also contains the field `failed_open` of the slots, `1` for the one that failed (tested).
 - A configuration that Envoy rejects and a missing service are reported by the agent before any request is affected (`AGENT_ENVOY_REJECTED`, `AGENT_SERVICE_MISSING`, spec 004).
 - Built-in Envoy filters, e.g. `jwt_authn`, are no custom policies and write no lines. Their decisions are in the access log, as response code details.
 
