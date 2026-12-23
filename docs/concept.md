@@ -491,7 +491,7 @@ groups/
 - **Selectors** get the built-in label `gatewright.org/group` with the path and an operator for subtrees, e.g. `gatewright.org/group: Under [sales]`.
 - **Envoy:** one HCM per group that has APIs, named by its path with `--` between segments (`sales--orders`), so names stay within `a-z`, `0-9` and `-` (spec 005).
 
-Access is always referenced explicitly, never via label selectors. The consuming team sets the labels on its own resources and could otherwise grant itself access. Selectors exist only in `PolicyBinding` and `Gateway`.
+Access is always referenced explicitly, never via label selectors. The consuming team sets the labels on its own resources and could otherwise grant itself access. Selectors exist only in `PolicyBinding`, `Ruleset` and `Gateway`; none of them grants access.
 
 **CLI.** `--group` and `--env` take comma-separated lists and can be repeated. A group selects its whole subtree, and a leading `/` is optional. Every command that reads resources also takes the inputs `--platform` and `--source` (C-16); shorter examples elsewhere in this document leave them out.
 
@@ -758,18 +758,21 @@ kind: PolicyBinding
 metadata: { name: prod-baseline }
 spec:
   environments: [prod]
-  selector: {}                       # empty = all APIs
+  selector:
+    exposure: NotIn [internal]       # {} = all APIs
   require:
     - ref: client-contract@1         # definition with configuration
       phase: auth
       config: { idHeader: x-client-id }
+    - ref: contract-rate-limit@1     # limits per contract
+      phase: post-auth
     - policy: audit-log              # named platform policy
     - category: authentication       # team chooses how
       oneOf: [client-contract@1, jwt@1]
   forbid:
     capabilities: [logs-headers, logs-body]
-  exemptible: false
-  reason: No personal data in logs (security)
+  exemptible: true                   # false: no exemption possible
+  reason: Baseline for APIs reachable from outside
 ```
 
 - **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy, looked up from the binding's level up to the platform (spec 002). The owning team can neither remove nor reorder them. Decided: listing a required policy again creates no second policy and can only tighten fields marked with `x-merge`; with an `id`, a team adds its own instance of the same definition next to the required one. A route can leave out a policy of its own API with `drop`, e.g. `jwt` on a health check, but never a required one (spec 002).
@@ -824,7 +827,7 @@ In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `di
 $ gwr explain sales/orders:orders POST /webhooks/payment --env prod
 auth       hmac-signature@1       ← exemption orders-webhook (until 2027-06-30)
 post-auth  contract-rate-limit@1  ← platform: prod-baseline
-custom     ip-allowlist@1         ← group sales, 10.20.0.0/16 (narrowed)
+custom     ip-allow-list@1        ← group sales, 10.20.0.0/16 (narrowed)
 ```
 
 ## Governing API Definitions
@@ -974,8 +977,8 @@ The agent puts the module into the shared volume and only then writes the route 
 Decided: validators that parse untrusted bodies run as separate containers in the gateway pod and talk to Envoy via gRPC over a Unix socket in a shared volume. They are never in the agent container, which holds the Vault token, and they receive no secrets.
 
 - **Unix socket:** Envoy supports Unix domain socket addresses (`pipe`, [address.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/address.proto)). `ext_proc` references a cluster via `envoy_grpc`; that cluster gets a `pipe` endpoint and HTTP/2. The combination works (tested, spec 003).
-- **Fail closed:** `failure_mode_allow` defaults to `false` and `message_timeout` to 200 ms ([ext_proc.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/extensions/filters/http/ext_proc/v3/ext_proc.proto)). If the validator crashes or hangs, only the affected request is rejected.
-- **Size limits stay in Envoy** (V-05), so oversized bodies never reach the validator.
+- **Fail closed:** `failure_mode_allow` defaults to `false` ([ext_proc.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/extensions/filters/http/ext_proc/v3/ext_proc.proto)). If the validator crashes, only the affected requests are rejected.
+- **The service keeps its own limits** (decided, Andreas, 2026-12-23; spec 003). Envoy streams the body to it and applies no `message_timeout` in this mode (documented, spec 003). The service therefore ends a check after the definition's `timeout` and stops collecting at the size limit of the route (V-05), or at 1 MiB if the route has none. The renderer passes both values to it.
 
 **Rule (decided): dynamic code only as Wasm, native code only as a container image.**
 
@@ -1172,7 +1175,7 @@ A chart can ignore parts of the fragment, e.g. pod-level settings such as `autom
 /var/run/envoy/admin.sock  # admin interface
 ```
 
-A new contract, a new policy or a different order changes only the route file of the group; Envoy does not replace a listener for it, and long-lived streams continue. The listeners contain only empty placeholders for policies, which the routes fill (decided, open decision 25).
+A new contract, a new policy or a different order normally changes only the route file of the group (the exceptions, e.g. more than 32 policies in a chain, are in spec 003); Envoy does not replace a listener for it, and long-lived streams continue. The listeners contain only empty placeholders for policies, which the routes fill (decided, open decision 25).
 
 The previous plan was one ECDS file per filter. It does not scale: Envoy opens one inotify instance per watched file, Linux allows 128 per user and node by default, and Envoy aborts when the limit is exceeded, also while running (tested, spec 003).
 
@@ -1348,7 +1351,7 @@ gatewright/
 ├── examples/config-repo/         # example configuration repository: platform/, groups/
 ├── test/e2e/                     # pinned Envoy, agent and validators, real requests
 ├── testdata/                     # golden tests (spec 001 plan)
-├── docs/                         # concept, runtime, decision records in docs/adr/
+├── docs/                         # concept with all decisions, runtime
 ├── specs/                        # one directory per feature
 ├── go.mod                        # one Go module for everything except wasm/
 └── Makefile
@@ -1397,7 +1400,7 @@ The specification is split into separate chapters so that format, runtime and po
 | 11 | Operations | logs, metrics, alerts, failure behavior | open |
 | 12 | Testing and acceptance | test levels and acceptance criteria per feature ID | partly exists |
 
-Important decisions are additionally recorded as short decision records (ADRs), for example on the hairpin architecture.
+Decisions are recorded in this document, under Open Decisions and in the section they concern. There are no separate decision records (ADRs).
 
 ### Revisions to Chapter 5
 
@@ -1414,7 +1417,7 @@ The first three items affect architecture and MVP the most.
 
 1. **Where does TLS terminate?** Decided: at the upstream load balancer, not in Envoy. The hairpin architecture therefore stays.
 2. **How trustworthy are the clients?** Decided: not trusted. The first Wasm policies are still part of the MVP; the measures are listed under Choosing an Implementation Type.
-3. **What belongs in the MVP?** Decided (Andreas, 2026-12-23): OAS and WSDL validation (V-01, V-02) must be in the MVP, like the policy for client ID and secret (A-02, A-03). What they need moves with them: local `ext_proc` services (E-11 and that part of E-02), validator data in the bundle (E-04) and its reload at runtime (E-12), because otherwise every changed OAS or WSDL file would need a rollout. `ext_authz`, services outside the pod, response validation (V-04) and the generic host (E-13) keep their phases. Follow-ups: open decision 10 (language of the WSDL validator) now blocks the MVP. The validators parse untrusted JSON and XML from their first version, so they refuse external entities and limit depth and size themselves; V-06 as a policy of its own stays in V1 (decided, Andreas, 2026-12-23). The pod needs the validator containers, so `workload render` (C-09) moves into the MVP as well (decided, Andreas, 2026-12-23): local services are configured in YAML like everything else (`PolicyDefinition` with `local`) and reach the pod through the command, not by hand. This holds for custom policies too, which were in the MVP as Wasm modules already (E-01) and are now also as local `ext_proc` services (E-11). The workload spec is therefore needed for the MVP. The hardening of the pod (R-14) is in the MVP as well (decided, Andreas, 2026-12-23): it was planned for V1 while it was untested, works in a test cluster, and without it namespaces that enforce the Pod Security Standard `restricted` refuse the pod. `workload verify` (C-10) stays in V1 (decided, Andreas, 2026-12-23).
+3. **What belongs in the MVP?** Decided (Andreas, 2026-12-23): OAS and WSDL validation (V-01, V-02) must be in the MVP, like the policy for client ID and secret (A-02, A-03). What they need moves with them: local `ext_proc` services (E-11 and that part of E-02), validator data in the bundle (E-04) and its reload at runtime (E-12), because otherwise every changed OAS or WSDL file would need a rollout. `ext_authz`, services outside the pod, response validation (V-04) and the generic host (E-13) keep their phases. Open decision 10 (language of the WSDL validator), which this made part of the MVP, is decided as well. The validators parse untrusted JSON and XML from their first version, so they refuse external entities and limit depth and size themselves; V-06 as a policy of its own stays in V1 (decided, Andreas, 2026-12-23). The pod needs the validator containers, so `workload render` (C-09) moves into the MVP as well (decided, Andreas, 2026-12-23): local services are configured in YAML like everything else (`PolicyDefinition` with `local`) and reach the pod through the command, not by hand. This holds for custom policies too, which were in the MVP as Wasm modules already (E-01) and are now also as local `ext_proc` services (E-11). The workload spec is therefore needed for the MVP. The hardening of the pod (R-14) is in the MVP as well (decided, Andreas, 2026-12-23): it was planned for V1 while it was untested, works in a test cluster, and without it namespaces that enforce the Pod Security Standard `restricted` refuse the pod. `workload verify` (C-10) stays in V1 (decided, Andreas, 2026-12-23).
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Decided: in Git as entries in `group.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
 6. **May the policy order be free?** Decided: fixed phases per direction; teams cannot choose a phase, their policies go to the definition's default phase. Only platform bindings set a phase, with `phase` in `require` or with `place` (see Enforcing Policies, spec 002).

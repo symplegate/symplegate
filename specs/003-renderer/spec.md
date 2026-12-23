@@ -4,7 +4,7 @@ Status: draft
 
 `gwr render` turns the resolved model of one gateway in one environment into Envoy configuration: the directory that `gwr bundle` packs and the agent writes to disk. This spec defines which listeners, routes, filters and clusters are generated from which resources, how policies become Envoy filters, how the result is validated with Envoy before it is pushed, and which errors stop it.
 
-Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Custom Policy Contract". Input is the resolved model of [spec 002](../002-policy-resolution/spec.md), output is the rendered directory of [spec 005](../005-bundle-format/spec.md).
+Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Custom Policy Contract". Input is the resolved model of [spec 002](../002-policy-resolution/spec.md) together with the resources it refers to (the merged API entries, the policy definitions, the `Environment` and the `Gateway`), output is the rendered directory of [spec 005](../005-bundle-format/spec.md).
 
 Statements about Envoy are marked: **tested** means tried with throwaway configurations on the official 1.40.2 binary while this spec was written, **documented** refers to Envoy's documentation or API definitions, **assessed** is neither. The end-to-end tests repeat everything marked as tested.
 
@@ -59,7 +59,7 @@ listener gwr---ingress  0.0.0.0:8080             one HCM, router only
 | --- | --- | --- |
 | `envoy/lds.yaml` | public listener, one internal listener per group | a group with APIs is added or removed, a slot count or a log format changes, `gwr` changes |
 | `envoy/cds.yaml` | hairpin clusters, upstreams, JWKS hosts, policy services | upstreams or services change |
-| `envoy/rds/gwr---ingress.yaml` | hosts, lifecycle headers | APIs, hosts, lifecycle |
+| `envoy/rds/gwr---ingress.yaml` | hosts, lifecycle headers | APIs, hosts, lifecycle, `soap-fault` on a default route |
 | `envoy/rds/<group>.yaml` | routes of the group **with all policies and contracts** | policies, contracts, routes, credentials |
 | `envoy/sds/<name>.yaml` | client certificates towards backends | certificates |
 
@@ -84,7 +84,7 @@ spec:
     groups: [billing, sales/orders]
 ```
 
-`render` reads these fields and, for `RENDER_SERVICE_BUDGET`, `resources.services`. The full kind and its values per environment (`GatewayOverride`) are defined in [spec 011](../011-workload/spec.md).
+The excerpt shows the fields that decide about listeners and APIs. `render` also reads `bundles`, `policyContainers`, `logging`, `bundle.repository`, `bundle.allowedSources`, `envoy.maxSubscriptions` and `resources`. The full kind, its values per environment and bundle (`GatewayOverride`) and the findings about both are defined in [spec 011](../011-workload/spec.md).
 
 - An API is served if its effective labels (spec 002) match `apis.selector` and its group is in the subtree of an entry of `apis.groups`, or `groups` is not set. A matching API in a group that is not listed is an error (`GATEWAY_GROUP_NOT_LISTED`). An API that no gateway selects is a warning of `gwr validate` (`GATEWAY_API_UNSERVED`).
 - A `Gateway` can split its APIs into several `bundles` by their groups ([spec 011](../011-workload/spec.md), Several bundles). `--bundle <name>` renders one of them (both decided, Andreas, 2026-12-23), as a complete bundle. Everything else in this spec applies to it as it does to the bundle of a whole gateway.
@@ -159,7 +159,7 @@ Each served API becomes one virtual host in `rds/<group>.yaml`, with its `host` 
 - **Path format.** In addition to the rules of spec 001, `path` must not contain `?`, `#`, `%`, `//` or a segment `.` or `..`, and must not end with `/` except for `/` itself (`API_ROUTE_PATH`). Otherwise it could never match a normalized path.
 - **Rewrites** happen in the router, after all policies. Policies therefore always see the path the client sent.
 - **Route name.** `<group-path>:<api> <methods> <path>`, e.g. `billing:invoices POST /invoices` or `billing:invoices default`, the notation of `gwr explain`. It appears in the access log as `%ROUTE_NAME%` and for custom policies as `xds.route_name` (tested).
-- **Route metadata.** Namespace `gatewright` with `api` and `log`, see Access log.
+- **Route metadata.** Namespace `gatewright` with `api` and `log` (see Access log), `policies` (see If a policy cannot run at all) and `soap` (see SOAP faults).
 - **CORS preflight.** A browser asks with `OPTIONS`, which a route with `methods: [POST]` does not match. If a `cors` instance applies to such a route, a second Envoy route in front of it takes `OPTIONS` requests with `access-control-request-method` for this path and has the same policies (tested).
 
 ## Policy chains
@@ -178,25 +178,28 @@ virtual_hosts:
     domains: [invoices.example.com]
     typed_per_filter_config:                 # chain of the default route, applies to every route
       slot-01: { ...filter_chain.v3.FilterChainConfigPerRoute, filter_chain: { filters: [{ name: client-contract, typed_config: ... }] } }
-      slot-02: { ..., filter_chain: { filters: [{ name: contract-rate-limit, typed_config: ... }] } }
-      slot-03: { ..., filter_chain: { filters: [{ name: jwt, typed_config: ... }] } }
+      slot-02: { ..., filter_chain: { filters: [{ name: jwt, typed_config: ... }] } }
+      slot-03: { ..., filter_chain: { filters: [{ name: contract-rate-limit, typed_config: ... }] } }
+      slot-04: { ..., filter_chain: { filters: [{ name: slot-04, typed_config: ... }] } }          # oas-validation, ext_proc
     routes:
       - name: billing:invoices POST /invoices
         match: { path_separated_prefix: /invoices, headers: [...] }
         typed_per_filter_config:
-          slot-04: { ..., filter_chain: { filters: [{ name: rate-limit, typed_config: ... }] } }   # only here
+          slot-05: { ..., filter_chain: { filters: [{ name: rate-limit, typed_config: ... }] } }   # only here
       - name: billing:invoices GET /health
         match: { path_separated_prefix: /health, headers: [...] }
         typed_per_filter_config:             # drops jwt
-          slot-03: { "@type": type.googleapis.com/envoy.config.route.v3.FilterConfig, disabled: true }
+          slot-02: { "@type": type.googleapis.com/envoy.config.route.v3.FilterConfig, disabled: true }
       - name: billing:invoices default
         match: { prefix: / }
 ```
 
+The example is `billing:invoices` of spec 001 with a second route `GET /health` that has `drop: [jwt]`; the logging policy is left out.
+
 - **One slot holds one policy instance**, under its id from the resolved model; only an `ext_proc` filter is named like its slot (see Logging of custom policies). The virtual host carries the chain of the default route. A route states only what differs: another configuration of the same id, an additional instance, or `disabled: true` for one it does not have (`drop`, or an exemption with `skip`).
 - **Fail closed.** A route without own settings has the full chain of the API.
-- **All policy changes are route changes.** A new contract, another limit or a new policy changes only `rds/<group>.yaml`. Running requests and long-lived streams continue (tested), while a changed listener ends streams after the drain time (tested).
-- **Slot count.** Every group has 32 slots (decided, Andreas, 2026-12-23). A group needs as many as the longest merged chain of one of its APIs; slots are assigned per API, so two APIs use the same slot for different policies. If a group needs more than 32, its list grows to the next multiple of 8. This is the one case in which a policy change also changes the listener of this group.
+- **All policy changes are route changes.** A new contract, another limit or a new policy changes only `rds/<group>.yaml`, and `cds.yaml` if the policy needs a cluster that did not exist yet, e.g. for a JWKS host. Running requests and long-lived streams continue (tested), while a changed listener ends streams after the drain time (tested).
+- **Slot count.** Every group has 32 slots (decided, Andreas, 2026-12-23). A group needs as many as the longest merged chain of one of its APIs; slots are assigned per API, so two APIs use the same slot for different policies. If a group needs more than 32, its list grows to the next multiple of 8. Besides a new list of headers in the access log (see Access log), this is the only case in which a policy change also changes the listener of this group.
 - **Empty slots.** A slot without an entry on the route and on the virtual host passes the request on unchanged and counts it in `pass_through` (documented, [filter chain](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/filter_chain_filter)). Chains may be shorter than the list and may have gaps (tested with 50 slots, 9 of them in use). Empty slots have no measurable cost: with 0, 16, 32 and 50 empty slots one worker served between 8,300 and 10,200 requests per second, apart from one run with 6,100 at 16 slots, and the runs differed more than the slot counts (tested, small test machine, three runs, routes that answer directly).
 - **Errors stay local.** If Envoy rejects a filter configuration, it rejects this one route file and keeps the previous one (tested). Other groups are not affected.
 
@@ -397,12 +400,12 @@ A crashed module or an unreachable service writes nothing. Envoy therefore write
 
 ```json
 { "time": "2026-12-23T15:05:12.107Z", "level": "error", "event": "policy_failed", "route": "billing:invoices POST /invoices", "status": 503,
-  "requestId": "a8e77102-…", "traceparent": "00-4bf9…", "policies": { "slot-02": "oas-validation@1.0.0" },
+  "requestId": "a8e77102-…", "traceparent": "00-4bf9…", "policies": { "slot-04": "oas-validation@1.0.0" },
   "details": "ext_proc_error_gRPC_error_14{…No_such_file_or_directory…}" }
 ```
 
 - It is an entry in the access log of every group's HCM with a fixed condition: response code details of a failed policy (`wasm_fail_stream`, `ext_proc_error…`), or a service that failed open. Tested: stopped service with `onFailure: deny` and `allow`, timeout, crashed module; other requests give no line.
-- **Failed open:** with `onFailure: allow` the request succeeds, and only the filter state of `ext_proc` shows the failure, `filter_state['slot-02'].failed_open == 1` (tested; the field is missing in Envoy's documentation). It is stored under the name of the filter, so an `ext_proc` filter is named like its slot, not like the policy. The condition then is the same for all routes.
+- **Failed open:** with `onFailure: allow` the request succeeds, and only the filter state of `ext_proc` shows the failure, e.g. `filter_state['slot-04'].failed_open == 1` (tested; the field is missing in Envoy's documentation). It is stored under the name of the filter, so an `ext_proc` filter is named like its slot, not like the policy. The condition then is the same for all routes.
 - The route metadata `gatewright.policies` maps slots to policies, so the line names them. If a service failed open, the line also contains the field `failed_open` of the slots, `1` for the one that failed (tested).
 - A configuration that Envoy rejects and a missing service are reported by the agent before any request is affected (`AGENT_ENVOY_REJECTED`, `AGENT_SERVICE_MISSING`, spec 004).
 - Built-in Envoy filters, e.g. `jwt_authn`, are no custom policies and write no lines. Their decisions are in the access log, as response code details.
@@ -444,7 +447,7 @@ A crashed module or an unreachable service writes nothing. Envoy therefore write
 
 The headers of spec 008 (`Deprecation`, `Sunset`, `Link`) are set with `response_headers_to_add` at the API's virtual host **on the public listener**. There they also appear on answers that a policy creates, e.g. `401` (tested); spec 008 had assumed that they would be missing.
 
-An API with `gone: true` has no virtual host in its group. Its public virtual host answers `410` with the code `api_sunset` through a `direct_response`, with the same headers. No policy runs and no backend is contacted (tested).
+An API with `gone: true` has no virtual host in its group. Its public virtual host answers `410` with the code `api_sunset` through a `direct_response`, with the same headers. No policy runs and no backend is contacted (tested). The model still contains the chain of the API's default route (spec 002), which decides only about the format of the answer (see SOAP faults).
 
 ## Error format
 
@@ -473,7 +476,7 @@ Every answer the gateway creates itself has the same form (O-08), as `applicatio
 | code of the policy | as sent | custom policies: the body of the local reply is the code. The codes of the validators are in [spec 010](../010-validators/spec.md) |
 | `gateway_error` | unchanged | everything else Envoy rejects |
 
-All rows are tested. `requestId` is missing if Envoy rejects a request before it has an ID, e.g. for `%2F` in the path. Error bodies from the backend pass through unchanged, except with the policy `soap-fault`. The format never contains Envoy's details; they are in the access log.
+All rows are tested, except the `408` of `idle_timeout`. `requestId` is missing if Envoy rejects a request before it has an ID, e.g. for `%2F` in the path. Error bodies from the backend pass through unchanged, except with the policy `soap-fault`. The format never contains Envoy's details; they are in the access log.
 
 **Optional field `detail`** (proposal). An `ext_proc` policy can add one line that says what is wrong with the request, e.g. `body /amount/currency: enum`. It sends the text as dynamic metadata in the namespace `gatewright`, key `detail`, which the filter must allow with `metadata_options.receiving_namespaces.untyped`; the format reads it with `%DYNAMIC_METADATA(gatewright:detail)%` (tested). With `omit_empty_values: true` a field without a value is left out instead of being `null` (tested). A policy must never put a value from the request into it (S-06).
 
@@ -503,8 +506,8 @@ The gateway itself always answers with JSON, also on routes with WSDL validation
   | 500 and above | `Server`, status 500 | `Receiver`, status 500 |
 
   SOAP 1.1 requires `500` for every fault (documented, [SOAP 1.1](https://www.w3.org/TR/2000/NOTE-SOAP-20000508/), section 6.2); the values for SOAP 1.2 follow its HTTP binding ([SOAP 1.2 Part 2](https://www.w3.org/TR/soap12-part2/), assessed). A `401` or `429` thus reaches a SOAP 1.1 client as `500`; the fault contains the code, e.g. `rate_limited`. Headers such as `Retry-After` stay on errors of the gateway. The access log shows the status that was sent, and the cause in the response code details.
-- **Fixed table.** The mappers "will be checked by the specified order until one is matched" (documented, [http_connection_manager.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto)), so the table of codes is written once per format. It is always part of `lds.yaml`; adding the policy to an API changes only the route file.
-- **Before the group:** the API's route on the public listener gets the same metadata, so `410 api_sunset` is a fault as well. Errors before the API is known, e.g. `unknown_host`, stay JSON.
+- **Fixed table.** The mappers "will be checked by the specified order until one is matched" (documented, [http_connection_manager.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto)), so the table of codes is written once per format. It is always part of `lds.yaml`; adding the policy to an API changes only route files.
+- **Before the group:** if the chain of the API's default route contains `soap-fault`, the API's route on the public listener gets the same metadata, so `410 api_sunset` is a fault as well. The public listener does not tell the declared routes of an API apart, so a policy on single routes does not count there (proposal). Errors before the API is known, e.g. `unknown_host`, stay JSON.
 - **Successful answers are never changed.** Converting them is X-04.
 - **Risk:** Envoy marks the used part of `custom_response` as "work-in-progress", "not covered by the threat model" (message at start of 1.40.2). It only compares the status and one header and sends a fixed text, so the risk is small (assessed). The way out is a Wasm module with the same behaviour.
 
@@ -512,7 +515,7 @@ The gateway itself always answers with JSON, also on routes with WSDL validation
 
 - `gwr.access_log` writes one JSON line per request to standard output: time, route name, API, method, path without query string, status, response code details, duration, client address, `client_id`, request ID, and the headers listed in `headers`.
 - The policy is part of the chain like any other, so the platform can require or forbid it. **Without it there is no line per request**; the lines of custom policies are independent of it (see Logging of custom policies).
-- Envoy has no access log per route. The HCM therefore has one log entry per distinct list of headers in the group, and a condition on the route metadata `gatewright.log` decides which routes use it (tested). Switching logging on or off changes only the route file; a new list of headers changes the listener.
+- Envoy has no access log per route. The HCM therefore has one log entry per distinct list of headers in the group, and a condition on the route metadata `gatewright.log` decides which routes use it (tested). Switching logging on or off changes only the route file; a list of headers that the group does not have yet changes its listener.
 - Requests that never reach a group (unknown host, `410`, malformed requests) are visible in Envoy's statistics only.
 
 ## Names
@@ -537,7 +540,7 @@ Placeholders follow spec 005. This spec adds where they appear and one extension
 
 ## Time slices and manifest
 
-- Every slice of spec 002 is rendered on its own, by a function that depends only on the slice's model, `Gateway` and `Environment`. Slice *n* is therefore identical to a run with `--now` on that date (spec 005, criterion 11). Then files are compared, and the schedule gets the differences.
+- Every slice of spec 002 is rendered on its own, by a function that depends only on the slice's model with the resources it refers to, `Gateway` and `Environment`. Slice *n* is therefore identical to a run with `--now` on that date (spec 005, criterion 11). Then files are compared, and the schedule gets the differences.
 - `render` writes all manifest fields except `revision`. `agent.minVersion` comes from a table of features per agent release, starting with `0.1.0`; if the agent in `Gateway.spec.agent.image` is older, `render` fails with `BUNDLE_AGENT_VERSION`; if it is only older than `gwr` itself, `render` warns with `BUNDLE_AGENT_BEHIND` (both decided, spec 004). `signature.required`, `status` and `promotion` come from the `Environment` (spec 007).
 - The files are written as canonical YAML (spec 005). The same input gives the same bytes.
 
@@ -576,7 +579,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <
 
 - Inputs and scope options are those of spec 001. `Gateway` is a platform kind, so it is accepted only from a platform input. The output depends on the content of the resources, never on the names or places of their files.
 
-- One run renders one gateway in one environment, and one of its bundles if it has several (spec 011). `--gateway` is the `metadata.name` of a `Gateway` among the platform inputs. It can be left out if there is exactly one; with several, the run ends with exit code 2 and lists their names (decided, Andreas, 2026-12-23). `-o` and `--validation-dir` must not exist or must be empty (exit code 2).
+- One run renders one gateway in one environment, and one of its bundles if it has several (spec 011). `--gateway` is the `metadata.name` of a `Gateway` among the platform inputs. It can be left out if there is exactly one; with several, the run ends with exit code 2 and lists their names (decided, Andreas, 2026-12-23). An unknown name in `--gateway` or `--env`, or no `Gateway` at all, is exit code 2 as well, like an unknown `--env` in spec 001. `-o` and `--validation-dir` must not exist or must be empty (exit code 2).
 - `render` first runs all checks of specs 001 and 002 on every slice and writes nothing if there is an error.
 - With `--group`, `--changed-files`, `-f` or `--context platform` the result is a preview with `partial: true` (spec 005).
 - No network, no Git, no secret store. Output formats and exit codes as in spec 001.
@@ -585,7 +588,6 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <
 
 | Code | Severity | Command | Rule |
 | --- | --- | --- | --- |
-| `GATEWAY_NOT_FOUND` | error | `render` | no `Gateway` or `Environment` with this name, or no `Gateway` at all |
 | `GATEWAY_GROUP_NOT_LISTED` | error | both | selector matches an API of a group that `apis.groups` does not list |
 | `GATEWAY_API_UNSERVED` | warning | `validate` | no gateway serves the API |
 | `API_ROUTE_PATH` | error | `validate` | `path` of a route could never match, see Routes |
@@ -602,7 +604,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <
 | `RENDER_SERVICE_BUDGET` | error | both | size limit of a route above the byte budget of a local service whose policy reads the body, on a gateway that serves the API (spec 011) |
 | `RENDER_INTERNAL` | error | `render` | self-check failed; a bug in `gwr` |
 
-"both" means that `gwr validate` already reports it, since it depends only on the resolved model. Findings name the policy entry with file and line, taken from `sources` of the resolved model.
+"both" means that `gwr validate` already reports it, since it needs no rendered files. Where a finding concerns a gateway, `validate` checks every gateway in every environment with each of its bundles, as in spec 011. Findings name the policy entry with file and line, taken from `sources` of the resolved model.
 
 ## Acceptance criteria
 
@@ -610,19 +612,19 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <
 2. `envoy --mode validate` accepts every `slice-<n>.yaml` of the example. With an adapter that is changed to name a missing cluster, it fails.
 3. Slice *n* of a run equals slice 0 of a run with `--now` on the date of boundary *n*, file by file.
 4. For randomly generated chains, the enabled filters per route equal the resolved request order and, reversed, the response order (property test). A `cors` policy that would have to be split gives `RENDER_ORDER`.
-5. Adding a contract changes only `rds/billing.yaml` and the manifest. Adding a policy to an API changes no `lds.yaml` as long as the slot count stays the same.
-6. In a running gateway, `POST /invoices` runs `client-contract`, `contract-rate-limit`, `jwt`, `rate-limit` in this order, a route with `drop: [jwt]` accepts requests without a token, and an undeclared path has all policies of the API.
+5. Adding a contract changes only `rds/billing.yaml` and the manifest. Adding a policy to an API changes no `lds.yaml` as long as the slot count and the lists of access log headers in the group stay the same.
+6. In a running gateway, `POST /invoices` runs `client-contract`, `jwt`, `contract-rate-limit`, `oas-validation`, `rate-limit` in this order, a route with `drop: [jwt]` accepts requests without a token, and an undeclared path has all policies of the API.
 7. A client with plan `basic` (10 per second) gets `429 rate_limited` on its 11th request within a second, while another client with the same plan still gets `200`. With `overrides: { requests: 250 }`, the limit is 250.
 8. No contract gives `403 no_contract`, `suspended: true` gives `403 contract_suspended`, both in the uniform format with `requestId`.
 9. With `trustedProxies: 1` and a forged first entry in `X-Forwarded-For`, an IP allow list uses the address the load balancer appended.
 10. `/x/../invoices`, `//invoices` and `/invoices` get the same policies; `/%2Finvoices` gives `400`; `/invoicesx` uses the default route.
-11. An API with `lifecycle` returns the headers of spec 008 on `200` and `401`. After the sunset with `afterSunset: gone` it returns `410 api_sunset` with the same headers, and the backend sees no request.
+11. An API with `lifecycle` returns the headers of spec 008 on `200` and `401`. After the sunset with `afterSunset: gone` it returns `410 api_sunset` with the same headers, and the backend sees no request. If its default route has `soap-fault`, the `410` is a SOAP fault.
 12. While a client reads a stream, a new contract is applied, and the stream does not break.
 13. A crash of the Wasm module gives `503 policy_unavailable` for that request; the next request succeeds. An `ext_proc` service whose socket is missing gives `503 policy_unavailable`.
 14. A header policy with the value `100% %REQ(authorization)%` sends exactly this text.
 15. A backend that requires a client certificate accepts requests of an API with `upstreamTls.clientCertificate`. A backend certificate for another host gives `503`.
 16. No rendered file contains a credential value. Every placeholder is a whole YAML scalar or a whole JSON string value in a Wasm configuration and is listed in the manifest.
-17. A matching API in an unlisted group fails with `GATEWAY_GROUP_NOT_LISTED`; an Envoy image `v1.36.2` with `RENDER_ENVOY_VERSION`; 58 groups with `RENDER_SUBSCRIPTIONS`.
+17. A matching API in an unlisted group fails with `GATEWAY_GROUP_NOT_LISTED`; an Envoy image `v1.36.2` with `RENDER_ENVOY_VERSION`; 58 groups with `RENDER_SUBSCRIPTIONS`. `--gateway` or `--env` with an unknown name ends with exit code 2 and writes nothing.
 18. Every finding has at least one test case. `render` passes with networking disabled.
 19. Rendering 50 groups with 100 APIs, 500 contracts and three slices takes less than 5 seconds on a CI runner.
 20. An upload of 50 MB to a route without body policies arrives unchanged. With a size limit of 10 MiB, 5 MB pass and 12 MB get `413 request_too_large`. A body of 48 MB reaches an `ext_proc` policy with `requestBody` and then the backend unchanged, while Envoy's memory grows by less than the body if the backend reads without delay. If the policy rejects, the backend receives nothing, not even the headers. Without a size limit on the route, the policy answers `413` above 1 MiB.
@@ -652,7 +654,7 @@ If the slots prove unsuitable, only the step from adapter output to files change
 | --- | --- | --- |
 | concept | Custom Policy Contract (JSON document, filter state instead of dynamic metadata, no route metadata), delivery and file table without ECDS, `--mode validate`, no `onFailure` for `wasm`, A-02 through `client-contract`, open decisions 25 and 26 | in this pull request |
 | 001 | pointer to `API_ROUTE_PATH`; the pointer to the values of `needs` and `DEF_NEEDS` is already there | in this pull request |
-| 001 | schemas: `Gateway` as an eleventh kind and platform kind, `Environment.spec.services` (V1), `apis.<name>.hostHeader`; the findings above are added to `gwr validate` | with the implementation of this spec |
+| 001 | schemas: `Gateway` and `GatewayOverride` as the eleventh and twelfth kind, both platform kinds (spec 011), `Environment.spec.services` (V1), `apis.<name>.hostHeader`; the findings above are added to `gwr validate` | with the implementation of this spec |
 | 002 | `client-identity` as filter state; `GATEWAY_*` and `RENDER_*` findings that `validate` reports | in this pull request |
 | 004 | JSON inside a scalar when replacing placeholders; Wasm modules referenced by RDS files | in this pull request |
 | 005 | examples with route files instead of ECDS; extended placeholder rule; two open questions answered | in this pull request |

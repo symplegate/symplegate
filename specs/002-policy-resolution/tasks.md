@@ -4,11 +4,11 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 ## Schemas
 
-- [ ] JSON Schema for the optional `LabelDefinition` in `schemas/v1alpha1/`, loaded from `platform/label-definitions/<name>.yaml`; label keys and values with the name pattern
-- [ ] Fields of `Policy`, `PolicyBinding` and `Exemption` as in this spec, incl. entry `id`, `place`, `binding`, `mode: allow`, `scope.api` in both forms and `phase` as string or map
-- [ ] `PolicyDefinition.interface.provides` and `requires` as free fact names with the name pattern; finding `DEF_FACT_UNPROVIDED`
-- [ ] `drop` on declared routes
-- [ ] `x-type: duration` and `x-type: cidr` as schema annotations
+Spec 001 has already written the JSON Schemas of all kinds this spec uses, with their fields.
+
+- [ ] Compare the schemas of `LabelDefinition`, `Policy`, `PolicyBinding`, `Exemption` and `PolicyDefinition`, and `drop` on declared routes, with this spec; close gaps in the same change
+- [ ] Finding `DEF_FACT_UNPROVIDED`
+- [ ] Meaning of `x-type: duration` and `x-type: cidr` (spec 001 only accepts the keywords)
 
 ## Labels and selectors
 
@@ -55,6 +55,7 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 - [ ] Expiry instants (`expires` plus one day, midnight UTC) and boundaries per environment
 - [ ] Slices: one model per boundary, re-resolving only the APIs named by expiring contracts and exemptions
+- [ ] Sunset with `afterSunset: gone` as a boundary, `gone: true` in the model (V1, with P-12)
 - [ ] Consistency test: every incrementally computed slice equals a full resolution at its date
 
 ## Commands

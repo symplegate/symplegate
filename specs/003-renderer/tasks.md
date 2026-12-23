@@ -5,7 +5,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 ## Basics
 
 - [ ] `go-control-plane` as dependency, pinned Envoy version in one place, checked against `RENDER_ENVOY_VERSION`
-- [ ] Kind `Gateway`: schema, platform kind in spec 001, defaults and `GatewayOverride` (group "Gateway" of the tasks of spec 011); findings `GATEWAY_NOT_FOUND`, `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`
+- [ ] Kind `Gateway`: schema, platform kind in spec 001, defaults and `GatewayOverride` (group "Gateway" of the tasks of spec 011); findings `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`; exit code 2 for an unknown `--gateway` or `--env`
 - [ ] Names: joining, shortening, uniqueness; property test
 - [ ] Canonical YAML from proto messages; determinism test
 - [ ] `API_ROUTE_PATH` in `gwr validate`
@@ -44,7 +44,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## Lifecycle, slices, manifest
 
-- [ ] Lifecycle headers and `410 api_sunset` (V1)
+- [ ] Lifecycle headers and `410 api_sunset`, as a SOAP fault if the default route has `soap-fault` (V1)
 - [ ] All slices, differences, `schedule`; consistency test against runs with `--now`
 - [ ] Manifest: artifacts, services, credentials, `agent.minVersion` with `BUNDLE_AGENT_VERSION` and `BUNDLE_AGENT_BEHIND`, fields from `Environment`
 - [ ] `RENDER_SUBSCRIPTIONS`, `RENDER_SERVICE_BUDGET`

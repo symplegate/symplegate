@@ -54,7 +54,7 @@ gwr workload render --platform <path>... [--gateway <name>] --env <env> [--bundl
                     [-o <file>] [--findings text|json|junit]
 ```
 
-- One gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. `--gateway` can be left out if the platform inputs hold exactly one `Gateway` (decided, Andreas, 2026-12-23; spec 003).
+- One gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. `--gateway` can be left out if the platform inputs hold exactly one `Gateway` (decided, Andreas, 2026-12-23; spec 003). An unknown name in `--gateway` or `--env`, or no `Gateway` at all, ends with exit code 2 and lists the existing names, as with `--bundle`.
 - The options name resources, not files. `gwr` reads everything below `--platform` and finds the `Gateway` by its `metadata.name` and the overrides by their gateway, environment and bundle. An override is never given on the command line, so a pipeline cannot forget one.
 - The result goes to standard output or to `-o`.
 - `--platform` is the input option of spec 001. `--source` is accepted, so that a pipeline can use the same options for every command, but its files are not read. There are no scope options.
@@ -500,7 +500,6 @@ Tested with all of these settings: the pod starts and serves requests in a names
 
 | Code | Severity | Command | Rule |
 | --- | --- | --- | --- |
-| `GATEWAY_NOT_FOUND` | error | `workload render`, `render` | no `Gateway` or `Environment` with this name, or no `Gateway` at all (spec 003) |
 | `RENDER_ENVOY_VERSION` | error | `workload render`, `render` | Envoy older than 1.39, or the tag is no version (spec 003) |
 | `GATEWAY_AGENT_VERSION` | error | all | the tag of `agent.image` is no release version |
 | `GATEWAY_PORT` | error | all | `listener.port` is 8081, 8082 or the port of a local service |
@@ -546,7 +545,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 21. An override with `bundle: finance` changes only the output for `--bundle finance`, and standard error names it; one with `bundle: finanze` is `REF_NOT_FOUND`. An API with a WSDL policy in a bundle whose pods do not run this validator gives `GATEWAY_SERVICE_MISSING`.
 22. An API in the new group `support` gives `GATEWAY_BUNDLE_MISSING` until a bundle lists the group. `--bundle finanze`, and with several bundles no `--bundle`, end with exit code 2 and list the names. Two gateways with the same repository give `GATEWAY_REPOSITORY_DUPLICATE`. `gwr gateway list --env prod` prints `main prod finance` and `main prod sales`.
 23. Changing `logging` leaves the output of `gwr workload render` unchanged; `logging.policies` with an unknown definition gives `REF_NOT_FOUND`.
-24. With one `Gateway` among the platform inputs, `render` and `workload render` give the same output with and without `--gateway`. With two, a call without it ends with exit code 2 and names both.
+24. With one `Gateway` among the platform inputs, `render` and `workload render` give the same output with and without `--gateway`. With two, a call without it, or with an unknown name, ends with exit code 2 and names both.
 25. Every finding has at least one test case.
 
 ## Changes in other specs
