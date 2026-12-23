@@ -521,10 +521,10 @@ A version check that depends on the secret store is skipped in an environment wh
 | `DEF_WHEN` | error | `when` names a property that is missing or not boolean |
 | `DEF_PHASE` | error | `defaultPhase` names a phase that does not exist for that direction, or a direction the definition does not list |
 | `DEF_SERVICE_IMAGE_CONFLICT` | error | two definitions (any versions) use the same `service`, but one has `local` and the other not, or their `local.image` or `local.digest` differ; one finding per definition that differs from the first in sort order |
-| `POLICY_ENTRY_FORM` | error | entry has none or more than one of `ref`, `policy`, `category`, or `config` or `id` without `ref`, or `category` without `oneOf`, or `oneOf` without `category`, or `directions` or `phase` with `category` |
+| `POLICY_ENTRY_FORM` | error | entry has none or more than one of `ref`, `policy`, `category`, or `config` or `id` without `ref`, or `category` without `oneOf` or with an empty `oneOf`, or `oneOf` without `category`, or `directions` or `phase` with `category`; an empty `oneOf` is reported like a missing one, at the `oneOf` |
 | `POLICY_CONFIG` | error | `config` violates the definition's `configSchema`, ignoring `required` |
 | `POLICY_DIRECTION` | error | `directions` not a subset of the definition's directions, or, for a `policy` entry, of the named policy's directions (spec 002) |
-| `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` or `place` set outside a platform `PolicyBinding` |
+| `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` or `place` set outside a platform `PolicyBinding`; a `phase` next to `category` is only `POLICY_ENTRY_FORM`, also outside a platform `PolicyBinding` |
 | `POLICY_CREDENTIAL_LITERAL` | error | a property marked `x-type: credential` holds anything other than `{ credential: <path> }` |
 | `POLICY_FILE_NOT_FOUND` | error | a property marked `x-type: file`, `openapi`, `wsdl` or `upstreamTls.ca` of an API, or `openapi` of a rule names a file that does not exist |
 | `FILE_LOCATION` | error | a field names a file with an absolute path or outside the input of its resource, see Files |
