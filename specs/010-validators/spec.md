@@ -2,7 +2,7 @@
 
 Status: draft
 
-Two services check requests against the document of an API before they reach the backend: `oas` against an OpenAPI document (V-01), `wsdl` against a WSDL document with its XSD schemas, including messages with MTOM attachments (V-02). Both run as local `ext_proc` services in the gateway pod and share one library, which any other local service can use as well. This spec defines what the validators check, how they answer, how they protect themselves against hostile bodies, how they load documents at runtime, and what every local service receives from the pod.
+Two services check requests against the document of an API before they reach the backend: `oas` against an OpenAPI document (V-01), `wsdl` against a WSDL document with its XSD schemas, including messages with MTOM attachments (V-02). Both run as separate local `ext_proc` services in the gateway pod, each with its own policy, image and container (decided, Andreas, 2026-12-23). They share one library, which any other local service can use as well. This spec defines what the validators check, how they answer, how they protect themselves against hostile bodies, how they load documents at runtime, and what every local service receives from the pod.
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Local ext_proc Services", "Candidates for XSD Validation" and "Custom Policy Contract". How Envoy calls a service is defined in [spec 003](../003-renderer/spec.md), sections "Request bodies" and "Custom policies". Documents and their versions are in specs [008](../008-api-governance/spec.md) and [009](../009-api-documents/spec.md), the containers in the workload spec (011, [pull request 24](https://github.com/andreaseri/gatewright/pull/24)).
 
@@ -394,7 +394,7 @@ Requests go through a running Envoy unless stated otherwise.
 | Library for OpenAPI | `github.com/pb33f/libopenapi-validator` v0.17.1 | its verdicts are as good as those of the chosen library, but it expands references when it loads a document: 100 schemas in a chain took 8 s and 657 MB, and 20 schemas that refer to the next three each more than 3 GB (tested) |
 | | own code on a JSON Schema library | would load fast, but parameters, styles, forms and references would have to be written and tested again |
 | Memory for attachments | replace them by a short valid value instead of their base64 text | needs almost no memory, but does not check `maxLength`. Possible later for schemas without such limits |
-| One service for both validators | | a flaw in one parser would affect both, and every release would replace both |
+| One service for both validators | rejected (decided, Andreas, 2026-12-23) | a flaw in one parser would affect both, and every release would replace both |
 | Rejecting undeclared query parameters | option of `oas-validation` | many APIs receive parameters nobody documented; can be added later without breaking anything |
 | Decompressing bodies | in the validator or with Envoy's `decompressor` | see Media types; can be added when an API needs it |
 
