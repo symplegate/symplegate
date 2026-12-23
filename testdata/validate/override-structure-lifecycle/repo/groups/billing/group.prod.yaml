@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  name: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      lifecycle: { deprecated: 2027-03-01 }

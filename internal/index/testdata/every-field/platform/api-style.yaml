@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Ruleset
+metadata: { name: api-style }
+spec:
+  description: Style
+  docs: https://docs.example.com/style
+  selector: { tier: production }
+  environments: [prod]
+  enforce: warn
+  exemptible: true
+  rules:
+    a: { check: "$.paths", target: api, message: m, enforce: all, exemptible: false }
+    b: { openapi: files/api-rules/b.yaml }
+    c: { builtin: openapi-breaking, message: m }

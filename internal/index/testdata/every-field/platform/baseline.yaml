@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: baseline }
+spec:
+  environments: [prod]
+  selector: { tier: production }
+  require:
+    - { category: authentication, oneOf: [jwt@1, oidc@1] }
+    - { ref: rate-limit@1, config: {}, directions: [request], id: limit, phase: authz }
+    - { policy: audit }
+  forbid: { capabilities: [modifies-body], definitions: [legacy] }
+  place: [{ ref: rate-limit@1, phase: authz }]
+  exemptible: true
+  reason: baseline for production

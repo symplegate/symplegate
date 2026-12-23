@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_PLAN",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 6,
+      "column": 9,
+      "message": "plan \"platinum\" does not exist in api invoices"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 32,
+      "message": "apis.invoices.policies[0].confg: unknown field"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 5
+  }
+}

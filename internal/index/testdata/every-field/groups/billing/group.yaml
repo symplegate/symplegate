@@ -1,0 +1,38 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing, labels: { tier: production } }
+spec:
+  owner: team-billing@example.com
+  clients:
+    app: { clientId: app-1, credential: { path: kv/app, version: 2 } }
+  apis:
+    invoices:
+      description: Invoices
+      docs: https://docs.example.com/invoices
+      openapi: files/api-specs/invoices.yaml
+      environments: [prod]
+      lifecycle: { deprecated: 2027-01-01, sunset: 2027-12-31, successor: billing:invoices-v2, afterSunset: gone }
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      upstreamTls: { clientCertificate: { credential: tls/invoices, version: 1 }, ca: files/ca-certificates/ca.pem }
+      labels: { tier: production }
+      plans:
+        gold: { rateLimit: { requests: 100, per: 1s } }
+      policies:
+        - { ref: rate-limit@1, config: { requests: 5 }, directions: [request], id: limit, phase: authz }
+        - { policy: audit }
+      routes:
+        - { path: /invoices, methods: [GET], policies: [{ ref: rate-limit@1 }], drop: [limit] }
+    soap:
+      wsdl: files/api-specs/soap.wsdl
+      wsdlVersion: "1.1"
+      host: soap.example.com
+      upstream: https://soap.internal
+  policies:
+    audit: { ref: rate-limit@1 }
+  policyBindings:
+    b: { selector: {}, require: [{ ref: rate-limit@1 }], reason: r }
+  exemptions:
+    e: { ref: rate-limit, mode: replace, replacement: { ref: rate-limit@1 }, scope: { api: billing:invoices }, reason: x, expires: 2027-06-30 }
+  rulesets:
+    r: { description: d, selector: {}, enforce: warn, rules: { a: { check: x, message: m } } }
