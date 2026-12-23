@@ -14,13 +14,13 @@ The phase column is a proposal.
 
 | ID | Requirement | Covered here | Phase |
 | --- | --- | --- | --- |
-| E-04 | Load artifacts | Wasm modules by digest, validator data from the bundle | MVP for Wasm (E-01), V1 for validator data |
+| E-04 | Load artifacts | Wasm modules by digest, validator data from the bundle | MVP (validator data since open decision 3) |
 | E-05 | Sources | OCI registry and local OCI image layout only (E-05 narrowed, decided) | MVP |
 | E-06 | Checksums are mandatory | every file, layer and module checked by digest | MVP |
 | E-07, I-05, I-06 | Verify signatures, approved sources only | bundle and Wasm signatures as configured in `Environment.trust` (spec 007, opt-in), `allowedSources` | MVP for bundles, V1 for Wasm modules |
 | E-08 | Swap at runtime without dropping connections | new modules and data under new paths, then the route files that use them; LDS only when listeners change | V1 |
 | E-09 | Local cache | state directory survives agent restarts; new pods start from a registry mirror in the cluster (decided) | V1 |
-| E-12 | Validator data at runtime | data written before the configuration that references it | V1 |
+| E-12 | Validator data at runtime | data written before the configuration that references it | MVP (open decision 3) |
 | S-01, S-06 | References instead of values, no secrets in outputs | values only in the files for Envoy, never in logs, metrics or status | MVP |
 | S-02 | Sources: file and environment variable | `file` secret store; `env` for local runs | MVP |
 | S-03 | Sources: Vault and others | `vault` secret store | MVP for Vault (decided) |

@@ -19,7 +19,7 @@ Statements about Envoy are marked: **tested** means tried with throwaway configu
 | A-01, A-05, T-01, T-05, V-05, V-07, V-08, X-01, X-02 | Built-in policies | one adapter per Envoy filter or route feature | MVP |
 | A-02, A-03, S-05 | Client ID and secret, contracts | contracts and hashes passed to the `client-contract` module, limits per contract | MVP |
 | E-01 | Custom policies as Wasm | generic Wasm adapter | MVP |
-| E-02, E-11, E-12 | Custom policies as external or local services | generic `ext_proc` and `ext_authz` adapters | V1 |
+| E-02, E-11, E-12 | Custom policies as external or local services | generic `ext_proc` and `ext_authz` adapters | MVP for local `ext_proc` services, which the OAS and WSDL validators need (decided, open decision 3); V1 for `ext_authz` and external services |
 | O-01, O-04, O-08 | Access log, correlation ID, uniform errors | HCM settings | MVP |
 | P-08, P-12 | Lifecycle headers, `410` after the sunset (spec 008) | public virtual host | V1 |
 | S-01, S-06 | References instead of values | placeholders | MVP |

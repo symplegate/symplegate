@@ -32,7 +32,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] JSON document for custom policies, `needs`, `DEF_NEEDS`
 - [ ] Wasm adapter: VM per digest, failure policy, artifacts in the manifest
 - [ ] `gwr.contract_rate_limit` with descriptors per plan and per override
-- [ ] `ext_proc` adapter for local services, `RENDER_CONFIG_SIZE`, validator data in `files/` (V1)
+- [ ] `ext_proc` adapter for local services, `RENDER_CONFIG_SIZE`, validator data in `files/`
 - [ ] `ext_authz` adapter; external services with `RENDER_SERVICE_ADDRESS` (V1)
 
 ## Credentials and TLS

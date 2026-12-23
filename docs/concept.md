@@ -27,7 +27,7 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | --- | --- | --- | --- |
 | A-01 | Validate JWT: signature, issuer, audience, expiry, JWKS | Envoy `jwt_authn` | MVP |
 | A-02 | Client ID and secret via HTTP Basic | Wasm (`client-contract`); Envoy's `basic_auth` supports only SHA-1 hashes and no contracts (spec 003) | MVP |
-| A-03 | Client ID and secret in custom headers | Wasm or `ext_authz` | V1 |
+| A-03 | Client ID and secret in custom headers | Wasm (`client-contract`, the same module as A-02; spec 003) | MVP |
 | A-04 | API key | Envoy `api_key_auth` | V1 |
 | A-05 | IP allow list and deny list | Envoy `rbac` | MVP |
 | A-06 | Access by scopes, roles and claims | Envoy `jwt_authn` + `rbac` | V1 |
@@ -42,8 +42,8 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 
 | ID | Policy | Implementation | Phase |
 | --- | --- | --- | --- |
-| V-01 | OAS validator: path, method, parameters, headers, body; report or reject | external service (`ext_proc`) | V1 |
-| V-02 | WSDL validator: SOAP envelope, operation, XSD; report or reject | external service (`ext_proc`) | V1 |
+| V-01 | OAS validator: path, method, parameters, headers, body; report or reject | external service (`ext_proc`) | MVP (decided, open decision 3) |
+| V-02 | WSDL validator: SOAP envelope, operation, XSD; report or reject | external service (`ext_proc`) | MVP (decided, open decision 3) |
 | V-03 | JSON Schema validation without a full OAS | external service (`ext_proc`) | Later |
 | V-04 | Validate responses against OAS or WSDL, report only or block | external service (`ext_proc`) | Later |
 | V-05 | Maximum size of body and headers | Envoy `buffer` + HCM limits | MVP |
@@ -165,17 +165,17 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | ID | Feature | Phase |
 | --- | --- | --- |
 | E-01 | Custom policies as Wasm modules | MVP |
-| E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | V1 |
+| E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | MVP for local `ext_proc` services (E-11), V1 for `ext_authz` and services outside the pod |
 | E-03 | Policy catalog with version, schema, description and examples | V1 |
-| E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | V1 |
+| E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | MVP for Wasm, OAS, WSDL and XSD, V1 for CA bundles |
 | E-05 | Sources: OCI registry and local OCI image layout (narrowed, decided) | MVP |
 | E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |
 | E-07 | Verify signatures, approved sources only; details in I-01 to I-13 | V1 |
 | E-08 | Swap at runtime without dropping connections | V1 |
 | E-09 | Local state across agent restarts; new pods start from a registry mirror in the cluster (decided) | V1 |
 | E-10 | SDK and test harness for custom Wasm policies | V1 |
-| E-11 | Local `ext_proc` services in the gateway pod, reachable only via Unix socket | V1 |
-| E-12 | Load validator data (OAS, WSDL, XSD) at runtime without restarting the validator | V1 |
+| E-11 | Local `ext_proc` services in the gateway pod, reachable only via Unix socket | MVP |
+| E-12 | Load validator data (OAS, WSDL, XSD) at runtime without restarting the validator | MVP |
 | E-13 | Generic `ext_proc` host that runs Wasm modules outside Envoy | Later |
 
 ### Credentials
@@ -1370,7 +1370,7 @@ The first three items affect architecture and MVP the most.
 
 1. **Where does TLS terminate?** Decided: at the upstream load balancer, not in Envoy. The hairpin architecture therefore stays.
 2. **How trustworthy are the clients?** Decided: not trusted. The first Wasm policies are still part of the MVP; the measures are listed under Choosing an Implementation Type.
-3. **What belongs in the MVP?** OAS and WSDL validation are in V1 because of the external service. If they are the main reason for the project, they should be in the MVP.
+3. **What belongs in the MVP?** Decided (Andreas, 2026-12-23): OAS and WSDL validation (V-01, V-02) must be in the MVP, like the policy for client ID and secret (A-02, A-03). What they need moves with them: local `ext_proc` services (E-11 and that part of E-02), validator data in the bundle (E-04) and its reload at runtime (E-12), because otherwise every changed OAS or WSDL file would need a rollout. `ext_authz`, services outside the pod, response validation (V-04) and the generic host (E-13) keep their phases. Follow-ups: open decision 10 (language of the WSDL validator) now blocks the MVP. The validators parse untrusted JSON and XML from their first version, so they refuse external entities and limit depth and size themselves; V-06 as a policy of its own stays in V1 (proposal). Still open: the pod needs the validator containers before `workload render` (C-09, V1) exists, so either the MVP deployment (R-03) adds them by hand or C-09 moves forward.
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Decided: in Git as entries in `group.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
 6. **May the policy order be free?** Decided: fixed phases per direction; teams cannot choose a phase, their policies go to the definition's default phase. Only platform bindings set a phase, with `phase` in `require` or with `place` (see Enforcing Policies, spec 002).
