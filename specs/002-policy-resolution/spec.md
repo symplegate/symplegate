@@ -752,7 +752,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 001 | the standard policies in the examples get the prefix `gwr-`; `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION` and `CONTRACT_OVERRIDE` look for the definition `gwr-rate-limit` instead of `rate-limit`, and so does the description of `rateLimit` in `group.json` | open; not in this pull request, because spec 001 is being implemented |
+| 001 | the standard policies in the examples get the prefix `gwr-`; `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION` and `CONTRACT_OVERRIDE` look for the definition `gwr-rate-limit` instead of `rate-limit`, and so do the descriptions in `group.json` and `contract.json` | open; not in this pull request, because spec 001 is being implemented |
 
 ## Open questions
 
