@@ -17,6 +17,8 @@ Statements about Envoy are marked: **tested** means tried with throwaway configu
 | R-05, R-06 | Last valid configuration stays active, changes without restart | policies change through route files only, no listener update | MVP |
 | R-08 | Client IP behind load balancers | trusted proxies on both levels | MVP |
 | A-01, A-05, T-01, T-05, V-05, V-07, V-08, X-01, X-02 | Built-in policies | one adapter per Envoy filter or route feature | MVP |
+| O-09 | Error responses as SOAP faults | policy `soap-fault`, see Error format | MVP (proposal) |
+| E-14 | Uniform, complete logs of all custom policies | see Logging of custom policies | MVP (decided) |
 | A-02, A-03, S-05 | Client ID and secret, contracts | contracts and hashes passed to the `client-contract` module, limits per contract | MVP |
 | E-01 | Custom policies as Wasm | generic Wasm adapter | MVP |
 | E-02, E-11, E-12 | Custom policies as external or local services | generic `ext_proc` and `ext_authz` adapters | MVP for local `ext_proc` services, which the OAS and WSDL validators need (decided, open decision 3); V1 for `ext_authz` and external services |
@@ -190,7 +192,7 @@ virtual_hosts:
         match: { prefix: / }
 ```
 
-- **One slot holds one policy instance**, under its id from the resolved model. The virtual host carries the chain of the default route. A route states only what differs: another configuration of the same id, an additional instance, or `disabled: true` for one it does not have (`drop`, or an exemption with `skip`).
+- **One slot holds one policy instance**, under its id from the resolved model; only an `ext_proc` filter is named like its slot (see Logging of custom policies). The virtual host carries the chain of the default route. A route states only what differs: another configuration of the same id, an additional instance, or `disabled: true` for one it does not have (`drop`, or an exemption with `skip`).
 - **Fail closed.** A route without own settings has the full chain of the API.
 - **All policy changes are route changes.** A new contract, another limit or a new policy changes only `rds/<group>.yaml`. Running requests and long-lived streams continue (tested), while a changed listener ends streams after the drain time (tested).
 - **Slot count.** Every group has 32 slots (decided, Andreas, 2026-12-23). A group needs as many as the longest merged chain of one of its APIs; slots are assigned per API, so two APIs use the same slot for different policies. If a group needs more than 32, its list grows to the next multiple of 8. This is the one case in which a policy change also changes the listener of this group.
@@ -248,7 +250,7 @@ Envoy runs filters in list order for requests and in reverse order for responses
   Without such a policy Envoy needs 3 to 4 MB per running upload, whatever its size. If the service buffers, most of the memory moves to the service, and Envoy's share depends on how fast the backend reads. If Envoy buffers, it holds about twice the sum of the bodies. For 2 GB of bodies, Envoy and the service together used 12 s of CPU time when the service buffers, 8 s when Envoy buffers, and 2 s without a policy.
 - **Why not Envoy's own buffering** (`BUFFERED`, measured as the alternative): Envoy's peak memory rose to 234 MB for a body of 48 MB. Envoy buffers at most the buffer limit of the group's listener, 1 MiB by default (documented, [listener.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/listener/v3/listener.proto)), so 2 MB got `413` before the service saw them, unless a `buffer` filter earlier in the chain or the route field `per_request_buffer_limit_bytes` raised the limit (tested with 8 MiB). The body is then one gRPC message, and a gRPC server accepts 4 MiB by default (tested with a Go server: 6 MB gave `503`). In the chosen mode no piece was larger than about 75 KB, so neither limit applies and nothing has to be configured for gRPC.
 - **One place for the limit** (decided, Andreas, 2026-12-23): the size limit policy of the route (V-05). A route with neither a size limit nor a policy that reads the body stays unlimited.
-- **The limit reaches the policy** (decided, Andreas, 2026-12-23): the renderer writes the `maxRequestBytes` of the route's size limit into the document of every policy with `requestBody`, as `context.maxRequestBytes`. The service stops collecting at this size and answers `413` with the code `request_too_large`. Without a size limit on the route the value is 1048576, so that a service never collects without a bound; a route that sends larger bodies to such a policy needs a size limit that states the maximum.
+- **The limit reaches the policy** (decided, Andreas, 2026-12-23): the renderer writes the `maxRequestBytes` of the route's size limit into the document of every policy with `requestBody`, as `context.maxRequestBytes`. The service stops collecting at this size and answers `413` with the code `request_too_large`. Without a size limit on the route the value is 1048576, so that a service never collects without a bound; a route that sends larger bodies to such a policy needs a size limit that states the maximum. A validator with `mode: report` never rejects: above the limit, or when its budget or `timeout` is exhausted, it logs this and passes the body on unchecked (proposal, [spec 010](../010-validators/spec.md); tested with 20 MB and a limit of 1 MiB).
 - **The size limit itself** is Envoy's `buffer` filter, which waits "for a fully buffered complete request" (documented, [buffer](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/buffer_filter)). On a route with a size limit Envoy therefore still holds up to `maxRequestBytes` in memory for every running upload (assessed). A larger body gets `413 request_too_large`, with `Content-Length` and chunked (tested with 10 MiB: 5 MB pass, 12 MB do not). This standard behaviour stays for now (decided, Andreas, 2026-12-23). A limit that only counts bytes while streaming would keep Envoy's memory free, but it would again require backends to cope with aborted requests: a body without `Content-Length` is cut off after its start has reached the backend (assessed). It is noted as a later custom policy (V-11).
 - **Upper bound.** The platform caps `maxRequestBytes` through the `configSchema` of its size limit definition, because a collected body is held in memory.
 - **Passing pieces on before the end is possible, but it aborts instead of rejecting.** Not needed for now (decided, Andreas, 2026-12-23): validation against a specification assumes the whole request body is buffered. With the `ext_proc` mode `STREAMED`, the service gets the body "in pieces as they are seen" (documented, [processing_mode.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/processing_mode.proto)) and Envoy passes each piece on after the service answered. Tested: uploads of 50 and 300 MB pass unchanged in pieces of about 0.5 MB at roughly half the throughput of a route without policies, and the backend gets the body chunked, without `Content-Length`. When the service rejects after 20 MiB, the client gets the status and code of the service and the connection is closed, but the backend has already received 19 MB of a request that never ends.
@@ -279,6 +281,7 @@ An adapter turns one resolved instance into Envoy configuration. It is Go code i
 | `envoy.filters.http.buffer` | V-05 | `maxRequestBytes` | filter |
 | `gwr.route` | T-05, X-02 | `timeout`, `idleTimeout`, `retries`, `rewrite`, `redirect` | fields of the route |
 | `gwr.access_log` | O-01 | `headers` | route metadata and log format |
+| `gwr.soap_fault` | O-09 | none | `custom_response` filter and route metadata, see SOAP faults |
 
 Rules for every adapter:
 
@@ -296,7 +299,8 @@ HTTP Basic with client ID and secret (A-02) does not use Envoy's `basic_auth` as
 
 ```json
 {
-  "context": { "api": "billing:invoices", "definition": "client-contract@1.3.0", "directions": ["request"], "id": "client-contract" },
+  "context": { "gateway": "main", "environment": "prod", "group": "billing", "api": "billing:invoices",
+    "definition": "client-contract@1.3.0", "directions": ["request"], "id": "client-contract", "logLevel": "info" },
   "config": { "idHeader": "x-client-id" },
   "contracts": [
     { "client": "sales/orders:orders-app", "clientId": "orders-app", "plan": "gold", "status": "active",
@@ -319,8 +323,10 @@ HTTP Basic with client ID and secret (A-02) does not use Envoy's `basic_auth` as
 | --- | --- | --- |
 | Document | plugin `configuration` as `StringValue` that holds the JSON | gRPC `initial_metadata`, key `x-gwr-config`, ASCII only, at most 16 KiB (`RENDER_CONFIG_SIZE`) |
 | Client identity | property `client_id` or `filter_state["wasm.client_id"]` | `ext_proc`: `request_attributes` with `filter_state['wasm.client_id']` and `xds.route_name` |
+| Request, correlation and trace ID | request headers and property `request.id` | `ext_proc`: attributes `request.id`, `request.headers['x-correlation-id']` and `request.headers['traceparent']`, for responses as `response_attributes` (tested) |
+| Log | `proxy_log`, through the helper of the SDK | JSON lines on standard output, through the library |
 | Data files | none | path `/etc/gwr/files/<group-path>/<digest>/<path>` in `config` |
-| Rejection | local reply with status and the error code as body | `ImmediateResponse` with status, the code as body, `details: gwr.<code>` |
+| Rejection | local reply with status and the error code as body | `ImmediateResponse` with status, the code as body, `details: gwr.<code>`; `ext_proc` optionally with the dynamic metadata `gatewright.detail` (see Error format) |
 | Failure | always denies: `failure_policy: FAIL_RELOAD`; `wasm` has no `onFailure` (spec 001) | `onFailure: deny`: `failure_mode_allow: false`, `status_on_error: 503`; `allow`: `failure_mode_allow: true` |
 
 - **`StringValue`, not `Struct`:** contrary to the documentation, a `Struct` reaches the module as binary protobuf, not as JSON (tested with 1.36.2 and 1.40.2).
@@ -328,8 +334,89 @@ HTTP Basic with client ID and secret (A-02) does not use Envoy's `basic_auth` as
 - **Wasm VM:** one per module digest and worker (`vm_id` = digest), shared by all instances. If the module crashes, the affected request gets `503`; with `FAIL_RELOAD` the next one works again, while with `FAIL_CLOSED` every API that uses the module stays blocked (both tested).
 - **`ext_proc` mode:** headers and bodies follow from `needs` and the instance's directions; request and response bodies are sent as `FULL_DUPLEX_STREAMED` (see Request bodies and Response bodies). `message_timeout` is `timeout`; it bounds the answers to header messages of policies without a body, and for policies with a body the service enforces `context.timeoutMs` itself. `allow_mode_override` is off and `route_cache_action` is `RETAIN`, so a policy can never move a request to another route. Unix socket, configuration, attributes and rejection are tested.
 - **Declared capabilities are enforced for `extProc`** (tested): without `modifies-headers` the filter gets `mutation_rules: { disallow_all: true }`, without `can-reject` `disable_immediate_response: true`.
+- **`Content-Length` stays for unchanged bodies** (proposal, spec 010). In the mode `FULL_DUPLEX_STREAMED` Envoy removes `content-length`, and the backend receives the body chunked. A definition with `requestBody` but without the capability `modifies-body` gets `allow_content_length_header: true`; the helper code then returns the header as received, and the backend gets the original `Content-Length` (tested). With `modifies-body` the field stays off, because a wrong length can lead to request smuggling (documented, [ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto)).
 - **Declared capabilities are not enforced for `wasm`** (decided, Andreas, 2026-12-23, after a test with 1.40.2 and a Go module). Envoy can limit a Wasm VM to a list of ABI functions and callbacks, `vm_config.capability_restriction_config`; the same field on the plugin is deprecated (documented, [wasm.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/wasm/v3/wasm.proto)). Tested: the list works, and an empty list allows everything. A missing entry, however, fails in three different ways. A blocked host function only writes an error to Envoy's log and the module goes on: without `proxy_set_property` the request passed with `200` and without client identity. A callback that is not listed is never called, without any message: without `proxy_on_request_headers` unknown and suspended clients reached the backend. Without `proxy_send_local_response` the module could not reject, and the request ended with `504` after the idle timeout. A Go module also imports 16 WASI functions; with only eight of the documented ones allowed it failed at start-up on `fd_fdstat_get`, `fd_prestat_get` and `poll_oneoff`, the last two of which the documentation does not list, and Envoy exited (static test configuration). The list belongs to the VM and names ABI functions, not Gatewright capabilities, so the renderer would have to keep a mapping per SDK and Envoy version, and a mistake in it turns a policy off silently. The renderer therefore sets no restriction. The capabilities of a Wasm module are checked by review and by the test harness of the SDK (E-10).
 - **Services:** a service with `local` becomes the cluster `service---<name>` with the socket `/var/run/gwr/proc/<name>.sock` and HTTP/2. An external service needs an address per environment, `Environment.spec.services.<name>.url` (decided, Andreas, 2026-12-23; V1); if it is missing, the finding is `RENDER_SERVICE_ADDRESS`.
+
+## Logging of custom policies
+
+**Ground rule for every custom policy** (E-14; decided, Andreas, 2026-12-23): it logs who it is, for which request it ran, whether it could be applied, what it decided and why, and if it could not be applied, what the error was. This holds for `wasm`, `extProc` and `extAuthz`, for the standard catalog and for policies of the organization. A policy that does not do this is not finished. The format and the rest of this section are proposals.
+
+Policies do not write lines themselves. They hand result and reason to the helper code (the `ext_proc` library of spec 010, the helper of the Wasm SDK), which adds everything else.
+
+```json
+{ "time": "2026-12-23T15:05:11.482Z", "level": "warning", "event": "policy", "result": "rejected",
+  "message": "body /amount/currency: enum",
+  "gateway": "main", "environment": "prod", "group": "billing", "api": "billing:invoices",
+  "route": "billing:invoices POST /invoices", "direction": "request",
+  "policy": "oas-validation", "version": "1.0.0", "id": "oas-validation", "type": "extProc", "runtime": "oas-1-0-0",
+  "clientId": "orders-app", "plan": "gold",
+  "requestId": "1e639755-…", "correlationId": "order-4711", "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "code": "request_invalid", "status": 400, "durationMs": 3.1,
+  "data": { "document": "1.4.2", "violations": [ { "in": "body", "at": "/amount/currency", "rule": "enum" } ] } }
+```
+
+| Fields | Source |
+| --- | --- |
+| `gateway`, `environment`, `group`, `api`, `policy`, `version`, `id` | `context` |
+| `type`, `runtime` | helper; the service name, or the digest of the module |
+| `route`, `requestId` | Envoy's attributes `xds.route_name` and `request.id`. The request ID is generated by the gateway (O-04) and is the same in the error answer, the access log and the request to the backend |
+| `correlationId` | header `x-correlation-id` of the client, if it has at most 128 characters from `A-Z a-z 0-9 . _ : -`; otherwise the request ID |
+| `traceId` | header `traceparent` ([W3C Trace Context](https://www.w3.org/TR/trace-context/)), if the client sends it. Once Envoy takes part in tracing (O-06, V1), every request has one |
+| `clientId`, `plan` | filter state, if a policy before it has identified the client |
+| `result`, `code`, `message`, `data` | the policy. `data` holds what is specific to it; its page in the catalog describes the fields |
+
+**One line per request and policy instance**, written when the policy is done, plus lines for its life cycle (`started`, `config_loaded`, `document_loaded`, `document_failed`, `stopped`):
+
+| Level | Used for | `result` |
+| --- | --- | --- |
+| `error` | the policy could not be applied: invalid configuration, missing document, timeout, unreachable dependency, internal error. `message` names the cause, `effect` says whether the request was `denied` or `passed` | `failed` |
+| `warning` | the policy was applied and needs attention: request rejected, violation in `report` mode, request passed unchecked | `rejected`, `reported`, `unchecked` |
+| `info` | the policy was applied without objection; life cycle | `passed` |
+| `debug` | the steps in between, e.g. operation found, contract found, sizes, time per step | – |
+
+- **The reason belongs to the line** (decided, same date). `message` and `data` say what was checked against what and which rule decided: the operation and the version of the document, the contract and its status, the limit. "Rejected" alone is not enough.
+- **No content of the message** at any level (decided, Andreas, 2026-12-23): no header, no query, no body, no credential, no hash (S-06). Rules and places are named, values are not. Only a policy whose purpose is to log messages (O-02) writes values; it declares `logs-headers` or `logs-body`, so that the platform can forbid it, e.g. in prod.
+- **No capability needed.** This log is the same for all and cannot be forbidden. `logs-metadata` stays for policies whose purpose is logging, such as `access-log`.
+- **Level:** the `Gateway` sets it, `info` by default, and per policy if needed. A `GatewayOverride` (spec 011) can set another one per environment. The renderer writes it to `context.logLevel`, so a change is a route change without a restart.
+
+  ```yaml
+  spec:
+    logging:
+      level: info
+      policies: { wsdl-validation: debug }
+  ```
+
+  With `info`, the number of lines is requests times custom policies: 1,000 requests per second with three of them give 3,000 lines and about 2 MB per second (assessed). A gateway with much traffic sets `warning`; metrics then still count the passed requests.
+- **Logging never holds a request.** Services write through a bounded buffer; if it is full, lines are dropped and counted.
+
+### If a policy cannot run at all
+
+A crashed module or an unreachable service writes nothing. Envoy therefore writes a line for it, always and independent of `gwr.access_log`:
+
+```json
+{ "time": "2026-12-23T15:05:12.107Z", "level": "error", "event": "policy_failed", "route": "billing:invoices POST /invoices", "status": 503,
+  "requestId": "a8e77102-…", "traceparent": "00-4bf9…", "policies": { "slot-02": "oas-validation@1.0.0" },
+  "details": "ext_proc_error_gRPC_error_14{…No_such_file_or_directory…}" }
+```
+
+- It is an entry in the access log of every group's HCM with a fixed condition: response code details of a failed policy (`wasm_fail_stream`, `ext_proc_error…`), or a service that failed open. Tested: stopped service with `onFailure: deny` and `allow`, timeout, crashed module; other requests give no line.
+- **Failed open:** with `onFailure: allow` the request succeeds, and only the filter state of `ext_proc` shows the failure, `filter_state['slot-02'].failed_open == 1` (tested; the field is missing in Envoy's documentation). It is stored under the name of the filter, so an `ext_proc` filter is named like its slot, not like the policy. The condition then is the same for all routes.
+- The route metadata `gatewright.policies` maps slots to policies, so the line names them. If a service failed open, the line also contains the field `failed_open` of the slots, `1` for the one that failed (tested).
+- A configuration that Envoy rejects and a missing service are reported by the agent before any request is affected (`AGENT_ENVOY_REJECTED`, `AGENT_SERVICE_MISSING`, spec 004).
+- Built-in Envoy filters, e.g. `jwt_authn`, are no custom policies and write no lines. Their decisions are in the access log, as response code details.
+
+### Wasm
+
+- Lines go to Envoy's log on standard error, as `wasm log <plugin> <vm>: {…}` behind Envoy's own prefix (tested). A log collector takes the JSON from the first `{`.
+- Envoy drops messages below its own level, `info` by default. The helper therefore writes `debug` lines with Envoy's level `info`; the field `level` is what counts (tested that a message passes regardless of its content).
+- **Crashes:** the Go runtime writes a crash as dozens of single lines, including the text of the error, which can contain values of the request (tested). The helper catches it, writes one `failed` line with the type of the error, and answers `503 policy_unavailable` (tested). What cannot be caught, e.g. lack of memory, gives the line of Envoy above.
+
+### How the rule is enforced
+
+- **Helper code** writes the lines; a policy built on it cannot leave out the fixed fields.
+- **Test:** the harness of the SDK and the `ext_proc` library contain the same test, which runs a policy through all results, compares fields and levels, and searches the output for markers placed in the request. Policies of the standard catalog are released only with it. The log helper and this test are needed in the MVP; the rest of the SDK (E-10) stays V1.
+- `gwr` cannot see from an image or module whether it logs (assessed). For policies of an organization, the review of the `PolicyDefinition` has to ask for the test.
 
 ## Contracts
 
@@ -381,15 +468,48 @@ Every answer the gateway creates itself has the same form (O-08), as `applicatio
 | `policy_overloaded` | 503 | a local service has no byte budget left (see Request bodies) |
 | `unknown_host` | 404 | no API with this host |
 | `api_sunset` | 410 | API lifecycle |
-| code of the policy | as sent | custom policies: the body of the local reply is the code |
+| code of the policy | as sent | custom policies: the body of the local reply is the code. The codes of the validators are in [spec 010](../010-validators/spec.md) |
 | `gateway_error` | unchanged | everything else Envoy rejects |
 
-All rows are tested. `requestId` is `null` if Envoy rejects a request before it has an ID, e.g. for `%2F` in the path. Error bodies from the backend pass through unchanged. The format never contains Envoy's details; they are in the access log.
+All rows are tested. `requestId` is missing if Envoy rejects a request before it has an ID, e.g. for `%2F` in the path. Error bodies from the backend pass through unchanged, except with the policy `soap-fault`. The format never contains Envoy's details; they are in the access log.
+
+**Optional field `detail`** (proposal). An `ext_proc` policy can add one line that says what is wrong with the request, e.g. `body /amount/currency: enum`. It sends the text as dynamic metadata in the namespace `gatewright`, key `detail`, which the filter must allow with `metadata_options.receiving_namespaces.untyped`; the format reads it with `%DYNAMIC_METADATA(gatewright:detail)%` (tested). With `omit_empty_values: true` a field without a value is left out instead of being `null` (tested). A policy must never put a value from the request into it (S-06).
+
+### SOAP faults
+
+The gateway itself always answers with JSON, also on routes with WSDL validation. A policy of its own, `soap-fault`, turns **every error response** of a route into a valid SOAP fault, no matter whether a policy, Envoy or the backend created it (O-09; decided, Andreas, 2026-12-23, open decision 28; the details are proposals). The definition uses the adapter `gwr.soap_fault`, has the direction `response`, the default phase `pre-client` and no options. An API can list it like every policy, and a platform binding can require it for all APIs with a label.
+
+```xml
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault>
+  <faultcode>s:Client</faultcode><faultstring>request_invalid</faultstring>
+  <detail><e:error xmlns:e="https://gatewright.org/error">
+    <e:code>request_invalid</e:code><e:requestId>44160553-…</e:requestId>
+    <e:detail>/Envelope/Body/setShipment/Id: facet</e:detail>
+  </e:error></detail>
+</s:Fault></s:Body></s:Envelope>
+```
+
+- **Errors of the gateway:** the adapter sets the route metadata `gatewright.soap: true`, and `local_reply_config` selects the format by it (tested). This covers all policies of the route, wherever they stand in the chain.
+- **Errors of the backend:** every answer with a status from 400 on is replaced by a fault with the code `upstream_error` and the original status in `detail`, e.g. `backend answered 404`. The slot holds Envoy's `custom_response` filter, which replaces the answer by a local reply; the same table then formats it (tested inside a slot, with bodies from 0 to 5 MB, `text/html`, JSON and no body). Body and headers of the backend are dropped: a page in HTML cannot be put into a fault in a useful way, and it may contain internal details.
+- **What already is SOAP stays:** an error whose `Content-Type` is `text/xml`, `application/soap+xml` or `multipart/related` passes unchanged (tested), so the faults of a SOAP backend keep their content. The filter sees only the headers, so XML that is no SOAP passes as well if it is sent as `text/xml`.
+- **Version:** SOAP 1.2 if the `Content-Type` of the request contains `application/soap+xml`, also for MTOM, where `start-info` names it (tested); otherwise SOAP 1.1.
+- **Fault code and status** follow from the original status, with one rule for all errors (tested):
+
+  | Original status | SOAP 1.1 | SOAP 1.2 |
+  | --- | --- | --- |
+  | below 500 | `Client`, status 500 | `Sender`, status 400 |
+  | 500 and above | `Server`, status 500 | `Receiver`, status 500 |
+
+  SOAP 1.1 requires `500` for every fault (documented, [SOAP 1.1](https://www.w3.org/TR/2000/NOTE-SOAP-20000508/), section 6.2); the values for SOAP 1.2 follow its HTTP binding ([SOAP 1.2 Part 2](https://www.w3.org/TR/soap12-part2/), assessed). A `401` or `429` thus reaches a SOAP 1.1 client as `500`; the fault contains the code, e.g. `rate_limited`. Headers such as `Retry-After` stay on errors of the gateway. The access log shows the status that was sent, and the cause in the response code details.
+- **Fixed table.** The mappers "will be checked by the specified order until one is matched" (documented, [http_connection_manager.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto)), so the table of codes is written once per format. It is always part of `lds.yaml`; adding the policy to an API changes only the route file.
+- **Before the group:** the API's route on the public listener gets the same metadata, so `410 api_sunset` is a fault as well. Errors before the API is known, e.g. `unknown_host`, stay JSON.
+- **Successful answers are never changed.** Converting them is X-04.
+- **Risk:** Envoy marks the used part of `custom_response` as "work-in-progress", "not covered by the threat model" (message at start of 1.40.2). It only compares the status and one header and sends a fixed text, so the risk is small (assessed). The way out is a Wasm module with the same behaviour.
 
 ## Access log
 
 - `gwr.access_log` writes one JSON line per request to standard output: time, route name, API, method, path without query string, status, response code details, duration, client address, `client_id`, request ID, and the headers listed in `headers`.
-- The policy is part of the chain like any other, so the platform can require or forbid it. **Without it nothing is logged.**
+- The policy is part of the chain like any other, so the platform can require or forbid it. **Without it there is no line per request**; the lines of custom policies are independent of it (see Logging of custom policies).
 - Envoy has no access log per route. The HCM therefore has one log entry per distinct list of headers in the group, and a condition on the route metadata `gatewright.log` decides which routes use it (tested). Switching logging on or off changes only the route file; a new list of headers changes the listener.
 - Requests that never reach a group (unknown host, `410`, malformed requests) are visible in Envoy's statistics only.
 
@@ -503,6 +623,11 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... --gateway <n
 19. Rendering 50 groups with 100 APIs, 500 contracts and three slices takes less than 5 seconds on a CI runner.
 20. An upload of 50 MB to a route without body policies arrives unchanged. With a size limit of 10 MiB, 5 MB pass and 12 MB get `413 request_too_large`. A body of 48 MB reaches an `ext_proc` policy with `requestBody` and then the backend unchanged, while Envoy's memory grows by less than the body if the backend reads without delay. If the policy rejects, the backend receives nothing, not even the headers. Without a size limit on the route, the policy answers `413` above 1 MiB.
 21. Without `hostHeader` the backend receives the upstream's host as `Host` and the original host in `x-forwarded-host`; with `hostHeader: preserve` it receives the `Host` the client sent.
+22. On a route with `soap-fault`, these errors arrive as a valid SOAP fault in the version of the request, also for MTOM: `401`, `429` and `503` of the gateway, a violation found by the WSDL validator, and `404` with JSON and `502` with HTML from the backend. Status and fault code follow the table. A SOAP fault of the backend arrives byte by byte. A route without the policy in the same group gets JSON, also with WSDL validation. Adding the policy changes no `lds.yaml`.
+23. For a request that passes three custom policies, the log contains one line per policy with the same `requestId`, `correlationId` and `traceId`, and with group, API, route, policy, version and client. Rejected, reported and unchecked requests give the levels of the table.
+24. If a local service is stopped or a Wasm module crashes, every affected request gives a line `policy_failed` with cause and policy, with `onFailure: deny` and `allow`, also without the policy `gwr.access_log`.
+25. Changing `logging.level` changes only route files. With `debug`, the steps of a request appear without a restart of Envoy.
+26. A marker in every header, the query and the body of a request appears in no log line of a custom policy, also not at level `debug` and not after a crash.
 
 ## Alternatives considered
 
