@@ -54,7 +54,7 @@ gwr workload render --platform <path>... [--gateway <name>] --env <env> [--bundl
                     [-o <file>] [--findings text|json|junit]
 ```
 
-- One gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. `--gateway` can be left out if the platform inputs hold exactly one `Gateway` (proposal, spec 003).
+- One gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. `--gateway` can be left out if the platform inputs hold exactly one `Gateway` (decided, Andreas, 2026-12-23; spec 003).
 - The options name resources, not files. `gwr` reads everything below `--platform` and finds the `Gateway` by its `metadata.name` and the overrides by their gateway, environment and bundle. An override is never given on the command line, so a pipeline cannot forget one.
 - The result goes to standard output or to `-o`.
 - `--platform` is the input option of spec 001. `--source` and `--group` are accepted, so that a pipeline can use the same options for every command, but have no effect. There are no other scope options.
@@ -147,7 +147,7 @@ The `Gateway` itself must be complete. `gwr render` uses the merged result as we
 
 ### Several bundles
 
-A `Gateway` is the definition for all APIs it selects. Whether one set of pods serves all of them differs between organizations: one for everything, one per group, one per area. Gatewright prescribes none of these (Andreas, 2026-12-23), so the `Gateway` says nothing about it. All are possible from the first version (R-11; decided, Andreas, 2026-12-23). The rest of this section is a proposal.
+A `Gateway` is the definition for all APIs it selects. Whether one set of pods serves all of them differs between organizations: one for everything, one per group, one per area. Gatewright prescribes none of these (Andreas, 2026-12-23), so the `Gateway` says nothing about it. All are possible from the first version (R-11; decided, Andreas, 2026-12-23), and so are named bundles with `--bundle` as described here (decided, Andreas, 2026-12-23). `localPolicies` and `gwr gateway list` are proposals.
 
 Without further options a gateway has one bundle per environment. The pipeline can split it into several by giving each a name; each bundle then has pods of its own:
 
@@ -526,9 +526,9 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | Spec | Change | State |
 | --- | --- | --- |
 | concept | R-11, R-14 and Envoy's metrics in the MVP, start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
-| 001 | `GroupOverride` refers to its group with `metadata.group` instead of `metadata.name`, like `gateway` here (decided, Andreas, 2026-12-23) | in [pull request 27](https://github.com/andreaseri/gatewright/pull/27) |
-| 003 | `--gateway` optional with a single `Gateway` (proposal) | in this pull request |
-| 003, 004, 005 | `--bundle`, the name in manifest, push receipt and agent configuration, repository of a named bundle (proposal) | in this pull request |
+| 001 | `GroupOverride` refers to its group with `metadata.group` instead of `metadata.name`, like `gateway` here (decided, Andreas, 2026-12-23) | in spec 001 |
+| 003 | `--gateway` optional with a single `Gateway` (decided, Andreas, 2026-12-23) | in this pull request |
+| 003, 004, 005 | `--bundle`, the name in manifest, push receipt and agent configuration, repository of a named bundle (decided, Andreas, 2026-12-23) | in this pull request |
 | 003 | `RENDER_SERVICE_BUDGET`, error code `gateway_overloaded`, answer to the open question on the overload manager | in this pull request |
 | 004 | R-14 in the MVP, `/envoy/metrics`, start order, `caBundle` instead of `credentials.caFile`, reduced copy of `trust` | in this pull request |
 | 002, 005, 007 | pointers to the specs that define the `Gateway` and the trust configuration of the agent | in this pull request |

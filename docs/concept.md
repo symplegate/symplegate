@@ -366,7 +366,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 | Resource | Location in the example | Maintained by | Purpose |
 | --- | --- | --- | --- |
 | `Group` | `groups/<path>/group.yaml` | owning team | owner, clients, APIs with plans, policies and routes; optional group policies, bindings, exemptions |
-| `GroupOverride` | `groups/<path>/group.<env>.yaml` | owning team | values for one environment, never structure |
+| `GroupOverride` | `groups/<path>/group.<env>.yaml` | owning team | values for one environment, never structure; refers to its group with `metadata.group` and has no name of its own (decided, Andreas, 2026-12-23) |
 | `Contract` | `groups/<provider-path>/contracts/` | requested by consumer, approved by provider | grants a client one API with one plan |
 | `Environment` | `platform/environments/` | platform team | environment name and secret store |
 | `PolicyDefinition` | `platform/policy-definitions/` | platform team | template of a policy: interface and implementation, incl. Wasm module |
@@ -564,7 +564,7 @@ teams/
 │   ├── sales.yaml                           # kind: Group, metadata.name: sales
 │   └── orders/
 │       ├── orders.yaml                      # kind: Group, metadata.name: sales/orders
-│       ├── orders.prod.yaml                 # kind: GroupOverride, name sales/orders, environment prod
+│       ├── orders.prod.yaml                 # kind: GroupOverride, group sales/orders, environment prod
 │       ├── access/billing-app.yaml          # kind: Contract, api: sales/orders:orders
 │       └── openapi/orders-1.4.2.yaml        # data, named in orders.yaml as openapi/orders-1.4.2.yaml
 └── finance/billing-gateway/
@@ -592,7 +592,7 @@ gwr validate --platform platform/ \
 ```
 
 - **`--platform <path>`** names a file or directory, can be repeated, and is the only place from which platform kinds are accepted (`Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `Exemption`, `LabelDefinition`, `Ruleset`, `Gateway`).
-- **`--source [<group>=]<path>`** names a file or directory with `Group`, `GroupOverride` and `Contract` resources. With `<group>=`, every resource read from it must belong to that group or a group below it: a `Group` or `GroupOverride` by `metadata.name`, a `Contract` by the group of its `api`. The longest matching path decides.
+- **`--source [<group>=]<path>`** names a file or directory with `Group`, `GroupOverride` and `Contract` resources. With `<group>=`, every resource read from it must belong to that group or a group below it: a `Group` by `metadata.name`, a `GroupOverride` by `metadata.group`, a `Contract` by the group of its `api`. The longest matching path decides.
 - **Directories are read recursively.** A YAML file whose first document has the key `apiVersion` is a resource file; every other file is data and is read only when a resource names it.
 - **In C, the team `orders` cannot grant itself access.** A contract for `billing:invoices` in its own directory is refused, where B would accept it:
 
@@ -1101,7 +1101,7 @@ spec:
 ```
 
 - **One gateway, no configuration.** An empty selector `{}` selects all APIs; teams configure nothing.
-- **Whether one set of pods serves all APIs** is up to the organization: one for everything, one per group or one per area. The `Gateway` stays the definition for all and prescribes no structure (Andreas, 2026-12-23). The pipeline splits it into named bundles with `--bundle` and `--group`, and each has its own pods (proposal, spec 011).
+- **Whether one set of pods serves all APIs** is up to the organization: one for everything, one per group or one per area. The `Gateway` stays the definition for all and prescribes no structure (Andreas, 2026-12-23). The pipeline splits it into named bundles with `--bundle` and `--group`, and each has its own pods (decided, Andreas, 2026-12-23, spec 011).
 - **The team decides per API, the platform per group.** The providing team sets `labels.exposure` on its API; the platform decides with `groups` which groups may be exposed. A matching API of a group that is not listed is an error, not silently left out.
 - **Fail closed, in the other direction than bindings.** A binding selects broadly (`NotIn [internal]`), so an unlabeled API gets the stricter policies. A gateway selects narrowly (`In [external]`), so an unlabeled API is never exposed by accident.
 - **Several gateways per API** are allowed, e.g. internal and external. Hosts are unique anyway (`API_HOST_DUPLICATE`). An API that needs another host name or other policies inside than outside is defined twice with the same `upstream`.

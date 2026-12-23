@@ -132,7 +132,7 @@ out/
 | --- | --- |
 | `formatVersion` | integer, starts at 1 and matches the version in the media types; raised only if the manifest changes so much that an older agent could not read `agent.minVersion`, never for a new feature; the agent refuses versions it does not know and keeps reading all earlier ones (spec 004, Upgrades and versions) |
 | `agent` | `minVersion`: the lowest agent version that understands every feature the bundle uses, from a table in `gwr`. `gwr render` fails with `BUNDLE_AGENT_VERSION` if the agent in `Gateway.spec.agent.image` of the environment is older; an older agent refuses the bundle and keeps running; unknown fields are ignored with a warning (decided, Andreas, 2026-12-22; spec 004) |
-| `gateway`, `bundle`, `environment` | the agent refuses a bundle for another gateway, name or environment than it is configured for; `bundle` is the name given with `--bundle` and missing without it (proposal, spec 011) |
+| `gateway`, `bundle`, `environment` | the agent refuses a bundle for another gateway, name or environment than it is configured for; `bundle` is the name given with `--bundle` and missing without it (decided, Andreas, 2026-12-23, spec 011) |
 | `revision` | source revision, set by `gwr bundle --revision`; opaque string; required by `push` |
 | `partial` | `true` if rendered with `--changed-files`, `-f`, `--context platform`, or `--group` without `--bundle` (specs 001 and 011); `push` and the agent refuse partial bundles |
 | `generator` | informational |
@@ -201,7 +201,7 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 | immutable | `prod-3f2c1ab9e0d4` | `<environment>-<revision>`, revision shortened to 12 characters; never moved |
 | environment | `prod` | points to the current bundle of the environment; the agent follows this tag |
 
-- The repository is given by `--to`, one repository per gateway, and one below it per named bundle, e.g. `.../bundles/main/finance` (proposal, spec 011).
+- The repository is given by `--to`, one repository per gateway, and one below it per named bundle, e.g. `.../bundles/main/finance` (decided, Andreas, 2026-12-23, spec 011).
 - `push` uploads blobs and the manifest first, then sets the immutable tag and moves the environment tag last. With `--hold` it stops after the immutable tag; the pipeline signs, and `push --existing` moves the environment tag. Agents therefore never see a bundle before its signature.
 - An existing immutable tag with a different digest is an error (`PUSH_TAG_CONFLICT`). With the same digest, nothing is uploaded and only the environment tag is moved.
 - **Rollback:** `gwr push --existing prod-<revision> --platform <path>` verifies the already pushed bundle against the bundle signers of the bundle's `Environment` among the platform inputs (specs 001 and 007) and moves the environment tag to it; without `trust.verify.bundle` it moves the tag without checking. The Git revert (G-08) follows as the permanent fix.
