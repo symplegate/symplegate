@@ -91,7 +91,7 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | O-02 | Message logging with body | external service (`ext_proc`) | V1 |
 | O-03 | Mask sensitive fields before writing | together with O-02 | V1 |
 | O-04 | Generate and propagate a correlation ID | Envoy HCM | MVP |
-| O-05 | Metrics per API, client and policy | Envoy statistics | V1 |
+| O-05 | Metrics per API, client and policy | Envoy statistics | V1; Envoy's own statistics, read through the agent, in the MVP (decided, Andreas, 2026-12-23) |
 | O-06 | Distributed tracing with OpenTelemetry | Envoy HCM | V1 |
 | O-07 | Log targets: stdout, OTLP, Kafka | Envoy or collector | V1 |
 | O-08 | Uniform error format for all policies | Envoy `local_reply_config` | MVP |
@@ -949,6 +949,8 @@ Native sidecars are enabled by default from Kubernetes 1.29. Separate containers
 
 Envoy's readiness is checked through the agent (proposal). The kubelet cannot reach the admin socket, and Envoy reports itself ready even without listeners if it rejects the first LDS file at startup (documented in the source, `lds_api.cc`). The agent's `/envoy/ready` returns 200 only once Envoy is ready and has confirmed the first bundle; after that it follows only Envoy, so an outage of registry or Vault never takes pods out of service.
 
+Envoy's metrics take the same way (decided, Andreas, 2026-12-23): the agent's `/envoy/metrics` passes on the statistics of the admin interface in Prometheus format, per group and per backend. Without it nobody outside the pod could read them.
+
 **Status of the agents.** Decided (Andreas, 2026-12-22; spec 004). Each agent compares the digest of the environment tag with the bundle it runs and reports this as a metric, which covers drift per gateway (G-07). For `push --wait` (C-04) and promotion (G-12), agents can write a small status record per result into a separate repository of the same registry; `push --wait` lists these, so `push` still contacts only the registry. Status records are optional (`status.repository`), and so is their signature (`status.signingKey`, spec 007). A Prometheus query and the Kubernetes API were rejected (open decision 14).
 
 ### Wasm Artifacts
@@ -1120,7 +1122,7 @@ gwr workload verify <manifest.yaml | ->
 
 | Part | Rendered by | Reaches the pod via | Changes take effect |
 | --- | --- | --- | --- |
-| Bootstrap: node, admin socket, `path_config_source` for `lds.yaml` and `cds.yaml`, stats sinks | `gwr workload render` | environment variable `GWR_ENVOY_BOOTSTRAP` of the agent container; the agent writes it to `/etc/envoy/generated/bootstrap.yaml` before Envoy starts | by a rollout: a changed bootstrap changes the pod spec, and Envoy reads the bootstrap only at startup |
+| Bootstrap: node, admin socket, `path_config_source` for `lds.yaml` and `cds.yaml`, overload manager | `gwr workload render` | environment variable `GWR_ENVOY_BOOTSTRAP` of the agent container; the agent writes it to `/etc/envoy/generated/bootstrap.yaml` before Envoy starts | by a rollout: a changed bootstrap changes the pod spec, and Envoy reads the bootstrap only at startup |
 | LDS, CDS, RDS, SDS | `gwr render` | bundle in the OCI registry, written by the agent into the `generated` volume | at runtime, without restart |
 
 The bootstrap does not go into a ConfigMap, because a changed ConfigMap alone does not restart the pod and would need a hash annotation, the fragment and the Kustomize patch would need one more resource, and Compose and VMs would need a different path. With the agent, the same mechanism works everywhere.

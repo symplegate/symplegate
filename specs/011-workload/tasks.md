@@ -37,7 +37,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 ## Cluster tests
 
 - [ ] CI job with a cluster, a namespace that enforces `restricted`, and stand-ins for agent and services
-- [ ] Start order, access rights, restart of a service, draining, overload answer, connection limit, network policy
+- [ ] Start order, access rights, restart of a service, draining, overload answer, connection limit, network policy, metrics
 - [ ] Replace the stand-ins with agent (spec 004) and validators (spec 010) once they exist
 
 ## V1

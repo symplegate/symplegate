@@ -30,6 +30,7 @@ The phase column is a proposal.
 | R-06 | Changes without restart, graceful draining | per-file updates in stages; `/envoy/drain` for Envoy's `preStop` hook | MVP |
 | R-09 | Ready only after configuration is loaded | `/ready` and `/envoy/ready` | MVP |
 | R-10 | Admin interface only via Unix socket | the agent is the only other user of the socket; it only reads, except for the drain on shutdown | MVP |
+| O-05 (part) | Envoy's own metrics | `/envoy/metrics` | MVP (decided, Andreas, 2026-12-23); metrics per client and policy V1 |
 | R-14 | Hardened pod | only the agent holds the ServiceAccount token and the Vault token | MVP |
 | C-04 | `push --wait` | optional status records (decided) | V1 |
 | I-14 | Signed status records (spec 007) | `status.signingKey`, see Status records | V1, with status records |
@@ -450,7 +451,8 @@ On `listen` (default `:8081`):
 | `/envoy/ready` | GET | 200 if Envoy's `/ready` answers 200 via the admin socket and the first bundle has been confirmed once; 503 otherwise. Readiness probe of the Envoy container (proposal) |
 | `/status` | GET | status as JSON, see below |
 | `/sync` | POST | `202`; `429` within 5 seconds of the previous call |
-| `/metrics` | GET | metrics in Prometheus text format |
+| `/metrics` | GET | metrics of the agent in Prometheus text format |
+| `/envoy/metrics` | GET | Envoy's metrics in Prometheus text format, see Envoy's metrics; 503 if the admin socket does not answer |
 
 `/envoy/ready` exists because the kubelet cannot reach Envoy's admin socket and because Envoy's `/ready` reports LIVE even without listeners after a rejected first LDS file. Envoy's `/ready` returns 200 only in state LIVE (documented, [admin interface](https://www.envoyproxy.io/docs/envoy/latest/operations/admin)). After the first confirmation the endpoint follows only Envoy's `/ready`, so an outage of the registry or the secret store never takes pods out of service. The Envoy container's probe targets the agent's port, which works because the containers of a pod share one network namespace (assessed).
 
@@ -499,6 +501,23 @@ On `drainListen` (default `:8082`):
 | `gwr_agent_signature_checks_total` | counter | `class` (`bundle`, `wasm`, `state`), `result` (`valid`, `invalid`, `missing`) | signature checks (spec 007) |
 | `gwr_agent_status_records_total` | counter | `signed` (`true`, `false`), `result` (`written`, `failed`) | status records written (V1) |
 | `gwr_agent_envoy_live` | gauge | – | 1 if Envoy's `/ready` answers 200 |
+
+### Envoy's metrics
+
+Decided (Andreas, 2026-12-23): `/envoy/metrics` passes on Envoy's own statistics, because nothing outside the pod can reach the admin socket.
+
+- **Request:** `GET /stats/prometheus?usedonly` on the admin socket. The agent streams the answer unchanged and compresses it if the client accepts gzip, which Envoy does not do itself (tested with 1.40.2). It ignores query parameters of the caller. If the socket does not answer within 5 seconds, the endpoint answers 503.
+- **`usedonly`** leaves out everything Envoy has not written since its start. Tested with 50 groups and 100 APIs without policies, after one request per group:
+
+  | | Size | Time series | Time in Envoy |
+  | --- | --- | --- | --- |
+  | everything | 3.8 MB | 40,700 | 80 ms |
+  | `usedonly` | 1.1 MB, 42 KB compressed | 12,000 | 24 ms |
+
+  The price: a counter appears with its first value instead of 0, so `rate()` in Prometheus misses the first increase after a start (assessed).
+- **A path of its own** and not part of `/metrics`, so the agent's metrics stay readable while Envoy hangs or restarts. The monitoring system reads both paths of the same port.
+- **What it shows:** requests, status classes and latency per group (label `envoy_http_conn_manager_prefix`) and per API for requests that reach the backend (`envoy_cluster_name`, e.g. `upstream---billing---invoices`) (tested). Requests that a policy rejects count only for the group. Metrics per client and per policy follow with O-05 (V1).
+- **No secrets:** the names of the statistics come from resource names, and the values are numbers (assessed).
 
 ## Logs
 
@@ -571,7 +590,7 @@ Alternatives:
 - **Tokens:** the agent is the only container that receives the ServiceAccount token, as a projected volume for Vault; the pod has `automountServiceAccountToken: false` (concept, R-14). The Vault token is kept only in memory.
 - **Untrusted until verified:** where verification is configured, the agent verifies the signature before it reads any other content of the bundle. Path rules, digests and `limits` apply in every mode. Trust comes only from the workload, never from a bundle (spec 007).
 - **File permissions:** files in `/etc/envoy/generated/` get mode 0640 and Envoy's group, directories 0750; validator data gets mode 0644, because it contains no secrets. The agent runs with Envoy's group as its primary group. UIDs and groups are in [spec 011](../011-workload/spec.md) (tested).
-- **Admin socket:** the agent uses only `GET /ready`, `GET /stats`, `GET /server_info` and, only when `/envoy/drain` is called, `POST /drain_listeners?graceful`. It calls no other mutating endpoint and never `/config_dump`, which shows Wasm configurations including hashes (concept).
+- **Admin socket:** the agent uses only `GET /ready`, `GET /stats`, `GET /stats/prometheus`, `GET /server_info` and, only when `/envoy/drain` is called, `POST /drain_listeners?graceful`. It calls no other mutating endpoint and never `/config_dump`, which shows Wasm configurations including hashes (concept).
 - **Endpoints:** no value in any answer; `/sync` takes no input and is rate-limited.
 - **Status signing key:** like a credential value, it never appears in the state, a file, a log, a metric or a status record, and Envoy never sees it.
 - **Drain endpoint:** whoever reaches `/envoy/drain` can take a replica out of service. The workload therefore adds a NetworkPolicy that lets other pods reach only Envoy's listener ports and, from the monitoring system, `listen`, never `drainListen`. Traffic from the pod's own node, which carries the kubelet's hooks and probes, cannot be blocked by a NetworkPolicy (documented, [network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/), "What you can't do"), so the hook keeps working. Processes on the node itself can still reach it.
@@ -596,7 +615,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 11. With the registry unreachable, the gateway keeps serving; a restarted agent container continues from its state and `/ready` returns 200 without the registry.
 12. Changing a file in `/etc/envoy/generated/` by hand is reverted within 60 seconds and reported as `AGENT_DRIFT`.
 13. A second `POST /sync` within 5 seconds returns 429.
-14. Logs, `/status`, `/metrics` and status records of a test run contain none of the test's credential values.
+14. Logs, `/status`, `/metrics`, `/envoy/metrics` and status records of a test run contain none of the test's credential values.
 15. In an end-to-end test with network restrictions, the agent contacts only the registry, the secret store and the admin socket, and no Kubernetes API.
 16. With a test clock and a bundle with a boundary at `2027-04-01T00:00:00Z`: before the instant slice 0 is applied; within `bundle.pollInterval` after it, the files of slice 1 are confirmed and `/status` shows slice 1.
 17. A bundle loaded after its first boundary is applied as slice 1 directly; the recording file writer shows no write of a file that exists only in slice 0.
@@ -611,6 +630,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 26. Envoy version: with `envoy.version: 1.36.2`, bundles for `1.35.4` and `1.36.0` are applied, a bundle for `1.37.0` is refused with `AGENT_ENVOY_VERSION` before any file is written, also at the first apply while Envoy is not running. A fake admin server reporting `.../1.37.1/Clean/RELEASE/BoringSSL` in `server_info` leads to `AGENT_ENVOY_MISMATCH`.
 27. Certificates: with a store value whose key does not match the certificate, the bundle is refused with `AGENT_CREDENTIAL_MALFORMED`. With a matching pair, the SDS file holds both PEM strings, `gwr_agent_certificate_expiry_timestamp_seconds` equals the leaf's `notAfter`, and a new pair in the store rewrites only that SDS file within `refreshInterval`. Certificate and key always come from one read of the store, also when the value changes between two refreshes. A directory with `tls.crt` and `tls.key` under the `file` store gives the same result.
 28. Presence (V1, optional): an agent with status records renews `<environment>-presence-<pod>` every `status.presenceInterval`. `push --check-agents` with the bundle's `agent.minVersion: 0.4.0` refuses with `PUSH_AGENT_VERSION` while a presence record younger than two intervals names agent 0.3.0, and moves the tag once only 0.4.0 records are that young.
+29. Envoy's metrics: after a request to an API, `/envoy/metrics` contains the request counter of its group and of its backend cluster in a form that a Prometheus parser accepts. Query parameters of the caller do not reach the admin socket. With the admin socket gone, it answers 503 while `/metrics` still answers 200.
 
 ## Changes needed in other specs
 

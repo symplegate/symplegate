@@ -10,7 +10,7 @@ Follows the repository layout in [docs/concept.md](../../docs/concept.md), secti
 cmd/gwr-agent/              # main: configuration, signals, HTTP server, wiring
 internal/agent/             # sync loop, state machine, stages, rollback, drift check
 internal/agent/config       # GWR_AGENT_CONFIG and GWR_ENVOY_BOOTSTRAP, defaults, checks
-internal/agent/envoy        # admin socket client: /ready, /stats, /server_info, /drain_listeners
+internal/agent/envoy        # admin socket client: /ready, /stats, /stats/prometheus, /server_info, /drain_listeners
 internal/agent/files        # atomic writer, final content, version_info, removal
 internal/agent/state        # state.json and cached bundle content in /var/lib/gwr
 internal/agent/status       # /status, metrics, status records (V1)

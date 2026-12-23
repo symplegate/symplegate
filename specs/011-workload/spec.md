@@ -6,7 +6,7 @@ Status: draft
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Agent as Sidecar", "Local ext_proc Services" and "Integrating Local Services". The agent is defined in [spec 004](../004-agent/spec.md), the local services in spec 010 (validators, in progress), the Envoy configuration itself in [spec 003](../003-renderer/spec.md).
 
-Statements about Envoy and Kubernetes are marked: **tested** means tried in a throwaway cluster (Kubernetes 1.37, the official Envoy image 1.40.2, small stand-ins for agent and services), **documented** refers to the documentation or source of the project, **assessed** is neither. Everything that is not marked as decided is a proposal.
+Statements about Envoy and Kubernetes are marked: **tested** means tried in a throwaway cluster (Kubernetes 1.37, the official Envoy image 1.40.2, small stand-ins for agent and services), **documented** refers to the documentation or source of the project, **assessed** is neither. The content of this spec is decided as proposed (Andreas, 2026-12-23, "everything else as recommended"), except the kind `GatewayOverride`, which is still a proposal, and the open questions at the end.
 
 ## Requirements covered
 
@@ -22,6 +22,7 @@ Statements about Envoy and Kubernetes are marked: **tested** means tried in a th
 | R-11 | Several gateways from one repository | one run per gateway and environment | V1 |
 | G-03 | Environments override values only | `GatewayOverride` | MVP |
 | S-01, S-06 | No secrets in outputs | only names of Kubernetes Secrets | MVP |
+| O-05 (part) | Envoy's own metrics | port and network policy; the endpoint is in spec 004 | MVP (decided, Andreas, 2026-12-23) |
 | R-14 | Hardened pod | see Hardening | MVP (decided, Andreas, 2026-12-23) |
 | C-10 | `workload verify` | not specified here | V1 (decided) |
 
@@ -130,7 +131,7 @@ spec:
   agent: { pollInterval: 10s }
 ```
 
-`GatewayOverride` works like `GroupOverride` (spec 001): maps are merged, single values and lists are replaced, `null` is not allowed. It differs in two points:
+Proposal. `GatewayOverride` works like `GroupOverride` (spec 001): maps are merged, single values and lists are replaced, `null` is not allowed. It differs in two points:
 
 - A key need not exist in the `Gateway`, because the schema fixes all names and the platform team owns both resources.
 - `apis` is not allowed (`SCHEMA`), so a gateway serves the same APIs by the same rule in every environment (G-03).
@@ -286,7 +287,7 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 - The bootstrap reaches the agent as `GWR_ENVOY_BOOTSTRAP` (decided), written as JSON on one line, which is valid YAML. Envoy reads it only at startup, so every change is a rollout.
 - It is built from the types of `go-control-plane` and checked like the files of spec 003.
 - Hot restart is off, because a pod replaces Envoy with a new container.
-- Statistics sinks follow with O-05 (V1).
+- There are no statistics sinks. The monitoring system reads Envoy's metrics through the agent, see Metrics.
 
 ## Agent configuration
 
@@ -314,6 +315,18 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 ## Draining
 
 `drainTime` is the only number to set. From it follow Envoy's `--drain-time-s`, the agent's `drainTime` and `terminationGracePeriodSeconds`, which is 15 seconds longer. Tested with 8 seconds: requests on new connections succeed during the whole drain, more and more answers carry `connection: close`, Envoy gets `SIGTERM` right after the drain, then the agent and the services.
+
+## Metrics
+
+Every container except Envoy serves its metrics itself, and the agent serves those of Envoy as well (decided, Andreas, 2026-12-23):
+
+| Port | Path | Metrics of |
+| --- | --- | --- |
+| 8081 | `/metrics` | agent (spec 004) |
+| 8081 | `/envoy/metrics` | Envoy, read through the admin socket (spec 004) |
+| 8091, 8092, … | `/metrics` | one local service each (spec 010) |
+
+The output contains no scrape configuration, e.g. annotations or a `PodMonitor`, because that depends on the monitoring system. The organization adds it.
 
 ## Output formats
 
@@ -429,20 +442,20 @@ Tested with all of these settings: the pod starts and serves requests in a names
 15. Adding an API, a contract or a policy to a group leaves the output unchanged, byte by byte.
 16. In the format `kubernetes`, a pod in another namespace reaches the listener port but not 8082, and 8081 only from a namespace in `monitoringNamespaces` (in a cluster that enforces network policies).
 17. In a namespace that enforces the Pod Security Standard `restricted`, the output of `kubernetes` is accepted and the pod becomes ready. No container can write outside its volumes, and only the agent finds a ServiceAccount token.
-18. Every finding has at least one test case.
+18. A pod in a monitoring namespace reads `/metrics` and `/envoy/metrics` on 8081 and `/metrics` of every local service.
+19. Every finding has at least one test case.
 
 ## Changes in other specs
 
 | Spec | Change | State |
 | --- | --- | --- |
-| concept | R-14 in the MVP, start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
+| concept | R-14 and Envoy's metrics in the MVP, start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
 | 003 | `RENDER_SERVICE_BUDGET`, error code `gateway_overloaded`, answer to the open question on the overload manager | in this pull request |
-| 004 | R-14 in the MVP, start order, `caBundle` instead of `credentials.caFile`, reduced copy of `trust` | in this pull request |
+| 004 | R-14 in the MVP, `/envoy/metrics`, start order, `caBundle` instead of `credentials.caFile`, reduced copy of `trust` | in this pull request |
 | 002, 005, 007 | pointers to the specs that define the `Gateway` and the trust configuration of the agent | in this pull request |
 | 001 | schemas: `Gateway`, `GatewayOverride` as platform kinds, `secretStore.auth.audience`; `agent.ca` as a field that names a file | with the implementation of this spec; spec 001 itself is not changed now, because it is being implemented |
 
 ## Open questions
 
-- **Envoy's own metrics.** The agent's `/metrics` covers only the agent. Until O-05 (V1) nobody outside the pod can read Envoy's statistics, because the admin interface is a socket. Recommendation: the agent offers `/envoy/metrics` and passes on Envoy's Prometheus output. Should this move into the MVP?
 - **Which local services a gateway needs.** With several gateways (R-11, V1), an internal one may not need the WSDL validator but still pays its memory. A list `services` in the `Gateway` could limit them.
 - **OpenShift** assigns users itself and refuses the fixed ones by default (assessed). It would need the security context constraint `nonroot-v2` or an option without fixed users.
