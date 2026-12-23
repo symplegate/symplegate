@@ -5,7 +5,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 ## Basics
 
 - [ ] `go-control-plane` as dependency, pinned Envoy version in one place, checked against `RENDER_ENVOY_VERSION`
-- [ ] Kind `Gateway`: schema, platform kind in spec 001, fields `apis`, `listener`, `envoy`, `agent`; findings `GATEWAY_NOT_FOUND`, `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`
+- [ ] Kind `Gateway`: schema, platform kind in spec 001, defaults and `GatewayOverride` (group "Gateway" of the tasks of spec 011); findings `GATEWAY_NOT_FOUND`, `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`
 - [ ] Names: joining, shortening, uniqueness; property test
 - [ ] Canonical YAML from proto messages; determinism test
 - [ ] `API_ROUTE_PATH` in `gwr validate`
@@ -26,10 +26,12 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] Self-check and property test
 - [ ] Adapter interface, registry, `DEF_ADAPTER_UNKNOWN`, `DEF_ADAPTER_SCHEMA`, adapter schemas in `gwr schema export`
 - [ ] Adapters `jwt_authn`, `rbac`, `local_ratelimit`, `cors` with preflight route, `header_mutation`, `buffer`
-- [ ] `ext_proc` request bodies in full-duplex mode, `context.maxRequestBytes` from the size limit policy, `context.timeoutMs` from the definition's `timeout`; response bodies in the same mode
-- [ ] Adapters `gwr.route` with `RENDER_CONFLICT`, and `gwr.access_log`
+- [ ] `ext_proc` request bodies in full-duplex mode, `context.maxRequestBytes` from the size limit policy, `context.timeoutMs` from the definition's `timeout`; `allow_content_length_header` without `modifies-body`; response bodies in the same mode
+- [ ] Adapters `gwr.route` with `RENDER_CONFLICT`, `gwr.access_log`, and `gwr.soap_fault` with the error table in three formats and the `custom_response` filter
 - [ ] Escaping of `%` and regular expressions; fuzz test
 - [ ] JSON document for custom policies, `needs`, `DEF_NEEDS`
+- [ ] Logging of custom policies: `logging` in `Gateway`, `context.logLevel`, attributes for the IDs, the `policy_failed` line in every group's HCM
+- [ ] Log helper for Wasm modules with the catch for crashes, and the log test for all custom policies
 - [ ] Wasm adapter: VM per digest, failure policy, artifacts in the manifest
 - [ ] `gwr.contract_rate_limit` with descriptors per plan and per override
 - [ ] `ext_proc` adapter for local services, `RENDER_CONFIG_SIZE`, validator data in `files/`
@@ -45,7 +47,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] Lifecycle headers and `410 api_sunset` (V1)
 - [ ] All slices, differences, `schedule`; consistency test against runs with `--now`
 - [ ] Manifest: artifacts, services, credentials, `agent.minVersion` with `BUNDLE_AGENT_VERSION` and `BUNDLE_AGENT_BEHIND`, fields from `Environment`
-- [ ] `RENDER_SUBSCRIPTIONS`
+- [ ] `RENDER_SUBSCRIPTIONS`, `RENDER_SERVICE_BUDGET`
 
 ## Command and validation
 

@@ -1,0 +1,54 @@
+# 010 Tasks
+
+Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter. Tick off each task when its tests pass.
+
+## Library for local services
+
+- [ ] `go 1.27.0` in `go.mod`, `.tool-versions` and CI
+- [ ] gRPC server on the Unix socket: `GWR_PROC_*` variables, removal of an old socket file, mode 0660, `/ready`, `/healthz`, `/metrics`, `SIGTERM`
+- [ ] Request stream: collect, hold the answer to the headers, return in pieces of 64 KiB, trailers, requests without body
+- [ ] `x-gwr-config` with cache, `context.maxRequestBytes`, `context.timeoutMs`
+- [ ] Budgets for bodies and checks, waiting, `policy_overloaded`, Go memory limit
+- [ ] Rejection with status, code and `detail`
+- [ ] Mode `report`: violations pass, bodies above the limit are passed on
+- [ ] Documents: cache by path, polling, one load per document, removal, retry after an error, restriction to `/etc/gwr/files/`
+- [ ] Logs by the ground rule of spec 003: fields, levels, results, buffer, life cycle; metrics; the log test for custom policies
+
+## Renderer (spec 003)
+
+- [ ] `allow_content_length_header` for definitions without `modifies-body`
+- [ ] `metadata_options` for `detail`, field `detail` in the error format
+
+## OpenAPI
+
+- [ ] Load: versions, references inside the directory, base path, regular expressions, compile everything
+- [ ] Strict JSON scan with depth and number of values
+- [ ] Operation: paths, methods, `HEAD`, base path, codes `404` and `405`
+- [ ] Parameters, repeated parameters
+- [ ] Media types: JSON, form, multipart, text, others; `Content-Encoding`
+- [ ] Violations as place and rule, without values and undeclared names
+- [ ] Table of acceptance criterion 4; comparison with `jsonschema/v6`
+- [ ] Load time of acceptance criterion 16; JSON bodies through `jsonschema/v6` if it is missed
+
+## WSDL
+
+- [ ] Load: WSDL imports, inline schemas with inherited prefixes, imported namespaces, operations per SOAP version
+- [ ] `Schemas` interface, limits, error codes and paths
+- [ ] Pass 1: media type, encoding, envelope, operation, action, header attributes
+- [ ] Pass 2 with the envelope schemas; `rpc/literal`
+- [ ] MTOM: parts, references, replacement stream, `attachment_invalid`
+- [ ] `wsdlRequests`
+- [ ] W3C suite in CI
+
+## Pipeline and catalog
+
+- [ ] `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints
+- [ ] Images for both validators, release with tag `validators/<name>/v1.0.0`
+- [ ] Definitions `oas-validation/1.0.0.yaml` and `wsdl-validation/1.0.0.yaml` with a page each: options, example, error codes
+
+## Acceptance
+
+- [ ] End-to-end tests for acceptance criteria 1 to 3, 5 to 10, 13, 14, 18 and 19
+- [ ] Memory test of acceptance criterion 11, marker test of 12
+- [ ] Fuzz tests in CI with a short run per pull request
+- [ ] Set status in `spec.md` to "implemented"
