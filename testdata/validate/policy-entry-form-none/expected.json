@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 11,
+      "message": "apis.invoices.policies[0]: needs ref or policy"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 11,
+      "message": "apis.invoices.policies[1]: needs ref or policy"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 9,
+      "column": 3,
+      "message": "replacement: needs ref or policy"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 9,
+      "column": 7,
+      "message": "require[1]: needs ref, policy or category"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 6
+  }
+}

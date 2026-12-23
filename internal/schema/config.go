@@ -1,0 +1,996 @@
+package schema
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
+
+	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/source"
+)
+
+// The configSchema of a policy definition (spec 001, PolicyDefinition): a
+// JSON Schema of draft 2020-12 with the extensions x-merge, x-type and
+// x-from, against which every entry's config is checked without required.
+//
+// A configSchema is checked in two parts before it is compiled, because the
+// library reports its compile errors one at a time, in an order that
+// changes from run to run, and at the target of a reference instead of the
+// reference: it is validated as a document against the metaschema of draft
+// 2020-12 together with the extensions, and gwr checks its $schema, $id,
+// anchors and references itself. Only a configSchema that passes both is
+// compiled, so nothing is ever loaded.
+
+const (
+	// draft2020 is the only $schema a configSchema may name.
+	draft2020 = "https://json-schema.org/draft/2020-12/schema"
+	// configURL is the URL under which a configSchema is compiled.
+	configURL = "https://gwr.invalid/config.json"
+	// extensionsURL is the URL of the schema of the extensions' values.
+	extensionsURL = "https://gwr.invalid/meta/extensions"
+	// vocabularyURL is the URL of the schema of the extension vocabulary.
+	vocabularyURL = "https://gwr.invalid/meta/vocabulary"
+	// metaURL is the URL of the metaschema a configSchema is validated
+	// against: draft 2020-12 with the extensions in every subschema.
+	metaURL = "https://gwr.invalid/meta/config"
+)
+
+// extensionsSchema checks the values of the extensions of one subschema;
+// that x-from needs x-type: file is checked by precheck, at x-from.
+const extensionsSchema = `{
+  "properties": {
+    "x-merge": {"enum": ["intersect", "min", "max", "override"]},
+    "x-type": {"enum": ["credential", "file", "duration", "cidr"]},
+    "x-from": {"enum": ["api.openapi", "api.wsdl"]}
+  }
+}`
+
+// vocabularySchema is the schema of the extension vocabulary, which carries
+// the extensions into the compiled schema. It refers to the meta-data,
+// format-annotation and content vocabularies, because an active vocabulary
+// otherwise narrows the compiler's own metaschema check; that check is
+// narrower still, which the full check of metaSchema makes up for.
+const vocabularySchema = `{
+  "allOf": [
+    {"$ref": "https://json-schema.org/draft/2020-12/meta/meta-data"},
+    {"$ref": "https://json-schema.org/draft/2020-12/meta/format-annotation"},
+    {"$ref": "https://json-schema.org/draft/2020-12/meta/content"},
+    {"$ref": "https://gwr.invalid/meta/extensions"}
+  ]
+}`
+
+// metaSchema is draft 2020-12 with the extensions. Its dynamic anchor makes
+// the metaschema apply it, not only itself, to every subschema.
+const metaSchema = `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$dynamicAnchor": "meta",
+  "allOf": [
+    {"$ref": "https://json-schema.org/draft/2020-12/schema"},
+    {"$ref": "https://gwr.invalid/meta/extensions"}
+  ]
+}`
+
+// extensionValues carries the values of the extensions of one subschema
+// into the compiled schema.
+type extensionValues struct{ values map[string]any }
+
+func (extensionValues) Validate(*jsonschema.ValidatorContext, any) {}
+
+// meta holds the compiled metaschema and extension vocabulary.
+type meta struct {
+	schema     *jsonschema.Schema
+	vocabulary *jsonschema.Vocabulary
+}
+
+// configMeta compiles the metaschema and the vocabulary once. An error
+// means the embedded schemas are broken, which the tests rule out.
+var configMeta = sync.OnceValues(func() (*meta, error) {
+	c := newCompiler()
+	c.AssertFormat()
+	for url, text := range map[string]string{extensionsURL: extensionsSchema, vocabularyURL: vocabularySchema, metaURL: metaSchema} {
+		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(text))
+		if err != nil {
+			return nil, err
+		}
+		if err := c.AddResource(url, doc); err != nil {
+			return nil, err
+		}
+	}
+	s, err := c.Compile(metaURL)
+	if err != nil {
+		return nil, err
+	}
+	vs, err := c.Compile(vocabularyURL)
+	if err != nil {
+		return nil, err
+	}
+	return &meta{schema: s, vocabulary: &jsonschema.Vocabulary{
+		URL:    vocabularyURL,
+		Schema: vs,
+		Compile: func(_ *jsonschema.CompilerContext, obj map[string]any) (jsonschema.SchemaExt, error) {
+			values := map[string]any{}
+			for _, k := range []string{"x-merge", "x-type", "x-from"} {
+				if v, ok := obj[k]; ok {
+					values[k] = v
+				}
+			}
+			if len(values) == 0 {
+				return nil, nil
+			}
+			return extensionValues{values}, nil
+		},
+	}}, nil
+})
+
+// ConfigSchema is a compiled configSchema.
+type ConfigSchema struct {
+	s   *jsonschema.Schema
+	raw any
+}
+
+// CompileConfig compiles the configSchema at n, the value of the field
+// named path whose key is key. It returns the schema, or nil and the
+// problems that make it invalid, reported with code. An error means the
+// embedded schemas are broken.
+func CompileConfig(n, key *source.Node, path string, units []finding.Unit, code finding.Code) (*ConfigSchema, []Violation, error) {
+	value, bad := n.Plain()
+	if len(bad) > 0 { // SCHEMA reports it
+		return nil, nil, nil
+	}
+	m, err := configMeta()
+	if err != nil {
+		return nil, nil, err
+	}
+	ks, err := compiled()
+	if err != nil {
+		return nil, nil, err
+	}
+	loc := locator{root: n, start: key, base: path}
+	pre := checker{locator: loc, units: units, code: code}
+	notAllowed := pre.precheck(value).notAllowed
+	c := checker{locator: loc, units: units, code: code}
+	var ve *jsonschema.ValidationError
+	if err := m.schema.Validate(value); err != nil && !errors.As(err, &ve) {
+		return nil, nil, err
+	}
+	if ve != nil {
+		c.report(ks, value, collapseMeta(ve), nil)
+	}
+	// Where both report the same keyword, gwr's own message is the more
+	// precise one; nothing at or below a key that is not allowed is
+	// reported.
+	c.out = slices.DeleteFunc(c.out, func(v Violation) bool {
+		return slices.ContainsFunc(pre.out, func(p Violation) bool { return slices.Equal(p.Location, v.Location) }) ||
+			atOrBelow(v.Location, notAllowed)
+	})
+	if out := append(c.out, pre.out...); len(out) > 0 {
+		return nil, out, nil
+	}
+	comp := newCompiler()
+	comp.RegisterVocabulary(m.vocabulary)
+	comp.AssertVocabs()
+	if err := comp.AddResource(configURL, value); err != nil {
+		return nil, nil, err
+	}
+	s, err := comp.Compile(configURL)
+	if err != nil {
+		// Both checks passed, so the library finds a problem they do not
+		// know; it is reported without the library's text.
+		c.add(nil, c.field(nil), "%s: must be a valid JSON Schema of draft 2020-12", c.path(nil))
+		return nil, c.out, nil
+	}
+	return &ConfigSchema{s: s, raw: value}, nil, nil
+}
+
+// anchorPattern is the form of $anchor and $dynamicAnchor in draft 2020-12.
+var anchorPattern = regexp.MustCompile(`^[A-Za-z_][-A-Za-z0-9._]*$`)
+
+// refKeywords are the keywords that refer to another schema.
+var refKeywords = []string{"$ref", "$dynamicRef"}
+
+// keywords are the keywords of the vocabularies of draft 2020-12 and the
+// extensions. $id is one, but not allowed in a configSchema.
+var keywords = map[string]bool{
+	"$schema": true, "$id": true, "$ref": true, "$anchor": true, "$dynamicRef": true, "$dynamicAnchor": true, "$vocabulary": true, "$comment": true, "$defs": true,
+	"prefixItems": true, "items": true, "contains": true, "additionalProperties": true, "properties": true, "patternProperties": true, "dependentSchemas": true, "propertyNames": true,
+	"if": true, "then": true, "else": true, "allOf": true, "anyOf": true, "oneOf": true, "not": true,
+	"unevaluatedItems": true, "unevaluatedProperties": true,
+	"type": true, "const": true, "enum": true, "multipleOf": true, "maximum": true, "exclusiveMaximum": true, "minimum": true, "exclusiveMinimum": true,
+	"maxLength": true, "minLength": true, "pattern": true, "maxItems": true, "minItems": true, "uniqueItems": true, "maxContains": true, "minContains": true,
+	"maxProperties": true, "minProperties": true, "required": true, "dependentRequired": true,
+	"title": true, "description": true, "default": true, "deprecated": true, "readOnly": true, "writeOnly": true, "examples": true,
+	"format": true, "contentEncoding": true, "contentMediaType": true, "contentSchema": true,
+	"x-merge": true, "x-type": true, "x-from": true,
+}
+
+// replacements name the keyword of draft 2020-12 for one that its
+// metaschema keeps for older drafts.
+var replacements = map[string]string{
+	"definitions":      "$defs",
+	"dependencies":     "dependentRequired or dependentSchemas",
+	"$recursiveRef":    "$dynamicRef",
+	"$recursiveAnchor": "$dynamicAnchor",
+}
+
+// schemaAt is a subschema that is a map, its location and, if it lies
+// below a keyword whose subschemas describe no value of the config, that
+// keyword.
+type schemaAt struct {
+	loc   []string
+	m     map[string]any
+	inert string
+}
+
+// prechecker holds the locations of the keys that precheck reports as not
+// allowed, below which nothing else is reported.
+type prechecker struct {
+	*checker
+	notAllowed [][]string
+}
+
+// precheck reports what draft 2020-12 allows but a configSchema must not
+// do, and what the library would report only one at a time: a key that is
+// no keyword, a $schema other than draft 2020-12, an $id, x-from without
+// x-type: file, a credential or file mark where it marks no value, a
+// literal as the default or an allowed value of a credential property, two
+// anchors of the same name, a reference that does not begin with # or names
+// no schema or anchor in the configSchema, and a cycle of references that
+// never descends into the value.
+func (c *checker) precheck(value any) *prechecker {
+	p := &prechecker{checker: c}
+	var objects []schemaAt
+	positions := map[string]bool{}
+	walkSchema(value, nil, "", func(v any, loc []string, inert string) {
+		positions[locKey(loc)] = true
+		if m, ok := v.(map[string]any); ok {
+			objects = append(objects, schemaAt{loc, m, inert})
+		}
+	})
+	type declaration struct {
+		loc []string
+		at  finding.Position
+	}
+	declarations := map[string][]declaration{}
+	credentials := indexMarks(value).marked()
+	for _, o := range objects {
+		for _, k := range slices.Sorted(maps.Keys(o.m)) {
+			l := child(o.loc, k)
+			switch {
+			case k == "$id":
+				c.add(l, c.key(l), "%s: not allowed in a configSchema", c.path(l))
+			case replacements[k] != "":
+				c.add(l, c.key(l), "%s: not a keyword of JSON Schema draft 2020-12; use %s", c.path(l), replacements[k])
+			case !keywords[k]:
+				c.add(l, c.key(l), "%s: not a keyword of JSON Schema draft 2020-12", c.path(l))
+			default:
+				continue
+			}
+			p.notAllowed = append(p.notAllowed, l)
+		}
+		if v, ok := o.m["$schema"]; ok {
+			if text, _ := v.(string); text != draft2020 {
+				l := child(o.loc, "$schema")
+				c.add(l, c.value(l), "%s: must be %s", c.path(l), draft2020)
+			}
+		}
+		xtype, _ := o.m["x-type"].(string)
+		if _, ok := o.m["x-from"]; ok && xtype != "file" {
+			l := child(o.loc, "x-from")
+			c.add(l, c.value(l), "%s: needs x-type: file", c.path(l))
+		}
+		if (xtype == "credential" || xtype == "file") && o.inert != "" {
+			l := child(o.loc, "x-type")
+			c.add(l, c.value(l), "%s: marks no value of the config below %s", c.path(l), o.inert)
+		}
+		if credentials[locKey(o.loc)] {
+			p.credentialValues(o)
+		}
+		for _, k := range []string{"$anchor", "$dynamicAnchor"} {
+			name, ok := o.m[k].(string)
+			if !ok || !anchorPattern.MatchString(name) {
+				continue // the metaschema reports it
+			}
+			l := child(o.loc, k)
+			declarations[name] = append(declarations[name], declaration{l, position(c.value(l))})
+		}
+	}
+	// A name declared twice is one finding at each later declaration in the
+	// file, except one in the same subschema, where $anchor and
+	// $dynamicAnchor may share it.
+	anchors := map[string][]string{}
+	for _, name := range slices.Sorted(maps.Keys(declarations)) {
+		ds := declarations[name]
+		slices.SortStableFunc(ds, func(a, b declaration) int { return finding.ComparePosition(a.at, b.at) })
+		first := ds[0].loc
+		anchors[name] = first
+		for _, d := range ds[1:] {
+			if !slices.Equal(first[:len(first)-1], d.loc[:len(d.loc)-1]) {
+				c.add(d.loc, c.value(d.loc), "%s: the same anchor as %s", c.path(d.loc), c.path(first))
+			}
+		}
+	}
+	// Anchors declared in the value of a key that is not allowed: a
+	// reference to one gets no finding of its own.
+	hidden := map[string]bool{}
+	for _, l := range p.notAllowed {
+		walkAny(valueAt(value, l), func(m map[string]any) {
+			for _, k := range []string{"$anchor", "$dynamicAnchor"} {
+				if name, ok := m[k].(string); ok {
+					hidden[name] = true
+				}
+			}
+		})
+	}
+	type ref struct {
+		from, target []string
+		keyword      string
+	}
+	var refs []ref
+	for _, o := range objects {
+		for _, k := range refKeywords {
+			text, ok := o.m[k].(string)
+			if !ok {
+				continue // the metaschema reports it
+			}
+			l := child(o.loc, k)
+			target, problem := resolveRef(text, positions, anchors)
+			switch {
+			case problem != "" && target != nil && atOrBelow(target, p.notAllowed):
+				// the key it names into is reported
+			case problem != "" && target == nil && hidden[strings.TrimPrefix(text, "#")]:
+				// the key whose value declares the anchor is reported
+			case problem != "":
+				c.add(l, c.value(l), "%s: %s", c.path(l), problem)
+			default:
+				refs = append(refs, ref{o.loc, target, k})
+			}
+		}
+	}
+	// A cycle needs a reference, because every other edge leads deeper
+	// into the configSchema. The references that resolve are searched
+	// whatever else is reported. One finding per group of subschemas that
+	// refer to each other in a cycle, at its first reference in the file.
+	edges := map[string][]string{}
+	for _, o := range objects {
+		for _, next := range inPlace(o) {
+			edges[locKey(o.loc)] = append(edges[locKey(o.loc)], locKey(next))
+		}
+	}
+	isMap := func(loc []string) bool { _, ok := valueAt(value, loc).(map[string]any); return ok }
+	for _, r := range refs {
+		if isMap(r.target) {
+			edges[locKey(r.from)] = append(edges[locKey(r.from)], locKey(r.target))
+		}
+	}
+	component := components(objects, edges)
+	at := func(r ref) finding.Position { return position(c.value(child(r.from, r.keyword))) }
+	first := map[int]ref{}
+	for _, r := range refs {
+		from := component[locKey(r.from)]
+		if !isMap(r.target) || from != component[locKey(r.target)] || !cyclic(from, component, edges) {
+			continue
+		}
+		if f, ok := first[from]; !ok || finding.ComparePosition(at(r), at(f)) < 0 {
+			first[from] = r
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(first)) {
+		r := first[id]
+		l := child(r.from, r.keyword)
+		c.add(l, c.value(l), "%s: forms a cycle of references that never descends into the value", c.path(l))
+	}
+	return p
+}
+
+// credentialValues reports a default, const, or item of enum or examples of
+// a credential property that is not { credential: <path> }.
+func (p *prechecker) credentialValues(o schemaAt) {
+	check := func(l []string, v any) {
+		if !isCredential(v) {
+			p.add(l, p.value(l), "%s: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential", p.path(l))
+		}
+	}
+	for _, k := range []string{"default", "const"} {
+		if v, ok := o.m[k]; ok {
+			check(child(o.loc, k), v)
+		}
+	}
+	for _, k := range []string{"enum", "examples"} {
+		if l, ok := o.m[k].([]any); ok {
+			for i, v := range l {
+				check(child(child(o.loc, k), strconv.Itoa(i)), v)
+			}
+		}
+	}
+}
+
+func position(n *source.Node) finding.Position {
+	return finding.Position{File: n.File, Line: n.Line, Column: n.Column}
+}
+
+// resolveRef returns the location a reference names, or why it names none;
+// for a JSON pointer that names nothing it returns the pointer as well.
+func resolveRef(text string, positions map[string]bool, anchors map[string][]string) ([]string, string) {
+	frag, ok := strings.CutPrefix(text, "#")
+	switch {
+	case !ok:
+		return nil, "must refer to a part of the configSchema, with #"
+	case frag == "":
+		return []string{}, ""
+	case strings.HasPrefix(frag, "/"):
+		loc, ok := refPointer(frag)
+		if !ok {
+			return nil, "names no schema in the configSchema"
+		}
+		if !positions[locKey(loc)] {
+			return loc, "names no schema in the configSchema"
+		}
+		return loc, ""
+	}
+	a, ok := anchors[frag]
+	if !ok {
+		return nil, "names no anchor of the configSchema"
+	}
+	return a[:len(a)-1], ""
+}
+
+// refPointer decodes the JSON pointer of a reference, without its #.
+func refPointer(frag string) ([]string, bool) {
+	decoded, err := url.PathUnescape(frag)
+	if err != nil {
+		return nil, false
+	}
+	loc := []string{}
+	for _, t := range strings.Split(decoded[1:], "/") {
+		loc = append(loc, strings.ReplaceAll(strings.ReplaceAll(t, "~1", "/"), "~0", "~"))
+	}
+	return loc, true
+}
+
+// inPlace returns the subschemas that a schema applies to the same value.
+func inPlace(o schemaAt) [][]string {
+	var out [][]string
+	for _, k := range []string{"allOf", "anyOf", "oneOf"} {
+		if l, ok := o.m[k].([]any); ok {
+			for i := range l {
+				out = append(out, child(child(o.loc, k), strconv.Itoa(i)))
+			}
+		}
+	}
+	for _, k := range []string{"not", "if", "then", "else"} {
+		if _, ok := o.m[k]; ok {
+			out = append(out, child(o.loc, k))
+		}
+	}
+	for _, k := range []string{"dependentSchemas"} {
+		if m, ok := o.m[k].(map[string]any); ok {
+			for _, name := range slices.Sorted(maps.Keys(m)) {
+				out = append(out, child(child(o.loc, k), name))
+			}
+		}
+	}
+	return out
+}
+
+// components numbers the strongly connected components of the graph of
+// subschemas (Tarjan), in the order of objects.
+func components(objects []schemaAt, edges map[string][]string) map[string]int {
+	index, low, comp := map[string]int{}, map[string]int{}, map[string]int{}
+	onStack := map[string]bool{}
+	var stack []string
+	next, count := 0, 0
+	var visit func(v string)
+	visit = func(v string) {
+		index[v], low[v] = next, next
+		next++
+		stack = append(stack, v)
+		onStack[v] = true
+		for _, w := range edges[v] {
+			if _, seen := index[w]; !seen {
+				visit(w)
+				low[v] = min(low[v], low[w])
+			} else if onStack[w] {
+				low[v] = min(low[v], index[w])
+			}
+		}
+		if low[v] == index[v] {
+			for {
+				w := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				onStack[w] = false
+				comp[w] = count
+				if w == v {
+					break
+				}
+			}
+			count++
+		}
+	}
+	for _, o := range objects {
+		if _, seen := index[locKey(o.loc)]; !seen {
+			visit(locKey(o.loc))
+		}
+	}
+	return comp
+}
+
+// cyclic reports whether a component holds a cycle: more than one schema,
+// or one that applies itself.
+func cyclic(c int, comp map[string]int, edges map[string][]string) bool {
+	var members []string
+	for k, v := range comp {
+		if v == c {
+			members = append(members, k)
+		}
+	}
+	if len(members) > 1 {
+		return true
+	}
+	return slices.Contains(edges[members[0]], members[0])
+}
+
+func locKey(loc []string) string { return fmt.Sprintf("%q", loc) }
+
+// The keywords of draft 2020-12 whose values are schemas: one schema, a map
+// of schemas, or a list of schemas.
+var (
+	schemaKeywords    = []string{"additionalProperties", "contains", "contentSchema", "else", "if", "items", "not", "propertyNames", "then", "unevaluatedItems", "unevaluatedProperties"}
+	schemaMapKeywords = []string{"$defs", "dependentSchemas", "patternProperties", "properties"}
+	schemaListKeyword = []string{"allOf", "anyOf", "oneOf", "prefixItems"}
+)
+
+// inertKeywords are the keywords whose subschemas describe no value of the
+// config that a credential or file mark could stand for.
+var inertKeywords = []string{"contains", "contentSchema", "if", "not", "propertyNames", "unevaluatedItems", "unevaluatedProperties"}
+
+// walkSchema calls f for every subschema, a map or a boolean, with its
+// location and the first keyword of inertKeywords above it, in the order
+// of the keys.
+func walkSchema(v any, loc []string, inert string, f func(any, []string, string)) {
+	switch v.(type) {
+	case map[string]any, bool:
+	default:
+		return
+	}
+	f(v, loc, inert)
+	s, ok := v.(map[string]any)
+	if !ok {
+		return
+	}
+	below := func(k string) string {
+		if inert == "" && slices.Contains(inertKeywords, k) {
+			return k
+		}
+		return inert
+	}
+	for _, k := range slices.Sorted(maps.Keys(s)) {
+		switch {
+		case slices.Contains(schemaKeywords, k):
+			walkSchema(s[k], child(loc, k), below(k), f)
+		case slices.Contains(schemaMapKeywords, k):
+			if m, ok := s[k].(map[string]any); ok {
+				for _, name := range slices.Sorted(maps.Keys(m)) {
+					walkSchema(m[name], child(child(loc, k), name), inert, f)
+				}
+			}
+		case slices.Contains(schemaListKeyword, k):
+			if l, ok := s[k].([]any); ok {
+				for i, item := range l {
+					walkSchema(item, child(child(loc, k), strconv.Itoa(i)), inert, f)
+				}
+			}
+		}
+	}
+}
+
+// collapseMeta prepares the errors of the metaschema check: the one anyOf
+// of the metaschema, on type, reports the items at fault if the value is a
+// list, and otherwise the value as a whole.
+func collapseMeta(e *jsonschema.ValidationError) *jsonschema.ValidationError {
+	if e == nil {
+		return nil
+	}
+	out := *e
+	out.Causes = nil
+	if _, ok := e.ErrorKind.(*kind.AnyOf); ok {
+		leaves := collect(e, nil, nil)
+		for _, leaf := range leaves {
+			if len(leaf.InstanceLocation) > len(e.InstanceLocation) {
+				out.Causes = append(out.Causes, leaf)
+			}
+		}
+		// A list of type names that repeats one is reported at the item
+		// that repeats it, also next to an item at fault.
+		for _, leaf := range leaves {
+			if _, unique := leaf.ErrorKind.(*kind.UniqueItems); unique {
+				out.Causes = append(out.Causes, leaf)
+			}
+		}
+		return &out
+	}
+	for _, cause := range e.Causes {
+		out.Causes = append(out.Causes, collapseMeta(cause))
+	}
+	return &out
+}
+
+// collapse makes every anyOf, oneOf and contains error an innermost one:
+// the value fails the keyword as a whole, which is one problem.
+func collapse(e *jsonschema.ValidationError) *jsonschema.ValidationError {
+	if e == nil {
+		return nil
+	}
+	out := *e
+	switch e.ErrorKind.(type) {
+	case *kind.AnyOf, *kind.OneOf, *kind.Contains, *kind.MinContains:
+		out.Causes = nil
+		return &out
+	}
+	out.Causes = nil
+	for _, cause := range e.Causes {
+		out.Causes = append(out.Causes, collapse(cause))
+	}
+	return &out
+}
+
+// ConfigCodes are the codes CheckConfig reports with.
+type ConfigCodes struct {
+	// Config is for a value that violates the configSchema.
+	Config finding.Code
+	// Credential is for a value of a credential property that is not
+	// { credential: <path> }.
+	Credential finding.Code
+}
+
+// CheckConfig checks the config at n, the value of the field named path
+// whose key is key, against the configSchema without required (spec 001,
+// Policy entries): errors of required and dependentRequired are dropped,
+// and an anyOf or oneOf counts as matched when one of its branches fails
+// only because of them. A value at or below a property marked x-type:
+// credential is checked only to be { credential: <path> }, so its errors
+// are dropped the same way.
+func (cs *ConfigSchema) CheckConfig(n, key *source.Node, path string, units []finding.Unit, codes ConfigCodes) ([]Violation, error) {
+	value, bad := n.Plain()
+	if len(bad) > 0 { // SCHEMA reports it
+		return nil, nil
+	}
+	ks, err := compiled()
+	if err != nil {
+		return nil, err
+	}
+	credentials := cs.Credentials(value)
+	c := checker{locator: locator{root: n, start: key, base: path}, units: units, code: codes.Config}
+	var ve *jsonschema.ValidationError
+	if err := cs.s.Validate(value); err != nil && !errors.As(err, &ve) {
+		return nil, err
+	}
+	if top := collapse(prune(ve, credentials)); top != nil {
+		c.report(ks, value, top, nil)
+	}
+	// Two equal items of a list are reported at the later one, which may
+	// be a credential property itself.
+	c.out = slices.DeleteFunc(c.out, func(v Violation) bool { return atOrBelow(v.Location, credentials) })
+	c.code = codes.Credential
+	for _, loc := range credentials {
+		if !isCredential(valueAt(value, loc)) {
+			c.add(loc, c.value(loc), "%s: must be a reference { credential: <path> } to the secret store", c.path(loc))
+		}
+	}
+	return c.out, nil
+}
+
+// isCredential reports whether a value is { credential: <path> }: a map
+// with the single key credential whose value is a string.
+func isCredential(v any) bool {
+	m, ok := v.(map[string]any)
+	if !ok || len(m) != 1 {
+		return false
+	}
+	_, ok = m["credential"].(string)
+	return ok
+}
+
+// prune drops from an error tree the errors of required and
+// dependentRequired, and every error at or below one of the credential
+// locations. An anyOf or oneOf that fails is dropped as a whole when one of
+// its branches fails only because of those. contains, minContains and
+// maxContains are kept as the library reports them. A wrapper whose causes
+// are all dropped is dropped too. It returns nil if nothing remains.
+func prune(e *jsonschema.ValidationError, credentials [][]string) *jsonschema.ValidationError {
+	if e == nil {
+		return nil
+	}
+	switch e.ErrorKind.(type) {
+	case *kind.Required, *kind.DependentRequired:
+		return nil
+	}
+	if atOrBelow(e.InstanceLocation, credentials) {
+		return nil
+	}
+	switch e.ErrorKind.(type) {
+	case *kind.Contains, *kind.MinContains:
+		return e
+	}
+	if len(e.Causes) == 0 {
+		return e
+	}
+	var causes []*jsonschema.ValidationError
+	for _, cause := range e.Causes {
+		if p := prune(cause, credentials); p != nil {
+			causes = append(causes, p)
+		}
+	}
+	switch e.ErrorKind.(type) {
+	case *kind.AnyOf, *kind.OneOf:
+		if len(causes) < len(e.Causes) {
+			return nil
+		}
+	default:
+		if len(causes) == 0 {
+			return nil
+		}
+	}
+	out := *e
+	out.Causes = causes
+	return &out
+}
+
+// Credentials returns the credential locations in a config, see
+// Credentials.
+func (cs *ConfigSchema) Credentials(v any) [][]string { return Credentials(cs.raw, v) }
+
+// Credentials returns the locations in the instance v of the properties
+// that the configSchema value schema marks x-type: credential, sorted, and
+// none below another (spec 001, Policy entries, Credentials). It reads the
+// configSchema as written, valid or not, so that masking does not depend
+// on it: the schema is applied to the instance through properties,
+// patternProperties, additionalProperties, prefixItems, items, and the
+// subschemas of markIndex.applied, so it finds too many rather than too
+// few. A pattern that is not valid RE2 counts as matching every key, and
+// additionalProperties still applies to a key that nothing else matches.
+// Nothing below a marked location is walked. A mark below the other keywords is DEF_SCHEMA_INVALID.
+func Credentials(schema, v any) [][]string {
+	x := indexMarks(schema)
+	patterns := map[string]*regexp.Regexp{}
+	compile := func(pattern string) *regexp.Regexp {
+		re, ok := patterns[pattern]
+		if !ok {
+			re, _ = regexp.Compile(pattern)
+			patterns[pattern] = re
+		}
+		return re
+	}
+	var out [][]string
+	seen := map[string]bool{}
+	var walk func(at []string, v any, loc []string)
+	walk = func(at []string, v any, loc []string) {
+		s, ok := valueAt(schema, at).(map[string]any)
+		if !ok {
+			return
+		}
+		key := locKey(at) + "\x00" + locKey(loc)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		if s["x-type"] == "credential" {
+			out = append(out, slices.Clone(loc))
+			return
+		}
+		for _, next := range x.applied(at, s) {
+			walk(next, v, loc)
+		}
+		switch inst := v.(type) {
+		case map[string]any:
+			if _, bad := inst[source.BadKey]; bad && len(inst) == 1 {
+				return // a value that JSON cannot represent
+			}
+			props, _ := s["properties"].(map[string]any)
+			pattern, _ := s["patternProperties"].(map[string]any)
+			for _, k := range slices.Sorted(maps.Keys(inst)) {
+				matched := false
+				if _, ok := props[k]; ok {
+					walk(child(child(at, "properties"), k), inst[k], child(loc, k))
+					matched = true
+				}
+				for _, p := range slices.Sorted(maps.Keys(pattern)) {
+					re := compile(p)
+					if re == nil || re.MatchString(k) {
+						walk(child(child(at, "patternProperties"), p), inst[k], child(loc, k))
+						matched = matched || re != nil
+					}
+				}
+				if !matched {
+					walk(child(at, "additionalProperties"), inst[k], child(loc, k))
+				}
+			}
+		case []any:
+			prefix, _ := s["prefixItems"].([]any)
+			for i, item := range inst {
+				if i < len(prefix) {
+					walk(child(child(at, "prefixItems"), strconv.Itoa(i)), item, child(loc, strconv.Itoa(i)))
+				} else {
+					walk(child(at, "items"), item, child(loc, strconv.Itoa(i)))
+				}
+			}
+		}
+	}
+	walk([]string{}, v, nil)
+	slices.SortFunc(out, slices.Compare)
+	out = slices.CompactFunc(out, slices.Equal)
+	return slices.DeleteFunc(out, func(l []string) bool {
+		return slices.ContainsFunc(out, func(o []string) bool { return len(o) < len(l) && slices.Equal(o, l[:len(o)]) })
+	})
+}
+
+// markIndex indexes a configSchema as written for what it marks x-type:
+// credential (spec 001, Messages and secrets). Every map and boolean at any
+// depth counts as a subschema, also in the value of a key that is not
+// allowed, and a reference to an anchor declared more than once leads to
+// every declaration, so that marks are found too often rather than too
+// rarely, also in a configSchema with DEF_SCHEMA_INVALID.
+type markIndex struct {
+	positions map[string]bool
+	anchors   map[string][][]string
+	// maps are the subschemas that are maps, in the order of the walk.
+	maps []schemaAt
+}
+
+func indexMarks(schema any) *markIndex {
+	x := &markIndex{positions: map[string]bool{}, anchors: map[string][][]string{}}
+	var walk func(v any, loc []string)
+	walk = func(v any, loc []string) {
+		switch s := v.(type) {
+		case bool:
+			x.positions[locKey(loc)] = true
+		case map[string]any:
+			x.positions[locKey(loc)] = true
+			x.maps = append(x.maps, schemaAt{loc: loc, m: s})
+			for _, k := range []string{"$anchor", "$dynamicAnchor"} {
+				if name, ok := s[k].(string); ok && !slices.ContainsFunc(x.anchors[name], func(l []string) bool { return slices.Equal(l, loc) }) {
+					x.anchors[name] = append(x.anchors[name], loc)
+				}
+			}
+			for _, k := range slices.Sorted(maps.Keys(s)) {
+				walk(s[k], child(loc, k))
+			}
+		case []any:
+			for i, item := range s {
+				walk(item, child(loc, strconv.Itoa(i)))
+			}
+		}
+	}
+	walk(schema, []string{})
+	return x
+}
+
+// targets returns the subschemas a reference names.
+func (x *markIndex) targets(text string) [][]string {
+	frag, ok := strings.CutPrefix(text, "#")
+	switch {
+	case !ok:
+		return nil
+	case frag == "":
+		return [][]string{{}}
+	case strings.HasPrefix(frag, "/"):
+		if loc, ok := refPointer(frag); ok && x.positions[locKey(loc)] {
+			return [][]string{loc}
+		}
+		return nil
+	}
+	return x.anchors[frag]
+}
+
+// applied returns the subschemas that the subschema s at at applies to the
+// same value and that can mark it: what $ref and $dynamicRef name, every
+// branch of allOf, anyOf and oneOf, then, else, and every schema of
+// dependentSchemas, whether or not its property is present.
+func (x *markIndex) applied(at []string, s map[string]any) [][]string {
+	var next [][]string
+	for _, k := range refKeywords {
+		if text, ok := s[k].(string); ok {
+			next = append(next, x.targets(text)...)
+		}
+	}
+	for _, k := range []string{"allOf", "anyOf", "oneOf"} {
+		if l, ok := s[k].([]any); ok {
+			for i := range l {
+				next = append(next, child(child(at, k), strconv.Itoa(i)))
+			}
+		}
+	}
+	for _, k := range []string{"then", "else"} {
+		if _, ok := s[k]; ok {
+			next = append(next, child(at, k))
+		}
+	}
+	if deps, ok := s["dependentSchemas"].(map[string]any); ok {
+		for _, d := range slices.Sorted(maps.Keys(deps)) {
+			next = append(next, child(child(at, "dependentSchemas"), d))
+		}
+	}
+	return next
+}
+
+// marked returns the locations of the subschemas that mark the value they
+// apply to x-type: credential, themselves or through applied. It is a fixed
+// point, from the marks back along applied, so that neither the order of
+// the branches nor a cycle of references changes it.
+func (x *markIndex) marked() map[string]bool {
+	from := map[string][]string{}
+	out := map[string]bool{}
+	var queue []string
+	for _, s := range x.maps {
+		k := locKey(s.loc)
+		for _, next := range x.applied(s.loc, s.m) {
+			from[locKey(next)] = append(from[locKey(next)], k)
+		}
+		if s.m["x-type"] == "credential" && !out[k] {
+			out[k] = true
+			queue = append(queue, k)
+		}
+	}
+	for len(queue) > 0 {
+		k := queue[0]
+		queue = queue[1:]
+		for _, p := range from[k] {
+			if !out[p] {
+				out[p] = true
+				queue = append(queue, p)
+			}
+		}
+	}
+	return out
+}
+
+// CredentialValues returns the locations in a configSchema of the default,
+// const, and items of enum and examples of the subschemas that mark a
+// credential, as markIndex finds them. They stand for credential values, so
+// the keys below them are masked like those of a config.
+func CredentialValues(schema any) [][]string {
+	var out [][]string
+	x := indexMarks(schema)
+	marked := x.marked()
+	for _, s := range x.maps {
+		if !marked[locKey(s.loc)] {
+			continue
+		}
+		for _, k := range []string{"default", "const"} {
+			if _, ok := s.m[k]; ok {
+				out = append(out, child(s.loc, k))
+			}
+		}
+		for _, k := range []string{"enum", "examples"} {
+			if l, ok := s.m[k].([]any); ok {
+				for i := range l {
+					out = append(out, child(child(s.loc, k), strconv.Itoa(i)))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// walkAny calls f for every map in a value, at any depth.
+func walkAny(v any, f func(map[string]any)) {
+	switch x := v.(type) {
+	case map[string]any:
+		f(x)
+		for _, k := range slices.Sorted(maps.Keys(x)) {
+			walkAny(x[k], f)
+		}
+	case []any:
+		for _, item := range x {
+			walkAny(item, f)
+		}
+	}
+}

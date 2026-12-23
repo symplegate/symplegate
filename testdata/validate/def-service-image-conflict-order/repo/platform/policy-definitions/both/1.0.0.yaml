@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: both
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [reads-body, can-reject]
+    configSchema: { type: object }
+  implementation:
+    type: extProc
+    service: svcb
+    local:
+      image: registry.internal/b:1
+      digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    timeout: 200ms
+    onFailure: deny

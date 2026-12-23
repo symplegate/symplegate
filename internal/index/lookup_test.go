@@ -124,22 +124,35 @@ func TestNamedPolicyLookup(t *testing.T) {
 	for _, c := range []struct {
 		from, name string
 		want       Status
+		in         string // the group the policy is found in, "" for the platform
 	}{
-		{"a/b/c", "p", Found},
-		{"a/b/c", "bad", Unknown},
-		{"a/b/c", "plat", Found},
-		{"a/b/c", "gone", Unknown},
-		{"a/b/c", "none", NotFound},
-		{"a", "p", Found},
-		{"x/y", "none", Unknown},
-		{"u", "plat", Unknown},
-		{"", "p", NotFound},
-		{"", "plat", Found},
-		{"", "gone", Unknown},
-		{"", "broken", Unknown},
+		{"a/b/c", "p", Found, "a"},
+		{"a/b/c", "bad", Unknown, ""},
+		{"a/b/c", "plat", Found, ""},
+		{"a/b/c", "gone", Unknown, ""},
+		{"a/b/c", "none", NotFound, ""},
+		{"a", "p", Found, "a"},
+		{"x/y", "none", Unknown, ""},
+		{"u", "plat", Unknown, ""},
+		{"", "p", NotFound, ""},
+		{"", "plat", Found, ""},
+		{"", "gone", Unknown, ""},
+		{"", "broken", Unknown, ""},
 	} {
-		if got := ix.NamedPolicy(c.from, c.name); got != c.want {
+		e, g, got := ix.NamedPolicy(c.from, c.name)
+		if got != c.want {
 			t.Errorf("NamedPolicy(%q, %q) = %d, want %d", c.from, c.name, got, c.want)
+		}
+		if found := e != nil && e.Ref.V == "jwt@1"; found != (c.want == Found) {
+			t.Errorf("NamedPolicy(%q, %q) returned %v, want the named policy only when found", c.from, c.name, e)
+		}
+		if in := ""; g != nil || c.in != "" {
+			if g != nil {
+				in = g.Path
+			}
+			if in != c.in {
+				t.Errorf("NamedPolicy(%q, %q) found it in group %q, want %q", c.from, c.name, in, c.in)
+			}
 		}
 	}
 	a, u := ix.Groups["a"], ix.Groups["u"]

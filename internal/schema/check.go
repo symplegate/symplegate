@@ -19,6 +19,11 @@ import (
 // CodeSchema is the finding of the schema stage.
 var CodeSchema = finding.Define("SCHEMA")
 
+// CodeDefSchemaInvalid is the finding of a configSchema that is no valid
+// JSON Schema of draft 2020-12, refers outside itself or uses an extension
+// wrongly (spec 001, Policies and definitions).
+var CodeDefSchemaInvalid = finding.Define("DEF_SCHEMA_INVALID")
+
 // Violation is a SCHEMA finding and the instance location it is about: map
 // keys and list indexes, one token each, from the root of the document. The
 // decode stage leaves out the part of the resource that contains it.
@@ -34,7 +39,7 @@ type Violation struct {
 // validated against the schema of its kind, with one finding per problem as
 // report counts them. An error means the embedded schemas are broken.
 func Check(r *load.Resource) ([]Violation, error) {
-	c := checker{root: r.Doc.Root, doc: r.Doc, units: []finding.Unit{r.Unit()}}
+	c := checker{locator: documentLocator(r.Doc), units: []finding.Unit{r.Unit()}, code: CodeSchema}
 	if c.envelope(r) || r.Left {
 		return c.out, nil
 	}
@@ -52,10 +57,12 @@ func Check(r *load.Resource) ([]Violation, error) {
 }
 
 type checker struct {
-	root  *source.Node
-	doc   *source.Document
+	locator
 	units []finding.Unit
-	out   []Violation
+	// code is the code of the findings: SCHEMA for a document, the code of
+	// a rule for a configSchema or a config.
+	code finding.Code
+	out  []Violation
 }
 
 // envelope reports a document that is no resource of spec 001, and whether
@@ -90,7 +97,7 @@ func (c *checker) envelope(r *load.Resource) bool {
 func (c *checker) add(location []string, n *source.Node, format string, args ...any) {
 	c.out = append(c.out, Violation{
 		Finding: finding.Finding{
-			Code:     CodeSchema,
+			Code:     c.code,
 			Severity: finding.Error,
 			Position: finding.Position{File: n.File, Line: n.Line, Column: n.Column},
 			Message:  fmt.Sprintf(format, args...),
@@ -102,7 +109,7 @@ func (c *checker) add(location []string, n *source.Node, format string, args ...
 
 // addStart reports at the start of the document.
 func (c *checker) addStart(location []string, format string, args ...any) {
-	c.add(location, &source.Node{File: c.root.File, Line: c.doc.Line, Column: c.doc.Column}, format, args...)
+	c.add(location, c.start, format, args...)
 }
 
 // report writes the findings of one validation (spec 001, Common envelope):
@@ -370,8 +377,23 @@ func child(location []string, token string) []string {
 	return append(slices.Clip(location), token)
 }
 
+// locator finds the nodes of a tree by location and names them in
+// messages: a document, or a value inside one such as a configSchema.
+type locator struct {
+	root *source.Node
+	// start is where the root itself is reported as a key: the start of a
+	// document, or the key of the field whose value is the root.
+	start *source.Node
+	// base is the path of the root in messages, empty for a document.
+	base string
+}
+
+func documentLocator(doc *source.Document) locator {
+	return locator{root: doc.Root, start: &source.Node{File: doc.Root.File, Line: doc.Line, Column: doc.Column}}
+}
+
 // value is the node at location, or the nearest node above it that exists.
-func (c *checker) value(location []string) *source.Node {
+func (c *locator) value(location []string) *source.Node {
 	for l := location; ; l = l[:len(l)-1] {
 		if _, v, ok := c.root.At(l); ok {
 			return v
@@ -384,7 +406,7 @@ func (c *checker) value(location []string) *source.Node {
 
 // key is the key node of the entry at location; for a list item its first
 // key, or the item itself if it is no map with keys.
-func (c *checker) key(location []string) *source.Node {
+func (c *locator) key(location []string) *source.Node {
 	k, v, ok := c.root.At(location)
 	switch {
 	case !ok:
@@ -392,7 +414,7 @@ func (c *checker) key(location []string) *source.Node {
 	case k != nil:
 		return k
 	case len(location) == 0:
-		return &source.Node{File: c.root.File, Line: c.doc.Line, Column: c.doc.Column}
+		return c.start
 	case v.Kind == source.Mapping && len(v.Content) > 0:
 		return v.Content[0]
 	}
@@ -402,14 +424,14 @@ func (c *checker) key(location []string) *source.Node {
 // entry is where a missing field is reported (spec 001, Findings): the key
 // of the entry that lacks it, the first key of a list item, or the start of
 // the document for a top-level field.
-func (c *checker) entry(location []string) *source.Node {
+func (c *locator) entry(location []string) *source.Node {
 	return c.key(location)
 }
 
 // field is where a finding about a field as a whole is reported (spec 001,
 // Findings): the key if its value is a map, as for a missing field, and the
 // value otherwise.
-func (c *checker) field(location []string) *source.Node {
+func (c *locator) field(location []string) *source.Node {
 	if _, v, ok := c.root.At(location); ok && v.Kind == source.Mapping {
 		return c.key(location)
 	}
@@ -418,20 +440,22 @@ func (c *checker) field(location []string) *source.Node {
 
 // prefix is the path of the entry a message is about, followed by ": ", or
 // nothing for the document itself.
-func (c *checker) prefix(location []string) string {
-	if len(location) == 0 {
-		return ""
+func (c *locator) prefix(location []string) string {
+	if p := c.path(location); p != "" {
+		return p + ": "
 	}
-	return c.path(location) + ": "
+	return ""
 }
 
 // path writes a location as messages name fields: keys joined by ".", list
-// indexes in brackets, without the leading spec.
-func (c *checker) path(location []string) string {
-	if len(location) == 1 && location[0] == "spec" {
+// indexes in brackets, without the leading spec of a document, after the
+// path of the root.
+func (c *locator) path(location []string) string {
+	if c.base == "" && len(location) == 1 && location[0] == "spec" {
 		return "spec"
 	}
 	var b strings.Builder
+	b.WriteString(c.base)
 	n := c.root
 	for i, token := range location {
 		isIndex := n != nil && n.Kind == source.Sequence
@@ -439,7 +463,7 @@ func (c *checker) path(location []string) string {
 			_, n, _ = n.At([]string{token})
 		}
 		switch {
-		case i == 0 && token == "spec":
+		case c.base == "" && i == 0 && token == "spec":
 			continue
 		case isIndex:
 			fmt.Fprintf(&b, "[%s]", token)

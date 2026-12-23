@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: check
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    defaultPhase: { request: custom, response: nope }
+    capabilities: [can-reject]
+    configSchema: { type: object }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

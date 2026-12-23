@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      policies:
+        - ref: api-key@1
+          config:
+            key: { credential: gateway/key, zx81q-added: zx81q-value }
+  policies:
+    keyed:
+      config:
+        key: { credential: gateway/key, zx81q-other: [null] }
+    changed:
+      config:
+        key: { credential: [zx81q-list] }

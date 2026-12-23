@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  title: sales
+spec:
+  owner: team-sales@example.com
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      policies:
+        - { ref: api-key@1, config: { key: { zx81q-unnamed: .inf } } }

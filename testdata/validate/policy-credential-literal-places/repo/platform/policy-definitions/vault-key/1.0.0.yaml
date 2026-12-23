@@ -1,0 +1,26 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: vault-key
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      $defs:
+        secret: { x-type: credential }
+      properties:
+        primary: { $ref: "#/$defs/secret" }
+        list: { type: array, items: { x-type: credential } }
+        alternatives:
+          anyOf:
+            - { type: object, properties: { token: { x-type: credential } }, required: [token] }
+            - { type: string }
+      patternProperties:
+        "^extra-": { x-type: credential }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

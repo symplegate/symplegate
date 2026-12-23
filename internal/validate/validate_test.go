@@ -43,7 +43,7 @@ func TestFindingsOfSeveralVariants(t *testing.T) {
 		return []finding.Finding{f(6, "per environment", "a")}
 	}
 	ixs := []*index.Index{{Base: true}, {Env: ""}, {Env: "prod"}, {Env: "test"}, {Env: "zeta"}}
-	got := finding.Sort(runRules(ixs, []rule{{everyVariant, every}, {once, onceOnly}, {perEnvironment, perEnv}}, time.Time{}))
+	got := finding.Sort(runRules(ixs, []rule{{everyVariant, every}, {once, onceOnly}, {perEnvironment, perEnv}}, time.Time{}, nil))
 	var lines []string
 	for _, f := range got {
 		lines = append(lines, fmt.Sprintf("%d %s %v", f.Line, f.Message, f.Units))
@@ -104,7 +104,7 @@ func TestContractPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	for _, f := range finding.Sort(runRules(built.Variants(), []rule{{everyVariant, contractPlan}}, time.Time{})) {
+	for _, f := range finding.Sort(runRules(built.Variants(), []rule{{everyVariant, contractPlan}}, time.Time{}, nil)) {
 		got = append(got, fmt.Sprintf("%s:%d:%d %s %s %v", f.File, f.Line, f.Column, f.Code, f.Message, f.Units))
 	}
 	want := []string{`groups/billing/plan.yaml:3:61 CONTRACT_PLAN plan "platinum" does not exist in api invoices [{2 billing:app>billing:invoices}]`}
@@ -137,7 +137,7 @@ func TestMovedFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	for _, f := range finding.Sort(runRules(built.Variants(), []rule{{everyVariant, clientIDDuplicate}, {everyVariant, upstreamTLS}}, time.Time{})) {
+	for _, f := range finding.Sort(runRules(built.Variants(), []rule{{everyVariant, clientIDDuplicate}, {everyVariant, upstreamTLS}}, time.Time{}, nil)) {
 		got = append(got, fmt.Sprintf("%s:%d:%d %s %s %v", f.File, f.Line, f.Column, f.Code, f.Message, f.Units))
 	}
 	want := []string{
@@ -187,7 +187,7 @@ func TestReferencesNotLookedUp(t *testing.T) {
 		t.Fatalf("the inputs are not valid: %v", fs)
 	}
 	var got []string
-	for _, f := range finding.Sort(runRules(built.Variants(), []rule{{once, platformReferences}, {everyVariant, groupReferences}}, time.Time{})) {
+	for _, f := range finding.Sort(runRules(built.Variants(), []rule{{once, platformReferences}, {everyVariant, groupReferences}}, time.Time{}, nil)) {
 		got = append(got, fmt.Sprintf("%s:%d %s %s", f.File, f.Line, f.Code, f.Message))
 	}
 	want := []string{`groups/billing.yaml:56 REF_NOT_FOUND exemptions.control.scope.api: api "receipts" does not exist in group billing`}
@@ -222,7 +222,7 @@ func TestMovedToTheFirstPart(t *testing.T) {
 		return []finding.Finding{f}
 	}
 	var got []string
-	for _, f := range finding.Sort(runRules(built.Variants(), []rule{{everyVariant, parts}}, time.Time{})) {
+	for _, f := range finding.Sort(runRules(built.Variants(), []rule{{everyVariant, parts}}, time.Time{}, nil)) {
 		got = append(got, fmt.Sprintf("%s:%d:%d %s", f.File, f.Line, f.Column, f.Message))
 	}
 	want := []string{"groups/a.prod.yaml:6:22 parts (in prod)", "groups/a.yaml:5:10 parts on the base"}
@@ -256,7 +256,7 @@ func TestReferencesToUnknownTargets(t *testing.T) {
 	if !slices.Equal(schema, wantSchema) {
 		t.Fatalf("the inputs:\n%q\nwant\n%q", schema, wantSchema)
 	}
-	if got := runRules(built.Variants(), []rule{{once, platformReferences}, {everyVariant, groupReferences}}, time.Time{}); len(got) > 0 {
+	if got := runRules(built.Variants(), []rule{{once, platformReferences}, {everyVariant, groupReferences}}, time.Time{}, nil); len(got) > 0 {
 		t.Errorf("findings: %v", got)
 	}
 }
@@ -272,7 +272,7 @@ func TestRoutePathsAsWritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := runRules(built.Variants(), []rule{{everyVariant, apiRouteDuplicate}}, time.Time{}); len(got) > 0 {
+	if got := runRules(built.Variants(), []rule{{everyVariant, apiRouteDuplicate}}, time.Time{}, nil); len(got) > 0 {
 		t.Errorf("findings: %v", got)
 	}
 }

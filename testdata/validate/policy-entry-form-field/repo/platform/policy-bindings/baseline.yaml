@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: {}
+  require:
+    - { ref: jwt@1, oneOf: [jwt@1] }
+    - category: authentication
+      oneOf: [jwt@1]
+      config: { issuer: https://issuer.example.com }
+      id: auth
+      directions: [request]
+  reason: Every API is checked

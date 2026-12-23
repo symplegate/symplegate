@@ -1,0 +1,38 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: check
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities:
+      - { name: reads-body, when: config.nope }
+      - { name: can-reject, when: config.level }
+      - { name: modifies-body, when: config.listed }
+      - { name: modifies-headers, when: config.nested.enabled }
+      - { name: logs-headers, when: config.referenced }
+      - { name: logs-body, when: config.nullable }
+      - { name: logs-metadata, when: config.flag }
+      - { name: reads-secrets, when: config.inall }
+      - { name: calls-external, when: config.open }
+    configSchema:
+      type: object
+      $defs:
+        flag: { type: boolean }
+      allOf:
+        - properties: { inall: { type: boolean } }
+      properties:
+        nullable: { type: [boolean, "null"] }
+        open: true
+        level: { type: string }
+        listed: { type: [boolean] }
+        nested:
+          type: object
+          properties:
+            enabled: { type: boolean }
+        referenced: { $ref: "#/$defs/flag" }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

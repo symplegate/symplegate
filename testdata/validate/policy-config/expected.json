@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 31,
+      "message": "apis.invoices.policies[0].config.requests: must be at least 1"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 39,
+      "message": "apis.invoices.policies[0].config.per: must be one of 1s, 1m, 1h"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 43,
+      "message": "apis.invoices.policies[0].config.burst: unknown field"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 3
+  }
+}

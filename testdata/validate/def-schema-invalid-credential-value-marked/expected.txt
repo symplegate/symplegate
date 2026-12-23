@@ -1,0 +1,9 @@
+platform/policy-definitions/check/1.0.0.yaml:16:51: error DEF_SCHEMA_INVALID interface.configSchema.properties.token.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential
+platform/policy-definitions/check/1.0.0.yaml:16:73: error DEF_SCHEMA_INVALID interface.configSchema.properties.token.enum[0]: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential
+platform/policy-definitions/check/1.0.0.yaml:17:58: error DEF_SCHEMA_INVALID interface.configSchema.properties.other.const: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential
+platform/policy-definitions/leaky/1.0.0.yaml:16:33: error SCHEMA interface.configSchema.properties.token.default.<key>: the value cannot be represented in JSON
+platform/policy-definitions/leaky/1.0.0.yaml:17:37: error SCHEMA interface.configSchema.properties.token.const.<key>: the value cannot be represented in JSON
+platform/policy-definitions/leaky/1.0.0.yaml:18:36: error SCHEMA interface.configSchema.properties.token.enum[0].<key>: the value cannot be represented in JSON
+platform/policy-definitions/leaky/1.0.0.yaml:19:43: error SCHEMA interface.configSchema.properties.token.examples[0].<key>: the value cannot be represented in JSON
+platform/policy-definitions/leaky/1.0.0.yaml:20:52: error SCHEMA interface.configSchema.properties.plain.default.visible: the value cannot be represented in JSON
+8 errors, 0 warnings in 5 files

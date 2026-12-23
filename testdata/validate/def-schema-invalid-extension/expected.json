@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 14,
+      "column": 37,
+      "message": "interface.configSchema.properties.a.x-merge: must be one of intersect, min, max, override"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 15,
+      "column": 36,
+      "message": "interface.configSchema.properties.b.x-type: must be one of credential, file, duration, cidr"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 16,
+      "column": 50,
+      "message": "interface.configSchema.properties.c.x-from: must be one of api.openapi, api.wsdl"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 17,
+      "column": 36,
+      "message": "interface.configSchema.properties.d.x-from: needs x-type: file"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 18,
+      "column": 54,
+      "message": "interface.configSchema.properties.e.x-from: needs x-type: file"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 4
+  }
+}

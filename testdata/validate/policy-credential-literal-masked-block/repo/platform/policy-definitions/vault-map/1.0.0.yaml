@@ -1,0 +1,25 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: vault-map
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        keys: { type: object, additionalProperties: { x-type: credential } }
+        key: { x-type: credential }
+        list: { type: array, items: { x-type: credential } }
+        nested:
+          type: object
+          properties:
+            inner: { type: object }
+      allOf:
+        - properties: { key: { properties: { inner: { x-type: credential } } } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

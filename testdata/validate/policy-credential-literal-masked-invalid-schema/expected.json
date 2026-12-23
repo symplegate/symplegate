@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 59,
+      "message": "apis.invoices.policies[0].config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 90,
+      "message": "apis.invoices.policies[0].config.other.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 57,
+      "message": "apis.invoices.policies[1].config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 73,
+      "message": "apis.invoices.policies[2].config.secretkey.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/legacy/1.0.0.yaml",
+      "line": 14,
+      "column": 89,
+      "message": "interface.configSchema.definitions.apiKey.default.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/lookaround/1.0.0.yaml",
+      "line": 14,
+      "column": 9,
+      "message": "interface.configSchema.patternProperties: key \"^(?=secret)\" must be a regular expression in the syntax of Go's regexp package (RE2)"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/twice/1.0.0.yaml",
+      "line": 15,
+      "column": 27,
+      "message": "interface.configSchema.$defs.alpha.$anchor: the same anchor as interface.configSchema.$defs.zeta.$anchor"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 6
+  }
+}

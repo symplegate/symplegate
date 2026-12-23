@@ -1,0 +1,10 @@
+groups/billing/group.prod.yaml:12:13: error OVERRIDE_STRUCTURE policies.keyed.config.key.<key>: must be a single value, as in the Group
+groups/billing/group.prod.yaml:13:11: error OVERRIDE_STRUCTURE policies.keyed.config.key.<key>: does not exist in the Group; an override cannot add it
+groups/billing/group.prod.yaml:18:13: error OVERRIDE_STRUCTURE policies.deep.config.key.<key>.<key>: does not exist in the Group; an override cannot add it
+groups/billing/group.yaml:14:19: error SCHEMA apis.invoices.policies[0].config.keys: the value cannot be represented in JSON
+groups/billing/group.yaml:19:15: error POLICY_CREDENTIAL_LITERAL apis.invoices.policies[1].config.key: must be a reference { credential: <path> } to the secret store
+groups/billing/group.yaml:25:38: error SCHEMA apis.invoices.policies[2].config.keys.one[0].<key>: the value cannot be represented in JSON
+groups/billing/group.yaml:26:98: error SCHEMA apis.invoices.policies[2].config.list[1].<key>: the value cannot be represented in JSON
+groups/billing/group.yaml:32:11: error POLICY_CREDENTIAL_LITERAL policies.keyed.config.key: must be a reference { credential: <path> } to the secret store
+groups/billing/group.yaml:38:11: error POLICY_CREDENTIAL_LITERAL policies.deep.config.key: must be a reference { credential: <path> } to the secret store
+9 errors, 0 warnings in 6 files

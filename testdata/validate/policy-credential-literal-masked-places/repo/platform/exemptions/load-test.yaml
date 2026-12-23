@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: load-test
+spec:
+  ref: api-key
+  binding: baseline
+  mode: replace
+  replacement: { ref: api-key@1, config: { key: { zx81q-exemption: .inf } } }
+  scope: { api: billing:invoices }
+  reason: Load test
+  expires: 2027-09-30

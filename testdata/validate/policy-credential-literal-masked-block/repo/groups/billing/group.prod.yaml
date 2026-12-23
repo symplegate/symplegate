@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  policies:
+    keyed:
+      config:
+        key:
+          zx81q-block:
+            zx81q-deeper: 1
+          zx81q-added: x
+    deep:
+      config:
+        key:
+          zx81q-outer:
+            zx81q-first-added: 1

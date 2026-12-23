@@ -1,0 +1,5 @@
+groups/billing/group.prod.yaml:12:18: error POLICY_CREDENTIAL_LITERAL apis.invoices.policies[0].config.key: must be a reference { credential: <path> } to the secret store (in prod)
+groups/billing/group.prod.yaml:16:55: error SCHEMA policies.keyed.config.key.<key>[0]: must not be null
+groups/billing/group.prod.yaml:19:28: error OVERRIDE_STRUCTURE policies.changed.config.key.<key>: must be a single value, as in the Group
+groups/billing/group.yaml:27:27: error SCHEMA policies.infinite.config.key.<key>: the value cannot be represented in JSON
+4 errors, 0 warnings in 5 files

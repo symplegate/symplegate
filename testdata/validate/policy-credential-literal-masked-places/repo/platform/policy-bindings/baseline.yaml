@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: {}
+  require:
+    - { ref: api-key@1, config: { key: { zx81q-binding: .inf } } }
+  reason: Every API is checked

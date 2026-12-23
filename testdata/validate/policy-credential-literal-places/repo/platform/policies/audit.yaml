@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: audit
+spec:
+  ref: api-key@1
+  config: { key: zx81q-policy }

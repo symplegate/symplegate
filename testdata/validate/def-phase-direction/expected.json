@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_PHASE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 10,
+      "column": 38,
+      "message": "interface.defaultPhase.response: the definition has no direction response"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

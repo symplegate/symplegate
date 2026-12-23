@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 16,
+      "message": "apis.invoices.policies[1].ref: definition \"rate-limit\" is also in apis.invoices.policies[0], and neither has an id"
+    },
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 16,
+      "message": "apis.invoices.policies[2].ref: definition \"rate-limit\" is also in apis.invoices.policies[0], and neither has an id"
+    },
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 16,
+      "message": "apis.invoices.policies[2].ref: definition \"rate-limit\" has no version that matches rate-limit@2"
+    },
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 36,
+      "message": "apis.invoices.policies[4].id: apis.invoices.policies[3] has the same id"
+    },
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 36,
+      "message": "apis.invoices.policies[5].id: apis.invoices.policies[3] has the same id"
+    },
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 31,
+      "column": 20,
+      "message": "apis.invoices.routes[1].policies[1].ref: definition \"rate-limit\" is also in apis.invoices.routes[1].policies[0], and neither has an id"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 5,
+    "files": 3
+  }
+}

@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  policies:
+    broken:
+      config: { key: { credential: gateway/key, zx81q-broken: null } }
+    changed:
+      ref: api-key@1

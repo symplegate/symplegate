@@ -33,9 +33,21 @@ var forms = map[string]string{
 	"policydefinition.json#/$defs/interface/properties/capabilities/items/properties/when": "config. followed by the name of a property",
 }
 
-// formats describes each format the kind schemas assert.
+// formats describes each format the kind schemas and the metaschema of a
+// configSchema assert.
 var formats = map[string]string{
-	"date": "a date in the form YYYY-MM-DD that exists in the calendar",
+	"date":          "a date in the form YYYY-MM-DD that exists in the calendar",
+	"regex":         "a regular expression in the syntax of Go's regexp package (RE2)",
+	"uri":           "a URI",
+	"uri-reference": "a URI reference",
+}
+
+// metaForms describes the patterns of the metaschema of draft 2020-12 that
+// a configSchema can fail, by the location of the schema that holds them:
+// that of $anchor and $dynamicAnchor. The pattern of $id is never
+// reported, because $id is not allowed (TestCompileConfig).
+var metaForms = map[string]string{
+	"https://json-schema.org/draft/2020-12/meta/core#/$defs/anchorString": "a name of letters, digits, hyphens, dots and underscores that begins with a letter or an underscore",
 }
 
 // typeNames are the JSON types in the words of a YAML file.
@@ -66,11 +78,19 @@ func describe(k jsonschema.ErrorKind, schemaURL string) string {
 	case *kind.Enum:
 		var want []string
 		for _, w := range k.Want {
-			want = append(want, fmt.Sprint(w))
+			text, ok := scalar(w)
+			if !ok {
+				return "must be one of the values that the configSchema lists"
+			}
+			want = append(want, text)
 		}
 		return "must be one of " + strings.Join(want, ", ")
 	case *kind.Const:
-		return fmt.Sprintf("must be %v", k.Want)
+		text, ok := scalar(k.Want)
+		if !ok {
+			return "must be the value that the configSchema fixes"
+		}
+		return "must be " + text
 	case *kind.Format:
 		if f, ok := formats[k.Want]; ok {
 			return "must be " + f
@@ -78,6 +98,9 @@ func describe(k jsonschema.ErrorKind, schemaURL string) string {
 		return "must have the format " + k.Want
 	case *kind.Pattern:
 		if f, ok := forms[strings.TrimPrefix(schemaURL, base)]; ok {
+			return "must be " + f
+		}
+		if f, ok := metaForms[schemaURL]; ok {
 			return "must be " + f
 		}
 		return "does not have the required form"
@@ -119,9 +142,49 @@ func describe(k jsonschema.ErrorKind, schemaURL string) string {
 	case *kind.MultipleOf:
 		return "must be a multiple of " + number(k.Want)
 	case *kind.Not:
+		if strings.HasPrefix(schemaURL, configURL) {
+			return "has a form that the configSchema rules out"
+		}
 		return "is not allowed here"
+	case *kind.AnyOf:
+		if strings.HasSuffix(schemaURL, "/meta/validation#/properties/type") {
+			return "must be a type name or a list of type names"
+		}
+		return "matches none of the forms that the configSchema allows here"
+	case *kind.OneOf:
+		if len(k.Subschemas) > 1 {
+			return "matches more than one of the forms that the configSchema allows here"
+		}
+		return "matches none of the forms that the configSchema allows here"
+	case *kind.Contains:
+		return "has no item of the form that the configSchema requires"
+	case *kind.MinContains:
+		return fmt.Sprintf("must have at least %d items of the form that the configSchema requires", k.Want)
+	case *kind.MaxContains:
+		return fmt.Sprintf("must have at most %d items of the form that the configSchema names", k.Want)
 	}
 	return "does not match the schema"
+}
+
+// scalar writes a value of a schema as a message quotes it: a string as it
+// is, null, true, false and numbers as in JSON. A map or a list is not
+// written.
+func scalar(v any) (string, bool) {
+	switch v := v.(type) {
+	case nil:
+		return "null", true
+	case string:
+		return v, true
+	case bool:
+		return fmt.Sprint(v), true
+	case map[string]any, []any:
+		return "", false
+	}
+	r, ok := new(big.Rat).SetString(fmt.Sprint(v))
+	if !ok {
+		return fmt.Sprint(v), true
+	}
+	return number(r), true
 }
 
 func number(r *big.Rat) string {
@@ -131,7 +194,10 @@ func number(r *big.Rat) string {
 	if r.IsInt() {
 		return r.Num().String()
 	}
-	return r.FloatString(6)
+	// A bound written in a file is a terminating decimal; 40 places are
+	// more than YAML numbers have.
+	text := strings.TrimRight(r.FloatString(40), "0")
+	return strings.TrimSuffix(text, ".")
 }
 
 // condition is the field an if of the kind schemas tests. Each if tests one
@@ -241,6 +307,12 @@ func (ks *kindSchemas) notRequired(schemaURL string) (string, bool) {
 // condition of the then or the dependent schema it belongs to, or the kind
 // it is in.
 func (ks *kindSchemas) falseReason(schemaURL string) string {
+	if strings.HasPrefix(schemaURL, configURL) {
+		if strings.TrimPrefix(schemaURL, configURL) == "#" {
+			return "not allowed, as the configSchema is false"
+		}
+		return "not allowed here by the configSchema"
+	}
 	file, fragment, ok := split(schemaURL)
 	if !ok {
 		return "not allowed here"
