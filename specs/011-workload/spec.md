@@ -1,0 +1,540 @@
+# 011 Workload
+
+Status: draft
+
+`gwr workload render` turns the platform's `Gateway` into everything a cluster needs to run it: the containers of the pod (Envoy, agent, local services), their configuration, volumes and probes, and the Envoy bootstrap. The result is a container fragment, Helm values, a Kustomize patch or a complete set of manifests. This spec also defines the `Gateway` kind and how its values differ per environment.
+
+Background: [docs/concept.md](../../docs/concept.md), sections "Agent as Sidecar", "Local ext_proc Services" and "Integrating Local Services". The agent is defined in [spec 004](../004-agent/spec.md), the validators, which are the first local services, in [spec 010](../010-validators/spec.md), the Envoy configuration itself in [spec 003](../003-renderer/spec.md).
+
+Statements about Envoy and Kubernetes are marked: **tested** means tried in a throwaway cluster (Kubernetes 1.37, the official Envoy image 1.40.2, small stand-ins for agent and services), **documented** refers to the documentation or source of the project, **assessed** is neither. The content of this spec is decided as proposed (Andreas, 2026-12-23), except where it says proposal and the open questions at the end.
+
+## Requirements covered
+
+| ID | Requirement | Covered here | Phase |
+| --- | --- | --- | --- |
+| C-09 | `workload render` | command and output formats | MVP (decided, open decision 3) |
+| E-11 | Local `ext_proc` services in the gateway pod | one container per service | MVP |
+| R-02 | Pinned Envoy version | image and digest from the `Gateway` | MVP |
+| R-03 | Deployment on Kubernetes | formats for Helm, Kustomize and plain manifests | MVP; Docker Compose later |
+| R-06 | Graceful connection draining | `preStop` hook, grace period | MVP |
+| R-09 | Ready only after configuration is loaded | start order and probes | MVP |
+| R-10 | Admin interface only via Unix socket | bootstrap | MVP |
+| C-18 | `gateway list` | see Several bundles | MVP (proposal) |
+| R-11 | Several gateways from one repository | see Several bundles | MVP (decided, Andreas, 2026-12-23) |
+| G-03 | Environments override values only | `GatewayOverride` | MVP |
+| S-01, S-06 | No secrets in outputs | only names of Kubernetes Secrets | MVP |
+| O-05 (part) | Envoy's own metrics | port and network policy; the endpoint is in spec 004 | MVP (decided, Andreas, 2026-12-23) |
+| R-14 | Hardened pod | see Hardening | MVP (decided, Andreas, 2026-12-23) |
+| C-10 | `workload verify` | not specified here | V1 (decided) |
+
+## Scope
+
+In scope: the `Gateway` and `GatewayOverride` kinds, the pod layout, UIDs and file permissions, ports, probes, memory and CPU, the Envoy bootstrap and arguments, the agent configuration, the output formats, and the order of workload and bundle changes.
+
+Out of scope:
+
+- `gwr workload verify` (C-10, V1) and the admission policy output (I-08, V1, spec 007).
+- What a local service does with its environment variables, and its endpoints (spec 010).
+- The reference Helm chart (R-03). This spec defines the values it receives and shows the template lines.
+- Docker Compose and VMs (R-03, R-04). The containers, variables and paths are the same there; the output format follows with `gwr run` (C-05).
+- The load balancer, Ingress, autoscaling, disruption budgets, affinity and namespaces. The organization adds them, e.g. with Kustomize on top of the output.
+
+## Overview
+
+```text
+platform/ ──► gwr workload render --gateway main --env prod ──► Helm, Argo CD, Flux, kubectl ──► pod
+platform/ + groups/ ──► gwr render, bundle, push ──► OCI registry ──► agent in the pod
+```
+
+The command reads only platform resources: the `Gateway` with its `GatewayOverride`, the `Environment` and every `PolicyDefinition` with a `local` block (decided). It renders every local service, not only those an API uses at the moment, so the first OAS policy of a team needs no rollout (decided). `localPolicies` can limit them.
+
+```text
+gwr workload render --platform <path>... [--gateway <name>] --env <env> [--bundle <name>]
+                    --format containers|helm-values|kustomize-patch|kubernetes
+                    [-o <file>] [--findings text|json|junit]
+```
+
+- One gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. `--gateway` can be left out if the platform inputs hold exactly one `Gateway` (proposal, spec 003).
+- The options name resources, not files. `gwr` reads everything below `--platform` and finds the `Gateway` by its `metadata.name` and the overrides by their gateway, environment and bundle. An override is never given on the command line, so a pipeline cannot forget one.
+- The result goes to standard output or to `-o`.
+- `--platform` is the input option of spec 001. `--source` and `--group` are accepted, so that a pipeline can use the same options for every command, but have no effect. There are no other scope options.
+- Findings go to standard error. `--findings` selects their format, because `--format` names the output. Exit codes as in spec 001; with an error nothing is written.
+- No network, no Git, no secret store. The same input gives the same bytes.
+
+## The Gateway kind
+
+```yaml
+# platform/gateways/main.yaml
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata:
+  name: main
+spec:
+  apis:
+    selector: {}                       # which APIs, spec 003
+  listener:
+    port: 8080
+    trustedProxies: 1
+    maxConnections: 10000
+  bundle:
+    repository: registry.internal/gatewright/bundles/main
+    allowedSources: [registry.internal/gateway/policies/]
+  envoy:
+    image: envoyproxy/envoy:v1.40.2
+    digest: sha256:8de97e65...
+    maxSubscriptions: 60
+  agent:
+    image: registry.internal/gateway-agent:0.1.0
+    digest: sha256:77aa01...
+    ca: files/ca-certificates/internal.pem
+  drainTime: 30s
+  replicas: 2
+  resources:
+    envoy: { cpu: "1", memory: 1Gi }
+    services:
+      wsdl-1-0-0: { memory: 1Gi }      # service names contain the image version (spec 010)
+  kubernetes:
+    registrySecret: gatewright-registry
+    monitoringNamespaces: [monitoring]
+```
+
+| Field | Required | Default | Meaning |
+| --- | --- | --- | --- |
+| `apis.selector`, `apis.groups` | `selector` | – | which APIs the gateway serves (spec 003) |
+| `localPolicies` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (proposal) |
+| `logging.level`, `logging.policies.<definition>` | no | `info` | level of the log lines of custom policies, for all or for one definition: `error`, `warning`, `info` or `debug` (decided, Andreas, 2026-12-23; spec 003, Logging of custom policies). A change is a route change, not a rollout |
+| `listener.port` | no | 8080 | port of the public listener, 1024 to 65535 (default decided, spec 003) |
+| `listener.trustedProxies` | no | 1 | see spec 003 (decided) |
+| `listener.maxConnections` | no | 10000 | connections of clients that Envoy accepts at the same time; more are closed at once |
+| `bundle.repository` | yes | – | repository the agent follows (spec 005); `--bundle` appends its name |
+| `bundle.allowedSources` | no | `[]` | prefixes of further repositories, needed for Wasm modules (spec 004) |
+| `envoy.image`, `envoy.digest` | yes | – | official image; its tag is the version (`v1.40.2`) |
+| `envoy.maxSubscriptions` | no | 60 | see File subscriptions |
+| `agent.image`, `agent.digest` | yes | – | its tag is the release version (spec 004) |
+| `agent.pollInterval`, `agent.credentialRefreshInterval` | no | `30s`, `15m` | decided, spec 004 |
+| `agent.ca` | no | – | PEM file with CA certificates of the registry and the secret store, in addition to the public ones |
+| `agent.status` | no | – | `{ repository, presenceInterval?, signingKey? }`, V1 (spec 004) |
+| `drainTime` | no | `30s` | how long Envoy drains before it stops |
+| `replicas` | no | – | without it the output has none, so an autoscaler can own the number |
+| `resources.envoy`, `resources.agent`, `resources.services.<service>` | no | see Memory and CPU | `{ cpu?, memory? }` as Kubernetes quantities |
+| `kubernetes.serviceAccount` | no | `gatewright-<gateway>`, with `--bundle` `gatewright-<gateway>--<bundle>` | the ServiceAccount that Vault knows |
+| `kubernetes.registrySecret` | no | – | name of a Secret of type `kubernetes.io/dockerconfigjson`, for the agent and for pulling images |
+| `kubernetes.credentialsVolume` | with a `file` secret store | – | a Kubernetes volume source, e.g. `csi` or `secret`, passed on unchanged and mounted at the `pathPrefix` of the secret store |
+| `kubernetes.monitoringNamespaces` | no | `[]` | namespaces that may read metrics, see NetworkPolicy |
+
+`Gateway` is a platform kind: it is accepted only from a platform input. Images are always written as `<image>@<digest>`.
+
+### Values per environment
+
+```yaml
+# platform/gateways/main.prod.yaml
+apiVersion: gatewright.org/v1alpha1
+kind: GatewayOverride
+metadata: { gateway: main, environment: prod }
+spec:
+  replicas: 4
+  agent: { pollInterval: 10s }
+```
+
+Decided (Andreas, 2026-12-23). `GatewayOverride` works like `GroupOverride` (spec 001): maps are merged, single values and lists are replaced, `null` is not allowed. Like `group` there, `metadata.gateway` refers to the `Gateway` that is changed. An override has no name of its own, so `metadata.name` is not allowed (`SCHEMA`), and the file name means nothing (decided, Andreas, 2026-12-23). Two overrides for the same gateway, environment and bundle are `LOAD_DUPLICATE`. It differs in two points:
+
+- A key need not exist in the `Gateway`, because the schema fixes all names and the platform team owns both resources.
+- `apis` is not allowed (`SCHEMA`), so a gateway serves the same APIs by the same rule in every environment (G-03).
+
+The `Gateway` itself must be complete. `gwr render` uses the merged result as well, e.g. for `BUNDLE_AGENT_VERSION`.
+
+**Why a kind of its own** and not a map `environments` inside the `Gateway`: it is the form teams already know from groups, the merge exists, and the production values can have their own approver, because approval works by file (`CODEOWNERS`).
+
+### Several bundles
+
+A `Gateway` is the definition for all APIs it selects. Whether one set of pods serves all of them differs between organizations: one for everything, one per group, one per area. Gatewright prescribes none of these (Andreas, 2026-12-23), so the `Gateway` says nothing about it. All are possible from the first version (R-11; decided, Andreas, 2026-12-23). The rest of this section is a proposal.
+
+Without further options a gateway has one bundle per environment. The pipeline can split it into several by giving each a name; each bundle then has pods of its own:
+
+```text
+gwr render          --gateway main --env prod --bundle finance --group billing,accounting ...
+gwr workload render --gateway main --env prod --bundle finance ...
+```
+
+The first command says what the bundle `finance` contains, the second creates the pods that load it. The name is what connects the two: `workload render` writes it into the configuration of the agent, and the agent in the running pod pulls the bundle. A bundle is therefore identified by gateway, name and environment.
+
+| | Without `--bundle` | `--bundle finance --group billing,accounting` |
+| --- | --- | --- |
+| Contains | every API the `Gateway` selects | those of them that belong to `billing`, `accounting` or their subgroups |
+| Bundle in the registry | `…/bundles/main:prod` | `…/bundles/main/finance:prod` |
+| Kubernetes resources | `gatewright-main` | `gatewright-main--finance` |
+| Manifest | `gateway: main` | `gateway: main`, `bundle: finance` |
+
+- **The name** is free and follows the name pattern of spec 001, without `--`; anything else is a usage error (exit code 2). The name of a `Gateway` must not contain `--` either (`SCHEMA`), so two bundles never get the same Kubernetes name. Names of more than 63 characters are shortened like the names of spec 003.
+- **Why a name is needed.** The agent follows a tag named after the environment, e.g. `prod`. If several bundles shared a repository, each push would replace the configuration of all others. The agent also refuses a bundle with another name than its own.
+- **`--group` alone stays a preview** that `push` refuses (spec 005), because all other groups would be lost. Only together with `--bundle` does it name the complete content. `--bundle` without `--group` contains everything the `Gateway` selects.
+- **All inputs are still needed**, because contracts name clients of other groups. As with every scope, an error in `sales` does not stop the bundle `finance`, unless one of its own resources refers to what is broken.
+- **Policies, contracts and clients** are the same in every form. A bundle contains every contract for its APIs, also of clients from other groups.
+- **An API may be part of several bundles**, e.g. `sales/orders` in one for `sales` and in one of its own. Rate limits then count in each separately.
+- **The load balancer** must send each host to pods that serve it. That lies outside Gatewright.
+- **Removing.** If none of its groups has an API any more, the bundle has no group and the gateway answers `unknown_host`. The pipeline must remove the pods from the cluster; pods whose bundle nobody renders any more keep serving the last one.
+
+**Values for one bundle.** A `GatewayOverride` names a `bundle`, an `environment` or both; naming neither is `SCHEMA`:
+
+```yaml
+kind: GatewayOverride
+metadata: { gateway: main, bundle: finance }
+spec:
+  replicas: 4
+  localPolicies: [oas-validation, wsdl-validation]
+```
+
+The order is `Gateway`, override for the environment, for the bundle, for both; the later one wins. `bundle.repository` can differ per environment, but not per bundle (`SCHEMA`), because the name is appended to it.
+
+**`localPolicies`.** Without it every local service runs in every pod, and that adds up with many bundles: with both validators a pod needs 2 GiB of memory by default, without them 768 MiB. For 100 bundles with 2 replicas each these are 400 or 150 GiB per environment. The entries are names of `PolicyDefinition`s without a version, so a new release of a validator needs no change here. If an API uses a policy whose service does not run in the pods of its bundle, `gwr render` reports `GATEWAY_SERVICE_MISSING`. Without this check only the agent would notice and refuse the bundle. `gwr validate` does not know the bundles and reports it only if the service runs neither by the `Gateway` nor by one of its overrides. A pipeline that wants the exact answer in the pull request runs `gwr render` for its bundles there.
+
+**What `gwr` cannot check.** It does not know which bundles exist. It notices neither a group that the pipeline forgot nor an override with a misspelled `bundle`. `gwr workload render` therefore names the overrides it merged on standard error, and `gwr gateway list` (C-18) gives the pipeline the groups:
+
+```text
+gwr gateway list --platform <path>... [--source [<group-path>=]<path>]... [--env <env>,...] [--format text|json]
+```
+
+It prints one line per gateway, environment and group with at least one API there, sorted, e.g. `main prod billing`. `json` is a flat array: `{"gateway": "main", "environment": "prod", "group": "billing", "hosts": ["invoices.example.com"]}`. A pipeline with one bundle per group can use it directly as its job matrix, so a new group needs no change to the pipeline. The hosts help to configure the load balancer.
+
+**Rejected:**
+
+- A field `deployment: perGroup` in the `Gateway`: it prescribes one structure (Andreas, 2026-12-23).
+- A list of bundles with their groups in the `Gateway`: `gwr` could check it, but every new group would need a change by the platform team.
+- One `Gateway` file per group: many nearly identical files.
+
+**Several `Gateway`s** are needed only if the definitions differ, e.g. an internal and an external one with their own selectors. Two gateways must not share a bundle repository, nor may one lie below the other, where the named bundles are (`GATEWAY_REPOSITORY_DUPLICATE`). An API can be served by both (decided, concept); it then has the same `host`, policies and contracts on both, and rate limits count on each separately. If it needs another host name or other policies inside than outside, the team defines two APIs with the same `upstream`, e.g. `invoices` and `invoices-internal`, and bindings distinguish them by a label such as `exposure`.
+
+## Pod layout
+
+```text
+Pod
+├── service-oas-1-0-0    native sidecar  ┐ one per local service, sorted by name
+├── service-wsdl-1-0-0   native sidecar  ┘
+├── gateway-agent        native sidecar
+└── envoy                main container
+```
+
+### Start order
+
+**Local services, agent, Envoy.** This changes the concept, which had the agent first. The agent checks before its first apply that the socket of every service in the bundle exists (spec 005, step 5), and `/ready` answers 200 only after that apply. Kubernetes starts the next sidecar only when the startup probe of the previous one has succeeded (documented, [sidecar containers](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)). With the agent first, both wait for each other and the pod never starts (tested).
+
+- Services start without documents. The agent writes them during its first apply, exactly as it does later while the gateway runs.
+- Envoy starts when the agent is ready, so it accepts traffic only once configuration and sockets are there (R-09).
+- If a service does not start, the new pod does not start either, and the old pods keep serving.
+- On shutdown Kubernetes stops Envoy first and then the sidecars in the opposite order: agent, then services (documented, tested). A request that Envoy still finishes can therefore still be validated.
+
+### Containers
+
+| | `service-<service>` | `gateway-agent` | `envoy` |
+| --- | --- | --- | --- |
+| Image | `local.image` and `local.digest` | `agent.image` and `agent.digest` | `envoy.image` and `envoy.digest` |
+| User and group | 10101, 10102, … and 101 | 10001 and 101 | 101 and 101, as in the official image (tested) |
+| Ports | 8091, 8092, … | 8081, and 8082 for draining | `listener.port` |
+| Startup probe | `/ready` on its port | `/ready` on 8081 | – |
+| Liveness probe | `/healthz` on its port | `/healthz` on 8081 | – |
+| Readiness probe | – | – | `/envoy/ready` on 8081 |
+| `preStop` | – | – | `GET /envoy/drain` on 8082 |
+
+- **Numbers:** users and ports of the services are assigned in the order of their names. They mean nothing outside the pod, so a new service may shift them.
+- **Startup probes** run every 2 seconds and give up after 30 minutes; the agent then restarts and tries again. A long limit is needed because the agent waits for registry and secret store by itself.
+- **No readiness probe on sidecars.** Its result would count for the readiness of the whole pod (documented, same page). A document that breaks a validator would then take every pod out of service, not only the APIs that use it.
+- **No liveness probe on Envoy.** The kubelet cannot reach the admin socket, and a probe through the agent would restart Envoy when the agent has a problem. An Envoy that hangs becomes unready.
+- A service name of more than 55 characters is shortened in the container name like the names of spec 003.
+
+### Local services
+
+Agreed with spec 010, which defines what a service does with these values:
+
+| Variable | Value |
+| --- | --- |
+| `GWR_PROC_SERVICE` | the service name; the socket is `/var/run/gwr/proc/<service>.sock` |
+| `GWR_PROC_MEMORY_LIMIT` | the memory limit of the container in bytes; the byte budget is a quarter of it (decided, spec 003) |
+| `GWR_PROC_LISTEN` | `:8091` and so on, for `/ready`, `/healthz` and `/metrics` |
+
+- One container per `service` that belongs to a definition in `localPolicies`, or to any definition without that field. If several definitions name the same service, they have the same image (`DEF_SERVICE_IMAGE_CONFLICT`), and the largest `cpu` and `memory` of their `local.resources` count.
+- **The socket needs mode 0660.** It is created with 0755 (tested), which does not let Envoy connect. After a container restart the old socket file is still there (tested), so the service removes it before it binds.
+- A service gets no secret, no token and no access to the files of Envoy (tested).
+
+### Volumes
+
+| Volume | Kind | Path | Services | Agent | Envoy |
+| --- | --- | --- | --- | --- | --- |
+| `gwr-generated` | memory, 128 MiB | `/etc/envoy/generated` | – | writes | reads |
+| `gwr-admin` | memory, 1 MiB | `/var/run/envoy` | – | uses the socket | creates the socket |
+| `gwr-proc` | memory, 1 MiB | `/var/run/gwr/proc` | write | reads | reads |
+| `gwr-files` | disk | `/etc/gwr/files` | read | writes | – |
+| `gwr-state` | disk | `/var/lib/gwr` | – | writes | – |
+| `gwr-vault-token` | projected token | `/var/run/secrets/gwr/vault` | – | reads | – |
+| `gwr-registry` | Secret | `/var/run/secrets/gwr/registry` | – | reads | – |
+| `gwr-credentials` | `credentialsVolume` | `pathPrefix` | – | reads | – |
+
+"Reads" is a read-only mount; connecting to a socket works through one (tested). The last three exist only if they are needed: the token with a `vault` store, the registry Secret with `registrySecret`, the credentials with a `file` store.
+
+- **Shared group 101.** The agent writes files with mode 0640 (spec 004), and Envoy reads them through the group. The admin socket has mode 0660, because the agent runs with another user than Envoy; the concept had 0600. Both tested.
+- **`gwr-proc` is a memory volume for a reason.** Its directory has the sticky bit, so one service cannot replace the socket of another and receive its requests. In a disk volume it can (both tested).
+- **Files in memory volumes count as memory of the containers** (documented, [memory-backed volumes](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#memory-backed-emptydir)), here of the agent, which writes them (assessed). Its memory therefore includes the Wasm modules.
+- **Vault token:** a ServiceAccount token for this purpose only, valid for one hour and renewed by the kubelet. Its audience is the optional field `auth.audience` of the environment's `secretStore`; without it the token has the cluster's default audience. If the Vault role names an `audience`, the two must be equal (documented, [Vault API](https://developer.hashicorp.com/vault/api-docs/auth/kubernetes)).
+
+## Memory and CPU
+
+| Container | CPU | Memory |
+| --- | --- | --- |
+| `envoy` | 1 | 512 MiB plus the budgets of all services |
+| `gateway-agent` | 100m | 256 MiB |
+| `service-<service>` | 250m | 512 MiB, i.e. a budget of 128 MiB |
+
+These are the defaults (assessed). For a service, the order is `Gateway.spec.resources.services`, then `local.resources` of the definition, then the default.
+
+- **Memory** is request and limit, so a pod never gets less than it was planned with. **CPU** is the request only: a CPU limit would throttle Envoy during short peaks (assessed). An organization that requires CPU limits adds them on top.
+- **Workers:** `--concurrency` is the CPU value rounded up. Without it Envoy would take the number of threads of the node, because the container has no CPU limit (documented, [command line](https://www.envoyproxy.io/docs/envoy/latest/operations/cli)).
+- **Envoy's memory includes the budgets** (decided, spec 003), because Envoy may hold on the way back what the services hold. If `resources.envoy.memory` is set and smaller than 256 MiB plus all budgets, it is `GATEWAY_ENVOY_MEMORY`.
+- **A route may not allow more than the budget.** A request larger than the byte budget of a service could never be accepted. `gwr render` reports a route whose size limit exceeds the budget of a service it uses (`RENDER_SERVICE_BUDGET`, added to spec 003).
+- **Sizing:** every upload on a route with a size limit can occupy that size in Envoy until it is complete (spec 003). Rule of thumb: 512 MiB plus budgets plus parallel uploads times size limit.
+
+### Overload protection
+
+Answers the open question of spec 003. The bootstrap configures Envoy's overload manager from the memory limit:
+
+| Heap in use | Reaction |
+| --- | --- |
+| 63 % of the memory limit | Envoy returns free memory to the system and starts to reject new requests with `503`, few at first |
+| 81 % of the memory limit | every new request gets `503` |
+
+Tested with a limit of 512 MiB, uploads of 8 MB and Envoy's `buffer` filter:
+
+| Load | Without protection | With these values |
+| --- | --- | --- |
+| uploads arrive in 0.3 s, the backend starts to read after 4 s; 200 uploads, one every 40 ms | peak 463 MB, all succeed | peak 388 MB, 39 of 200 get `503` |
+| the same, one every 25 ms | Envoy is killed, all fail | peak 420 MB, 93 of 200 get `503`, the others succeed |
+| uploads take 4 s, the backend reads at once; 200 uploads, one every 38 ms | peak 495 MB, all succeed | peak 467 MB, 55 of 200 get `503` |
+| the same, one every 33 ms or faster, or 100 at the same moment | Envoy is killed | Envoy is killed |
+
+- **It protects against requests that wait, not against uploads that grow.** If a backend becomes slow or hangs, complete requests pile up in Envoy, and rejecting new ones keeps it alive. Slow uploads are accepted while they are still small and grow afterwards, so rejecting new requests comes too late. Lower thresholds (50 % and 80 % of a smaller maximum) did not save Envoy there either and rejected more (tested). The sizing above therefore remains necessary.
+- **The price** is that Envoy rejects some requests that would just have fitted.
+- Envoy's documentation recommends the overload manager and a connection limit for a proxy at the edge ([edge best practices](https://www.envoyproxy.io/docs/envoy/latest/configuration/best_practices/edge)).
+- **The heap is measured, not the container's memory.** Envoy also has a monitor for the memory of the container (`cgroup_memory`), which would follow the limit by itself. It counts everything the container uses, including file caches the system can drop (documented in the source, `cgroup_memory_monitor.cc`), so it could reject requests without need.
+- The admin interface still answers during overload (tested), so the pod stays ready and serves what it can.
+- The answer passes through the error format of spec 003 with `overload` as its cause (tested). It gets the code `gateway_overloaded`, added to spec 003.
+- **Connections:** `maxConnections` limits the connections of clients. The internal connections to the groups do not count (tested).
+
+## Envoy bootstrap
+
+```yaml
+node: { id: main, cluster: main-prod }                        # with --bundle finance: main/finance, main/finance-prod
+admin:
+  address:
+    pipe: { path: /var/run/envoy/admin.sock, mode: 432 }      # 0660
+bootstrap_extensions:
+  - name: envoy.bootstrap.internal_listener                   # spec 003
+    typed_config: { "@type": type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener }
+dynamic_resources:
+  lds_config: { resource_api_version: V3, path_config_source: { path: /etc/envoy/generated/lds.yaml } }
+  cds_config: { resource_api_version: V3, path_config_source: { path: /etc/envoy/generated/cds.yaml } }
+overload_manager:
+  refresh_interval: 0.25s
+  resource_monitors:
+    - name: envoy.resource_monitors.fixed_heap
+      typed_config: { "@type": type.googleapis.com/envoy.extensions.resource_monitors.fixed_heap.v3.FixedHeapConfig,
+                      max_heap_size_bytes: 966367641 }        # 90 % of 1 GiB
+    - name: envoy.resource_monitors.global_downstream_max_connections
+      typed_config: { "@type": type.googleapis.com/envoy.extensions.resource_monitors.downstream_connections.v3.DownstreamConnectionsConfig,
+                      max_active_downstream_connections: 10000 }
+  actions:
+    - name: envoy.overload_actions.shrink_heap
+      triggers: [{ name: envoy.resource_monitors.fixed_heap, threshold: { value: 0.7 } }]
+    - name: envoy.overload_actions.stop_accepting_requests
+      triggers: [{ name: envoy.resource_monitors.fixed_heap, scaled: { scaling_threshold: 0.7, saturation_threshold: 0.9 } }]
+```
+
+Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-time-s <drainTime> --disable-hot-restart`.
+
+- The bootstrap reaches the agent as `GWR_ENVOY_BOOTSTRAP` (decided), written as JSON on one line, which is valid YAML. Envoy reads it only at startup, so every change is a rollout.
+- It is built from the types of `go-control-plane` and checked like the files of spec 003.
+- Hot restart is off, because a pod replaces Envoy with a new container.
+- **Log.** The arguments leave Envoy's log level at `info`, its default. The log lines of Wasm policies go through Envoy's log on standard error, and a higher level would drop them (spec 003). The level of these policies is `logging` in the `Gateway`, not an argument.
+- There are no statistics sinks. The monitoring system reads Envoy's metrics through the agent, see Metrics.
+
+## Agent configuration
+
+`GWR_AGENT_CONFIG` (spec 004) is JSON on one line:
+
+| Field | Source |
+| --- | --- |
+| `gateway`, `environment` | `--gateway`, `--env` |
+| `bundle.name` | `--bundle`, if given |
+| `envoy.version` | tag of `envoy.image`, without `v` |
+| `bundle.repository`, `bundle.pollInterval` | `bundle.repository` with the name of the bundle appended, `agent.pollInterval` |
+| `registry.authFile` | `/var/run/secrets/gwr/registry/config.json` with `kubernetes.registrySecret` |
+| `registry.allowedSources` | the same repository and `bundle.allowedSources` |
+| `trust` | `Environment.spec.trust`, reduced to the classes `bundle` and `wasm` and their signers, with the trusted roots embedded (spec 007) |
+| `secretStore` | `Environment.spec.secretStore` |
+| `credentials.refreshInterval` | `agent.credentialRefreshInterval` |
+| `caBundle` | content of the file `agent.ca`; replaces `credentials.caFile` of spec 004, because the registry needs it as well |
+| `status` | `agent.status` (V1) |
+| `drainTime` | `drainTime` |
+| `confirmTimeout`, `limits`, `listen`, `drainListen` | not written, the defaults of spec 004 apply |
+
+- **Dollar signs.** Kubernetes replaces `$(NAME)` in the values of environment variables and arguments and turns `$$` into `$` (tested). A regular expression in `trust` can contain both. The command therefore writes every `$` as `$$` in all formats of this spec.
+- **Size.** Linux accepts at most 128 KiB per environment variable; with 140 KB the container does not start, although Kubernetes accepts the manifest (tested). A larger value is `WORKLOAD_ENV_SIZE`.
+- Neither variable contains a secret.
+
+## Draining
+
+`drainTime` is the only number to set. From it follow Envoy's `--drain-time-s`, the agent's `drainTime` and `terminationGracePeriodSeconds`, which is 15 seconds longer. Tested with 8 seconds: requests on new connections succeed during the whole drain, more and more answers carry `connection: close`, Envoy gets `SIGTERM` right after the drain, then the agent and the services.
+
+## Metrics
+
+Every container except Envoy serves its metrics itself, and the agent serves those of Envoy as well (decided, Andreas, 2026-12-23):
+
+| Port | Path | Metrics of |
+| --- | --- | --- |
+| 8081 | `/metrics` | agent (spec 004) |
+| 8081 | `/envoy/metrics` | Envoy, read through the admin socket (spec 004) |
+| 8091, 8092, … | `/metrics` | one local service each (spec 010) |
+
+The output contains no scrape configuration, e.g. annotations or a `PodMonitor`, because that depends on the monitoring system. The organization adds it.
+
+## Output formats
+
+All four contain the same containers.
+
+| Format | Content | For |
+| --- | --- | --- |
+| `containers` | `pod`, `initContainers`, `envoy`, `volumes` | own tooling |
+| `helm-values` | the same below the key `gatewright` | a chart the organization maintains |
+| `kustomize-patch` | strategic merge patch for a Deployment | a chart or manifest that cannot be changed |
+| `kubernetes` | ServiceAccount, Deployment, Service, NetworkPolicy | no chart at all |
+
+`pod` holds the settings of the whole pod: `terminationGracePeriodSeconds`, `serviceAccountName`, `automountServiceAccountToken` and `imagePullSecrets`.
+
+**`helm-values`.** The chart takes the values over once, as below (tested with Helm 3.22 and 4.3, same result). `gatewright.envoy` holds image, arguments, ports, mounts, probe, hook, resources and security context of the Envoy container.
+
+```yaml
+{{- $g := required "pass the values file of gwr workload render" .Values.gatewright }}
+    spec:
+      {{- toYaml $g.pod | nindent 6 }}
+      initContainers: {{- toYaml $g.initContainers | nindent 8 }}
+      containers:
+        - name: envoy
+          {{- toYaml $g.envoy | nindent 10 }}
+      volumes: {{- toYaml $g.volumes | nindent 8 }}
+```
+
+**`kustomize-patch`.** The Envoy container of the target must be called `envoy`. The patch replaces its image and arguments and adds mounts and volumes. The sidecars are placed in front of init containers that already exist and keep their order (tested with Kustomize 5.8 and `kubectl patch`). Applied to a rendered chart it works as a post-renderer; Helm 4 expects the name of a plugin there, no longer a program (documented, [Helm 4](https://helm.sh/docs/overview/)).
+
+**`kubernetes`.** All resources are called `gatewright-<gateway>`, with `--bundle` `gatewright-<gateway>--<bundle>`, and have the labels `app.kubernetes.io/name: gatewright` and `app.kubernetes.io/instance` with the same name without `gatewright-`. They name no namespace. The Service is a `ClusterIP` for the listener port. The Deployment replaces pods with `maxUnavailable: 0`.
+
+**NetworkPolicy** (required by spec 004, only in the format `kubernetes`):
+
+| Port | Reachable from |
+| --- | --- |
+| `listener.port` | everywhere |
+| 8081 and the ports of the services | `kubernetes.monitoringNamespaces` |
+| 8082 (drain) | no other pod |
+
+With the other formats the organization adds this policy itself.
+
+**Kubernetes version.** Native sidecars are on by default from 1.29 and stable from 1.33 (documented).
+
+## Rollout and bundle
+
+A changed workload replaces the pods, a changed bundle does not. Some changes need both. Neither order breaks the gateway, but one is faster:
+
+| Change | First | If the other comes first |
+| --- | --- | --- |
+| New local service | workload | the agents refuse the bundle (`AGENT_SERVICE_MISSING`) and keep the old configuration until the rollout is done |
+| Local service removed | bundle | new pods do not become ready until the new bundle is there; the old pods keep serving |
+| New release of a validator | as for a new service, because it has a service name of its own (spec 010); the old one is removed later | |
+| Newer Envoy | workload (spec 004) | the agents refuse the bundle (`AGENT_ENVOY_VERSION`) |
+| Newer agent | workload (spec 004) | `gwr render` fails (`BUNDLE_AGENT_VERSION`) |
+| New entry in `localPolicies` | workload | as for a new service |
+| New gateway, or a new named bundle | bundle | the pods wait for the first bundle |
+
+These cause a rollout: every field of the `Gateway` except `apis`, `logging`, `envoy.maxSubscriptions` and `kubernetes.monitoringNamespaces`; the secret store and trust of the `Environment`; image, digest or resources of a local service; and a new `gwr` release that changes the bootstrap, which its release notes state. Groups, APIs, contracts and policies never do.
+
+## File subscriptions
+
+Envoy opens one inotify instance per xDS file, Linux allows 128 per user and node by default, and Envoy aborts above it (spec 003). All gateway pods of a node run Envoy with the same user and share this number. The default of 60 fits two pods per node. A bundle with a single group has only a few files. For more pods or more groups, the nodes need a higher `fs.inotify.max_user_instances` and the `Gateway` a higher `envoy.maxSubscriptions`. The workload cannot set the kernel value itself.
+
+## Hardening
+
+R-14 is part of the MVP (decided, Andreas, 2026-12-23). All formats contain these settings:
+
+- every container: `runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, all capabilities dropped, seccomp profile `RuntimeDefault`;
+- the pod: `automountServiceAccountToken: false`, so that only the agent has a token.
+
+Tested with all of these settings: the pod starts and serves requests in a namespace that enforces the Pod Security Standard `restricted`. Without them, such a namespace refuses the pod.
+
+- **No switch.** The `Gateway` has no field that turns a setting off. Whoever needs an exception changes the output, e.g. with Kustomize, where it is visible in review.
+- **Consequence for local services:** the root file system is read-only and there is no directory for temporary files. A service keeps its working data in memory.
+- **`kustomize-patch` changes the whole pod in one point:** with `automountServiceAccountToken: false`, containers that the chart brings along lose the default token as well. One that needs it mounts a projected token of its own. The other settings apply only to the containers of this spec, so in a `restricted` namespace the chart's own containers must meet the standard themselves.
+- **`kubernetes.credentialsVolume`** must be of a kind the standard allows, e.g. `csi` or `secret`, not `hostPath` (documented, [Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/)).
+- `gwr workload verify` (C-10), which checks a final manifest for these settings, stays in V1 (decided).
+
+## Findings
+
+| Code | Severity | Command | Rule |
+| --- | --- | --- | --- |
+| `GATEWAY_NOT_FOUND` | error | `workload render`, `render` | no `Gateway` or `Environment` with this name, or no `Gateway` at all (spec 003) |
+| `RENDER_ENVOY_VERSION` | error | `workload render`, `render` | Envoy older than 1.39, or the tag is no version (spec 003) |
+| `GATEWAY_AGENT_VERSION` | error | all | the tag of `agent.image` is no release version |
+| `GATEWAY_PORT` | error | all | `listener.port` is 8081, 8082 or the port of a local service |
+| `GATEWAY_REPOSITORY_DUPLICATE` | error | all | two gateways have the same bundle repository, or one lies below the other |
+| `GATEWAY_LOCAL_POLICY` | error | all | `localPolicies` names a definition that does not exist or has no `local` block, or `logging.policies` one that does not exist |
+| `GATEWAY_SERVICE_MISSING` | error | `validate`, `render` | an API uses a policy whose local service does not run in the pods of the bundle; in `validate`: neither by the `Gateway` nor by one of its overrides |
+| `GATEWAY_SERVICE_UNKNOWN` | error | all | `resources.services` names a service that no `PolicyDefinition` has; one that only does not run for this bundle is ignored |
+| `GATEWAY_ENVOY_MEMORY` | error | all | `resources.envoy.memory` below 256 MiB plus the budgets of all services |
+| `GATEWAY_CA` | error | all | the file `agent.ca` holds no PEM certificate |
+| `GATEWAY_SOURCE` | error | `validate`, `render` | a Wasm module that the gateway uses lies outside `bundle.repository` and `bundle.allowedSources`; the agent would refuse it (`AGENT_SOURCE`) |
+| `WORKLOAD_SECRET_STORE` | error | `workload render` | secret store `env`, which is for local runs, or `file` without `kubernetes.credentialsVolume` |
+| `WORKLOAD_ENV_SIZE` | error | `workload render` | `GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` larger than 128 KiB |
+
+- "all" means `workload render`, `render` and `validate`. `validate` checks every gateway in every environment, alone and with each bundle that an override names, and reports the same finding once.
+- An override for an unknown gateway is `REF_NOT_FOUND`, one for an unknown environment `OVERRIDE_ENVIRONMENT`. A missing file `agent.ca` is `POLICY_FILE_NOT_FOUND`; the rules for files of spec 001 apply.
+- `workload render` reports only findings of the resources it reads. An error in a group or in a binding does not stop it.
+
+## Acceptance criteria
+
+1. For the example `Gateway` with the environment `prod` and definitions with the services `oas-1-0-0` and `wsdl-1-0-0`, `--format containers` gives the sidecars `service-oas-1-0-0`, `service-wsdl-1-0-0`, `gateway-agent` in this order, and `replicas: 4` and `pollInterval: 10s` from the override take effect. Two runs give identical bytes, also with networking disabled and with `--source` pointing to a group with errors.
+2. A Kubernetes API server accepts the output of `kubernetes` (server-side dry run). `helm-values` with the template above, for Helm 3 and 4, and `kustomize-patch` on a minimal Deployment give the same containers and volumes.
+3. In a cluster, a pod with two local services becomes ready, and a request passes through Envoy to both sockets.
+4. With the sidecar order changed to agent first, the same pod does not become ready (guards against changing the order back).
+5. The agent reads the admin socket, a local service sees neither `/etc/envoy/generated` nor the admin socket nor a token, and one service cannot replace the socket of another.
+6. After a local service crashed, its container restarts and requests succeed again without a new pod.
+7. Deleting a pod drains it: requests succeed for `drainTime`, then Envoy, agent and services stop in this order within the grace period.
+8. A trust configuration with the pattern `^a$(b)$$c$` reaches the agent unchanged.
+9. `resources.envoy.memory: 256Mi` with one service of 512 MiB gives `GATEWAY_ENVOY_MEMORY`; without the field, Envoy gets 640 MiB. `resources.envoy.cpu: 1500m` gives `--concurrency 2`.
+10. A route with a size limit of 200 MiB and a policy whose service has 512 MiB gives `RENDER_SERVICE_BUDGET`; with 1 GiB in `resources.services` it passes.
+11. With a heap above the upper threshold, a request gets `503 gateway_overloaded` in the format of spec 003, and `/envoy/ready` still answers 200.
+12. With `maxConnections: 2`, the third connection of a client is closed, while the two others reach their group.
+13. `apis` or `metadata.name` in a `GatewayOverride` gives `SCHEMA`; `listener.port: 8081` gives `GATEWAY_PORT`; an `env` secret store gives `WORKLOAD_SECRET_STORE`; an embedded trusted root of 130 KB gives `WORKLOAD_ENV_SIZE`.
+14. The output contains no value from a secret store, only names of Secrets and paths.
+15. Adding an API, a contract or a policy to a group leaves the output unchanged, byte by byte.
+16. In the format `kubernetes`, a pod in another namespace reaches the listener port but not 8082, and 8081 only from a namespace in `monitoringNamespaces` (in a cluster that enforces network policies).
+17. In a namespace that enforces the Pod Security Standard `restricted`, the output of `kubernetes` is accepted and the pod becomes ready. No container can write outside its volumes, and only the agent finds a ServiceAccount token.
+18. A pod in a monitoring namespace reads `/metrics` and `/envoy/metrics` on 8081 and `/metrics` of every local service.
+19. `gwr render --gateway main --env prod --bundle sales --group sales` gives a bundle with the APIs of `sales` and `sales/orders` and none of `billing`, with `partial: false`, and `gwr push` accepts it. Without `--bundle` the same call gives `partial: true`. The pods for `sales` and `billing` run in one namespace, and the agent of `billing` refuses the bundle `sales`.
+20. The files of a group are the same in the bundle for everything and in a named one, and no group file differs between the two forms. An error in `sales` does not stop the bundle `billing`.
+21. An override with `bundle: finance` changes only the output for `--bundle finance`, and standard error names it. An API with a WSDL policy in a bundle whose pods do not run this validator gives `GATEWAY_SERVICE_MISSING` in `render`.
+22. `--bundle a--b` ends with exit code 2. Two gateways with the same repository give `GATEWAY_REPOSITORY_DUPLICATE`. `gwr gateway list` prints `main prod billing`, `main prod sales` and `main prod sales/orders`.
+23. Changing `logging` leaves the output of `gwr workload render` unchanged; `logging.policies` with an unknown definition gives `GATEWAY_LOCAL_POLICY`.
+24. With one `Gateway` among the platform inputs, `render` and `workload render` give the same output with and without `--gateway`. With two, a call without it ends with exit code 2 and names both.
+25. Every finding has at least one test case.
+
+## Changes in other specs
+
+| Spec | Change | State |
+| --- | --- | --- |
+| concept | R-11, R-14 and Envoy's metrics in the MVP, start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
+| 001 | `GroupOverride` refers to its group with `metadata.group` instead of `metadata.name`, like `gateway` here (decided, Andreas, 2026-12-23) | in [pull request 27](https://github.com/andreaseri/gatewright/pull/27) |
+| 003 | `--gateway` optional with a single `Gateway` (proposal) | in this pull request |
+| 003, 004, 005 | `--bundle`, the name in manifest, push receipt and agent configuration, repository of a named bundle (proposal) | in this pull request |
+| 003 | `RENDER_SERVICE_BUDGET`, error code `gateway_overloaded`, answer to the open question on the overload manager | in this pull request |
+| 004 | R-14 in the MVP, `/envoy/metrics`, start order, `caBundle` instead of `credentials.caFile`, reduced copy of `trust` | in this pull request |
+| 002, 005, 007 | pointers to the specs that define the `Gateway` and the trust configuration of the agent | in this pull request |
+| 001 | schemas: `Gateway`, `GatewayOverride` as platform kinds (identity of an override: `metadata.gateway`, `environment` and `bundle`), `secretStore.auth.audience`; `agent.ca` as a field that names a file | with the implementation of this spec; spec 001 itself is not changed now, because it is being implemented |
+
+## Open questions
+
+- **A Vault role per bundle.** The pods of all bundles use the role of the environment and can therefore read the secrets of all clients. In the MVP these are only hashes. Recommendation: an optional role in the `Gateway` together with the private keys of S-07 (V1).
+- **OpenShift** assigns users itself and refuses the fixed ones by default (assessed). It would need the security context constraint `nonroot-v2` or an option without fixed users.

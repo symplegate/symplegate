@@ -101,5 +101,5 @@ Slices are rendered in parallel. An API whose resolved model is the same object 
 - **Property tests:** generated chains with `drop`, exemptions and split instances; the self-check must hold, and no slot is used twice on a route. Names: generated group paths and API names never collide.
 - **Escaping:** fuzz test with values that contain `%`, regular expression characters, quotes and line breaks.
 - **`envoy --mode validate`** on the validation variant of every golden case, with the pinned Envoy binary, in CI.
-- **End-to-end:** running Envoy with file xDS and small fake services (backend, JWKS, `ext_proc`, a Wasm test module). Covers all statements marked "tested" in the spec and acceptance criteria 6 to 15. The bootstrap for these tests is a fixture until the workload spec exists.
+- **End-to-end:** running Envoy with file xDS and small fake services (backend, JWKS, `ext_proc`, a Wasm test module). Covers all statements marked "tested" in the spec and acceptance criteria 6 to 15. The bootstrap for these tests is a fixture until spec 011 is implemented.
 - **Benchmark:** acceptance criterion 19.

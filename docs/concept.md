@@ -91,7 +91,7 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | O-02 | Message logging with body | external service (`ext_proc`) | V1 |
 | O-03 | Mask sensitive fields before writing | together with O-02 | V1 |
 | O-04 | Generate and propagate a correlation ID | Envoy HCM | MVP |
-| O-05 | Metrics per API, client and policy | Envoy statistics | V1 |
+| O-05 | Metrics per API, client and policy | Envoy statistics | V1; Envoy's own statistics, read through the agent, in the MVP (decided, Andreas, 2026-12-23) |
 | O-06 | Distributed tracing with OpenTelemetry | Envoy HCM | V1 |
 | O-07 | Log targets: stdout, OTLP, Kafka | Envoy or collector | V1 |
 | O-08 | Uniform error format for all policies | Envoy `local_reply_config` | MVP |
@@ -162,6 +162,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-15 | `document import` | copy an API document into the configuration repository and set it at the API, without Git or network access; details in spec 009 (proposal) | V1 |
 | C-16 | Explicit inputs | for all commands that read resources: `--platform <path>` and `--source [<group-path>=]<path>` name the files and what they may define; nothing is derived from directory or file names (decided, open decision 27; details in spec 001) | MVP |
 | C-17 | `catalog import` | copy the standard definitions of a release into the configuration repository, one document per version, without changing existing versions; the result is committed (decided, open decision 12) | MVP without verification; V1 verifies the catalog signature (I-10) |
+| C-18 | `gateway list` | print the groups each gateway serves per environment, with their hosts, as input for the pipeline and the load balancer; details in spec 011 (proposal) | MVP |
 
 ### Extensions and Artifacts
 
@@ -230,10 +231,10 @@ Decided (Andreas, 2026-12-21): every artifact can be signed and verified, option
 | R-08 | Correct client IP behind load balancers | MVP |
 | R-09 | Health and readiness only after configuration is loaded | MVP |
 | R-10 | Admin interface reachable only via Unix socket | MVP |
-| R-11 | Serve multiple gateways from one repository | V1 |
+| R-11 | Serve multiple gateways from one repository | MVP (decided, Andreas, 2026-12-23) |
 | R-12 | Operation without internet access | Later |
 | R-13 | Central xDS control plane instead of files | Later |
-| R-14 | Hardened gateway pod: ServiceAccount token only for the agent, read-only root file systems, one UID per container | V1 |
+| R-14 | Hardened gateway pod: ServiceAccount token only for the agent, read-only root file systems, one UID per container | MVP (decided, open decision 3) |
 
 ## Draft: Standard Policy Format
 
@@ -374,6 +375,8 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 | `Exemption` | `platform/exemptions/` or `exemptions` in `group.yaml`, at the level of the rule | requested by the owning team, approved by the level of the rule | time-limited exemption from a rule |
 | `LabelDefinition` | `platform/label-definitions/` | platform team | optional: allowed values of a label and whether every API must set it (spec 002) |
 | `Ruleset` | `platform/rulesets/` or `rulesets` in `group.yaml` | platform or owning team | proposal: rules for the definition of APIs, checked by `gwr validate` (spec 008) |
+| `Gateway` | `platform/gateways/` | platform team | one gateway: which APIs it serves, images of Envoy and agent, bundle repository, resources (specs 003 and 011) |
+| `GatewayOverride` | `platform/gateways/` | platform team | values of a gateway for one environment (spec 011) |
 
 `Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `group.yaml`, not separate files.
 
@@ -894,7 +897,7 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 
 Decided. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `push` needs registry credentials, and it runs only after the merge. Signing is done by cosign in the pipeline; `gwr` holds no private key (spec 007). Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Decided: `push --wait` reads optional status records that the agents write to a separate repository of the same registry (spec 004, open decision 14).
 
-Proposal. `render` accepts the same scope options as `validate` (C-12), but needs exactly one `--gateway` and one `--env`, because a bundle belongs to one gateway and one environment. With `--group`, `--changed-files` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other groups from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles.
+Proposal. `render` accepts the same scope options as `validate` (C-12), but works on exactly one gateway and one environment, because a bundle belongs to one of each. `--gateway` can be left out if there is only one `Gateway`. With `--group`, `--changed-files` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The exception is `--group` together with `--bundle`, which names the complete content of one of several bundles of the gateway (spec 011). The agent replaces the whole configuration, so a partial bundle would remove all other groups from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles.
 
 Decided. `gwr` does not read Git: no branches, no history. The pipeline checks out the state to process and passes what `gwr` cannot see as options: changed paths (`--changed-files`) and the source revision for the manifest (`gwr bundle --revision`, stored as the OCI annotation `org.opencontainers.image.revision`). `diff` compares two rendered bundles, e.g. from the target branch and the pull request. In pull requests the pipeline should validate the whole repository anyway: it takes under 2 seconds and also finds errors a change causes in other groups. No command touches Git hosting or Vault: `gwr access request` and the other team commands (spec 006) only write files, the pipeline opens pull requests, and secrets are created outside Gatewright (decided).
 
@@ -919,7 +922,7 @@ Details, defaults and status codes are in [spec 004](../specs/004-agent/spec.md)
 ```yaml
 spec:
   terminationGracePeriodSeconds: 45  # above the drain time of 30 seconds
-  initContainers:
+  initContainers:                    # local services stand before the agent (spec 011)
     - name: gateway-agent
       image: registry.internal/gateway-agent:1.0
       restartPolicy: Always          # native sidecar, keeps running
@@ -948,6 +951,8 @@ spec:
 Native sidecars are enabled by default from Kubernetes 1.29. Separate containers keep the Vault token away from Envoy: whoever executes code in Envoy through a flaw in a Wasm filter cannot reach the token.
 
 Envoy's readiness is checked through the agent (proposal). The kubelet cannot reach the admin socket, and Envoy reports itself ready even without listeners if it rejects the first LDS file at startup (documented in the source, `lds_api.cc`). The agent's `/envoy/ready` returns 200 only once Envoy is ready and has confirmed the first bundle; after that it follows only Envoy, so an outage of registry or Vault never takes pods out of service.
+
+Envoy's metrics take the same way (decided, Andreas, 2026-12-23): the agent's `/envoy/metrics` passes on the statistics of the admin interface in Prometheus format, per group and per backend. Without it nobody outside the pod could read them.
 
 **Status of the agents.** Decided (Andreas, 2026-12-22; spec 004). Each agent compares the digest of the environment tag with the bundle it runs and reports this as a metric, which covers drift per gateway (G-07). For `push --wait` (C-04) and promotion (G-12), agents can write a small status record per result into a separate repository of the same registry; `push --wait` lists these, so `push` still contacts only the registry. Status records are optional (`status.repository`), and so is their signature (`status.signingKey`, spec 007). A Prometheus query and the Kubernetes API were rejected (open decision 14).
 
@@ -1056,17 +1061,17 @@ Decided. The bundle and the workload are rendered by separate commands, because 
 | Bundle | `gwr render`, `gwr bundle`, `gwr push` | OCI registry, loaded by the agent at runtime | group and platform pull requests, often |
 | Workload | `gwr workload render` | cluster via Helm, Argo CD or Flux | platform pull requests, rarely |
 
-`gwr workload render` reads only platform resources: the `Gateway`, the `Environment` and all `PolicyDefinition`s with `local`. It renders every local service, not only those used by an API right now. Otherwise the first OAS policy in a group pull request would trigger a pod rollout. Group files are not needed, so the two pipelines stay separate.
+`gwr workload render` reads only platform resources: the `Gateway`, the `Environment` and all `PolicyDefinition`s with `local`. It renders every local service, or those the `Gateway` lists, not only those used by an API right now. Otherwise the first OAS policy in a group pull request would trigger a pod rollout. Group files are not needed, so the two pipelines stay separate.
 
-**Pod layout.** Agent and validators run as native sidecars (`initContainers` with `restartPolicy: Always`), each with a `startupProbe`; validators check for their socket. Kubernetes starts native sidecars in order and starts the next one only after the startup probe of the previous one has succeeded ([Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)). The order is agent, validators, Envoy, so Envoy only accepts traffic once configuration and all sockets are there (R-09).
+**Pod layout.** Agent and validators run as native sidecars (`initContainers` with `restartPolicy: Always`), each with a `startupProbe`. Kubernetes starts native sidecars in order and starts the next one only after the startup probe of the previous one has succeeded ([Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)). The order is validators, agent, Envoy, so Envoy only accepts traffic once configuration and all sockets are there (R-09). An earlier version had the agent first. That pod never starts: the agent becomes ready only after its first apply, which requires the sockets of the validators, and Kubernetes starts the validators only when the agent is ready (tested, spec 011). Validators therefore start without documents and load them when the agent writes them, as they do for every later bundle.
 
-**Hardening (R-14).** Assessed, not yet tested:
+**Hardening (R-14).** Part of the MVP (decided, Andreas, 2026-12-23), tested in a throwaway cluster (spec 011):
 
 - `automountServiceAccountToken: false` on the pod. Only the agent container gets the ServiceAccount token, as a projected volume. Otherwise a compromised validator could log in to Vault.
-- Every container: `readOnlyRootFilesystem`, `runAsNonRoot`, no capabilities, its own UID. Sockets are readable only by Envoy and the respective validator.
+- Every container: `readOnlyRootFilesystem`, `runAsNonRoot`, no capabilities, its own UID. All share Envoy's group, which gives access to files and sockets. Validators mount neither the xDS files nor the admin socket, and cannot replace each other's sockets.
 - Limitation: all containers share the pod's network. A `NetworkPolicy` applies to the whole pod, not per container.
 
-**Gateway parameters.** A new platform kind `Gateway` holds what the workload needs and the bundle does not. It also allows several gateways from one repository (R-11). Values such as `replicas` can differ per environment (G-03); the format is still open.
+**Gateway parameters.** A new platform kind `Gateway` holds what the workload needs and the bundle does not. It also allows several gateways from one repository (R-11). Values such as `replicas` can differ per environment (G-03): a `GatewayOverride` per environment, which works like `GroupOverride` but cannot change which APIs the gateway serves (decided, Andreas, 2026-12-23). All fields, their defaults and how memory limits follow from each other are in [spec 011](../specs/011-workload/spec.md).
 
 ```yaml
 apiVersion: gatewright.org/v1alpha1
@@ -1076,9 +1081,10 @@ metadata:
 spec:
   envoy: { image: envoyproxy/envoy:v1.40.2, digest: sha256:... }
   agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:... }   # tag = release version (spec 004)
+  bundle: { repository: registry.internal/gatewright/bundles/main }
   replicas: 3
   resources:
-    envoy: { cpu: "1", memory: 512Mi }
+    envoy: { cpu: "1", memory: 1Gi }
 ```
 
 **Which APIs a gateway serves.** Decided. A gateway selects APIs by their labels, with the same selector form as `PolicyBinding` (spec 002). An optional `groups` list, maintained by the platform, limits which groups may appear on the gateway at all; each entry includes its subgroups.
@@ -1094,10 +1100,11 @@ spec:
     groups: [billing, sales/orders] # optional, with subgroups
 ```
 
-- **One gateway, no configuration.** An empty selector `{}` selects all APIs. That is the MVP case; teams configure nothing.
+- **One gateway, no configuration.** An empty selector `{}` selects all APIs; teams configure nothing.
+- **Whether one set of pods serves all APIs** is up to the organization: one for everything, one per group or one per area. The `Gateway` stays the definition for all and prescribes no structure (Andreas, 2026-12-23). The pipeline splits it into named bundles with `--bundle` and `--group`, and each has its own pods (proposal, spec 011).
 - **The team decides per API, the platform per group.** The providing team sets `labels.exposure` on its API; the platform decides with `groups` which groups may be exposed. A matching API of a group that is not listed is an error, not silently left out.
 - **Fail closed, in the other direction than bindings.** A binding selects broadly (`NotIn [internal]`), so an unlabeled API gets the stricter policies. A gateway selects narrowly (`In [external]`), so an unlabeled API is never exposed by accident.
-- **Several gateways per API** are allowed, e.g. internal and external. Hosts are unique anyway (`API_HOST_DUPLICATE`).
+- **Several gateways per API** are allowed, e.g. internal and external. Hosts are unique anyway (`API_HOST_DUPLICATE`). An API that needs another host name or other policies inside than outside is defined twice with the same `upstream`.
 - **Not served anywhere** is a warning, so a forgotten label shows up in the pull request.
 - **Rendering:** `gwr render --gateway external` renders one HCM per group with at least one selected API, containing only the selected APIs and their contracts.
 
@@ -1107,10 +1114,10 @@ Rejected alternatives: a list of groups alone puts all APIs of a group on the sa
 
 ```text
 gwr workload render --gateway main --env prod --format <format>
-  containers        initContainers (agent, validators), volumes, args and volumeMounts for Envoy
+  containers        initContainers (validators, agent), volumes, the Envoy container, settings of the pod
   helm-values       the same fragment as a values file
   kustomize-patch   patch for an existing Deployment
-  kubernetes        complete Deployment
+  kubernetes        ServiceAccount, Deployment, Service and NetworkPolicy
   compose           later (R-03)
 gwr workload verify <manifest.yaml | ->
 ```
@@ -1119,7 +1126,7 @@ gwr workload verify <manifest.yaml | ->
 
 | Part | Rendered by | Reaches the pod via | Changes take effect |
 | --- | --- | --- | --- |
-| Bootstrap: node, admin socket, `path_config_source` for `lds.yaml` and `cds.yaml`, stats sinks | `gwr workload render` | environment variable `GWR_ENVOY_BOOTSTRAP` of the agent container; the agent writes it to `/etc/envoy/generated/bootstrap.yaml` before Envoy starts | by a rollout: a changed bootstrap changes the pod spec, and Envoy reads the bootstrap only at startup |
+| Bootstrap: node, admin socket, `path_config_source` for `lds.yaml` and `cds.yaml`, overload manager | `gwr workload render` | environment variable `GWR_ENVOY_BOOTSTRAP` of the agent container; the agent writes it to `/etc/envoy/generated/bootstrap.yaml` before Envoy starts | by a rollout: a changed bootstrap changes the pod spec, and Envoy reads the bootstrap only at startup |
 | LDS, CDS, RDS, SDS | `gwr render` | bundle in the OCI registry, written by the agent into the `generated` volume | at runtime, without restart |
 
 The bootstrap does not go into a ConfigMap, because a changed ConfigMap alone does not restart the pod and would need a hash annotation, the fragment and the Kustomize patch would need one more resource, and Compose and VMs would need a different path. With the agent, the same mechanism works everywhere.
@@ -1137,19 +1144,20 @@ The Helm values from `gwr workload render --format helm-values` therefore contai
 ```yaml
 # gatewright-values.yaml
 gatewright:
-  initContainers: [...]    # agent (incl. GWR_ENVOY_BOOTSTRAP), validators
+  pod: {...}               # grace period, ServiceAccount, imagePullSecrets
+  initContainers: [...]    # validators, agent (incl. GWR_ENVOY_BOOTSTRAP)
   volumes: [...]           # generated, admin, sockets, validator data
-  envoy:
-    args: ["-c", "/etc/envoy/generated/bootstrap.yaml"]
+  envoy:                   # the rest of the Envoy container: image, ports, probe, hook, resources
+    args: ["-c", "/etc/envoy/generated/bootstrap.yaml", ...]
     volumeMounts: [...]    # generated (read-only), admin, sockets
 ```
 
 **Existing Helm chart.**
 
-1. **Chart you maintain:** the template takes over `.Values.gatewright.initContainers`, `.Values.gatewright.volumes` and, for the Envoy container, `.Values.gatewright.envoy.args` and `.Values.gatewright.envoy.volumeMounts` once. The pipeline then runs `helm upgrade -f values.yaml -f gatewright-values.yaml`.
-2. **Chart you cannot change:** `helm upgrade --post-renderer` with the `kustomize-patch` from `gwr`. The chart stays as it is.
+1. **Chart you maintain:** the template takes over `.Values.gatewright.pod`, `.initContainers`, `.volumes` and, for the Envoy container, `.envoy` once; the lines are in spec 011 (tested with Helm 3 and 4). The pipeline then runs `helm upgrade -f values.yaml -f gatewright-values.yaml`.
+2. **Chart you cannot change:** `helm upgrade --post-renderer` with the `kustomize-patch` from `gwr`. The chart stays as it is. Helm 4 expects a plugin there instead of a program (documented, spec 011); rendering with `helm template` and applying Kustomize works with every version.
 
-A fragment cannot enforce pod-level settings such as `automountServiceAccountToken: false`. `gwr workload verify` therefore checks the final manifest, e.g. `helm template … | gwr workload verify -`: required sidecars, digests, startup order and hardening. The pipeline fails if anything is missing. The same check can detect drift against the running cluster (G-07).
+A chart can ignore parts of the fragment, e.g. pod-level settings such as `automountServiceAccountToken: false`. `gwr workload verify` therefore checks the final manifest, e.g. `helm template … | gwr workload verify -`: required sidecars, digests, startup order and hardening. The pipeline fails if anything is missing. The same check can detect drift against the running cluster (G-07).
 
 ### Files on the Gateway
 
@@ -1235,7 +1243,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | ext_proc library | Go | package: gRPC over Unix socket, data reload, memory budgets, logs, startup probe | E-11, E-12, E-14 | [010](../specs/010-validators/spec.md), draft |
 | Local validators `oas` and `wsdl` | Go (open decision 10) | container images | V-01, V-02; V-04 later | [010](../specs/010-validators/spec.md), draft |
 | Generic ext_proc host | Go | container image | E-13 | later |
-| Workload rendering incl. Envoy bootstrap | Go, templates | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | later spec, needed for the MVP (C-09) |
+| Workload rendering incl. Envoy bootstrap | Go | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | [011](../specs/011-workload/spec.md), draft |
 | Reference Helm chart and Compose setup | YAML | chart as OCI artifact, Compose file | R-03, C-05 | open |
 | Pipeline templates | YAML | GitHub Action, GitLab CI template | G-11 | open |
 | Example configuration repository | YAML | examples and test fixture | – | – |
@@ -1255,7 +1263,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Files on the gateway and socket paths | agent → Envoy, agent → validators, Envoy → validators | Delivery, spec 004 |
 | Custom policy contract: what every `wasm`, `extProc` and `extAuthz` policy receives and returns | renderer → Wasm modules and local services | own spec, see below |
 | ext_proc protocol | Envoy → validators | Envoy's ext_proc API plus the custom policy contract |
-| Workload | `gwr workload render` → cluster | later spec |
+| Workload: containers, variables, volumes and ports of the pod | `gwr workload render` → cluster, agent, validators | [spec 011](../specs/011-workload/spec.md), draft |
 
 These contracts are the main reason for one tool repository: a change to the bundle format changes renderer, agent and their tests in one pull request.
 
@@ -1377,14 +1385,14 @@ The specification is split into separate chapters so that format, runtime and po
 | --- | --- | --- | --- |
 | 0 | Overview | goals, non-goals, terms, audiences | open |
 | 1 | Requirements | this feature list with IDs and phases | draft |
-| 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, Exemption, Gateway; proposal: Ruleset | draft, see specs 001 and 008 |
+| 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, Exemption, Gateway, GatewayOverride; proposal: Ruleset | draft, see specs 001, 008 and 011 |
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
 | 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | draft, see spec 003; the older runtime document needs revision |
 | 6 | Artifacts | sources, checksums, signatures, cache, swapping | draft: loading, cache and swapping in spec 004, signatures in spec 007 |
 | 7 | Credentials | sources, resolution, rotation, protection against disclosure | draft, see spec 004 (agent) and spec 001 (references) |
 | 8 | CLI and GitOps | commands, exit codes, pipeline flow, rollback | open |
-| 9 | Deployment | container, Compose, Kubernetes, VM, cloud | partly exists |
+| 9 | Deployment | container, Compose, Kubernetes, VM, cloud | draft for Kubernetes, see spec 011 |
 | 10 | Security | threat model, tenant isolation, Wasm approval | open |
 | 11 | Operations | logs, metrics, alerts, failure behavior | open |
 | 12 | Testing and acceptance | test levels and acceptance criteria per feature ID | partly exists |
@@ -1396,7 +1404,7 @@ Important decisions are additionally recorded as short decision records (ADRs), 
 - **Rate limit:** `filter_enabled` and `filter_enforced` must be set. Otherwise both are at 0% and the limit does not apply ([source](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/local_ratelimit/v3/local_rate_limit.proto)).
 - **Client IP:** the public HCM needs `use_remote_address: true`. Otherwise Envoy takes the address from the incoming `X-Forwarded-For`, and an IP allow list can be bypassed. Behind the load balancer, `xff_num_trusted_hops` must additionally be set in both HCMs to the number of upstream proxies ([source](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_conn_man/headers)).
 - **File source:** `path` is deprecated, its successor is `path_config_source` ([source](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/config_source.proto)).
-- **Admin interface:** only via a Unix socket, e.g. `pipe: { path: /var/run/envoy/admin.sock, mode: 0600 }`. It allows changing log levels and shutting Envoy down, and `config_dump` shows Wasm configurations unredacted.
+- **Admin interface:** only via a Unix socket, e.g. `pipe: { path: /var/run/envoy/admin.sock, mode: 0660 }`, so that only Envoy and the agent, which shares its group, can use it (tested, spec 011). It allows changing log levels and shutting Envoy down, and `config_dump` shows Wasm configurations unredacted.
 - **Backends with hostnames:** `STRICT_DNS` or `LOGICAL_DNS` instead of `STATIC`. Not yet tested with Envoy.
 - **RDS files:** one file per RouteConfiguration instead of a shared `rds.yaml`. Envoy rejects RDS, ECDS and SDS files with more than one resource (checked in the source code of version 1.36.2).
 
@@ -1406,7 +1414,7 @@ The first three items affect architecture and MVP the most.
 
 1. **Where does TLS terminate?** Decided: at the upstream load balancer, not in Envoy. The hairpin architecture therefore stays.
 2. **How trustworthy are the clients?** Decided: not trusted. The first Wasm policies are still part of the MVP; the measures are listed under Choosing an Implementation Type.
-3. **What belongs in the MVP?** Decided (Andreas, 2026-12-23): OAS and WSDL validation (V-01, V-02) must be in the MVP, like the policy for client ID and secret (A-02, A-03). What they need moves with them: local `ext_proc` services (E-11 and that part of E-02), validator data in the bundle (E-04) and its reload at runtime (E-12), because otherwise every changed OAS or WSDL file would need a rollout. `ext_authz`, services outside the pod, response validation (V-04) and the generic host (E-13) keep their phases. Follow-ups: open decision 10 (language of the WSDL validator) now blocks the MVP. The validators parse untrusted JSON and XML from their first version, so they refuse external entities and limit depth and size themselves; V-06 as a policy of its own stays in V1 (decided, Andreas, 2026-12-23). The pod needs the validator containers, so `workload render` (C-09) moves into the MVP as well (decided, Andreas, 2026-12-23): local services are configured in YAML like everything else (`PolicyDefinition` with `local`) and reach the pod through the command, not by hand. This holds for custom policies too, which were in the MVP as Wasm modules already (E-01) and are now also as local `ext_proc` services (E-11). The workload spec is therefore needed for the MVP. `workload verify` (C-10) and the hardening (R-14) stay in V1 (decided, Andreas, 2026-12-23).
+3. **What belongs in the MVP?** Decided (Andreas, 2026-12-23): OAS and WSDL validation (V-01, V-02) must be in the MVP, like the policy for client ID and secret (A-02, A-03). What they need moves with them: local `ext_proc` services (E-11 and that part of E-02), validator data in the bundle (E-04) and its reload at runtime (E-12), because otherwise every changed OAS or WSDL file would need a rollout. `ext_authz`, services outside the pod, response validation (V-04) and the generic host (E-13) keep their phases. Follow-ups: open decision 10 (language of the WSDL validator) now blocks the MVP. The validators parse untrusted JSON and XML from their first version, so they refuse external entities and limit depth and size themselves; V-06 as a policy of its own stays in V1 (decided, Andreas, 2026-12-23). The pod needs the validator containers, so `workload render` (C-09) moves into the MVP as well (decided, Andreas, 2026-12-23): local services are configured in YAML like everything else (`PolicyDefinition` with `local`) and reach the pod through the command, not by hand. This holds for custom policies too, which were in the MVP as Wasm modules already (E-01) and are now also as local `ext_proc` services (E-11). The workload spec is therefore needed for the MVP. The hardening of the pod (R-14) is in the MVP as well (decided, Andreas, 2026-12-23): it was planned for V1 while it was untested, works in a test cluster, and without it namespaces that enforce the Pod Security Standard `restricted` refuse the pod. `workload verify` (C-10) stays in V1 (decided, Andreas, 2026-12-23).
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Decided: in Git as entries in `group.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
 6. **May the policy order be free?** Decided: fixed phases per direction; teams cannot choose a phase, their policies go to the definition's default phase. Only platform bindings set a phase, with `phase` in `require` or with `place` (see Enforcing Policies, spec 002).
