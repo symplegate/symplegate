@@ -8,6 +8,7 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 
 - [ ] Compare the schemas of `LabelDefinition`, `Policy`, `PolicyBinding`, `Exemption` and `PolicyDefinition`, and `drop` on declared routes, with this spec; close gaps in the same change
 - [ ] Finding `DEF_FACT_UNPROVIDED`
+- [ ] `internal/catalog` with the names of the standard policies; finding `POLICY_NAME_RESERVED` for definitions, named policies and `id`
 - [ ] Meaning of `x-type: duration` and `x-type: cidr` (spec 001 only accepts the keywords)
 
 ## Labels and selectors

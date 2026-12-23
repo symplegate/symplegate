@@ -147,24 +147,24 @@ Both were run on a document with the path `/invoiceItems` without `operationId` 
 
 That OPA reports no line numbers and does not resolve references is also what the author of an OPA bundle for OpenAPI describes ([Nordic APIs, 2022](https://nordicapis.com/how-to-validate-openapi-definitions-with-open-policy-agent-and-rego/)). `gwr` could resolve references and look up lines itself, but would then build what Spectral engines already do.
 
-**Where a general language is better:** comparing the document with the gateway. Example: the document promises a bearer token, but no `jwt` policy runs. This works in Rego and in CEL alike, not in the Spectral format:
+**Where a general language is better:** comparing the document with the gateway. Example: the document promises a bearer token, but no `gwr-jwt` policy runs. This works in Rego and in CEL alike, not in the Spectral format:
 
 ```yaml
 # CEL
 check: >-
   api.document.securitySchemes.all(n, api.document.securitySchemes[n].scheme != "bearer")
-  || api.routes.exists(r, r.policies.exists(p, p.name == "jwt"))
+  || api.routes.exists(r, r.policies.exists(p, p.name == "gwr-jwt"))
 ```
 
 ```rego
 # Rego
 package cross
 
-deny contains sprintf("%s: the document promises %s, but no jwt policy runs on the gateway", [api.name, name]) if {
+deny contains sprintf("%s: the document promises %s, but no gwr-jwt policy runs on the gateway", [api.name, name]) if {
 	some api in input.apis
 	some name, scheme in api.document.components.securitySchemes
 	scheme.scheme == "bearer"
-	not has_policy(api, "jwt")
+	not has_policy(api, "gwr-jwt")
 }
 
 has_policy(api, definition) if {

@@ -26,8 +26,8 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | ID | Policy | Implementation | Phase |
 | --- | --- | --- | --- |
 | A-01 | Validate JWT: signature, issuer, audience, expiry, JWKS | Envoy `jwt_authn` | MVP |
-| A-02 | Client ID and secret via HTTP Basic | Wasm (`client-contract`); Envoy's `basic_auth` supports only SHA-1 hashes and no contracts (spec 003) | MVP |
-| A-03 | Client ID and secret in custom headers | Wasm (`client-contract`, the same module as A-02; spec 003) | MVP |
+| A-02 | Client ID and secret via HTTP Basic | Wasm (`gwr-client-contract`); Envoy's `basic_auth` supports only SHA-1 hashes and no contracts (spec 003) | MVP |
+| A-03 | Client ID and secret in custom headers | Wasm (`gwr-client-contract`, the same module as A-02; spec 003) | MVP |
 | A-04 | API key | Envoy `api_key_auth` | V1 |
 | A-05 | IP allow list and deny list | Envoy `rbac` | MVP |
 | A-06 | Access by scopes, roles and claims | Envoy `jwt_authn` + `rbac` | V1 |
@@ -251,21 +251,21 @@ apis:
     host: orders.example.com
     upstream: https://orders.internal
     policies:
-      - ref: ip-allow-list@1
+      - ref: gwr-ip-allow-list@1
         config:
           allow: [10.0.0.0/8]
-      - ref: jwt@1
+      - ref: gwr-jwt@1
         config:
           issuer: https://login.example.com
           audiences: [orders]
-      - ref: rate-limit@1
+      - ref: gwr-rate-limit@1
         config:
           requests: 100
           per: 1m
-      - ref: oas-validation@1
+      - ref: gwr-oas-validation@1
         config:
           spec: files/api-specs/orders/openapi.yaml
-      - ref: message-logging@1
+      - ref: gwr-message-logging@1
         config:
           headers: [x-request-id]
 ```
@@ -275,11 +275,11 @@ apis:
 A definition has two sections. Teams see and use `interface`. `implementation` belongs to the platform only and may change as long as the interface stays the same; such a change is only a new minor or patch version. Example for a built-in Envoy filter:
 
 ```yaml
-# platform/policy-definitions/rate-limit/1.0.0.yaml
+# platform/policy-definitions/gwr-rate-limit/1.0.0.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
 metadata:
-  name: rate-limit
+  name: gwr-rate-limit
   version: 1.0.0
 spec:
   interface:                        # visible to teams
@@ -333,6 +333,46 @@ Envoy rates the security posture of its Wasm extension as unknown and recommends
 - **Untrusted bodies go to `ext_proc`.** Decided: parsing untrusted bodies (V-01 to V-04, V-06, X-03) runs in a separate process via `ext_proc`, not in Envoy, so a parser flaw cannot affect Envoy or other APIs (see Local ext_proc Services). Wasm stays for small logic on headers.
 - **Proposal:** the test harness (E-10) includes fuzzing with malformed input.
 
+### Names of Policies
+
+Decided (Andreas, 2026-12-23, open decision 29). The standard definitions are copied into the configuration repository of the platform (C-17) and stand there next to the platform's own definitions. Without a rule, a later release could bring a policy whose name the platform already uses.
+
+- **`gwr-` marks what Gatewright ships.** Every standard policy has this prefix, e.g. `gwr-jwt`. It is reserved: own policies of an organization must not use it. `gwr validate` checks this (proposal, `POLICY_NAME_RESERVED` in [spec 002](../specs/002-policy-resolution/spec.md)). For everything else own names stay free, e.g. `geo-block` or `audit-log`.
+- **The name says what a policy does, not how it is built**, so it contains no `wasm`, `ext-proc` or `envoy`. The implementation can then change without a change in any API definition.
+- **Lower case with hyphens**, at most 63 characters, as for every name (spec 001).
+- **No version in the name.** The version stands behind the `@`. Only the name of a local service contains the version of its image, because two releases run side by side during an update (spec 010).
+- **The same name everywhere**, so that a log line, an image and a definition can be matched without a table:
+
+| Where | Form | Why the name is valid there |
+| --- | --- | --- |
+| definition, references, `id` of an instance, fields `policy` and `id` of a log line | `gwr-oas-validation` | name pattern of spec 001; the log is JSON |
+| last part of a container image or Wasm artifact | `…/gwr-oas-validation:1.0.0` | repository names consist of lower case letters and digits, separated by hyphens, among others (documented, [OCI distribution specification](https://github.com/opencontainers/distribution-spec/blob/v1.1.1/spec.md)) |
+| local service, its socket and container | `gwr-oas-validation-1-0-0`, `service-gwr-oas-validation-1-0-0` | also a valid DNS label, which Kubernetes requires for container names (documented in the source, [types.go](https://github.com/kubernetes/api/blob/master/core/v1/types.go), `Container.Name`); names that are too long are shortened (spec 011) |
+| metrics | label value, e.g. `policy="gwr-oas-validation"`, never a part of the metric's name | label values may contain any character, while names should consist of letters, digits, `_` and `:` (documented, [Prometheus data model](https://github.com/prometheus/docs/blob/main/docs/concepts/data_model.md)). Envoy itself replaces a hyphen in the names of its statistics by `_` in the Prometheus format (documented in the source, `prometheus_stats.cc` in v1.40.2) |
+| release tags and directories of the tool repository | `validators/gwr-oas-validation/v1.0.0`, `wasm/policies/gwr-client-contract/` | – |
+
+The rule does not cover the renderer's own adapters such as `gwr.access_log`, which are written like Envoy's filter names in `implementation.filter`, nor error codes and facts.
+
+**Standard policies.** `gwr-size-limit` and `gwr-cors` are new names (proposal); the others are the names used so far, with the prefix. Policies without a definition yet, e.g. for timeouts and rewrites, get their name by the same rules.
+
+| Name | Feature | Phase |
+| --- | --- | --- |
+| `gwr-client-contract` | A-02, A-03 | MVP |
+| `gwr-jwt` | A-01 | MVP |
+| `gwr-ip-allow-list` | A-05 | MVP |
+| `gwr-contract-rate-limit`, `gwr-rate-limit` | T-01 | MVP |
+| `gwr-size-limit` | V-05 | MVP |
+| `gwr-oas-validation`, `gwr-wsdl-validation` | V-01, V-02 | MVP |
+| `gwr-cors` | V-08 | MVP |
+| `gwr-header-mutation` | X-01, V-07 | MVP |
+| `gwr-access-log` | O-01 | MVP |
+| `gwr-soap-fault` | O-09 | MVP |
+| `gwr-message-logging` | O-02 | V1 |
+| `gwr-hmac-signature` | A-11 | Later |
+
+- **Adapting a standard policy** (proposal). A platform that needs other options, defaults or limits writes a definition with a name of its own and the same `implementation`. If it changed the copy of `gwr-size-limit` instead, the next import would add a newer version, `@1` would select it, and the change would be gone without a message. Only `image` may differ in the copy, for a registry mirror; the digest stays the same. Plans always use `gwr-rate-limit` (spec 001); the platform bounds them with a rule for plans (P-03).
+- **Rulesets of the catalog** (P-10) have no prefix (proposal): they are templates that the platform adapts after copying, so they belong to the platform from then on.
+
 ## Resource Model
 
 A team maintains one file per group, `group.yaml`, for everything the group owns: its clients as a consumer and its APIs with plans and policies as a provider. Contracts are separate files because the providing team approves them and they have their own lifecycle. Every resource states explicitly what it is, and the command line names the files to read; `gwr` derives nothing from the name or place of a file (decided, see Explicit Inputs Instead of a Fixed Layout). Secrets are located by convention, and defaults come from definitions and the platform. The exact format and validation rules are in [specs/001-resource-model](../specs/001-resource-model/spec.md).
@@ -382,7 +422,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 
 ### Relationships
 
-- **Contract to plan:** exactly one plan per contract, one plan in many contracts. A plan is the configuration of a rate limit per client: the `rateLimit` field is validated against the `configSchema` of the `rate-limit` definition. Further limits such as a daily quota get their own field later.
+- **Contract to plan:** exactly one plan per contract, one plan in many contracts. A plan is the configuration of a rate limit per client: the `rateLimit` field is validated against the `configSchema` of the `gwr-rate-limit` definition. Further limits such as a daily quota get their own field later.
 - **Plan to API:** a plan always belongs to one API. `gold` at Orders and `gold` at Invoices are different plans.
 - **Client to API:** at most one contract per pair, guaranteed by the contract's file name. Environments are listed in the contract.
 - **Client to secret:** the secret hash is found at `<pathPrefix>/<group-path>/<client>` in the environment's secret store, with up to two hashes for rotation.
@@ -434,7 +474,7 @@ spec:
         basic: { rateLimit: { requests: 10, per: 1s } }
         gold:  { rateLimit: { requests: 100, per: 1s } }
       policies:
-        - ref: jwt@1
+        - ref: gwr-jwt@1
           config: { issuer: https://login.example.com, audiences: [invoices] }
 ---
 # groups/billing/contracts/sales/orders/orders-app.invoices.yaml
@@ -459,7 +499,7 @@ The consuming team requests access with `gwr access request`, which only writes 
 | Revoke | delete the contract file | permanently; history stays in Git, new access needs a new request |
 | Expire | `expires` | automatically at the end of that day (UTC), without a new push |
 
-In Envoy all three remove the client from the `client-contract` filter configuration. A suspended contract answers `403 contract_suspended` instead of `403 no_contract`, so the consuming team can tell it was blocked, not forgotten. For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so time passing never blocks unrelated pull requests.
+In Envoy all three remove the client from the `gwr-client-contract` filter configuration. A suspended contract answers `403 contract_suspended` instead of `403 no_contract`, so the consuming team can tell it was blocked, not forgotten. For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so time passing never blocks unrelated pull requests.
 
 Expiry takes effect on the gateway without a pipeline run, so a failed pipeline cannot keep access open. Decided: the bundle carries, for every upcoming expiry, the files that change and the instant, and the agent replaces them at that instant. The agent needs no knowledge of contracts or policies, and every future state is validated in the pull request (spec 002, "Time slices"; bundle and agent in specs 005 and 004).
 
@@ -486,7 +526,7 @@ groups/
 - **Inheritance down the tree.** The cascade runs from the platform and the environment through every group from the root down to the owning group, then to API and route. Lower levels may only tighten. `owner` is required at the top level and inherited below. Named policies are looked up from the group where the entry is written up to the platform, not from the group of the API it applies to (spec 002). An exemption lives with the group that issued the rule. `CODEOWNERS` assigns the paths of a group's source to its team, and `--source <group-path>=<path>` makes sure that these paths define nothing but this group and the groups below it.
 - **Within the own group** the name is enough, e.g. `policy: audit-log` in an API.
 - **Across groups** the form is `<group-path>:<name>`, because the path itself contains `/`: `client: sales/orders:orders-app`, `api: billing:invoices`. This is allowed only in the contract, the one resource that grants access, and in `scope.api` and `scope.client` of an exemption (spec 001). It corresponds to `ReferenceGrant` in the Kubernetes Gateway API, which also lives with the referenced side.
-- **Platform resources** can be referenced anywhere without prefix, e.g. `ref: jwt@1`.
+- **Platform resources** can be referenced anywhere without prefix, e.g. `ref: gwr-jwt@1`.
 - **Contracts** belong to the providing group, the group of their `api`, and must come from an input that may define it. In the example they lie under `contracts/<client-group-path>/<client>.<api>.yaml`.
 - **Selectors** get the built-in label `gatewright.org/group` with the path and an operator for subtrees, e.g. `gatewright.org/group: Under [sales]`.
 - **Envoy:** one HCM per group that has APIs, named by its path with `--` between segments (`sales--orders`), so names stay within `a-z`, `0-9` and `-` (spec 005).
@@ -654,7 +694,7 @@ Not pursued: D, because every new contract and override also changes a list in `
 
 Other tools work the same way. Kong's decK takes state files, directories and standard input as arguments and has no layout (documented, [deck gateway sync](https://developer.konghq.com/deck/gateway/sync/)). MuleSoft Flex Gateway in local mode takes a resource's kind from `kind` and links a `PolicyBinding` to its API with `targetRef` (documented, [configuration reference](https://docs.mulesoft.com/gateway/1.12/flex-local-configuration-reference-guide)). Neither states which path may define what (assessed); that is what C adds for several teams in one repository.
 
-**Not covered.** The proposal removes what is derived from paths. Conventions inside the content stay: inheritance through the group tree by name, the secret location `<pathPrefix>/<group-path>/<client>`, the API version in the name, plans that use the `rate-limit` definition, and defaults from definitions.
+**Not covered.** The proposal removes what is derived from paths. Conventions inside the content stay: inheritance through the group tree by name, the secret location `<pathPrefix>/<group-path>/<client>`, the API version in the name, plans that use the `gwr-rate-limit` definition, and defaults from definitions.
 
 **Outcome.** `gwr` stops knowing any layout. The layout that spec 001 had until then stays as the arrangement of the examples, of the example repository and of the pipeline templates (G-11), which carry the options. A repository in that arrangement stays valid: `gwr validate --platform platform/ --source billing=groups/billing/ --source sales=groups/sales/` reads it unchanged, except that file references in platform resources start at their own file (`../files/trusted-roots/github.json` in `platform/environments/prod.yaml`). A source without `<group-path>=` is unbound, as in B, which fits a repository with a single owner.
 
@@ -690,10 +730,10 @@ The platform can require or forbid policies for many APIs without the owning tea
 | Level | What | Example | Kubernetes analogy |
 | --- | --- | --- | --- |
 | Category | what a policy does functionally, fixed list of the platform | `logging`, `authentication` | – |
-| `PolicyDefinition` | template: implementation, schema, capabilities, version | `kafka-log`, `access-log` | `IngressClass` |
+| `PolicyDefinition` | template: implementation, schema, capabilities, version | `kafka-log`, `gwr-access-log` | `IngressClass` |
 | `Policy` | configured use of a definition, inline in `spec.policies` or as a separate file | `audit-log` with `includeHeaders: true` | `Ingress` |
 
-A definition's name is unique at platform level. Different kinds of logging come from another definition in the same category or from a different configuration. A policy does not copy its definition, it references it. `@1` in `client-contract@1` means the latest version 1.x. Bug fixes thus reach all policies; incompatible changes only come with `@2`.
+A definition's name is unique at platform level. Different kinds of logging come from another definition in the same category or from a different configuration. A policy does not copy its definition, it references it. `@1` in `gwr-client-contract@1` means the latest version 1.x. Bug fixes thus reach all policies; incompatible changes only come with `@2`.
 
 ### Capabilities
 
@@ -725,12 +765,12 @@ Envoy runs the same filter chain top to bottom for the request and in reverse fo
 | `custom` |  |
 | `pre-upstream` |  |
 
-Teams cannot choose a phase: a policy a team adds goes to the default phase of its definition, which the platform maintains. Only platform bindings set a phase, with `phase` in `require` or with `place` for selected APIs (decided, spec 002). If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
+Teams cannot choose a phase: a policy a team adds goes to the default phase of its definition, which the platform maintains. Only platform bindings set a phase, with `phase` in `require` or with `place` for selected APIs (decided, spec 002). If a policy needs different positions on the two sides, the renderer generates two Envoy filters. The plan-based rate limit always comes after `gwr-client-contract`, so nobody can use up someone else's quota with a foreign `client_id`.
 
 ```yaml
-# platform/policy-definitions/message-logging/1.0.0.yaml
+# platform/policy-definitions/gwr-message-logging/1.0.0.yaml
 kind: PolicyDefinition
-metadata: { name: message-logging, version: 1.0.0 }
+metadata: { name: gwr-message-logging, version: 1.0.0 }
 spec:
   interface:
     category: logging
@@ -744,7 +784,7 @@ spec:
     configSchema: { ... }
   implementation:
     type: wasm
-    image: registry.internal/gateway/policies/message-logging:1.0.0
+    image: registry.internal/gateway/policies/gwr-message-logging:1.0.0
     digest: sha256:9c2f...
 ```
 
@@ -761,22 +801,22 @@ spec:
   selector:
     exposure: NotIn [internal]       # {} = all APIs
   require:
-    - ref: client-contract@1         # definition with configuration
+    - ref: gwr-client-contract@1         # definition with configuration
       phase: auth
       config: { idHeader: x-client-id }
-    - ref: contract-rate-limit@1     # limits per contract
+    - ref: gwr-contract-rate-limit@1     # limits per contract
       phase: post-auth
     - policy: audit-log              # named platform policy
     - category: authentication       # team chooses how
-      oneOf: [client-contract@1, jwt@1]
+      oneOf: [gwr-client-contract@1, gwr-jwt@1]
   forbid:
     capabilities: [logs-headers, logs-body]
   exemptible: true                   # false: no exemption possible
   reason: Baseline for APIs reachable from outside
 ```
 
-- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy, looked up from the binding's level up to the platform (spec 002). The owning team can neither remove nor reorder them. Decided: listing a required policy again creates no second policy and can only tighten fields marked with `x-merge`; with an `id`, a team adds its own instance of the same definition next to the required one. A route can leave out a policy of its own API with `drop`, e.g. `jwt` on a health check, but never a required one (spec 002).
-- **`forbid`** prohibits capabilities or individual definitions. `message-logging` with `includeBody: false` stays allowed in prod, with `includeBody: true` it does not.
+- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy, looked up from the binding's level up to the platform (spec 002). The owning team can neither remove nor reorder them. Decided: listing a required policy again creates no second policy and can only tighten fields marked with `x-merge`; with an `id`, a team adds its own instance of the same definition next to the required one. A route can leave out a policy of its own API with `drop`, e.g. `gwr-jwt` on a health check, but never a required one (spec 002).
+- **`forbid`** prohibits capabilities or individual definitions. `gwr-message-logging` with `includeBody: false` stays allowed in prod, with `includeBody: true` it does not.
 - **Conflicts** between `require` and `forbid` fail the pipeline; the renderer never resolves them silently.
 - **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Decided: labels are free, as in Kubernetes, and a selector can also be written as `team: payments`, like `matchLabels`. For labels that platform rules rely on, the platform can restrict the values and make the label required with a `LabelDefinition`, so typos fail validation instead of silently bypassing a binding (spec 002).
 
@@ -784,13 +824,13 @@ spec:
 
 | Level | Resource | Example |
 | --- | --- | --- |
-| Platform | `PolicyBinding` | `client-contract` for all APIs |
+| Platform | `PolicyBinding` | `gwr-client-contract` for all APIs |
 | Environment | `PolicyBinding` with `environments` | no logging of body and headers in prod |
 | Group | `PolicyBinding` in a group, for its whole subtree, applied from the root down | IP allow list for all APIs under `sales` |
 | API | `spec.policies` | plans, own policies |
 | Route | `routes[].policies` | stricter limit for `POST /orders` |
 
-Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there; only an exemption approved by the level that issued them lifts them, for a limited time. A team can tighten a required policy by listing it again, or add its own instance of the same definition with an `id`. A platform binding can move a policy to another phase for selected APIs with `place`, e.g. `jwt` after `client-contract` for one group. Same-level conflicts, ordering within a phase and the exact merge rules are in spec 002.
+Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there; only an exemption approved by the level that issued them lifts them, for a limited time. A team can tighten a required policy by listing it again, or add its own instance of the same definition with an `id`. A platform binding can move a policy to another phase for selected APIs with `place`, e.g. `gwr-jwt` after `gwr-client-contract` for one group. Same-level conflicts, ordering within a phase and the exact merge rules are in spec 002.
 
 ### Exemptions
 
@@ -799,13 +839,13 @@ Lower levels may only tighten. The definition sets how a field is merged with `x
 kind: Exemption
 metadata: { name: orders-webhook }
 spec:
-  ref: client-contract
+  ref: gwr-client-contract
   scope:
     api: sales/orders:orders
     routes: [{ path: /webhooks/payment, methods: [POST] }]   # empty = whole API
   environments: [test, prod]
   mode: replace                      # skip, replace or allow
-  replacement: { ref: hmac-signature@1 }
+  replacement: { ref: gwr-hmac-signature@1 }
   reason: The payment provider's webhook cannot send a client_id
   ticket: SEC-1234
   expires: 2027-06-30
@@ -825,9 +865,9 @@ In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `di
 
 ```text
 $ gwr explain sales/orders:orders POST /webhooks/payment --env prod
-auth       hmac-signature@1       ← exemption orders-webhook (until 2027-06-30)
-post-auth  contract-rate-limit@1  ← platform: prod-baseline
-custom     ip-allow-list@1        ← group sales, 10.20.0.0/16 (narrowed)
+auth       gwr-hmac-signature@1       ← exemption orders-webhook (until 2027-06-30)
+post-auth  gwr-contract-rate-limit@1  ← platform: prod-baseline
+custom     gwr-ip-allow-list@1        ← group sales, 10.20.0.0/16 (narrowed)
 ```
 
 ## Governing API Definitions
@@ -869,12 +909,12 @@ spec:
 - **Versions:** an incompatible version is an API of its own. `gwr` derives the version from the name (`invoices-v2` is version 2 of `invoices`), so rules can select versions (`gatewright.org/version: NotIn [v1]`) and compare them, e.g. "the previous version must be deprecated" (version in the name decided, open decision 23).
 - **Clients:** a rule with `target: client` checks the clients, e.g. that every client in `prod` pins its credential version, so that a rotation is a commit (decided, Andreas, 2026-12-22; spec 008, Client rules).
 - **Levels:** groups can add rulesets for their subtree. Rules only add up; nobody can switch off a rule from above. Exemptions use `Exemption` with the field `rule`, with expiry and approval as for policies.
-- **The OpenAPI or WSDL document becomes a field of the API.** Rules, reports and validator policies use the same document, and a platform binding can require `oas-validation` for all external APIs without knowing their files.
+- **The OpenAPI or WSDL document becomes a field of the API.** Rules, reports and validator policies use the same document, and a platform binding can require `gwr-oas-validation` for all external APIs without knowing their files.
 - **Lifecycle:** the gateway announces deprecation and sunset with the standard headers `Deprecation` ([RFC 9745](https://datatracker.ietf.org/doc/html/rfc9745)) and `Sunset` ([RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)); `gwr report` lists the clients that still have to migrate. What happens after the sunset is configurable per API (decided): with `afterSunset: keep` it keeps running, with `gone` the gateway answers `410 Gone` from that date on.
 
 ### Versions of API Documents
 
-Proposal, details in [specs/009-api-documents](../specs/009-api-documents/spec.md). The OpenAPI or WSDL document of an API lies in the configuration repository, next to `group.yaml`. Teams name it once, in the field `openapi` or `wsdl` of the API; validator policies take it from there. Three things have a version: the policy (`oas-validation@1`), the API (`invoices-v2`) and the document (`1.5.0`).
+Proposal, details in [specs/009-api-documents](../specs/009-api-documents/spec.md). The OpenAPI or WSDL document of an API lies in the configuration repository, next to `group.yaml`. Teams name it once, in the field `openapi` or `wsdl` of the API; validator policies take it from there. Three things have a version: the policy (`gwr-oas-validation@1`), the API (`invoices-v2`) and the document (`1.5.0`).
 
 - **Import:** the pipeline of the team's own repository calls `gwr document import`, which copies the document with all files it references and sets the field. The pipeline opens the pull request. A link to a registry instead of the content would need network access in `validate` and hide the change from the review.
 - **Stage from the version** (decided, open decision 24): `1.5.0-dev.3` in `info.version` is in development and may change at any time, `1.5.0` is stable and never changes. WSDL has no version field; there the directory below the API counts, e.g. `files/api-specs/ledger/2.1.0/`. For OpenAPI this directory is optional but must match the document.
@@ -966,7 +1006,7 @@ Decided: the agent loads the artifacts. Wasm modules are stored as OCI artifacts
 ```yaml
 implementation:
   type: wasm
-  image: registry.internal/gateway/policies/client-contract:1.3.0
+  image: registry.internal/gateway/policies/gwr-client-contract:1.3.0
   digest: sha256:4b1e...
 ```
 
@@ -988,7 +1028,7 @@ Decided: validators that parse untrusted bodies run as separate containers in th
 
 ```yaml
 kind: PolicyDefinition
-metadata: { name: oas-validation, version: 1.0.0 }
+metadata: { name: gwr-oas-validation, version: 1.0.0 }
 spec:
   interface:
     category: validation
@@ -996,9 +1036,9 @@ spec:
     capabilities: [reads-body, can-reject]
   implementation:
     type: extProc
-    service: oas-1-0-0              # socket /var/run/gwr/proc/oas-1-0-0.sock
-    local:                          # optional: runs in the gateway pod
-      image: registry.internal/gateway/validators/oas:1.0.0
+    service: gwr-oas-validation-1-0-0   # socket /var/run/gwr/proc/gwr-oas-validation-1-0-0.sock
+    local:                              # optional: runs in the gateway pod
+      image: registry.internal/gateway/validators/gwr-oas-validation:1.0.0
       digest: sha256:9c2f...
       resources: { cpu: "1", memory: 512Mi }
     needs: [requestHeaders, requestBody]
@@ -1016,14 +1056,14 @@ Containers of a pod are fixed at deployment, so the agent cannot add a new servi
 The first level covers V-01 and V-02, where the specs change often and the validator engine rarely. The second level lets the same Wasm module run inside Envoy (`type: wasm`) or isolated (`type: extProc`) by changing only the `implementation` block.
 
 ```text
-/var/run/gwr/proc/oas-1-0-0.sock   # OAS validator
-/var/run/gwr/proc/wsdl-1-0-0.sock  # WSDL validator
-/etc/gwr/files/<group-path>/<digest>/...   # validator data, written by the agent
+/var/run/gwr/proc/gwr-oas-validation-1-0-0.sock   # OAS validator
+/var/run/gwr/proc/gwr-wsdl-validation-1-0-0.sock  # WSDL validator
+/etc/gwr/files/<group-path>/<digest>/...          # validator data, written by the agent
 ```
 
 As with Wasm, the agent writes the data first and only then the configuration that points to it. The validator watches this directory and loads new documents in advance. It never switches: the configuration of the route contains the path with the digest, so the route decides which version applies ([spec 010](../specs/010-validators/spec.md)).
 
-`local` is used instead of `sidecar` because the same definition applies to Docker Compose and VMs. If two definitions use the same `service`, they must point to the same image and digest; otherwise validation fails. The service name therefore contains the version of the image, e.g. `oas-1-0-0`, so that an old and a new release run side by side during an update (proposal, spec 010).
+`local` is used instead of `sidecar` because the same definition applies to Docker Compose and VMs. If two definitions use the same `service`, they must point to the same image and digest; otherwise validation fails. The service name therefore contains the version of the image, e.g. `gwr-oas-validation-1-0-0`, so that an old and a new release run side by side during an update (proposal, spec 010).
 
 ### Candidates for XSD Validation
 
@@ -1241,10 +1281,10 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | JSON Schemas per kind | JSON | embedded in `gwr`, published for editors | G-01, G-02 | 001 |
 | Standard policy catalog | YAML, Markdown | `PolicyDefinition` files and one page per policy | E-03, chapter 4 | per policy |
 | Standard rulesets | YAML, Markdown | `Ruleset` and Spectral files in the catalog | P-10 | 008 |
-| Wasm policy modules, e.g. `client-contract`, `message-logging` | Go first, Rust if needed (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
+| Wasm policy modules, e.g. `gwr-client-contract`, `gwr-message-logging` | Go first, Rust if needed (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
 | Wasm SDK helpers and test harness | same as the modules | library, test tool with fuzzing | E-10, E-14 | open; log helper in 003 |
 | ext_proc library | Go | package: gRPC over Unix socket, data reload, memory budgets, logs, startup probe | E-11, E-12, E-14 | [010](../specs/010-validators/spec.md), draft |
-| Local validators `oas` and `wsdl` | Go (open decision 10) | container images | V-01, V-02; V-04 later | [010](../specs/010-validators/spec.md), draft |
+| Local validators `gwr-oas-validation` and `gwr-wsdl-validation` | Go (open decision 10) | container images | V-01, V-02; V-04 later | [010](../specs/010-validators/spec.md), draft |
 | Generic ext_proc host | Go | container image | E-13 | later |
 | Workload rendering incl. Envoy bootstrap | Go | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | [011](../specs/011-workload/spec.md), draft |
 | Reference Helm chart and Compose setup | YAML | chart as OCI artifact, Compose file | R-03, C-05 | open |
@@ -1278,7 +1318,7 @@ Decided. All custom policies share one format, so the renderer needs one generic
 | --- | --- | --- |
 | Configuration | one JSON document with `config`, `context` and, on request, `contracts`, as `StringValue` in the plugin `configuration` | the same document in the gRPC `initial_metadata` |
 | Configuration of a route | an own variant of the filter on that route with the merged configuration; the module needs no logic for routes | the same |
-| Client context | `client_id` and `plan` from the filter state that `client-contract` sets as Wasm properties | the same filter state, sent with `request_attributes` |
+| Client context | `client_id` and `plan` from the filter state that `gwr-client-contract` sets as Wasm properties | the same filter state, sent with `request_attributes` |
 | Data files | – | path under `/etc/gwr/files/<group-path>/<digest>/` in the configuration |
 | Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same, optionally with a line `detail` that names place and rule (proposal, specs 003 and 010) |
 | Failure | always denied | `onFailure: deny` or `allow` |
@@ -1317,8 +1357,8 @@ gatewright/
 ├── cmd/
 │   ├── gwr/                      # CLI for pipelines and teams
 │   ├── gwr-agent/                # sidecar next to Envoy
-│   ├── oas-validator/            # local ext_proc service (V-01)
-│   └── wsdl-validator/           # local ext_proc service (V-02)
+│   ├── gwr-oas-validation/       # local ext_proc service (V-01)
+│   └── gwr-wsdl-validation/      # local ext_proc service (V-02)
 ├── internal/
 │   ├── finding/ source/ load/ schema/ merge/ model/ index/ validate/ report/   # spec 001
 │   ├── document/                 # files a document refers to (spec 001, extended by 009)
@@ -1376,6 +1416,8 @@ gatewright/
 | validator | own, per validator | `validators/<name>/v1.0.0` |
 | catalog definition | in the file name `<name>/<version>.yaml` | – |
 | Helm chart | own | `chart/v0.1.0` |
+
+`<name>` is the name of the policy including its prefix, e.g. `wasm/gwr-client-contract/v1.3.0` (see Names of Policies).
 
 - The renderer writes the bundle format version into the manifest, and the agent states which versions it reads. Mixed versions during a rollout are thus detected, not misread. Decided (Andreas, 2026-12-22; spec 004, Upgrades and versions): agents are upgraded first, gateway by gateway and at different times, so they may run different versions but never one older than the central pipeline's `gwr`; the pipeline moves to a new `gwr` once the oldest agent runs that release; the newest agent therefore reads every older bundle; Decided (Andreas, 2026-12-22): the manifest names the lowest agent version it needs (`agent.minVersion`); `gwr render` checks it against the agent of `Gateway.spec.agent` in the environment, so an incompatibility fails in the pull request. An older agent refuses the whole bundle, ignores unknown fields with a warning otherwise, and keeps running with its applied configuration in every case. `formatVersion` stays at 1 unless the manifest structure itself breaks. Optionally, `push --check-agents` also checks the agents that actually run, from their presence records.
 - The Envoy version is pinned in one place and used by `envoy --mode validate` in CI, by the end-to-end tests and as the default in `Gateway`. The Go types of the Envoy API from `go-control-plane` are updated with it. Its `envoy` module has its own tags such as `envoy/v1.32.2` (documented in the release list); whether they follow Envoy releases exactly is assessed only.
@@ -1443,3 +1485,4 @@ The first three items affect architecture and MVP the most.
 26. **How does the public listener reach the HCM of a group?** Decided (Andreas, 2026-12-23): through Envoy's internal listeners (spec 003). They are addressed by the name of the group, so no port has to be assigned and kept stable per group, and other containers of the pod cannot reach them, so nobody can bypass the public listener. The bootstrap must enable the extension `envoy.bootstrap.internal_listener`. Rejected, although they also work in tests: a loopback port per group and a Unix socket per group.
 27. **Fixed repository layout or explicit inputs?** Decided (Andreas, 2026-12-22): explicit inputs. `gwr` prescribes no layout, because organizations differ in their structure and in their terms; the pipeline passes the files. Worked out in spec 001: `gwr` reads the files named with `--platform` and `--source [<group-path>=]<path>`, the content alone says what a resource is, and a bound source may define only its group and the groups below it, which keeps approval by `CODEOWNERS`. Still proposals: whether a source may stay unbound, and the details listed under Explicit Inputs Instead of a Fixed Layout. Rejected: the fixed layout of spec 001. Not pursued: lists of files inside the resources.
 28. **In which format do SOAP APIs get errors?** Decided (Andreas, 2026-12-23): the gateway always answers in the same format, JSON, also after WSDL validation (V-02). A policy of its own turns every error response into a valid SOAP fault (O-09), because SOAP clients do not read `application/problem+json`. It makes no difference between errors of policies and of the backend. Rejected: SOAP faults automatically with WSDL validation or for every API that names a `wsdl` document. See [spec 003](../specs/003-renderer/spec.md), section SOAP faults.
+29. **How are policies named?** Decided (Andreas, 2026-12-23): every policy that Gatewright ships has the reserved prefix `gwr-`, e.g. `gwr-jwt`, which own policies of an organization must not use. The name says what a policy does and not how it is built, is written in lower case with hyphens, contains no version, and is the same in definition, image, logs and metrics. Reason: standard and own definitions stand next to each other in the configuration repository (open decision 12), and `gwr` knows some of them by name, e.g. `gwr-rate-limit` for plans. Accepted drawback: longer names. Still proposals: the check in `gwr validate` and the names `gwr-size-limit` and `gwr-cors`. See Names of Policies.

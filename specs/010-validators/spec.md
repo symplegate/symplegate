@@ -2,7 +2,7 @@
 
 Status: draft
 
-Two services check requests against the document of an API before they reach the backend: `oas` against an OpenAPI document (V-01), `wsdl` against a WSDL document with its XSD schemas, including messages with MTOM attachments (V-02). Both run as separate local `ext_proc` services in the gateway pod, each with its own policy, image and container (decided, Andreas, 2026-12-23). They share one library, which any other local service can use as well. This spec defines what the validators check, how they answer, how they protect themselves against hostile bodies, how they load documents at runtime, and what every local service receives from the pod.
+Two services check requests against the document of an API before they reach the backend: `gwr-oas-validation` against an OpenAPI document (V-01), `gwr-wsdl-validation` against a WSDL document with its XSD schemas, including messages with MTOM attachments (V-02). Both run as separate local `ext_proc` services in the gateway pod, each with its own policy, image and container (decided, Andreas, 2026-12-23). They share one library, which any other local service can use as well. This spec defines what the validators check, how they answer, how they protect themselves against hostile bodies, how they load documents at runtime, and what every local service receives from the pod.
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Local ext_proc Services", "Candidates for XSD Validation" and "Custom Policy Contract". How Envoy calls a service is defined in [spec 003](../003-renderer/spec.md), sections "Request bodies" and "Custom policies". Documents and their versions are in specs [008](../008-api-governance/spec.md) and [009](../009-api-documents/spec.md), the containers in [spec 011](../011-workload/spec.md).
 
@@ -12,8 +12,8 @@ Statements about Envoy and the libraries are marked: **tested** means tried on 2
 
 | ID | Requirement | Covered here | Phase |
 | --- | --- | --- | --- |
-| V-01 | OAS validator: path, method, parameters, headers, body; report or reject | service `oas`, definition `oas-validation` | MVP (decided, open decision 3) |
-| V-02 | WSDL validator: SOAP envelope, operation, XSD, MTOM | service `wsdl`, definition `wsdl-validation` | MVP (decided, open decision 3) |
+| V-01 | OAS validator: path, method, parameters, headers, body; report or reject | service and definition `gwr-oas-validation` | MVP (decided, open decision 3) |
+| V-02 | WSDL validator: SOAP envelope, operation, XSD, MTOM | service and definition `gwr-wsdl-validation` | MVP (decided, open decision 3) |
 | E-02, E-11 | Local `ext_proc` services | library, contract with the pod | MVP |
 | E-12 | Load validator data at runtime | see Documents | MVP |
 | S-06 | No secrets in logs and error messages | violations never contain a value of the request | MVP |
@@ -45,10 +45,10 @@ Out of scope:
 The catalog contains one definition per validator. Teams see the interface only.
 
 ```yaml
-# catalog/policy-definitions/oas-validation/1.0.0.yaml
+# catalog/policy-definitions/gwr-oas-validation/1.0.0.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
-metadata: { name: oas-validation, version: 1.0.0 }
+metadata: { name: gwr-oas-validation, version: 1.0.0 }
 spec:
   interface:
     category: validation
@@ -65,9 +65,9 @@ spec:
         basePath: { type: string, pattern: "^/" }
   implementation:
     type: extProc
-    service: oas-1-0-0                 # see Releases
+    service: gwr-oas-validation-1-0-0  # see Releases
     local:
-      image: registry.internal/gateway/validators/oas:1.0.0
+      image: registry.internal/gateway/validators/gwr-oas-validation:1.0.0
       digest: sha256:9c2f...
       resources: { cpu: "1", memory: 512Mi }
     needs: [requestHeaders, requestBody]
@@ -75,7 +75,7 @@ spec:
     onFailure: deny
 ```
 
-`wsdl-validation` differs in the service `wsdl-1-0-0`, its image and the configuration:
+`gwr-wsdl-validation` differs in the service `gwr-wsdl-validation-1-0-0`, its image and the configuration:
 
 ```yaml
       properties:
@@ -221,7 +221,7 @@ SOAP messages are sent with `POST`. Any other method is a violation, with one ex
   The place contains no `<`, `>` or `&`, so it can be inserted into XML as well. Further examples are `query limit: maximum`, `header X-Tenant: pattern` and `/Envelope/Body/setShipment/Id: facet`. Without it, a client learns only that something is wrong and has to ask the provider. The service sends `detail` as dynamic metadata together with the rejection, and `local_reply_config` inserts it (tested).
 - **No values, no foreign names.** The messages of both libraries can contain values of the request (tested), so they are never used. A property or element that the document does not declare is not named; the place is its parent, e.g. `body /amount: additionalProperties`.
 - `405` has no `Allow` header, although RFC 9110 requires it: Envoy drops headers of a service without `modifies-headers` (tested).
-- **Both validators always answer in the uniform format, i.e. JSON** (decided, Andreas, 2026-12-23, open decision 28), also the WSDL validator. SOAP libraries do not read `application/problem+json`; for their clients a policy of its own, `soap-fault`, turns every error response of a route into a SOAP fault (O-09, [spec 003](../003-renderer/spec.md), section Error format). The validator does not know whether it is active.
+- **Both validators always answer in the uniform format, i.e. JSON** (decided, Andreas, 2026-12-23, open decision 28), also the WSDL validator. SOAP libraries do not read `application/problem+json`; for their clients a policy of its own, `gwr-soap-fault`, turns every error response of a route into a SOAP fault (O-09, [spec 003](../003-renderer/spec.md), section Error format). The validator does not know whether it is active.
 
 ## Library for local services
 
@@ -318,7 +318,7 @@ Agreed with the workload spec (011). It applies to every local service, not only
 
 A gateway can run only one image per service name (`DEF_SERVICE_IMAGE_CONFLICT`, spec 001), and existing versions of a definition never change (concept, open decision 12). Therefore:
 
-- **The service name contains the version of the image,** e.g. `oas-1-0-0`. Every release of a validator adds a new version of the definition with a new service name. Old and new run side by side.
+- **The service name is the name of the policy with the version of the image,** e.g. `gwr-oas-validation-1-0-0` (concept, "Names of Policies"). Every release of a validator adds a new version of the definition with a new service name. Old and new run side by side.
 - **Order of an update:** import the new definition, roll out the pods, then the bundle that uses the new service applies. An agent that receives the bundle first refuses it with `AGENT_SERVICE_MISSING` and keeps its configuration (spec 004) until the pod is replaced.
 - The platform deletes the old version once no gateway uses it. Until then it takes its memory in every pod.
 - A new version of the definition with the same image keeps the service name.
@@ -349,8 +349,8 @@ The validators log by the ground rule for custom policies ([spec 003](../003-ren
 
 | Metric | Type | Labels |
 | --- | --- | --- |
-| `gwr_proc_requests_total` | counter | `api`, `mode`, `result` (`passed`, `rejected`, `reported`, `unchecked`, `failed`), `code` |
-| `gwr_proc_check_duration_seconds` | histogram | `api` |
+| `gwr_proc_requests_total` | counter | `policy` (name of the definition), `api`, `mode`, `result` (`passed`, `rejected`, `reported`, `unchecked`, `failed`), `code` |
+| `gwr_proc_check_duration_seconds` | histogram | `policy`, `api` |
 | `gwr_proc_reserved_bytes`, `gwr_proc_budget_bytes` | gauge | `budget` (`body`, `check`) |
 | `gwr_proc_documents` | gauge | `state` (`loaded`, `failed`) |
 | `gwr_proc_document_load_seconds` | histogram | – |
@@ -391,14 +391,14 @@ Requests go through a running Envoy unless stated otherwise.
 | | own code on a JSON Schema library | would load fast, but parameters, styles, forms and references would have to be written and tested again |
 | Memory for attachments | replace them by a short valid value instead of their base64 text | needs almost no memory, but does not check `maxLength`. Possible later for schemas without such limits |
 | One service for both validators | rejected (decided, Andreas, 2026-12-23) | a flaw in one parser would affect both, and every release would replace both |
-| Rejecting undeclared query parameters | option of `oas-validation` | many APIs receive parameters nobody documented; can be added later without breaking anything |
+| Rejecting undeclared query parameters | option of `gwr-oas-validation` | many APIs receive parameters nobody documented; can be added later without breaking anything |
 | Decompressing bodies | in the validator or with Envoy's `decompressor` | see Media types; can be added when an API needs it |
 
 ## Changes needed in other specs
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 003 | `allow_content_length_header` for definitions without `modifies-body`; `detail` in the error format; behaviour with `mode: report`; codes of this spec; policy `soap-fault`; logging of custom policies | in this pull request |
+| 003 | `allow_content_length_header` for definitions without `modifies-body`; `detail` in the error format; behaviour with `mode: report`; codes of this spec; policy `gwr-soap-fault`; logging of custom policies | in this pull request |
 | concept | open decision 28, O-09 and E-14; specs of the library and the validators; service names with a version | in this pull request |
 | 001 | findings `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` join `gwr validate`. No change to the text of spec 001; its example with `service: oas` stays valid | with the implementation of this spec |
 | concept, plan of 001 | `go 1.27.0` in `go.mod` instead of `1.26.0`, because `github.com/jacoelho/xsd` requires it (documented, its `go.mod`). Go 1.26 is supported until 1.28 appears, planned for February 2027 (assessed) | with the implementation of this spec |

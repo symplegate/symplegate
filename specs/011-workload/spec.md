@@ -92,7 +92,7 @@ spec:
   resources:
     envoy: { cpu: "1", memory: 1Gi }
     services:
-      wsdl-1-0-0: { memory: 1Gi }      # service names contain the image version (spec 010)
+      gwr-wsdl-validation-1-0-0: { memory: 1Gi }   # service names contain the image version (spec 010)
   kubernetes:
     registrySecret: gatewright-registry
     monitoringNamespaces: [monitoring]
@@ -203,7 +203,7 @@ kind: GatewayOverride
 metadata: { gateway: main, bundle: finance }
 spec:
   replicas: 4
-  policyContainers: [oas-validation, wsdl-validation]
+  policyContainers: [gwr-oas-validation, gwr-wsdl-validation]
 ```
 
 The order is `Gateway`, override for the environment, for the bundle, for both; the later one wins. `bundle.repository` can differ per environment, but not per bundle (`SCHEMA`), because the name is appended to it. A `bundle` that the `Gateway` does not have is `REF_NOT_FOUND`. `gwr workload render` names the overrides it merged on standard error.
@@ -233,10 +233,10 @@ It prints one line per gateway, environment and bundle, sorted, e.g. `main prod 
 
 ```text
 Pod
-├── service-oas-1-0-0    native sidecar  ┐ one per local service, sorted by name
-├── service-wsdl-1-0-0   native sidecar  ┘
-├── gateway-agent        native sidecar
-└── envoy                main container
+├── service-gwr-oas-validation-1-0-0    native sidecar  ┐ one per local service, sorted by name
+├── service-gwr-wsdl-validation-1-0-0   native sidecar  ┘
+├── gateway-agent                       native sidecar
+└── envoy                               main container
 ```
 
 ### Start order
@@ -524,7 +524,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 
 ## Acceptance criteria
 
-1. For the example `Gateway` with the environment `prod` and definitions with the services `oas-1-0-0` and `wsdl-1-0-0`, `--format containers` gives the sidecars `service-oas-1-0-0`, `service-wsdl-1-0-0`, `gateway-agent` in this order, and `replicas: 4` and `pollInterval: 10s` from the override take effect. Two runs give identical bytes, also with networking disabled and with `--source` pointing to a group with errors.
+1. For the example `Gateway` with the environment `prod` and definitions with the services `gwr-oas-validation-1-0-0` and `gwr-wsdl-validation-1-0-0`, `--format containers` gives the sidecars `service-gwr-oas-validation-1-0-0`, `service-gwr-wsdl-validation-1-0-0`, `gateway-agent` in this order, and `replicas: 4` and `pollInterval: 10s` from the override take effect. Two runs give identical bytes, also with networking disabled and with `--source` pointing to a group with errors.
 2. A Kubernetes API server accepts the output of `kubernetes` (server-side dry run). `helm-values` with the template above, for Helm 3 and 4, and `kustomize-patch` on a minimal Deployment give the same containers and volumes.
 3. In a cluster, a pod with two local services becomes ready, and a request passes through Envoy to both sockets.
 4. With the sidecar order changed to agent first, the same pod does not become ready (guards against changing the order back).

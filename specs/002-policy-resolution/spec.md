@@ -160,6 +160,15 @@ selector: {}
 
 `Policy`, `PolicyBinding` and `Exemption` have the same `spec` as a platform file and as an entry in `group.yaml` (under `policies`, `policyBindings` and `exemptions`), except where noted.
 
+### Reserved names
+
+Decided (Andreas, 2026-12-23; concept, "Names of Policies"): the prefix `gwr-` belongs to the policies that Gatewright ships, such as `gwr-jwt`. The check is a proposal:
+
+- A `PolicyDefinition` whose name starts with `gwr-` must be a standard policy. `gwr` contains the list of their names, not the definitions, which come from the configuration repository (concept, open decision 12). Any other name with the prefix is `POLICY_NAME_RESERVED`. The message names the version of `gwr`, because an older `gwr` does not know a policy that a newer catalog brings.
+- A `Policy`, on the platform or in a group, and the `id` of an entry never start with `gwr-`. The id of an instance is the name of its definition, the name of its named policy or the entry's `id` (see Resolved model), so `gwr-jwt` in a log line, in `drop` or in the output of `gwr explain` always means the standard policy.
+- A name stays on the list when a later release no longer ships the policy.
+- `gwr` compares names only. An own definition may use the image or the service of a standard policy, e.g. to offer other defaults.
+
 ### Policy
 
 ```yaml
@@ -169,7 +178,7 @@ kind: Policy
 metadata:
   name: audit-log
 spec:
-  ref: message-logging@1
+  ref: gwr-message-logging@1
   config: { includeHeaders: false }
   directions: [response]          # optional
 ```
@@ -191,14 +200,14 @@ spec:
   selector:
     exposure: NotIn [internal]
   require:
-    - ref: client-contract@1          # insert, with configuration
+    - ref: gwr-client-contract@1      # insert, with configuration
       phase: auth
       config: { idHeader: x-client-id }
-    - ref: contract-rate-limit@1
+    - ref: gwr-contract-rate-limit@1
       phase: post-auth
     - policy: audit-log               # insert a named platform policy
     - category: authentication        # assert, the owning team chooses how
-      oneOf: [client-contract@1, jwt@1]
+      oneOf: [gwr-client-contract@1, gwr-jwt@1]
   forbid:
     capabilities: [logs-headers, logs-body]
     definitions: [debug-echo]
@@ -216,7 +225,7 @@ spec:
   selector:
     gatewright.org/group: Under [sales]
   place:
-    - ref: jwt                        # moves jwt wherever it is used, inserts nothing
+    - ref: gwr-jwt                    # moves gwr-jwt wherever it is used, inserts nothing
       phase: { request: post-auth }
   reason: Sales checks JWTs only after the client contract
 ```
@@ -247,14 +256,14 @@ kind: Exemption
 metadata:
   name: orders-webhook
 spec:
-  ref: client-contract
+  ref: gwr-client-contract
   binding: prod-baseline               # optional
   scope:
     api: sales/orders:orders           # <group-path>:<api>, see below
     routes: [{ path: /webhooks/payment, methods: [POST] }]   # optional, empty = all routes
   environments: [test, prod]           # optional, default: all
   mode: replace                        # skip, replace or allow
-  replacement: { ref: hmac-signature@1 }
+  replacement: { ref: gwr-hmac-signature@1 }
   reason: The payment provider's webhook cannot send a client_id
   ticket: SEC-1234                     # optional
   expires: 2027-06-30
@@ -267,7 +276,7 @@ kind: Exemption
 metadata:
   name: invoices-incident-logging
 spec:
-  ref: message-logging
+  ref: gwr-message-logging
   binding: prod-baseline
   scope:
     api: billing:invoices
@@ -322,9 +331,9 @@ Each API has one route chain per declared route and one for the default route. F
 1. **Collect** the entries that apply: the `ref` and `policy` entries in `require` of every matching binding, the API's `policies`, and, for a declared route, the route's `policies`. A declared route leaves out the API's entries for the instances in its `drop` list (see below). The default route has no route entries.
 2. **Group** entries into instances:
    - `ref` entries without `id` and with the same definition name form one instance, across all levels.
-   - `ref` entries with the same `id` form one instance, across all levels. An `id` gives a policy its own instance next to the one of the same definition without `id`: a team can add its own `header-mutation` next to the one the platform requires, instead of tightening it. Entries with one `id` must reference the same definition.
+   - `ref` entries with the same `id` form one instance, across all levels. An `id` gives a policy its own instance next to the one of the same definition without `id`: a team can add its own `gwr-header-mutation` next to the one the platform requires, instead of tightening it. Entries with one `id` must reference the same definition.
    - `policy` entries with the same policy name, resolved to the same named policy, form one instance. A named policy cannot be tightened by lower levels; listing it again changes nothing but its directions.
-   - A definition can thus appear in several instances, e.g. a required `policy: audit-log` and the owning team's own `ref: message-logging@1`.
+   - A definition can thus appear in several instances, e.g. a required `policy: audit-log` and the owning team's own `ref: gwr-message-logging@1`.
    - If the same definition appears twice as `ref` without `id` in one list (`POLICY_DUPLICATE_IN_CHAIN`, spec 001), both become separate instances, and a `ref` entry without `id` of a lower level for that definition is `RESOLVE_AMBIGUOUS`.
 3. **Version:** all entries of one instance must resolve to the same definition and version (`RESOLVE_VERSION_CONFLICT`). `@1` resolves to the highest version 1.x, as in spec 001.
 4. **Configuration:** merged from the highest level down, see Merging Configuration.
@@ -338,27 +347,27 @@ Decided: both are possible. Listing a required policy again without `id` in a gr
 apis:
   orders:
     policies:
-      - ref: rate-limit@1
+      - ref: gwr-rate-limit@1
         config: { requests: 100 }          # tightens the required 1000 per second
-      - ref: header-mutation@1
+      - ref: gwr-header-mutation@1
         id: add-team-headers               # own instance next to the platform's
         config: { add: { x-team: orders } }
 ```
 
 Route chains do not inherit from each other. The chain of `/invoices/export` consists of the API's entries and its own, not those of the route `/invoices`.
 
-**Dropping a policy on a route** (decided). A declared route can leave out a policy that its own API sets, e.g. `jwt` on a public health check:
+**Dropping a policy on a route** (decided). A declared route can leave out a policy that its own API sets, e.g. `gwr-jwt` on a public health check:
 
 ```yaml
 apis:
   orders:
     policies:
-      - ref: jwt@1
+      - ref: gwr-jwt@1
         config: { issuer: https://login.example.com }
     routes:
       - path: /health
         methods: [GET]
-        drop: [jwt]
+        drop: [gwr-jwt]
 ```
 
 - `drop` lists instance ids as in the resolved model: the definition name, the entry's `id` or the policy name. The route chain ignores the API's entries for these instances.
@@ -386,7 +395,7 @@ The definition's `configSchema` states per property how values of different leve
 - **Subsets:** array elements are compared by equality. For items with `x-type: cidr`, an element is in the inherited value if it lies inside one of its networks, e.g. `10.20.0.0/16` inside `10.0.0.0/8`.
 - **Objects** without `x-merge` are merged property by property. On an object, only `override` is allowed; it replaces the whole object.
 - **Unset values:** a property no higher level set may be set by the first level that sets it; levels below follow the rules above.
-- **Values from the API:** a property with `x-from: api.openapi` or `x-from: api.wsdl` that no level sets takes the value of this API field (spec 008). A platform binding can thus require `oas-validation` for many APIs, and each one uses its own document. An API without the field leaves the property unset.
+- **Values from the API:** a property with `x-from: api.openapi` or `x-from: api.wsdl` that no level sets takes the value of this API field (spec 008). A platform binding can thus require `gwr-oas-validation` for many APIs, and each one uses its own document. An API without the field leaves the property unset.
 - **Completeness:** spec 001 checks each entry's `config` against `configSchema` without `required`, so a lower level can name only the property it tightens. After merging, the instance's configuration must satisfy the full schema, including `required` (`RESOLVE_CONFIG`). Defaults of the schema are applied after merging and before this check, so a `required` property with a default is never missing.
 - **Provenance:** for every property, the resolved model records the level and the entry that set the final value, or the API field for `x-from`.
 
@@ -394,13 +403,13 @@ Violations: changing a locked value is `RESOLVE_LOCKED`; a value against the dir
 
 ```yaml
 # platform/policy-bindings/internal-networks.yaml, level platform
-- ref: ip-allow-list@1
+- ref: gwr-ip-allow-list@1
   config: { allow: [10.0.0.0/8] }           # allow: x-merge intersect, items x-type cidr
 # groups/sales/group.yaml, binding sales-networks, level group sales
-- ref: ip-allow-list@1
+- ref: gwr-ip-allow-list@1
   config: { allow: [10.20.0.0/16] }         # narrows: allowed
 # groups/sales/orders/group.yaml, api orders, route POST /orders, level route
-- ref: ip-allow-list@1
+- ref: gwr-ip-allow-list@1
   config: { allow: [192.168.0.0/16] }       # RESOLVE_LOOSENED
 ```
 
@@ -425,7 +434,7 @@ Each instance is placed in the request chain, the response chain or both, accord
 - **Findings:** if the instance's highest-level entry is in an API or a route, the finding is `RESOLVE_FORBIDDEN` at that entry. If a binding inserted it, it is `RESOLVE_REQUIRE_FORBID_CONFLICT` at both bindings, whichever levels they are on, e.g. a group binding that forbids what a platform binding requires. The renderer never resolves a conflict.
 - Lower levels cannot lift a prohibition. Only an exemption with `mode: allow` from the level that issued it can, for a limited time; see Exemptions.
 
-Example: the binding `prod-baseline` forbids `logs-body` in `prod`. An API using `message-logging@1` with `includeBody: true` gets `RESOLVE_FORBIDDEN` for `prod` only; in `test` it is allowed. With `includeBody: false` it is allowed in both.
+Example: the binding `prod-baseline` forbids `logs-body` in `prod`. An API using `gwr-message-logging@1` with `includeBody: true` gets `RESOLVE_FORBIDDEN` for `prod` only; in `test` it is allowed. With `includeBody: false` it is allowed in both.
 
 ## Requirements by category
 
@@ -437,7 +446,7 @@ Decided. A definition can declare facts it provides to later policies and facts 
 
 ```yaml
 kind: PolicyDefinition
-metadata: { name: contract-rate-limit, version: 1.0.0 }
+metadata: { name: gwr-contract-rate-limit, version: 1.0.0 }
 spec:
   interface:
     category: traffic
@@ -450,14 +459,14 @@ Facts of the standard policies:
 
 | Fact | Meaning | Typically provided by |
 | --- | --- | --- |
-| `client-identity` | `client_id` and plan of the calling client as filter state (concept, "Custom Policy Contract"; spec 003) | `client-contract` |
-| `jwt-claims` | validated claims of the token; V1, together with A-06 (access by scopes, roles and claims) | `jwt` |
+| `client-identity` | `client_id` and plan of the calling client as filter state (concept, "Custom Policy Contract"; spec 003) | `gwr-client-contract` |
+| `jwt-claims` | validated claims of the token; V1, together with A-06 (access by scopes, roles and claims) | `gwr-jwt` |
 
 - **Facts are free names** with the name pattern, like labels (decided). `gwr` checks only the order and needs no knowledge of what a fact means. A typo does not pass unnoticed: a `requires` that no earlier instance satisfies is `RESOLVE_DEPENDENCY`, and a fact that no definition provides is `DEF_FACT_UNPROVIDED`.
 - Only the platform team defines facts, because a `PolicyDefinition` is accepted only from a platform input (spec 001). Example: a custom Wasm policy `geo-lookup` with `provides: [geo-country]` and a policy `geo-block` with `requires: [geo-country]` that reads its result.
 - The standard policies document their facts in the table above: `client-identity` in the MVP, `jwt-claims` in V1 with A-06, so that a check of scopes or claims cannot run before the token is validated (decided).
 - An instance that requires a fact needs an instance that provides it at an earlier position of the request chain. An instance in the response direction may rely on any instance of the request chain. Otherwise the finding is `RESOLVE_DEPENDENCY`.
-- This enforces the rule from the concept that the plan-based rate limit runs after `client-contract`, so nobody can use up another client's quota.
+- This enforces the rule from the concept that the plan-based rate limit runs after `gwr-client-contract`, so nobody can use up another client's quota.
 - An API with plans or with contracts active in the environment, where a route chain has no instance providing `client-identity`, gets the warning `RESOLVE_CONTRACTS_UNENFORCED`: its contracts would grant nothing and its plans would limit nothing. Routes where an active exemption removed the providing instance are not reported; the exemption documents the reason.
 
 ## Exemptions
@@ -476,7 +485,7 @@ Effect:
 - **`skip`** removes the entries of the covered bindings from the instance. Entries of other levels for the same definition remain and form the instance as if the binding did not require it; an exemption removes a rule, not the owning team's own choice. Without remaining entries, the instance is removed.
 - **`replace`** does the same and inserts the replacement as a new instance at the position of the removed one. It must support every direction of the removed instance (`EXEMPTION_DIRECTION`). It satisfies every `oneOf` requirement that the removed instance satisfied, as long as the requirement comes from the exemption's level or a lower one, so a group exemption never satisfies a requirement of the platform or of a group above it.
 - The replacement is checked like every instance: prohibitions, dependencies and configuration apply.
-- **`allow`** lifts the prohibitions of the covered bindings for the instance in the scope. Prohibitions of other bindings still apply. Example: during an incident, `invoices-incident-logging` allows `message-logging` with `includeBody: true` for `billing:invoices` in `prod` for one month, although `prod-baseline` forbids `logs-body`.
+- **`allow`** lifts the prohibitions of the covered bindings for the instance in the scope. Prohibitions of other bindings still apply. Example: during an incident, `invoices-incident-logging` allows `gwr-message-logging` with `includeBody: true` for `billing:invoices` in `prod` for one month, although `prod-baseline` forbids `logs-body`.
 - **After an `allow` expires,** the instance it allowed is left out of the chain in every slice from the expiry instant on. If that already holds at the validation date, `validate` reports the warning `RESOLVE_ALLOW_EXPIRED` instead of `RESOLVE_FORBIDDEN`. The prohibition thus applies again without a pull request failing; the team then removes the entry.
 
 Findings:
@@ -522,7 +531,7 @@ Example: with the reference date 2027-01-15, the contract `sales/orders:orders-a
 | --- | --- | --- |
 | 0 | `2027-01-15T00:00:00Z` | |
 | 1 | `2027-04-01T00:00:00Z` | `billing:invoices` no longer lists the contract of `orders-app` |
-| 2 | `2027-07-01T00:00:00Z` | `POST /webhooks/payment` of `sales/orders:orders` has `client-contract` again instead of `hmac-signature` |
+| 2 | `2027-07-01T00:00:00Z` | `POST /webhooks/payment` of `sales/orders:orders` has `gwr-client-contract` again instead of `gwr-hmac-signature` |
 
 How the slices reach the gateway (decided; details in the specs named):
 
@@ -562,8 +571,8 @@ The example shows `billing:invoices` of spec 001 with the binding `prod-baseline
           "route": { "path": "/invoices", "methods": ["POST"] },
           "instances": [
             {
-              "id": "client-contract",
-              "definition": "client-contract@1.3.0",
+              "id": "gwr-client-contract",
+              "definition": "gwr-client-contract@1.3.0",
               "directions": ["request"],
               "phase": { "request": "auth" },
               "config": { "idHeader": "x-client-id" },
@@ -577,13 +586,13 @@ The example shows `billing:invoices` of spec 001 with the binding `prod-baseline
             },
             ...
           ],
-          "request": ["client-contract", "jwt", "contract-rate-limit", "oas-validation", "rate-limit"],
+          "request": ["gwr-client-contract", "gwr-jwt", "gwr-contract-rate-limit", "gwr-oas-validation", "gwr-rate-limit"],
           "response": ["audit-log"]
         },
         {
           "route": { "default": true },
           "instances": [ ... ],
-          "request": ["client-contract", "jwt", "contract-rate-limit", "oas-validation"],
+          "request": ["gwr-client-contract", "gwr-jwt", "gwr-contract-rate-limit", "gwr-oas-validation"],
           "response": ["audit-log"]
         }
       ],
@@ -600,7 +609,7 @@ The example shows `billing:invoices` of spec 001 with the binding `prod-baseline
 - `from` is the start of the slice, `until` the next boundary; the last slice has no `until`.
 - An API whose `environments` do not include the environment is missing (spec 009).
 - A route that drops policies has `dropped` with their ids.
-- An API after its sunset with `afterSunset: gone` has `gone: true`, empty `contracts` and in `routes` only the default route. The renderer answers all its requests with `410` and runs no policy; it reads the chain only to see whether `soap-fault` applies, so that the `410` has the right format (spec 003). Resolution reports no findings for such an API (proposal).
+- An API after its sunset with `afterSunset: gone` has `gone: true`, empty `contracts` and in `routes` only the default route. The renderer answers all its requests with `410` and runs no policy; it reads the chain only to see whether `gwr-soap-fault` applies, so that the `410` has the right format (spec 003). Resolution reports no findings for such an API (proposal).
 - `id` is the entry's `id` if set, otherwise the definition name for `ref` instances and the policy name for `policy` instances; a second instance of the same definition without `id` in one list gets the suffix `#2`.
 - Platform resources are named by their name, group resources as `<group-path>:<name>`, e.g. a group binding `sales:sales-networks`.
 - `configSources` maps each property to the index of the entry in `sources` that set its final value, or to the API field, e.g. `"api.openapi"`.
@@ -630,16 +639,16 @@ gwr explain --binding <name> | --binding <group-path>:<name> [--env <env>[,<env>
 $ gwr explain sales/orders:orders POST /webhooks/payment --env prod
 route POST /webhooks/payment
 request
-  auth       hmac-signature@1.0.0       ← exemption orders-webhook, replaces client-contract (until 2027-06-30)
-  post-auth  contract-rate-limit@1.0.0  ← platform binding prod-baseline
-  custom     ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
+  auth       gwr-hmac-signature@1.0.0       ← exemption orders-webhook, replaces gwr-client-contract (until 2027-06-30)
+  post-auth  gwr-contract-rate-limit@1.0.0  ← platform binding prod-baseline
+  custom     gwr-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
 response
-  pre-client audit-log                  ← platform binding prod-baseline (message-logging@1.1.0)
+  pre-client audit-log                      ← platform binding prod-baseline (gwr-message-logging@1.1.0)
 changes
-  2027-07-01 auth  client-contract@1.3.0 replaces hmac-signature@1.0.0  ← exemption orders-webhook expires
+  2027-07-01 auth  gwr-client-contract@1.3.0 replaces gwr-hmac-signature@1.0.0  ← exemption orders-webhook expires
 ```
 
-In this example `hmac-signature` identifies the payment provider as a registered client and declares `provides: [client-identity]`, so `contract-rate-limit` keeps working on the webhook route.
+In this example `gwr-hmac-signature` identifies the payment provider as a registered client and declares `provides: [client-identity]`, so `gwr-contract-rate-limit` keeps working on the webhook route.
 
 ## Integration with validate and render
 
@@ -674,6 +683,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `BINDING_NO_MATCH` | warning | the binding matches no API in any of its environments; only with `--context repository` |
 | `DEF_FACT_UNPROVIDED` | warning | a definition requires a fact that no definition in the platform provides |
 | `DEF_MERGE` | error | `x-merge` on a type that does not support it, e.g. `min` on a string without `enum` or `x-type: duration`, `intersect` on a scalar |
+| `POLICY_NAME_RESERVED` | error | the prefix `gwr-` in the name of a `PolicyDefinition` that is no standard policy, in the name of a `Policy` or in the `id` of an entry (see Reserved names) |
 
 ### Resolution
 
@@ -709,23 +719,23 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 1. The example repository of spec 001, extended with the bindings `prod-baseline` and `internal-networks`, the group binding `sales-networks` in `sales`, the label `exposure` and the exemption `orders-webhook` from this spec, and with the contract of `orders-app` expiring on 2027-03-31, validates with exit code 0. `gwr explain` for every route of every API in `test` and `prod` matches stored golden files in text and JSON.
 2. Every rule in this spec has at least one test repository that triggers exactly that finding, stored as a golden JSON file.
-3. A platform binding requires `ip-allow-list@1` with `allow: [10.0.0.0/8]` (`x-merge: intersect`, items `x-type: cidr`); a binding in `sales` sets `[10.20.0.0/16]`. For an API in `sales/orders`, the result is one instance with `[10.20.0.0/16]` whose `allow` comes from the `sales` binding. A route setting `[192.168.0.0/16]` produces `RESOLVE_LOOSENED` at the route's line.
-4. `rate-limit` with `requests` (`x-merge: min`): platform 1000, binding in `sales` 500, binding in `sales/orders` 200, API 100, route 5 gives 5 on the route and 100 on the default route. A binding in `sales/orders` with 800 produces `RESOLVE_LOOSENED`. Changing the locked `per` produces `RESOLVE_LOCKED`.
-5. Two platform bindings without `environments` require `rate-limit@1` with `requests` 100 and 50 and the same `per`: one instance with 50, no finding. With `per` 1s and 1m: `RESOLVE_CONFLICT` pointing to both bindings.
-6. The `prod` binding forbids `logs-body`. An API using `message-logging@1` with `includeBody: true` produces `RESOLVE_FORBIDDEN` for `prod` and no finding for `test`; with `includeBody: false`, no finding.
-7. A platform binding requires `message-logging@1` with `includeBody: true`, and `prod-baseline` forbids `logs-body`: `RESOLVE_REQUIRE_FORBID_CONFLICT` naming both bindings, exit code 1. The same holds for a binding in `sales` that forbids a capability of a policy a platform binding requires.
+3. A platform binding requires `gwr-ip-allow-list@1` with `allow: [10.0.0.0/8]` (`x-merge: intersect`, items `x-type: cidr`); a binding in `sales` sets `[10.20.0.0/16]`. For an API in `sales/orders`, the result is one instance with `[10.20.0.0/16]` whose `allow` comes from the `sales` binding. A route setting `[192.168.0.0/16]` produces `RESOLVE_LOOSENED` at the route's line.
+4. `gwr-rate-limit` with `requests` (`x-merge: min`): platform 1000, binding in `sales` 500, binding in `sales/orders` 200, API 100, route 5 gives 5 on the route and 100 on the default route. A binding in `sales/orders` with 800 produces `RESOLVE_LOOSENED`. Changing the locked `per` produces `RESOLVE_LOCKED`.
+5. Two platform bindings without `environments` require `gwr-rate-limit@1` with `requests` 100 and 50 and the same `per`: one instance with 50, no finding. With `per` 1s and 1m: `RESOLVE_CONFLICT` pointing to both bindings.
+6. The `prod` binding forbids `logs-body`. An API using `gwr-message-logging@1` with `includeBody: true` produces `RESOLVE_FORBIDDEN` for `prod` and no finding for `test`; with `includeBody: false`, no finding.
+7. A platform binding requires `gwr-message-logging@1` with `includeBody: true`, and `prod-baseline` forbids `logs-body`: `RESOLVE_REQUIRE_FORBID_CONFLICT` naming both bindings, exit code 1. The same holds for a binding in `sales` that forbids a capability of a policy a platform binding requires.
 8. `exposure: NotIn [internal]` matches an API without the label and an API with `partner`, but not one with `internal`. `exposure: In [external]` does not match an API without the label. `team: payments` matches exactly like `team: In [payments]`. `gatewright.org/group: Under [sales]` matches APIs in `sales` and `sales/orders`, not in `salesforce`.
 9. An API label `cost-center: c42` without a `LabelDefinition` produces no finding and can be selected. With a `LabelDefinition` for `data-class` listing `confidential`, an API label `data-class: confidental` produces `LABEL_VALUE`, and a binding selector `data-class: confidental` produces `SELECTOR_VALUE`.
 10. A binding in `sales` with `selector: {}` applies to the APIs of `sales` and `sales/orders`, not to those of `billing`.
 11. An API in `sales/orders` with `policy: audit-log` uses the named policy of `sales/orders` if it exists, otherwise that of `sales`, otherwise that of the platform.
-12. A team adds `jwt@1` with `defaultPhase: { request: auth }`: the instance is in phase `auth`, after the `auth` instances of platform bindings. A `phase` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
+12. A team adds `gwr-jwt@1` with `defaultPhase: { request: auth }`: the instance is in phase `auth`, after the `auth` instances of platform bindings. A `phase` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
 13. Two instances in phase `custom` with both directions, one from a platform binding and one from the API, run platform first on the request and API first on the response.
-14. With the exemption `orders-webhook`, the route chain of `POST /webhooks/payment` in `prod` has `hmac-signature` at the position of `client-contract`; the default route still has `client-contract`. With `--now 2027-07-01`, the route has `client-contract` again, `validate` reports only `EXEMPTION_EXPIRED` (spec 001) and exits with code 0.
+14. With the exemption `orders-webhook`, the route chain of `POST /webhooks/payment` in `prod` has `gwr-hmac-signature` at the position of `gwr-client-contract`; the default route still has `gwr-client-contract`. With `--now 2027-07-01`, the route has `gwr-client-contract` again, `validate` reports only `EXEMPTION_EXPIRED` (spec 001) and exits with code 0.
 15. An exemption from a binding with `exemptible: false` produces `EXEMPTION_NOT_EXEMPTIBLE`. An exemption in `sales/orders` from a policy that only a binding in `sales` requires produces `EXEMPTION_LEVEL`. An exemption in `sales` for `billing:invoices` produces `EXEMPTION_SCOPE`.
-16. A platform binding requires `header-mutation@1` that removes `x-internal`. An API entry `header-mutation@1` with `id: add-team-headers` gives two instances in phase `custom`, the platform's first. The same entry without `id` and with a different value for a locked property produces `RESOLVE_LOCKED`.
-17. With the binding `sales-jwt-late`, `jwt` of an API in `sales/orders` is in phase `post-auth`, of an API in `billing` in `auth`, and APIs under `sales` without `jwt` get none. A second platform binding that places `jwt` in `pre-auth` for the same API produces `RESOLVE_CONFLICT`; `place` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
-18. With the exemption `invoices-incident-logging`, `message-logging` with `includeBody: true` on `billing:invoices` produces no finding in `prod`. With `--now 2027-01-23`, the instance is missing from the chain, `validate` reports `RESOLVE_ALLOW_EXPIRED` and `EXEMPTION_EXPIRED` as warnings and exits with code 0. Against a binding with `exemptible: false`, the exemption produces `EXEMPTION_NOT_EXEMPTIBLE`.
-19. `contract-rate-limit` requires `client-identity`; replacing `client-contract` with a replacement that does not provide it produces `RESOLVE_DEPENDENCY` on that route.
+16. A platform binding requires `gwr-header-mutation@1` that removes `x-internal`. An API entry `gwr-header-mutation@1` with `id: add-team-headers` gives two instances in phase `custom`, the platform's first. The same entry without `id` and with a different value for a locked property produces `RESOLVE_LOCKED`.
+17. With the binding `sales-jwt-late`, `gwr-jwt` of an API in `sales/orders` is in phase `post-auth`, of an API in `billing` in `auth`, and APIs under `sales` without `gwr-jwt` get none. A second platform binding that places `gwr-jwt` in `pre-auth` for the same API produces `RESOLVE_CONFLICT`; `place` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
+18. With the exemption `invoices-incident-logging`, `gwr-message-logging` with `includeBody: true` on `billing:invoices` produces no finding in `prod`. With `--now 2027-01-23`, the instance is missing from the chain, `validate` reports `RESOLVE_ALLOW_EXPIRED` and `EXEMPTION_EXPIRED` as warnings and exits with code 0. Against a binding with `exemptible: false`, the exemption produces `EXEMPTION_NOT_EXEMPTIBLE`.
+19. `gwr-contract-rate-limit` requires `client-identity`; replacing `gwr-client-contract` with a replacement that does not provide it produces `RESOLVE_DEPENDENCY` on that route.
 20. A binding in `sales` forbids a capability of a policy that a platform binding requires, and a platform exemption skips that policy for the API: `validate` reports `RESOLVE_REQUIRE_FORBID_CONFLICT` with the suffix "from" and the day after the exemption's `expires`.
 21. A contract with plan `gold` (`requests: 100`, `200` in `group.prod.yaml`) and `overrides: { requests: 250 }` resolves to 250 in `prod`; with `suspended: true` its status is `suspended`; after `expires` and in an environment it does not list, it is absent.
 22. `gwr explain --binding prod-baseline --env prod` lists every matching API and their number.
@@ -734,8 +744,15 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 25. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings, 5 exemptions and 50 contracts with different expiry dates, still completes in under 2 seconds.
 26. With `--now 2027-01-15`, `prod` has the three slices of the example in "Time slices", with boundaries `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`. With `--now 2027-04-01`, there are two slices and the contract of `orders-app` is in neither. A second contract expiring on 2027-03-31 adds no boundary. An API with `sunset: 2027-05-31` and `afterSunset: gone` adds the boundary `2027-06-01T00:00:00Z`; from there on it has `gone: true` and no contracts.
 27. An exemption expiring on 2027-06-30 skips a required policy whose configuration the API does not complete: with `--now 2027-01-15`, `validate` reports `RESOLVE_CONFIG` with the suffix "from 2027-07-01" and exits with code 1.
-28. An API in `sales/orders` with `jwt@1` and a route `GET /health` with `drop: [jwt]`: that route has no `jwt`; every other route and the default route keep it. `drop: [client-contract]` where `prod-baseline` requires it produces `RESOLVE_DROP_REQUIRED` for `prod`; `drop: [waf]` without such an API entry produces `RESOLVE_DROP_UNKNOWN`. With a platform requirement `{ category: authentication, oneOf: [jwt@1] }`, `drop: [jwt]` produces `RESOLVE_REQUIREMENT_UNMET` on that route.
+28. An API in `sales/orders` with `gwr-jwt@1` and a route `GET /health` with `drop: [gwr-jwt]`: that route has no `gwr-jwt`; every other route and the default route keep it. `drop: [gwr-client-contract]` where `prod-baseline` requires it produces `RESOLVE_DROP_REQUIRED` for `prod`; `drop: [waf]` without such an API entry produces `RESOLVE_DROP_UNKNOWN`. With a platform requirement `{ category: authentication, oneOf: [gwr-jwt@1] }`, `drop: [gwr-jwt]` produces `RESOLVE_REQUIREMENT_UNMET` on that route.
 29. A definition `geo-block` with `requires: [geo-country]` runs before `geo-lookup` with `provides: [geo-country]` in a route chain: `RESOLVE_DEPENDENCY`; after it, no finding. A definition with `requires: [geo-countyr]` produces `DEF_FACT_UNPROVIDED`.
+30. A definition `gwr-geo-block`, a platform `Policy` named `gwr-audit`, one with this key in `group.yaml` and an entry with `id: gwr-headers` each produce `POLICY_NAME_RESERVED` at the name. The definitions `gwr-jwt` and `geo-block` produce no finding, and neither does a definition `strict-oas-validation` with the service of `gwr-oas-validation`.
+
+## Changes needed in other specs
+
+| Spec | Change | State |
+| --- | --- | --- |
+| 001 | the standard policies in the examples get the prefix `gwr-`; `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION` and `CONTRACT_OVERRIDE` look for the definition `gwr-rate-limit` instead of `rate-limit`, and so do the descriptions in `group.json` and `contract.json` | open; not in this pull request, because spec 001 is being implemented |
 
 ## Open questions
 

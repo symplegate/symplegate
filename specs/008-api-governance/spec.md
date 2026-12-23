@@ -52,7 +52,7 @@ Governance uses four means. Three of them exist already; this spec adds the last
 | Every API states its exposure and data class | `LabelDefinition` with `required: true` |
 | External APIs need authentication | `PolicyBinding`: `require` with `category: authentication` |
 | No body logging in prod | `PolicyBinding`: `forbid` |
-| Requests to external APIs are validated against the OpenAPI document, in prod with `mode: reject` | `PolicyBinding`: `require` with `oas-validation`, which takes the document from the API (see API metadata) |
+| Requests to external APIs are validated against the OpenAPI document, in prod with `mode: reject` | `PolicyBinding`: `require` with `gwr-oas-validation`, which takes the document from the API (see API metadata) |
 | Every API has a description and an OpenAPI or WSDL document | `Ruleset`: `check` |
 | Hosts follow a naming scheme, upstreams use HTTPS | `Ruleset`: `check` |
 | Contracts run for at most one year | `Ruleset`: `check` with `target: contract` |
@@ -114,7 +114,7 @@ All fields stay optional in the resource model. Whether an organization requires
 **The document belongs to the API, not to a policy.** As an API field it is available to rules and reports, also for APIs that do not validate requests. Validator policies take it from there: a property of a `configSchema` can name an API field as its source with `x-from`.
 
 ```yaml
-# platform/policy-definitions/oas-validation/1.1.0.yaml, excerpt
+# platform/policy-definitions/gwr-oas-validation/1.1.0.yaml, excerpt
 configSchema:
   type: object
   required: [spec]
@@ -123,7 +123,7 @@ configSchema:
     mode: { type: string, enum: [report, reject], default: reject, x-merge: max }
 ```
 
-If no level sets the property, it takes the value of the API field after merging and before the completeness check of spec 002. A platform binding can then require `oas-validation@1` for all external APIs without knowing their documents. Without `x-from`, the owning team would have to list the policy again just to set `spec`. An API without a document gets `RESOLVE_CONFIG`. Allowed sources are `api.openapi` and `api.wsdl`.
+If no level sets the property, it takes the value of the API field after merging and before the completeness check of spec 002. A platform binding can then require `gwr-oas-validation@1` for all external APIs without knowing their documents. Without `x-from`, the owning team would have to list the policy again just to set `spec`. An API without a document gets `RESOLVE_CONFIG`. Allowed sources are `api.openapi` and `api.wsdl`.
 
 **YAML or JSON.** An OpenAPI document may be written in either format (documented, [OpenAPI Specification](https://spec.openapis.org/oas/v3.0.3#format)). Rules, comparison and validation work on the content, so switching the format alone is not a change of the API. A minified JSON document is valid too, but all findings then point to line 1.
 
@@ -618,7 +618,7 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 
 | Alternative | Why not |
 | --- | --- |
-| `invoices@2` like the reference to a policy definition (rejected, open decision 23) | looks the same but means something else: `jwt@1` picks the highest version 1.x, `invoices@2` would be the name of one API. Names would also need a second form for Envoy, where `@` is not allowed (spec 005) |
+| `invoices@2` like the reference to a policy definition (rejected, open decision 23) | looks the same but means something else: `gwr-jwt@1` picks the highest version 1.x, `invoices@2` would be the name of one API. Names would also need a second form for Envoy, where `@` is not allowed (spec 005) |
 | A list of versions without names, the version coming from the document (rejected, open decision 23) | contracts, exemptions and `group.<env>.yaml` could not refer to one version, and an API without a document would have none |
 | A field `version` and a reference to the previous version (rejected, open decision 23) | names stay free, but every team has to maintain two more fields, and a forgotten one takes the API out of the rules |
 | Several versions inside one API entry (rejected, open decision 23) | shows versions as one unit, but contracts, routes, labels, host and lifecycle would all need a version level in specs 001 and 002 |
@@ -643,7 +643,7 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 10. With the exemption `orders-legacy-host`, `orders` produces no finding for `host-domain` until `--now 2027-05-31`. With `--now 2027-06-01`, it produces a warning; if the pull request also changes `orders`, an error.
 11. An exemption with `rule` and `mode` produces `EXEMPTION_FORM`; one for a rule with `exemptible: false` produces `EXEMPTION_NOT_EXEMPTIBLE`; one in the group `sales` for a platform rule produces `EXEMPTION_LEVEL`.
 12. A ruleset in `sales` applies to `sales/orders:orders` and not to `billing:invoices`.
-13. A platform binding that requires `oas-validation@1` without `spec` resolves for `billing:invoices` to `spec: groups/billing/files/api-specs/invoices/1.4.2/openapi.yaml`, the path from the working directory (spec 001, Files), with the API field as its source in `gwr explain`. For a matching API without `openapi`, it produces `RESOLVE_CONFIG`.
+13. A platform binding that requires `gwr-oas-validation@1` without `spec` resolves for `billing:invoices` to `spec: groups/billing/files/api-specs/invoices/1.4.2/openapi.yaml`, the path from the working directory (spec 001, Files), with the API field as its source in `gwr explain`. For a matching API without `openapi`, it produces `RESOLVE_CONFIG`.
 14. `lifecycle` with `sunset` before `deprecated` produces `API_LIFECYCLE_DATES`. The example in "API lifecycle" yields exactly the headers shown. With `afterSunset: gone`, `prod` has the boundary `2028-01-01T00:00:00Z`; the slice from there on answers `410` with `api_sunset` for `invoices` and is unchanged for all other APIs. With `keep`, there is no such boundary.
 15. `gwr render` produces the same output with and without rulesets.
 16. A repository with 100 APIs, 5 rulesets with 10 expression rules each and 500 contracts still validates in under 2 seconds without OpenAPI rules. With 100 OpenAPI documents of 100 KB each and `openapi-baseline`, it stays under 15 seconds on a CI runner (target, not measured).

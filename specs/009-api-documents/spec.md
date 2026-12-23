@@ -55,10 +55,10 @@ apis:
   invoices:
     openapi: files/api-specs/invoices/1.4.2/openapi.yaml
     policies:
-      - ref: oas-validation@1        # takes the document from openapi
+      - ref: gwr-oas-validation@1        # takes the document from openapi
 ```
 
-The policy entry can also be missing here: a platform binding can require `oas-validation` for many APIs, and each one uses its own document (spec 008).
+The policy entry can also be missing here: a platform binding can require `gwr-oas-validation` for many APIs, and each one uses its own document (spec 008).
 
 **The configuration repository holds the content, not a link.** A reference such as `oci://...` or a URL would save the copy, but `validate`, the governance rules and the comparison with the previous version need the content, and they run without network access (decided, concept). With a copy, the pull request shows what changes in the document. A registry such as Exchange or Apicurio can still be the source: the pipeline downloads the file and passes it to `gwr document import`.
 
@@ -68,7 +68,7 @@ Three things have a version, and they change independently:
 
 | What | Example | Where | Changes |
 | --- | --- | --- | --- |
-| Policy definition | `oas-validation@1` | `platform/policy-definitions/` | when the platform releases a new validator or new options |
+| Policy definition | `gwr-oas-validation@1` | `platform/policy-definitions/` | when the platform releases a new validator or new options |
 | API | `invoices-v2` | name of the API (spec 008, open decision 23) | with an incompatible change; both versions run side by side |
 | API document | `1.5.0` | `info.version` in the document | with every change of the document |
 
@@ -155,14 +155,14 @@ spec:
 spec:
   selector: { gatewright.org/stage: development }
   require:
-    - ref: oas-validation@1
+    - ref: gwr-oas-validation@1
       config: { mode: report }
 ---
 # platform/policy-bindings/validate-stable.yaml, excerpt
 spec:
   selector: { gatewright.org/stage: stable }
   require:
-    - ref: oas-validation@1
+    - ref: gwr-oas-validation@1
       config: { mode: reject }
 ```
 
@@ -249,7 +249,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 ## Acceptance criteria
 
-1. In the example of "Development in test, stable in prod", `oas-validation` resolves to `groups/billing/files/api-specs/invoices/1.5.0-dev.3/openapi.yaml` in `test` and to `groups/billing/files/api-specs/invoices/1.4.2/openapi.yaml` in `prod`, the paths from the working directory (spec 001, Files). `gwr explain` shows the API field and the file that sets it.
+1. In the example of "Development in test, stable in prod", `gwr-oas-validation` resolves to `groups/billing/files/api-specs/invoices/1.5.0-dev.3/openapi.yaml` in `test` and to `groups/billing/files/api-specs/invoices/1.4.2/openapi.yaml` in `prod`, the paths from the working directory (spec 001, Files). `gwr explain` shows the API field and the file that sets it.
 2. `1.5.0-dev.3`, `1.5.0-rc.1` and `1.5.0-SNAPSHOT` have the stage `development`; `1.5.0` and `1.5.0+build.7` have the stage `stable`; `1.5`, `v1` and `2026-12-21` are `DOCUMENT_VERSION`, and so is an API with `wsdl` and without `wsdlVersion`. A document with `info.version: 1.5.0` in a directory named `1.4.2` is valid, because names of directories are not read.
 3. With the ruleset `stable-documents`, a development version in `group.yaml` produces `RULE_VIOLATED` for `released` in `prod`, unless the API has `environments: [test]`.
 4. A changed description in the stable version 1.4.2 produces `RULE_VIOLATED` for `immutable`, also if only a referenced file changed. A changed comment, a new version, going back from 1.5.0 to 1.4.2 and a changed development version do not.
