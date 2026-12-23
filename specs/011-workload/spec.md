@@ -101,7 +101,7 @@ spec:
 | Field | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `apis.selector`, `apis.groups` | `selector` | – | which APIs the gateway serves (spec 003) |
-| `bundles.<name>.groups`, `bundles.<name>.except` | no | – | splits the APIs into several bundles, each with pods of its own; without `bundles` there is one for everything, see Several bundles (proposal) |
+| `bundles.<name>.groups`, `bundles.<name>.except` | no | – | splits the APIs into several bundles, each with pods of its own; without `bundles` there is one for everything, see Several bundles (decided, Andreas, 2026-12-23; `except` is a proposal) |
 | `localPolicies` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (proposal) |
 | `logging.level`, `logging.policies.<definition>` | no | `info` | level of the log lines of custom policies, for all or for one definition: `error`, `warning`, `info` or `debug` (decided, Andreas, 2026-12-23; spec 003, Logging of custom policies). A change is a route change, not a rollout |
 | `listener.port` | no | 8080 | port of the public listener, 1024 to 65535 (default decided, spec 003) |
@@ -150,7 +150,7 @@ The `Gateway` itself must be complete. `gwr render` uses the merged result as we
 
 A `Gateway` is the definition for all APIs it selects. Whether one set of pods serves all of them differs between organizations: one for everything, one per group, one per area. Gatewright prescribes none of these. All are possible from the first version (R-11), each bundle has a name of its own, and `--bundle` selects one (all decided, Andreas, 2026-12-23).
 
-Without `bundles` a gateway has one bundle per environment. With `bundles` the platform states which bundles there are and which groups each contains (proposal):
+Without `bundles` a gateway has one bundle per environment. With `bundles` the platform states which bundles there are and which groups each contains (decided, Andreas, 2026-12-23). An entry is an object and not just a list of groups, so that it can get more fields later:
 
 ```yaml
 kind: Gateway
@@ -177,7 +177,7 @@ The first command renders the content of the bundle `finance`, the second the po
 | Manifest | `gateway: main` | `gateway: main`, `bundle: finance` |
 
 - **Why in the `Gateway`.** What runs must follow from Git. If only the call in the pipeline named the groups of a bundle, a forgotten group would lose its APIs with the next push, and `gwr` could not notice.
-- **Every entry stands for itself.** `groups` is required and lists group paths, each with all its subgroups. `except` is optional and lists subgroups that the bundle does not contain, again with theirs. To see what a bundle contains, nobody has to read the other entries, and a new entry changes no other bundle:
+- **Every entry stands for itself** (proposal). `groups` is required and lists group paths, each with all its subgroups. `except` is optional and lists subgroups that the bundle does not contain, again with theirs. To see what a bundle contains, nobody has to read the other entries, and a new entry changes no other bundle:
 
   ```yaml
   bundles:
@@ -556,7 +556,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | concept | R-11, R-14 and Envoy's metrics in the MVP, start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
 | 001 | `GroupOverride` refers to its group with `metadata.group` instead of `metadata.name`, like `gateway` here (decided, Andreas, 2026-12-23) | in spec 001 |
 | 003 | `--gateway` optional with a single `Gateway` (decided, Andreas, 2026-12-23) | in this pull request |
-| 003, 005 | `bundles` in the `Gateway` instead of groups named by the pipeline (proposal) | in this pull request |
+| 003, 005 | `bundles` in the `Gateway` instead of groups named by the pipeline (decided, Andreas, 2026-12-23) | in this pull request |
 | 003, 004, 005 | `--bundle`, the name in manifest, push receipt and agent configuration, repository of a named bundle (decided, Andreas, 2026-12-23) | in this pull request |
 | 003 | `RENDER_SERVICE_BUDGET`, error code `gateway_overloaded`, answer to the open question on the overload manager | in this pull request |
 | 004 | R-14 in the MVP, `/envoy/metrics`, start order, `caBundle` instead of `credentials.caFile`, reduced copy of `trust` | in this pull request |

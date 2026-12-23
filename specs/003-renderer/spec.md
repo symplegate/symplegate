@@ -87,7 +87,7 @@ spec:
 `render` reads these fields and, for `RENDER_SERVICE_BUDGET`, `resources.services`. The full kind and its values per environment (`GatewayOverride`) are defined in [spec 011](../011-workload/spec.md).
 
 - An API is served if its effective labels (spec 002) match `apis.selector` and its group is in the subtree of an entry of `apis.groups`, or `groups` is not set. A matching API in a group that is not listed is an error (`GATEWAY_GROUP_NOT_LISTED`). An API that no gateway selects is a warning of `gwr validate` (`GATEWAY_API_UNSERVED`).
-- A `Gateway` can split its APIs into several `bundles` by their groups (proposal, [spec 011](../011-workload/spec.md), Several bundles). `--bundle <name>` (decided, Andreas, 2026-12-23) renders one of them, as a complete bundle. Everything else in this spec applies to it as it does to the bundle of a whole gateway.
+- A `Gateway` can split its APIs into several `bundles` by their groups ([spec 011](../011-workload/spec.md), Several bundles). `--bundle <name>` renders one of them (both decided, Andreas, 2026-12-23), as a complete bundle. Everything else in this spec applies to it as it does to the bundle of a whole gateway.
 - Only groups with at least one served API get a listener. APIs with `gone: true` count for the public virtual host only.
 - `trustedProxies` is the number of proxies in front of Envoy that append to `X-Forwarded-For`, usually one load balancer.
 
