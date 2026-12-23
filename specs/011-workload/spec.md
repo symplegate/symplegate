@@ -101,7 +101,7 @@ spec:
 | Field | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `apis.selector`, `apis.groups` | `selector` | – | which APIs the gateway serves (spec 003) |
-| `bundles.<name>.groups` | no | – | splits the APIs into several bundles, each with pods of its own; without `bundles` there is one for everything, see Several bundles (proposal) |
+| `bundles.<name>.groups`, `bundles.<name>.except` | no | – | splits the APIs into several bundles, each with pods of its own; without `bundles` there is one for everything, see Several bundles (proposal) |
 | `localPolicies` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (proposal) |
 | `logging.level`, `logging.policies.<definition>` | no | `info` | level of the log lines of custom policies, for all or for one definition: `error`, `warning`, `info` or `debug` (decided, Andreas, 2026-12-23; spec 003, Logging of custom policies). A change is a route change, not a rollout |
 | `listener.port` | no | 8080 | port of the public listener, 1024 to 65535 (default decided, spec 003) |
@@ -177,8 +177,16 @@ The first command renders the content of the bundle `finance`, the second the po
 | Manifest | `gateway: main` | `gateway: main`, `bundle: finance` |
 
 - **Why in the `Gateway`.** What runs must follow from Git. If only the call in the pipeline named the groups of a bundle, a forgotten group would lose its APIs with the next push, and `gwr` could not notice.
-- **`groups`** is required and lists group paths, each with its subgroups; a path without a `Group` is `REF_NOT_FOUND`. If several paths match an API, the longest decides, as for `--source` (spec 001): with `sales` in one bundle and `sales/orders` in another, the APIs of `sales/orders` are only in the second. `gwr validate` points this out (`GATEWAY_BUNDLE_SPLIT`), because `sales` alone could be read as including them.
-- **Moving a group.** The same path may be in several bundles, and its APIs are then in each of them. This is needed while a group moves: add it to the new bundle, switch the load balancer, remove it from the old one. Rate limits count in each bundle separately.
+- **Every entry stands for itself.** `groups` is required and lists group paths, each with all its subgroups. `except` is optional and lists subgroups that the bundle does not contain, again with theirs. To see what a bundle contains, nobody has to read the other entries, and a new entry changes no other bundle:
+
+  ```yaml
+  bundles:
+    sales: { groups: [sales], except: [sales/orders] }
+    orders: { groups: [sales/orders] }
+  ```
+
+  A path without a `Group` is `REF_NOT_FOUND`. A path in `except` that lies below none of the paths in `groups` is `GATEWAY_BUNDLE_EXCEPT`.
+- **The same API in two bundles** is allowed, but a warning (`GATEWAY_BUNDLE_OVERLAP`), because it is usually a forgotten `except`. It is needed while a group moves: add the new bundle, switch the load balancer, then take the group out of the old one. Rate limits count in each bundle separately.
 - **No API is forgotten.** An API that the gateway selects and that is in no bundle is an error of `gwr validate` (`GATEWAY_BUNDLE_MISSING`), like an API of a group that `apis.groups` does not list. A new top-level group therefore needs a line here.
 - **The name** is free and follows the name pattern of spec 001, without `--` (`SCHEMA`). The name of a `Gateway` must not contain `--` either (`SCHEMA`), so two bundles never get the same Kubernetes name. Names of more than 63 characters are shortened like the names of spec 003.
 - **`--bundle`** can be left out if there is no `bundles` or only one entry. Otherwise a missing or unknown name ends with exit code 2 and lists the names.
@@ -216,6 +224,7 @@ It prints one line per gateway, environment and bundle, sorted, e.g. `main prod 
 - Groups named only by the pipeline, `--bundle finance --group billing,accounting` (first version of this spec): the split would not be in Git, and `gwr` could not check it (objection by Andreas, 2026-12-23).
 - One `Gateway` file per group: many nearly identical files.
 - The bundle as a field in `group.yaml`: every team would have to know how the platform deploys, and a new split would change the files of many teams. The concept rejects a `gateways` field in the API for the same reason.
+- The longest path decides, as for `--source`, so that an entry for `sales/orders` takes this group out of `sales`: whoever reads `sales` alone would not see it, and a new entry would silently change another bundle (objection by Andreas, 2026-12-23).
 - A kind `Bundle` of its own: it would only help if single bundles had approvers of their own, and the gaps between bundles are easier to see in one place.
 
 **Several `Gateway`s** are needed only if the definitions differ, e.g. an internal and an external one with their own selectors. Two gateways must not share a bundle repository, nor may one lie below the other, where the named bundles are (`GATEWAY_REPOSITORY_DUPLICATE`). An API can be served by both (decided, concept); it then has the same `host`, policies and contracts on both, and rate limits count on each separately. If it needs another host name or other policies inside than outside, the team defines two APIs with the same `upstream`, e.g. `invoices` and `invoices-internal`, and bindings distinguish them by a label such as `exposure`.
@@ -499,7 +508,8 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | `GATEWAY_LOCAL_POLICY` | error | all | `localPolicies` names a definition that does not exist or has no `local` block, or `logging.policies` one that does not exist |
 | `GATEWAY_SERVICE_MISSING` | error | `validate`, `render` | an API uses a policy whose local service does not run in the pods of its bundle |
 | `GATEWAY_BUNDLE_MISSING` | error | `validate` | the `Gateway` has `bundles` and selects an API that is in none of them |
-| `GATEWAY_BUNDLE_SPLIT` | info | `validate` | a bundle lists a group, and another bundle lists one of its subgroups, which the first does not contain therefore; at the entry of the subgroup, naming both bundles |
+| `GATEWAY_BUNDLE_OVERLAP` | warning | `validate` | an API is in several bundles of the same gateway; one finding per group, naming the bundles |
+| `GATEWAY_BUNDLE_EXCEPT` | error | all | a path in `except` lies below none of the paths in `groups` of the bundle |
 | `GATEWAY_SERVICE_UNKNOWN` | error | all | `resources.services` names a service that no `PolicyDefinition` has; one that only does not run for this bundle is ignored |
 | `GATEWAY_ENVOY_MEMORY` | error | all | `resources.envoy.memory` below 256 MiB plus the budgets of all services |
 | `GATEWAY_CA` | error | all | the file `agent.ca` holds no PEM certificate |
@@ -532,7 +542,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 17. In a namespace that enforces the Pod Security Standard `restricted`, the output of `kubernetes` is accepted and the pod becomes ready. No container can write outside its volumes, and only the agent finds a ServiceAccount token.
 18. A pod in a monitoring namespace reads `/metrics` and `/envoy/metrics` on 8081 and `/metrics` of every local service.
 19. With the bundles `finance` (`billing`, `accounting`) and `sales` (`sales`), `gwr render --bundle sales` gives the APIs of `sales` and `sales/orders` and none of `billing`, with `partial: false`, and `gwr push` accepts it. With `--group sales` in addition it has `partial: true`. The pods of both bundles run in one namespace, and the agent of `finance` refuses the bundle `sales`.
-20. The files of a group are the same in the bundle for everything and in a named one, and no group file differs between the two forms. An error in `sales` does not stop the bundle `finance`. With a third bundle for `sales/orders`, the bundle `sales` no longer contains its APIs and `validate` gives `GATEWAY_BUNDLE_SPLIT`, until the `groups` of `sales` list `sales/orders` as well.
+20. The files of a group are the same in the bundle for everything and in a named one, and no group file differs between the two forms. An error in `sales` does not stop the bundle `finance`. A third bundle for `sales/orders` leaves the bundle `sales` unchanged, byte by byte, and `validate` gives `GATEWAY_BUNDLE_OVERLAP`, until `sales` has `except: [sales/orders]` and no longer contains these APIs.
 21. An override with `bundle: finance` changes only the output for `--bundle finance`, and standard error names it; one with `bundle: finanze` is `REF_NOT_FOUND`. An API with a WSDL policy in a bundle whose pods do not run this validator gives `GATEWAY_SERVICE_MISSING`.
 22. An API in the new group `support` gives `GATEWAY_BUNDLE_MISSING` until a bundle lists the group. `--bundle finanze`, and with several bundles no `--bundle`, end with exit code 2 and list the names. Two gateways with the same repository give `GATEWAY_REPOSITORY_DUPLICATE`. `gwr gateway list --env prod` prints `main prod finance` and `main prod sales`.
 23. Changing `logging` leaves the output of `gwr workload render` unchanged; `logging.policies` with an unknown definition gives `GATEWAY_LOCAL_POLICY`.
