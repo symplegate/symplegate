@@ -5,7 +5,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 ## Gateway
 
 - [ ] Schemas for `Gateway` and `GatewayOverride` as platform kinds, `secretStore.auth.audience` in `Environment`; `gwr schema export`
-- [ ] Merge of `GatewayOverride`, `REF_NOT_FOUND`, `OVERRIDE_ENVIRONMENT`, `apis` refused
+- [ ] `GatewayOverride` with the reference `metadata.gateway`, its merge, `REF_NOT_FOUND`, `OVERRIDE_ENVIRONMENT`, `apis` refused
 - [ ] Defaults, quantities for CPU and memory, versions from image tags
 - [ ] `agent.ca` with the file rules of spec 001, `GATEWAY_CA`
 - [ ] `--bundle` for `render` and `workload render`: names, repositories, `--group` as complete content; `GatewayOverride` with `bundle`, merged overrides on standard error; finding `GATEWAY_REPOSITORY_DUPLICATE`

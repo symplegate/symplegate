@@ -55,7 +55,7 @@ gwr workload render --platform <path>... [--gateway <name>] --env <env> [--bundl
 ```
 
 - One gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. `--gateway` can be left out if the platform inputs hold exactly one `Gateway` (proposal, spec 003).
-- The options name resources, not files. `gwr` reads everything below `--platform` and finds the `Gateway` by its `metadata.name` and the overrides by name, environment and bundle. An override is never given on the command line, so a pipeline cannot forget one.
+- The options name resources, not files. `gwr` reads everything below `--platform` and finds the `Gateway` by its `metadata.name` and the overrides by their gateway, environment and bundle. An override is never given on the command line, so a pipeline cannot forget one.
 - The result goes to standard output or to `-o`.
 - `--platform` is the input option of spec 001. `--source` and `--group` are accepted, so that a pipeline can use the same options for every command, but have no effect. There are no other scope options.
 - Findings go to standard error. `--findings` selects their format, because `--format` names the output. Exit codes as in spec 001; with an error nothing is written.
@@ -130,13 +130,13 @@ spec:
 # platform/gateways/main.prod.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: GatewayOverride
-metadata: { name: main, environment: prod }
+metadata: { gateway: main, environment: prod }
 spec:
   replicas: 4
   agent: { pollInterval: 10s }
 ```
 
-Decided (Andreas, 2026-12-23). `GatewayOverride` works like `GroupOverride` (spec 001): maps are merged, single values and lists are replaced, `null` is not allowed. As there, `metadata.name` is no name of its own but refers to the resource that is changed, here the `Gateway`; the file name means nothing. Two overrides for the same gateway, environment and bundle are `LOAD_DUPLICATE`. It differs in two points:
+Decided (Andreas, 2026-12-23). `GatewayOverride` works like `GroupOverride` (spec 001): maps are merged, single values and lists are replaced, `null` is not allowed. Like `group` there, `metadata.gateway` refers to the `Gateway` that is changed. An override has no name of its own, so `metadata.name` is not allowed (`SCHEMA`), and the file name means nothing (decided, Andreas, 2026-12-23). Two overrides for the same gateway, environment and bundle are `LOAD_DUPLICATE`. It differs in two points:
 
 - A key need not exist in the `Gateway`, because the schema fixes all names and the platform team owns both resources.
 - `apis` is not allowed (`SCHEMA`), so a gateway serves the same APIs by the same rule in every environment (G-03).
@@ -178,7 +178,7 @@ The first command says what the bundle `finance` contains, the second creates th
 
 ```yaml
 kind: GatewayOverride
-metadata: { name: main, bundle: finance }
+metadata: { gateway: main, bundle: finance }
 spec:
   replicas: 4
   localPolicies: [oas-validation, wsdl-validation]
@@ -507,7 +507,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 10. A route with a size limit of 200 MiB and a policy whose service has 512 MiB gives `RENDER_SERVICE_BUDGET`; with 1 GiB in `resources.services` it passes.
 11. With a heap above the upper threshold, a request gets `503 gateway_overloaded` in the format of spec 003, and `/envoy/ready` still answers 200.
 12. With `maxConnections: 2`, the third connection of a client is closed, while the two others reach their group.
-13. `apis` in a `GatewayOverride` gives `SCHEMA`; `listener.port: 8081` gives `GATEWAY_PORT`; an `env` secret store gives `WORKLOAD_SECRET_STORE`; an embedded trusted root of 130 KB gives `WORKLOAD_ENV_SIZE`.
+13. `apis` or `metadata.name` in a `GatewayOverride` gives `SCHEMA`; `listener.port: 8081` gives `GATEWAY_PORT`; an `env` secret store gives `WORKLOAD_SECRET_STORE`; an embedded trusted root of 130 KB gives `WORKLOAD_ENV_SIZE`.
 14. The output contains no value from a secret store, only names of Secrets and paths.
 15. Adding an API, a contract or a policy to a group leaves the output unchanged, byte by byte.
 16. In the format `kubernetes`, a pod in another namespace reaches the listener port but not 8082, and 8081 only from a namespace in `monitoringNamespaces` (in a cluster that enforces network policies).
@@ -526,12 +526,13 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | Spec | Change | State |
 | --- | --- | --- |
 | concept | R-11, R-14 and Envoy's metrics in the MVP, start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
+| 001 | `GroupOverride` refers to its group with `metadata.group` instead of `metadata.name`, like `gateway` here (decided, Andreas, 2026-12-23) | in a pull request of its own |
 | 003 | `--gateway` optional with a single `Gateway` (proposal) | in this pull request |
 | 003, 004, 005 | `--bundle`, the name in manifest, push receipt and agent configuration, repository of a named bundle (proposal) | in this pull request |
 | 003 | `RENDER_SERVICE_BUDGET`, error code `gateway_overloaded`, answer to the open question on the overload manager | in this pull request |
 | 004 | R-14 in the MVP, `/envoy/metrics`, start order, `caBundle` instead of `credentials.caFile`, reduced copy of `trust` | in this pull request |
 | 002, 005, 007 | pointers to the specs that define the `Gateway` and the trust configuration of the agent | in this pull request |
-| 001 | schemas: `Gateway`, `GatewayOverride` as platform kinds (the identity of an override includes `metadata.bundle`), `secretStore.auth.audience`; `agent.ca` as a field that names a file | with the implementation of this spec; spec 001 itself is not changed now, because it is being implemented |
+| 001 | schemas: `Gateway`, `GatewayOverride` as platform kinds (identity of an override: `metadata.gateway`, `environment` and `bundle`), `secretStore.auth.audience`; `agent.ca` as a field that names a file | with the implementation of this spec; spec 001 itself is not changed now, because it is being implemented |
 
 ## Open questions
 
