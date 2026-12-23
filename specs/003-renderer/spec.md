@@ -531,7 +531,7 @@ If the slots prove unsuitable, only the step from adapter output to files change
 
 ## Open questions
 
-- Load balancers without `X-Forwarded-For` (layer 4) would need the PROXY protocol on the public listener. Is there such a case?
+- Load balancers without `X-Forwarded-For` (layer 4) would need the PROXY protocol on the public listener. Which load balancers will stand in front of the gateway is not known yet (Andreas, 2026-12-23). Until then `X-Forwarded-For` with `trustedProxies` stays the only way, and the PROXY protocol is noted as a later option of the `Gateway`, e.g. `listener.proxyProtocol` (proposal, V1). It concerns only the public listener and can be added without breaking existing gateways.
 - Should Envoy's overload manager protect Envoy's memory besides the budgets of the services (see Request bodies)? Not tested. Sizing belongs to the workload spec.
 - A request that Envoy ends with its idle timeout gets `504` with the detail `stream_idle_timeout` if the client had sent it completely (tested), `408` otherwise (documented). Which code does it get in the table of codes, and should routes with policies that read the body get a shorter `idle_timeout` than Envoy's 5 minutes?
 - A size limit for response bodies and its default (see Response bodies).
