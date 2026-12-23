@@ -6,7 +6,7 @@ Status: draft
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Agent as Sidecar", "Local ext_proc Services" and "Integrating Local Services". The agent is defined in [spec 004](../004-agent/spec.md), the local services in spec 010 (validators, in progress), the Envoy configuration itself in [spec 003](../003-renderer/spec.md).
 
-Statements about Envoy and Kubernetes are marked: **tested** means tried in a throwaway cluster (Kubernetes 1.37, the official Envoy image 1.40.2, small stand-ins for agent and services), **documented** refers to the documentation or source of the project, **assessed** is neither. The content of this spec is decided as proposed (Andreas, 2026-12-23, "everything else as recommended"), except the kind `GatewayOverride`, which is still a proposal, and the open questions at the end.
+Statements about Envoy and Kubernetes are marked: **tested** means tried in a throwaway cluster (Kubernetes 1.37, the official Envoy image 1.40.2, small stand-ins for agent and services), **documented** refers to the documentation or source of the project, **assessed** is neither. The content of this spec is decided as proposed (Andreas, 2026-12-23), except the open questions at the end.
 
 ## Requirements covered
 
@@ -131,7 +131,7 @@ spec:
   agent: { pollInterval: 10s }
 ```
 
-Proposal. `GatewayOverride` works like `GroupOverride` (spec 001): maps are merged, single values and lists are replaced, `null` is not allowed. It differs in two points:
+Decided (Andreas, 2026-12-23). `GatewayOverride` works like `GroupOverride` (spec 001): maps are merged, single values and lists are replaced, `null` is not allowed. It differs in two points:
 
 - A key need not exist in the `Gateway`, because the schema fixes all names and the platform team owns both resources.
 - `apis` is not allowed (`SCHEMA`), so a gateway serves the same APIs by the same rule in every environment (G-03).

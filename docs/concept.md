@@ -373,7 +373,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 | `LabelDefinition` | `platform/label-definitions/` | platform team | optional: allowed values of a label and whether every API must set it (spec 002) |
 | `Ruleset` | `platform/rulesets/` or `rulesets` in `group.yaml` | platform or owning team | proposal: rules for the definition of APIs, checked by `gwr validate` (spec 008) |
 | `Gateway` | `platform/gateways/` | platform team | one gateway: which APIs it serves, images of Envoy and agent, bundle repository, resources (specs 003 and 011) |
-| `GatewayOverride` | `platform/gateways/` | platform team | proposal: values of a gateway for one environment (spec 011) |
+| `GatewayOverride` | `platform/gateways/` | platform team | values of a gateway for one environment (spec 011) |
 
 `Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `group.yaml`, not separate files.
 
@@ -1068,7 +1068,7 @@ Decided. The bundle and the workload are rendered by separate commands, because 
 - Every container: `readOnlyRootFilesystem`, `runAsNonRoot`, no capabilities, its own UID. All share Envoy's group, which gives access to files and sockets. Validators mount neither the xDS files nor the admin socket, and cannot replace each other's sockets.
 - Limitation: all containers share the pod's network. A `NetworkPolicy` applies to the whole pod, not per container.
 
-**Gateway parameters.** A new platform kind `Gateway` holds what the workload needs and the bundle does not. It also allows several gateways from one repository (R-11). Values such as `replicas` can differ per environment (G-03): a `GatewayOverride` per environment, which works like `GroupOverride` but cannot change which APIs the gateway serves (proposal). All fields, their defaults and how memory limits follow from each other are in [spec 011](../specs/011-workload/spec.md).
+**Gateway parameters.** A new platform kind `Gateway` holds what the workload needs and the bundle does not. It also allows several gateways from one repository (R-11). Values such as `replicas` can differ per environment (G-03): a `GatewayOverride` per environment, which works like `GroupOverride` but cannot change which APIs the gateway serves (decided, Andreas, 2026-12-23). All fields, their defaults and how memory limits follow from each other are in [spec 011](../specs/011-workload/spec.md).
 
 ```yaml
 apiVersion: gatewright.org/v1alpha1
@@ -1379,7 +1379,7 @@ The specification is split into separate chapters so that format, runtime and po
 | --- | --- | --- | --- |
 | 0 | Overview | goals, non-goals, terms, audiences | open |
 | 1 | Requirements | this feature list with IDs and phases | draft |
-| 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, Exemption, Gateway; proposal: Ruleset, GatewayOverride | draft, see specs 001, 008 and 011 |
+| 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, Exemption, Gateway, GatewayOverride; proposal: Ruleset | draft, see specs 001, 008 and 011 |
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
 | 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | draft, see spec 003; the older runtime document needs revision |
