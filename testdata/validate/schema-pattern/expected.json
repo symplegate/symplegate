@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 13,
+      "message": "apis.invoices.host: must be a lower-case DNS name without port, at most 253 characters"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

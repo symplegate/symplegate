@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      plans:
+        basic: { rateLimit: { requests: 10, per: 1s } }
+  exemptions:
+    no-rate-limit:
+      ref: rate-limit
+      reason: Load test
+      scope: { api: invoices }
+      expires: 2027-09-30

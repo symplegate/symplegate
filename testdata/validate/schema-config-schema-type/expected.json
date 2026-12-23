@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/header-guard/1.0.0.yaml",
+      "line": 11,
+      "column": 19,
+      "message": "interface.configSchema: must be true or false or a map"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

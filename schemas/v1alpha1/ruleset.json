@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ruleset",
+  "description": "Rules for the definition of APIs (spec 008). gwr validate of spec 001 checks their structure and evaluates no rule.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": { "const": "gatewright.org/v1alpha1" },
+    "kind": { "const": "Ruleset" },
+    "metadata": { "$ref": "policy.json#/$defs/metadata" },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "selector", "enforce", "rules"],
+      "properties": {
+        "description": { "type": "string" },
+        "docs": { "$ref": "group.json#/$defs/httpsUrl" },
+        "selector": { "$ref": "policybinding.json#/$defs/selector" },
+        "environments": { "$ref": "policy.json#/$defs/strings" },
+        "enforce": { "$ref": "#/$defs/enforce" },
+        "exemptible": { "type": "boolean" },
+        "rules": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "$ref": "#/$defs/rule" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "enforce": { "enum": ["warn", "new", "all"] },
+    "rule": {
+      "description": "Exactly one of check, openapi and builtin.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "check": { "type": "string" },
+        "openapi": { "type": "string" },
+        "builtin": { "enum": ["openapi-breaking", "document-immutable"] },
+        "target": { "enum": ["api", "route", "plan", "contract", "client", "removed-api"] },
+        "message": { "type": "string" },
+        "enforce": { "$ref": "#/$defs/enforce" },
+        "exemptible": { "type": "boolean" }
+      },
+      "if": { "type": "object", "required": ["check"] },
+      "then": {
+        "required": ["message"],
+        "properties": { "openapi": false, "builtin": false }
+      },
+      "else": {
+        "if": { "type": "object", "required": ["openapi"] },
+        "then": {
+          "properties": { "builtin": false, "target": false }
+        },
+        "else": {
+          "required": ["builtin"],
+          "if": { "type": "object", "required": ["builtin"] },
+          "then": {
+            "required": ["message"],
+            "properties": { "target": false }
+          }
+        }
+      }
+    }
+  }
+}

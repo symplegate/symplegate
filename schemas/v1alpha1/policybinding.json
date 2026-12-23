@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PolicyBinding",
+  "description": "Requires, forbids or places policies for the APIs a selector matches (spec 002).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": { "const": "gatewright.org/v1alpha1" },
+    "kind": { "const": "PolicyBinding" },
+    "metadata": { "$ref": "policy.json#/$defs/metadata" },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selector", "reason"],
+      "properties": {
+        "environments": { "$ref": "policy.json#/$defs/strings" },
+        "selector": { "$ref": "#/$defs/selector" },
+        "require": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/requireEntry" }
+        },
+        "forbid": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "capabilities": {
+              "type": "array",
+              "items": { "$ref": "policydefinition.json#/$defs/capabilityName" }
+            },
+            "definitions": {
+              "type": "array",
+              "items": { "$ref": "policy.json#/$defs/definitionRef" }
+            }
+          }
+        },
+        "place": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ref", "phase"],
+            "properties": {
+              "ref": { "$ref": "policy.json#/$defs/definitionRef" },
+              "phase": { "$ref": "policy.json#/$defs/phase" }
+            }
+          }
+        },
+        "exemptible": { "type": "boolean" },
+        "reason": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "selector": {
+      "description": "Label keys to expressions; the expressions are checked by SELECTOR_SYNTAX.",
+      "type": "object",
+      "propertyNames": { "$ref": "group.json#/$defs/labelKey" },
+      "additionalProperties": { "type": "string" }
+    },
+    "requireEntry": {
+      "description": "A policy entry, or a category with the definitions that satisfy it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ref": { "$ref": "policy.json#/$defs/definitionRef" },
+        "policy": { "type": "string" },
+        "config": { "$ref": "policy.json#/$defs/config" },
+        "directions": { "$ref": "policy.json#/$defs/directions" },
+        "id": { "type": "string" },
+        "phase": { "$ref": "policy.json#/$defs/phase" },
+        "category": { "$ref": "policydefinition.json#/$defs/category" },
+        "oneOf": {
+          "type": "array",
+          "items": { "$ref": "policy.json#/$defs/definitionRef" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Exemption",
+  "description": "Exempts one API or client from a policy of a binding or from a rule of a ruleset (specs 002 and 008).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": { "const": "gatewright.org/v1alpha1" },
+    "kind": { "const": "Exemption" },
+    "metadata": { "$ref": "policy.json#/$defs/metadata" },
+    "spec": {
+      "description": "Which combinations of ref, rule, mode, replacement, binding and scope.routes are allowed is checked by EXEMPTION_FORM.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "scope"],
+      "dependentRequired": { "ref": ["mode"] },
+      "properties": {
+        "ref": { "$ref": "policy.json#/$defs/definitionRef" },
+        "rule": { "type": "string" },
+        "binding": { "type": "string" },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "api": { "type": "string" },
+            "client": { "type": "string" },
+            "routes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path"],
+                "properties": {
+                  "path": { "type": "string" },
+                  "methods": { "$ref": "policy.json#/$defs/strings" }
+                }
+              }
+            }
+          },
+          "if": { "type": "object", "required": ["client"] },
+          "then": { "not": { "required": ["api"] } },
+          "else": { "required": ["api"] }
+        },
+        "environments": { "$ref": "policy.json#/$defs/strings" },
+        "mode": { "enum": ["skip", "replace", "allow"] },
+        "replacement": { "$ref": "policy.json#/$defs/entry" },
+        "reason": { "type": "string" },
+        "ticket": { "type": "string" },
+        "expires": { "$ref": "policy.json#/$defs/date" }
+      },
+      "if": {
+        "required": ["scope"],
+        "properties": { "scope": { "type": "object", "required": ["client"] } }
+      },
+      "then": { "required": ["rule"] }
+    }
+  }
+}
