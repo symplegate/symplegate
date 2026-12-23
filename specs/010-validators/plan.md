@@ -85,7 +85,6 @@ The interface `Schemas` is the narrow internal interface of open decision 10.
 - The body is kept as a list of the received pieces and joined once. The parts of an MTOM message are slices of it, no copies.
 - A timeout ends the wait for the verdict, not the goroutine. The XSD check ends early because its reader returns an error once the context is done. `kin-openapi` takes no context; the check runs to its end and keeps its reservation.
 - The rejection carries `dynamic_metadata: { gatewright: { detail } }`; the filter must list the namespace in `metadata_options.receiving_namespaces.untyped` (tested).
-- SOAP faults: Envoy applies the first mapper that matches, so the renderer writes its table of codes once per format (JSON, SOAP 1.1, SOAP 1.2). The condition for SOAP 1.2 is `contains('application/soap+xml')` on the content type, which also covers MTOM (tested). The table has a column that says whether the client or the gateway is the cause. An empty field in a text format is `-` unless `omit_empty_values` is set (tested).
 
 **OpenAPI**
 

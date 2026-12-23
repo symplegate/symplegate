@@ -18,7 +18,6 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 - [ ] `allow_content_length_header` for definitions without `modifies-body`
 - [ ] `metadata_options` for `detail`, field `detail` in the error format
-- [ ] SOAP faults on routes with a policy that uses `x-from: api.wsdl`
 
 ## OpenAPI
 

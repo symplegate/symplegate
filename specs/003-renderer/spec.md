@@ -17,6 +17,7 @@ Statements about Envoy are marked: **tested** means tried with throwaway configu
 | R-05, R-06 | Last valid configuration stays active, changes without restart | policies change through route files only, no listener update | MVP |
 | R-08 | Client IP behind load balancers | trusted proxies on both levels | MVP |
 | A-01, A-05, T-01, T-05, V-05, V-07, V-08, X-01, X-02 | Built-in policies | one adapter per Envoy filter or route feature | MVP |
+| O-09 | Errors of the gateway as SOAP faults | policy `soap-fault`, see Error format | MVP (proposal) |
 | A-02, A-03, S-05 | Client ID and secret, contracts | contracts and hashes passed to the `client-contract` module, limits per contract | MVP |
 | E-01 | Custom policies as Wasm | generic Wasm adapter | MVP |
 | E-02, E-11, E-12 | Custom policies as external or local services | generic `ext_proc` and `ext_authz` adapters | MVP for local `ext_proc` services, which the OAS and WSDL validators need (decided, open decision 3); V1 for `ext_authz` and external services |
@@ -279,6 +280,7 @@ An adapter turns one resolved instance into Envoy configuration. It is Go code i
 | `envoy.filters.http.buffer` | V-05 | `maxRequestBytes` | filter |
 | `gwr.route` | T-05, X-02 | `timeout`, `idleTimeout`, `retries`, `rewrite`, `redirect` | fields of the route |
 | `gwr.access_log` | O-01 | `headers` | route metadata and log format |
+| `gwr.soap_fault` | O-09 | none | route metadata, see SOAP faults |
 
 Rules for every adapter:
 
@@ -387,10 +389,28 @@ Every answer the gateway creates itself has the same form (O-08), as `applicatio
 
 All rows are tested. `requestId` is missing if Envoy rejects a request before it has an ID, e.g. for `%2F` in the path. Error bodies from the backend pass through unchanged. The format never contains Envoy's details; they are in the access log.
 
-Two additions come from spec 010:
+**Optional field `detail`** (proposal). An `ext_proc` policy can add one line that says what is wrong with the request, e.g. `body /amount/currency: enum`. It sends the text as dynamic metadata in the namespace `gatewright`, key `detail`, which the filter must allow with `metadata_options.receiving_namespaces.untyped`; the format reads it with `%DYNAMIC_METADATA(gatewright:detail)%` (tested). With `omit_empty_values: true` a field without a value is left out instead of being `null` (tested). A policy must never put a value from the request into it (S-06).
 
-- **Optional field `detail`** (proposal). An `ext_proc` policy can add one line that says what is wrong with the request, e.g. `body /amount/currency: enum`. It sends the text as dynamic metadata in the namespace `gatewright`, key `detail`, which the filter must allow with `metadata_options.receiving_namespaces.untyped`; the format reads it with `%DYNAMIC_METADATA(gatewright:detail)%` (tested). With `omit_empty_values: true` a field without a value is left out instead of being `null` (tested). A policy must never put a value from the request into it (S-06).
-- **SOAP faults on routes with WSDL validation** (decided, Andreas, 2026-12-23, open decision 28). A route whose request chain contains a policy with a configuration property `x-from: api.wsdl` carries the metadata `gatewright.soap: true`, and errors of this route, also those of other policies, are faults of SOAP 1.1 or 1.2 instead of JSON. Without WSDL validation this is a policy of its own (O-09, later spec), which sets the same metadata. The mappers "will be checked by the specified order until one is matched" (documented, [http_connection_manager.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto)), so the table is written once per format. The table stays fixed and changes no `lds.yaml` when an API is added.
+### SOAP faults
+
+The gateway always answers with JSON, also on routes with WSDL validation. A policy of its own turns these answers into SOAP faults (O-09; decided, Andreas, 2026-12-23, open decision 28; the details are proposals). The catalog definition `soap-fault` uses the adapter `gwr.soap_fault` and has no options. Like every policy, an API can list it, and a platform binding can require it for all APIs with a label.
+
+```xml
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault>
+  <faultcode>s:Client</faultcode><faultstring>request_invalid</faultstring>
+  <detail><e:error xmlns:e="https://gatewright.org/error">
+    <e:code>request_invalid</e:code><e:requestId>44160553-…</e:requestId>
+    <e:detail>/Envelope/Body/setShipment/Id: facet</e:detail>
+  </e:error></detail>
+</s:Fault></s:Body></s:Envelope>
+```
+
+- **It is not a filter.** The adapter sets the route metadata `gatewright.soap: true`, and `local_reply_config` selects the format by it (tested). It therefore covers the errors of all policies on the route, wherever they stand in the chain, and needs no slot. Answers of the backend are never changed; converting them is X-04.
+- **Version:** SOAP 1.2 if the `Content-Type` of the request contains `application/soap+xml`, also for MTOM, where `start-info` names it (tested); otherwise SOAP 1.1.
+- **Fault code:** `Client` (SOAP 1.2: `Sender`) if the request is the cause, otherwise `Server` (`Receiver`).
+- **Status:** SOAP 1.1 requires `500` for a fault (documented, [SOAP 1.1](https://www.w3.org/TR/2000/NOTE-SOAP-20000508/), section 6.2). The codes with which a validator refuses the message (spec 010: `operation_not_found`, `method_not_allowed`, `media_type_unsupported`, `request_invalid`, `action_mismatch`, `attachment_invalid`, `request_too_complex`) therefore become `500` with SOAP 1.1 and `400` with SOAP 1.2. A mapper can replace the status depending on the error (tested). All other errors, e.g. `401` or `429`, keep their status, because the message was not processed.
+- **Fixed table.** The mappers "will be checked by the specified order until one is matched" (documented, [http_connection_manager.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto)), so the table of codes is written once per format. It is always part of `lds.yaml`; adding the policy to an API changes only the route file.
+- Errors before the API is known, e.g. `unknown_host`, stay JSON.
 
 ## Access log
 
@@ -509,6 +529,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... --gateway <n
 19. Rendering 50 groups with 100 APIs, 500 contracts and three slices takes less than 5 seconds on a CI runner.
 20. An upload of 50 MB to a route without body policies arrives unchanged. With a size limit of 10 MiB, 5 MB pass and 12 MB get `413 request_too_large`. A body of 48 MB reaches an `ext_proc` policy with `requestBody` and then the backend unchanged, while Envoy's memory grows by less than the body if the backend reads without delay. If the policy rejects, the backend receives nothing, not even the headers. Without a size limit on the route, the policy answers `413` above 1 MiB.
 21. Without `hostHeader` the backend receives the upstream's host as `Host` and the original host in `x-forwarded-host`; with `hostHeader: preserve` it receives the `Host` the client sent.
+22. On a route with `soap-fault`, `401`, `429`, `503` and a violation found by the WSDL validator arrive as a SOAP fault in the version of the request, also for MTOM; the violation has status 500 with SOAP 1.1 and 400 with SOAP 1.2. A route without the policy in the same group gets JSON, also with WSDL validation. Adding the policy changes no `lds.yaml`.
 
 ## Alternatives considered
 
