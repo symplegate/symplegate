@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GROUP_MISSING",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "the Group sales above sales/orders is not among the inputs"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

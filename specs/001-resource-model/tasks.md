@@ -33,15 +33,15 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Load
 
-- [ ] Walk the inputs into the inventory; a file that several inputs reach belongs to the one with the longest path; skip names that start with `.` and symbolic links
-- [ ] Kind registry (platform kinds, identity fields, name-keyed maps) and the reference grammar `<group-path>:<name>`; pin `golang.org/x/mod/semver` with a test
-- [ ] Parse YAML into the source tree, keep file and position; resource and data files by their first document; several resources per file; report what the library does not check
-- [ ] Findings `LOAD_YAML`, `LOAD_NAME`, `LOAD_DUPLICATE`, `SOURCE_KIND`, `SOURCE_GROUP`; an unparsable `.yaml` below a directory keeps its `LOAD_YAML` until the Files section drops it for used data files
-- [ ] Findings `GROUP_MISSING`, `GROUP_SEGMENT`, `GROUP_DEPTH`
-- [ ] Scope units on every finding: the group, the contract, the platform resource by kind and identity, or the file
-- [ ] A file below an input that cannot be read: exit code 2
-- [ ] Count the resource files for `summary.files`; `valid-examples` then reports 11 files
-- [ ] Cases for criterion 1: the resources of `valid-examples` in another arrangement, and read with one source per group
+- [x] Walk the inputs into the inventory; a file that several inputs reach belongs to the one with the longest path; skip names that start with `.` and symbolic links
+- [x] Kind registry (platform kinds, name-keyed maps, schema files), identities and the reference grammar `<group-path>:<name>`; pin `golang.org/x/mod/semver` with a test
+- [x] Parse YAML into the source tree, keep file and position; resource and data files by their first document; several resources per file; report what the library does not check
+- [x] Findings `LOAD_YAML`, `LOAD_NAME`, `LOAD_DUPLICATE`, `SOURCE_KIND`, `SOURCE_GROUP`; an unparsable `.yaml` below a directory keeps its `LOAD_YAML` until the Files section drops it for used data files
+- [x] Findings `GROUP_MISSING`, `GROUP_SEGMENT`, `GROUP_DEPTH`
+- [x] Scope units on every finding: the group, the contract, the platform resource by kind and identity, or the file
+- [x] A file below an input that cannot be read: exit code 2
+- [x] Count the resource files for `summary.files`; `valid-examples` then reports 11 files
+- [x] Cases for criterion 1: the resources of `valid-examples` in another arrangement, and read with one source per group
 
 ## Schema
 

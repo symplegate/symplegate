@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: !!str team-billing@example.com

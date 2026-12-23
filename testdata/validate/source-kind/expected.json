@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SOURCE_KIND",
+      "severity": "error",
+      "file": "groups/billing/binding.yaml",
+      "line": 2,
+      "column": 7,
+      "message": "a PolicyBinding is a platform resource and is read only from --platform"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

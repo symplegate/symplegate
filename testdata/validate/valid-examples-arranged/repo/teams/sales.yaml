@@ -1,0 +1,28 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-sales@example.com
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales/orders
+spec:                            # owner inherited from sales
+  clients:
+    orders-app: {}
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      plans:
+        basic: { rateLimit: { requests: 10, per: 1s } }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: billing:billing-app
+  api: sales/orders:orders
+  plan: basic
+  reason: Query orders for invoicing

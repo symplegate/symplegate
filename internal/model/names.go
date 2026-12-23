@@ -1,5 +1,7 @@
-// Package model holds the resource model of spec 001. For now it has the
-// names and group paths; the kind registry and the typed resources follow.
+// Package model holds the resource model of spec 001: names and group
+// paths, the kind registry, identities and the reference grammar
+// <group-path>:<name>. The typed resources follow with the section Merge,
+// model and index of tasks.md.
 package model
 
 import (

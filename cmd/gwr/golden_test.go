@@ -2,7 +2,9 @@ package main
 
 // Golden tests. Each directory below testdata/validate is one case:
 //
-//	repo/          the working directory of the run, holding the inputs
+//	repo/          the working directory of the run, holding the inputs;
+//	               without it, the run happens in the case directory, and
+//	               args name inputs elsewhere, e.g. of another case
 //	expected.json  the JSON report (required)
 //	expected.txt   the text report (optional)
 //	expected.xml   the JUnit report (optional)
@@ -15,7 +17,7 @@ package main
 // Any other file in a case directory fails the test, so that a misspelled
 // name cannot drop a check.
 //
-// The test runs, inside repo/,
+// The test runs, inside repo/ (or the case directory),
 //
 //	gwr validate <inputs> --format <format> --now 2027-06-01 <args>
 //
@@ -23,8 +25,9 @@ package main
 // arrangement of spec 001: --platform platform/ and --source groups/, and
 // none if args names --platform or --source itself. Git keeps no empty
 // directory, so a case without platform/ gets an empty temporary one, and
-// --source groups/ is left out if groups/ does not exist. Paths in args and
-// findings are relative to repo/.
+// --source groups/ is left out if groups/ does not exist. A case without
+// repo/ runs in its own directory. Paths in args and findings are relative
+// to the working directory of the run.
 // GWR_UPDATE_GOLDEN=1 rewrites the expected files instead of comparing them.
 
 import (
@@ -143,13 +146,22 @@ func defaultInputs(t *testing.T, repo string, args []string) []string {
 	return inputs
 }
 
-// run runs the case in the given format, inside repo/, and returns stdout
-// and the exit code.
+// workDir is where the case runs: its repo/, or the case directory.
+func (c goldenCase) workDir() string {
+	repo := filepath.Join(c.dir, "repo")
+	if info, err := os.Stat(repo); err == nil && info.IsDir() {
+		return repo
+	}
+	return c.dir
+}
+
+// run runs the case in the given format, inside its working directory, and
+// returns stdout and the exit code.
 func (c goldenCase) run(t *testing.T, format string) (string, int) {
 	t.Helper()
 	stdin, _ := c.optional(t, "stdin")
 	extra := c.args(t)
-	args := append([]string{"validate"}, defaultInputs(t, filepath.Join(c.dir, "repo"), extra)...)
+	args := append([]string{"validate"}, defaultInputs(t, c.workDir(), extra)...)
 	args = append(args, "--format", format, "--now", goldenNow)
 	args = append(args, extra...)
 	var stdout, stderr bytes.Buffer
@@ -201,7 +213,7 @@ func TestGolden(t *testing.T) {
 	for _, c := range goldenCases(t) {
 		t.Run(c.name, func(t *testing.T) {
 			c.checkFiles(t)
-			t.Chdir(filepath.Join(c.dir, "repo"))
+			t.Chdir(c.workDir())
 			got, exit := c.run(t, "json")
 			c.compare(t, "expected.json", got)
 

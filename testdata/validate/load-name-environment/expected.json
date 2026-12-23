@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "metadata.environment: \"Prod\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: \"Prod\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

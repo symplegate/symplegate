@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 7,
+      "message": "a map key must be a scalar"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

@@ -88,7 +88,7 @@ const (
 	UnitFile
 )
 
-// Unit is a part of the repository that a scope can select. A finding
+// Unit is a part of the configuration that a scope can select. A finding
 // belongs to one or more units, e.g. two for findings that involve two
 // resources.
 type Unit struct {
@@ -96,7 +96,7 @@ type Unit struct {
 	Key  string
 }
 
-// Finding is one problem found in a repository.
+// Finding is one problem found in a configuration.
 type Finding struct {
 	Code     Code
 	Severity Severity

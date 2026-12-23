@@ -46,7 +46,8 @@ func TestValidateEmptyConfiguration(t *testing.T) {
 // absolute, and a source may be bound to a group.
 func TestValidateInputs(t *testing.T) {
 	dir := emptyConfiguration(t)
-	if err := os.WriteFile(filepath.Join(dir, "groups", "billing.yaml"), []byte("# empty\n"), 0o600); err != nil {
+	billing := "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: billing\nspec:\n  owner: team-billing@example.com\n"
+	if err := os.WriteFile(filepath.Join(dir, "groups", "billing.yaml"), []byte(billing), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
@@ -97,8 +98,26 @@ func TestValidateExitCode2(t *testing.T) {
 		{name: "unknown format", args: []string{"validate", "--platform", platform, "--format", "xml"}, stderr: `gwr: invalid value "xml" for --format`},
 		{name: "strict with a value", args: []string{"validate", "--platform", platform, "--strict=maybe"}, stderr: "gwr: invalid argument"},
 	}
-	if os.Geteuid() != 0 { // root reads any directory
-		tests = append(tests, row{name: "unreadable platform", args: []string{"validate", "--platform", unreadable}, stderr: "gwr: cannot read --platform " + unreadable + ": "})
+	if os.Geteuid() != 0 { // root reads any file
+		lockedFile := filepath.Join(dir, "locked-file")
+		lockedDir := filepath.Join(dir, "locked-dir")
+		for _, d := range []string{lockedFile, filepath.Join(lockedDir, "sub")} {
+			if err := os.MkdirAll(d, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(lockedFile, "locked.yaml"), nil, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(filepath.Join(lockedDir, "sub"), 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(filepath.Join(lockedDir, "sub"), 0o700) })
+		tests = append(tests,
+			row{name: "unreadable platform", args: []string{"validate", "--platform", unreadable}, stderr: "gwr: cannot read --platform " + unreadable + ": "},
+			row{name: "unreadable YAML file below an input", args: []string{"validate", "--platform", lockedFile}, stderr: "gwr: cannot read " + lockedFile + "/locked.yaml: "},
+			row{name: "unreadable directory below an input", args: []string{"validate", "--platform", lockedDir}, stderr: "gwr: cannot read " + lockedDir + "/sub: "},
+		)
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
