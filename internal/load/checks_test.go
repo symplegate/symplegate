@@ -81,17 +81,30 @@ func TestLoadNameClauses(t *testing.T) {
 		}
 	})
 	t.Run("keys of an override", func(t *testing.T) {
-		override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  name: billing\n  environment: prod\nspec:\n  clients:\n    Bad: {}\n"
+		override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: billing\n  environment: prod\nspec:\n  clients:\n    Bad: {}\n"
 		r := load(t, map[string]string{"p/env.yaml": env, "g/billing.yaml": groupDoc("billing", "  clients: {}\n"), "g/billing.prod.yaml": override}, "p:p", "g")
 		if len(r.Findings) != 0 {
 			t.Errorf("got %v, want no LOAD_NAME for the keys of an override", r.Findings)
 		}
 	})
+	t.Run("name of an override", func(t *testing.T) {
+		override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  name: Billing\n  group: billing\n  environment: prod\nspec: {}\n"
+		r := load(t, map[string]string{"p/env.yaml": env, "g/billing.yaml": groupDoc("billing", "  clients: {}\n"), "g/billing.prod.yaml": override}, "p:p", "g")
+		if len(r.Findings) != 0 {
+			t.Errorf("got %v, want no LOAD_NAME for metadata.name of an override, which is SCHEMA only", r.Findings)
+		}
+	})
 	t.Run("segment of an override", func(t *testing.T) {
-		override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  name: Billing\n  environment: prod\nspec: {}\n"
+		override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: Billing\n  environment: prod\nspec: {}\n"
 		r := load(t, map[string]string{"p/env.yaml": env, "g/billing.yaml": groupDoc("Billing", "  clients: {}\n"), "g/billing.prod.yaml": override}, "p:p", "g")
-		if got := codes(r); !slices.Equal(got, []string{"LOAD_NAME g/billing.prod.yaml:4:9", "LOAD_NAME g/billing.yaml:4:9"}) {
+		if got := codes(r); !slices.Equal(got, []string{"LOAD_NAME g/billing.prod.yaml:4:10", "LOAD_NAME g/billing.yaml:4:9"}) {
 			t.Errorf("got %v", got)
+		}
+		want := `metadata.group: segment "Billing" is not a valid name (lower-case letters, digits and "-", at most 63 characters)`
+		for _, f := range r.Findings {
+			if f.File == "g/billing.prod.yaml" && f.Message != want {
+				t.Errorf("message %q, want %q", f.Message, want)
+			}
 		}
 	})
 }
@@ -108,19 +121,21 @@ func TestTheFirstDuplicateIsUsed(t *testing.T) {
 	}
 }
 
-// SOURCE_GROUP and GROUP_MISSING take the group from metadata.name or
-// spec.api alone; an api not in the form <group-path>:<name> has no group,
-// so REF_FORM reports it instead.
+// SOURCE_GROUP and GROUP_MISSING take the group from metadata.name,
+// metadata.group or spec.api alone; an api not in the form
+// <group-path>:<name> has no group, so REF_FORM reports it instead.
 func TestGroupWithoutCompleteIdentity(t *testing.T) {
 	contract := "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  api: billing:invoices\n"
 	badName := "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  client: sales:app\n  api: billing:Invoices\n"
-	override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  name: billing\nspec: {}\n"
-	r := load(t, map[string]string{"p/env.yaml": env, "s/contract.yaml": contract, "s/bad-name.yaml": badName, "s/override.yaml": override}, "p:p", "sales=s")
-	if got := codes(r); !slices.Equal(got, []string{"SOURCE_GROUP s/contract.yaml:4:8", "SOURCE_GROUP s/override.yaml:4:9"}) {
+	override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: billing\nspec: {}\n"
+	// An override with metadata.name instead of metadata.group has no group.
+	nameOnly := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  name: billing\n  environment: prod\nspec: {}\n"
+	r := load(t, map[string]string{"p/env.yaml": env, "s/contract.yaml": contract, "s/bad-name.yaml": badName, "s/override.yaml": override, "s/name-only.yaml": nameOnly}, "p:p", "sales=s")
+	if got := codes(r); !slices.Equal(got, []string{"SOURCE_GROUP s/contract.yaml:4:8", "SOURCE_GROUP s/override.yaml:4:10"}) {
 		t.Errorf("bound: got %v", got)
 	}
-	r = load(t, map[string]string{"p/env.yaml": env, "s/override.yaml": override}, "p:p", "s")
-	if got := codes(r); !slices.Equal(got, []string{"GROUP_MISSING s/override.yaml:4:9"}) {
+	r = load(t, map[string]string{"p/env.yaml": env, "s/override.yaml": override, "s/name-only.yaml": nameOnly}, "p:p", "s")
+	if got := codes(r); !slices.Equal(got, []string{"GROUP_MISSING s/override.yaml:4:10"}) {
 		t.Errorf("unbound: got %v", got)
 	}
 }

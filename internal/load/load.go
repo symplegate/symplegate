@@ -53,13 +53,14 @@ type Resource struct {
 	// KindNode is the value of kind.
 	KindNode *source.Node
 	// ID is the identity, if HasID; IDNode is the value that states it:
-	// metadata.name, or spec.api of a Contract.
+	// metadata.name, metadata.group of a GroupOverride, or spec.api of a
+	// Contract.
 	ID     model.Identity
 	HasID  bool
 	IDNode *source.Node
 	// Group is the group a Group, GroupOverride or Contract belongs to, if
-	// HasGroup, read from metadata.name or spec.api alone; GroupNode states
-	// it.
+	// HasGroup, read from metadata.name, metadata.group or spec.api alone;
+	// GroupNode states it.
 	Group     string
 	HasGroup  bool
 	GroupNode *source.Node
@@ -282,7 +283,8 @@ func (r *Resource) Unit() finding.Unit {
 	}
 	switch r.ID.Kind {
 	case model.KindGroup, model.KindGroupOverride:
-		return finding.Unit{Kind: finding.UnitGroup, Key: r.ID.Name}
+		g, _ := r.ID.Group()
+		return finding.Unit{Kind: finding.UnitGroup, Key: g}
 	case model.KindContract:
 		return finding.Unit{Kind: finding.UnitContract, Key: r.ID.Client + ">" + r.ID.API}
 	}
@@ -376,7 +378,7 @@ func newResource(f *File, doc *source.Document) *Resource {
 func group(kind model.Kind, root *source.Node) (string, *source.Node, bool) {
 	switch kind {
 	case model.KindGroup, model.KindGroupOverride:
-		n := root.Get("metadata").Get("name")
+		n := root.Get("metadata").Get(groupField(kind))
 		name, ok := n.Text()
 		return name, n, ok && name != ""
 	case model.KindContract:
@@ -391,26 +393,39 @@ func group(kind model.Kind, root *source.Node) (string, *source.Node, bool) {
 	return "", nil, false
 }
 
+// groupField is the metadata field that names the group of a Group or a
+// GroupOverride: an override has no name of its own and refers to its group
+// with metadata.group (spec 001, Inputs).
+func groupField(kind model.Kind) string {
+	if kind == model.KindGroupOverride {
+		return "group"
+	}
+	return "name"
+}
+
 func identity(kind model.Kind, root *source.Node) (model.Identity, *source.Node, bool) {
 	id := model.Identity{Kind: kind}
-	if kind == model.KindContract {
+	meta := root.Get("metadata")
+	switch kind {
+	case model.KindContract:
 		spec := root.Get("spec")
 		client, ok1 := spec.Get("client").Text()
 		api, ok2 := spec.Get("api").Text()
 		id.Client, id.API = client, api
 		return id, spec.Get("api"), ok1 && ok2
+	case model.KindGroupOverride:
+		groupNode := meta.Get("group")
+		g, ok := groupNode.Text()
+		e, oke := meta.Get("environment").Text()
+		id.GroupPath, id.Environment = g, e
+		return id, groupNode, ok && oke
 	}
-	meta := root.Get("metadata")
 	nameNode := meta.Get("name")
 	name, ok := nameNode.Text()
 	id.Name = name
-	switch kind {
-	case model.KindPolicyDefinition:
+	if kind == model.KindPolicyDefinition {
 		v, okv := meta.Get("version").Text()
 		id.Version, ok = v, ok && okv
-	case model.KindGroupOverride:
-		e, oke := meta.Get("environment").Text()
-		id.Environment, ok = e, ok && oke
 	}
 	return id, nameNode, ok
 }
@@ -481,12 +496,14 @@ func (l *loader) checkNames() {
 	for _, r := range l.active() {
 		units := []finding.Unit{r.Unit()}
 		meta := r.Doc.Root.Get("metadata")
-		if n := meta.Get("name"); n != nil && r.Kind != model.KindContract {
+		// A Contract and a GroupOverride have no name of their own; a
+		// metadata.name there is SCHEMA only.
+		if n := meta.Get(groupField(r.Kind)); n != nil && r.Kind != model.KindContract {
 			if name, ok := n.Text(); ok {
 				if r.Kind == model.KindGroup || r.Kind == model.KindGroupOverride {
 					for _, seg := range strings.Split(name, "/") {
 						if !model.ValidName(seg) {
-							l.add(at(CodeLoadName, n, units, "metadata.name: segment %q is not a valid name (%s)", seg, nameRule))
+							l.add(at(CodeLoadName, n, units, "metadata.%s: segment %q is not a valid name (%s)", groupField(r.Kind), seg, nameRule))
 						}
 					}
 				} else if !model.ValidName(name) {

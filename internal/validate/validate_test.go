@@ -121,7 +121,7 @@ func TestMovedFindings(t *testing.T) {
 		return header + "kind: Group\nmetadata: { name: " + name + " }\nspec:\n  owner: o@example.com\n" + spec
 	}
 	override := func(name, spec string) string {
-		return header + "kind: GroupOverride\nmetadata: { name: " + name + ", environment: prod }\nspec:\n" + spec
+		return header + "kind: GroupOverride\nmetadata: { group: " + name + ", environment: prod }\nspec:\n" + spec
 	}
 	writeRepo(t, map[string]string{
 		"platform/prod.yaml": header + "kind: Environment\nmetadata: { name: prod }\nspec: { secretStore: { type: env } }\n",
@@ -203,7 +203,7 @@ func TestMovedToTheFirstPart(t *testing.T) {
 		"platform/prod.yaml": header + "kind: Environment\nmetadata: { name: prod }\nspec: { secretStore: { type: env } }\n",
 		"groups/a.yaml": header + "kind: Group\nmetadata: { name: a }\nspec:\n  owner: o@example.com\n  apis:\n" +
 			"    one: { host: one.example.com, upstream: https://one }\n    two: { host: two.example.com, upstream: https://two }\n",
-		"groups/a.prod.yaml": header + "kind: GroupOverride\nmetadata: { name: a, environment: prod }\nspec:\n  apis:\n" +
+		"groups/a.prod.yaml": header + "kind: GroupOverride\nmetadata: { group: a, environment: prod }\nspec:\n  apis:\n" +
 			"    one: { upstream: https://one-prod }\n    two: { upstream: https://two-prod }\n",
 	})
 	built, _, err := index.Build([]load.Input{{Value: "platform", Path: "platform", Platform: true}, {Value: "groups", Path: "groups"}})

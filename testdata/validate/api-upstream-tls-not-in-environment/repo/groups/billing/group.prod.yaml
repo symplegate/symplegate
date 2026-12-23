@@ -1,7 +1,7 @@
 apiVersion: gatewright.org/v1alpha1
 kind: GroupOverride
 metadata:
-  name: billing
+  group: billing
   environment: prod
 spec:
   apis:

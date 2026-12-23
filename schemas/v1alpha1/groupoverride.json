@@ -9,11 +9,13 @@
     "apiVersion": { "const": "gatewright.org/v1alpha1" },
     "kind": { "const": "GroupOverride" },
     "metadata": {
+      "description": "metadata.group is the path of the group that is changed; an override has no name of its own.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "environment"],
+      "required": ["group", "environment"],
       "properties": {
-        "name": { "type": "string" },
+        "name": false,
+        "group": { "type": "string" },
         "environment": { "type": "string" },
         "labels": { "$ref": "policy.json#/$defs/labels" }
       }
