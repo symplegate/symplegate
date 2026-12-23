@@ -343,7 +343,8 @@ Exit codes and output formats follow spec 001.
 | 004 | status records (V1): agent setting `status.signingKey`, signing before the tag is set, `AGENT_STATUS_SIGN` (I-14) | adopted in pull request #6 |
 | 005 | manifest field `status` with mode and signers for `push --wait` (I-14); open question on `push --wait` removed | done in this pull request |
 | 003 | `gwr render` sets `signature.required` in the manifest; later `promotion.signers` and `status` | adopted in spec 003 |
-| workload spec | `--format admission-policy`; trust and trusted roots in the agent configuration | for the later workload spec |
+| 011 | trust and trusted roots in the agent configuration | adopted in spec 011 |
+| 011 | `--format admission-policy` (I-08, V1) | not in spec 011, added with V1 |
 
 ## Open questions
 

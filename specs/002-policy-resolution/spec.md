@@ -37,7 +37,7 @@ In scope:
 Out of scope:
 
 - How instances become Envoy filters, per-route configuration, and whether one instance needs two filters (spec 003).
-- Which APIs a gateway serves (`Gateway` kind, later spec). Decided: a gateway selects APIs with the selector defined here.
+- Which APIs a gateway serves (`Gateway` kind, [spec 003](../003-renderer/spec.md)). Decided: a gateway selects APIs with the selector defined here.
 - Bindings per gateway, e.g. a WAF only on the external gateway. Decided: later; an optional `gateways` field in `PolicyBinding` can be added without changing existing files. Until then a binding applies to an API on every gateway that serves it, and resolution runs per environment, not per gateway.
 - How the bundle stores time slices (spec 005) and how the agent switches between them (spec 004). This spec defines the slices.
 - The content of the standard policy catalog.

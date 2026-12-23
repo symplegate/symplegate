@@ -39,7 +39,7 @@ Out of scope:
 
 - How the renderer produces Envoy resources (spec 003).
 - Agent internals: polling, secret store authentication, metrics, status endpoint, and how it times the switch to a later slice (spec 004).
-- Which APIs a gateway serves (`Gateway` kind, later spec).
+- Which APIs a gateway serves (`Gateway` kind, [spec 003](../003-renderer/spec.md)).
 - The status records that `push --wait` reads (spec 004).
 
 ## Overview

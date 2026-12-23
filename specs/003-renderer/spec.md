@@ -33,7 +33,7 @@ Out of scope:
 
 - Which policies apply, in which order and with which configuration (spec 002).
 - Layout of the bundle, digests, schedule format, OCI (spec 005). Writing files on the gateway (spec 004).
-- The Envoy bootstrap and the pod (`gwr workload render`, later spec; in the MVP since open decision 3). This spec only lists what it needs from the bootstrap.
+- The Envoy bootstrap and the pod (`gwr workload render`, [spec 011](../011-workload/spec.md)). This spec only lists what it needs from the bootstrap.
 - The content of single policies: options, defaults and error codes belong to the policy catalog.
 - Rulesets of spec 008: `render` never evaluates them.
 - Upgrades to HTTP/2 or gRPC towards backends, WebSocket (X-07), weighted routing (T-08), circuit breakers (T-06), limits across instances (T-02, T-03). The structure below leaves room for them.
@@ -82,7 +82,7 @@ spec:
     groups: [billing, sales/orders]
 ```
 
-`render` reads only these fields; the full kind is defined in the workload spec.
+`render` reads these fields and, for `RENDER_SERVICE_BUDGET`, `resources.services`. The full kind and its values per environment (`GatewayOverride`) are defined in [spec 011](../011-workload/spec.md).
 
 - An API is served if its effective labels (spec 002) match `apis.selector` and its group is in the subtree of an entry of `apis.groups`, or `groups` is not set. A matching API in a group that is not listed is an error (`GATEWAY_GROUP_NOT_LISTED`). An API that no gateway selects is a warning of `gwr validate` (`GATEWAY_API_UNSERVED`).
 - Only groups with at least one served API get a listener. APIs with `gone: true` count for the public virtual host only.
@@ -114,7 +114,7 @@ spec:
 | loopback port `127.0.0.1:<port>` | works | needs a stable port per group; every container of the pod could call a group's HCM directly and fake the client IP |
 | Unix socket | works | path limit of about 100 characters, needs a writable directory in the Envoy container |
 
-- The bootstrap needs the extension `envoy.bootstrap.internal_listener` (tested). This is a requirement for the workload spec.
+- The bootstrap needs the extension `envoy.bootstrap.internal_listener` (tested). [Spec 011](../011-workload/spec.md) adds it.
 - Envoy states that this extension "is intended to be robust against both untrusted downstream and upstream traffic" (documented, [internal_listener.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/bootstrap/internal_listener/v3/internal_listener.proto)).
 - **Large bodies pass.** The buffer of an internal connection (`buffer_size_kb`, 1 MiB by default, documented on the same page) is flow control, not a size limit: uploads of 5, 50 and 200 MB, with `Content-Length` and chunked, and a download of 50 MB arrive unchanged (tested). With 300 MB uploads the internal listener reached about 1 GB per second, the limit of the test client, with 64 KiB, 1 MiB and 8 MiB, and loopback TCP reached the same (tested). The bootstrap therefore keeps the default.
 - **Envoy touches only the listeners that changed.** `lds.yaml` holds all listeners. A stream of one group continues while the listener of another group is added, removed or changed, e.g. by 8 more slots, and a new `version_info` with unchanged content modifies nothing (tested; `listener_modified` counts only the changed listener). Long-lived streams therefore end only in the group whose own listener changed.
@@ -236,7 +236,7 @@ Envoy runs filters in list order for requests and in reverse order for responses
 - **Towards the service Envoy does slow down** (tested): a service that reads only 20 MB per second made an upload of 100 MB last 6.5 s, and Envoy's peak memory rose by 26 MB instead of by the body. A service that stops reading therefore holds the client back without filling Envoy.
 - **The service answers the headers only with its verdict** (decided, Andreas, 2026-12-23). In this mode a service may buffer the entire message, including the headers, before it sends back any response (documented, [processing_mode.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/processing_mode.proto)). Tested: when the service holds its answer to the request headers until the body is checked, a rejected request opens no connection to the backend, while otherwise the backend gets the headers of a request that is then aborted. An accepted request arrives unchanged, with `Content-Length` and chunked, and an upload that lasts 6 s still passes. The helper code does this for every policy with `requestBody`.
 - **The service enforces its own `timeout`** (decided, Andreas, 2026-12-23). `message_timeout` does not apply when the body mode is `FULL_DUPLEX_STREAMED` (documented, [ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto), field `message_timeout`). Tested: a service that never answered after the body was ended neither by a `message_timeout` of 2 s nor by a route timeout of 30 s within 45 s, because the route timeout starts only when the request has reached the router completely. An `idle_timeout` of 3 s on the route ended it with `504` and the detail `stream_idle_timeout`; the renderer sets none, so Envoy's default of 5 minutes applies as the backstop (decided, Andreas, 2026-12-23; documented, [http_connection_manager.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto), field `stream_idle_timeout`). The renderer therefore writes the definition's `timeout` into the document as `context.timeoutMs`. It limits the time from the last piece of the body to the verdict, and when it passes, the helper code answers by itself according to `onFailure`: `503 policy_unavailable`, or it lets the request pass.
-- **A bound for what a service collects** (decided, Andreas, 2026-12-23; the sizing is assessed). The size limit bounds one body, not the sum of all bodies. Every local service therefore has a budget of bytes it may hold at the same time. For a request with `Content-Length` it reserves the size before it reads; without one it reserves piece by piece. When the budget is used up, the service stops reading, which holds the client back (see above), and if no budget becomes free within `timeout` it answers `503` with the code `policy_overloaded` and `Retry-After`. As a starting point the budget is a quarter of the container's memory limit: the naive test service needed 1.3 to 1.6 times the collected bodies, and parsing comes on top. With a limit of 1 GiB that is 256 MiB, i.e. 32 bodies of 8 MiB at the same time. In the worst case Envoy holds the same bytes again on the way back, so Envoy's memory limit has to include the budgets of the services. The numbers and the metric that counts refusals belong to the workload spec and the validator spec.
+- **A bound for what a service collects** (decided, Andreas, 2026-12-23; the sizing is assessed). The size limit bounds one body, not the sum of all bodies. Every local service therefore has a budget of bytes it may hold at the same time. For a request with `Content-Length` it reserves the size before it reads; without one it reserves piece by piece. When the budget is used up, the service stops reading, which holds the client back (see above), and if no budget becomes free within `timeout` it answers `503` with the code `policy_overloaded` and `Retry-After`. As a starting point the budget is a quarter of the container's memory limit: the naive test service needed 1.3 to 1.6 times the collected bodies, and parsing comes on top. With a limit of 1 GiB that is 256 MiB, i.e. 32 bodies of 8 MiB at the same time. In the worst case Envoy holds the same bytes again on the way back, so Envoy's memory limit has to include the budgets of the services. The numbers are in [spec 011](../011-workload/spec.md), the metric that counts refusals belongs to the validator spec. A route whose size limit, or `context.maxRequestBytes` without one, exceeds the budget of a service it uses could never be served completely and is `RENDER_SERVICE_BUDGET`.
 - **Under load** (tested; 50 uploads at the same time, Envoy with two workers, peak memory in MB; the backend of the test is slow, and the test service copies naively):
 
   | | 50 × 10 MB: Envoy | service | 50 × 40 MB: Envoy | service |
@@ -379,6 +379,7 @@ Every answer the gateway creates itself has the same form (O-08), as `applicatio
 | `upstream_timeout` | 504 | route timeout |
 | `idle_timeout` | 504 or 408 | Envoy ended the request after its idle timeout (`stream_idle_timeout`): `504` if the client had sent the request completely (tested), `408` otherwise (documented) (decided, Andreas, 2026-12-23) |
 | `policy_overloaded` | 503 | a local service has no byte budget left (see Request bodies) |
+| `gateway_overloaded` | 503 | Envoy's overload manager rejects new requests because memory runs out (detail `overload`, tested, spec 011) |
 | `unknown_host` | 404 | no API with this host |
 | `api_sunset` | 410 | API lifecycle |
 | code of the policy | as sent | custom policies: the body of the local reply is the code |
@@ -476,6 +477,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... --gateway <n
 | `RENDER_CONFIG_SIZE` | error | both | configuration of an `extProc` or `extAuthz` policy above 16 KiB |
 | `RENDER_SERVICE_ADDRESS` | error | both | external service without address in the environment |
 | `RENDER_SUBSCRIPTIONS` | error | `render` | more xDS files than `maxSubscriptions` |
+| `RENDER_SERVICE_BUDGET` | error | both | size limit of a route above the byte budget of a local service whose policy reads the body, on a gateway that serves the API (spec 011) |
 | `RENDER_INTERNAL` | error | `render` | self-check failed; a bug in `gwr` |
 
 "both" means that `gwr validate` already reports it, since it depends only on the resolved model. Findings name the policy entry with file and line, taken from `sources` of the resolved model.
@@ -528,11 +530,10 @@ If the slots prove unsuitable, only the step from adapter output to files change
 | 004 | JSON inside a scalar when replacing placeholders; Wasm modules referenced by RDS files | in this pull request |
 | 005 | examples with route files instead of ECDS; extended placeholder rule; two open questions answered | in this pull request |
 | 008 | lifecycle headers at the public virtual host, results of the tests | in this pull request |
-| workload | bootstrap extension `internal_listener`; `Gateway` fields `listener`, `envoy.maxSubscriptions`; note on `fs.inotify.max_user_instances`; memory limits of Envoy and the local services, from which the byte budgets follow | for the workload spec |
+| 011 | bootstrap extension `internal_listener`; `Gateway` fields `listener`, `envoy.maxSubscriptions`; note on `fs.inotify.max_user_instances`; memory limits of Envoy and the local services, from which the byte budgets follow | adopted in spec 011 |
 | validators | helper code for `ext_proc` services: collect the body and return it in pieces of 64 KiB, hold the answer to the headers until the verdict, enforce `context.timeoutMs`, `context.maxRequestBytes` and the byte budget with `policy_overloaded`; MTOM in the WSDL validator (concept, V-02) | for the validator spec |
 
 ## Open questions
 
 - Load balancers without `X-Forwarded-For` (layer 4) would need the PROXY protocol on the public listener. Which load balancers will stand in front of the gateway is not known yet (Andreas, 2026-12-23). Until then `X-Forwarded-For` with `trustedProxies` stays the only way, and the PROXY protocol is noted as a later option of the `Gateway`, e.g. `listener.proxyProtocol` (proposal, V1). It concerns only the public listener and can be added without breaking existing gateways.
-- Should Envoy's overload manager protect Envoy's memory besides the budgets of the services (see Request bodies)? Not tested. Sizing belongs to the workload spec.
 - A size limit for response bodies and its default (see Response bodies).
