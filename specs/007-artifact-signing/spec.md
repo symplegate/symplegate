@@ -149,10 +149,10 @@ spec:
 
 | Field | Rule |
 | --- | --- |
-| `signers[].name` | name pattern of spec 001, unique within the environment |
-| `signers[].publicKey` | PEM public key: ECDSA P-256 or P-384, Ed25519, or RSA with at least 2048 bits |
+| `signers[].name` | name pattern of spec 001, unique within the environment; a duplicate is `TRUST_SIGNER_INVALID` |
+| `signers[].publicKey` | one PEM block of type `PUBLIC KEY`: ECDSA P-256 or P-384, Ed25519, or RSA with at least 2048 bits |
 | `signers[].keyless.issuer` | OIDC issuer URL, compared exactly |
-| `signers[].keyless.subject`, `subjectRegexp` | exactly one of the two; `subject` is compared exactly, `subjectRegexp` is RE2 and must start with `^` and end with `$` |
+| `signers[].keyless.subject`, `subjectRegexp` | exactly one of the two; `subject` is compared exactly, `subjectRegexp` is RE2 and must start with `^` and end with an unescaped `$` |
 | `signers[].keyless.trustedRoot` | path of a Sigstore trusted root (JSON), relative to `platform/` and below `files/trusted-roots/` (spec 001, Files); required, because no component fetches trust roots at runtime |
 | signer | exactly one of `publicKey` and `keyless` |
 | `verify.<class>` | class is one of `bundle`, `wasm`, `image`, `release`, `receipt`, `status` |
@@ -296,11 +296,11 @@ Decided (Andreas, 2026-12-22): status records are optional, written only if the 
 
 | Code | Where | Rule |
 | --- | --- | --- |
-| `TRUST_SIGNER_INVALID` | `validate`, error | invalid PEM or key type, both or neither of `publicKey` and `keyless`, both or neither of `subject` and `subjectRegexp`, invalid or unanchored regexp |
-| `TRUST_SIGNER_UNKNOWN` | `validate`, error | `verify.<class>.signers` names a signer not in `signers` |
-| `TRUST_SIGNERS_MISSING` | `validate`, error | `mode` is `enforce` or `warn` but `signers` is empty |
-| `TRUST_ROOT_MISSING` | `validate`, error | `keyless.trustedRoot` names no existing file, or the file is not a Sigstore trusted root; a path outside `files/trusted-roots/` produces `FILE_LOCATION` (spec 001) |
-| `TRUST_SIGNER_UNUSED` | `validate`, warning | a signer no class refers to |
+| `TRUST_SIGNER_INVALID` | `validate`, error | `publicKey` is not one PEM block of type `PUBLIC KEY` holding an ECDSA P-256 or P-384, Ed25519 or RSA key of at least 2048 bits; both or neither of `publicKey` and `keyless`; both or neither of `subject` and `subjectRegexp`; a regexp that does not compile or does not start with `^` and end with an unescaped `$`; or a signer name used twice in one environment, at the later `name` |
+| `TRUST_SIGNER_UNKNOWN` | `validate`, error | `verify.<class>.signers` names a signer not in `signers`; checked in every class, also with `mode: off` |
+| `TRUST_SIGNERS_MISSING` | `validate`, error | `mode` is `enforce` or `warn`, also by default, but `signers` is missing or empty |
+| `TRUST_ROOT_MISSING` | `validate`, error | `keyless.trustedRoot` names no existing file, or the file is not a Sigstore trusted root (a JSON object whose `mediaType` starts with `application/vnd.dev.sigstore.trustedroot` and that has a non-empty `certificateAuthorities` list); a path outside `files/trusted-roots/` produces `FILE_LOCATION` (spec 001) |
+| `TRUST_SIGNER_UNUSED` | `validate`, warning | a signer no class refers to, whatever the class's `mode` |
 | `PUSH_SIGNATURE_REQUIRED` | `push`, error | the manifest requires a signature and `push` is called without `--hold` |
 | `PUSH_SIGNATURE_INVALID` | `push --existing`, `push --promoted-from`, error | no valid signature from the environment's signers |
 | `PUSH_STATUS_SIGNATURE` | `push --wait`, warning | a status record without a valid signature from the `status` signers; not counted under `enforce` (V1) |
