@@ -92,7 +92,7 @@ spec:
 
 **Public listener `gwr---ingress`.** One HCM without policies. It selects the group by `Host` and passes the request on. It has no timeout and no retries of its own, so the settings of the group's HCM apply alone.
 
-**One internal listener per group**, reached through an *internal address* instead of a loopback port (proposal, open decision 26):
+**One internal listener per group**, reached through an *internal address* instead of a loopback port (decided, Andreas, 2026-12-23, open decision 26):
 
 ```yaml
 # envoy/cds.yaml, excerpt
