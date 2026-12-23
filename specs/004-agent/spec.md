@@ -30,7 +30,7 @@ The phase column is a proposal.
 | R-06 | Changes without restart, graceful draining | per-file updates in stages; `/envoy/drain` for Envoy's `preStop` hook | MVP |
 | R-09 | Ready only after configuration is loaded | `/ready` and `/envoy/ready` | MVP |
 | R-10 | Admin interface only via Unix socket | the agent is the only other user of the socket; it only reads, except for the drain on shutdown | MVP |
-| R-14 | Hardened pod | only the agent holds the ServiceAccount token and the Vault token | V1 |
+| R-14 | Hardened pod | only the agent holds the ServiceAccount token and the Vault token | MVP |
 | C-04 | `push --wait` | optional status records (decided) | V1 |
 | I-14 | Signed status records (spec 007) | `status.signingKey`, see Status records | V1, with status records |
 | G-07 | Detect drift | in-sync state per agent, file integrity check | V1 |

@@ -14,6 +14,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 
 - [ ] Local services: collection by `service`, largest resources, ports, users, byte budgets
 - [ ] Containers, probes, `preStop`, volumes, projected token, optional volumes
+- [ ] Hardening settings (R-14) for every container and the pod
 - [ ] Memory and CPU, default for Envoy from the budgets, `--concurrency`
 - [ ] Golden test for the example of the spec
 
@@ -35,13 +36,12 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 
 ## Cluster tests
 
-- [ ] CI job with a cluster and stand-ins for agent and services
+- [ ] CI job with a cluster, a namespace that enforces `restricted`, and stand-ins for agent and services
 - [ ] Start order, access rights, restart of a service, draining, overload answer, connection limit, network policy
 - [ ] Replace the stand-ins with agent (spec 004) and validators (spec 010) once they exist
 
 ## V1
 
-- [ ] Hardening settings (R-14)
 - [ ] `agent.status` in the agent configuration (spec 004)
 - [ ] `gwr workload verify` (C-10), with a spec of its own
 - [ ] Format for the admission policy (I-08, spec 007)

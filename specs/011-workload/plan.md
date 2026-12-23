@@ -8,7 +8,7 @@ How `gwr workload render` is built. The spec in [spec.md](spec.md) is authoritat
 internal/workload/
   gateway.go           # merged Gateway for one environment, defaults; used by render, workload render and validate
   services.go          # local services from the definitions: image, port, user, resources, byte budget
-  pod.go               # the pod as own types: containers, probes, volumes, users
+  pod.go               # the pod as own types: containers, probes, volumes, security contexts
   bootstrap.go         # Envoy bootstrap from go-control-plane types, overload manager, arguments
   agentconfig.go       # fills the configuration type of the agent
   env.go               # JSON on one line, escaping of "$", size check
@@ -54,5 +54,5 @@ All formats get the same `Pod` value and only arrange it. The test for acceptanc
 - **Golden tests:** `testdata/workload/<case>/platform/` with one expected file per format, or `expected.json` for findings.
 - **Property test:** for generated strings with `$`, parentheses and quotes, a small reimplementation of the Kubernetes expansion gives back the original.
 - **Independence test:** acceptance criterion 15, with generated changes to group files.
-- **Cluster tests** (`kind`, native sidecars, a CNI that enforces network policies): acceptance criteria 2 to 7, 11, 12 and 16. Until agent and validators exist, small stand-ins take their place: a service that opens its socket and answers `/ready`, and an agent that checks the sockets, writes a fixed configuration and answers `/ready`, `/envoy/ready` and `/envoy/drain`.
+- **Cluster tests** (`kind`, native sidecars, a CNI that enforces network policies): acceptance criteria 2 to 7, 11, 12, 16 and 17, all in a namespace that enforces the Pod Security Standard `restricted`. Until agent and validators exist, small stand-ins take their place: a service that opens its socket and answers `/ready`, and an agent that checks the sockets, writes a fixed configuration and answers `/ready`, `/envoy/ready` and `/envoy/drain`.
 - **Memory tests** are not part of CI, because their result depends on the machine. The four load cases of the spec are a documented manual test, repeated with every new Envoy version line.

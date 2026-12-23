@@ -22,7 +22,7 @@ Statements about Envoy and Kubernetes are marked: **tested** means tried in a th
 | R-11 | Several gateways from one repository | one run per gateway and environment | V1 |
 | G-03 | Environments override values only | `GatewayOverride` | MVP |
 | S-01, S-06 | No secrets in outputs | only names of Kubernetes Secrets | MVP |
-| R-14 | Hardened pod | see Hardening | V1 (decided); UIDs and groups in the MVP |
+| R-14 | Hardened pod | see Hardening | MVP (decided, Andreas, 2026-12-23) |
 | C-10 | `workload verify` | not specified here | V1 (decided) |
 
 ## Scope
@@ -326,9 +326,9 @@ All four contain the same containers.
 | `kustomize-patch` | strategic merge patch for a Deployment | a chart or manifest that cannot be changed |
 | `kubernetes` | ServiceAccount, Deployment, Service, NetworkPolicy | no chart at all |
 
-`pod` holds the settings of the whole pod: `terminationGracePeriodSeconds`, `serviceAccountName` and `imagePullSecrets`.
+`pod` holds the settings of the whole pod: `terminationGracePeriodSeconds`, `serviceAccountName`, `automountServiceAccountToken` and `imagePullSecrets`.
 
-**`helm-values`.** The chart takes the values over once, as below (tested with Helm 3.22 and 4.3, same result). `gatewright.envoy` holds image, arguments, ports, mounts, probe, hook, resources and user of the Envoy container.
+**`helm-values`.** The chart takes the values over once, as below (tested with Helm 3.22 and 4.3, same result). `gatewright.envoy` holds image, arguments, ports, mounts, probe, hook, resources and security context of the Envoy container.
 
 ```yaml
 {{- $g := required "pass the values file of gwr workload render" .Values.gatewright }}
@@ -378,12 +378,18 @@ Envoy opens one inotify instance per xDS file, Linux allows 128 per user and nod
 
 ## Hardening
 
-R-14 stays in V1 (decided, Andreas, 2026-12-23). Users, groups and volumes above are already final, so V1 only adds settings:
+R-14 is part of the MVP (decided, Andreas, 2026-12-23). All formats contain these settings:
 
 - every container: `runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, all capabilities dropped, seccomp profile `RuntimeDefault`;
 - the pod: `automountServiceAccountToken: false`, so that only the agent has a token.
 
-With all of these settings the pod works (tested). Without them, a namespace that enforces the Pod Security Standard `restricted` refuses the pod (tested).
+Tested with all of these settings: the pod starts and serves requests in a namespace that enforces the Pod Security Standard `restricted`. Without them, such a namespace refuses the pod.
+
+- **No switch.** The `Gateway` has no field that turns a setting off. Whoever needs an exception changes the output, e.g. with Kustomize, where it is visible in review.
+- **Consequence for local services:** the root file system is read-only and there is no directory for temporary files. A service keeps its working data in memory.
+- **`kustomize-patch` changes the whole pod in one point:** with `automountServiceAccountToken: false`, containers that the chart brings along lose the default token as well. One that needs it mounts a projected token of its own. The other settings apply only to the containers of this spec, so in a `restricted` namespace the chart's own containers must meet the standard themselves.
+- **`kubernetes.credentialsVolume`** must be of a kind the standard allows, e.g. `csi` or `secret`, not `hostPath` (documented, [Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/)).
+- `gwr workload verify` (C-10), which checks a final manifest for these settings, stays in V1 (decided).
 
 ## Findings
 
@@ -422,15 +428,16 @@ With all of these settings the pod works (tested). Without them, a namespace tha
 14. The output contains no value from a secret store, only names of Secrets and paths.
 15. Adding an API, a contract or a policy to a group leaves the output unchanged, byte by byte.
 16. In the format `kubernetes`, a pod in another namespace reaches the listener port but not 8082, and 8081 only from a namespace in `monitoringNamespaces` (in a cluster that enforces network policies).
-17. Every finding has at least one test case.
+17. In a namespace that enforces the Pod Security Standard `restricted`, the output of `kubernetes` is accepted and the pod becomes ready. No container can write outside its volumes, and only the agent finds a ServiceAccount token.
+18. Every finding has at least one test case.
 
 ## Changes in other specs
 
 | Spec | Change | State |
 | --- | --- | --- |
-| concept | start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
+| concept | R-14 in the MVP, start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
 | 003 | `RENDER_SERVICE_BUDGET`, error code `gateway_overloaded`, answer to the open question on the overload manager | in this pull request |
-| 004 | start order, `caBundle` instead of `credentials.caFile`, reduced copy of `trust` | in this pull request |
+| 004 | R-14 in the MVP, start order, `caBundle` instead of `credentials.caFile`, reduced copy of `trust` | in this pull request |
 | 002, 005, 007 | pointers to the specs that define the `Gateway` and the trust configuration of the agent | in this pull request |
 | 001 | schemas: `Gateway`, `GatewayOverride` as platform kinds, `secretStore.auth.audience`; `agent.ca` as a field that names a file | with the implementation of this spec; spec 001 itself is not changed now, because it is being implemented |
 
