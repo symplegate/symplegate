@@ -43,7 +43,7 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | ID | Policy | Implementation | Phase |
 | --- | --- | --- | --- |
 | V-01 | OAS validator: path, method, parameters, headers, body; report or reject | external service (`ext_proc`) | MVP (decided, open decision 3) |
-| V-02 | WSDL validator: SOAP envelope, operation, XSD; report or reject | external service (`ext_proc`) | MVP (decided, open decision 3) |
+| V-02 | WSDL validator: SOAP envelope, operation, XSD, incl. MTOM messages (required, Andreas, 2026-12-23; BiPRO norm 430) | external service (`ext_proc`) | MVP (decided, open decision 3) |
 | V-03 | JSON Schema validation without a full OAS | external service (`ext_proc`) | Later |
 | V-04 | Validate responses against OAS or WSDL, report only or block | external service (`ext_proc`) | Later |
 | V-05 | Maximum size of body and headers | Envoy `buffer` + HCM limits | MVP |
@@ -152,7 +152,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-06 | `test` | run sample requests against an API | V1 |
 | C-07 | `policy new` | scaffold a custom policy | Later |
 | C-08 | Output as JSON and JUnit, stable exit codes | for all commands | MVP |
-| C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | V1 |
+| C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | MVP (decided, open decision 3) |
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
 | C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--context` with `repository` or `platform`; details in spec 001 | MVP |
@@ -1032,7 +1032,7 @@ The WSDL validator (V-02) needs a library that checks XML against XSD 1.0. Go's 
 - Without hardening Java reads a local file through an external entity; with `accessExternalDTD` set to an empty value it refuses.
 - Java resolves an import without `schemaLocation` only if the imported schema was passed first; the Go library accepts any order.
 - libxml2 accepts an invalid `base64Binary` value.
-- All three reject a body with `xop:Include`. MTOM therefore has to be handled by the validator itself, in any language.
+- All three reject a body with `xop:Include`. MTOM therefore has to be handled by the validator itself, in any language. MTOM support is required (Andreas, 2026-12-23); how the validator reads the multipart body and treats `xop:Include` belongs to the validator spec.
 - The Go library refuses a schema with `xs:redefine` when it is compiled, so such a document fails in the pipeline and not at runtime.
 
 **Large messages:** 37 MB with 260,000 elements take the Go library 0.46 s with a peak of 5 MB of memory, Java 1.0 s with 204 MB (`-Xmx512m`). 50 MB with one base64 value of 48 MB take the Go library 0.68 s with 222 MB and Java 0.39 s with 324 MB. The Go library limits one value to 4 MiB by default; the limit was raised for this test.
@@ -1232,7 +1232,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | ext_proc library | Go | package: gRPC over Unix socket, data reload, startup probe | E-11, E-12 | open |
 | Local validators `oas` and `wsdl` | Go (open decision 10) | container images | V-01, V-02, V-04 | open |
 | Generic ext_proc host | Go | container image | E-13 | later |
-| Workload rendering incl. Envoy bootstrap | Go, templates | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | later spec |
+| Workload rendering incl. Envoy bootstrap | Go, templates | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | later spec, needed for the MVP (C-09) |
 | Reference Helm chart and Compose setup | YAML | chart as OCI artifact, Compose file | R-03, C-05 | open |
 | Pipeline templates | YAML | GitHub Action, GitLab CI template | G-11 | open |
 | Example configuration repository | YAML | examples and test fixture | – | – |
@@ -1401,7 +1401,7 @@ The first three items affect architecture and MVP the most.
 
 1. **Where does TLS terminate?** Decided: at the upstream load balancer, not in Envoy. The hairpin architecture therefore stays.
 2. **How trustworthy are the clients?** Decided: not trusted. The first Wasm policies are still part of the MVP; the measures are listed under Choosing an Implementation Type.
-3. **What belongs in the MVP?** Decided (Andreas, 2026-12-23): OAS and WSDL validation (V-01, V-02) must be in the MVP, like the policy for client ID and secret (A-02, A-03). What they need moves with them: local `ext_proc` services (E-11 and that part of E-02), validator data in the bundle (E-04) and its reload at runtime (E-12), because otherwise every changed OAS or WSDL file would need a rollout. `ext_authz`, services outside the pod, response validation (V-04) and the generic host (E-13) keep their phases. Follow-ups: open decision 10 (language of the WSDL validator) now blocks the MVP. The validators parse untrusted JSON and XML from their first version, so they refuse external entities and limit depth and size themselves; V-06 as a policy of its own stays in V1 (proposal). Still open: the pod needs the validator containers before `workload render` (C-09, V1) exists, so either the MVP deployment (R-03) adds them by hand or C-09 moves forward.
+3. **What belongs in the MVP?** Decided (Andreas, 2026-12-23): OAS and WSDL validation (V-01, V-02) must be in the MVP, like the policy for client ID and secret (A-02, A-03). What they need moves with them: local `ext_proc` services (E-11 and that part of E-02), validator data in the bundle (E-04) and its reload at runtime (E-12), because otherwise every changed OAS or WSDL file would need a rollout. `ext_authz`, services outside the pod, response validation (V-04) and the generic host (E-13) keep their phases. Follow-ups: open decision 10 (language of the WSDL validator) now blocks the MVP. The validators parse untrusted JSON and XML from their first version, so they refuse external entities and limit depth and size themselves; V-06 as a policy of its own stays in V1 (proposal). The pod needs the validator containers, so `workload render` (C-09) moves into the MVP as well (decided, Andreas, 2026-12-23): local services are configured in YAML like everything else (`PolicyDefinition` with `local`) and reach the pod through the command, not by hand. This holds for custom policies too, which were in the MVP as Wasm modules already (E-01) and are now also as local `ext_proc` services (E-11). The workload spec is therefore needed for the MVP. `workload verify` (C-10) and the hardening (R-14) stay in V1 (proposal).
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Decided: in Git as entries in `group.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
 6. **May the policy order be free?** Decided: fixed phases per direction; teams cannot choose a phase, their policies go to the definition's default phase. Only platform bindings set a phase, with `phase` in `require` or with `place` (see Enforcing Policies, spec 002).
