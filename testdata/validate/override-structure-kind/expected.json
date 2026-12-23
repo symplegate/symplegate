@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "OVERRIDE_STRUCTURE",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 10,
+      "column": 41,
+      "message": "apis.invoices.plans.basic.rateLimit.requests: must be a single value, as in the Group"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

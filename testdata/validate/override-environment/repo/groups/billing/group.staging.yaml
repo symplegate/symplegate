@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  name: billing
+  environment: staging
+spec:
+  apis:
+    invoices:
+      upstream: https://invoices.staging.internal

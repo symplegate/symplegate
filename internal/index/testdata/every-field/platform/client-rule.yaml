@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata: { name: client-rule }
+spec:
+  rule: api-style/a
+  scope: { client: billing:app }
+  reason: migration
+  expires: 2027-06-30

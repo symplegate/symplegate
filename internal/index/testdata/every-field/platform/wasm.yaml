@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: header-filter, version: 1.0.0 }
+spec:
+  interface: { category: transformation, directions: [response], capabilities: [], configSchema: true }
+  implementation: { type: wasm, image: registry.internal/hf:1.0.0, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }

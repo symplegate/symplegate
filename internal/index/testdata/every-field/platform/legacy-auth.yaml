@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata: { name: legacy-auth }
+spec:
+  ref: jwt
+  binding: baseline
+  scope:
+    api: billing:invoices
+    routes: [{ path: /invoices, methods: [GET] }]
+  environments: [prod]
+  mode: replace
+  replacement: { ref: rate-limit@1, config: {} }
+  reason: migration
+  ticket: SEC-1
+  expires: 2027-06-30

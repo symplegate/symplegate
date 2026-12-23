@@ -46,11 +46,11 @@ func TestIdentityGroup(t *testing.T) {
 		group string
 		ok    bool
 	}{
-		{id: Identity{Kind: Group, Name: "sales/orders"}, group: "sales/orders", ok: true},
-		{id: Identity{Kind: GroupOverride, Name: "billing", Environment: "prod"}, group: "billing", ok: true},
-		{id: Identity{Kind: Contract, Client: "sales/orders:orders-app", API: "billing:invoices"}, group: "billing", ok: true},
-		{id: Identity{Kind: Contract, Client: "x:y", API: "billing/invoices"}, ok: false},
-		{id: Identity{Kind: Environment, Name: "prod"}, ok: false},
+		{id: Identity{Kind: KindGroup, Name: "sales/orders"}, group: "sales/orders", ok: true},
+		{id: Identity{Kind: KindGroupOverride, Name: "billing", Environment: "prod"}, group: "billing", ok: true},
+		{id: Identity{Kind: KindContract, Client: "sales/orders:orders-app", API: "billing:invoices"}, group: "billing", ok: true},
+		{id: Identity{Kind: KindContract, Client: "x:y", API: "billing/invoices"}, ok: false},
+		{id: Identity{Kind: KindEnvironment, Name: "prod"}, ok: false},
 	}
 	for _, tt := range tests {
 		g, ok := tt.id.Group()

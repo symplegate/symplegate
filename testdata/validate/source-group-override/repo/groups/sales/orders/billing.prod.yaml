@@ -3,4 +3,6 @@ kind: GroupOverride
 metadata:
   name: billing
   environment: prod
-spec: {}
+spec:
+  clients:
+    billing-new: {}

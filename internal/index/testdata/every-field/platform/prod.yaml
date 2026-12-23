@@ -1,0 +1,25 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+  labels: { tier: production }
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  trust:
+    signers:
+      - name: ci
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MCowBQYDK2VwAyEA
+          -----END PUBLIC KEY-----
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: repo:example/policies:ref:refs/heads/main
+          subjectRegexp: ^repo:example/.*$
+          trustedRoot: files/trusted-roots/root.json
+    verify:
+      bundle: { signers: [ci], mode: enforce }

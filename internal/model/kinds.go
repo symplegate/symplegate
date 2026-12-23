@@ -12,16 +12,16 @@ const APIVersion = "gatewright.org/v1alpha1"
 type Kind string
 
 const (
-	Group            Kind = "Group"
-	GroupOverride    Kind = "GroupOverride"
-	Contract         Kind = "Contract"
-	Environment      Kind = "Environment"
-	PolicyDefinition Kind = "PolicyDefinition"
-	Policy           Kind = "Policy"
-	PolicyBinding    Kind = "PolicyBinding"
-	Exemption        Kind = "Exemption"
-	LabelDefinition  Kind = "LabelDefinition"
-	Ruleset          Kind = "Ruleset"
+	KindGroup            Kind = "Group"
+	KindGroupOverride    Kind = "GroupOverride"
+	KindContract         Kind = "Contract"
+	KindEnvironment      Kind = "Environment"
+	KindPolicyDefinition Kind = "PolicyDefinition"
+	KindPolicy           Kind = "Policy"
+	KindPolicyBinding    Kind = "PolicyBinding"
+	KindExemption        Kind = "Exemption"
+	KindLabelDefinition  Kind = "LabelDefinition"
+	KindRuleset          Kind = "Ruleset"
 )
 
 // KindInfo describes one kind.
@@ -51,16 +51,16 @@ var groupMaps = [][]string{
 }
 
 var kinds = map[Kind]KindInfo{
-	Group:            {Schema: "group.json", NameKeyedMaps: groupMaps},
-	GroupOverride:    {Schema: "groupoverride.json"},
-	Contract:         {Schema: "contract.json"},
-	Environment:      {Platform: true, Schema: "environment.json"},
-	PolicyDefinition: {Platform: true, Schema: "policydefinition.json"},
-	Policy:           {Platform: true, Schema: "policy.json"},
-	PolicyBinding:    {Platform: true, Schema: "policybinding.json"},
-	Exemption:        {Platform: true, Schema: "exemption.json"},
-	LabelDefinition:  {Platform: true, Schema: "labeldefinition.json"},
-	Ruleset:          {Platform: true, Schema: "ruleset.json", NameKeyedMaps: [][]string{{"rules"}}},
+	KindGroup:            {Schema: "group.json", NameKeyedMaps: groupMaps},
+	KindGroupOverride:    {Schema: "groupoverride.json"},
+	KindContract:         {Schema: "contract.json"},
+	KindEnvironment:      {Platform: true, Schema: "environment.json"},
+	KindPolicyDefinition: {Platform: true, Schema: "policydefinition.json"},
+	KindPolicy:           {Platform: true, Schema: "policy.json"},
+	KindPolicyBinding:    {Platform: true, Schema: "policybinding.json"},
+	KindExemption:        {Platform: true, Schema: "exemption.json"},
+	KindLabelDefinition:  {Platform: true, Schema: "labeldefinition.json"},
+	KindRuleset:          {Platform: true, Schema: "ruleset.json", NameKeyedMaps: [][]string{{"rules"}}},
 }
 
 // Lookup returns the description of a kind.
@@ -96,9 +96,9 @@ type Identity struct {
 // belong to no group.
 func (id Identity) Group() (string, bool) {
 	switch id.Kind {
-	case Group, GroupOverride:
+	case KindGroup, KindGroupOverride:
 		return id.Name, id.Name != ""
-	case Contract:
+	case KindContract:
 		group, _, ok := ParseReference(id.API)
 		return group, ok
 	}
@@ -108,11 +108,11 @@ func (id Identity) Group() (string, bool) {
 // String names the resource in messages.
 func (id Identity) String() string {
 	switch id.Kind {
-	case Contract:
+	case KindContract:
 		return "Contract " + id.Client + " for " + id.API
-	case GroupOverride:
+	case KindGroupOverride:
 		return "GroupOverride " + id.Name + " for " + id.Environment
-	case PolicyDefinition:
+	case KindPolicyDefinition:
 		return "PolicyDefinition " + id.Name + " " + id.Version
 	}
 	return string(id.Kind) + " " + id.Name
