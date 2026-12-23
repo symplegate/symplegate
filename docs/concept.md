@@ -161,6 +161,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-15 | `document import` | copy an API document into the configuration repository and set it at the API, without Git or network access; details in spec 009 (proposal) | V1 |
 | C-16 | Explicit inputs | for all commands that read resources: `--platform <path>` and `--source [<group-path>=]<path>` name the files and what they may define; nothing is derived from directory or file names (decided, open decision 27; details in spec 001) | MVP |
 | C-17 | `catalog import` | copy the standard definitions of a release into the configuration repository, one document per version, without changing existing versions; the result is committed (decided, open decision 12) | MVP without verification; V1 verifies the catalog signature (I-10) |
+| C-18 | `gateway list` | print every deployment of every gateway with its environments and hosts, as input for the job matrix of a pipeline; details in spec 011 (proposal) | MVP |
 
 ### Extensions and Artifacts
 
@@ -228,7 +229,7 @@ Decided (Andreas, 2026-12-21): every artifact can be signed and verified, option
 | R-08 | Correct client IP behind load balancers | MVP |
 | R-09 | Health and readiness only after configuration is loaded | MVP |
 | R-10 | Admin interface reachable only via Unix socket | MVP |
-| R-11 | Serve multiple gateways from one repository | V1 |
+| R-11 | Serve multiple gateways from one repository | MVP (decided, Andreas, 2026-12-23) |
 | R-12 | Operation without internet access | Later |
 | R-13 | Central xDS control plane instead of files | Later |
 | R-14 | Hardened gateway pod: ServiceAccount token only for the agent, read-only root file systems, one UID per container | MVP (decided, open decision 3) |
@@ -1058,7 +1059,7 @@ Decided. The bundle and the workload are rendered by separate commands, because 
 | Bundle | `gwr render`, `gwr bundle`, `gwr push` | OCI registry, loaded by the agent at runtime | group and platform pull requests, often |
 | Workload | `gwr workload render` | cluster via Helm, Argo CD or Flux | platform pull requests, rarely |
 
-`gwr workload render` reads only platform resources: the `Gateway`, the `Environment` and all `PolicyDefinition`s with `local`. It renders every local service, not only those used by an API right now. Otherwise the first OAS policy in a group pull request would trigger a pod rollout. Group files are not needed, so the two pipelines stay separate.
+`gwr workload render` reads only platform resources: the `Gateway`, the `Environment` and all `PolicyDefinition`s with `local`. It renders every local service, or those the `Gateway` lists, not only those used by an API right now. Otherwise the first OAS policy in a group pull request would trigger a pod rollout. Group files are not needed, so the two pipelines stay separate.
 
 **Pod layout.** Agent and validators run as native sidecars (`initContainers` with `restartPolicy: Always`), each with a `startupProbe`. Kubernetes starts native sidecars in order and starts the next one only after the startup probe of the previous one has succeeded ([Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)). The order is validators, agent, Envoy, so Envoy only accepts traffic once configuration and all sockets are there (R-09). An earlier version had the agent first. That pod never starts: the agent becomes ready only after its first apply, which requires the sockets of the validators, and Kubernetes starts the validators only when the agent is ready (tested, spec 011). Validators therefore start without documents and load them when the agent writes them, as they do for every later bundle.
 
@@ -1097,10 +1098,11 @@ spec:
     groups: [billing, sales/orders] # optional, with subgroups
 ```
 
-- **One gateway, no configuration.** An empty selector `{}` selects all APIs. That is the MVP case; teams configure nothing.
+- **One gateway, no configuration.** An empty selector `{}` selects all APIs; teams configure nothing.
+- **One deployment or one per group** differs between organizations (Andreas, 2026-12-23). The `Gateway` stays the definition for all; `deployment: perGroup` gives every top-level group its own pods and bundle (proposal, spec 011).
 - **The team decides per API, the platform per group.** The providing team sets `labels.exposure` on its API; the platform decides with `groups` which groups may be exposed. A matching API of a group that is not listed is an error, not silently left out.
 - **Fail closed, in the other direction than bindings.** A binding selects broadly (`NotIn [internal]`), so an unlabeled API gets the stricter policies. A gateway selects narrowly (`In [external]`), so an unlabeled API is never exposed by accident.
-- **Several gateways per API** are allowed, e.g. internal and external. Hosts are unique anyway (`API_HOST_DUPLICATE`).
+- **Several gateways per API** are allowed, e.g. internal and external. Hosts are unique anyway (`API_HOST_DUPLICATE`). An API that needs another host name or other policies inside than outside is defined twice with the same `upstream`.
 - **Not served anywhere** is a warning, so a forgotten label shows up in the pull request.
 - **Rendering:** `gwr render --gateway external` renders one HCM per group with at least one selected API, containing only the selected APIs and their contracts.
 

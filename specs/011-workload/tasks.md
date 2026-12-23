@@ -8,7 +8,10 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [ ] Merge of `GatewayOverride`, `REF_NOT_FOUND`, `OVERRIDE_ENVIRONMENT`, `apis` refused
 - [ ] Defaults, quantities for CPU and memory, versions from image tags
 - [ ] `agent.ca` with the file rules of spec 001, `GATEWAY_CA`
-- [ ] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`, `GATEWAY_SOURCE`; `gwr validate` checks every gateway in every environment
+- [ ] `deployment: perGroup`: deployments of a gateway, names, repositories, `--gateway <name>/<group>`, `GatewayOverride` with `group`; findings `GATEWAY_DEPLOYMENT`, `GATEWAY_REPOSITORY_DUPLICATE`
+- [ ] `gwr gateway list` with hosts
+- [ ] `localPolicies`; findings `GATEWAY_LOCAL_POLICY`, `GATEWAY_SERVICE_MISSING`
+- [ ] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`, `GATEWAY_SOURCE`; `gwr validate` checks every deployment in every environment
 
 ## Pod
 

@@ -6,7 +6,7 @@ How `gwr workload render` is built. The spec in [spec.md](spec.md) is authoritat
 
 ```text
 internal/workload/
-  gateway.go           # merged Gateway for one environment, defaults; used by render, workload render and validate
+  gateway.go           # merged Gateway for one deployment and environment, defaults, names, list of deployments; used by render, workload render and validate
   services.go          # local services from the definitions: image, port, user, resources, byte budget
   pod.go               # the pod as own types: containers, probes, volumes, security contexts
   bootstrap.go         # Envoy bootstrap from go-control-plane types, overload manager, arguments
@@ -15,6 +15,7 @@ internal/workload/
   findings.go          # GATEWAY_* and WORKLOAD_* rules
   format/              # containers.go, helmvalues.go, kustomizepatch.go, kubernetes.go
 cmd/gwr/workload.go    # cobra command "workload" with the subcommand "render"
+cmd/gwr/gateway.go     # cobra command "gateway" with the subcommand "list"
 schemas/               # gateway.schema.json, gatewayoverride.schema.json (spec 001)
 testdata/workload/     # one directory per golden case
 test/e2e/workload/     # tests with a cluster
@@ -54,5 +55,5 @@ All formats get the same `Pod` value and only arrange it. The test for acceptanc
 - **Golden tests:** `testdata/workload/<case>/platform/` with one expected file per format, or `expected.json` for findings.
 - **Property test:** for generated strings with `$`, parentheses and quotes, a small reimplementation of the Kubernetes expansion gives back the original.
 - **Independence test:** acceptance criterion 15, with generated changes to group files.
-- **Cluster tests** (`kind`, native sidecars, a CNI that enforces network policies): acceptance criteria 2 to 7, 11, 12 and 16 to 18, all in a namespace that enforces the Pod Security Standard `restricted`. Until agent and validators exist, small stand-ins take their place: a service that opens its socket and answers `/ready`, and an agent that checks the sockets, writes a fixed configuration and answers `/ready`, `/envoy/ready`, `/envoy/metrics` and `/envoy/drain`.
+- **Cluster tests** (`kind`, native sidecars, a CNI that enforces network policies): acceptance criteria 2 to 7, 11, 12 and 16 to 19, all in a namespace that enforces the Pod Security Standard `restricted`. Until agent and validators exist, small stand-ins take their place: a service that opens its socket and answers `/ready`, and an agent that checks the sockets, writes a fixed configuration and answers `/ready`, `/envoy/ready`, `/envoy/metrics` and `/envoy/drain`.
 - **Memory tests** are not part of CI, because their result depends on the machine. The four load cases of the spec are a documented manual test, repeated with every new Envoy version line.
