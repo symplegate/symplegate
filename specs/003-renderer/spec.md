@@ -341,7 +341,7 @@ HTTP Basic with client ID and secret (A-02) does not use Envoy's `basic_auth` as
 
 ## Logging of custom policies
 
-**Ground rule for every custom policy** (E-14; decided, Andreas, 2026-12-23): it logs who it is, for which request it ran, whether it could be applied, what it decided and why, and if it could not be applied, what the error was. This holds for `wasm`, `extProc` and `extAuthz`, for the standard catalog and for policies of the organization. A policy that does not do this is not finished. The format and the rest of this section are proposals.
+**Ground rule for every custom policy** (E-14; decided, Andreas, 2026-12-23): it logs who it is, for which request it ran, whether it could be applied, what it decided and why, and if it could not be applied, what the error was. This holds for `wasm`, `extProc` and `extAuthz`, for the standard catalog and for policies of the organization. A policy that does not do this is not finished. The format and the rest of this section are proposals, except where they say decided.
 
 Policies do not write lines themselves. They hand result and reason to the helper code (the `ext_proc` library of spec 010, the helper of the Wasm SDK), which adds everything else.
 
@@ -379,7 +379,7 @@ Policies do not write lines themselves. They hand result and reason to the helpe
 - **The reason belongs to the line** (decided, same date). `message` and `data` say what was checked against what and which rule decided: the operation and the version of the document, the contract and its status, the limit. "Rejected" alone is not enough.
 - **No content of the message** at any level (decided, Andreas, 2026-12-23): no header, no query, no body, no credential, no hash (S-06). Rules and places are named, values are not. Only a policy whose purpose is to log messages (O-02) writes values; it declares `logs-headers` or `logs-body`, so that the platform can forbid it, e.g. in prod.
 - **No capability needed.** This log is the same for all and cannot be forbidden. `logs-metadata` stays for policies whose purpose is logging, such as `access-log`.
-- **Level:** the `Gateway` sets it, `info` by default, and per policy if needed. A `GatewayOverride` (spec 011) can set another one per environment. The renderer writes it to `context.logLevel`, so a change is a route change without a restart.
+- **Level** (decided, Andreas, 2026-12-23): the `Gateway` sets it, `info` by default, and per policy if needed. A `GatewayOverride` (spec 011) can set another one per environment or bundle. The renderer writes it to `context.logLevel`, so a change is a route change without a restart.
 
   ```yaml
   spec:
