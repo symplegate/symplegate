@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "CLIENT_CREDENTIAL_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 43,
+      "message": "clients.billing-app.credential.version: must be 1 or more"
+    },
+    {
+      "code": "CLIENT_CREDENTIAL_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 45,
+      "message": "clients.billing-batch.credential.version: must be 1 or more"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 2
+  }
+}

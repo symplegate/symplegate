@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_CROSS_GROUP",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 7,
+      "column": 27,
+      "message": "forbid.definitions[0]: a reference across groups (<group-path>:<name>) is not allowed here"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

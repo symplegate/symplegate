@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore: { type: env }

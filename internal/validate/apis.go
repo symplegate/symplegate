@@ -1,0 +1,141 @@
+package validate
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/model"
+)
+
+var (
+	codeAPIHostDuplicate  = finding.Define("API_HOST_DUPLICATE")
+	codeAPIRouteDuplicate = finding.Define("API_ROUTE_DUPLICATE")
+	codeAPIEnvironment    = finding.Define("API_ENVIRONMENT")
+	codeAPIUpstreamTLS    = finding.Define("API_UPSTREAM_TLS")
+)
+
+// apiHostDuplicate reports two APIs with the same host, across all groups:
+// on the base whatever their environments, in an environment among the
+// APIs that exist in it.
+func apiHostDuplicate(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	byHost := map[string][]occurrence{}
+	for _, g := range sortedGroups(ix) {
+		for _, a := range apis(ix, g) {
+			if a.Host.Set() {
+				byHost[a.Host.V] = append(byHost[a.Host.V], occurrence{node: a.Host.Node, units: g.Units, path: a.Host.Path, ref: g.Path + ":" + a.Name})
+			}
+		}
+	}
+	return duplicates(codeAPIHostDuplicate, byHost, func(o, other occurrence) string {
+		return o.path + ": api " + other.ref + " has the same host"
+	})
+}
+
+// apiRouteDuplicate reports a route with the same path as an earlier route
+// of its API and an overlapping method, at its path, naming the first such
+// route. A route without methods overlaps every route of its path.
+func apiRouteDuplicate(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	var out []finding.Finding
+	for _, g := range sortedGroups(ix) {
+		for _, a := range apis(ix, g) {
+			if !a.Routes.Set() {
+				continue
+			}
+			routes := a.Routes.V
+			for i, r := range routes {
+				if r.Unknown || !r.RoutePath.Set() {
+					continue
+				}
+				for _, earlier := range routes[:i] {
+					if earlier.Unknown || !earlier.RoutePath.Set() || earlier.RoutePath.V != r.RoutePath.V || !overlap(earlier, r) {
+						continue
+					}
+					out = append(out, at(codeAPIRouteDuplicate, r.RoutePath.Node, g.Units, "%s: the same path as %s, with an overlapping method", r.RoutePath.Path, earlier.Path))
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
+func overlap(a, b *model.Route) bool {
+	if a.Methods.Node == nil || b.Methods.Node == nil {
+		return true
+	}
+	for _, m := range a.Methods.V {
+		if slices.ContainsFunc(b.Methods.V, func(n model.Value[string]) bool { return n.V == m.V }) {
+			return true
+		}
+	}
+	return false
+}
+
+// apiEnvironment reports an environment of an API that does not exist.
+func apiEnvironment(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	var out []finding.Finding
+	for _, g := range sortedGroups(ix) {
+		for _, a := range apis(ix, g) {
+			if !a.Environments.Set() {
+				continue
+			}
+			for _, e := range a.Environments.V {
+				if e.Set() && ix.EnvironmentNamed(e.V) == index.NotFound {
+					out = append(out, at(codeAPIEnvironment, e.Node, g.Units, "%s: environment %q does not exist", e.Path, e.V))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// upstreamTLS reports upstreamTls with an http upstream, at the key
+// upstreamTls, with the upstream as the part that may come from an
+// override, and a client certificate version below 1.
+func upstreamTLS(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	var out []finding.Finding
+	for _, g := range sortedGroups(ix) {
+		for _, a := range apis(ix, g) {
+			tls := a.UpstreamTLS
+			if !tls.Set() {
+				continue
+			}
+			if a.Upstream.Set() && strings.HasPrefix(a.Upstream.V, "http://") {
+				f := at(codeAPIUpstreamTLS, tls.Key, g.Units, "%s: needs an https upstream", tls.Path)
+				f.Parts = []finding.Position{pos(a.Upstream.Node)}
+				out = append(out, f)
+			}
+			if v, ok := certificateVersion(a); ok && v.V < 1 {
+				out = append(out, at(codeAPIUpstreamTLS, v.Node, g.Units, "%s: must be 1 or more", v.Path))
+			}
+		}
+	}
+	return out
+}
+
+// upstreamTLSStore reports a client certificate version of 1 or more in an
+// environment whose secret store has no versions.
+func upstreamTLSStore(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	if !versionless(ix) {
+		return nil
+	}
+	var out []finding.Finding
+	for _, g := range sortedGroups(ix) {
+		for _, a := range apis(ix, g) {
+			if v, ok := certificateVersion(a); ok && v.V >= 1 {
+				out = append(out, at(codeAPIUpstreamTLS, v.Node, g.Units, "%s: only a vault secret store has versions", v.Path))
+			}
+		}
+	}
+	return out
+}
+
+func certificateVersion(a *model.API) (model.Value[int64], bool) {
+	if !a.UpstreamTLS.Set() || !a.UpstreamTLS.V.ClientCertificate.Set() {
+		return model.Value[int64]{}, false
+	}
+	v := a.UpstreamTLS.V.ClientCertificate.V.Version
+	return v, v.Set()
+}

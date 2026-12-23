@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "groups/sales/orders/contracts/orders-app.invoices.yaml",
+      "line": 5,
+      "column": 8,
+      "message": "api: must have the form <group-path>:<name>"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

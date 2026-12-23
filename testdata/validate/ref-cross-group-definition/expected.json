@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_CROSS_GROUP",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: a reference across groups (<group-path>:<name>) is not allowed here"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

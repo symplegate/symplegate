@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 13,
+      "column": 19,
+      "message": "apis.orders.policies[0].policy: policy \"audit-log\" does not exist in group sales/orders, the groups above it or on the platform"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

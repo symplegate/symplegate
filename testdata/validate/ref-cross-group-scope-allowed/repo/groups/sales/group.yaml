@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-sales@example.com
+  policyBindings:
+    baseline:
+      selector: {}
+      require:
+        - { ref: rate-limit@1, config: { requests: 50, per: 1s } }
+      reason: Every API is rate-limited
+  exemptions:
+    load-test:
+      ref: rate-limit
+      binding: baseline
+      mode: skip
+      scope: { api: sales/orders:orders }
+      reason: Load test
+      expires: 2027-09-30

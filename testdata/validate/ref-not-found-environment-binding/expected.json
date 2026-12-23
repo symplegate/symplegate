@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 6,
+      "column": 24,
+      "message": "environments[1]: environment \"staging\" does not exist"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 6,
+      "column": 33,
+      "message": "environments[2]: environment \"staging\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

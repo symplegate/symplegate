@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 18,
+      "column": 21,
+      "message": "exemptions.load-test.scope.api: api \"invoices\" does not exist in group sales/orders"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

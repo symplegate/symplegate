@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "CLIENT_ID_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "clients.billing-app: its clientId defaults to the name, and client billing:billing-app has the same clientId"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

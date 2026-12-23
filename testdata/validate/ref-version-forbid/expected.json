@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 7,
+      "column": 27,
+      "message": "forbid.definitions[0]: definition \"jwt\" has no version that matches jwt@2"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

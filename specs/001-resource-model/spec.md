@@ -63,7 +63,7 @@ Decided (Andreas, 2026-12-22, open decision 27 of the concept): `gwr` prescribes
 | `--source <group-path>=<path>` | the same | `Group`, `GroupOverride` and `Contract` of this group and of the groups below it |
 
 - **Platform resources** are the resources of the kinds `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `Exemption`, `LabelDefinition` and `Ruleset`. They are accepted only from a platform input; in a source they are `SOURCE_KIND`. A platform input may hold groups as well, so a configuration with a single owner needs only `gwr validate --platform <dir>`.
-- **Bound sources.** With `<group-path>=`, every resource read from the source must belong to that group or to a group below it: a `Group` or `GroupOverride` by `metadata.name`, a `Contract` by the group of its `api`. Any other is `SOURCE_GROUP`. A team that approves the changes below a path, e.g. through `CODEOWNERS`, can then approve nothing but its own group: no contract for another group's API, no override of another group and no group outside its own subtree. A group may have several sources, and a source may be a single file. `<group-path>` has the form of a group path, with an optional leading `/`; it need not name a loaded group.
+- **Bound sources.** With `<group-path>=`, every resource read from the source must belong to that group or to a group below it: a `Group` or `GroupOverride` by `metadata.name`, a `Contract` by the group of its `api` if `api` has the form `<group-path>:<name>` (otherwise `REF_FORM`). Any other is `SOURCE_GROUP`. A team that approves the changes below a path, e.g. through `CODEOWNERS`, can then approve nothing but its own group: no contract for another group's API, no override of another group and no group outside its own subtree. A group may have several sources, and a source may be a single file. `<group-path>` has the form of a group path, with an optional leading `/`; it need not name a loaded group.
 - **Overlapping inputs.** A file that several inputs reach is read once and belongs to the input with the longest path. `--platform teams/platform/` inside `--source teams/` is thus a platform input, and `--source sales/orders=teams/sales/orders/` inside `--source sales=teams/sales/` limits that directory to `sales/orders`. The same path in two inputs is exit code 2.
 - **Paths** in options are relative to the working directory or absolute. `gwr` knows no repository root.
 - **Every command that reads resources takes these options:** `validate`, `explain`, `render`, `report`, `workload render` and the commands that write resources. Examples in the specs that show something else leave them out.
@@ -206,8 +206,8 @@ spec:
 
 | Field | Required | Notes |
 | --- | --- | --- |
-| `owner` | top level only | a single e-mail address without display name, contact for all clients and APIs of the group; inherited by subgroups that do not set it |
-| `clients.<name>.clientId` | no | defaults to `<name>`; must be unique across all groups |
+| `owner` | top level only | a single e-mail address without display name (see Groups and references), contact for all clients and APIs of the group; inherited by subgroups that do not set it |
+| `clients.<name>.clientId` | no | defaults to `<name>`; must be unique across all groups; any string, compared byte by byte |
 | `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<group-path>/<client>`, or `<group-path>/<client>` for an `env` store |
 | `clients.<name>.credential.version` | no | pins the credential to one version of Vault KV version 2 (positive integer); without it the agent refreshes the newest value periodically, with it a rotation is a commit (spec 004) |
 | `apis.<name>.host` | yes | a lower-case DNS name without port, at most 253 characters; unique across all groups |
@@ -217,12 +217,12 @@ spec:
 | `apis.<name>.docs` | no | `https` URL of the documentation |
 | `apis.<name>.openapi`, `apis.<name>.wsdl` | no | path of an OpenAPI or WSDL document (see Files); at most one of the two (spec 008); its version gives the stage `development` or `stable` (spec 009) |
 | `apis.<name>.wsdlVersion` | no | semantic version of the WSDL document, which has no version field of its own; required with `wsdl` (`DOCUMENT_VERSION`, spec 009), and `SCHEMA` without it (proposal) |
-| `apis.<name>.environments` | no | environments in which the API exists, e.g. `[test]` for an API in development; default: all; cannot be overridden (spec 009) |
+| `apis.<name>.environments` | no | environments in which the API exists, e.g. `[test]` for an API in development; default: all; `[]` is none, and a name listed twice counts once; cannot be overridden (spec 009) |
 | `apis.<name>.lifecycle` | no | `{ deprecated, sunset?, successor?, afterSunset? }` (spec 008) |
 | `apis.<name>.labels` | no | free labels (keys and values with the name pattern), used by binding and gateway selectors; optionally checked by a `LabelDefinition` (spec 002); keys of the form `gatewright.org/<name>` are accepted here and reported by spec 002 (`LABEL_RESERVED`) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
-| `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix and starts with `/` (further rules: `API_ROUTE_PATH`, spec 003); `methods` are unique and in upper case; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
+| `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix and starts with `/` (further rules: `API_ROUTE_PATH`, spec 003); `methods` are unique, in upper case and not empty; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
 | `policies`, `policyBindings`, `exemptions`, `rulesets` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `Exemption`, `Ruleset`; keys are named after the kind |
 
 #### Groups and references
@@ -241,8 +241,8 @@ groups/
 - **Every group has a `group.yaml`,** also when it only structures, e.g. `sales` above. For every `Group` with more than one segment, the `Group` directly above it must be among the inputs, and for every `GroupOverride` its `Group` (`GROUP_MISSING`).
 - **Segments** follow the name pattern and must not contain `--`. A path has at most four segments.
 - **Exactly one owning group per resource:** a client or API belongs to the group whose `group.yaml` lists it.
-- **References within the own group** use the name only. **References across groups** have the form `<group-path>:<name>`, e.g. `sales/orders:orders-app`, and are allowed only in `Contract.spec.client`, `Contract.spec.api`, and `scope.api` and `scope.client` of an `Exemption` (specs 002 and 008).
-- **Inheritance** of bindings, named policies and exemptions through the tree is resolved in spec 002. This spec checks only that `owner` is set on every top-level group.
+- **References within the own group** use the name only. **References across groups** have the form `<group-path>:<name>`, e.g. `sales/orders:orders-app`, and are allowed only in `Contract.spec.client`, `Contract.spec.api`, and `scope.api` and `scope.client` of an `Exemption` (specs 002 and 008). The group path has no leading `/`, and its segments and the name follow the name pattern.
+- **Inheritance** of bindings, named policies and exemptions through the tree is resolved in spec 002. This spec checks only that `owner` is set on every top-level group, a group whose path has one segment, and that every `owner` that is set has the form of an e-mail address: ASCII only, nothing before or after it; a local part of one or more runs of letters, digits and ``!#$%&'*+/=?^_`{|}~-``, joined by single dots, at most 64 characters; `@`; and a domain of two or more labels joined by dots, each 1 to 63 letters, digits and hyphens that neither start nor end with a hyphen, the last one with at least one letter; at most 254 characters in all. Display names, angle brackets, comments, quotes, lists, IP addresses and single-label domains such as `localhost` do not have this form. A subgroup gets `GROUP_OWNER` only for an `owner` it sets itself.
 
 ### GroupOverride
 
@@ -382,7 +382,7 @@ On platform level these are resources of their own, read from a platform input. 
 
 ### Ruleset
 
-Rules for the definition of APIs, as resources of their own on platform level or as entries under `rulesets` in `group.yaml`. Fields, meaning and findings are defined in [spec 008](../008-api-governance/spec.md). This spec checks the schema, the names and the files that rules name; it evaluates no rule. Spec 008 gives the rules of form no code of their own, so they are `SCHEMA`: a rule with none or more than one of `check`, `openapi` and `builtin`, `target` without `check`, and `check` or `builtin` without `message`.
+Rules for the definition of APIs, as resources of their own on platform level or as entries under `rulesets` in `group.yaml`. Fields, meaning and findings are defined in [spec 008](../008-api-governance/spec.md). This spec checks the schema, the names, the environments a ruleset names and the files that rules name; it evaluates no rule. Spec 008 gives the rules of form no code of their own, so they are `SCHEMA`: a rule with none or more than one of `check`, `openapi` and `builtin`, `target` without `check`, and `check` or `builtin` without `message`.
 
 ### Policy entries
 
@@ -398,6 +398,8 @@ A policy entry appears in `apis.<name>.policies`, in `routes[].policies`, in a `
 ```
 
 In `PolicyBinding.require`, entries may additionally carry `phase` (only in platform bindings), and a third form `{ category, oneOf: [<definition refs>] }`.
+
+A named policy is looked up in the `policies` of the group where the entry is written, then in each group above it up to the top, then among the platform's `Policy` resources; an entry in a platform resource looks only on the platform (spec 002). A group above that is not among the inputs is passed over.
 
 The schema of an entry accepts `ref`, `policy`, `config`, `directions`, `id` and `phase` in every position except `Policy.spec`, so that `POLICY_ENTRY_FORM` and `POLICY_PHASE_OUTSIDE_BINDING` report their misuse; `category` and `oneOf` exist only in `PolicyBinding.require`. `Policy.spec` has only `ref` (required), `config` and `directions`; any other field there is `SCHEMA`.
 
@@ -415,6 +417,8 @@ Config properties marked `x-type: credential` take `{ credential: <path> }`, a l
 
 Versions have no leading zeros; any other form is `SCHEMA`, except a `<group-path>:` prefix, which is `REF_CROSS_GROUP`. Allowed forms per field: `name@1` or `name@1.2.3` in entries, `Policy.spec.ref`, `replacement` and `oneOf`; `name` in `Exemption.ref`; `name` or `name@1` in `forbid.definitions` and `place[].ref`. A form the field does not allow is `REF_FORM`.
 
+A reference finds the `PolicyDefinition` resources of its name, also those the load stage leaves out whose identity can be read; a reference whose highest matching version is one of those gets no finding, and the checks that depend on the definition are skipped. One whose `metadata.version` is a string but not a version, whether the schema reports it (`SCHEMA`) or the load stage leaves it out, counts for its name, and a reference with a version that no other definition of that name matches gets no finding.
+
 ## Validation rules
 
 Every finding has a stable code, a severity, the file, line and column, and a message. All rules run; validation does not stop at the first error.
@@ -425,7 +429,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 
 - A finding points to the value of the field it is about; for `plan: platinum` that is the position of `platinum`. It points to the key when the key itself is the problem: an unknown or misnamed key, and a key that an override adds.
 - For a missing field it points to the key of the entry that lacks it, such as `spec`, an API, a client or the first key of a list item; a missing top-level field points to the start of the document. Where another field makes it required, it points to that field, to its key if its value is a map: `suspended` for `reason`, `mode` for `replacement`, `ref` for `mode`, `type` for the fields of a `secretStore` or an `implementation`, `check` or `builtin` for the `message` of a rule, `wsdlVersion` for `wsdl`, the class key under `verify` for its signers.
-- Where a rule is about two fields that are both present, the finding points to the value of: `upstreamTls` for `API_UPSTREAM_TLS`; `replacement` for `EXEMPTION_REPLACEMENT`; the later one of `ref`, `policy`, `category`, `oneOf`, `config`, `id`, `directions` and `phase` for `POLICY_ENTRY_FORM`; the later one of `publicKey` and `keyless`, or of `subject` and `subjectRegexp`, for `TRUST_SIGNER_INVALID`; for `DEF_SERVICE_IMAGE_CONFLICT`, `local.image` if it differs, else `local.digest`, or `service` if only one definition has `local`.
+- Where a rule is about two fields that are both present, the finding points to one of them, to its value or, if the value is a map, to its key: `upstreamTls` for `API_UPSTREAM_TLS`; `replacement` for `EXEMPTION_REPLACEMENT`; the later one of `ref`, `policy`, `category`, `oneOf`, `config`, `id`, `directions` and `phase` for `POLICY_ENTRY_FORM`; the later one of `publicKey` and `keyless`, or of `subject` and `subjectRegexp`, for `TRUST_SIGNER_INVALID`; for `DEF_SERVICE_IMAGE_CONFLICT`, `local.image` if it differs, else `local.digest`, or `service` if only one definition has `local`.
 - `LOAD_YAML` points to the second occurrence of a duplicate key, to a non-scalar key, to the node that carries an anchor, alias, merge key or explicit tag, and for a syntax error to the position the parser reports.
 - A finding about a file as a whole points to line 1, column 1; `FILE_UNUSED` names the data file.
 - `GROUP_MISSING`, `SOURCE_GROUP` and `LOAD_DUPLICATE` point to the value that states the identity: `metadata.name` of a `Group`, a `GroupOverride` or a platform resource, `api` of a `Contract`. `SOURCE_KIND` points to the value of `kind`.
@@ -435,14 +439,16 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 
 **Follow-up findings.**
 
-- `LOAD_YAML` leaves the file out. `SCHEMA` on `apiVersion` or `kind`, `SOURCE_KIND` and `SOURCE_GROUP` leave the document out, and `LOAD_DUPLICATE` leaves out every occurrence but the first in sort order (file, line, column). `LOAD_DUPLICATE` compares only the documents that nothing else leaves out, so that a stray copy with a wrong `apiVersion` or in the wrong source cannot push out the real resource. A document left out keeps its identity as a reference target if its `kind` and identity fields can be read: references to it, and checks that depend on it such as the inherited `owner` of its subgroups, produce no findings.
+- `LOAD_YAML` leaves the file out. `SCHEMA` on `apiVersion` or `kind`, `SOURCE_KIND` and `SOURCE_GROUP` leave the document out, and `LOAD_DUPLICATE` leaves out every occurrence but the first in sort order (file, line, column). `LOAD_DUPLICATE` compares only the documents that nothing else leaves out, so that a stray copy with a wrong `apiVersion` or in the wrong source cannot push out the real resource. A document left out keeps its identity as a reference target if its `kind` and identity fields can be read: references to it, and checks that depend on it such as `GROUP_MISSING` of its subgroups, produce no findings.
 - A file left out by `LOAD_YAML` states no identity. Findings that report its resources as missing, such as `REF_NOT_FOUND` and `GROUP_MISSING`, are reported as well and disappear with the `LOAD_YAML`.
-- A resource whose identity fields cannot be read because of a `SCHEMA` finding (its `metadata.name`, the `metadata.version` of a `PolicyDefinition`, the `metadata.environment` of a `GroupOverride`, the `client` or `api` of a `Contract`) states no identity either: it is not checked by the rules or merged, and findings that report it as missing are reported as well and disappear with the `SCHEMA` finding. The checks of the load stage still apply: `LOAD_NAME`, and `GROUP_MISSING` for a `GroupOverride` whose `metadata.name` can be read; their findings belong to its file (see Scope). `SOURCE_GROUP` is decided on the group path alone; a document it leaves out, like one that `SOURCE_KIND` or `LOAD_DUPLICATE` leaves out, is not checked against the schema of its kind.
+- A resource whose identity fields cannot be read, because a `SCHEMA` finding reports one of them as missing or not a string (its `metadata.name`, the `metadata.version` of a `PolicyDefinition`, the `metadata.environment` of a `GroupOverride`, the `client` or `api` of a `Contract`), states no identity either: it is not checked by the rules or merged, and findings that report it as missing are reported as well and disappear with the `SCHEMA` finding. The checks of the load stage still apply: `LOAD_NAME`, and `GROUP_MISSING` for a `GroupOverride` whose `metadata.name` can be read; their findings belong to its file (see Scope). `SOURCE_GROUP` is decided on the group path alone: the `metadata.name` of a `Group` or `GroupOverride`, and the group of a `Contract`'s `api` in the form `<group-path>:<name>`; a document it leaves out, like one that `SOURCE_KIND` or `LOAD_DUPLICATE` leaves out, is not checked against the schema of its kind.
 - `LOAD_NAME` leaves the resource in.
 - A part of a resource with a `SCHEMA` finding is not checked by the rules: the client, API, plan, route, policy entry, signer or named entry that contains it, or else the field or list item the finding is about, which for a missing field is that field and not the one the finding points to. Its name still counts as a reference target. A named entry is an entry of `policies`, `policyBindings`, `exemptions`, `rulesets` or a ruleset's `rules`, or the `spec` of a platform `Policy`, `PolicyBinding`, `Exemption` or `Ruleset`. In a `GroupOverride` such a part is not merged, so `group.yaml` keeps its own, and not checked for `OVERRIDE_STRUCTURE`; inside a list item of the override, which replaces the item of `group.yaml` as a whole, it is only left out of the checks. The same part of the merged result is not checked in that environment; a part not checked in `group.yaml` is not checked in any environment.
-- Where a code names the problem more precisely, `REF_NOT_FOUND` is not reported: `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `API_ENVIRONMENT`, `OVERRIDE_ENVIRONMENT`. A check that depends on a reference that failed is skipped, for example `CONTRACT_PLAN` when the contract's API does not exist.
+- Where a code names the problem more precisely, `REF_NOT_FOUND` is not reported: `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `API_ENVIRONMENT`, `OVERRIDE_ENVIRONMENT`, and `EXEMPTION_WILDCARD` for a `scope.api` with `*`, which gets no `REF_FORM` either. A check that depends on a reference that failed is skipped, for example `CONTRACT_PLAN` when the contract's API does not exist.
+- A reference gets at most one finding of `REF_CROSS_GROUP`, `REF_FORM`, `REF_NOT_FOUND` and `REF_VERSION`, the first that applies in this order; a reference with `REF_CROSS_GROUP` or `REF_FORM` is not looked up.
+- A part that a code other than `SCHEMA` reports, such as an entry with `POLICY_ENTRY_FORM`, still has its references checked.
 
-**Findings that involve two resources.** `API_HOST_DUPLICATE`, `CLIENT_ID_DUPLICATE`, `DEF_SERVICE_IMAGE_CONFLICT` and `LOAD_DUPLICATE` compare every occurrence with the first one in sort order (file, line, column) and report one finding per occurrence that conflicts with it, naming the first. Such a finding belongs to both resources and points to the one in scope, or to the later one if both are.
+**Findings that involve two resources.** `API_HOST_DUPLICATE`, `CLIENT_ID_DUPLICATE`, `DEF_SERVICE_IMAGE_CONFLICT` and `LOAD_DUPLICATE` compare every occurrence with the first one in sort order (file, line, column) and report one finding per occurrence that conflicts with it. An occurrence is at the value such a finding points to (`clientId`, or the client's key if `clientId` is defaulted, and `host`), in an environment at the merged value. Such a finding belongs to both resources and points to the one in scope; if both are, to the later one, except that a finding that occurs only after merging points to the first one if only that one comes from an override file. It names the other one: `LOAD_DUPLICATE` by its position, the others by reference, so that a merged position does not change the message. In an environment the first occurrence can be another resource, for example when the first API does not exist there; the finding that names it is another finding and is reported as well, with the suffix.
 
 ### Loading and schema
 
@@ -464,9 +470,9 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 
 All later rules run once on `group.yaml` and once per environment on the merged result. Exceptions: the rules on definitions and trust, `GROUP_MISSING`, `GROUP_SEGMENT`, `GROUP_DEPTH` and `FILE_UNUSED` run once, and the checks that depend on an environment's secret store (in `CLIENT_CREDENTIAL_VERSION` and `API_UPSTREAM_TLS`) run only per environment.
 
-In an environment that is not in its `environments`, an API is left out together with its contracts; whether a reference to it exists is still decided on `group.yaml`. If a `SCHEMA` finding leaves the API out of `group.yaml`, its `environments` are unknown, so its contracts stay in every environment and the checks that depend on the API are skipped.
+In an environment that is not in its `environments`, an API is left out together with its contracts: no rule checks it there, and `API_HOST_DUPLICATE` compares it only on `group.yaml`; whether a reference to it exists is still decided on `group.yaml`. If a `SCHEMA` finding leaves the API out of `group.yaml`, its `environments` are unknown, so its contracts stay in every environment and the checks that depend on the API are skipped. Whether a reference target exists is decided on `group.yaml` for every reference, since an override can neither add nor remove clients, APIs, plans or named policies, and platform resources are the same in every environment.
 
-A finding that occurs only after merging points to the value that causes it: in the override file if the value came from there; otherwise to the override value that takes part, such as an `upstream` changed to `http`; if no override value takes part, as for a `credential.version` with a `file` store, to the value in `group.yaml`.
+A finding of an environment occurs only after merging if the rules on `group.yaml` do not report the same finding, compared before it is moved. Such a finding points to the value that causes it: in the override file if the value came from there; otherwise to the override value of the same resource that takes part, such as an `upstream` changed to `http`, the first of them in sort order if several do (a merged map keeps the position of the map in `group.yaml`, so for `API_UPSTREAM_TLS` the value that takes part is `upstream`); if no override value takes part, as for a `credential.version` with a `file` store, to the value in `group.yaml`. Messages name no environment; the suffix does.
 
 A finding that occurs on `group.yaml` is reported once. A finding that occurs in one or more environments but not on `group.yaml` is reported once, with ` (in <env>, <env>)` appended to its message: the environments in which it occurs among those checked, sorted by name, also when these are all of them; a name is written as it is, also one that `LOAD_NAME` reports. Suffixes of later specs, such as `from <date>` (spec 002), come before it. Two findings are the same when code, file, line, column and message without the suffix are equal. `OVERRIDE_ENVIRONMENT` and `OVERRIDE_STRUCTURE` belong to one override and get no suffix.
 
@@ -475,24 +481,35 @@ A finding that occurs on `group.yaml` is reported once. A finding that occurs in
 | Code | Severity | Rule |
 | --- | --- | --- |
 | `REF_NOT_FOUND` | error | referenced client, API, environment, policy, binding or definition does not exist, where no more precise code applies (see Follow-up findings) |
-| `REF_CROSS_GROUP` | error | `<group-path>:<name>` used anywhere except `Contract.spec.client`, `Contract.spec.api`, `Exemption.spec.scope.api` and `Exemption.spec.scope.client` |
+| `REF_CROSS_GROUP` | error | a definition reference, the `policy` of an entry or the `binding` of an exemption has the form `<group-path>:<name>`, which is allowed only in `Contract.spec.client`, `Contract.spec.api`, `Exemption.spec.scope.api` and `Exemption.spec.scope.client` |
 | `REF_VERSION` | error | a definition of that name exists, but no version matches `name@major` or `name@x.y.z`; without any version of that name the finding is `REF_NOT_FOUND` |
-| `REF_FORM` | error | a definition reference in a form the field does not allow (see Definition references), or `Contract.spec.client`, `Contract.spec.api`, or `scope.api` of a platform `Exemption` not in the form `<group-path>:<name>`; such a field gets no `SOURCE_GROUP` or `REF_NOT_FOUND` |
+| `REF_FORM` | error | a definition reference in a form the field does not allow (see Definition references); `Contract.spec.client`, `Contract.spec.api`, or `scope.api` of a platform `Exemption` not in the form `<group-path>:<name>`; or `scope.api` of a group `Exemption` that holds `:` but is not in that form; such a field gets no `SOURCE_GROUP`, `REF_NOT_FOUND` or `REF_VERSION` |
+
+The references this spec looks up:
+
+- `client` and `api` of a `Contract`. A group that is not among the inputs is `REF_NOT_FOUND` (with `--context platform`, `SCOPE_UNCHECKED`), and so is a client or API that a group among the inputs does not have.
+- In every policy entry, `ref`, the items of `oneOf` and `policy`; in a binding, the items of `forbid.definitions` and `place[].ref`. A named policy is looked up as Policy entries state.
+- In an exemption with `ref`: `ref`; `binding`, which names a binding of the exemption's level, a platform `PolicyBinding` for a platform exemption and an entry of `policyBindings` of its own group for a group exemption; `scope.api`; and `replacement`. In a group exemption, `scope.api` is `<name>` for an API of the group itself or `<group-path>:<name>`; a group path outside the group's subtree is left to `EXEMPTION_SCOPE` (spec 002) and not looked up here, and neither is a `scope.api` with `*` (`EXEMPTION_WILDCARD`). An exemption without `ref` gets no reference check here (spec 008).
+- `environments` of a binding, of an exemption with `ref` and of a ruleset. An environment exists if an `Environment` of that name is among the inputs, also one that the load stage leaves out whose name can be read. Each item that names an environment that does not exist is one finding, also a name listed twice.
+
+An API's `environments` get `API_ENVIRONMENT`, a contract's `environments` `CONTRACT_ENVIRONMENT` and its `plan` `CONTRACT_PLAN`, also for a value that holds `:`, because environments and plans belong to no other group. Not looked up here: `rule` and `scope.client` (spec 008), `lifecycle.successor` (spec 008), `drop` (spec 002) and the signers of `verify` (`TRUST_SIGNER_UNKNOWN`). A `policy` or `binding` that holds `:` but is not in the form `<group-path>:<name>` is looked up as written.
 
 ### Groups, clients and APIs
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `GROUP_OWNER` | error | `owner` is not a single e-mail address without display name, or missing on a top-level group |
+| `GROUP_OWNER` | error | `owner` is not a single e-mail address without display name (see Groups and references), or missing on a top-level group, at the key `spec` |
 | `GROUP_MISSING` | error | a `Group` with more than one segment whose group directly above has no `Group` among the inputs, or a `GroupOverride` whose group has none |
 | `GROUP_SEGMENT` | error | a path segment contains `--` |
 | `GROUP_DEPTH` | error | a group path has more than four segments |
 | `CLIENT_ID_DUPLICATE` | error | the same effective `clientId` in two clients, across all groups |
-| `CLIENT_CREDENTIAL_VERSION` | error | `credential.version` is an integer below 1 (another type is `SCHEMA`), or is set for an environment whose `secretStore.type` is not `vault` |
-| `API_HOST_DUPLICATE` | error | the same `host` in two APIs, across all groups, whatever their `environments` |
-| `API_ROUTE_DUPLICATE` | error | two routes of one API with the same `path` and an overlapping method; a route without `methods` overlaps with every route of the same path; one finding per route that overlaps an earlier one, at its `path` |
-| `API_ENVIRONMENT` | error | `environments` of an API names an environment that does not exist |
-| `API_UPSTREAM_TLS` | error | `upstreamTls` with an `http` upstream, or `clientCertificate.version` below 1 or with a secret store other than `vault` (proposal) |
+| `CLIENT_CREDENTIAL_VERSION` | error | `credential.version` is an integer below 1 (another type is `SCHEMA`), or is 1 or more and set for an environment whose `secretStore.type` is not `vault` |
+| `API_HOST_DUPLICATE` | error | the same `host` in two APIs, across all groups: on `group.yaml` whatever their `environments`, in an environment among the APIs that exist in it |
+| `API_ROUTE_DUPLICATE` | error | two routes of one API with the same `path`, compared as written, and an overlapping method; a route without `methods` overlaps with every route of the same path; one finding per route that overlaps an earlier one, at its `path`, naming the first of them |
+| `API_ENVIRONMENT` | error | `environments` of an API names an environment that does not exist; one finding per such item |
+| `API_UPSTREAM_TLS` | error | `upstreamTls` with an `http` upstream, or `clientCertificate.version` below 1, or 1 or more with a secret store other than `vault` (proposal) |
+
+A version check that depends on the secret store is skipped in an environment whose `secretStore.type` is unknown because of a `SCHEMA` finding.
 
 ### Policies and definitions
 
@@ -539,7 +556,7 @@ A finding that occurs on `group.yaml` is reported once. A finding that occurs in
 | `EXEMPTION_EXPIRED` | warning | `expires` lies before the validation date; the exemption no longer applies |
 | `EXEMPTION_EXPIRING` | warning | `expires` is the validation date or one of the 30 days after it |
 
-An exemption without `ref`, which has `rule` (spec 008), gets only `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING` and `EXEMPTION_WILDCARD` here; spec 008 checks its `scope`. Whether exactly one of `ref` and `rule` is set is checked by spec 008 (`EXEMPTION_FORM`).
+An exemption without `ref`, which has `rule` (spec 008), gets only `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING` and `EXEMPTION_WILDCARD` here, and no reference check; spec 008 checks its `scope`. Whether exactly one of `ref` and `rule` is set is checked by spec 008 (`EXEMPTION_FORM`).
 
 ### Expiry and validation date
 
@@ -641,7 +658,7 @@ Several lines add up: the scopes unite, and so do the environments of each group
 - A later document, in the same or a later input, replaces an earlier one with the same identity.
 - An input that is not valid YAML is `LOAD_YAML` at that input; an input that cannot be read is exit code 2.
 
-**`--context platform`** checks resources without the rest of the configuration, e.g. in a repository that holds only one group: the inputs name the platform and that group. The `group.yaml` of every group above a loaded group must be among the inputs as well, for `owner` and named policies (`GROUP_MISSING`). Checks that need resources outside the context are not run. Instead, `validate` reports one `SCOPE_UNCHECKED` finding with severity `info` per reference into a group that is not loaded (a contract's `client` or `api`, or the `scope.api` of an exemption with `ref`), and per client and per API `host` in scope for `CLIENT_ID_DUPLICATE` and `API_HOST_DUPLICATE`, at `clientId` (the client's key if `clientId` is defaulted) and at `host`. Checks that depend on such a reference are skipped. With `--changed-files`, only the groups the paths name, their subgroups and their contracts are selected; rows that need other groups select nothing more. Findings with severity `info` never change the exit code, also not with `--strict`.
+**`--context platform`** checks resources without the rest of the configuration, e.g. in a repository that holds only one group: the inputs name the platform and that group. The `group.yaml` of every group above a loaded group must be among the inputs as well, for `owner` and named policies (`GROUP_MISSING`). Checks that need resources outside the context are not run. Instead, `validate` reports one `SCOPE_UNCHECKED` finding with severity `info` per reference into a group that is not loaded (a contract's `client` or `api`, or a `scope.api` of an exemption with `ref` that References looks up), and per client and per API `host` in scope for `CLIENT_ID_DUPLICATE` and `API_HOST_DUPLICATE`, at `clientId` (the client's key if `clientId` is defaulted) and at `host`. Checks that depend on such a reference are skipped. With `--changed-files`, only the groups the paths name, their subgroups and their contracts are selected; rows that need other groups select nothing more. Findings with severity `info` never change the exit code, also not with `--strict`.
 
 ### Output
 

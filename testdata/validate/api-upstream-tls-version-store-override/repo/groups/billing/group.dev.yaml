@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  name: billing
+  environment: dev
+spec:
+  apis:
+    invoices:
+      upstreamTls: { clientCertificate: { version: 2 } }

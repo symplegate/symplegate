@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 28,
+      "message": "apis.invoices.environments[1]: environment \"billing:prod\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

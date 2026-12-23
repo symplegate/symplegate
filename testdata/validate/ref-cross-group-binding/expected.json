@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_CROSS_GROUP",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 16,
+      "message": "exemptions.load-test.binding: a reference across groups (<group-path>:<name>) is not allowed here"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

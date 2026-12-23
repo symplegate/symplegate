@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    billing-app: {}
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      environments: [staging]
+      upstreamTls: { clientCertificate: { credential: tls/invoices, version: 2 } }
+      policies:
+        - ref: rate-limit@1
+          config: { requests: 5, per: 1s }
+      routes:
+        - { path: /invoices }
+        - { path: /credit-notes }

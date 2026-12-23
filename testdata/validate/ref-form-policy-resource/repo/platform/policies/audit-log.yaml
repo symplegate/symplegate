@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: audit-log
+spec:
+  ref: rate-limit
+  config: { requests: 5, per: 1s }
