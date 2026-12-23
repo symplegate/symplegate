@@ -39,7 +39,7 @@ Out of scope:
 
 - How the renderer produces Envoy resources (spec 003).
 - Agent internals: polling, secret store authentication, metrics, status endpoint, and how it times the switch to a later slice (spec 004).
-- Which APIs a gateway serves (`Gateway` kind, [spec 003](../003-renderer/spec.md)).
+- Which APIs a gateway serves ([spec 003](../003-renderer/spec.md)) and the `Gateway` kind ([spec 011](../011-workload/spec.md)).
 - The status records that `push --wait` reads (spec 004).
 
 ## Overview
@@ -107,11 +107,13 @@ out/
       "digest": "sha256:4b1e...", "path": "wasm/client-contract-4b1e....wasm" }
   ],
   "services": [
-    { "name": "oas", "image": "registry.internal/gateway/validators/oas", "digest": "sha256:9c2f..." }
+    { "name": "oas-1-0-0", "image": "registry.internal/gateway/validators/oas", "digest": "sha256:9c2f..." }
   ],
   "credentials": [
-    { "id": "billing.billing-app", "path": "billing/billing-app", "version": 8, "format": "sha256-hex-list",
-      "files": ["envoy/rds/billing.yaml", "schedule/1/envoy/rds/billing.yaml"] }
+    { "id": "billing.billing-app", "path": "billing/billing-app", "format": "sha256-hex-list",
+      "files": ["envoy/rds/sales--orders.yaml", "schedule/2/envoy/rds/sales--orders.yaml"] },
+    { "id": "sales.orders.orders-app", "path": "sales/orders/orders-app", "version": 8, "format": "sha256-hex-list",
+      "files": ["envoy/rds/billing.yaml"] }
   ],
   "schedule": [
     { "slice": 1, "at": "2027-04-01T00:00:00Z",
@@ -127,6 +129,8 @@ out/
   ]
 }
 ```
+
+`files` is shortened here. The credentials follow the contracts: the hash of `orders-app` stands in the routes of `billing`, whose API it calls, and is missing from slice 1 on, because its contract has expired.
 
 | Field | Rule |
 | --- | --- |
@@ -187,7 +191,7 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 | --- | --- |
 | `artifactType` | `application/vnd.gatewright.bundle.v1` |
 | `config` | media type `application/vnd.gatewright.bundle.config.v1+json`, content: `bundle.json` |
-| `layers` | exactly one layer, media type `application/vnd.gatewright.bundle.content.v1.tar+gzip`, containing `envoy/` and `files/` |
+| `layers` | exactly one layer, media type `application/vnd.gatewright.bundle.content.v1.tar+gzip`, containing `envoy/`, `files/` and `schedule/` |
 | annotations | `org.opencontainers.image.revision`, `org.gatewright.gateway`, `org.gatewright.environment` |
 
 - The agent can read the manifest from the config blob without downloading the layer.
@@ -239,7 +243,7 @@ The call that moves the environment tag, `push` without `--hold` or `push --exis
 The agent (spec 004) applies a bundle in this order. Any failure before step 8 leaves the gateway unchanged.
 
 1. Resolve the environment tag to a digest. If it equals the applied digest, stop.
-2. Verify the signature, unless the environment's trust switches it off (see Signature). Read the config blob; check `formatVersion`, `gateway`, `environment` and `partial`.
+2. Verify the signature, unless the environment's trust switches it off (see Signature). Read the config blob; check `formatVersion`, `agent.minVersion`, `gateway`, `bundle`, `environment`, `partial` and `envoy.version`.
 3. Fetch the layer. Check every file against `files` and `schedule`: path rules, SHA-256, no unlisted files.
 4. Fetch every artifact by digest and verify it.
 5. Check that every socket listed in `services` exists.
@@ -273,13 +277,14 @@ The staged order and the rollback in step 10 are assessed: file-based xDS applie
 | `BUNDLE_SCHEDULE` | `bundle` | entries not numbered 1, 2, … in order; an `at` not after `referenceTime` or not after the previous entry; an entry with neither files nor removals; a target outside `envoy/`; a target both written and removed in one entry; a removal of a target the previous slice does not have |
 | `BUNDLE_FORMAT` | `bundle`, `push` | unknown `formatVersion` or invalid manifest |
 | `BUNDLE_AGENT_BEHIND` | `render` | warning: `Gateway.spec.agent.image` of the environment is older than `gwr` itself; the pipeline should be upgraded only after all agents (spec 004) |
-| `BUNDLE_AGENT_VERSION` | `render`, `bundle` | the bundle needs a newer agent than the version of `Gateway.spec.agent.image` in the environment; the message names the feature and the version it needs |
+| `BUNDLE_AGENT_VERSION` | `render` | the bundle needs a newer agent than the version of `Gateway.spec.agent.image` in the environment; the message names the feature and the version it needs |
 | `BUNDLE_PARTIAL` | `push` | `partial: true` |
 | `BUNDLE_REVISION_MISSING` | `push` | empty `revision` |
 | `PUSH_TAG_CONFLICT` | `push` | immutable tag exists with a different digest |
 | `PUSH_SIGNATURE_REQUIRED` | `push` | `signature.required: true` but no `--hold` |
 | `PUSH_AGENT_VERSION` | `push --check-agents` | an agent with a recent presence record is older than the bundle's `agent.minVersion` (optional check, spec 004, Status records) |
 | `PUSH_SIGNATURE_INVALID` | `push --existing` | the existing bundle has no valid signature from the environment's bundle signers |
+| `PUSH_STATUS_SIGNATURE` | `push --wait` | warning: a status record has no valid signature from the `status` signers; under `enforce` it does not count (V1, spec 007) |
 | `PROMOTION_REQUIRED` | `push` | `promotion.after` set but no `--promoted-from` |
 | `PROMOTION_RECEIPT` | `push` | no readable receipt in `--promoted-from` |
 | `PROMOTION_ENVIRONMENT` | `push` | receipt environment not in `promotion.after`, or another gateway or bundle name |
@@ -298,7 +303,7 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 7. `push --existing prod-<revision> --platform <path>` moves `prod` to the earlier bundle after verifying its signature against the bundle signers of `prod`; a bundle without a valid signature fails with `PUSH_SIGNATURE_INVALID` and no tag moves.
 8. With `promotion.after: [test]`, `--promoted-from` a test receipt with the same revision passes; another revision fails with `PROMOTION_REVISION`, a receipt from `dev` with `PROMOTION_ENVIRONMENT`, no option with `PROMOTION_REQUIRED`.
 9. `render` and `bundle` pass with networking disabled; `push`, also with `--hold` and `--existing`, contacts no host other than the registry in `--to`.
-10. Together with spec 004: a bundle with an invalid signature under `enforce`, another gateway or environment, `partial: true`, an unknown `formatVersion`, a missing socket or a missing credential other than a client hash is not applied, and the files on the gateway stay unchanged. A missing client hash denies only that client, and the rest of the bundle is applied.
+10. Together with spec 004: a bundle with an invalid signature under `enforce`, another gateway, bundle name or environment, `partial: true`, an unknown `formatVersion`, a newer `agent.minVersion` than the agent, a newer minor version of Envoy, a missing socket or a missing credential other than a client hash is not applied, and the files on the gateway stay unchanged. A missing client hash denies only that client, and the rest of the bundle is applied.
 11. For the example in spec 002, section "Time slices" (reference date 2027-01-15), `schedule` has two entries with `at` `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`, each holding only the files that differ from the previous slice. The effective state at `2027-07-01T00:00:00Z` has the same files as `envoy/` rendered with `--now 2027-07-01`.
 12. A schedule with a decreasing `at`, or with a removal of a target the previous slice does not have, fails with `BUNDLE_SCHEDULE`.
 13. Together with spec 004: an agent that loads the bundle after `2027-04-01T00:00:00Z` writes slice 1 directly; an agent that has slice 0 applied switches to slice 1 at that instant without contacting the registry.

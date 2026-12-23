@@ -16,7 +16,7 @@ internal/workload/
   format/              # containers.go, helmvalues.go, kustomizepatch.go, kubernetes.go
 cmd/gwr/workload.go    # cobra command "workload" with the subcommand "render"
 cmd/gwr/gateway.go     # cobra command "gateway" with the subcommand "list"
-schemas/               # gateway.schema.json, gatewayoverride.schema.json (spec 001)
+schemas/               # v1alpha1/gateway.json, v1alpha1/gatewayoverride.json (named as in spec 001)
 testdata/workload/     # one directory per golden case
 test/e2e/workload/     # tests with a cluster
 ```

@@ -60,7 +60,7 @@ Out of scope:
 - Which slices exist and what they contain (spec 002, rendered by spec 003).
 - How Envoy resources are rendered (spec 003).
 - Pod spec, volumes, UIDs, probes as Kubernetes YAML and the bootstrap ([spec 011](../011-workload/spec.md)).
-- Local validators and the ext_proc library (own spec).
+- Local validators and the ext_proc library ([spec 010](../010-validators/spec.md)).
 - Creating secrets, hashes and certificates: done outside Gatewright (decided).
 - xDS over gRPC instead of files (later stage, R-13).
 
@@ -94,7 +94,7 @@ The workload (`gwr workload render`) passes two environment variables to the age
 gateway: main
 environment: prod
 envoy:
-  version: 1.36.2                # from Gateway.spec.envoy.image
+  version: 1.40.2                # from Gateway.spec.envoy.image
 bundle:
   repository: registry.internal/gatewright/bundles/main
   pollInterval: 10s              # from Gateway.spec.agent, per environment
@@ -125,7 +125,7 @@ status:                          # V1, optional
 | Field | Required | Rule |
 | --- | --- | --- |
 | `gateway`, `environment` | yes | the agent refuses bundles whose manifest names another gateway or environment |
-| `envoy.version` | yes | version of the pod's Envoy image, e.g. `1.36.2`, rendered by the workload from `Gateway.spec.envoy`; see Upgrades and versions |
+| `envoy.version` | yes | version of the pod's Envoy image, e.g. `1.40.2`, rendered by the workload from `Gateway.spec.envoy`; see Upgrades and versions |
 | `bundle.name` | no | name of the bundle, if the gateway has several (decided, Andreas, 2026-12-23, spec 011); the agent refuses a bundle whose manifest has another name, or a name if this field is missing |
 | `bundle.repository` | one of the two | one repository per gateway, or per named bundle (spec 005) |
 | `bundle.layout` | one of the two | directory with an OCI image layout instead of a registry, for `gwr run` (C-05), tests and operation without a registry (R-12) |
@@ -262,7 +262,9 @@ The agent writes in stages, so that a resource exists before anything references
 
 - **Why this order:** routes and filter configurations reference clusters (e.g. `ext_authz`, the JWKS cluster of `jwt_authn`), clusters reference SDS secrets, listeners reference RDS and ECDS files. An HTTP filter whose ECDS configuration is missing answers `500` (documented, [extension configuration](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/extension)). Both gauges are documented ([cluster manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/upstream/cluster_manager/cluster_stats), [listener manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/stats)).
 - **Same order in spec 005:** spec 005, step 8 of "Applying a bundle", uses these stages; this section adds what the agent waits for.
+- **ECDS** is part of the bundle format, but the renderer generates no such files at present (spec 003).
 - **New subscriptions:** an RDS or ECDS file of a new HCM has no subscription until LDS references it. Its version is confirmed in stage 4.
+- **New groups:** the public route file names the hosts of a new group in stage 3, its internal listener follows in stage 4. In between, requests to these hosts get `503` instead of `404` (assessed). Only hosts that did not work before are concerned.
 - **Removals:** a cluster removed in stage 2 is gone before stage 3 removes the routes that still point to it. Those routes answer `503` for that short time, but they are being removed anyway. This is why the renderer must keep cluster names stable while an upstream exists, so a changed upstream changes a cluster instead of replacing it (spec 003).
 - **Writing a file:** write to a temporary file in the same directory, `fsync`, then rename it over the target. Without `watched_directory`, Envoy watches the path of each file for moves onto it (documented in the source, [filesystem_subscription_impl.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/extensions/config_subscription/filesystem/filesystem_subscription_impl.cc)). Files are never edited in place.
 
@@ -362,7 +364,7 @@ Hash values must be 64 lowercase hex characters; anything else is malformed.
 | value not found or malformed, format `sha256-hex-list` (client credentials) | decided: the placeholder becomes an empty list, so that client cannot authenticate (fail closed for this client); the rest of the bundle is applied; `AGENT_CREDENTIAL_MISSING` or `AGENT_CREDENTIAL_MALFORMED` as warning with the credential id |
 | value not found or malformed, other formats | the bundle is refused; `AGENT_CREDENTIAL_MISSING` or `AGENT_CREDENTIAL_MALFORMED` as error |
 
-- **Why per client:** spec 005 currently refuses the whole bundle for any missing value. A single new client whose hash has not been created yet would then block every change on the gateway, including an urgent suspension. Decided (Andreas, 2026-12-22); spec 005 step 6 says the same.
+- **Why per client:** if any missing value refused the whole bundle, a single new client whose hash has not been created yet would block every change on the gateway, including an urgent suspension. Decided (Andreas, 2026-12-22); spec 005 step 6 says the same.
 - **Not found is not unreachable:** only an explicit "not found" from the store leads to an empty list. An outage of the store must never do so, otherwise it would lock out every client.
 
 ### Rotation
@@ -467,9 +469,9 @@ On `listen` (default `:8081`):
   "nextSlice": { "index": 2, "from": "2027-07-01T00:00:00Z" },
   "inSync": true,
   "agent": { "version": "0.1.0", "formats": [1] },
-  "envoy": { "live": true, "confirmed": true, "version": "1.36.2" },
+  "envoy": { "live": true, "confirmed": true, "version": "1.40.2" },
   "credentials": { "total": 212, "missing": ["billing.new-app"] },
-  "certificates": [ { "id": "billing.invoices-upstream", "notAfter": "2027-03-01T12:00:00Z" } ],
+  "certificates": [ { "id": "upstream/billing/invoices/certificate", "notAfter": "2027-03-01T12:00:00Z" } ],
   "lastError": { "code": "AGENT_SECRET_STORE", "at": "2026-12-21T16:58:00Z" }
 }
 ```
@@ -604,7 +606,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 ## Acceptance criteria
 
 1. With a valid bundle, the agent writes the bootstrap and all files before `/ready` returns 200. After Envoy starts, `version_text` of every subscription equals the version in the state, and `/envoy/ready` returns 200.
-2. A bundle with an invalid signature under `enforce`, another gateway or environment, `partial: true`, an unknown `formatVersion`, a source outside `allowedSources`, a missing socket or an unreachable secret store is not applied, the matching status code is reported, and no file on the gateway changes (together with spec 005, acceptance criterion 10).
+2. A bundle with an invalid signature under `enforce`, another gateway, bundle name or environment, `partial: true`, an unknown `formatVersion`, a source outside `allowedSources`, a missing socket or an unreachable secret store is not applied, the matching status code is reported, and no file on the gateway changes (together with spec 005, acceptance criterion 10).
 3. A recording file writer shows the order Wasm and data, SDS and CDS, ECDS and RDS, LDS, removals; every write is a rename in the same directory, and no reader ever sees a partly written file.
 4. A bundle that changes only one contract rewrites exactly one RDS file; `listener_manager.lds.update_attempt` does not change.
 5. A bundle with an RDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
@@ -628,7 +630,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 23. Signed status records (V1): with `status.signingKey`, the record's tag appears only after its signature referrer exists, and the signature verifies offline with the environment's public key. With the key missing from the store, the record is written unsigned, `AGENT_STATUS_SIGN` is reported, and `gwr_agent_status_records_total{signed="false"}` increases.
 24. Draining: `GET /envoy/drain` calls `POST /drain_listeners?graceful` on the admin socket exactly once, `/envoy/ready` then answers 503, the hook is answered after `drainTime`, and the recording file writer shows no write afterwards, also when a new bundle or a time slice boundary arrives. A second call during the drain does not reach Envoy. With the admin socket gone, the endpoint answers 503 at once.
 25. Agent version: an agent 0.2.0 applies a bundle with `agent.minVersion: 0.1.0` or `0.2.0` and refuses one with `0.3.0` with `AGENT_VERSION`; nothing is written, the status record reports `rejected`, and afterwards the agent still switches the time slices of the applied bundle, refreshes credentials and applies the next valid bundle. A bundle with an unknown manifest field is applied and reports `AGENT_FORMAT_UNKNOWN_FIELD` with the field path. An unknown `formatVersion` is refused with `AGENT_FORMAT`. Every release keeps the bundles of its acceptance tests as golden inputs; the agent of every later release applies them and writes byte-identical files for Envoy. `gwr` 0.4.0 rendering for a gateway whose `Gateway.spec.agent.image` is 0.3.0 reports `BUNDLE_AGENT_BEHIND`.
-26. Envoy version: with `envoy.version: 1.36.2`, bundles for `1.35.4` and `1.36.0` are applied, a bundle for `1.37.0` is refused with `AGENT_ENVOY_VERSION` before any file is written, also at the first apply while Envoy is not running. A fake admin server reporting `.../1.37.1/Clean/RELEASE/BoringSSL` in `server_info` leads to `AGENT_ENVOY_MISMATCH`.
+26. Envoy version: with `envoy.version: 1.40.2`, bundles for `1.39.4` and `1.40.0` are applied, a bundle for `1.41.0` is refused with `AGENT_ENVOY_VERSION` before any file is written, also at the first apply while Envoy is not running. A fake admin server reporting `.../1.41.1/Clean/RELEASE/BoringSSL` in `server_info` leads to `AGENT_ENVOY_MISMATCH`.
 27. Certificates: with a store value whose key does not match the certificate, the bundle is refused with `AGENT_CREDENTIAL_MALFORMED`. With a matching pair, the SDS file holds both PEM strings, `gwr_agent_certificate_expiry_timestamp_seconds` equals the leaf's `notAfter`, and a new pair in the store rewrites only that SDS file within `refreshInterval`. Certificate and key always come from one read of the store, also when the value changes between two refreshes. A directory with `tls.crt` and `tls.key` under the `file` store gives the same result.
 28. Presence (V1, optional): an agent with status records renews `<environment>-presence-<pod>` every `status.presenceInterval`. `push --check-agents` with the bundle's `agent.minVersion: 0.4.0` refuses with `PUSH_AGENT_VERSION` while a presence record younger than two intervals names agent 0.3.0, and moves the tag once only 0.4.0 records are that young.
 29. Envoy's metrics: after a request to an API, `/envoy/metrics` contains the request counter of its group and of its backend cluster in a form that a Prometheus parser accepts. Query parameters of the caller do not reach the admin socket. With the admin socket gone, it answers 503 while `/metrics` still answers 200.

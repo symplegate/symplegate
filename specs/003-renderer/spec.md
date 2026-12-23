@@ -67,7 +67,7 @@ ECDS files are not generated; the reason is under Policy chains.
 
 ## Envoy version
 
-The renderer targets **Envoy 1.40** and needs at least 1.39 because of the `filter_chain` filter (decided, Andreas, 2026-12-23, open decision 25). The other specs name 1.36.2 so far. Envoy 1.36 has been out of support since October 2026; 1.40 is supported until October 2027 (documented, [RELEASES.md](https://github.com/envoyproxy/envoy/blob/main/RELEASES.md)). `Gateway.spec.envoy.image` with an older version fails with `RENDER_ENVOY_VERSION`; the version is read from the image tag, as for the agent (spec 004).
+The renderer targets **Envoy 1.40** and needs at least 1.39 because of the `filter_chain` filter (decided, Andreas, 2026-12-23, open decision 25). Links to Envoy's source code in the other specs point to v1.36.2, the version they were written against. Envoy 1.36 has been out of support since October 2026; 1.40 is supported until October 2027 (documented, [RELEASES.md](https://github.com/envoyproxy/envoy/blob/main/RELEASES.md)). `Gateway.spec.envoy.image` with an older version fails with `RENDER_ENVOY_VERSION`; the version is read from the image tag, as for the agent (spec 004).
 
 ## Selecting the APIs
 
@@ -436,7 +436,7 @@ A crashed module or an unreachable service writes nothing. Envoy therefore write
 | `hcm---<group>` | hairpin to a group's listener |
 | `upstream---<group>---<api>` | upstream of an API |
 | `service---<name>` | `ext_proc` or `ext_authz` service |
-| `remote---<host>---<12 hex>` | host that a policy fetches from, e.g. JWKS; the hash covers scheme, host and port |
+| `remote---<host>---<12 hex>` | host that a policy fetches from, e.g. JWKS; the dots of the host become `-`, because names allow only `a-z`, `0-9` and `-` (spec 005), and the hash covers scheme, host and port |
 
 - **Stable names.** A changed upstream changes the content of its cluster, never the name, so routes never point to a removed cluster (requirement of spec 004). Two APIs with the same upstream have two clusters.
 - **Host names** use `STRICT_DNS`, IP addresses `STATIC`. Connect timeout 5 s.

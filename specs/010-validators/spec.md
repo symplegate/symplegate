@@ -38,7 +38,7 @@ Out of scope:
 - The content of attachments, e.g. whether a file is a valid PDF, and virus scans.
 - WS-Security: tokens and signatures are passed on, not verified.
 - WSDL 2.0, `rpc/encoded` and `document/encoded`, SOAP with Attachments without XOP, Swagger 2.0, OpenAPI 3.2.
-- Ports, UIDs, default memory and the pod itself (workload spec).
+- Ports, UIDs, default memory and the pod itself ([spec 011](../011-workload/spec.md)).
 
 ## Policies
 
@@ -109,6 +109,7 @@ spec:
 
 - Once the limit is exceeded, the library sends what it has collected and passes the rest on as it arrives. A body of 20 MB with a limit of 1 MiB reached the backend completely, with `Content-Length` and chunked (tested).
 - Without this exception, a platform binding with `mode: report` would break every upload above 1 MiB. Spec 003 describes it as well.
+- In the log, a body above the limit is `unchecked`. The rows on memory, `timeout` and documents are `failed` with `effect: passed`, because there the check itself did not work (see Logs and metrics).
 - The last row cannot be avoided: Envoy does not know the mode. A definition for `report` only can set `onFailure: allow`.
 
 ## Checking OpenAPI requests
@@ -247,7 +248,7 @@ One number controls everything: the memory limit of the container. Spec 003 deci
 
 | Share | For | Rule |
 | --- | --- | --- |
-| 1/4 | collected bodies | reserved before reading, see spec 003. A size limit of a route above this share is reported by `RENDER_SERVICE_BUDGET` (spec 011) |
+| 1/4 | collected bodies | reserved before reading, see spec 003. A size limit of a route above this share is reported by `RENDER_SERVICE_BUDGET` (spec 003) |
 | 1/4 | running checks | reserved before parsing: 100 bytes per JSON value, 5 bytes per byte of attachments or of the longest text in an XML message |
 | 1/2 | documents, runtime, reserve | not reserved; the service warns if documents take more than half of it |
 

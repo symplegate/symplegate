@@ -102,7 +102,7 @@ spec:
 | --- | --- | --- | --- |
 | `apis.selector`, `apis.groups` | `selector` | – | which APIs the gateway serves (spec 003) |
 | `bundles.<name>.groups`, `bundles.<name>.except` | no | – | splits the APIs into several bundles, each with pods of its own; without `bundles` there is one for everything, see Several bundles (decided, Andreas, 2026-12-23) |
-| `policyContainers` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (decided, Andreas, 2026-12-23; the name `policyContainers` is a proposal) |
+| `policyContainers` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (decided, Andreas, 2026-12-23) |
 | `logging.level`, `logging.policies.<definition>` | no | `info` | level of the log lines of custom policies, for all or for one definition: `error`, `warning`, `info` or `debug` (decided, Andreas, 2026-12-23; spec 003, Logging of custom policies). A change is a route change, not a rollout |
 | `listener.port` | no | 8080 | port of the public listener, 1024 to 65535 (default decided, spec 003) |
 | `listener.trustedProxies` | no | 1 | see spec 003 (decided) |
@@ -425,12 +425,12 @@ All four contain the same containers.
 
 | Format | Content | For |
 | --- | --- | --- |
-| `containers` | `pod`, `initContainers`, `envoy`, `volumes` | own tooling |
+| `containers` | `pod`, `initContainers`, `envoy`, `volumes`, and `replicas` if the `Gateway` sets it | own tooling |
 | `helm-values` | the same below the key `gatewright` | a chart the organization maintains |
 | `kustomize-patch` | strategic merge patch for a Deployment | a chart or manifest that cannot be changed |
 | `kubernetes` | ServiceAccount, Deployment, Service, NetworkPolicy | no chart at all |
 
-`pod` holds the settings of the whole pod: `terminationGracePeriodSeconds`, `serviceAccountName`, `automountServiceAccountToken` and `imagePullSecrets`.
+`pod` holds the settings of the whole pod: `terminationGracePeriodSeconds`, `serviceAccountName`, `automountServiceAccountToken` and `imagePullSecrets`. `replicas` belongs to the Deployment and not to the pod: `kustomize-patch` and `kubernetes` write it there, and a chart takes it over from `gatewright.replicas` (proposal).
 
 **`helm-values`.** The chart takes the values over once, as below (tested with Helm 3.22 and 4.3, same result). `gatewright.envoy` holds image, arguments, ports, mounts, probe, hook, resources and security context of the Envoy container.
 
@@ -463,7 +463,7 @@ With the other formats the organization adds this policy itself.
 
 ## Rollout and bundle
 
-A changed workload replaces the pods, a changed bundle does not. Some changes need both. Neither order breaks the gateway, but one is faster:
+A changed workload replaces the pods, a changed bundle does not. Some changes need both. Except for `listener.port`, neither order breaks the gateway, but one is faster:
 
 | Change | First | If the other comes first |
 | --- | --- | --- |
@@ -475,7 +475,9 @@ A changed workload replaces the pods, a changed bundle does not. Some changes ne
 | New entry in `policyContainers` | workload | as for a new service |
 | New gateway, or a new named bundle | bundle | the pods wait for the first bundle |
 
-These cause a rollout: every field of the `Gateway` except `apis`, `bundles`, `logging`, `envoy.maxSubscriptions` and `kubernetes.monitoringNamespaces`; the secret store and trust of the `Environment`; image, digest or resources of a local service; and a new `gwr` release that changes the bootstrap, which its release notes state. Groups, APIs, contracts and policies never do.
+**`listener.port` cannot be changed without an interruption** (assessed). The port of the listener comes from the bundle, the port of the container, the Service and the NetworkPolicy from the workload. Until both are there, traffic goes to a port on which Envoy does not listen, and the pods still count as ready. A change is rarely needed, because a Service can offer any port to the outside. Whoever needs it adds a second `Gateway` with the new port and switches the load balancer.
+
+These cause a rollout: every field of the `Gateway` except `apis`, `bundles`, `logging`, `listener.trustedProxies`, `envoy.maxSubscriptions`, `kubernetes.monitoringNamespaces` and `replicas`, which only changes the number of pods; the secret store and trust of the `Environment`; image, digest or resources of a local service; and a new `gwr` release that changes the bootstrap, which its release notes state. Groups, APIs, contracts and policies never do.
 
 ## File subscriptions
 

@@ -31,7 +31,7 @@ In scope:
 
 Out of scope:
 
-- The validator itself, e.g. which parts of a request it checks (own spec for V-01 and V-02).
+- The validator itself, e.g. which parts of a request it checks ([spec 010](../010-validators/spec.md)).
 - Schemas that belong to a single policy instead of an API, e.g. a JSON Schema for V-03. They stay a property with `x-type: file` in the policy's `config` (spec 001, Files); versions and stages do not apply to them.
 - Generating `group.yaml` from a document (G-10).
 - A portal that publishes documents. `gwr report --format json` provides version, stage and path per environment for one.
