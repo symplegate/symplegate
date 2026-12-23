@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    billing-app: {}
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      routes:
+        - { path: /invoices, methods: [GET] }
+        - { path: /invoices, methods: [POST] }
+        - { path: /invoices }
+        - { path: /invoices/drafts, methods: [GET] }
+        - { path: /Invoices, methods: [GET] }

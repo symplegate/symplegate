@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 78,
+      "message": "apis.invoices.upstreamTls.clientCertificate.version: must be 1 or more"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 82,
+      "message": "apis.credit-notes.upstreamTls.clientCertificate.version: must be 1 or more"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 2
+  }
+}

@@ -1,0 +1,25 @@
+apiVersion: gatewright.org/v1
+kind: PolicyDefinition
+metadata:
+  name: jwt
+  version: 2.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    defaultPhase: { request: auth }
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      required: [issuer, audiences]
+      additionalProperties: false
+      properties:
+        issuer: { type: string }
+        audiences:
+          type: array
+          minItems: 1
+          items: { type: string }
+          x-merge: intersect
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.jwt_authn

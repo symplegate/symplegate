@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 4,
+      "column": 11,
+      "message": "client: group \"sales/orders\" does not exist"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 7,
+      "column": 1,
+      "message": "the file is not valid YAML"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

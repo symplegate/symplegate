@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 28,
+      "message": "policyBindings.baseline.environments[1]: environment \"staging\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

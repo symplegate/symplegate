@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 9,
+      "column": 24,
+      "message": "environments[1]: environment \"staging\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

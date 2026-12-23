@@ -53,8 +53,22 @@ type rule struct {
 	check check
 }
 
-// rules are the rule groups of spec 001, added milestone by milestone.
+// rules are the rule groups of spec 001, added milestone by milestone. The
+// references of contracts and platform resources are checked once, because
+// neither changes per variant.
 var rules = []rule{
+	{once, contractReferences},
+	{once, platformReferences},
+	{everyVariant, groupReferences},
+	{everyVariant, groupOwner},
+	{everyVariant, clientIDDuplicate},
+	{everyVariant, credentialVersion},
+	{perEnvironment, credentialVersionStore},
+	{everyVariant, apiHostDuplicate},
+	{everyVariant, apiRouteDuplicate},
+	{everyVariant, apiEnvironment},
+	{everyVariant, upstreamTLS},
+	{perEnvironment, upstreamTLSStore},
 	{everyVariant, contractPlan},
 }
 
@@ -71,7 +85,8 @@ func Run(o Options) (Result, error) {
 
 // runRules runs the rules over the variants, the base first, and reports
 // each finding once (spec 001, Overrides): as it is if it occurs on the
-// base, and otherwise with the environments it occurs in appended.
+// base, and otherwise moved to the override value that causes it and with
+// the environments it occurs in appended.
 func runRules(ixs []*index.Index, rules []rule, now time.Time) []finding.Finding {
 	var c collector
 	for _, ix := range ixs {
@@ -93,6 +108,10 @@ func runRules(ixs []*index.Index, rules []rule, now time.Time) []finding.Finding
 type collector struct {
 	order []*seen
 	byKey map[seenKey]*seen
+	// onBase holds the findings of the base by the key the rule reported,
+	// so that a finding of an environment is compared with them before it
+	// is moved.
+	onBase map[seenKey]*seen
 }
 
 type seenKey struct {
@@ -100,6 +119,8 @@ type seenKey struct {
 	pos     finding.Position
 	message string
 }
+
+func keyOf(f finding.Finding) seenKey { return seenKey{f.Code, f.Position, f.Message} }
 
 type seen struct {
 	finding.Finding
@@ -109,27 +130,76 @@ type seen struct {
 
 func (c *collector) add(f finding.Finding, ix *index.Index) {
 	if c.byKey == nil {
-		c.byKey = map[seenKey]*seen{}
+		c.byKey, c.onBase = map[seenKey]*seen{}, map[seenKey]*seen{}
 	}
-	k := seenKey{f.Code, f.Position, f.Message}
+	raw := keyOf(f)
+	if !ix.Base {
+		if s, ok := c.onBase[raw]; ok { // it occurs on group.yaml
+			s.addUnits(f)
+			return
+		}
+		f = moved(f, ix)
+	}
+	k := keyOf(f)
 	s, ok := c.byKey[k]
 	if !ok {
 		s = &seen{Finding: f}
-		s.Units = slices.Clone(f.Units)
+		s.Units, s.Parts, s.Other = nil, nil, nil
 		c.byKey[k] = s
 		c.order = append(c.order, s)
-	} else {
-		for _, u := range f.Units {
-			if !slices.Contains(s.Units, u) {
-				s.Units = append(s.Units, u)
-			}
-		}
 	}
+	s.addUnits(f)
 	if ix.Base {
 		s.base = true
+		c.onBase[raw] = s
 	} else if !slices.Contains(s.envs, ix.Env) {
 		s.envs = append(s.envs, ix.Env)
 	}
+}
+
+// addUnits adds the units of a finding and, for one that involves two
+// resources, of the other occurrence, because it belongs to both.
+func (s *seen) addUnits(f finding.Finding) {
+	units := f.Units
+	if f.Other != nil {
+		units = append(slices.Clone(units), f.Other.Units...)
+	}
+	for _, u := range units {
+		if !slices.Contains(s.Units, u) {
+			s.Units = append(s.Units, u)
+		}
+	}
+}
+
+// moved returns where a finding of an environment that does not occur on
+// the base points (spec 001, Overrides): a finding outside the overrides of
+// the variant moves to the first position of its parts, in sort order,
+// that lies in one; a finding that involves two resources points to the
+// first occurrence instead of the later one if only that one lies in one.
+func moved(f finding.Finding, ix *index.Index) finding.Finding {
+	if f.Other != nil {
+		if ix.FromOverride(f.Other.Position) && !ix.FromOverride(f.Position) {
+			later := f
+			later.Other = nil
+			first := *f.Other
+			first.Other = &later
+			return first
+		}
+		return f
+	}
+	if ix.FromOverride(f.Position) {
+		return f
+	}
+	var to *finding.Position
+	for _, p := range f.Parts {
+		if ix.FromOverride(p) && (to == nil || finding.ComparePosition(p, *to) < 0) {
+			to = &p
+		}
+	}
+	if to != nil {
+		f.Position = *to
+	}
+	return f
 }
 
 func (c *collector) findings() []finding.Finding {
@@ -150,8 +220,12 @@ func at(code finding.Code, n *source.Node, units []finding.Unit, format string, 
 	return finding.Finding{
 		Code:     code,
 		Severity: finding.Error,
-		Position: finding.Position{File: n.File, Line: n.Line, Column: n.Column},
+		Position: pos(n),
 		Message:  fmt.Sprintf(format, args...),
 		Units:    units,
 	}
+}
+
+func pos(n *source.Node) finding.Position {
+	return finding.Position{File: n.File, Line: n.Line, Column: n.Column}
 }

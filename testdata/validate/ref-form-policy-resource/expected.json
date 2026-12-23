@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/policies/audit-log.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

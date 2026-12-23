@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: load-test
+spec:
+  ref: billing:rate-limit
+  binding: baseline
+  mode: skip
+  scope: { api: billing:invoices }
+  reason: Load test
+  expires: 2027-09-30

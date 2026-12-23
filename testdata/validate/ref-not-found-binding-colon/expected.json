@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 7,
+      "column": 12,
+      "message": "binding: binding \"a:b:c\" does not exist on the platform"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

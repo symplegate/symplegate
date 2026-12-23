@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "API_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 28,
+      "message": "apis.invoices.environments[1]: environment \"staging\" does not exist"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/environments/staging.yaml",
+      "line": 7,
+      "column": 1,
+      "message": "the file is not valid YAML"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

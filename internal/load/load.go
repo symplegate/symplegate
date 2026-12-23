@@ -1,7 +1,6 @@
 package load
 
 import (
-	"cmp"
 	"fmt"
 	"io/fs"
 	"os"
@@ -371,7 +370,9 @@ func newResource(f *File, doc *source.Document) *Resource {
 }
 
 // group reads the group of a Group, GroupOverride or Contract on its own, so
-// that SOURCE_GROUP and GROUP_MISSING need no complete identity.
+// that SOURCE_GROUP and GROUP_MISSING need no complete identity. A contract
+// has a group only if its api has the form <group-path>:<name>; otherwise
+// REF_FORM reports it and SOURCE_GROUP does not (spec 001, References).
 func group(kind model.Kind, root *source.Node) (string, *source.Node, bool) {
 	switch kind {
 	case model.KindGroup, model.KindGroupOverride:
@@ -384,7 +385,7 @@ func group(kind model.Kind, root *source.Node) (string, *source.Node, bool) {
 		if !ok {
 			return "", nil, false
 		}
-		g, ok := model.ReferenceGroup(api)
+		g, _, ok := model.ParseReference(api)
 		return g, n, ok
 	}
 	return "", nil, false
@@ -450,9 +451,7 @@ func position(n *source.Node) finding.Position {
 	return finding.Position{File: n.File, Line: n.Line, Column: n.Column}
 }
 
-func comparePosition(a, b finding.Position) int {
-	return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Column, b.Column))
-}
+func comparePosition(a, b finding.Position) int { return finding.ComparePosition(a, b) }
 
 // checkDuplicates reports LOAD_DUPLICATE among the resources that are left;
 // the first in sort order stays.

@@ -62,15 +62,18 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Rules: references, groups, clients and APIs
 
-- [ ] A finding that occurs only after merging and points to `group.yaml` moves to the override value that takes part (spec 001, Overrides)
-- [ ] References: `REF_NOT_FOUND`, `REF_CROSS_GROUP`, `REF_VERSION`, `REF_FORM`
-- [ ] Groups, clients, APIs: `GROUP_OWNER`, `CLIENT_ID_DUPLICATE`, `CLIENT_CREDENTIAL_VERSION`, `API_HOST_DUPLICATE`, `API_ROUTE_DUPLICATE`, `API_ENVIRONMENT`, `API_UPSTREAM_TLS`
+- [x] A finding that occurs only after merging and points to `group.yaml` moves to the override value of its resource that takes part; a finding that involves two resources carries both occurrences and points to the one from an override (spec 001, Overrides; Findings that involve two resources)
+- [x] Lookups: clients, environments, definitions by version, named policies up the tree, bindings of a level; whether a position lies in an override of the variant
+- [x] References: `REF_NOT_FOUND`, `REF_CROSS_GROUP`, `REF_VERSION`, `REF_FORM`; `SOURCE_GROUP` only for a contract `api` in the form `<group-path>:<name>`
+- [x] Groups, clients, APIs: `GROUP_OWNER`, `CLIENT_ID_DUPLICATE`, `CLIENT_CREDENTIAL_VERSION`, `API_HOST_DUPLICATE`, `API_ROUTE_DUPLICATE`, `API_ENVIRONMENT`, `API_UPSTREAM_TLS`; `methods: []` is `SCHEMA`
+- [x] Cases: one per clause, plus findings only in an environment, moved findings and follow-up findings
 
 ## Rules: definitions and policy entries
 
 - [ ] Compile each `configSchema` with the extension vocabulary; validation without `required`
 - [ ] Definitions: `DEF_SCHEMA_INVALID`, `DEF_WHEN`, `DEF_PHASE`, `DEF_SERVICE_IMAGE_CONFLICT`
 - [ ] Policy entries: `POLICY_ENTRY_FORM`, `POLICY_CONFIG`, `POLICY_DIRECTION`, `POLICY_PHASE_OUTSIDE_BINDING`, `POLICY_CREDENTIAL_LITERAL`, `POLICY_DUPLICATE_IN_CHAIN`
+- [ ] Case: an entry with `POLICY_ENTRY_FORM` still has its references checked (spec 001, Follow-up findings)
 - [ ] Mask values of `x-type: credential` properties in all outputs
 
 ## Rules: plans and contracts

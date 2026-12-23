@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 21,
+      "message": "exemptions.load-test.scope.api: api \"receipts\" does not exist in group billing"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

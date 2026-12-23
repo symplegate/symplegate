@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_ROUTE_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 19,
+      "message": "apis.invoices.routes[2].path: the same path as apis.invoices.routes[0], with an overlapping method"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

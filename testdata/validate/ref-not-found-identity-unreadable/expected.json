@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 4,
+      "column": 11,
+      "message": "client: group \"sales/orders\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: must be a string"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

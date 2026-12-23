@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: must be a definition name without version"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

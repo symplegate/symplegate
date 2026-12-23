@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "CLIENT_CREDENTIAL_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 43,
+      "message": "clients.billing-app.credential.version: only a vault secret store has versions (in test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

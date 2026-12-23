@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.dev.yaml",
+      "line": 9,
+      "column": 52,
+      "message": "apis.invoices.upstreamTls.clientCertificate.version: only a vault secret store has versions (in dev)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

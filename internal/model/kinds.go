@@ -131,16 +131,6 @@ func ParseReference(s string) (group, name string, ok bool) {
 	return g, n, true
 }
 
-// ReferenceGroup returns the group of a reference <group-path>:<name>,
-// whether or not the name is valid.
-func ReferenceGroup(s string) (string, bool) {
-	g, _, found := strings.Cut(s, ":")
-	if !found || strings.HasPrefix(g, "/") {
-		return "", false
-	}
-	return ParseGroupPath(g)
-}
-
 // Within reports whether group is the group base or lies below it.
 func Within(group, base string) bool {
 	return group == base || strings.HasPrefix(group, base+"/")

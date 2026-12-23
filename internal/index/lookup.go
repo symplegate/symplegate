@@ -1,0 +1,171 @@
+package index
+
+import (
+	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/source"
+)
+
+// The lookups the rules on references need (spec 001, References). Whether
+// a target exists is the same in every variant, because an override can
+// neither add nor remove clients, APIs, plans or named policies and the
+// platform resources are shared; only its parts can be unknown in a variant.
+
+// FromOverride reports whether a position lies in a GroupOverride merged
+// into the variant, always false for the base. It compares positions, not
+// files, because a Group and its GroupOverride may share a file, and not
+// nodes, because the merge builds new nodes for maps and lists.
+func (ix *Index) FromOverride(p finding.Position) bool { return ix.overridden[p] }
+
+// mark records the position of a node and of every node below it.
+func mark(n *source.Node, set map[finding.Position]bool) {
+	if n == nil {
+		return
+	}
+	set[finding.Position{File: n.File, Line: n.Line, Column: n.Column}] = true
+	for _, c := range n.Content {
+		mark(c, set)
+	}
+}
+
+// EnvironmentNamed looks up an Environment by name. One the load stage left
+// out whose name can be read exists, but is unknown.
+func (ix *Index) EnvironmentNamed(name string) Status {
+	if _, ok := ix.Environments[name]; ok {
+		return Found
+	}
+	if ix.targets[model.Identity{Kind: model.KindEnvironment, Name: name}] {
+		return Unknown
+	}
+	return NotFound
+}
+
+// Client looks up a client in a group: unknown if the group's clients are.
+// A client with a SCHEMA finding still exists.
+func Client(g *model.Group, name string) Status {
+	if g.Clients.Unknown {
+		return Unknown
+	}
+	if _, ok := g.Clients.V[name]; ok {
+		return Found
+	}
+	return NotFound
+}
+
+// APIIn looks up an API in a group, like Client.
+func APIIn(g *model.Group, name string) Status {
+	if g.APIs.Unknown {
+		return Unknown
+	}
+	if _, ok := g.APIs.V[name]; ok {
+		return Found
+	}
+	return NotFound
+}
+
+// Definition looks up a definition reference without prefix (spec 001,
+// Definition references). NotFound means no definition of the name, active
+// or left out by the load stage; NoVersion means no version of it matches.
+// Found returns the highest active version that matches, for the bare name
+// the highest active version. A reference is unknown, with no finding, when
+// the highest match is a definition the load stage left out, or when
+// nothing matches and a definition of the name has a version of another
+// form, which counts for its name.
+func (ix *Index) Definition(r model.DefinitionRef) (*model.PolicyDefinition, Status) {
+	active, left := ix.Definitions[r.Name], ix.leftDefinitions[r.Name]
+	if len(active) == 0 && len(left) == 0 {
+		return nil, NotFound
+	}
+	if r.Form == model.FormName {
+		if len(active) == 0 {
+			return nil, Unknown
+		}
+		return active[len(active)-1], Found
+	}
+	var best *model.PolicyDefinition
+	bestLeft, other := "", false
+	for _, d := range active {
+		v := d.ID.Version
+		switch {
+		case !model.ValidVersion(v):
+			other = true
+		case r.Matches(v) && (best == nil || model.CompareVersions(v, best.ID.Version) > 0):
+			best = d
+		}
+	}
+	for _, v := range left {
+		switch {
+		case !model.ValidVersion(v):
+			other = true
+		case r.Matches(v) && (bestLeft == "" || model.CompareVersions(v, bestLeft) > 0):
+			bestLeft = v
+		}
+	}
+	switch {
+	case best == nil && bestLeft == "" && other:
+		return nil, Unknown
+	case best == nil && bestLeft == "":
+		return nil, NoVersion
+	case best == nil, bestLeft != "" && model.CompareVersions(bestLeft, best.ID.Version) > 0:
+		return nil, Unknown
+	}
+	return best, Found
+}
+
+// NamedPolicy looks up a named policy for an entry written in the group
+// from, or on the platform if from is empty: in the policies of that group,
+// then of each group above it, then among the platform's Policy resources
+// (spec 001, Policy entries). A group above that is not among the inputs
+// is passed over; one the load stage left out, or whose policies are
+// unknown, makes the result unknown.
+func (ix *Index) NamedPolicy(from, name string) Status {
+	for p, ok := from, from != ""; ok; p, ok = model.ParentGroup(p) {
+		g, st := ix.Group(p)
+		if st == Unknown {
+			return Unknown
+		}
+		if st == NotFound {
+			continue
+		}
+		if g.Policies.Unknown {
+			return Unknown
+		}
+		if e, ok := g.Policies.V[name]; ok {
+			if e.Unknown {
+				return Unknown
+			}
+			return Found
+		}
+	}
+	if p, ok := ix.Policies[name]; ok {
+		if p.Spec.Unknown {
+			return Unknown
+		}
+		return Found
+	}
+	if ix.targets[model.Identity{Kind: model.KindPolicy, Name: name}] {
+		return Unknown
+	}
+	return NotFound
+}
+
+// Binding looks up the binding an exemption names: an entry of the
+// policyBindings of its group g, or a platform PolicyBinding if g is nil.
+func (ix *Index) Binding(g *model.Group, name string) Status {
+	if g != nil {
+		if g.PolicyBindings.Unknown {
+			return Unknown
+		}
+		if _, ok := g.PolicyBindings.V[name]; ok {
+			return Found
+		}
+		return NotFound
+	}
+	if _, ok := ix.PolicyBindings[name]; ok {
+		return Found
+	}
+	if ix.targets[model.Identity{Kind: model.KindPolicyBinding, Name: name}] {
+		return Unknown
+	}
+	return NotFound
+}

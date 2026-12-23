@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GROUP_OWNER",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 7,
+      "column": 10,
+      "message": "owner: must be a single e-mail address without display name (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

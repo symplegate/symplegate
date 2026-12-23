@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    billing-app: {}
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      upstreamTls: { clientCertificate: { credential: tls/invoices } }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  name: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      upstream: http://invoices.prod.internal

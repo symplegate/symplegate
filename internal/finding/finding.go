@@ -70,6 +70,11 @@ type Position struct {
 	Column int
 }
 
+// ComparePosition orders positions by file (byte by byte), line and column.
+func ComparePosition(a, b Position) int {
+	return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Column, b.Column))
+}
+
 // UnitKind is the kind of a scope unit.
 type UnitKind int
 
@@ -103,15 +108,23 @@ type Finding struct {
 	Position
 	Message string
 	Units   []Unit
+	// Parts are the positions of the other nodes of the same resource that
+	// take part. A finding that occurs only after merging and whose position
+	// lies outside the override moves to the first of them, in sort order,
+	// that lies in it (spec 001, Overrides).
+	Parts []Position
+	// Other is set for a finding that involves two resources: it is the same
+	// finding at the first occurrence, naming the later one, with the units
+	// of the first; the finding itself is at the later occurrence (spec 001,
+	// Findings that involve two resources).
+	Other *Finding
 }
 
 // Compare orders findings by file (byte by byte), line, column, code and
 // message.
 func Compare(a, b Finding) int {
 	return cmp.Or(
-		strings.Compare(a.File, b.File),
-		cmp.Compare(a.Line, b.Line),
-		cmp.Compare(a.Column, b.Column),
+		ComparePosition(a.Position, b.Position),
 		strings.Compare(string(a.Code), string(b.Code)),
 		strings.Compare(a.Message, b.Message),
 	)

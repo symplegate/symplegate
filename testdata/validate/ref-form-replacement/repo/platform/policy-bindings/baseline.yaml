@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: {}
+  require:
+    - ref: rate-limit@1
+      config: { requests: 50, per: 1s }
+  reason: Every API is rate-limited

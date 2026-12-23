@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_HOST_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/orders/group.test.yaml",
+      "line": 9,
+      "column": 13,
+      "message": "apis.orders.host: api billing:invoices has the same host (in test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

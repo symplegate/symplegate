@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 9,
+      "column": 17,
+      "message": "scope.api: must have the form <group-path>:<name>"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

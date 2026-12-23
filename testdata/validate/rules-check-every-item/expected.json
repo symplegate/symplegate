@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "CLIENT_CREDENTIAL_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 33,
+      "message": "clients.b.credential.version: must be 1 or more"
+    },
+    {
+      "code": "CLIENT_CREDENTIAL_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 33,
+      "message": "clients.c.credential.version: only a vault secret store has versions (in prod)"
+    },
+    {
+      "code": "API_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 28,
+      "message": "apis.b.environments[1]: environment \"nope\" does not exist"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 7,
+      "message": "apis.b.upstreamTls: needs an https upstream"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 21,
+      "column": 16,
+      "message": "apis.b.policies[0].ref: definition \"nope\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 13,
+      "message": "apis.b.routes[1]: path is missing"
+    },
+    {
+      "code": "API_ROUTE_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 25,
+      "column": 19,
+      "message": "apis.b.routes[2].path: the same path as apis.b.routes[0], with an overlapping method"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 3
+  }
+}

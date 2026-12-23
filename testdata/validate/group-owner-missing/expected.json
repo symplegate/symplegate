@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GROUP_OWNER",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: owner is missing on a top-level group"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

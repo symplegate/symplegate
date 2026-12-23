@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  name: sales/orders
+  environment: prod
+spec:
+  apis:
+    orders:
+      host: invoices.example.com

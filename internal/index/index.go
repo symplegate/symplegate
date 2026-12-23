@@ -50,6 +50,12 @@ type Index struct {
 	// targets are the identities of the documents the load stage left out
 	// that still count as reference targets.
 	targets map[model.Identity]bool
+	// leftDefinitions are the versions of the PolicyDefinitions among the
+	// targets, by name.
+	leftDefinitions map[string][]string
+	// overridden holds the position of every node of the GroupOverrides
+	// merged into the variant, nil for the base (FromOverride).
+	overridden map[finding.Position]bool
 }
 
 // Built is the result of Build.
@@ -129,6 +135,7 @@ func (bl *builder) build() []finding.Finding {
 		LabelDefinitions: map[string]*model.LabelDefinition{},
 		Rulesets:         map[string]*model.Ruleset{},
 		targets:          map[model.Identity]bool{},
+		leftDefinitions:  map[string][]string{},
 	}
 	bl.base = base
 	bl.groups = map[string]*load.Resource{}
@@ -146,6 +153,9 @@ func (bl *builder) build() []finding.Finding {
 		}
 		if r.Left {
 			base.targets[r.ID] = true
+			if r.Kind == model.KindPolicyDefinition {
+				base.leftDefinitions[r.ID.Name] = append(base.leftDefinitions[r.ID.Name], r.ID.Version)
+			}
 			continue
 		}
 		bl.add(r)
@@ -226,9 +236,11 @@ func (bl *builder) variant(env string) *Index {
 	ix.Env = env
 	ix.Environment = bl.base.Environments[env]
 	ix.Groups = maps.Clone(bl.base.Groups)
+	ix.overridden = map[finding.Position]bool{}
 	for _, o := range bl.overrides[env] {
 		if g, ok := bl.groups[o.ID.Name]; ok { // otherwise GROUP_MISSING, or a Group the load stage left out
 			ix.Groups[o.ID.Name] = bl.merge(g, o)
+			mark(o.Doc.Root.Get("spec"), ix.overridden)
 		}
 	}
 	ix.Contracts = nil
@@ -284,6 +296,9 @@ const (
 	// in a part that a SCHEMA finding leaves out, or the reference is
 	// malformed; checks that depend on it are skipped.
 	Unknown
+	// NoVersion means a definition of the name exists, but no version
+	// matches the reference (REF_VERSION).
+	NoVersion
 )
 
 // Group looks up a group by path.

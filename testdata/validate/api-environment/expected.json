@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "API_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 28,
+      "message": "apis.invoices.environments[1]: environment \"staging\" does not exist"
+    },
+    {
+      "code": "API_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 37,
+      "message": "apis.invoices.environments[2]: environment \"staging\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 2
+  }
+}

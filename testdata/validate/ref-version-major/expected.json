@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: definition \"jwt\" has no version that matches jwt@2"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

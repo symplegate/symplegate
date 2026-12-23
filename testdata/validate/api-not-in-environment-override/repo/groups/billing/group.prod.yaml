@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  name: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      policies:
+        - ref: nope@1
+      routes:
+        - { path: /invoices }
+        - { path: /invoices }

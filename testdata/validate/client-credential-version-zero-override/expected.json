@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "CLIENT_CREDENTIAL_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 8,
+      "column": 43,
+      "message": "clients.billing-app.credential.version: must be 1 or more (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

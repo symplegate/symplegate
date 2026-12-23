@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "API_HOST_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 9,
+      "column": 13,
+      "message": "apis.quotes.host: api billing:invoices has the same host"
+    },
+    {
+      "code": "API_HOST_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 10,
+      "column": 13,
+      "message": "apis.orders.host: api billing:invoices has the same host"
+    },
+    {
+      "code": "API_HOST_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 10,
+      "column": 13,
+      "message": "apis.orders.host: api sales:quotes has the same host (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 5
+  }
+}

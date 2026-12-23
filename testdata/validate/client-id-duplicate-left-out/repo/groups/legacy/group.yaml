@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1
+kind: Group
+metadata:
+  name: legacy
+spec:
+  owner: team-legacy@example.com
+  clients:
+    billing-app: {}
