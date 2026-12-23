@@ -1,0 +1,61 @@
+# 003 Tasks
+
+Work through in order, after the tasks of specs 001 and 002. Tick off each task when its tests pass. Tasks marked V1 can wait until the MVP is done.
+
+## Basics
+
+- [ ] `go-control-plane` as dependency, pinned Envoy version in one place, checked against `RENDER_ENVOY_VERSION`
+- [ ] Kind `Gateway`: schema, platform kind in spec 001, fields `apis`, `listener`, `envoy`, `agent`; findings `GATEWAY_NOT_FOUND`, `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`
+- [ ] Names: joining, shortening, uniqueness; property test
+- [ ] Canonical YAML from proto messages; determinism test
+- [ ] `API_ROUTE_PATH` in `gwr validate`
+
+## Listeners, routes, clusters
+
+- [ ] Public listener and `rds/gwr---ingress.yaml` with `404 unknown_host`
+- [ ] Group listeners as internal listeners, hairpin clusters with raised limits, HCM settings
+- [ ] Virtual hosts and routes: matches, order, rewrite, `Host` with `hostHeader`, route names and metadata
+- [ ] Upstream clusters: DNS or static, TLS with SNI and host name check
+- [ ] Error format: mapping table in both HCMs
+- [ ] End-to-end fixture with file xDS; tests for client IP, path normalization, error codes, large uploads
+
+## Policies
+
+- [ ] Splitting by direction, `RENDER_ORDER`
+- [ ] Slot assignment and per-route differences, slot count
+- [ ] Self-check and property test
+- [ ] Adapter interface, registry, `DEF_ADAPTER_UNKNOWN`, `DEF_ADAPTER_SCHEMA`, adapter schemas in `gwr schema export`
+- [ ] Adapters `jwt_authn`, `rbac`, `local_ratelimit`, `cors` with preflight route, `header_mutation`, `buffer`
+- [ ] `ext_proc` request bodies in full-duplex mode, `context.maxRequestBytes` from the size limit policy, `context.timeoutMs` from the definition's `timeout`; response bodies in the same mode
+- [ ] Adapters `gwr.route` with `RENDER_CONFLICT`, and `gwr.access_log`
+- [ ] Escaping of `%` and regular expressions; fuzz test
+- [ ] JSON document for custom policies, `needs`, `DEF_NEEDS`
+- [ ] Wasm adapter: VM per digest, failure policy, artifacts in the manifest
+- [ ] `gwr.contract_rate_limit` with descriptors per plan and per override
+- [ ] `ext_proc` adapter for local services, `RENDER_CONFIG_SIZE`, validator data in `files/`
+- [ ] `ext_authz` adapter; external services with `RENDER_SERVICE_ADDRESS` (V1)
+
+## Credentials and TLS
+
+- [ ] Placeholders in the JSON document and in SDS files, manifest entries, `RENDER_CREDENTIAL_TARGET`
+- [ ] `upstreamTls` with SDS secret and CA (V1)
+
+## Lifecycle, slices, manifest
+
+- [ ] Lifecycle headers and `410 api_sunset` (V1)
+- [ ] All slices, differences, `schedule`; consistency test against runs with `--now`
+- [ ] Manifest: artifacts, services, credentials, `agent.minVersion` with `BUNDLE_AGENT_VERSION` and `BUNDLE_AGENT_BEHIND`, fields from `Environment`
+- [ ] `RENDER_SUBSCRIPTIONS`
+
+## Command and validation
+
+- [ ] `gwr render` with inputs and scope options of spec 001, and `partial`
+- [ ] `--validation-dir` and `--wasm-dir`, no-op module, test values
+- [ ] CI job: `envoy --mode validate` on every golden case
+
+## Acceptance
+
+- [ ] One golden test case per finding
+- [ ] End-to-end tests for acceptance criteria 6 to 15, every adapter inside a slot
+- [ ] Benchmark of acceptance criterion 19
+- [ ] Set status in `spec.md` to "implemented"

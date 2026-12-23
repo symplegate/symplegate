@@ -26,8 +26,8 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | ID | Policy | Implementation | Phase |
 | --- | --- | --- | --- |
 | A-01 | Validate JWT: signature, issuer, audience, expiry, JWKS | Envoy `jwt_authn` | MVP |
-| A-02 | Client ID and secret via HTTP Basic | Envoy `basic_auth` | MVP |
-| A-03 | Client ID and secret in custom headers | Wasm or `ext_authz` | V1 |
+| A-02 | Client ID and secret via HTTP Basic | Wasm (`client-contract`); Envoy's `basic_auth` supports only SHA-1 hashes and no contracts (spec 003) | MVP |
+| A-03 | Client ID and secret in custom headers | Wasm (`client-contract`, the same module as A-02; spec 003) | MVP |
 | A-04 | API key | Envoy `api_key_auth` | V1 |
 | A-05 | IP allow list and deny list | Envoy `rbac` | MVP |
 | A-06 | Access by scopes, roles and claims | Envoy `jwt_authn` + `rbac` | V1 |
@@ -42,8 +42,8 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 
 | ID | Policy | Implementation | Phase |
 | --- | --- | --- | --- |
-| V-01 | OAS validator: path, method, parameters, headers, body; report or reject | external service (`ext_proc`) | V1 |
-| V-02 | WSDL validator: SOAP envelope, operation, XSD; report or reject | external service (`ext_proc`) | V1 |
+| V-01 | OAS validator: path, method, parameters, headers, body; report or reject | external service (`ext_proc`) | MVP (decided, open decision 3) |
+| V-02 | WSDL validator: SOAP envelope, operation, XSD, incl. MTOM messages (required, Andreas, 2026-12-23; BiPRO norm 430) | external service (`ext_proc`) | MVP (decided, open decision 3) |
 | V-03 | JSON Schema validation without a full OAS | external service (`ext_proc`) | Later |
 | V-04 | Validate responses against OAS or WSDL, report only or block | external service (`ext_proc`) | Later |
 | V-05 | Maximum size of body and headers | Envoy `buffer` + HCM limits | MVP |
@@ -52,6 +52,7 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | V-08 | CORS | Envoy `cors` | MVP |
 | V-09 | CSRF protection | Envoy `csrf` | Later |
 | V-10 | WAF with OWASP rules | Coraza as Wasm module | Later |
+| V-11 | Size limit that only counts bytes while streaming, without holding the body; backends must cope with aborted requests (spec 003, "Request bodies") | custom policy (Wasm) | Later |
 
 ### Traffic Management
 
@@ -151,7 +152,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-06 | `test` | run sample requests against an API | V1 |
 | C-07 | `policy new` | scaffold a custom policy | Later |
 | C-08 | Output as JSON and JUnit, stable exit codes | for all commands | MVP |
-| C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | V1 |
+| C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | MVP (decided, open decision 3) |
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
 | C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--context` with `repository` or `platform`; details in spec 001 | MVP |
@@ -159,23 +160,24 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-14 | `report` | governance report: which API meets which rule, exemptions, lifecycle and affected clients; details in spec 008 | V1 |
 | C-15 | `document import` | copy an API document into the configuration repository and set it at the API, without Git or network access; details in spec 009 (proposal) | V1 |
 | C-16 | Explicit inputs | for all commands that read resources: `--platform <path>` and `--source [<group-path>=]<path>` name the files and what they may define; nothing is derived from directory or file names (decided, open decision 27; details in spec 001) | MVP |
+| C-17 | `catalog import` | copy the standard definitions of a release into the configuration repository, one document per version, without changing existing versions; the result is committed (decided, open decision 12) | MVP without verification; V1 verifies the catalog signature (I-10) |
 
 ### Extensions and Artifacts
 
 | ID | Feature | Phase |
 | --- | --- | --- |
 | E-01 | Custom policies as Wasm modules | MVP |
-| E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | V1 |
+| E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | MVP for local `ext_proc` services (E-11), V1 for `ext_authz` and services outside the pod |
 | E-03 | Policy catalog with version, schema, description and examples | V1 |
-| E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | V1 |
+| E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | MVP for Wasm, OAS, WSDL and XSD, V1 for CA bundles |
 | E-05 | Sources: OCI registry and local OCI image layout (narrowed, decided) | MVP |
 | E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |
 | E-07 | Verify signatures, approved sources only; details in I-01 to I-13 | V1 |
 | E-08 | Swap at runtime without dropping connections | V1 |
 | E-09 | Local state across agent restarts; new pods start from a registry mirror in the cluster (decided) | V1 |
 | E-10 | SDK and test harness for custom Wasm policies | V1 |
-| E-11 | Local `ext_proc` services in the gateway pod, reachable only via Unix socket | V1 |
-| E-12 | Load validator data (OAS, WSDL, XSD) at runtime without restarting the validator | V1 |
+| E-11 | Local `ext_proc` services in the gateway pod, reachable only via Unix socket | MVP |
+| E-12 | Load validator data (OAS, WSDL, XSD) at runtime without restarting the validator | MVP |
 | E-13 | Generic `ext_proc` host that runs Wasm modules outside Envoy | Later |
 
 ### Credentials
@@ -300,7 +302,6 @@ implementation:
   type: wasm
   image: registry.internal/gateway/policies/header-guard:1.0.0
   digest: sha256:4b1e...
-  onFailure: deny
 
 # external service
 implementation:
@@ -324,7 +325,7 @@ Envoy rates the security posture of its Wasm extension as unknown and recommends
 
 - **Only platform modules.** Wasm modules are built, signed and pinned by digest by the platform team (E-06, E-07). Teams can propose modules but cannot load their own.
 - **Artifacts are not public.** The registry is private and holds only compiled binaries, not source code. This does not replace the other measures, since a binary can be analyzed.
-- **Fail closed.** Wasm policies use `onFailure: deny`.
+- **Fail closed.** If a Wasm policy fails, the request is denied; there is no option to let it pass (specs 001 and 003).
 - **Isolation from secrets.** The Vault token stays in the agent container, not in Envoy (see Agent as Sidecar).
 - **Untrusted bodies go to `ext_proc`.** Decided: parsing untrusted bodies (V-01 to V-04, V-06, X-03) runs in a separate process via `ext_proc`, not in Envoy, so a parser flaw cannot affect Envoy or other APIs (see Local ext_proc Services). Wasm stays for small logic on headers.
 - **Proposal:** the test harness (E-10) includes fuzzing with malformed input.
@@ -808,7 +809,7 @@ spec:
 - **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error. The gateway switches at the expiry instant by itself, as for contracts, and `gwr validate` already checks the state after expiry when the exemption is written (spec 002).
 - **Not exemptible** is anything marked `exemptible: false`.
 
-In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `disabled: true`. This has not yet been tested in a running Envoy.
+In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `disabled: true` (tested, spec 003).
 
 ### Traceability
 
@@ -882,8 +883,8 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 | Step | Does | Result |
 | --- | --- | --- |
 | Pipeline | check schema, references, contracts, prohibitions and required policies | errors in the pull request |
-| `gwr render` | resolve bindings and cascade, order filter chains by phase and direction, turn contracts into rate-limit entries | LDS, CDS, RDS and ECDS with placeholders for credentials |
-| Pipeline | `envoy --mode validate` against the result | Envoy confirms the configuration |
+| `gwr render` | resolve bindings and cascade, order filter chains by phase and direction, turn contracts into rate-limit entries | LDS, CDS, RDS and SDS with placeholders for credentials |
+| Pipeline | `envoy --mode validate` against a self-contained copy of the result, one per time slice (spec 003) | Envoy confirms the configuration |
 | `gwr bundle` | pack the rendered files, validator data and manifest | bundle as a local OCI artifact |
 | `gwr push` | push the bundle to the OCI registry, move the environment's tag; cosign signs in between if required (spec 007) | versioned bundle, rollback by moving the tag back to the previous one |
 | Agent | load bundle and artifacts, insert credentials, write files via atomic rename | final files for Envoy |
@@ -897,7 +898,7 @@ Decided. `gwr` does not read Git: no branches, no history. The pipeline checks o
 
 Proposal (G-12). Promotion between environments is checked on the file system as well, neither against Git nor against the registry. An `Environment` can require that a revision went through another environment first, e.g. `promotion: { after: [test] }` in `prod`. `gwr render` copies the rule into the bundle manifest. The pipeline provides the bundle of the earlier stage as a file, usually an artifact of the same pipeline run, and `gwr push --promoted-from <test bundle>` checks the receipt that `push` wrote next to the test bundle: environment `test`, same gateway, same revision (details in spec 005). `push` thus stays the only command with network access, and only for uploading.
 
-Whether `envoy --mode validate` also loads the LDS, CDS, RDS and ECDS files referenced via `path_config_source` is not documented (assessed only, [command line options](https://www.envoyproxy.io/docs/envoy/latest/operations/cli)). The end-to-end tests check this. If it does not, the pipeline starts Envoy briefly with the rendered files instead and reads `update_success` and `update_rejected`.
+`envoy --mode validate` does not load files referenced via `path_config_source`: it reports success even with a broken `lds.yaml` (tested with 1.36.2 and 1.40.2). `gwr render --validation-dir` therefore also writes one self-contained configuration per time slice for this check, with everything inline and test values instead of placeholders (spec 003).
 
 In the pipeline Envoy validates with placeholders only. An error caused by real values shows up on the gateway. Envoy then rejects the update and keeps the previous configuration; the agent reports it.
 
@@ -907,7 +908,7 @@ Decided: the agent runs as a native sidecar in the same pod as the official Envo
 
 1. **Startup:** it writes the bootstrap, authenticates to Vault with the pod's ServiceAccount, loads bundle and artifacts, verifies signatures and digests, and writes all files. Only then does Envoy start.
 2. **Running:** it checks the environment tag every 30 seconds and the credential values every 15 minutes by default; both can be set per gateway and environment (decided). It renews its Vault token and rewrites only affected files. At every time slice boundary of the bundle it switches to the next slice, so contracts and exemptions expire on time without a pipeline run (decided, spec 002).
-3. **After every change:** it writes in stages, so that clusters exist before routes and RDS and ECDS files before the listeners that reference them. After each stage it checks via the Unix socket that Envoy reports the version it wrote for every file (`version_text`, set from `version_info`; documented in the source). If Envoy rejects a file, the agent writes back the previous files, so disk and running configuration match again. It reports version and result as metrics and in a status endpoint.
+3. **After every change:** it writes in stages, so that clusters exist before routes and route files before the listeners that reference them. After each stage it checks via the Unix socket that Envoy reports the version it wrote for every file (`version_text`, set from `version_info`; documented in the source). If Envoy rejects a file, the agent writes back the previous files, so disk and running configuration match again. It reports version and result as metrics and in a status endpoint.
 4. **On demand:** an endpoint triggers an immediate update, e.g. to suspend a client.
 5. **Shutdown:** Envoy's `preStop` hook calls the agent's `/envoy/drain`. The agent starts Envoy's graceful drain via the admin socket, stops writing files and answers once the drain time has passed; only then does Kubernetes send `SIGTERM` to Envoy (decided, Andreas, 2026-12-22). A NetworkPolicy keeps other pods away from the drain port.
 
@@ -927,7 +928,7 @@ spec:
         - { name: admin, mountPath: /var/run/envoy }
   containers:
     - name: envoy
-      image: envoyproxy/envoy:v1.36.2
+      image: envoyproxy/envoy:v1.40.2
       args: ["--drain-time-s", "30", ...]
       readinessProbe:                # served by the agent (proposal, spec 004)
         httpGet: { path: /envoy/ready, port: 8081 }
@@ -959,13 +960,13 @@ implementation:
   digest: sha256:4b1e...
 ```
 
-The agent puts the module into the shared volume and only then writes the ECDS file that points to it via `vm_config.code.local`. Envoy thus never sees a reference to a missing module. The agent deletes old modules only once no ECDS file points to them anymore.
+The agent puts the module into the shared volume and only then writes the route file whose policies point to it via `vm_config.code.local`. Envoy thus never sees a reference to a missing module. The agent deletes old modules only once no configuration points to them anymore.
 
 ### Local ext_proc Services
 
 Decided: validators that parse untrusted bodies run as separate containers in the gateway pod and talk to Envoy via gRPC over a Unix socket in a shared volume. They are never in the agent container, which holds the Vault token, and they receive no secrets.
 
-- **Unix socket:** Envoy supports Unix domain socket addresses (`pipe`, [address.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/address.proto)). `ext_proc` references a cluster via `envoy_grpc`; that cluster gets a `pipe` endpoint and HTTP/2. The combination has not yet been tested in a running Envoy.
+- **Unix socket:** Envoy supports Unix domain socket addresses (`pipe`, [address.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/address.proto)). `ext_proc` references a cluster via `envoy_grpc`; that cluster gets a `pipe` endpoint and HTTP/2. The combination works (tested, spec 003).
 - **Fail closed:** `failure_mode_allow` defaults to `false` and `message_timeout` to 200 ms ([ext_proc.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/extensions/filters/http/ext_proc/v3/ext_proc.proto)). If the validator crashes or hangs, only the affected request is rejected.
 - **Size limits stay in Envoy** (V-05), so oversized bodies never reach the validator.
 
@@ -1010,9 +1011,39 @@ The first level covers V-01 and V-02, where the specs change often and the valid
 /etc/gwr/files/<group-path>/<digest>/...   # validator data, written by the agent
 ```
 
-As with Wasm, the agent writes the data first and only then the ECDS file that points to it. The validator watches its directory and switches atomically.
+As with Wasm, the agent writes the data first and only then the configuration that points to it. The validator watches its directory and switches atomically.
 
 `local` is used instead of `sidecar` because the same definition applies to Docker Compose and VMs. If two definitions use the same `service`, they must point to the same image and digest; otherwise validation fails.
+
+### Candidates for XSD Validation
+
+The WSDL validator (V-02) needs a library that checks XML against XSD 1.0. Go's standard library has none. Three candidates were tried on 2026-12-23 with throwaway programs outside the repository, before open decision 10 was made. All statements in this section are tested unless marked otherwise.
+
+**W3C test suite for XSD 1.0:** 39,224 tests that apply to XSD 1.0 and whose files are all present in the copy used. The percentage is the share of tests whose result matches the expected one.
+
+| Candidate | Schema tests (14,359) | Instance tests (24,865) | Notes |
+| --- | --- | --- | --- |
+| Java, validation API of JDK 21 | 99.55 % | 99.80 % | one `OutOfMemoryError` with 2 GB of heap and the processing limits switched off |
+| Go, `github.com/jacoelho/xsd` v0.7.8 | 98.66 % | 99.60 % | refuses 162 schemas as unsupported, nearly all because of `xs:redefine`; without them 99.78 % and 99.97 %; no crash, no timeout |
+| libxml2 2.9.14 through `xmllint` | 96.81 % | 99.60 % | accepts 415 invalid schemas; 3 schemas take more than 30 seconds; the 77 tests with several schema documents are left out |
+
+**SOAP messages:** a SOAP 1.2 envelope and two schemas as they appear inline in a WSDL (import without `schemaLocation`, abstract types with `xsi:type`, enumerations, patterns, an extension point with `xs:any`), with 20 messages.
+
+- The Go library and Java give the expected verdict, with one difference: Java accepted a `DOCTYPE` with an internal entity although `disallow-doctype-decl` was set on the `Validator`. The Go library refuses every `DOCTYPE`.
+- Without hardening Java reads a local file through an external entity; with `accessExternalDTD` set to an empty value it refuses.
+- Java resolves an import without `schemaLocation` only if the imported schema was passed first; the Go library accepts any order.
+- libxml2 accepts an invalid `base64Binary` value.
+- All three reject a body with `xop:Include`. MTOM therefore has to be handled by the validator itself, in any language. MTOM support is required (Andreas, 2026-12-23); how the validator reads the multipart body and treats `xop:Include` belongs to the validator spec.
+- The Go library refuses a schema with `xs:redefine` when it is compiled, so such a document fails in the pipeline and not at runtime.
+
+**Large messages:** 37 MB with 260,000 elements take the Go library 0.46 s with a peak of 5 MB of memory, Java 1.0 s with 204 MB (`-Xmx512m`). 50 MB with one base64 value of 48 MB take the Go library 0.68 s with 222 MB and Java 0.39 s with 324 MB. The Go library limits one value to 4 MiB by default; the limit was raised for this test.
+
+**What the tests do not show:**
+
+- The Go library ships the W3C suite as its own test corpus, so it was developed against it. It is young and has one author: first release in January 2026, 98 releases until v0.7.8 of 2026-12-22, 3 stars on GitHub, 4 public modules import it (documented, Go module proxy, GitHub and [pkg.go.dev](https://pkg.go.dev/github.com/jacoelho/xsd)). Its interface may change before version 1.0, and it requires the newest Go release. It was chosen with these safeguards (decided, open decision 10): the version is pinned, the W3C suite and our own samples run in CI on every update, and XSD validation stays behind a narrow internal interface, so the library can be maintained here (MIT) or replaced by a Java service. It supports no `xs:redefine`, no DTDs and no XML 1.1 (documented).
+- libxml2 was tried in the installed version, not the current one, and not through a Go binding. Its maintainer stepped down in 2025 and the project was marked as unmaintained in December 2025 ([Linuxiac](https://linuxiac.com/libxml2-becomes-officially-unmaintained/)); new maintainers took over since (reported, not verified).
+- BiPRO messages are a main use of WSDL validation (Andreas, 2026-12-23). Their schemas are available to members only and were not tested. BiPRO norm 430 uses MTOM (documented by a provider's [interface description](https://www.conceptif.de/bipro/BiPRO-Webservice-Schnittstellenbeschreibung-ConceptIF-NORM-430.4.pdf)).
+- A Java service is a second tool chain and needs its own implementation of what the Go `ext_proc` library provides (assessed).
 
 ### Integrating Local Services
 
@@ -1041,7 +1072,7 @@ kind: Gateway
 metadata:
   name: main
 spec:
-  envoy: { image: envoyproxy/envoy:v1.36.2, digest: sha256:... }
+  envoy: { image: envoyproxy/envoy:v1.40.2, digest: sha256:... }
   agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:... }   # tag = release version (spec 004)
   replicas: 3
   resources:
@@ -1087,7 +1118,7 @@ gwr workload verify <manifest.yaml | ->
 | Part | Rendered by | Reaches the pod via | Changes take effect |
 | --- | --- | --- | --- |
 | Bootstrap: node, admin socket, `path_config_source` for `lds.yaml` and `cds.yaml`, stats sinks | `gwr workload render` | environment variable `GWR_ENVOY_BOOTSTRAP` of the agent container; the agent writes it to `/etc/envoy/generated/bootstrap.yaml` before Envoy starts | by a rollout: a changed bootstrap changes the pod spec, and Envoy reads the bootstrap only at startup |
-| LDS, CDS, RDS, ECDS, SDS | `gwr render` | bundle in the OCI registry, written by the agent into the `generated` volume | at runtime, without restart |
+| LDS, CDS, RDS, SDS | `gwr render` | bundle in the OCI registry, written by the agent into the `generated` volume | at runtime, without restart |
 
 The bootstrap does not go into a ConfigMap, because a changed ConfigMap alone does not restart the pod and would need a hash annotation, the fragment and the Kustomize patch would need one more resource, and Compose and VMs would need a different path. With the agent, the same mechanism works everywhere.
 
@@ -1125,14 +1156,15 @@ A fragment cannot enforce pod-level settings such as `automountServiceAccountTok
 ├── bootstrap.yaml         # written once at startup
 ├── lds.yaml               # listeners, filter chains
 ├── cds.yaml               # upstreams
-├── rds/<hcm>.yaml         # routes, one file per HCM
-├── ecds/<filter>.yaml     # configuration per filter, with hashes
+├── rds/<hcm>.yaml         # routes with their policies and hashes, one file per HCM
 ├── sds/<secret>.yaml      # mTLS to the backend
 └── wasm/<artifact>.wasm   # modules loaded by the agent
 /var/run/envoy/admin.sock  # admin interface
 ```
 
-A new contract changes only one ECDS file; Envoy does not replace a listener for it. Only new filters or a different order change `lds.yaml`.
+A new contract, a new policy or a different order changes only the route file of the group; Envoy does not replace a listener for it, and long-lived streams continue. The listeners contain only empty placeholders for policies, which the routes fill (decided, open decision 25).
+
+The previous plan was one ECDS file per filter. It does not scale: Envoy opens one inotify instance per watched file, Linux allows 128 per user and node by default, and Envoy aborts when the limit is exceeded, also while running (tested, spec 003).
 
 ### Later Stage
 
@@ -1196,12 +1228,12 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | JSON Schemas per kind | JSON | embedded in `gwr`, published for editors | G-01, G-02 | 001 |
 | Standard policy catalog | YAML, Markdown | `PolicyDefinition` files and one page per policy | E-03, chapter 4 | per policy |
 | Standard rulesets | YAML, Markdown | `Ruleset` and Spectral files in the catalog | P-10 | 008 |
-| Wasm policy modules, e.g. `client-contract`, `message-logging` | Go or Rust (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
+| Wasm policy modules, e.g. `client-contract`, `message-logging` | Go first, Rust if needed (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
 | Wasm SDK helpers and test harness | same as the modules | library, test tool with fuzzing | E-10 | open |
 | ext_proc library | Go | package: gRPC over Unix socket, data reload, startup probe | E-11, E-12 | open |
-| Local validators `oas` and `wsdl` | Go for OAS, WSDL open (open decision 10) | container images | V-01, V-02, V-04 | open |
+| Local validators `oas` and `wsdl` | Go (open decision 10) | container images | V-01, V-02, V-04 | open |
 | Generic ext_proc host | Go | container image | E-13 | later |
-| Workload rendering incl. Envoy bootstrap | Go, templates | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | later spec |
+| Workload rendering incl. Envoy bootstrap | Go, templates | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | later spec, needed for the MVP (C-09) |
 | Reference Helm chart and Compose setup | YAML | chart as OCI artifact, Compose file | R-03, C-05 | open |
 | Pipeline templates | YAML | GitHub Action, GitLab CI template | G-11 | open |
 | Example configuration repository | YAML | examples and test fixture | – | – |
@@ -1209,7 +1241,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 
 **Used, not built:** Envoy (official image, R-02), `envoyproxy/ratelimit` (T-02, T-03), Vault and cloud secret managers (S-03), an OCI registry, the OpenTelemetry Collector (O-06, O-07), OPA (A-08).
 
-**Envoy configuration is never maintained by hand.** In the tool repository it appears only as the bootstrap template of workload rendering, as golden files of renderer tests and as examples in [runtime/](runtime/). Generated LDS, CDS, RDS and ECDS files exist only in the bundle and on the gateway.
+**Envoy configuration is never maintained by hand.** In the tool repository it appears only as the bootstrap template of workload rendering, as golden files of renderer tests and as examples in [runtime/](runtime/). Generated LDS, CDS, RDS and SDS files exist only in the bundle and on the gateway.
 
 ### Contracts Between Components
 
@@ -1231,15 +1263,16 @@ Decided. All custom policies share one format, so the renderer needs one generic
 
 | Part | Wasm | ext_proc |
 | --- | --- | --- |
-| Configuration of the API | `config` as JSON in the plugin `configuration` | `config` as JSON in `grpc_initial_metadata` of the per-route overrides at the virtual host |
-| Configuration of a route | under a `gatewright` namespace in the route metadata, read via `xds.route_metadata` and `xds.route_name` | `grpc_initial_metadata` of the per-route overrides at the route |
-| Client context | `client_id` and contract from the dynamic metadata of `client-contract` | the same metadata, forwarded via `metadata_options` |
+| Configuration | one JSON document with `config`, `context` and, on request, `contracts`, as `StringValue` in the plugin `configuration` | the same document in the gRPC `initial_metadata` |
+| Configuration of a route | an own variant of the filter on that route with the merged configuration; the module needs no logic for routes | the same |
+| Client context | `client_id` and `plan` from the filter state that `client-contract` sets as Wasm properties | the same filter state, sent with `request_attributes` |
 | Data files | – | path under `/etc/gwr/files/<group-path>/<digest>/` in the configuration |
 | Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same |
-| Failure | `onFailure: deny` | `failure_mode_allow: false` |
+| Failure | always denied | `onFailure: deny` or `allow` |
 
-- **Documented:** Wasm extensions read attributes such as `xds.route_name` and `xds.route_metadata` via `get_property` ([attributes](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/advanced/attributes)). `ExtProcPerRoute` applies to a virtual host or a route, and its `overrides` include `grpc_initial_metadata` and `metadata_options` ([ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto)).
-- **Assessed, not tested:** reading dynamic metadata from another filter in Wasm, and size limits for configuration passed as gRPC metadata.
+- **Changed by spec 003** (proposal): the first version of this table used route metadata, `ExtProcPerRoute` and dynamic metadata. Every route now has its own policy chain (open decision 25, decided), so per-route overrides are no longer needed. A Wasm module written in Go stores its results as filter state, not as dynamic metadata (tested).
+- **Documented:** Wasm extensions read attributes such as `xds.route_name` and `xds.route_metadata` via `get_property` ([attributes](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/advanced/attributes)).
+- **Tested:** reading the client identity in a later Wasm module, in `ext_proc`, in the rate limit and in the access log. **Assessed:** size limits for configuration passed as gRPC metadata; spec 003 allows 16 KiB.
 - **Built-in Envoy filters stay outside this contract.** Each has its own configuration and its own per-route configuration (e.g. `jwt_authn` names a requirement per route, `local_ratelimit` sets its own token bucket), and some policies produce several Envoy resources, such as `jwt_authn` plus `rbac` for A-06 or a cluster for `ext_authz`. See open decision 11.
 
 ### Repositories
@@ -1270,7 +1303,7 @@ gatewright/
 │   ├── gwr/                      # CLI for pipelines and teams
 │   ├── gwr-agent/                # sidecar next to Envoy
 │   ├── oas-validator/            # local ext_proc service (V-01)
-│   └── wsdl-validator/           # local ext_proc service (V-02), if written in Go
+│   └── wsdl-validator/           # local ext_proc service (V-02)
 ├── internal/
 │   ├── finding/ source/ load/ schema/ merge/ model/ index/ validate/ report/   # spec 001
 │   ├── document/                 # files a document refers to (spec 001, extended by 009)
@@ -1315,9 +1348,9 @@ gatewright/
 - **`schemas/` at the top level:** editors and the non-Go parts reference the files directly, and `gwr schema export` writes the same files. A small package in `schemas/` embeds them, because `go:embed` cannot reach parent directories.
 - **Schemas check structure, rules check meaning:** decided (Andreas, 2026-12-22). The schemas check field names, types, fixed sets of values, required fields and value forms without a code of their own, such as a digest, a URL or a date. Every constraint with a finding code of its own, in any spec, is a rule in `gwr`, so a problem is reported once. Editors therefore see the structure but not those constraints.
 - **Spec 001 writes the schemas of the ten kinds of its layout:** decided (Andreas, 2026-12-22). They include the structural `Ruleset` schema and the fields that specs 002, 004, 007, 008 and 009 add, because unknown fields are errors; the rules of those specs stay with them. `promotion` in an `Environment` (spec 005) and the `Gateway` kind are not accepted until their specs add them to spec 001.
-- **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog. How the catalog gets into a configuration repository is open (open decision 12).
+- **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog. A command copies the catalog into a configuration repository, where it is committed (decided, open decision 12).
 - **Separate binaries for CLI and agent:** the agent holds the Vault token and needs neither the renderer nor the Envoy API types, so its image stays small and has fewer dependencies (assessed).
-- **End-to-end tests** run the gateway with the pinned Envoy and close the gaps marked "not yet tested" in this document: ext_proc over a Unix socket, `disabled: true` per route, `STRICT_DNS`, a rejected update keeping the previous configuration.
+- **End-to-end tests** run the gateway with the pinned Envoy and repeat everything that specs mark as tested with throwaway configurations, and close the remaining gaps such as `STRICT_DNS`.
 
 ### Versions and Releases
 
@@ -1343,7 +1376,7 @@ The specification is split into separate chapters so that format, runtime and po
 | 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, Exemption, Gateway; proposal: Ruleset | draft, see specs 001 and 008 |
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
 | 4 | Policy catalog | one page per policy: options, example, error codes | open |
-| 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | exists, needs revision |
+| 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | draft, see spec 003; the older runtime document needs revision |
 | 6 | Artifacts | sources, checksums, signatures, cache, swapping | draft: loading, cache and swapping in spec 004, signatures in spec 007 |
 | 7 | Credentials | sources, resolution, rotation, protection against disclosure | draft, see spec 004 (agent) and spec 001 (references) |
 | 8 | CLI and GitOps | commands, exit codes, pipeline flow, rollback | open |
@@ -1369,16 +1402,16 @@ The first three items affect architecture and MVP the most.
 
 1. **Where does TLS terminate?** Decided: at the upstream load balancer, not in Envoy. The hairpin architecture therefore stays.
 2. **How trustworthy are the clients?** Decided: not trusted. The first Wasm policies are still part of the MVP; the measures are listed under Choosing an Implementation Type.
-3. **What belongs in the MVP?** OAS and WSDL validation are in V1 because of the external service. If they are the main reason for the project, they should be in the MVP.
+3. **What belongs in the MVP?** Decided (Andreas, 2026-12-23): OAS and WSDL validation (V-01, V-02) must be in the MVP, like the policy for client ID and secret (A-02, A-03). What they need moves with them: local `ext_proc` services (E-11 and that part of E-02), validator data in the bundle (E-04) and its reload at runtime (E-12), because otherwise every changed OAS or WSDL file would need a rollout. `ext_authz`, services outside the pod, response validation (V-04) and the generic host (E-13) keep their phases. Follow-ups: open decision 10 (language of the WSDL validator) now blocks the MVP. The validators parse untrusted JSON and XML from their first version, so they refuse external entities and limit depth and size themselves; V-06 as a policy of its own stays in V1 (decided, Andreas, 2026-12-23). The pod needs the validator containers, so `workload render` (C-09) moves into the MVP as well (decided, Andreas, 2026-12-23): local services are configured in YAML like everything else (`PolicyDefinition` with `local`) and reach the pod through the command, not by hand. This holds for custom policies too, which were in the MVP as Wasm modules already (E-01) and are now also as local `ext_proc` services (E-11). The workload spec is therefore needed for the MVP. `workload verify` (C-10) and the hardening (R-14) stay in V1 (decided, Andreas, 2026-12-23).
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Decided: in Git as entries in `group.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
 6. **May the policy order be free?** Decided: fixed phases per direction; teams cannot choose a phase, their policies go to the definition's default phase. Only platform bindings set a phase, with `phase` in `require` or with `place` (see Enforcing Policies, spec 002).
 7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Decided: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod. Spec 002 supports this with `x-merge: max` over the order of an `enum`.
-8. **Is the gateway used internally or published?** This affects name, license and documentation.
-9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Proposal: Go, one tool chain for the whole project. The choice can be made per module and is invisible to teams, because `implementation` names only image and digest.
-10. **Which language for the WSDL validator?** XSD validation is weak in the Go ecosystem (assessed). Options are Go with libxml2 via cgo or a separate Java service. To be decided in the validator spec.
+8. **Is the gateway used internally or published?** Decided (Andreas, 2026-12-23): it becomes an open-source project as soon as the first runnable version with policies exists. Until then the repository stays private. Still open: the license, a check of the name, and what must be in place before the repository becomes public, such as contribution and security guidelines.
+9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Decided (Andreas, 2026-12-23): try Go first, one tool chain for the whole project. Rust stays the alternative if Go proves unsuitable for a module. The choice can be made per module and is invisible to teams, because `implementation` names only image and digest.
+10. **Which language for the WSDL validator?** Decided (Andreas, 2026-12-23): Go, with the pure Go library `github.com/jacoelho/xsd` for XSD validation, for the MVP and with safeguards. The library has one author and is younger than a year, so: its version is pinned, the W3C suite for XSD 1.0 and our own samples run in CI on every update, and XSD validation stays behind a narrow internal interface. A Java service remains the way out, because `gwr` and Envoy know a validator only by image, digest and socket. Rejected: Go with libxml2 via cgo. Tests and facts are in "Candidates for XSD Validation". Not checked: whether the BiPRO files in use contain `xs:redefine`, which the library does not support. This is not relevant for now (Andreas, 2026-12-23); such a file would fail in the pipeline when the schema is compiled, not at runtime.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
-12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
+12. **How does the standard catalog get into a configuration repository?** Decided (Andreas, 2026-12-23): a command copies the definitions of a release into the platform's configuration repository, and the result is committed; definitions always arrive via Git. The configuration repository stays the only source of truth, an update is a pull request with a visible diff, and a rollback of the repository restores the definitions too. Every version is a `PolicyDefinition` document of its own (`metadata.name` plus `metadata.version`, by convention `<name>/<version>.yaml`, spec 001), so the command adds new versions next to the existing ones and never changes a version that is already there (decided). Rejected: definitions built into `gwr`, because an update of `gwr` would then change policies without a commit in the configuration repository; a reference to a catalog version with a lock file, because the content would not be in the repository and adapted definitions would need a second mechanism. The command is `gwr catalog import` (C-17). In the MVP it copies without verifying; in V1 it verifies the signature of the catalog archive first (I-10, spec 007). Signing happens outside `gwr`, with cosign in the release pipeline of the tool repository; `gwr` only verifies, as for bundles (I-04). Open: the options of the command.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
 14. **Where do agents report their status?** Decided (Andreas, 2026-12-22): optional status records in a separate repository of the registry, written by the agents and read by `push --wait`; optionally signed (spec 007, I-14). Rejected: `push --wait` queries the agents' metrics in Prometheus, where the agents would need no write access but every installation would need a Prometheus-compatible system. See spec 004.
 15. **What happens if a client's hash is missing in the secret store?** Decided (Andreas, 2026-12-22): the agent denies only that client and applies the rest, because refusing the whole bundle would let one client without a hash block every change on the gateway. An unreachable store never counts as missing. See specs 004 and 005.
@@ -1391,4 +1424,6 @@ The first three items affect architecture and MVP the most.
 22. **What happens after the sunset date of an API?** Decided: configurable per API with `afterSunset`. `keep` only announces the date and leaves the API running, `gone` makes the gateway answer `410 Gone` from that date on, switched by a time slice. Proposal: `keep` is the default; the platform can prescribe a value with a ruleset. See spec 008.
 23. **How does `gwr` know the version of an API?** Decided: from the name. `invoices-v2` is version 2 of `invoices`, and a name without suffix is version 1. Rejected: `invoices@2`, a field `version`, a list of versions without names, and several versions inside one API entry; the reasons are in spec 008.
 24. **How is an API document marked as in development or stable?** Decided: by its semantic version, `1.5.0-dev.3` is in development and `1.5.0` is stable. Rejected: a field `stage` in `group.yaml`, which could contradict the document, and the place, i.e. a document in `group.<env>.yaml` is in development and one in `group.yaml` is stable, which cannot express a new API without a stable version. See spec 009.
-27. **Fixed repository layout or explicit inputs?** Decided (Andreas, 2026-12-22): explicit inputs. `gwr` prescribes no layout, because organizations differ in their structure and in their terms; the pipeline passes the files. Worked out in spec 001: `gwr` reads the files named with `--platform` and `--source [<group-path>=]<path>`, the content alone says what a resource is, and a bound source may define only its group and the groups below it, which keeps approval by `CODEOWNERS`. Still proposals: whether a source may stay unbound, and the details listed under Explicit Inputs Instead of a Fixed Layout. Rejected: the fixed layout of spec 001. Not pursued: lists of files inside the resources. Items 25 and 26 are in pull request #12.
+25. **How do policies reach Envoy?** Decided (Andreas, 2026-12-23): the listener of every group contains 32 fixed, empty slots, and the routes fill them through Envoy's `filter_chain` filter (spec 003). All policy and contract changes are then route changes that interrupt no connection, and few files are watched. An empty slot passes the request on unchanged, and a group that needs more than 32 slots gets more in steps of 8. Accepted drawbacks: it needs Envoy 1.39 or later, so the renderer targets 1.40 (1.36 is out of support since October 2026), the filter is new, and Envoy recommends it, like Wasm, only for trusted clients and backends. Rejected: one ECDS file per filter (needs a raised kernel limit on every node), and all filters in the listener (every policy change ends long-lived streams of the group).
+26. **How does the public listener reach the HCM of a group?** Decided (Andreas, 2026-12-23): through Envoy's internal listeners (spec 003). They are addressed by the name of the group, so no port has to be assigned and kept stable per group, and other containers of the pod cannot reach them, so nobody can bypass the public listener. The bootstrap must enable the extension `envoy.bootstrap.internal_listener`. Rejected, although they also work in tests: a loopback port per group and a Unix socket per group.
+27. **Fixed repository layout or explicit inputs?** Decided (Andreas, 2026-12-22): explicit inputs. `gwr` prescribes no layout, because organizations differ in their structure and in their terms; the pipeline passes the files. Worked out in spec 001: `gwr` reads the files named with `--platform` and `--source [<group-path>=]<path>`, the content alone says what a resource is, and a bound source may define only its group and the groups below it, which keeps approval by `CODEOWNERS`. Still proposals: whether a source may stay unbound, and the details listed under Explicit Inputs Instead of a Fixed Layout. Rejected: the fixed layout of spec 001. Not pursued: lists of files inside the resources.

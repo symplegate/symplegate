@@ -222,7 +222,7 @@ spec:
 | `apis.<name>.labels` | no | free labels (keys and values with the name pattern), used by binding and gateway selectors; optionally checked by a `LabelDefinition` (spec 002); keys of the form `gatewright.org/<name>` are accepted here and reported by spec 002 (`LABEL_RESERVED`) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
-| `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix and starts with `/`; `methods` are unique and in upper case; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
+| `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix and starts with `/` (further rules: `API_ROUTE_PATH`, spec 003); `methods` are unique and in upper case; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
 | `policies`, `policyBindings`, `exemptions`, `rulesets` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `Exemption`, `Ruleset`; keys are named after the kind |
 
 #### Groups and references
