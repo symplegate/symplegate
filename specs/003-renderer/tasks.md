@@ -17,7 +17,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] Virtual hosts and routes: matches, order, rewrite, `Host`, route names and metadata
 - [ ] Upstream clusters: DNS or static, TLS with SNI and host name check
 - [ ] Error format: mapping table in both HCMs
-- [ ] End-to-end fixture with file xDS; tests for client IP, path normalization, error codes
+- [ ] End-to-end fixture with file xDS; tests for client IP, path normalization, error codes, large uploads
 
 ## Policies
 

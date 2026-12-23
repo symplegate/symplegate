@@ -115,7 +115,8 @@ spec:
 | Unix socket | works | path limit of about 100 characters, needs a writable directory in the Envoy container |
 
 - The bootstrap needs the extension `envoy.bootstrap.internal_listener` (tested). This is a requirement for the workload spec.
-- Envoy states that this extension "is intended to be robust against both untrusted downstream and upstream traffic" (documented, [internal_listener.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/bootstrap/internal_listener/v3/internal_listener.proto)). The throughput of the three transports was not compared.
+- Envoy states that this extension "is intended to be robust against both untrusted downstream and upstream traffic" (documented, [internal_listener.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/bootstrap/internal_listener/v3/internal_listener.proto)).
+- **Large bodies pass.** The buffer of an internal connection (`buffer_size_kb`, 1 MiB by default, documented on the same page) is flow control, not a size limit: uploads of 5, 50 and 200 MB, with `Content-Length` and chunked, and a download of 50 MB arrive unchanged (tested). With 300 MB uploads the internal listener reached about 1 GB per second, the limit of the test client, with 64 KiB, 1 MiB and 8 MiB, and loopback TCP reached the same (tested). The bootstrap therefore keeps the default.
 - **Envoy touches only the listeners that changed.** `lds.yaml` holds all listeners. A stream of one group continues while the listener of another group is added, removed or changed, e.g. by 8 more slots, and a new `version_info` with unchanged content modifies nothing (tested; `listener_modified` counts only the changed listener). Long-lived streams therefore end only in the group whose own listener changed.
 - Envoy limits every cluster to 1024 connections and 1024 parallel requests by default (documented; seen in `/clusters`). The hairpin and local service clusters raise these limits, so that only the limits of the upstream cluster count.
 
@@ -223,6 +224,14 @@ Envoy runs filters in list order for requests and in reverse order for responses
 - Routes that inherit a rate limit from the virtual host share its counter. A route with its own configuration of the same id has its own counter, and its requests do not count towards the shared one (tested). To apply both, the team adds a second instance with `id` (spec 002).
 - A content change of a group's route file resets the `local_ratelimit` counters of this group (tested). For limits per second or minute this does not matter; daily quotas need a service (T-04).
 - Limits count per gateway instance (T-01).
+
+### Request bodies
+
+- **Streamed by default.** Without a policy that reads the body, both HCMs pass it on as it arrives, and the gateway sets no size limit (tested up to 200 MB). The timeout of a route starts when the request is complete: an upload that lasts 6 s passes a route with a timeout of 2 s (tested).
+- **Size limit (V-05).** `buffer` with `maxRequestBytes` holds the body back until it is complete. A larger body gets `413 request_too_large`, with `Content-Length` and chunked (tested with 10 MiB: 5 MB passes, 12 MB does not).
+- **Policies that need the whole body**, i.e. `extProc` with `requestBody`: Envoy buffers at most the buffer limit of the group's listener, 1 MiB by default (documented, [listener.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/listener/v3/listener.proto)). A larger body gets `413 request_too_large` before the service sees it (tested: 0.5 MB reaches the service, 2 MB does not).
+- **Raising that limit** (proposal): a size limit policy on the same route, earlier in the chain, raises it to its `maxRequestBytes`, also from another slot (tested with 8 MiB: 6 MB reaches the service, 9 MB gets `413`). A route that sends bodies above 1 MiB to such a policy therefore needs a size limit that states the maximum; otherwise the answer stays `413`. The route field `per_request_buffer_limit_bytes` has the same effect (tested) and is not used, so that there is one place for the limit.
+- **The service has a limit of its own.** `BUFFERED` sends the body as one gRPC message, and a gRPC server accepts 4 MiB by default (tested with a Go server: 6 MB gives `503`, and passes once the server allows 16 MiB). A validator must accept messages as large as the bodies it is meant to check. This is a requirement for the validators (E-11 to E-13).
 
 ## Adapters
 
@@ -332,7 +341,7 @@ Every answer the gateway creates itself has the same form (O-08), as `applicatio
 | `token_invalid` | 401 | `jwt_authn` |
 | `access_denied` | 403 | `rbac` |
 | `rate_limited` | 429 | `local_ratelimit` |
-| `request_too_large` | 413 | `buffer` |
+| `request_too_large` | 413 | `buffer`, or a body above the buffer limit on a route with a policy that needs the whole body |
 | `policy_unavailable` | 503 | Wasm failure, `ext_proc` or `ext_authz` not reachable, JWKS not reachable (Envoy alone would answer `401`) |
 | `upstream_unavailable` | 503 | backend not reachable |
 | `upstream_timeout` | 504 | route timeout |
@@ -458,6 +467,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... --gateway <n
 17. A matching API in an unlisted group fails with `GATEWAY_GROUP_NOT_LISTED`; an Envoy image `v1.36.2` with `RENDER_ENVOY_VERSION`; 58 groups with `RENDER_SUBSCRIPTIONS`.
 18. Every finding has at least one test case. `render` passes with networking disabled.
 19. Rendering 50 groups with 100 APIs, 500 contracts and three slices takes less than 5 seconds on a CI runner.
+20. An upload of 50 MB to a route without body policies arrives unchanged. With a size limit of 10 MiB, 5 MB pass and 12 MB get `413 request_too_large`. An `ext_proc` policy with `requestBody` gets a body of 6 MB if the route has a size limit of 8 MiB, and the client gets `413` without one.
 
 ## Alternatives considered
 
@@ -490,3 +500,5 @@ If the slots prove unsuitable, only the step from adapter output to files change
 - Is the original `Host` header needed by some backends? Then `upstream` gets an option to keep it.
 - Should Wasm modules be limited to the host functions their capabilities allow (`capability_restriction_config`)? To be tested with the first module.
 - Load balancers without `X-Forwarded-For` (layer 4) would need the PROXY protocol on the public listener. Is there such a case?
+- Should a custom policy that reads bodies state its own maximum body size, instead of relying on a size limit policy on the route? And which limit applies to `responseBody`? Not tested yet.
+- Bodies far above a few MiB should not be buffered for validation at all. Should `ext_proc` policies be able to ask for streamed bodies? To be decided with the validators.
