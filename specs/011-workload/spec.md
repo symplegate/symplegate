@@ -4,7 +4,7 @@ Status: draft
 
 `gwr workload render` turns the platform's `Gateway` into everything a cluster needs to run it: the containers of the pod (Envoy, agent, local services), their configuration, volumes and probes, and the Envoy bootstrap. The result is a container fragment, Helm values, a Kustomize patch or a complete set of manifests. This spec also defines the `Gateway` kind and how its values differ per environment.
 
-Background: [docs/concept.md](../../docs/concept.md), sections "Agent as Sidecar", "Local ext_proc Services" and "Integrating Local Services". The agent is defined in [spec 004](../004-agent/spec.md), the local services in spec 010 (validators, in progress), the Envoy configuration itself in [spec 003](../003-renderer/spec.md).
+Background: [docs/concept.md](../../docs/concept.md), sections "Agent as Sidecar", "Local ext_proc Services" and "Integrating Local Services". The agent is defined in [spec 004](../004-agent/spec.md), the validators, which are the first local services, in [spec 010](../010-validators/spec.md), the Envoy configuration itself in [spec 003](../003-renderer/spec.md).
 
 Statements about Envoy and Kubernetes are marked: **tested** means tried in a throwaway cluster (Kubernetes 1.37, the official Envoy image 1.40.2, small stand-ins for agent and services), **documented** refers to the documentation or source of the project, **assessed** is neither. The content of this spec is decided as proposed (Andreas, 2026-12-23), except where it says proposal and the open questions at the end.
 
@@ -526,7 +526,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | Spec | Change | State |
 | --- | --- | --- |
 | concept | R-11, R-14 and Envoy's metrics in the MVP, start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
-| 001 | `GroupOverride` refers to its group with `metadata.group` instead of `metadata.name`, like `gateway` here (decided, Andreas, 2026-12-23) | in a pull request of its own |
+| 001 | `GroupOverride` refers to its group with `metadata.group` instead of `metadata.name`, like `gateway` here (decided, Andreas, 2026-12-23) | in [pull request 27](https://github.com/andreaseri/gatewright/pull/27) |
 | 003 | `--gateway` optional with a single `Gateway` (proposal) | in this pull request |
 | 003, 004, 005 | `--bundle`, the name in manifest, push receipt and agent configuration, repository of a named bundle (proposal) | in this pull request |
 | 003 | `RENDER_SERVICE_BUDGET`, error code `gateway_overloaded`, answer to the open question on the overload manager | in this pull request |

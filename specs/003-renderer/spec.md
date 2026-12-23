@@ -658,7 +658,7 @@ If the slots prove unsuitable, only the step from adapter output to files change
 | 005 | examples with route files instead of ECDS; extended placeholder rule; two open questions answered | in this pull request |
 | 008 | lifecycle headers at the public virtual host, results of the tests | in this pull request |
 | 011 | bootstrap extension `internal_listener`; `Gateway` fields `listener`, `envoy.maxSubscriptions`; note on `fs.inotify.max_user_instances`; memory limits of Envoy and the local services, from which the byte budgets follow | adopted in spec 011 |
-| validators | helper code for `ext_proc` services: collect the body and return it in pieces of 64 KiB, hold the answer to the headers until the verdict, enforce `context.timeoutMs`, `context.maxRequestBytes` and the byte budget with `policy_overloaded`; MTOM in the WSDL validator (concept, V-02) | for the validator spec |
+| 010 | helper code for `ext_proc` services: collect the body and return it in pieces of 64 KiB, hold the answer to the headers until the verdict, enforce `context.timeoutMs`, `context.maxRequestBytes` and the byte budget with `policy_overloaded`; MTOM in the WSDL validator (concept, V-02) | in spec 010 |
 
 ## Open questions
 
