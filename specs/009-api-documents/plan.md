@@ -8,7 +8,7 @@ How versions and stages of API documents and `gwr document import` are built. Th
 | --- | --- | --- |
 | Semantic versions | `golang.org/x/mod/semver` | expects a leading `v`, which is added before the call; it also accepts `v1` and `v1.5`, so the full form is checked separately |
 | OpenAPI documents | the parser chosen in spec 008 | also resolves `$ref` |
-| WSDL and XSD | `encoding/xml` | only finds `import` and `include`; the content is checked by the validator's library (open decision 10) |
+| WSDL and XSD | `encoding/xml` | only finds `import` and `include`; the content is checked by the validator's library (`github.com/jacoelho/xsd`, open decision 10) |
 | Editing `group.yaml` | the YAML library of spec 001 | only to find the position of the value; the line is replaced as text, so comments and formatting stay |
 
 ## Module layout

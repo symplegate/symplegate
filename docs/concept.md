@@ -1016,7 +1016,7 @@ As with Wasm, the agent writes the data first and only then the configuration th
 
 ### Candidates for XSD Validation
 
-The WSDL validator (V-02) needs a library that checks XML against XSD 1.0. Go's standard library has none. Three candidates were tried on 2026-12-23 with throwaway programs outside the repository (open decision 10). All statements in this section are tested unless marked otherwise.
+The WSDL validator (V-02) needs a library that checks XML against XSD 1.0. Go's standard library has none. Three candidates were tried on 2026-12-23 with throwaway programs outside the repository, before open decision 10 was made. All statements in this section are tested unless marked otherwise.
 
 **W3C test suite for XSD 1.0:** 39,224 tests that apply to XSD 1.0 and whose files are all present in the copy used. The percentage is the share of tests whose result matches the expected one.
 
@@ -1039,7 +1039,7 @@ The WSDL validator (V-02) needs a library that checks XML against XSD 1.0. Go's 
 
 **What the tests do not show:**
 
-- The Go library ships the W3C suite as its own test corpus, so it was developed against it. It is young and has one author: first release in January 2026, 98 releases until v0.7.8 of 2026-12-22, 3 stars on GitHub, 4 public modules import it (documented, Go module proxy, GitHub and [pkg.go.dev](https://pkg.go.dev/github.com/jacoelho/xsd)). Its interface may change before version 1.0, and it requires the newest Go release. If it is chosen: pin the version, run the W3C suite and our own samples in CI on every update, and keep XSD validation behind a narrow internal interface so the library can be maintained here (MIT) or replaced by a Java service (proposal). It supports no `xs:redefine`, no DTDs and no XML 1.1 (documented).
+- The Go library ships the W3C suite as its own test corpus, so it was developed against it. It is young and has one author: first release in January 2026, 98 releases until v0.7.8 of 2026-12-22, 3 stars on GitHub, 4 public modules import it (documented, Go module proxy, GitHub and [pkg.go.dev](https://pkg.go.dev/github.com/jacoelho/xsd)). Its interface may change before version 1.0, and it requires the newest Go release. It was chosen with these safeguards (decided, open decision 10): the version is pinned, the W3C suite and our own samples run in CI on every update, and XSD validation stays behind a narrow internal interface, so the library can be maintained here (MIT) or replaced by a Java service. It supports no `xs:redefine`, no DTDs and no XML 1.1 (documented).
 - libxml2 was tried in the installed version, not the current one, and not through a Go binding. Its maintainer stepped down in 2025 and the project was marked as unmaintained in December 2025 ([Linuxiac](https://linuxiac.com/libxml2-becomes-officially-unmaintained/)); new maintainers took over since (reported, not verified).
 - BiPRO messages are a main use of WSDL validation (Andreas, 2026-12-23). Their schemas are available to members only and were not tested. BiPRO norm 430 uses MTOM (documented by a provider's [interface description](https://www.conceptif.de/bipro/BiPRO-Webservice-Schnittstellenbeschreibung-ConceptIF-NORM-430.4.pdf)).
 - A Java service is a second tool chain and needs its own implementation of what the Go `ext_proc` library provides (assessed).
@@ -1230,7 +1230,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Wasm policy modules, e.g. `client-contract`, `message-logging` | Go first, Rust if needed (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
 | Wasm SDK helpers and test harness | same as the modules | library, test tool with fuzzing | E-10 | open |
 | ext_proc library | Go | package: gRPC over Unix socket, data reload, startup probe | E-11, E-12 | open |
-| Local validators `oas` and `wsdl` | Go for OAS, WSDL open (open decision 10) | container images | V-01, V-02, V-04 | open |
+| Local validators `oas` and `wsdl` | Go (open decision 10) | container images | V-01, V-02, V-04 | open |
 | Generic ext_proc host | Go | container image | E-13 | later |
 | Workload rendering incl. Envoy bootstrap | Go, templates | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | later spec |
 | Reference Helm chart and Compose setup | YAML | chart as OCI artifact, Compose file | R-03, C-05 | open |
@@ -1302,7 +1302,7 @@ gatewright/
 │   ├── gwr/                      # CLI for pipelines and teams
 │   ├── gwr-agent/                # sidecar next to Envoy
 │   ├── oas-validator/            # local ext_proc service (V-01)
-│   └── wsdl-validator/           # local ext_proc service (V-02), if written in Go
+│   └── wsdl-validator/           # local ext_proc service (V-02)
 ├── internal/
 │   ├── finding/ source/ load/ schema/ merge/ model/ index/ validate/ report/   # spec 001
 │   ├── document/                 # files a document refers to (spec 001, extended by 009)
@@ -1408,7 +1408,7 @@ The first three items affect architecture and MVP the most.
 7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Decided: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod. Spec 002 supports this with `x-merge: max` over the order of an `enum`.
 8. **Is the gateway used internally or published?** Decided (Andreas, 2026-12-23): it becomes an open-source project as soon as the first runnable version with policies exists. Until then the repository stays private. Still open: the license, a check of the name, and what must be in place before the repository becomes public, such as contribution and security guidelines.
 9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Decided (Andreas, 2026-12-23): try Go first, one tool chain for the whole project. Rust stays the alternative if Go proves unsuitable for a module. The choice can be made per module and is invisible to teams, because `implementation` names only image and digest.
-10. **Which language for the WSDL validator?** Open. Since open decision 3 it holds up the WSDL validator (V-02) of the MVP, and nothing else: `gwr` and Envoy know a validator only by image, digest and socket. Candidates are a pure Go library (`github.com/jacoelho/xsd`), a separate Java service, and Go with libxml2 via cgo. The tests of 2026-12-23 are in "Candidates for XSD Validation". Recommendation: pure Go if the WSDL and XSD files in use contain no `xs:redefine`, otherwise Java; not libxml2. To be decided in the validator spec.
+10. **Which language for the WSDL validator?** Decided (Andreas, 2026-12-23): Go, with the pure Go library `github.com/jacoelho/xsd` for XSD validation, for the MVP and with safeguards. The library has one author and is younger than a year, so: its version is pinned, the W3C suite for XSD 1.0 and our own samples run in CI on every update, and XSD validation stays behind a narrow internal interface. A Java service remains the way out, because `gwr` and Envoy know a validator only by image, digest and socket. Rejected: Go with libxml2 via cgo. Tests and facts are in "Candidates for XSD Validation". Still to check: whether the BiPRO files in use contain `xs:redefine`, which the library does not support.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
