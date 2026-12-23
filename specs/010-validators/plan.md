@@ -95,6 +95,7 @@ The interface `Schemas` is the narrow internal interface of open decision 10.
 - `servers` are replaced by their paths before the router is built.
 - Media types that are not checked lose their schema when the document is loaded; without one, the library checks only that the media type is declared (its source, `ValidateRequestBody`).
 - The decoders of the library are global. For parts of a multipart body, the service removes those for YAML and CSV at start and registers one that accepts any other media type unread.
+- Nothing may write temporary files (spec 011). `kin-openapi` reads multipart bodies part by part with `multipart.Reader`, in memory (its source); `ReadForm` and `ParseMultipartForm` of the standard library must not be used, because they write large parts to disk.
 - Own code for what the library accepts: a parameter sent several times, the strict JSON syntax, the limits.
 - After loading, the schema of every request body and parameter is compiled once, so the first request is as fast as the following ones.
 - **If acceptance criterion 16 fails for OpenAPI 3.1:** JSON bodies are checked with `github.com/santhosh-tekuri/jsonschema/v6` directly (already used by spec 001), with the whole document as one resource. 300 schemas in a circle then load in 1.1 s, where the library needs 10.6 s for 100 (tested). Parameters stay with `kin-openapi`.

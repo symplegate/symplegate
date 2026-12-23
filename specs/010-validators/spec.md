@@ -320,6 +320,7 @@ Agreed with the workload spec (011). It applies to every local service, not only
 | `GWR_PROC_MEMORY_LIMIT` | memory limit of the container in bytes, from which all budgets follow |
 | `GWR_PROC_LISTEN` | address for the HTTP endpoints, e.g. `:8091` |
 | Volumes | `/var/run/gwr/proc/` writable, `/etc/gwr/files/` read-only; nothing else, no token, no secrets |
+| File system | read-only, without a directory for temporary files (R-14, spec 011). The service keeps all working data in memory, within the budgets above |
 | User | own UID, Envoy's group. The service sets the socket to mode 0660 after opening it, because the default 0755 lets only the owner connect (tested, spec 011) |
 
 - **Start:** the service removes a socket file that an earlier container left behind, opens the socket and then answers `/ready` with 200. Services start before the agent, because the agent checks the sockets before it applies a bundle (spec 004), so there are no documents yet at the first start.
