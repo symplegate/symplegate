@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: {}
+  require:
+    - category: authentication
+    - { category: authentication, oneOf: [] }
+    - { oneOf: [jwt@1] }
+  reason: Every API is checked

@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - ref: vault-list@1
+          config:
+            tokens: [{ credential: kv/a }, { credential: kv/a }]
+            names: [a, a]
+        - ref: vault-list@1
+          id: second
+          config:
+            tokens: [zx81q-same, zx81q-same]

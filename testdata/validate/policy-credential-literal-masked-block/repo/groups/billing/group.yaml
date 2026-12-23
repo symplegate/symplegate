@@ -1,0 +1,39 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - ref: vault-map@1
+          config:
+            keys: .inf
+        - ref: vault-map@1
+          id: second
+          config:
+            key:
+              inner:
+                zx81q-nested: 1
+        - ref: vault-map@1
+          id: third
+          config:
+            keys:
+              one: [{ zx81q-in-list: .inf }]
+            list: [{ credential: gateway/a }, { credential: gateway/b, zx81q-in-credential-list: .inf }]
+  policies:
+    keyed:
+      ref: api-key@1
+      config:
+        key:
+          credential: gateway/key
+          zx81q-block: plain
+    deep:
+      ref: api-key@1
+      config:
+        key:
+          zx81q-outer:
+            zx81q-inner: 1

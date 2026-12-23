@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_DIRECTION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 41,
+      "message": "apis.invoices.policies[0].directions[0]: not a direction of policy \"audit\" on the platform"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

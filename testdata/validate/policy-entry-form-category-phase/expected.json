@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 55,
+      "message": "policyBindings.auth.require[0]: phase is not allowed with category"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

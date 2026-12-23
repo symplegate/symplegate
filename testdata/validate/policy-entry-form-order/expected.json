@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 28,
+      "message": "apis.invoices.policies[0]: config is not allowed with policy"
+    },
+    {
+      "code": "POLICY_PHASE_OUTSIDE_BINDING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 62,
+      "message": "apis.invoices.policies[0].phase: allowed only in a platform PolicyBinding"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 55,
+      "message": "apis.invoices.policies[1]: config is not allowed with policy"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 8,
+      "column": 31,
+      "message": "require[0]: oneOf is not allowed with policy"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 6
+  }
+}

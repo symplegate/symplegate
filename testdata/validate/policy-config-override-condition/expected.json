@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 48,
+      "message": "policies.checked.config.header: must have at most 3 characters (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: response-only
+  version: 1.0.0
+spec:
+  interface:
+    category: logging
+    directions: [response]
+    capabilities: [logs-metadata]
+    configSchema: true
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

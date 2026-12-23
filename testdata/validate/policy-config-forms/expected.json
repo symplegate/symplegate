@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 21,
+      "message": "apis.invoices.policies[0].config.target: matches none of the forms that the configSchema allows here"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 19,
+      "message": "apis.invoices.policies[0].config.mode: matches more than one of the forms that the configSchema allows here"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 19,
+      "message": "apis.invoices.policies[0].config.tags: must have at least 2 items of the form that the configSchema requires"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 20,
+      "message": "apis.invoices.policies[0].config.level: must be 1.5"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 19,
+      "message": "apis.invoices.policies[0].config.kind: must be one of the values that the configSchema lists"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 19,
+      "message": "apis.invoices.policies[0].config.name: has a form that the configSchema rules out"
+    }
+  ],
+  "summary": {
+    "errors": 6,
+    "warnings": 0,
+    "files": 4
+  }
+}

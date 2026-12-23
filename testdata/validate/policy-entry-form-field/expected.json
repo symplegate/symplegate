@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 28,
+      "message": "apis.invoices.policies[0]: config is not allowed with policy"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 66,
+      "message": "apis.invoices.policies[0]: id is not allowed with policy"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 8,
+      "column": 28,
+      "message": "require[0]: oneOf is not allowed with ref"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "require[1]: config is not allowed with category"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 12,
+      "column": 11,
+      "message": "require[1]: id is not allowed with category"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 13,
+      "column": 19,
+      "message": "require[1]: directions is not allowed with category"
+    }
+  ],
+  "summary": {
+    "errors": 6,
+    "warnings": 0,
+    "files": 5
+  }
+}

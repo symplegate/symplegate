@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 11,
+      "column": 17,
+      "message": "policies.limited.config.limits: has a form that the configSchema rules out (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: definition \"rate-limit\" has no version that matches rate-limit@2"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 16,
+      "message": "apis.invoices.policies[1].ref: definition \"nope\" does not exist"
+    },
+    {
+      "code": "REF_CROSS_GROUP",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 16,
+      "message": "apis.invoices.policies[2].ref: a reference across groups (<group-path>:<name>) is not allowed here"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 16,
+      "message": "apis.invoices.policies[3].ref: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 3
+  }
+}

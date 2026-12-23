@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 40,
+      "message": "apis.invoices.policies[0]: policy is not allowed with ref"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

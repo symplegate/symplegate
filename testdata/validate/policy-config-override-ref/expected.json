@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 12,
+      "message": "policies.limit.config.per: unknown field (in prod)"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 12,
+      "message": "policies.limit.config.requests: unknown field (in prod)"
+    },
+    {
+      "code": "POLICY_DIRECTION",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 11,
+      "column": 12,
+      "message": "apis.invoices.policies[0].directions[0]: not a direction of policy \"directed\" in group billing (in prod)"
+    },
+    {
+      "code": "POLICY_DIRECTION",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 13,
+      "column": 12,
+      "message": "policies.named.directions[0]: not a direction of definition response-only@1.0.0 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 6
+  }
+}

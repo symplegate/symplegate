@@ -1,0 +1,27 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - ref: api-key@1
+          config:
+            key: { credential: gateway/key }
+  policies:
+    keyed:
+      ref: api-key@1
+      config:
+        key: { credential: gateway/key }
+    changed:
+      ref: api-key@1
+      config:
+        key: { credential: gateway/key }
+    infinite:
+      ref: api-key@1
+      config:
+        key: { zx81q-inf: .inf }

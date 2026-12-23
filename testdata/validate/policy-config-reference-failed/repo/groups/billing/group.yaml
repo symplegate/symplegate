@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - ref: rate-limit@2
+          config: { requests: 0, per: 1s }
+        - ref: nope@1
+          config: { requests: 0 }
+        - ref: "billing:rate-limit@1"
+          id: prefixed
+          config: { requests: 0, per: 1s }
+        - ref: rate-limit
+          id: bare
+          config: { requests: 0, per: 1s }

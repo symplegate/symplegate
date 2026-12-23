@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 12,
+      "message": "policies.keyed.config.key.<key>: unknown field (in prod)"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 45,
+      "message": "policies.keyed.config.key: must be a reference { credential: <path> } to the secret store"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

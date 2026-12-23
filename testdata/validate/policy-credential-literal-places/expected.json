@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 22,
+      "message": "apis.invoices.policies[0].config.primary: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 47,
+      "message": "apis.invoices.policies[0].config.list[1]: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 36,
+      "message": "apis.invoices.policies[0].config.alternatives.token: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 24,
+      "message": "apis.invoices.policies[0].config.extra-one: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 29,
+      "column": 53,
+      "message": "exemptions.slow.replacement.config.key: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "platform/policies/audit.yaml",
+      "line": 7,
+      "column": 18,
+      "message": "config.key: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 11,
+      "column": 22,
+      "message": "require[1].config.key: must be a reference { credential: <path> } to the secret store"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 7
+  }
+}

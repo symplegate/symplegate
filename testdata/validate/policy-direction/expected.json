@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_DIRECTION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 88,
+      "message": "apis.invoices.policies[0].directions[1]: not a direction of definition rate-limit@1.0.0"
+    },
+    {
+      "code": "POLICY_DIRECTION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 42,
+      "message": "apis.invoices.policies[2].directions[0]: not a direction of policy \"narrow\" in group billing"
+    },
+    {
+      "code": "POLICY_DIRECTION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 80,
+      "message": "policies.limit.directions[0]: not a direction of definition rate-limit@1.0.0"
+    },
+    {
+      "code": "POLICY_DIRECTION",
+      "severity": "error",
+      "file": "platform/policies/audit.yaml",
+      "line": 8,
+      "column": 16,
+      "message": "directions[0]: not a direction of definition rate-limit@1.0.0"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 5
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SERVICE_IMAGE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-definitions/oas-validation/1.1.0.yaml",
+      "line": 14,
+      "column": 14,
+      "message": "implementation.service: definition oas-validation@1.0.0 runs service oas in the gateway pod, and this one does not"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

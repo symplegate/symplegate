@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  environment: prod
+spec:
+  apis:
+    orders:
+      policies:
+        - { ref: api-key@1, config: { key: { zx81q-ungrouped: null } } }

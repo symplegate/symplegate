@@ -1,0 +1,97 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 63,
+      "message": "policies.broken.config.key.<key>: must not be null"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 72,
+      "message": "apis.invoices.policies[0].config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 59,
+      "message": "apis.invoices.policies[1].config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 31,
+      "message": "policies.broken.bogus: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 61,
+      "message": "policies.changed.config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: group is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 9,
+      "column": 63,
+      "message": "apis.orders.policies[0].config.key.<key>: must not be null"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: name is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 4,
+      "column": 3,
+      "message": "metadata.title: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 12,
+      "column": 61,
+      "message": "apis.orders.policies[0].config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/typo-key/1.0.0.yaml",
+      "line": 14,
+      "column": 33,
+      "message": "interface.configSchema.properties.header.x-tpye: not a keyword of JSON Schema draft 2020-12"
+    }
+  ],
+  "summary": {
+    "errors": 11,
+    "warnings": 0,
+    "files": 9
+  }
+}

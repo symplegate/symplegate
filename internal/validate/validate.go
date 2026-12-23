@@ -70,6 +70,12 @@ var rules = []rule{
 	{everyVariant, upstreamTLS},
 	{perEnvironment, upstreamTLSStore},
 	{everyVariant, contractPlan},
+	{once, definitionSchema},
+	{once, definitionWhen},
+	{once, definitionPhase},
+	{once, serviceImageConflict},
+	{once, platformEntries},
+	{everyVariant, groupEntries},
 }
 
 // Run validates the configuration. An error means the run could not be done at
@@ -79,16 +85,29 @@ func Run(o Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	fs = append(fs, runRules(built.Variants(), rules, o.Now)...)
+	m := masks(built)
+	masked := func(f finding.Finding) finding.Finding {
+		f = mask(f, m)
+		if o := f.Other; o != nil {
+			other := mask(*o, m)
+			f.Other = &other
+		}
+		return f
+	}
+	for i := range fs {
+		fs[i] = masked(fs[i])
+	}
+	fs = append(fs, runRules(built.Variants(), rules, o.Now, masked)...)
 	return Result{Findings: finding.Sort(fs), Files: built.Files}, nil
 }
 
 // runRules runs the rules over the variants, the base first, and reports
 // each finding once (spec 001, Overrides): as it is if it occurs on the
 // base, and otherwise moved to the override value that causes it and with
-// the environments it occurs in appended.
-func runRules(ixs []*index.Index, rules []rule, now time.Time) []finding.Finding {
-	var c collector
+// the environments it occurs in appended. mask, if not nil, masks the
+// credentials in a finding where the rule reported it, before it moves.
+func runRules(ixs []*index.Index, rules []rule, now time.Time, mask func(finding.Finding) finding.Finding) []finding.Finding {
+	c := collector{mask: mask}
 	for _, ix := range ixs {
 		ctx := &index.RuleContext{Now: now, Environment: ix.Env}
 		for _, r := range rules {
@@ -106,6 +125,7 @@ func runRules(ixs []*index.Index, rules []rule, now time.Time) []finding.Finding
 // collector merges the findings of several variants. Two findings are the
 // same when code, file, line, column and message are equal.
 type collector struct {
+	mask  func(finding.Finding) finding.Finding
 	order []*seen
 	byKey map[seenKey]*seen
 	// onBase holds the findings of the base by the key the rule reported,
@@ -131,6 +151,9 @@ type seen struct {
 func (c *collector) add(f finding.Finding, ix *index.Index) {
 	if c.byKey == nil {
 		c.byKey, c.onBase = map[seenKey]*seen{}, map[seenKey]*seen{}
+	}
+	if c.mask != nil {
+		f = c.mask(f)
 	}
 	raw := keyOf(f)
 	if !ix.Base {
@@ -225,6 +248,16 @@ func at(code finding.Code, n *source.Node, units []finding.Unit, format string, 
 		Units:    units,
 	}
 }
+
+// warning builds a warning finding at a node.
+func warning(code finding.Code, n *source.Node, units []finding.Unit, format string, args ...any) finding.Finding {
+	f := at(code, n, units, format, args...)
+	f.Severity = finding.Warning
+	return f
+}
+
+// quote quotes a name for a message.
+func quote(s string) string { return fmt.Sprintf("%q", s) }
 
 func pos(n *source.Node) finding.Position {
 	return finding.Position{File: n.File, Line: n.Line, Column: n.Column}

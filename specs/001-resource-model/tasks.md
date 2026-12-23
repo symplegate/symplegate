@@ -71,11 +71,11 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Rules: definitions and policy entries
 
-- [ ] Compile each `configSchema` with the extension vocabulary; validation without `required`
-- [ ] Definitions: `DEF_SCHEMA_INVALID`, `DEF_WHEN`, `DEF_PHASE`, `DEF_SERVICE_IMAGE_CONFLICT`
-- [ ] Policy entries: `POLICY_ENTRY_FORM`, `POLICY_CONFIG`, `POLICY_DIRECTION`, `POLICY_PHASE_OUTSIDE_BINDING`, `POLICY_CREDENTIAL_LITERAL`, `POLICY_DUPLICATE_IN_CHAIN`
-- [ ] Case: an entry with `POLICY_ENTRY_FORM` still has its references checked (spec 001, Follow-up findings)
-- [ ] Mask values of `x-type: credential` properties in all outputs
+- [x] Compile each `configSchema` with the extension vocabulary; validation without `required`
+- [x] Definitions: `DEF_SCHEMA_INVALID`, `DEF_WHEN`, `DEF_PHASE`, `DEF_SERVICE_IMAGE_CONFLICT`
+- [x] Policy entries: `POLICY_ENTRY_FORM`, `POLICY_CONFIG`, `POLICY_DIRECTION`, `POLICY_PHASE_OUTSIDE_BINDING`, `POLICY_CREDENTIAL_LITERAL`, `POLICY_DUPLICATE_IN_CHAIN`
+- [x] Case: an entry with `POLICY_ENTRY_FORM` still has its references checked (spec 001, Follow-up findings): `policy-entry-form-references`
+- [x] Mask values of `x-type: credential` properties in all outputs: text and JSON now, JUnit with the report milestone; `TestCredentialValuesNeverAppear`
 
 ## Rules: plans and contracts
 

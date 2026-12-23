@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_PHASE_OUTSIDE_BINDING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 66,
+      "message": "apis.invoices.policies[0].phase: allowed only in a platform PolicyBinding"
+    },
+    {
+      "code": "POLICY_PHASE_OUTSIDE_BINDING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 66,
+      "message": "policyBindings.limits.require[0].phase: allowed only in a platform PolicyBinding"
+    },
+    {
+      "code": "POLICY_PHASE_OUTSIDE_BINDING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 7,
+      "message": "policyBindings.limits.place: allowed only in a platform PolicyBinding"
+    },
+    {
+      "code": "POLICY_PHASE_OUTSIDE_BINDING",
+      "severity": "error",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 9,
+      "column": 71,
+      "message": "replacement.phase: allowed only in a platform PolicyBinding"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 5
+  }
+}

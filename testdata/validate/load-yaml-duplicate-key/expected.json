@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 7,
       "column": 3,
-      "message": "duplicate key \"owner\""
+      "message": "duplicate key; the first is at line 6, column 3"
     }
   ],
   "summary": {

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 13,
+      "column": 7,
+      "message": "interface.configSchema.definitions: not a keyword of JSON Schema draft 2020-12; use $defs"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}
