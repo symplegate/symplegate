@@ -1014,6 +1014,36 @@ As with Wasm, the agent writes the data first and only then the configuration th
 
 `local` is used instead of `sidecar` because the same definition applies to Docker Compose and VMs. If two definitions use the same `service`, they must point to the same image and digest; otherwise validation fails.
 
+### Candidates for XSD Validation
+
+The WSDL validator (V-02) needs a library that checks XML against XSD 1.0. Go's standard library has none. Three candidates were tried on 2026-12-23 with throwaway programs outside the repository (open decision 10). All statements in this section are tested unless marked otherwise.
+
+**W3C test suite for XSD 1.0:** 39,224 tests that apply to XSD 1.0 and whose files are all present in the copy used. The percentage is the share of tests whose result matches the expected one.
+
+| Candidate | Schema tests (14,359) | Instance tests (24,865) | Notes |
+| --- | --- | --- | --- |
+| Java, validation API of JDK 21 | 99.55 % | 99.80 % | one `OutOfMemoryError` with 2 GB of heap and the processing limits switched off |
+| Go, `github.com/jacoelho/xsd` v0.7.8 | 98.66 % | 99.60 % | refuses 162 schemas as unsupported, nearly all because of `xs:redefine`; without them 99.78 % and 99.97 %; no crash, no timeout |
+| libxml2 2.9.14 through `xmllint` | 96.81 % | 99.60 % | accepts 415 invalid schemas; 3 schemas take more than 30 seconds; the 77 tests with several schema documents are left out |
+
+**SOAP messages:** a SOAP 1.2 envelope and two schemas as they appear inline in a WSDL (import without `schemaLocation`, abstract types with `xsi:type`, enumerations, patterns, an extension point with `xs:any`), with 20 messages.
+
+- The Go library and Java give the expected verdict, with one difference: Java accepted a `DOCTYPE` with an internal entity although `disallow-doctype-decl` was set on the `Validator`. The Go library refuses every `DOCTYPE`.
+- Without hardening Java reads a local file through an external entity; with `accessExternalDTD` set to an empty value it refuses.
+- Java resolves an import without `schemaLocation` only if the imported schema was passed first; the Go library accepts any order.
+- libxml2 accepts an invalid `base64Binary` value.
+- All three reject a body with `xop:Include`. MTOM therefore has to be handled by the validator itself, in any language.
+- The Go library refuses a schema with `xs:redefine` when it is compiled, so such a document fails in the pipeline and not at runtime.
+
+**Large messages:** 37 MB with 260,000 elements take the Go library 0.46 s with a peak of 5 MB of memory, Java 1.0 s with 204 MB (`-Xmx512m`). 50 MB with one base64 value of 48 MB take the Go library 0.68 s with 222 MB and Java 0.39 s with 324 MB. The Go library limits one value to 4 MiB by default; the limit was raised for this test.
+
+**What the tests do not show:**
+
+- The Go library ships the W3C suite as its own test corpus, so it was developed against it. It is young: v0.7, few modules use it (documented, [pkg.go.dev](https://pkg.go.dev/github.com/jacoelho/xsd)). It supports no `xs:redefine`, no DTDs and no XML 1.1 (documented).
+- libxml2 was tried in the installed version, not the current one, and not through a Go binding. Its maintainer stepped down in 2025 and the project was marked as unmaintained in December 2025 ([Linuxiac](https://linuxiac.com/libxml2-becomes-officially-unmaintained/)); new maintainers took over since (reported, not verified).
+- BiPRO messages are a main use of WSDL validation (Andreas, 2026-12-23). Their schemas are available to members only and were not tested. BiPRO norm 430 uses MTOM (documented by a provider's [interface description](https://www.conceptif.de/bipro/BiPRO-Webservice-Schnittstellenbeschreibung-ConceptIF-NORM-430.4.pdf)).
+- A Java service is a second tool chain and needs its own implementation of what the Go `ext_proc` library provides (assessed).
+
 ### Integrating Local Services
 
 Decided. The bundle and the workload are rendered by separate commands, because they have different consumers and change at a different pace:
@@ -1378,7 +1408,7 @@ The first three items affect architecture and MVP the most.
 7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Decided: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod. Spec 002 supports this with `x-merge: max` over the order of an `enum`.
 8. **Is the gateway used internally or published?** Decided (Andreas, 2026-12-23): it becomes an open-source project as soon as the first runnable version with policies exists. Until then the repository stays private. Still open: the license, a check of the name, and what must be in place before the repository becomes public, such as contribution and security guidelines.
 9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Decided (Andreas, 2026-12-23): try Go first, one tool chain for the whole project. Rust stays the alternative if Go proves unsuitable for a module. The choice can be made per module and is invisible to teams, because `implementation` names only image and digest.
-10. **Which language for the WSDL validator?** XSD validation is weak in the Go ecosystem (assessed). Options are Go with libxml2 via cgo or a separate Java service. To be decided in the validator spec.
+10. **Which language for the WSDL validator?** Open. Since open decision 3 it holds up the WSDL validator (V-02) of the MVP, and nothing else: `gwr` and Envoy know a validator only by image, digest and socket. Candidates are a pure Go library (`github.com/jacoelho/xsd`), a separate Java service, and Go with libxml2 via cgo. The tests of 2026-12-23 are in "Candidates for XSD Validation". Recommendation: pure Go if the WSDL and XSD files in use contain no `xs:redefine`, otherwise Java; not libxml2. To be decided in the validator spec.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
 12. **How does the standard catalog get into a configuration repository?** Proposal: a command copies definitions into `platform/policy-definitions/`, so the configuration repository stays the only source of truth. Alternative: definitions built into `gwr`.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
