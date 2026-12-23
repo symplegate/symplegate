@@ -254,9 +254,9 @@ Envoy runs filters in list order for requests and in reverse order for responses
 
 ### Response bodies
 
-Only policies with `responseBody` in `needs` are concerned. Response validation (V-04) is planned for later, so this section fixes the mode and records what was tested (Envoy 1.40.2).
+Only policies with `responseBody` in `needs` are concerned. Response validation (V-04) is planned for later, so this section fixes the mode and records what was tested (Envoy 1.40.2). The price is accepted with the decision: such a response has no `Content-Length`, and its first byte reaches the client only after the check.
 
-- **Same mode as request bodies** (proposal): `FULL_DUPLEX_STREAMED` with `response_trailer_mode: SEND`. The service collects the response, checks it and returns it in pieces.
+- **Same mode as request bodies** (decided, Andreas, 2026-12-23): `FULL_DUPLEX_STREAMED` with `response_trailer_mode: SEND`. The service collects the response, checks it and returns it in pieces.
 - **Tested:** responses of 20 and 48 MB arrive unchanged, and for 48 MB Envoy's peak memory rose by 23 MB. The client gets the response chunked, without `Content-Length`. With a client that reads 20 MB per second Envoy held the body (plus 50 MB for 48 MB), as on the request side.
 - **The service must hold its answer to the response headers until its verdict** (tested). Otherwise the client has already received `200` and the headers when the service rejects, and the connection is closed without a body. With the answer held, the client gets the status and code of the service, e.g. `502`. A policy that reads the response therefore delays the first byte until the whole response is there; it does not fit event streams or large downloads.
 - **Why not `BUFFERED`** (tested): 0.5 MB pass with `Content-Length`, and a rejection reaches the client cleanly, because Envoy holds the headers itself. But 2 MB give `500` with the detail `response_payload_too_large`, since Envoy buffers at most 1 MiB; `per_request_buffer_limit_bytes` on the route raises the limit (with 8 MiB, 6 MB pass and 9 MB do not). For 48 MB Envoy's peak memory rose by 146 MB.
