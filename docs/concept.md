@@ -162,7 +162,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-15 | `document import` | copy an API document into the configuration repository and set it at the API, without Git or network access; details in spec 009 (proposal) | V1 |
 | C-16 | Explicit inputs | for all commands that read resources: `--platform <path>` and `--source [<group-path>=]<path>` name the files and what they may define; nothing is derived from directory or file names (decided, open decision 27; details in spec 001) | MVP |
 | C-17 | `catalog import` | copy the standard definitions of a release into the configuration repository, one document per version, without changing existing versions; the result is committed (decided, open decision 12) | MVP without verification; V1 verifies the catalog signature (I-10) |
-| C-18 | `gateway list` | print the bundles of each gateway per environment, with their hosts, as input for the pipeline and the load balancer; details in spec 011 (proposal) | MVP |
+| C-18 | `gateway list` | print the bundles of each gateway per environment, with their hosts, as input for the pipeline and the load balancer; details in spec 011 | MVP |
 
 ### Extensions and Artifacts
 

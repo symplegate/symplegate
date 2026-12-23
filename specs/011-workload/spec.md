@@ -19,7 +19,7 @@ Statements about Envoy and Kubernetes are marked: **tested** means tried in a th
 | R-06 | Graceful connection draining | `preStop` hook, grace period | MVP |
 | R-09 | Ready only after configuration is loaded | start order and probes | MVP |
 | R-10 | Admin interface only via Unix socket | bootstrap | MVP |
-| C-18 | `gateway list` | see Several bundles | MVP (proposal) |
+| C-18 | `gateway list` | see Several bundles | MVP |
 | R-11 | Several gateways from one repository | see Several bundles | MVP (decided, Andreas, 2026-12-23) |
 | G-03 | Environments override values only | `GatewayOverride` | MVP |
 | S-01, S-06 | No secrets in outputs | only names of Kubernetes Secrets | MVP |
@@ -46,7 +46,7 @@ platform/ ──► gwr workload render --gateway main --env prod ──► Helm
 platform/ + groups/ ──► gwr render, bundle, push ──► OCI registry ──► agent in the pod
 ```
 
-The command reads only platform resources: the `Gateway` with its `GatewayOverride`, the `Environment` and every `PolicyDefinition` with a `local` block (decided). It renders every local service, not only those an API uses at the moment, so the first OAS policy of a team needs no rollout (decided). `policySidecars` can limit them.
+The command reads only platform resources: the `Gateway` with its `GatewayOverride`, the `Environment` and every `PolicyDefinition` with a `local` block (decided). It renders every local service, not only those an API uses at the moment, so the first OAS policy of a team needs no rollout (decided). `policyContainers` can limit them.
 
 ```text
 gwr workload render --platform <path>... [--gateway <name>] --env <env> [--bundle <name>]
@@ -102,7 +102,7 @@ spec:
 | --- | --- | --- | --- |
 | `apis.selector`, `apis.groups` | `selector` | – | which APIs the gateway serves (spec 003) |
 | `bundles.<name>.groups`, `bundles.<name>.except` | no | – | splits the APIs into several bundles, each with pods of its own; without `bundles` there is one for everything, see Several bundles (decided, Andreas, 2026-12-23) |
-| `policySidecars` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (decided, Andreas, 2026-12-23) |
+| `policyContainers` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (decided, Andreas, 2026-12-23; the name `policyContainers` is a proposal) |
 | `logging.level`, `logging.policies.<definition>` | no | `info` | level of the log lines of custom policies, for all or for one definition: `error`, `warning`, `info` or `debug` (decided, Andreas, 2026-12-23; spec 003, Logging of custom policies). A change is a route change, not a rollout |
 | `listener.port` | no | 8080 | port of the public listener, 1024 to 65535 (default decided, spec 003) |
 | `listener.trustedProxies` | no | 1 | see spec 003 (decided) |
@@ -203,14 +203,14 @@ kind: GatewayOverride
 metadata: { gateway: main, bundle: finance }
 spec:
   replicas: 4
-  policySidecars: [oas-validation, wsdl-validation]
+  policyContainers: [oas-validation, wsdl-validation]
 ```
 
 The order is `Gateway`, override for the environment, for the bundle, for both; the later one wins. `bundle.repository` can differ per environment, but not per bundle (`SCHEMA`), because the name is appended to it. A `bundle` that the `Gateway` does not have is `REF_NOT_FOUND`. `gwr workload render` names the overrides it merged on standard error.
 
-**`policySidecars`.** It concerns only policies whose code runs in a container of its own in the pod (`ext_proc` with a `local` block), today the two validators. Wasm policies need no entry: the bundle names image and digest, and the agent loads the module into the running pod. A container cannot be loaded that way, so the pod must state it beforehand. Without the field every local service runs in every pod, and that adds up with many bundles: with both validators a pod needs 2 GiB of memory by default, without them 768 MiB. For 100 bundles with 2 replicas each these are 400 or 150 GiB per environment. The entries are names of `PolicyDefinition`s without a version, so a new release of a validator needs no change here. If an API uses a policy whose service does not run in the pods of its bundle, `gwr validate` reports `GATEWAY_SERVICE_MISSING` in the pull request. Without this check only the agent would notice and refuse the bundle.
+**`policyContainers`.** It concerns only policies whose code runs in a container of its own in the pod (`ext_proc` with a `local` block), today the two validators. Wasm policies need no entry: the bundle names image and digest, and the agent loads the module into the running pod. A container cannot be loaded that way, so the pod must state it beforehand. The name says container and not sidecar, because the same definitions apply to Docker Compose and VMs ([concept](../../docs/concept.md)). Without the field every local service runs in every pod, and that adds up with many bundles: with both validators a pod needs 2 GiB of memory by default, without them 768 MiB. For 100 bundles with 2 replicas each these are 400 or 150 GiB per environment. The entries are names of `PolicyDefinition`s without a version, so a new release of a validator needs no change here. If an API uses a policy whose service does not run in the pods of its bundle, `gwr validate` reports `GATEWAY_SERVICE_MISSING` in the pull request. Without this check only the agent would notice and refuse the bundle.
 
-**List for the pipeline** (C-18, proposal):
+**List for the pipeline** (C-18, decided, Andreas, 2026-12-23):
 
 ```text
 gwr gateway list --platform <path>... [--source [<group-path>=]<path>]... [--env <env>,...] [--format text|json]
@@ -276,7 +276,7 @@ Agreed with spec 010, which defines what a service does with these values:
 | `GWR_PROC_MEMORY_LIMIT` | the memory limit of the container in bytes; the byte budget is a quarter of it (decided, spec 003) |
 | `GWR_PROC_LISTEN` | `:8091` and so on, for `/ready`, `/healthz` and `/metrics` |
 
-- One container per `service` that belongs to a definition in `policySidecars`, or to any definition without that field. If several definitions name the same service, they have the same image (`DEF_SERVICE_IMAGE_CONFLICT`), and the largest `cpu` and `memory` of their `local.resources` count.
+- One container per `service` that belongs to a definition in `policyContainers`, or to any definition without that field. If several definitions name the same service, they have the same image (`DEF_SERVICE_IMAGE_CONFLICT`), and the largest `cpu` and `memory` of their `local.resources` count.
 - **The socket needs mode 0660.** It is created with 0755 (tested), which does not let Envoy connect. After a container restart the old socket file is still there (tested), so the service removes it before it binds.
 - A service gets no secret, no token and no access to the files of Envoy (tested).
 
@@ -472,7 +472,7 @@ A changed workload replaces the pods, a changed bundle does not. Some changes ne
 | New release of a validator | as for a new service, because it has a service name of its own (spec 010); the old one is removed later | |
 | Newer Envoy | workload (spec 004) | the agents refuse the bundle (`AGENT_ENVOY_VERSION`) |
 | Newer agent | workload (spec 004) | `gwr render` fails (`BUNDLE_AGENT_VERSION`) |
-| New entry in `policySidecars` | workload | as for a new service |
+| New entry in `policyContainers` | workload | as for a new service |
 | New gateway, or a new named bundle | bundle | the pods wait for the first bundle |
 
 These cause a rollout: every field of the `Gateway` except `apis`, `bundles`, `logging`, `envoy.maxSubscriptions` and `kubernetes.monitoringNamespaces`; the secret store and trust of the `Environment`; image, digest or resources of a local service; and a new `gwr` release that changes the bootstrap, which its release notes state. Groups, APIs, contracts and policies never do.
@@ -505,7 +505,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | `GATEWAY_AGENT_VERSION` | error | all | the tag of `agent.image` is no release version |
 | `GATEWAY_PORT` | error | all | `listener.port` is 8081, 8082 or the port of a local service |
 | `GATEWAY_REPOSITORY_DUPLICATE` | error | all | two gateways have the same bundle repository, or one lies below the other |
-| `GATEWAY_POLICY_SIDECAR` | error | all | `policySidecars` names a definition without a `local` block, e.g. a Wasm policy |
+| `GATEWAY_POLICY_CONTAINER` | error | all | `policyContainers` names a definition without a `local` block, e.g. a Wasm policy |
 | `GATEWAY_SERVICE_MISSING` | error | `validate`, `render` | an API uses a policy whose local service does not run in the pods of its bundle |
 | `GATEWAY_BUNDLE_MISSING` | error | `validate` | the `Gateway` has `bundles` and selects an API that is in none of them |
 | `GATEWAY_BUNDLE_OVERLAP` | warning | `validate` | an API is in several bundles of the same gateway; one finding per group, naming the bundles |
@@ -518,7 +518,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | `WORKLOAD_ENV_SIZE` | error | `workload render` | `GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` larger than 128 KiB |
 
 - "all" means `workload render`, `render` and `validate`. `validate` checks every gateway in every environment, with each of its bundles, and reports the same finding once.
-- An override for an unknown gateway or bundle, an unknown group in `bundles` and an unknown definition in `policySidecars` or `logging.policies` are `REF_NOT_FOUND`, one for an unknown environment `OVERRIDE_ENVIRONMENT`. A missing file `agent.ca` is `POLICY_FILE_NOT_FOUND`; the rules for files of spec 001 apply.
+- An override for an unknown gateway or bundle, an unknown group in `bundles` and an unknown definition in `policyContainers` or `logging.policies` are `REF_NOT_FOUND`, one for an unknown environment `OVERRIDE_ENVIRONMENT`. A missing file `agent.ca` is `POLICY_FILE_NOT_FOUND`; the rules for files of spec 001 apply.
 - `workload render` reports only findings of the resources it reads. An error in a group or in a binding does not stop it.
 
 ## Acceptance criteria
