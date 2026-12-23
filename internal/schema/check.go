@@ -1,10 +1,8 @@
 package schema
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"math/big"
 	"slices"
 	"strconv"
 	"strings"
@@ -204,7 +202,7 @@ func (c *checker) duplicates(location []string, value any, errAt [][]string) {
 			continue
 		}
 		for i := range j {
-			if clean(i) && jsonEqual(items[i], items[j]) {
+			if clean(i) && source.Equal(items[i], items[j]) {
 				later := child(location, strconv.Itoa(j))
 				c.add(later, c.value(later), "%s: the same as %s", c.path(later), c.path(child(location, strconv.Itoa(i))))
 				break
@@ -230,53 +228,6 @@ func valueAt(v any, location []string) any {
 		}
 	}
 	return v
-}
-
-// jsonEqual compares two converted values as JSON Schema does: numbers by
-// value, whether int64, float64 or json.Number.
-func jsonEqual(a, b any) bool {
-	if x, ok := exactNumber(a); ok {
-		y, ok := exactNumber(b)
-		return ok && x.Cmp(y) == 0
-	}
-	switch x := a.(type) {
-	case map[string]any:
-		y, ok := b.(map[string]any)
-		if !ok || len(x) != len(y) {
-			return false
-		}
-		for k, v := range x {
-			if w, ok := y[k]; !ok || !jsonEqual(v, w) {
-				return false
-			}
-		}
-		return true
-	case []any:
-		y, ok := b.([]any)
-		if !ok || len(x) != len(y) {
-			return false
-		}
-		for i := range x {
-			if !jsonEqual(x[i], y[i]) {
-				return false
-			}
-		}
-		return true
-	}
-	return a == b
-}
-
-// exactNumber returns the exact value of a converted number.
-func exactNumber(v any) (*big.Rat, bool) {
-	switch n := v.(type) {
-	case int64:
-		return new(big.Rat).SetInt64(n), true
-	case float64:
-		return new(big.Rat).SetFloat64(n), true
-	case json.Number:
-		return new(big.Rat).SetString(string(n))
-	}
-	return nil, false
 }
 
 // collect returns the innermost errors below e, in the order of the library.

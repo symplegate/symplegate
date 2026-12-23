@@ -282,9 +282,9 @@ func (r *Resource) Unit() finding.Unit {
 		return fileUnit(r.File)
 	}
 	switch r.ID.Kind {
-	case model.Group, model.GroupOverride:
+	case model.KindGroup, model.KindGroupOverride:
 		return finding.Unit{Kind: finding.UnitGroup, Key: r.ID.Name}
-	case model.Contract:
+	case model.KindContract:
 		return finding.Unit{Kind: finding.UnitContract, Key: r.ID.Client + ">" + r.ID.API}
 	}
 	return finding.Unit{Kind: finding.UnitPlatform, Key: r.ID.String()}
@@ -374,11 +374,11 @@ func newResource(f *File, doc *source.Document) *Resource {
 // that SOURCE_GROUP and GROUP_MISSING need no complete identity.
 func group(kind model.Kind, root *source.Node) (string, *source.Node, bool) {
 	switch kind {
-	case model.Group, model.GroupOverride:
+	case model.KindGroup, model.KindGroupOverride:
 		n := root.Get("metadata").Get("name")
 		name, ok := n.Text()
 		return name, n, ok && name != ""
-	case model.Contract:
+	case model.KindContract:
 		n := root.Get("spec").Get("api")
 		api, ok := n.Text()
 		if !ok {
@@ -392,7 +392,7 @@ func group(kind model.Kind, root *source.Node) (string, *source.Node, bool) {
 
 func identity(kind model.Kind, root *source.Node) (model.Identity, *source.Node, bool) {
 	id := model.Identity{Kind: kind}
-	if kind == model.Contract {
+	if kind == model.KindContract {
 		spec := root.Get("spec")
 		client, ok1 := spec.Get("client").Text()
 		api, ok2 := spec.Get("api").Text()
@@ -404,10 +404,10 @@ func identity(kind model.Kind, root *source.Node) (model.Identity, *source.Node,
 	name, ok := nameNode.Text()
 	id.Name = name
 	switch kind {
-	case model.PolicyDefinition:
+	case model.KindPolicyDefinition:
 		v, okv := meta.Get("version").Text()
 		id.Version, ok = v, ok && okv
-	case model.GroupOverride:
+	case model.KindGroupOverride:
 		e, oke := meta.Get("environment").Text()
 		id.Environment, ok = e, ok && oke
 	}
@@ -435,7 +435,7 @@ func (l *loader) checkInputs() {
 		if r.Info.Platform {
 			r.Left = true
 			l.add(at(CodeSourceKind, r.KindNode, []finding.Unit{r.Unit()},
-				"a %s is a platform resource and is read only from --platform", r.Kind))
+				"%s %s is a platform resource and is read only from --platform", article(string(r.Kind)), r.Kind))
 			continue
 		}
 		if in.Group != "" && r.HasGroup && !model.Within(r.Group, in.Group) {
@@ -482,9 +482,9 @@ func (l *loader) checkNames() {
 	for _, r := range l.active() {
 		units := []finding.Unit{r.Unit()}
 		meta := r.Doc.Root.Get("metadata")
-		if n := meta.Get("name"); n != nil && r.Kind != model.Contract {
+		if n := meta.Get("name"); n != nil && r.Kind != model.KindContract {
 			if name, ok := n.Text(); ok {
-				if r.Kind == model.Group || r.Kind == model.GroupOverride {
+				if r.Kind == model.KindGroup || r.Kind == model.KindGroupOverride {
 					for _, seg := range strings.Split(name, "/") {
 						if !model.ValidName(seg) {
 							l.add(at(CodeLoadName, n, units, "metadata.name: segment %q is not a valid name (%s)", seg, nameRule))
@@ -495,7 +495,7 @@ func (l *loader) checkNames() {
 				}
 			}
 		}
-		if n := meta.Get("environment"); n != nil && r.Kind == model.GroupOverride {
+		if n := meta.Get("environment"); n != nil && r.Kind == model.KindGroupOverride {
 			if env, ok := n.Text(); ok && !model.ValidName(env) {
 				l.add(at(CodeLoadName, n, units, "metadata.environment: %q is not a valid name (%s)", env, nameRule))
 			}
@@ -549,7 +549,7 @@ func nameKeyedMaps(n *source.Node, path []string, prefix string) []namedMap {
 func (l *loader) checkGroups() {
 	known := map[string]bool{}
 	for _, r := range l.result.Resources {
-		if r.Kind == model.Group && r.HasGroup {
+		if r.Kind == model.KindGroup && r.HasGroup {
 			known[r.Group] = true
 		}
 	}
@@ -559,7 +559,7 @@ func (l *loader) checkGroups() {
 		}
 		units := []finding.Unit{r.Unit()}
 		switch r.Kind {
-		case model.Group:
+		case model.KindGroup:
 			segs := strings.Split(r.Group, "/")
 			last := len(segs) - 1
 			below := len(segs) > 5 || slices.ContainsFunc(segs[:last], func(s string) bool { return strings.Contains(s, "--") })
@@ -575,10 +575,18 @@ func (l *loader) checkGroups() {
 					l.add(at(CodeGroupMissing, r.GroupNode, units, "the Group %s above %s is not among the inputs", parent, r.Group))
 				}
 			}
-		case model.GroupOverride:
+		case model.KindGroupOverride:
 			if !known[r.Group] {
 				l.add(at(CodeGroupMissing, r.GroupNode, units, "the Group %s of this override is not among the inputs", r.Group))
 			}
 		}
 	}
+}
+
+// article is "an" before a kind that starts with a vowel, else "a".
+func article(kind string) string {
+	if kind != "" && strings.ContainsRune("AEIOU", rune(kind[0])) {
+		return "an"
+	}
+	return "a"
 }

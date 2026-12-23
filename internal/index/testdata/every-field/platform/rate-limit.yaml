@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: rate-limit, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request, response]
+    defaultPhase: { request: authz, response: transform }
+    capabilities: [can-reject, { name: reads-body, when: config.body, directions: [request] }]
+    configSchema: { type: object }
+    provides: [rate]
+    requires: [identity]
+  implementation:
+    type: extProc
+    service: rate-limit
+    timeout: 1s
+    onFailure: deny
+    needs: [body]
+    local:
+      image: registry.internal/rl:1.0.0
+      digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      resources: { cpu: 0.5, memory: 128Mi }

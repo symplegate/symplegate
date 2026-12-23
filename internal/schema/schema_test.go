@@ -292,7 +292,7 @@ func TestConditionsCanBeNamed(t *testing.T) {
 func TestDateFormatIsAsserted(t *testing.T) {
 	ks, _ := compiled()
 	contract := func(expires string) error {
-		return ks.byKind[model.Contract].Validate(map[string]any{
+		return ks.byKind[model.KindContract].Validate(map[string]any{
 			"apiVersion": model.APIVersion, "kind": "Contract",
 			"spec": map[string]any{"client": "a:b", "api": "c:d", "plan": "p", "expires": expires},
 		})

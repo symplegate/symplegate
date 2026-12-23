@@ -53,15 +53,16 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Merge, model and index
 
-- [ ] Merge `group.<env>.yaml` into `group.yaml` with source positions; a test that a merged value reports the override's file and line
-- [ ] Findings `OVERRIDE_ENVIRONMENT`, `OVERRIDE_STRUCTURE`
-- [ ] Typed structs per kind in `internal/model`, decoded best effort
-- [ ] Index for the base and per environment; an API and its contracts absent outside the API's `environments`
-- [ ] Deduplication across variants with the environment suffix
-- [ ] Finding `CONTRACT_PLAN`
+- [x] Merge `group.<env>.yaml` into `group.yaml` with source positions; a test that a merged value reports the override's file and line
+- [x] Findings `OVERRIDE_ENVIRONMENT`, `OVERRIDE_STRUCTURE`
+- [x] Typed structs per kind in `internal/model`, decoded best effort; a `SCHEMA` finding leaves out the smallest part that contains it
+- [x] Index for the base and per environment; an API and its contracts absent outside the API's `environments`
+- [x] Deduplication across variants with the environment suffix
+- [x] Finding `CONTRACT_PLAN`
 
 ## Rules: references, groups, clients and APIs
 
+- [ ] A finding that occurs only after merging and points to `group.yaml` moves to the override value that takes part (spec 001, Overrides)
 - [ ] References: `REF_NOT_FOUND`, `REF_CROSS_GROUP`, `REF_VERSION`, `REF_FORM`
 - [ ] Groups, clients, APIs: `GROUP_OWNER`, `CLIENT_ID_DUPLICATE`, `CLIENT_CREDENTIAL_VERSION`, `API_HOST_DUPLICATE`, `API_ROUTE_DUPLICATE`, `API_ENVIRONMENT`, `API_UPSTREAM_TLS`
 

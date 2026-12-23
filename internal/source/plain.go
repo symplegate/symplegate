@@ -83,9 +83,10 @@ func (n *Node) plain(location []string, bad *[]Bad) any {
 // value f, and false for an integer, as JSON Schema counts integers, outside
 // the range of a signed 64-bit integer. The exact text decides where it
 // parses, f otherwise. Where float64 would change what the value is, the
-// exact value is returned: an integer of the range that rounds up to 2^63
-// as int64, and a number with a fractional part that rounds to an integer
-// as json.Number, which the JSON Schema library compares exactly.
+// exact value is returned: an integer of the range as int64, so that
+// 12345678901234567.0 stays that integer, and a number with a fractional
+// part that rounds to an integer as json.Number, which the JSON Schema
+// library compares exactly.
 func floatValue(text string, f float64) (any, bool) {
 	exact := strings.ReplaceAll(text, "_", "")
 	r, parsed := new(big.Rat).SetString(exact)
@@ -96,7 +97,7 @@ func floatValue(text string, f float64) (any, bool) {
 		}
 	case r.IsInt() && !r.Num().IsInt64():
 		return nil, false
-	case r.IsInt() && f >= 0x1p63:
+	case r.IsInt():
 		return r.Num().Int64(), true
 	case !r.IsInt() && f == math.Trunc(f):
 		return json.Number(exact), true
@@ -128,4 +129,51 @@ func (n *Node) At(location []string) (key, value *Node, ok bool) {
 		}
 	}
 	return key, value, true
+}
+
+// Equal compares two values that Plain returns as JSON Schema does: numbers
+// by value, whether int64, float64 or json.Number.
+func Equal(a, b any) bool {
+	if x, ok := exactNumber(a); ok {
+		y, ok := exactNumber(b)
+		return ok && x.Cmp(y) == 0
+	}
+	switch x := a.(type) {
+	case map[string]any:
+		y, ok := b.(map[string]any)
+		if !ok || len(x) != len(y) {
+			return false
+		}
+		for k, v := range x {
+			if w, ok := y[k]; !ok || !Equal(v, w) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		y, ok := b.([]any)
+		if !ok || len(x) != len(y) {
+			return false
+		}
+		for i := range x {
+			if !Equal(x[i], y[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	return a == b
+}
+
+// exactNumber returns the exact value of a converted number.
+func exactNumber(v any) (*big.Rat, bool) {
+	switch n := v.(type) {
+	case int64:
+		return new(big.Rat).SetInt64(n), true
+	case float64:
+		return new(big.Rat).SetFloat64(n), true
+	case json.Number:
+		return new(big.Rat).SetString(string(n))
+	}
+	return nil, false
 }

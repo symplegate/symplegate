@@ -516,7 +516,7 @@ spec:
 - **Only the agent on the gateway resolves them**, see Delivery.
 - **Envoy's `config_dump` contains the hash, not the secret.** The admin interface is therefore available only via a Unix socket.
 
-Environment-specific values of a group go into `group.<env>.yaml`. It may only change values that exist in `group.yaml`, never add or remove clients, APIs, plans or policies.
+Environment-specific values of a group go into `group.<env>.yaml`. It can change the values that `group.yaml` sets, and set the secret-store values `credential.path`, `credential.version` and `upstreamTls.clientCertificate.version`, but never add or remove clients, APIs or plans. A list keeps its length and replaces the list of `group.yaml` as a whole, so an API keeps its number of routes and policy entries, while a route, with its policies, or a policy entry can be replaced (spec 001, GroupOverride).
 
 ### Explicit Inputs Instead of a Fixed Layout
 
