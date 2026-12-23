@@ -30,7 +30,8 @@ jobs:
         with:
           go-version-file: .tool-versions
       - run: make build
-      - run: bin/gwr validate testdata/validate/valid-examples/repo --now 2027-06-01
+      - run: ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01
+        working-directory: testdata/validate/valid-examples/repo
 
   # Spec 001, acceptance criterion 9: gwr validate performs no network access.
   test-offline:
@@ -63,5 +64,6 @@ jobs:
             go test -count=1 ./...
       - name: Run gwr without network
         run: |
+          cd testdata/validate/valid-examples/repo
           sudo unshare --net -- sudo -u "$(id -un)" \
-            bin/gwr validate testdata/validate/valid-examples/repo --now 2027-06-01
+            ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01

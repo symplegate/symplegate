@@ -2,8 +2,6 @@
 
 Work through in order, one pull request per section. Tick off each task when its tests pass. From the skeleton on, every section also keeps `valid-examples` free of findings.
 
-> **To revise (2026-12-22):** `spec.md` no longer prescribes a layout; `--platform` and `--source` name the inputs (section Inputs, open decision 27 of the concept). The sections Load, Files, Scope, and Changed files and context below still list the fixed layout: `LOAD_MULTI_DOC`, `LOAD_UNKNOWN_FILE` and `PATH_MISMATCH` are gone, `LOAD_DUPLICATE`, `SOURCE_KIND` and `SOURCE_GROUP` are new, and the acceptance criteria 25 to 28 are new. Revise them before they are implemented.
-
 ## Setup
 
 - [x] Initialize Go module `github.com/andreaseri/gatewright`, Go 1.26
@@ -19,22 +17,31 @@ Work through in order, one pull request per section. Tick off each task when its
 
 - [x] Finding type: code, severity, file, line, column, message, scope units; sort and deduplication
 - [x] JSON and text writers with `summary`; `--format text|json`
-- [x] `[path]`, `--now`, `--strict`; exit codes 0, 1 and 2; one line on standard error for exit code 2
+- [x] `[path]` (replaced by `--platform` and `--source`, see Inputs), `--now`, `--strict`; exit codes 0, 1 and 2; one line on standard error for exit code 2
 - [x] Pipeline: `index.Build` and `validate.Run`; the stages and rules follow in the next sections
 - [x] Golden test harness (`args`, `stdin`, `exit`, `expected.*`, `GWR_UPDATE_GOLDEN`) and the meta test that every code defined so far has a case whose `expected.json` contains only that code
 - [x] Pin cobra `StringSlice` and `StringArray` and JSON `SetEscapeHTML(false)` with tests
 - [x] Test repository `valid-examples` with all examples from `spec.md`, no findings
 - [x] CI: smoke job, `test-offline` job with networking disabled, `make guard-imports`
 
+## Inputs
+
+- [x] `--platform <path>` and `--source [<group-path>=]<path>` replace `[path]`; at least one `--platform`
+- [x] Exit code 2 for no `--platform`, a positional argument, a malformed `--source`, the same path in two inputs, and an input that does not exist or cannot be read
+- [x] Golden harness: each case runs inside its `repo/` with the inputs of the example arrangement, unless `args` names its own; CI smoke commands
+- [x] `plan.md` and this list revised for explicit inputs
+
 ## Load
 
-- [ ] Walk `platform/` and the tree below `groups/` into a file inventory; skip hidden files and symbolic links
-- [ ] Kind registry and the reference grammar `<group-path>:<name>`; pin `golang.org/x/mod/semver` with a test
-- [ ] Parse YAML into the source tree, keep file and position; report what the library does not check
-- [ ] Findings `LOAD_YAML`, `LOAD_MULTI_DOC`, `LOAD_UNKNOWN_FILE`, `LOAD_NAME`, `PATH_MISMATCH`
+- [ ] Walk the inputs into the inventory; a file that several inputs reach belongs to the one with the longest path; skip names that start with `.` and symbolic links
+- [ ] Kind registry (platform kinds, identity fields, name-keyed maps) and the reference grammar `<group-path>:<name>`; pin `golang.org/x/mod/semver` with a test
+- [ ] Parse YAML into the source tree, keep file and position; resource and data files by their first document; several resources per file; report what the library does not check
+- [ ] Findings `LOAD_YAML`, `LOAD_NAME`, `LOAD_DUPLICATE`, `SOURCE_KIND`, `SOURCE_GROUP`; an unparsable `.yaml` below a directory keeps its `LOAD_YAML` until the Files section drops it for used data files
 - [ ] Findings `GROUP_MISSING`, `GROUP_SEGMENT`, `GROUP_DEPTH`
-- [ ] Missing or unreadable platform directory, unreadable repository file: exit code 2
+- [ ] Scope units on every finding: the group, the contract, the platform resource by kind and identity, or the file
+- [ ] A file below an input that cannot be read: exit code 2
 - [ ] Count the resource files for `summary.files`; `valid-examples` then reports 11 files
+- [ ] Cases for criterion 1: the resources of `valid-examples` in another arrangement, and read with one source per group
 
 ## Schema
 
@@ -77,20 +84,21 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Files
 
-- [ ] One collector for every field that names a file
+- [ ] One collector for every field that names a file; paths relative to the file that names them and inside the input of its resource
 - [ ] Files a document refers to: `$ref`, `import`, `include`, `extends`
-- [ ] `FILE_LOCATION`, `POLICY_FILE_NOT_FOUND`, `TRUST_ROOT_MISSING`, `FILE_UNUSED`
-- [ ] Cases for a `$ref`, an XSD import chain, a rule file's `extends`, and a file named in the wrong letter case
+- [ ] `FILE_LOCATION`, `POLICY_FILE_NOT_FOUND`, `TRUST_ROOT_MISSING`, `FILE_UNUSED`; drop `LOAD_YAML` for an unparsable `.yaml` that is used as a data file
+- [ ] A named file that cannot be read: exit code 2
+- [ ] Cases for a `$ref`, an XSD import chain, a rule file's `extends`, a file named in the wrong letter case, a path that leaves the input, an absolute path, a path through a symbolic link, a named file next to a file input, and the same `openapi` value in a `group.yaml` and a `group.<env>.yaml` that lie in different directories
 
 ## Scope
 
-- [ ] Separate scope and context; report findings only for units in scope
-- [ ] `--group` (subtrees, leading `/` optional) and `--env` as comma-separated, repeatable lists; `--platform`; `--base`; unknown `--group` or `--env`, unreadable `--platform` or `--base`: exit code 2
-- [ ] `-f <file>` and `-f -`: multi-document input, replace by identity, findings point to `<stdin>` or the file; unreadable input and `-f -` given twice: exit code 2
+- [ ] Separate scope and context; report findings only for units in scope; a finding about a file in a bound source belongs to the group of the source
+- [ ] `--group` (subtrees, leading `/` optional) and `--env` as comma-separated, repeatable lists; `--base`; unknown `--group` or `--env`, unreadable `--base`: exit code 2
+- [ ] `-f <file>` and `-f -`: multi-document input, replace by identity, named files resolved from the replaced resource's file or, for an added resource, from the `-f` file, findings point to `<stdin>` or the file; unreadable input and `-f -` given twice: exit code 2
 
 ## Changed files and context
 
-- [ ] `--changed-files`: read changed paths from a file or standard input, map them to scope and environments as in the spec; one test per row of the table; unreadable input and `-f -` with `--changed-files -`: exit code 2
+- [ ] `--changed-files`: read changed paths from a file or standard input and look each up in the inventory; map a resource file by the kinds of its resources, a data file by the resources that name it, and a path that does not exist by its input; one test per row of the table; unreadable input and `-f -` with `--changed-files -`: exit code 2
 - [ ] `--context platform`; finding `SCOPE_UNCHECKED` with severity `info`; an invalid `--context` value: exit code 2
 
 ## Report and acceptance
@@ -105,8 +113,9 @@ Work through in order, one pull request per section. Tick off each task when its
 
 | Criterion | Section |
 | --- | --- |
-| 1, 2, 9 | Skeleton, confirmed in Report and acceptance |
-| 4, 18, 22 | Load |
+| 1, 2, 9 | Skeleton; the other arrangements of 1 in Load; confirmed in Report and acceptance |
+| 18 | Inputs |
+| 4, 22, 25 | Load |
 | 10 (`SCHEMA`), 11 | Schema |
 | 3, 5 | Merge, model and index |
 | 21, 23 | Rules: references, groups, clients and APIs |
@@ -115,4 +124,5 @@ Work through in order, one pull request per section. Tick off each task when its
 | 24 | Rules: exemptions and trust |
 | 13, 15, 16, 20 | Scope |
 | 14, 17 | Changed files and context |
-| 7 (JUnit), 12, 19 | Report and acceptance |
+| 26, 27 | Files |
+| 7 (JUnit), 12, 19, 28 | Report and acceptance |
