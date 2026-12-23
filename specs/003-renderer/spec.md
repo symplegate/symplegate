@@ -448,7 +448,7 @@ Envoy opens one inotify instance per watched xDS file. Linux allows 128 per user
 ## Command
 
 ```text
-gwr render --platform <path>... [--source [<group-path>=]<path>]... --gateway <name> --env <env> -o <dir>
+gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <name>] --env <env> -o <dir>
            [--bundle <name>]
            [--now YYYY-MM-DD] [--validation-dir <dir>] [--wasm-dir <dir>]
            [--group ...] [--changed-files ...] [-f ...] [--context repository|platform]
@@ -456,7 +456,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... --gateway <n
 
 - Inputs and scope options are those of spec 001. `Gateway` is a platform kind, so it is accepted only from a platform input. The output depends on the content of the resources, never on the names or places of their files.
 
-- Exactly one gateway and one environment, and at most one bundle name. `-o` and `--validation-dir` must not exist or must be empty (exit code 2).
+- One run renders one gateway in one environment, and at most one bundle name. `--gateway` is the `metadata.name` of a `Gateway` among the platform inputs. It can be left out if there is exactly one; with several, the run ends with exit code 2 and lists their names (proposal). `-o` and `--validation-dir` must not exist or must be empty (exit code 2).
 - `render` first runs all checks of specs 001 and 002 on every slice and writes nothing if there is an error.
 - With `--changed-files`, `-f`, `--context platform`, or `--group` without `--bundle`, the result is a preview with `partial: true` (spec 005).
 - No network, no Git, no secret store. Output formats and exit codes as in spec 001.
@@ -465,7 +465,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... --gateway <n
 
 | Code | Severity | Command | Rule |
 | --- | --- | --- | --- |
-| `GATEWAY_NOT_FOUND` | error | `render` | no `Gateway` or `Environment` with this name |
+| `GATEWAY_NOT_FOUND` | error | `render` | no `Gateway` or `Environment` with this name, or no `Gateway` at all |
 | `GATEWAY_GROUP_NOT_LISTED` | error | both | selector matches an API of a group that `apis.groups` does not list |
 | `GATEWAY_API_UNSERVED` | warning | `validate` | no gateway serves the API |
 | `API_ROUTE_PATH` | error | `validate` | `path` of a route could never match, see Routes |

@@ -32,7 +32,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 
 ## Command and formats
 
-- [ ] `gwr workload render` with `--platform`, `--source`, `--gateway`, `--env`, `--format`, `-o`, `--findings`
+- [ ] `gwr workload render` with `--platform`, `--source`, `--gateway` (optional with a single `Gateway`, as in `render`), `--env`, `--format`, `-o`, `--findings`
 - [ ] Format `containers`
 - [ ] Format `helm-values`, test with the template of the spec and Helm 3 and 4
 - [ ] Format `kustomize-patch`, test on a minimal Deployment

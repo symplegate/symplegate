@@ -49,12 +49,14 @@ platform/ + groups/ ──► gwr render, bundle, push ──► OCI registry �
 The command reads only platform resources: the `Gateway` with its `GatewayOverride`, the `Environment` and every `PolicyDefinition` with a `local` block (decided). It renders every local service, not only those an API uses at the moment, so the first OAS policy of a team needs no rollout (decided). `localPolicies` can limit them.
 
 ```text
-gwr workload render --platform <path>... --gateway <name> --env <env> [--bundle <name>]
+gwr workload render --platform <path>... [--gateway <name>] --env <env> [--bundle <name>]
                     --format containers|helm-values|kustomize-patch|kubernetes
                     [-o <file>] [--findings text|json|junit]
 ```
 
-- Exactly one gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. The result goes to standard output or to `-o`.
+- One gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. `--gateway` can be left out if the platform inputs hold exactly one `Gateway` (proposal, spec 003).
+- The options name resources, not files. `gwr` reads everything below `--platform` and finds the `Gateway` by its `metadata.name` and the overrides by name, environment and bundle. An override is never given on the command line, so a pipeline cannot forget one.
+- The result goes to standard output or to `-o`.
 - `--platform` is the input option of spec 001. `--source` and `--group` are accepted, so that a pipeline can use the same options for every command, but have no effect. There are no other scope options.
 - Findings go to standard error. `--findings` selects their format, because `--format` names the output. Exit codes as in spec 001; with an error nothing is written.
 - No network, no Git, no secret store. The same input gives the same bytes.
@@ -182,7 +184,7 @@ spec:
   localPolicies: [oas-validation, wsdl-validation]
 ```
 
-The commands do not name overrides; `gwr` finds them by gateway, environment and bundle. The order is `Gateway`, override for the environment, for the bundle, for both; the later one wins. `bundle.repository` can differ per environment, but not per bundle (`SCHEMA`), because the name is appended to it.
+The order is `Gateway`, override for the environment, for the bundle, for both; the later one wins. `bundle.repository` can differ per environment, but not per bundle (`SCHEMA`), because the name is appended to it.
 
 **`localPolicies`.** Without it every local service runs in every pod, and that adds up with many bundles: with both validators a pod needs 2 GiB of memory by default, without them 768 MiB. For 100 bundles with 2 replicas each these are 400 or 150 GiB per environment. The entries are names of `PolicyDefinition`s without a version, so a new release of a validator needs no change here. If an API uses a policy whose service does not run in the pods of its bundle, `gwr render` reports `GATEWAY_SERVICE_MISSING`. Without this check only the agent would notice and refuse the bundle. `gwr validate` does not know the bundles and reports it only if the service runs neither by the `Gateway` nor by one of its overrides. A pipeline that wants the exact answer in the pull request runs `gwr render` for its bundles there.
 
@@ -473,7 +475,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 
 | Code | Severity | Command | Rule |
 | --- | --- | --- | --- |
-| `GATEWAY_NOT_FOUND` | error | `workload render`, `render` | no `Gateway` or `Environment` with this name (spec 003) |
+| `GATEWAY_NOT_FOUND` | error | `workload render`, `render` | no `Gateway` or `Environment` with this name, or no `Gateway` at all (spec 003) |
 | `RENDER_ENVOY_VERSION` | error | `workload render`, `render` | Envoy older than 1.39, or the tag is no version (spec 003) |
 | `GATEWAY_AGENT_VERSION` | error | all | the tag of `agent.image` is no release version |
 | `GATEWAY_PORT` | error | all | `listener.port` is 8081, 8082 or the port of a local service |
@@ -516,13 +518,15 @@ Tested with all of these settings: the pod starts and serves requests in a names
 21. An override with `bundle: finance` changes only the output for `--bundle finance`, and standard error names it. An API with a WSDL policy in a bundle whose pods do not run this validator gives `GATEWAY_SERVICE_MISSING` in `render`.
 22. `--bundle a--b` ends with exit code 2. Two gateways with the same repository give `GATEWAY_REPOSITORY_DUPLICATE`. `gwr gateway list` prints `main prod billing`, `main prod sales` and `main prod sales/orders`.
 23. Changing `logging` leaves the output of `gwr workload render` unchanged; `logging.policies` with an unknown definition gives `GATEWAY_LOCAL_POLICY`.
-24. Every finding has at least one test case.
+24. With one `Gateway` among the platform inputs, `render` and `workload render` give the same output with and without `--gateway`. With two, a call without it ends with exit code 2 and names both.
+25. Every finding has at least one test case.
 
 ## Changes in other specs
 
 | Spec | Change | State |
 | --- | --- | --- |
 | concept | R-11, R-14 and Envoy's metrics in the MVP, start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
+| 003 | `--gateway` optional with a single `Gateway` (proposal) | in this pull request |
 | 003, 004, 005 | `--bundle`, the name in manifest, push receipt and agent configuration, repository of a named bundle (proposal) | in this pull request |
 | 003 | `RENDER_SERVICE_BUDGET`, error code `gateway_overloaded`, answer to the open question on the overload manager | in this pull request |
 | 004 | R-14 in the MVP, `/envoy/metrics`, start order, `caBundle` instead of `credentials.caFile`, reduced copy of `trust` | in this pull request |
