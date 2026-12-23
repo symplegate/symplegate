@@ -9,7 +9,8 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 - [ ] Compare the schemas of `LabelDefinition`, `Policy`, `PolicyBinding`, `Exemption` and `PolicyDefinition`, and `drop` on declared routes, with this spec; close gaps in the same change
 - [ ] Finding `DEF_FACT_UNPROVIDED`
 - [ ] `internal/catalog` with the names of the standard policies; finding `POLICY_NAME_RESERVED` for definitions, named policies and `id`
-- [ ] Meaning of `x-type: duration` and `x-type: cidr` (spec 001 only accepts the keywords)
+- [ ] Check values of `x-type: duration` and `x-type: cidr` in configs, plans, contract overrides and in the definition itself (spec 001 only accepts the keywords)
+- [ ] Find `x-merge`, `x-type`, `x-from`, `type`, `enum` and `default` of a property through `$ref` and `allOf`; `DEF_MERGE` for a keyword that merging does not find and for contradictions
 
 ## Labels and selectors
 
@@ -31,7 +32,7 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 - [ ] x-merge engine with comparators for numbers, durations, enums, booleans, subsets and CIDRs
 - [ ] Provenance per property
 - [ ] Completeness against the full `configSchema` with defaults
-- [ ] Findings `DEF_MERGE`, `RESOLVE_LOCKED`, `RESOLVE_LOOSENED`, `RESOLVE_CONFLICT`, `RESOLVE_CONFIG`
+- [ ] Findings `DEF_MERGE` (unsupported type), `RESOLVE_LOCKED`, `RESOLVE_LOOSENED`, `RESOLVE_CONFLICT`, `RESOLVE_CONFIG`
 
 ## Exemptions
 

@@ -99,7 +99,8 @@ Entries with findings from spec 001 are dropped in step 4. An API whose `group.y
 
 ## x-merge engine
 
-- At compile time of a `configSchema` (spec 001 plan), walk the schema and record per JSON pointer: `x-merge`, `x-type`, `enum`, `type`. `DEF_MERGE` is checked here.
+- At compile time of a `configSchema` (spec 001 plan), follow `properties`, `additionalProperties`, `$ref`, `allOf` and `items` from the root and record per set of subschemas that apply to the same property: `x-merge`, `x-type`, `x-from`, `type`, `enum`, `default`. A set that was visited before is not followed again, because a schema may refer to itself. `DEF_MERGE` is checked here.
+- `x-type: duration` and `x-type: cidr` become assertions in the vocabulary of the extensions, so that `POLICY_CONFIG`, `PLAN_RATE_LIMIT` and `CONTRACT_OVERRIDE` report their violations without code of their own; `default`, `const`, `enum` and `examples` are checked in the pre-check of the `configSchema`. `net/netip.ParsePrefix` accepts bits behind the length (documented), so compare the result with its `Masked()`.
 - `Merge` walks the inherited and the new value together. Objects without `x-merge` recurse; everything else is compared by the comparator of its type.
 - Comparators: numbers as `float64` from YAML; durations parsed to `time.Duration`; enums by index; booleans false before true.
 - Subsets: equality by canonical JSON for plain items; for `x-type: cidr`, `net/netip.Prefix` containment (`outer.Bits() <= inner.Bits() && outer.Contains(inner.Addr())`).
