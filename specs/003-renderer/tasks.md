@@ -26,7 +26,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] Self-check and property test
 - [ ] Adapter interface, registry, `DEF_ADAPTER_UNKNOWN`, `DEF_ADAPTER_SCHEMA`, adapter schemas in `gwr schema export`
 - [ ] Adapters `jwt_authn`, `rbac`, `local_ratelimit`, `cors` with preflight route, `header_mutation`, `buffer`
-- [ ] `ext_proc` request bodies in full-duplex mode, `context.maxRequestBytes` from the size limit policy, `context.timeoutMs` from the definition's `timeout`; response bodies in the same mode
+- [ ] `ext_proc` request bodies in full-duplex mode, `context.maxRequestBytes` from the size limit policy, `context.timeoutMs` from the definition's `timeout`; `allow_content_length_header` without `modifies-body`; response bodies in the same mode
 - [ ] Adapters `gwr.route` with `RENDER_CONFLICT`, and `gwr.access_log`
 - [ ] Escaping of `%` and regular expressions; fuzz test
 - [ ] JSON document for custom policies, `needs`, `DEF_NEEDS`
