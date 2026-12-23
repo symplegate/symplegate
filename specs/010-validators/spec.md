@@ -219,7 +219,7 @@ SOAP messages are sent with `POST`. Any other method is a violation, with one ex
   Further examples are `query limit: maximum`, `header X-Tenant: pattern` and `/Envelope/Body/setShipment/Id: facet`. Without it, a client learns only that something is wrong and has to ask the provider. The service sends `detail` as dynamic metadata together with the rejection, and `local_reply_config` inserts it (tested).
 - **No values, no foreign names.** The messages of both libraries can contain values of the request (tested), so they are never used. A property or element that the document does not declare is not named; the place is its parent, e.g. `body /amount: additionalProperties`.
 - `405` has no `Allow` header, although RFC 9110 requires it: Envoy drops headers of a service without `modifies-headers` (tested).
-- **SOAP clients expect a SOAP fault** (proposal, open decision 28). Their libraries do not read `application/problem+json`. For APIs with `wsdl`, the renderer therefore formats every error of the API's route, also those of other policies, as a fault of the version the client uses:
+- **SOAP faults come with the WSDL validation** (decided, Andreas, 2026-12-23, open decision 28). SOAP libraries do not read `application/problem+json`. On every route with `wsdl-validation`, in both modes, the renderer therefore formats every error, also those of other policies, as a fault of the version the client uses:
 
   ```xml
   <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault>
@@ -235,6 +235,8 @@ SOAP messages are sent with `POST`. Any other method is a violation, with one ex
   - The fault code is `Client` (SOAP 1.2: `Sender`) if the request is the cause, otherwise `Server` (`Receiver`).
   - SOAP 1.1 requires status `500` for a fault (documented, [SOAP 1.1](https://www.w3.org/TR/2000/NOTE-SOAP-20000508/), section 6.2). The WSDL validator therefore sends its codes with a status below 500 as `500` for SOAP 1.1 and as `400` for SOAP 1.2. Errors of other policies, e.g. `401` or `429`, keep their status, because the message was not processed.
   - Errors before the API is known, e.g. `unknown_host`, stay JSON.
+  - The renderer recognizes the policy by a configuration property with `x-from: api.wsdl`, not by its name, so a validator of the organization gets the same behaviour. A route that drops the policy gets JSON.
+  - SOAP faults without WSDL validation are a policy of their own (decided, O-09 in the concept). It is not part of this spec.
 
 ## Library for local services
 
@@ -385,7 +387,7 @@ Requests go through a running Envoy unless stated otherwise.
 16. An OpenAPI document of 1 MB with 500 operations is loaded within 2 seconds on a CI runner, for 3.0 and 3.1, also if all schemas refer to each other. A WSDL with 5 MB of schemas is loaded within 2 seconds.
 17. The W3C suite for XSD 1.0 has at least the results of the concept (98.6 % of the schema tests, 99.6 % of the instance tests). It runs whenever the version of the library changes.
 18. After a restart of the container, the service opens its socket although the old file exists.
-19. If open decision 28 is decided as proposed: on a route of an API with `wsdl`, `401`, `429`, `503` and a violation arrive as a SOAP fault in the version of the request, also for MTOM, and a violation has status 500 with SOAP 1.1 and 400 with SOAP 1.2. An API without `wsdl` in the same group still gets JSON.
+19. On a route with `wsdl-validation`, `401`, `429`, `503` and a violation arrive as a SOAP fault in the version of the request, also for MTOM, and a violation has status 500 with SOAP 1.1 and 400 with SOAP 1.2. A route without `wsdl-validation` in the same group still gets JSON, also if its API has a `wsdl` document.
 
 ## Alternatives considered
 
@@ -402,8 +404,8 @@ Requests go through a running Envoy unless stated otherwise.
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 003 | `allow_content_length_header` for definitions without `modifies-body`; `detail` in the error format; behaviour with `mode: report`; codes of this spec; SOAP faults for APIs with `wsdl` (proposal) | in this pull request |
-| concept | open decision 28; specs of the library and the validators; service names with a version | in this pull request |
+| 003 | `allow_content_length_header` for definitions without `modifies-body`; `detail` in the error format; behaviour with `mode: report`; codes of this spec; SOAP faults on routes with WSDL validation | in this pull request |
+| concept | open decision 28 and O-09; specs of the library and the validators; service names with a version | in this pull request |
 | 001 | findings `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` join `gwr validate`. No change to the text of spec 001; its example with `service: oas` stays valid | with the implementation of this spec |
 | concept, plan of 001 | `go 1.27.0` in `go.mod` instead of `1.26.0`, because `github.com/jacoelho/xsd` requires it (documented, its `go.mod`). Go 1.26 is supported until 1.28 appears, planned for February 2027 (assessed) | with the implementation of this spec |
 | 011 | the contract with the pod, order of the containers, Envoy's memory limit including a quarter of every local service | agreed, in spec 011 |
