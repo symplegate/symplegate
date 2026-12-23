@@ -101,7 +101,7 @@ spec:
 | Field | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `apis.selector`, `apis.groups` | `selector` | – | which APIs the gateway serves (spec 003) |
-| `bundles.<name>.groups`, `bundles.<name>.except` | no | – | splits the APIs into several bundles, each with pods of its own; without `bundles` there is one for everything, see Several bundles (decided, Andreas, 2026-12-23; `except` is a proposal) |
+| `bundles.<name>.groups`, `bundles.<name>.except` | no | – | splits the APIs into several bundles, each with pods of its own; without `bundles` there is one for everything, see Several bundles (decided, Andreas, 2026-12-23) |
 | `localPolicies` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (proposal) |
 | `logging.level`, `logging.policies.<definition>` | no | `info` | level of the log lines of custom policies, for all or for one definition: `error`, `warning`, `info` or `debug` (decided, Andreas, 2026-12-23; spec 003, Logging of custom policies). A change is a route change, not a rollout |
 | `listener.port` | no | 8080 | port of the public listener, 1024 to 65535 (default decided, spec 003) |
@@ -177,7 +177,7 @@ The first command renders the content of the bundle `finance`, the second the po
 | Manifest | `gateway: main` | `gateway: main`, `bundle: finance` |
 
 - **Why in the `Gateway`.** What runs must follow from Git. If only the call in the pipeline named the groups of a bundle, a forgotten group would lose its APIs with the next push, and `gwr` could not notice.
-- **Every entry stands for itself** (proposal). `groups` is required and lists group paths, each with all its subgroups. `except` is optional and lists subgroups that the bundle does not contain, again with theirs. To see what a bundle contains, nobody has to read the other entries, and a new entry changes no other bundle:
+- **Every entry stands for itself** (decided, Andreas, 2026-12-23). `groups` is required and lists group paths, each with all its subgroups. `except` is optional and lists subgroups that the bundle does not contain, again with theirs. To see what a bundle contains, nobody has to read the other entries, and a new entry changes no other bundle:
 
   ```yaml
   bundles:
