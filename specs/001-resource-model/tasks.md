@@ -59,7 +59,7 @@ Work through in order, one pull request per section. Tick off each task when its
 - [x] Index for the base and per environment; an API and its contracts absent outside the API's `environments`
 - [x] Deduplication across variants with the environment suffix
 - [x] Finding `CONTRACT_PLAN`
-- [ ] `GroupOverride` refers to its group with `metadata.group` instead of `metadata.name`: schema, load stage, model, messages and test data; cases for criterion 29
+- [x] `GroupOverride` refers to its group with `metadata.group` instead of `metadata.name`: schema, load stage, model, messages and test data; cases for criterion 29
 
 ## Rules: references, groups, clients and APIs
 

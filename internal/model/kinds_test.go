@@ -47,7 +47,7 @@ func TestIdentityGroup(t *testing.T) {
 		ok    bool
 	}{
 		{id: Identity{Kind: KindGroup, Name: "sales/orders"}, group: "sales/orders", ok: true},
-		{id: Identity{Kind: KindGroupOverride, Name: "billing", Environment: "prod"}, group: "billing", ok: true},
+		{id: Identity{Kind: KindGroupOverride, GroupPath: "billing", Environment: "prod"}, group: "billing", ok: true},
 		{id: Identity{Kind: KindContract, Client: "sales/orders:orders-app", API: "billing:invoices"}, group: "billing", ok: true},
 		{id: Identity{Kind: KindContract, Client: "x:y", API: "billing/invoices"}, ok: false},
 		{id: Identity{Kind: KindEnvironment, Name: "prod"}, ok: false},

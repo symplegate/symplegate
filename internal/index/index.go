@@ -238,8 +238,8 @@ func (bl *builder) variant(env string) *Index {
 	ix.Groups = maps.Clone(bl.base.Groups)
 	ix.overridden = map[finding.Position]bool{}
 	for _, o := range bl.overrides[env] {
-		if g, ok := bl.groups[o.ID.Name]; ok { // otherwise GROUP_MISSING, or a Group the load stage left out
-			ix.Groups[o.ID.Name] = bl.merge(g, o)
+		if g, ok := bl.groups[o.ID.GroupPath]; ok { // otherwise GROUP_MISSING, or a Group the load stage left out
+			ix.Groups[o.ID.GroupPath] = bl.merge(g, o)
 			mark(o.Doc.Root.Get("spec"), ix.overridden)
 		}
 	}

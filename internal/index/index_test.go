@@ -134,13 +134,13 @@ spec:
 		"groups/c4.yaml":      header + "kind: Contract\nspec: { client: g:c, api: g:bad, plan: p }\n",
 		"groups/c2.yaml":      header + "kind: Contract\nspec: { client: g:c, api: g:all, plan: p }\n",
 		"groups/c3.yaml":      header + "kind: Contract\nspec: { client: g:c, api: g:none, plan: p }\n",
-		"groups/staging.yaml": header + "kind: GroupOverride\nmetadata: { name: g, environment: staging }\nspec: {}\n",
-		"groups/g.left.yaml":  header + "kind: GroupOverride\nmetadata: { name: g, environment: left }\nspec: {}\n",
+		"groups/staging.yaml": header + "kind: GroupOverride\nmetadata: { group: g, environment: staging }\nspec: {}\n",
+		"groups/g.left.yaml":  header + "kind: GroupOverride\nmetadata: { group: g, environment: left }\nspec: {}\n",
 		// a SCHEMA finding leaves the API out of the override for prod
-		"groups/g.prod.yaml":    header + "kind: GroupOverride\nmetadata: { name: g, environment: prod }\nspec: { apis: { dev: { upstream: 5 } } }\n",
-		"groups/g.test.yaml":    header + "kind: GroupOverride\nmetadata: { name: g, environment: test }\nspec: { apis: { all: { docs: https://docs } } }\n",
+		"groups/g.prod.yaml":    header + "kind: GroupOverride\nmetadata: { group: g, environment: prod }\nspec: { apis: { dev: { upstream: 5 } } }\n",
+		"groups/g.test.yaml":    header + "kind: GroupOverride\nmetadata: { group: g, environment: test }\nspec: { apis: { all: { docs: https://docs } } }\n",
 		"groups/h.yaml":         header + "kind: Group\nmetadata: { name: h }\nspec: { owner: o@example.com }\n",
-		"groups/h.staging.yaml": header + "kind: GroupOverride\nmetadata: { name: h, environment: staging }\nspec: {}\n",
+		"groups/h.staging.yaml": header + "kind: GroupOverride\nmetadata: { group: h, environment: staging }\nspec: {}\n",
 	})
 	b, raw := buildFindings(t)
 	var fs []string
@@ -151,9 +151,9 @@ spec:
 		"groups/g.prod.yaml:4:34 SCHEMA apis.dev.upstream: must be a string [{1 g}]",
 		"groups/g.test.yaml:4:24 OVERRIDE_STRUCTURE apis.all.docs: does not exist in the Group; an override cannot add it [{1 g}]",
 		"groups/g.yaml:16:17 SCHEMA apis.bad.upstream: must be a string [{1 g}]",
-		"groups/h.staging.yaml:3:35 OVERRIDE_ENVIRONMENT metadata.environment: environment \"staging\" does not exist [{1 h}]",
+		"groups/h.staging.yaml:3:36 OVERRIDE_ENVIRONMENT metadata.environment: environment \"staging\" does not exist [{1 h}]",
 		"groups/left.yaml:2:7 SOURCE_KIND an Environment is a platform resource and is read only from --platform [{3 Environment left}]",
-		"groups/staging.yaml:3:35 OVERRIDE_ENVIRONMENT metadata.environment: environment \"staging\" does not exist [{1 g}]",
+		"groups/staging.yaml:3:36 OVERRIDE_ENVIRONMENT metadata.environment: environment \"staging\" does not exist [{1 g}]",
 	}
 	if !slices.Equal(fs, want) {
 		t.Errorf("findings\n%q\nwant\n%q", fs, want)
@@ -185,11 +185,11 @@ func TestEmptyEnvironmentName(t *testing.T) {
 	writeFiles(t, map[string]string{
 		"platform/empty.yaml": environment(`""`),
 		"groups/g.yaml":       header + "kind: Group\nmetadata: { name: g }\nspec: { owner: o@example.com }\n",
-		"groups/g.empty.yaml": header + "kind: GroupOverride\nmetadata: { name: g, environment: \"\" }\nspec: { clients: { c: {} } }\n",
+		"groups/g.empty.yaml": header + "kind: GroupOverride\nmetadata: { group: g, environment: \"\" }\nspec: { clients: { c: {} } }\n",
 	})
 	b, fs := build(t)
 	want := []string{
-		`groups/g.empty.yaml:3:35 LOAD_NAME metadata.environment: "" is not a valid name (lower-case letters, digits and "-", at most 63 characters)`,
+		`groups/g.empty.yaml:3:36 LOAD_NAME metadata.environment: "" is not a valid name (lower-case letters, digits and "-", at most 63 characters)`,
 		"groups/g.empty.yaml:4:9 OVERRIDE_STRUCTURE clients: does not exist in the Group; an override cannot add it",
 		`platform/empty.yaml:4:9 LOAD_NAME metadata.name: "" is not a valid name (lower-case letters, digits and "-", at most 63 characters)`,
 	}
@@ -246,7 +246,7 @@ func TestIdentities(t *testing.T) {
 func TestLeftOutOverrides(t *testing.T) {
 	t.Chdir(t.TempDir())
 	add := func(name, key string) string {
-		return header + "kind: GroupOverride\nmetadata: { name: " + name + ", environment: prod }\nspec: { apis: { a: { " + key + ": https://docs } } }\n"
+		return header + "kind: GroupOverride\nmetadata: { group: " + name + ", environment: prod }\nspec: { apis: { a: { " + key + ": https://docs } } }\n"
 	}
 	writeFiles(t, map[string]string{
 		"platform/prod.yaml":   environment("prod"),
@@ -263,8 +263,8 @@ func TestLeftOutOverrides(t *testing.T) {
 	)
 	want := []string{
 		"groups/g/a.prod.yaml:4:22 OVERRIDE_STRUCTURE apis.a.docs: does not exist in the Group; an override cannot add it",
-		"groups/g/b.prod.yaml:3:19 LOAD_DUPLICATE GroupOverride g for prod is already defined at groups/g/a.prod.yaml:3:19",
-		"groups/h/g.prod.yaml:3:19 SOURCE_GROUP group g lies outside --source h=groups/h",
+		"groups/g/b.prod.yaml:3:20 LOAD_DUPLICATE GroupOverride g for prod is already defined at groups/g/a.prod.yaml:3:20",
+		"groups/h/g.prod.yaml:3:20 SOURCE_GROUP group g lies outside --source h=groups/h",
 	}
 	if !slices.Equal(fs, want) {
 		t.Errorf("findings\n%q\nwant\n%q", fs, want)
@@ -289,7 +289,7 @@ spec:
       upstream: https://good
 `,
 		"groups/g.prod.yaml": header + `kind: GroupOverride
-metadata: { name: g, environment: prod }
+metadata: { group: g, environment: prod }
 spec:
   apis:
     good:

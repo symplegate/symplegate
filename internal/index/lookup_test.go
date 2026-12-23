@@ -177,7 +177,7 @@ func TestFromOverride(t *testing.T) {
 		"platform/prod.yaml": environment("prod"),
 		"platform/test.yaml": environment("test"),
 		"groups/g.yaml":      header + "kind: Group\nmetadata: { name: g }\nspec:\n  owner: o@example.com\n  clients:\n    app: { clientId: x }\n    other: { clientId: z }\n",
-		"groups/g.prod.yaml": header + "kind: GroupOverride\nmetadata: { name: g, environment: prod }\nspec:\n  clients:\n    app: { clientId: y }\n",
+		"groups/g.prod.yaml": header + "kind: GroupOverride\nmetadata: { group: g, environment: prod }\nspec:\n  clients:\n    app: { clientId: y }\n",
 	})
 	b, fs := build(t)
 	if len(fs) > 0 {

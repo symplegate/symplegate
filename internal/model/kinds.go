@@ -80,24 +80,28 @@ func Kinds() []Kind {
 }
 
 // Identity is what makes a resource unique (spec 001, Inputs): kind and
-// metadata.name, plus metadata.version for a PolicyDefinition and
-// metadata.environment for a GroupOverride; client and api for a Contract.
+// metadata.name, plus metadata.version for a PolicyDefinition;
+// metadata.group and metadata.environment for a GroupOverride, which has no
+// name of its own; client and api for a Contract.
 type Identity struct {
 	Kind        Kind
 	Name        string
 	Version     string
+	GroupPath   string
 	Environment string
 	Client      string
 	API         string
 }
 
-// Group is the group a resource belongs to: the name of a Group or a
-// GroupOverride, and the group of the API of a Contract. Platform resources
-// belong to no group.
+// Group is the group a resource belongs to: the name of a Group, the group
+// of a GroupOverride, and the group of the API of a Contract. Platform
+// resources belong to no group.
 func (id Identity) Group() (string, bool) {
 	switch id.Kind {
-	case KindGroup, KindGroupOverride:
+	case KindGroup:
 		return id.Name, id.Name != ""
+	case KindGroupOverride:
+		return id.GroupPath, id.GroupPath != ""
 	case KindContract:
 		group, _, ok := ParseReference(id.API)
 		return group, ok
@@ -111,7 +115,7 @@ func (id Identity) String() string {
 	case KindContract:
 		return "Contract " + id.Client + " for " + id.API
 	case KindGroupOverride:
-		return "GroupOverride " + id.Name + " for " + id.Environment
+		return "GroupOverride " + id.GroupPath + " for " + id.Environment
 	case KindPolicyDefinition:
 		return "PolicyDefinition " + id.Name + " " + id.Version
 	}

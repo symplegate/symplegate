@@ -65,7 +65,7 @@ spec: {owner: a@example.com}
 const (
 	api = "kind: Group\nmetadata: {name: a}\nspec:\n  owner: a@example.com\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x\n"
 	def = "kind: PolicyDefinition\nmetadata: {name: d, version: 1.0.0}\nspec:\n  interface: {category: traffic, directions: [request], capabilities: [], configSchema: {}}\n"
-	ov  = group + envelope + "kind: GroupOverride\nmetadata: {name: a, environment: prod}\nspec:\n"
+	ov  = group + envelope + "kind: GroupOverride\nmetadata: {group: a, environment: prod}\nspec:\n"
 )
 
 var (
@@ -100,8 +100,8 @@ func TestCheckPositionsAndMessages(t *testing.T) {
 		{"named policy without ref", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  policies:\n    p:\n      config: {}\n", []string{"6:5 policies.p: ref is missing"}},
 		{"integer", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  clients:\n    a:\n      credential: {version: 1.0}\n    b:\n      credential: {version: 1.5}\n    c:\n      credential: {version: 99999999999999999999}\n", []string{"9:29 clients.b.credential.version: must be an integer", "11:29 clients.c.credential.version: the value cannot be represented in JSON"}},
 		{"not JSON", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x\n      plans:\n        p: {rateLimit: {requests: .inf}}\n", []string{"10:35 apis.x.plans.p.rateLimit.requests: the value cannot be represented in JSON"}},
-		{"override forbidden keys and null", group + envelope + "kind: GroupOverride\nmetadata: {name: a, environment: prod}\nspec:\n  policyBindings:\n    b: {}\n  apis:\n    x:\n      plans:\n        p: {rateLimit: {requests: null}}\n      routes:\n        - methods: [GET]\n", []string{"10:3 policyBindings: not allowed in a GroupOverride", "15:35 apis.x.plans.p.rateLimit.requests: must not be null", "17:11 apis.x.routes[0]: path is missing"}},
-		{"override null value", group + envelope + "kind: GroupOverride\nmetadata: {name: a, environment: prod}\nspec:\n  owner: null\n", []string{"10:10 owner: must be a string"}},
+		{"override forbidden keys and null", group + envelope + "kind: GroupOverride\nmetadata: {group: a, environment: prod}\nspec:\n  policyBindings:\n    b: {}\n  apis:\n    x:\n      plans:\n        p: {rateLimit: {requests: null}}\n      routes:\n        - methods: [GET]\n", []string{"10:3 policyBindings: not allowed in a GroupOverride", "15:35 apis.x.plans.p.rateLimit.requests: must not be null", "17:11 apis.x.routes[0]: path is missing"}},
+		{"override null value", group + envelope + "kind: GroupOverride\nmetadata: {group: a, environment: prod}\nspec:\n  owner: null\n", []string{"10:10 owner: must be a string"}},
 		{"contract", envelope + "kind: Contract\nmetadata: {name: x}\nspec:\n  client: a:b\n  api: c:d\n  suspended: yes\n  expires: 2027-12-31T00:00:00Z\n", []string{"3:12 metadata.name: unknown field", "4:1 spec: plan is missing", "7:14 suspended: must be true or false", "8:12 expires: must be a date in the form YYYY-MM-DD that exists in the calendar"}},
 		{"vault without address", envelope + "kind: Environment\nmetadata: {name: prod}\nspec:\n  secretStore:\n    type: vault\n    pathPrefix: kv\n", []string{"6:11 secretStore: address is required with this type", "6:11 secretStore: auth is required with this type"}},
 		{"env with fields", envelope + "kind: Environment\nmetadata: {name: prod}\nspec:\n  secretStore:\n    type: env\n    pathPrefix: kv\n    address: http://v:99999\n", []string{"7:5 secretStore.pathPrefix: not allowed with this type", "8:5 secretStore.address: not allowed with this type"}},
@@ -118,7 +118,10 @@ func TestCheckPositionsAndMessages(t *testing.T) {
 		{"ruleset without rules", envelope + "kind: Ruleset\nmetadata: {name: r}\nspec:\n  description: d\n  selector: {}\n  enforce: all\n  docs: http://x\n  rules: {}\n", []string{"8:9 docs: must be an https URL with a host", "9:10 rules: must not be empty"}},
 		{"metadata name", envelope + "kind: Policy\nmetadata: {labels: {a: b}}\nspec: {ref: jwt@1}\n", []string{"3:1 metadata: name is missing"}},
 		{"metadata version", envelope + "kind: PolicyDefinition\nmetadata: {name: d}\nspec:\n  interface: {category: traffic, directions: [request], capabilities: [], configSchema: {}}\n  implementation: {type: envoy, filter: f}\n", []string{"3:1 metadata: version is missing"}},
-		{"metadata environment", group + envelope + "kind: GroupOverride\nmetadata: {name: a}\nspec: {}\n", []string{"8:1 metadata: environment is missing"}},
+		{"metadata environment", group + envelope + "kind: GroupOverride\nmetadata: {group: a}\nspec: {}\n", []string{"8:1 metadata: environment is missing"}},
+		{"override metadata name", group + envelope + "kind: GroupOverride\nmetadata: {name: a, environment: prod}\nspec: {}\n", []string{"8:1 metadata: group is missing", "8:12 metadata.name: not allowed in a GroupOverride"}},
+		{"override metadata group", group + envelope + "kind: GroupOverride\nmetadata: {group: 5, environment: prod}\nspec: {}\n", []string{"8:19 metadata.group: must be a string"}},
+		{"metadata group of a group", envelope + "kind: Group\nmetadata: {name: a, group: a}\nspec: {owner: a@example.com}\n", []string{"3:21 metadata.group: unknown field"}},
 		{"configSchema type", envelope + "kind: PolicyDefinition\nmetadata: {name: d, version: 1.0.0}\nspec:\n  interface: {category: traffic, directions: [request], capabilities: [], configSchema: x}\n  implementation: {type: envoy, filter: f}\n", []string{"5:89 interface.configSchema: must be true or false or a map"}},
 		{"digest", envelope + def + "  implementation:\n    type: wasm\n    image: registry.internal/x:1.0.0\n    digest: sha256:ABC\n", []string{"9:13 implementation.digest: must be sha256: followed by 64 lower-case hexadecimal digits"}},
 		{"wasm without image", envelope + def + "  implementation:\n    type: wasm\n", []string{"7:11 implementation: digest is required with this type", "7:11 implementation: image is required with this type"}},
