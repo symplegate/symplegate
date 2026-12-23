@@ -154,8 +154,8 @@ spec: { ... }
 - A wrong `apiVersion` and an unknown or missing `kind` are `SCHEMA` at that field, or at the start of the document if it is missing. The document is not checked further.
 - `metadata.name` is required for every kind except `Contract`, whose identity is its `client` and `api`; a `Contract` has `metadata` only for `labels`. `PolicyDefinition` additionally requires `metadata.version`, `GroupOverride` requires `metadata.environment`.
 - `metadata.labels` is optional (string to string) and informational only. Binding and gateway selectors use the labels of APIs (`apis.<name>.labels`), which are free as in Kubernetes; an optional `LabelDefinition` restricts the values of a label and can make it required (spec 002).
-- Unknown fields are errors everywhere (`additionalProperties: false`), except inside `config` blocks, which are checked against the definition's `configSchema`, and inside `configSchema`, `rateLimit` and contract `overrides`, which have rules of their own. `labels`, `metadata.labels` and `selector` map keys to strings.
-- **Schemas check structure.** The JSON Schema of a kind checks field names, types, fixed sets of values, required fields, and value forms that have no finding code of their own, such as `apiVersion`, a digest, a URL, a version or a date (`YYYY-MM-DD`, quoted or not, existing in the calendar). Every constraint that has a code of its own, in this spec or in a later one, is checked only by that rule, so each problem is reported once. The schemas therefore accept any string as a phase (`DEF_PHASE`, `BINDING_PHASE`) and as a selector expression (`SELECTOR_SYNTAX`), a binding without `require`, `forbid` and `place` (`BINDING_EMPTY`), and every combination of `ref`, `rule`, `mode`, `replacement`, `binding` and `scope.routes` in an exemption (`EXEMPTION_FORM`), except `ref` without `mode`, which is `SCHEMA`. Numbers follow JSON Schema, so `1.0` counts as an integer. A value that cannot be represented in JSON (`.inf`, `.nan`) and an integer outside the range of a signed 64-bit integer are `SCHEMA` as well.
+- Unknown fields are errors everywhere (`additionalProperties: false`), except inside `config` blocks, which are checked against the definition's `configSchema`, and inside `configSchema`, `rateLimit` and contract `overrides`, which have rules of their own. `labels`, `metadata.labels` and `selector` map keys to strings; the keys of `labels` and `selector` have the name pattern, optionally with the prefix `gatewright.org/`, and `metadata.labels` takes any key.
+- **Schemas check structure.** The JSON Schema of a kind checks field names, types, fixed sets of values, required fields, and value forms that have no finding code of their own, such as `apiVersion`, a digest, a URL, a version or a date (`YYYY-MM-DD`, quoted or not, existing in the calendar). Every constraint that has a code of its own, in this spec or in a later one, is checked only by that rule, so each problem is reported once. The schemas therefore accept any string as a phase (`DEF_PHASE`, `BINDING_PHASE`) and as a selector expression (`SELECTOR_SYNTAX`), a binding without `require`, `forbid` and `place` (`BINDING_EMPTY`), and every combination of `ref`, `rule`, `mode`, `replacement`, `binding` and `scope.routes` in an exemption (`EXEMPTION_FORM`), except `ref` without `mode`, which is `SCHEMA`. Numbers follow JSON Schema, so `1.0` counts as an integer. A value that cannot be represented in JSON (`.inf`, `.nan`) and an integer outside the range of a signed 64-bit integer, however it is written (`1e20` is an integer), are `SCHEMA` as well. Each problem is one finding: a field that is not allowed where it stands, by its context or as an unknown field, is one finding at its key, and nothing at or below it is reported; a value is one finding, however many constraints of its own type and form it fails, and nothing below a value of the wrong type is reported; missing and unknown fields of a map count one each. In a list whose items must differ, each item that equals an earlier one is one finding, unless one of the two has a finding of its own.
 
 ## Resource kinds
 
@@ -210,7 +210,7 @@ spec:
 | `clients.<name>.clientId` | no | defaults to `<name>`; must be unique across all groups |
 | `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<group-path>/<client>`, or `<group-path>/<client>` for an `env` store |
 | `clients.<name>.credential.version` | no | pins the credential to one version of Vault KV version 2 (positive integer); without it the agent refreshes the newest value periodically, with it a rotation is a commit (spec 004) |
-| `apis.<name>.host` | yes | a lower-case DNS name without port; unique across all groups |
+| `apis.<name>.host` | yes | a lower-case DNS name without port, at most 253 characters; unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL with a host, an optional port and an optional path |
 | `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential; `ca` is the path of a PEM file (see Files) that the backend's certificate must chain to; both may differ per environment (S-07, proposal, spec 004) |
 | `apis.<name>.description` | no | one or two sentences |
@@ -265,7 +265,7 @@ spec:
 
 Merge rules: maps are merged recursively, scalars are replaced, lists are replaced as a whole and must keep their length. Every key in the override must exist in the base. Exception: `clients.<name>.credential.path` and `clients.<name>.credential.version` may be set in an override even if the base does not set them or has no `credential`, because they are values of one environment's secret store, not structure.
 
-- `spec` has the structure of `Group.spec` with no field required. The items of a list keep their required fields, because a list replaces the base list as a whole. A null value is `SCHEMA`; an override cannot unset a value.
+- `spec` has the structure of `Group.spec` with no field required. The items of a list keep their required fields, because a list replaces the base list as a whole. A null value is `SCHEMA`, also inside `config` and `rateLimit`; an override cannot unset a value. That `openapi` and `wsdl` exclude each other and that `wsdlVersion` needs `wsdl` is checked in `group.yaml` only: an override can set the other one only as a key that `group.yaml` lacks (`OVERRIDE_STRUCTURE`).
 - `policyBindings`, `exemptions` and `rulesets` cannot appear in an override (`SCHEMA` at the key), because they limit themselves with `environments` (decided, Andreas, 2026-12-22).
 - The items of a list are not compared with the base, only its length, except a route's `drop` (compared with the `drop` of the route at the same position in the base `routes`) and an API's `environments`. These two and an API's `lifecycle` are compared by value: repeating the value of `group.yaml` is not a finding.
 - A key, list or value that breaks a merge rule is reported with `OVERRIDE_STRUCTURE` and left out; the rest of the override is merged.
@@ -312,7 +312,7 @@ spec:
 
 `secretStore` is required. `type` is `vault`, `file` or `env`; `env` is meant for local runs. `vault` requires `address` (an `http` or `https` URL), `auth` (`method: kubernetes` and `role`) and `pathPrefix`; `file` requires `pathPrefix`; `env` has no other field. `address` and `auth` are allowed only with `vault`. There is no `kubernetes` type, because the agent does not talk to the Kubernetes API; a Secret mounted as a volume works with `file` (decided, Andreas, 2026-12-22; spec 004). The secret store replaces a separate `SecretProvider` resource. A client's secret hash is found at `<pathPrefix>/<group-path>/<client>` unless the client overrides `credential.path`; an `env` store has no `pathPrefix`, so there it is `<group-path>/<client>`.
 
-`trust` is optional and holds the public keys or keyless identities whose signatures the environment accepts, and a verification mode per artifact class. Without it nothing is verified (decided). Fields, modes and their effect are defined in [spec 007](../007-artifact-signing/spec.md); `gwr validate` checks them with the rules under Trust.
+`trust` is optional and holds the public keys or keyless identities whose signatures the environment accepts, and a verification mode per artifact class. Without it nothing is verified (decided). Fields, modes and their effect are defined in [spec 007](../007-artifact-signing/spec.md); `gwr validate` checks them with the rules under Trust. The schema requires the `name` of a signer, with the name pattern, and the `issuer` and `trustedRoot` of a `keyless` identity; `issuer` is an `https` URL with a host, an optional port and an optional path.
 
 ```yaml
 spec:
@@ -347,20 +347,21 @@ spec:
     filter: envoy.filters.http.local_ratelimit
 ```
 
-- `metadata.version` has the form `MAJOR.MINOR.PATCH` with digits only, without pre-release or build suffix.
+- `metadata.version` has the form `MAJOR.MINOR.PATCH` with digits only, without leading zeros and without pre-release or build suffix.
 - `spec.interface` and `spec.implementation` are required. `interface` requires `category`, `directions`, `capabilities` and `configSchema`, and holds the optional `defaultPhase`, `provides` and `requires`.
 - `category` is one of `authentication`, `authorization`, `validation`, `traffic`, `transformation`, `logging`.
 - `directions` is a non-empty subset of `request`, `response`.
 - `defaultPhase` has one entry per direction. Request phases: `pre-auth`, `auth`, `post-auth`, `custom`, `pre-upstream`. Response phases: `post-upstream`, `custom`, `pre-client`. Default: `custom`. Its keys are `request` and `response`; a phase that does not exist for its direction, or a direction the definition does not list, is `DEF_PHASE`.
-- `capabilities` is required and may be empty. Its entries are either a capability name or `{ name, when?, directions? }`. Names: `reads-body`, `modifies-headers`, `modifies-body`, `logs-metadata`, `logs-headers`, `logs-body`, `reads-secrets`, `calls-external`, `can-reject`. `when` has the form `config.<property>` and must name a boolean property of `configSchema`.
-- `configSchema` is required and must be a valid JSON Schema of draft 2020-12: a `$schema` other than `https://json-schema.org/draft/2020-12/schema` is not allowed, and a `$ref` must not leave the schema. Allowed extensions: `x-merge` (`intersect`, `min`, `max`, `override`), `x-type: credential`, `x-type: file`, `x-type: duration`, `x-type: cidr` and `x-from` (`api.openapi` or `api.wsdl`, only together with `x-type: file`). How `x-merge`, `duration`, `cidr` and `x-from` take effect is defined in spec 002. Any other value of these three keywords, and `x-from` without `x-type: file`, is `DEF_SCHEMA_INVALID`.
+- `capabilities` is required and may be empty. Its entries are either a capability name or `{ name, when?, directions? }`. Names: `reads-body`, `modifies-headers`, `modifies-body`, `logs-metadata`, `logs-headers`, `logs-body`, `reads-secrets`, `calls-external`, `can-reject`. `when` has the form `config.<property>` and must name a boolean property of `configSchema`; `directions` is a non-empty subset of `request`, `response`.
+- `configSchema` is required, is a map or a boolean (`SCHEMA` otherwise), and must be a valid JSON Schema of draft 2020-12: a `$schema` other than `https://json-schema.org/draft/2020-12/schema` is not allowed, and a `$ref` must not leave the schema. Allowed extensions: `x-merge` (`intersect`, `min`, `max`, `override`), `x-type: credential`, `x-type: file`, `x-type: duration`, `x-type: cidr` and `x-from` (`api.openapi` or `api.wsdl`, only together with `x-type: file`). How `x-merge`, `duration`, `cidr` and `x-from` take effect is defined in spec 002. Any other value of these three keywords, and `x-from` without `x-type: file`, is `DEF_SCHEMA_INVALID`.
 - `provides` and `requires` are optional lists of facts, free names with the name pattern chosen by the platform team, e.g. `client-identity`; their effect on the order of policies is defined in spec 002.
 - `implementation.type`:
   - `envoy`: requires `filter`.
-  - `wasm`: requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex). This replaces a separate `Artifact` resource.
+  - `wasm`: requires `image` (an OCI reference `[host[:port]/]path[:tag]`, without digest) and `digest` (`sha256:` + 64 lower-case hex). This replaces a separate `Artifact` resource.
   - `extProc` or `extAuthz`: require `service`, `timeout` and `onFailure` (`deny` or `allow`). `service` matches the name pattern, and `timeout` has the form `<integer>(ms|s|m|h)`. `onFailure` exists only for these two types.
   - `wasm`, `extProc` and `extAuthz` may list `needs`, a list of strings such as `requestHeaders` and `requestBody`. Interim rule (decided, Andreas, 2026-12-22): this spec does not restrict the values; spec 003 adds the fixed set per implementation type and `DEF_NEEDS`.
-  - `extProc` or `extAuthz` may have a `local` block: the service then runs in the gateway pod and is reached via the Unix socket `/var/run/gwr/proc/<service>.sock`. Without `local`, `service` is an external service. `local` requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex); `resources` (`cpu`, `memory` as Kubernetes quantities) is optional.
+  - `extProc` or `extAuthz` may have a `local` block: the service then runs in the gateway pod and is reached via the Unix socket `/var/run/gwr/proc/<service>.sock`. Without `local`, `service` is an external service. `local` requires `image` and `digest` in the same forms as for `wasm`; `resources` (`cpu`, `memory` as Kubernetes quantities, not negative) is optional.
+  - An implementation has no fields other than those its type requires or may have; any other is `SCHEMA` at its key.
 
 ```yaml
 implementation:
@@ -381,7 +382,7 @@ On platform level these are resources of their own, read from a platform input. 
 
 ### Ruleset
 
-Rules for the definition of APIs, as resources of their own on platform level or as entries under `rulesets` in `group.yaml`. Fields, meaning and findings are defined in [spec 008](../008-api-governance/spec.md). This spec checks the schema, the names and the files that rules name; it evaluates no rule.
+Rules for the definition of APIs, as resources of their own on platform level or as entries under `rulesets` in `group.yaml`. Fields, meaning and findings are defined in [spec 008](../008-api-governance/spec.md). This spec checks the schema, the names and the files that rules name; it evaluates no rule. Spec 008 gives the rules of form no code of their own, so they are `SCHEMA`: a rule with none or more than one of `check`, `openapi` and `builtin`, `target` without `check`, and `check` or `builtin` without `message`.
 
 ### Policy entries
 
@@ -402,7 +403,7 @@ The schema of an entry accepts `ref`, `policy`, `config`, `directions`, `id` and
 
 Each entry's `config` is checked against `configSchema` without `required`, because an entry may only tighten a policy that a higher level set (spec 002). Whether the merged configuration is complete is checked on the resolved policy (`RESOLVE_CONFIG`, spec 002). Without `required` means: errors of `required` and `dependentRequired` are dropped, and an `anyOf` or `oneOf` counts as matched when one of its branches fails only because of them. A `configSchema` that uses `unevaluatedProperties` or `unevaluatedItems` next to such a branch can still report a valid partial `config`.
 
-Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store; below such a property only `POLICY_CREDENTIAL_LITERAL` is reported, never `POLICY_CONFIG`. Properties marked `x-type: file` take the path of a file, see Files.
+Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store; below such a property only `POLICY_CREDENTIAL_LITERAL` is reported, never `POLICY_CONFIG`; a null there in a `GroupOverride` is `SCHEMA`, as everywhere in an override. Properties marked `x-type: file` take the path of a file, see Files.
 
 ### Definition references
 
@@ -423,8 +424,8 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 **Position.**
 
 - A finding points to the value of the field it is about; for `plan: platinum` that is the position of `platinum`. It points to the key when the key itself is the problem: an unknown or misnamed key, and a key that an override adds.
-- For a missing field it points to the key of the entry that lacks it, such as `spec`, an API, a client or the first key of a list item; a missing top-level field points to the start of the document. Where another field makes it required, it points to that field: `suspended` for `reason`, `mode` for `replacement`, `ref` for `mode`, `type` for the fields of a `secretStore`, the class key under `verify` for its signers.
-- Where a rule is about two fields that are both present, the finding points to the value of: `upstreamTls` for `API_UPSTREAM_TLS`; `replacement` for `EXEMPTION_REPLACEMENT`; the later one of `ref`, `policy`, `category`, `config` and `id` for `POLICY_ENTRY_FORM`; the later one of `publicKey` and `keyless`, or of `subject` and `subjectRegexp`, for `TRUST_SIGNER_INVALID`; for `DEF_SERVICE_IMAGE_CONFLICT`, `local.image` if it differs, else `local.digest`, or `service` if only one definition has `local`.
+- For a missing field it points to the key of the entry that lacks it, such as `spec`, an API, a client or the first key of a list item; a missing top-level field points to the start of the document. Where another field makes it required, it points to that field, to its key if its value is a map: `suspended` for `reason`, `mode` for `replacement`, `ref` for `mode`, `type` for the fields of a `secretStore` or an `implementation`, `check` or `builtin` for the `message` of a rule, `wsdlVersion` for `wsdl`, the class key under `verify` for its signers.
+- Where a rule is about two fields that are both present, the finding points to the value of: `upstreamTls` for `API_UPSTREAM_TLS`; `replacement` for `EXEMPTION_REPLACEMENT`; the later one of `ref`, `policy`, `category`, `oneOf`, `config`, `id`, `directions` and `phase` for `POLICY_ENTRY_FORM`; the later one of `publicKey` and `keyless`, or of `subject` and `subjectRegexp`, for `TRUST_SIGNER_INVALID`; for `DEF_SERVICE_IMAGE_CONFLICT`, `local.image` if it differs, else `local.digest`, or `service` if only one definition has `local`.
 - `LOAD_YAML` points to the second occurrence of a duplicate key, to a non-scalar key, to the node that carries an anchor, alias, merge key or explicit tag, and for a syntax error to the position the parser reports.
 - A finding about a file as a whole points to line 1, column 1; `FILE_UNUSED` names the data file.
 - `GROUP_MISSING`, `SOURCE_GROUP` and `LOAD_DUPLICATE` point to the value that states the identity: `metadata.name` of a `Group`, a `GroupOverride` or a platform resource, `api` of a `Contract`. `SOURCE_KIND` points to the value of `kind`.
@@ -451,7 +452,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 | `LOAD_DUPLICATE` | error | two resources among the inputs have the same identity; one finding per occurrence after the first |
 | `SOURCE_KIND` | error | a platform resource read from a source |
 | `SOURCE_GROUP` | error | a `Group`, `GroupOverride` or `Contract` read from a bound source that belongs neither to the group of the source nor to a group below it |
-| `SCHEMA` | error | resource violates the JSON Schema of its kind, or holds a value that cannot be represented in JSON; one finding per innermost error, per missing required field and per unknown field |
+| `SCHEMA` | error | resource violates the JSON Schema of its kind, or holds a value that cannot be represented in JSON; one finding per innermost error, per missing required field and per unknown field, except that a field not allowed where it stands, and a value that fails several constraints of its own type and form, are one finding each (see Common envelope) |
 
 ### Overrides
 
@@ -500,7 +501,7 @@ A finding that occurs on `group.yaml` is reported once. A finding that occurs in
 | `DEF_WHEN` | error | `when` names a property that is missing or not boolean |
 | `DEF_PHASE` | error | `defaultPhase` names a phase that does not exist for that direction, or a direction the definition does not list |
 | `DEF_SERVICE_IMAGE_CONFLICT` | error | two definitions (any versions) use the same `service`, but one has `local` and the other not, or their `local.image` or `local.digest` differ; one finding per definition that differs from the first in sort order |
-| `POLICY_ENTRY_FORM` | error | entry has none or more than one of `ref`, `policy`, `category`, or `config` or `id` without `ref` |
+| `POLICY_ENTRY_FORM` | error | entry has none or more than one of `ref`, `policy`, `category`, or `config` or `id` without `ref`, or `category` without `oneOf`, or `oneOf` without `category`, or `directions` or `phase` with `category` |
 | `POLICY_CONFIG` | error | `config` violates the definition's `configSchema`, ignoring `required` |
 | `POLICY_DIRECTION` | error | `directions` not a subset of the definition's directions, or, for a `policy` entry, of the named policy's directions (spec 002) |
 | `POLICY_PHASE_OUTSIDE_BINDING` | error | `phase` or `place` set outside a platform `PolicyBinding` |
@@ -524,7 +525,7 @@ A finding that occurs on `group.yaml` is reported once. A finding that occurs in
 | `CONTRACT_EXPIRED` | warning | `expires` lies before the validation date; the contract grants no access |
 | `CONTRACT_EXPIRING` | warning | `expires` is the validation date or one of the 30 days after it |
 
-`POLICY_CONFIG`, `PLAN_RATE_LIMIT` and `CONTRACT_OVERRIDE` are counted like `SCHEMA`: one finding per innermost error, per missing required property and per unknown property, at that node of the `config`, `rateLimit` or `overrides`. `DEF_SCHEMA_INVALID` is reported once per error, at the node inside `configSchema` where it occurs.
+`POLICY_CONFIG`, `PLAN_RATE_LIMIT` and `CONTRACT_OVERRIDE` are counted like `SCHEMA`, with the same exceptions: one finding per innermost error, per missing required property and per unknown property, at that node of the `config`, `rateLimit` or `overrides`. `DEF_SCHEMA_INVALID` is reported once per error, at the node inside `configSchema` where it occurs.
 
 ### Exemptions
 
@@ -581,7 +582,7 @@ gwr schema export <dir>
 - `--strict` treats warnings as errors for the exit code; labels and counts stay the same.
 - `--now` must be a date in the form `YYYY-MM-DD` that exists in the calendar.
 - `--base <dir>` names a directory with the state before the change, for rules that compare (spec 008). It must be a readable directory; until spec 008 it has no other effect.
-- `gwr schema export` writes one JSON Schema file per kind into `<dir>`. These are the same schemas `validate` uses. The files are named by the kind in lower case (`group.json`, `groupoverride.json`, `contract.json`, `environment.json`, `policydefinition.json`, `policy.json`, `policybinding.json`, `exemption.json`, `labeldefinition.json`, `ruleset.json`) and refer to each other with relative `$ref`. `<dir>` is created if it does not exist; files of these names are overwritten, other files stay. A missing `<dir>` argument or a directory that cannot be written is exit code 2.
+- `gwr schema export` writes one JSON Schema file per kind into `<dir>`. These are the same schemas `validate` uses. The files are named by the kind in lower case (`group.json`, `groupoverride.json`, `contract.json`, `environment.json`, `policydefinition.json`, `policy.json`, `policybinding.json`, `exemption.json`, `labeldefinition.json`, `ruleset.json`) and refer to each other with relative `$ref`. A date is checked with `format: date`; a validator gives the result of `validate` only with format assertion enabled, and without it checks the form `YYYY-MM-DD` but not the calendar. `<dir>` is created if it does not exist; files of these names are overwritten, other files stay. A missing `<dir>` argument or a directory that cannot be written is exit code 2.
 
 ### Scope and context
 
@@ -702,7 +703,7 @@ With exit code 2, gwr prints one line `gwr: <message>` on standard error and not
 8. With `--now 2027-06-01`, a contract expiring on 2027-05-31 produces only the warning `CONTRACT_EXPIRED` and exit code 0; with `--strict`, exit code 1.
 9. `gwr validate` performs no network access (verified by running the test suite with networking disabled).
 10. Two definitions `oas-validation@1.0.0` and `oas-validation@1.1.0` with `service: oas` and different `local.digest` values produce exactly one `DEF_SERVICE_IMAGE_CONFLICT`; a `local` block without `digest` produces `SCHEMA`.
-11. `gwr schema export` produces schemas that accept every valid test resource and reject every `SCHEMA` test case, except those for an unknown or missing `kind` and for a value that cannot be represented in JSON.
+11. `gwr schema export` produces schemas that, with format assertion, accept every valid test resource and reject every `SCHEMA` test case, except those for an unknown or missing `kind`, for a document that is not a map and for a value that cannot be represented in JSON.
 12. Validating inputs with 50 groups, 200 clients, 100 APIs and 500 contracts completes in under 2 seconds on a CI runner.
 13. With an error in group `sales/orders`, `gwr validate --group billing` exits with code 0 and reports nothing from `sales/orders`; the contract of `billing` for `sales/orders:orders-app` still resolves that client.
 14. `gwr validate --context platform --platform platform/ --source groups/billing/`, with no `Group` of `sales` among the inputs, reports `SCOPE_UNCHECKED` (info) for `client: sales/orders:orders-app` and exits with code 0, also with `--strict`.
