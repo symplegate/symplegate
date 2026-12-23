@@ -1101,7 +1101,7 @@ spec:
 ```
 
 - **One gateway, no configuration.** An empty selector `{}` selects all APIs; teams configure nothing.
-- **Whether one set of pods serves all APIs** is up to the organization: one for everything, one per group or one per area. The `Gateway` stays the definition for all and prescribes no structure (Andreas, 2026-12-23). The pipeline splits it into named bundles with `--bundle` and `--group`, and each has its own pods (proposal, spec 011).
+- **Whether one set of pods serves all APIs** is up to the organization: one for everything, one per group or one per area. The `Gateway` stays the definition for all and prescribes no structure (Andreas, 2026-12-23). The pipeline splits it into named bundles with `--bundle` and `--group`, and each has its own pods (decided, Andreas, 2026-12-23, spec 011).
 - **The team decides per API, the platform per group.** The providing team sets `labels.exposure` on its API; the platform decides with `groups` which groups may be exposed. A matching API of a group that is not listed is an error, not silently left out.
 - **Fail closed, in the other direction than bindings.** A binding selects broadly (`NotIn [internal]`), so an unlabeled API gets the stricter policies. A gateway selects narrowly (`In [external]`), so an unlabeled API is never exposed by accident.
 - **Several gateways per API** are allowed, e.g. internal and external. Hosts are unique anyway (`API_HOST_DUPLICATE`). An API that needs another host name or other policies inside than outside is defined twice with the same `upstream`.

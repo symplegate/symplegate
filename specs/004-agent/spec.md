@@ -126,7 +126,7 @@ status:                          # V1, optional
 | --- | --- | --- |
 | `gateway`, `environment` | yes | the agent refuses bundles whose manifest names another gateway or environment |
 | `envoy.version` | yes | version of the pod's Envoy image, e.g. `1.36.2`, rendered by the workload from `Gateway.spec.envoy`; see Upgrades and versions |
-| `bundle.name` | no | name of the bundle, if the gateway has several (proposal, spec 011); the agent refuses a bundle whose manifest has another name, or a name if this field is missing |
+| `bundle.name` | no | name of the bundle, if the gateway has several (decided, Andreas, 2026-12-23, spec 011); the agent refuses a bundle whose manifest has another name, or a name if this field is missing |
 | `bundle.repository` | one of the two | one repository per gateway, or per named bundle (spec 005) |
 | `bundle.layout` | one of the two | directory with an OCI image layout instead of a registry, for `gwr run` (C-05), tests and operation without a registry (R-12) |
 | `bundle.tag` | no | default: the value of `environment` |
