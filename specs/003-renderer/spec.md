@@ -115,6 +115,7 @@ spec:
 | Unix socket | works | path limit of about 100 characters, needs a writable directory in the Envoy container |
 
 - The bootstrap needs the extension `envoy.bootstrap.internal_listener` (tested). This is a requirement for the workload spec.
+- Envoy states that this extension "is intended to be robust against both untrusted downstream and upstream traffic" (documented, [internal_listener.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/bootstrap/internal_listener/v3/internal_listener.proto)). The throughput of the three transports was not compared.
 - Envoy limits every cluster to 1024 connections and 1024 parallel requests by default (documented; seen in `/clusters`). The hairpin and local service clusters raise these limits, so that only the limits of the upstream cluster count.
 
 **Settings of the two HCMs:**
