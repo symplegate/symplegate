@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/widgets/edge.yaml",
+      "line": 2,
+      "column": 7,
+      "message": "kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

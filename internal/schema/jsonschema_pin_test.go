@@ -20,24 +20,6 @@ import (
 	"golang.org/x/text/message"
 )
 
-const base = "https://gwr.invalid/v1alpha1/"
-
-var errRefused = errors.New("refused")
-
-// refusingLoader is the loader every gwr compiler uses: it loads nothing.
-type refusingLoader struct{}
-
-func (refusingLoader) Load(url string) (any, error) {
-	return nil, fmt.Errorf("loading %s: %w", url, errRefused)
-}
-
-func newCompiler() *jsonschema.Compiler {
-	c := jsonschema.NewCompiler()
-	c.DefaultDraft(jsonschema.Draft2020)
-	c.UseLoader(refusingLoader{})
-	return c
-}
-
 func parse(t *testing.T, s string) any {
 	t.Helper()
 	v, err := jsonschema.UnmarshalJSON(strings.NewReader(s))
@@ -224,6 +206,93 @@ func TestJSONSchemaPropertyNamesCauseLocation(t *testing.T) {
 	}
 	if cause := pn.Causes[0]; len(cause.InstanceLocation) != 0 {
 		t.Errorf("cause location %q, want the empty location", cause.InstanceLocation)
+	}
+}
+
+// The location of a PropertyNames error is the validator's own slice, not a
+// copy: validating later properties overwrites its tokens, while its length
+// stays right. Check rebuilds it from the parent error (namesLocation). If
+// this test fails, the library copies it now and namesLocation can go.
+func TestJSONSchemaPropertyNamesLocationIsShared(t *testing.T) {
+	s, err := compile(t, newCompiler(), map[string]string{
+		"k.json": `{"type":"object","properties":{
+			"a":{"type":"object","properties":{"m":{"type":"object","propertyNames":{"pattern":"^[a-z]+$"}}}},
+			"b":{"type":"string"}}}`,
+	}, "k.json")
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	var ve *jsonschema.ValidationError
+	found := false
+	for range 20 { // map order decides whether b is validated after a
+		if !errors.As(s.Validate(map[string]any{"a": map[string]any{"m": map[string]any{"Bad": 1}}, "b": "x"}), &ve) {
+			t.Fatal("no validation error")
+		}
+		var pn *jsonschema.ValidationError
+		for e := ve; e != nil; {
+			if _, ok := e.ErrorKind.(*kind.PropertyNames); ok {
+				pn = e
+				break
+			}
+			if len(e.Causes) == 0 {
+				break
+			}
+			e = e.Causes[0]
+		}
+		if pn == nil || len(pn.InstanceLocation) != 2 {
+			t.Fatalf("got %+v, want a PropertyNames error with two tokens", pn)
+		}
+		if !slices.Equal(pn.InstanceLocation, []string{"a", "m"}) {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Error("the location was never overwritten: the library may copy it now")
+	}
+}
+
+// A failed type, const, enum or format ends the checks of that value, so it
+// gives one error; pattern and maxLength are checked together and give two.
+func TestJSONSchemaOneErrorPerValue(t *testing.T) {
+	c := newCompiler()
+	c.AssertFormat()
+	s, err := compile(t, c, map[string]string{
+		"v.json": `{"type":"object","properties":{
+			"t":{"type":"string","enum":["a"],"pattern":"^a$"},
+			"e":{"enum":["a"],"pattern":"^a$"},
+			"c":{"const":"a","pattern":"^a$"},
+			"f":{"type":"string","format":"date","pattern":"^a$"},
+			"p":{"type":"string","pattern":"^a$","maxLength":1}}}`,
+	}, "v.json")
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	count := func(e *jsonschema.ValidationError) int {
+		n := 0
+		var walk func(*jsonschema.ValidationError)
+		walk = func(e *jsonschema.ValidationError) {
+			if len(e.Causes) == 0 {
+				n++
+			}
+			for _, c := range e.Causes {
+				walk(c)
+			}
+		}
+		walk(e)
+		return n
+	}
+	for field, want := range map[string]struct {
+		value any
+		n     int
+	}{"t": {5, 1}, "e": {"b", 1}, "c": {"b", 1}, "f": {"2027-02-30", 1}, "p": {"bb", 2}} {
+		var ve *jsonschema.ValidationError
+		if !errors.As(s.Validate(map[string]any{field: want.value}), &ve) {
+			t.Fatalf("%s: no validation error", field)
+		}
+		if got := count(ve); got != want.n {
+			t.Errorf("%s: %d errors, want %d", field, got, want.n)
+		}
 	}
 }
 

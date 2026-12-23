@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Policy",
+  "description": "A named policy of the platform: one policy entry of the ref form (specs 001 and 002).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": { "const": "gatewright.org/v1alpha1" },
+    "kind": { "const": "Policy" },
+    "metadata": { "$ref": "#/$defs/metadata" },
+    "spec": { "$ref": "#/$defs/spec", "required": ["ref"] }
+  },
+  "$defs": {
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "labels": { "$ref": "#/$defs/labels" }
+      }
+    },
+    "labels": {
+      "description": "Informational labels, string to string.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "spec": {
+      "description": "The spec of a Policy without required fields; Policy and Group require ref, a GroupOverride does not.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ref": { "$ref": "#/$defs/definitionRef" },
+        "config": { "$ref": "#/$defs/config" },
+        "directions": { "$ref": "#/$defs/directions" }
+      }
+    },
+    "entry": {
+      "description": "A policy entry in an API, a route or an exemption's replacement. Which combinations are allowed is checked by POLICY_ENTRY_FORM.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ref": { "$ref": "#/$defs/definitionRef" },
+        "policy": { "type": "string" },
+        "config": { "$ref": "#/$defs/config" },
+        "directions": { "$ref": "#/$defs/directions" },
+        "id": { "type": "string" },
+        "phase": { "$ref": "#/$defs/phase" }
+      }
+    },
+    "definitionRef": {
+      "description": "name, name@MAJOR or name@MAJOR.MINOR.PATCH, optionally with a group path; which form a field allows is checked by REF_FORM.",
+      "type": "string",
+      "pattern": "^(?:[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?(?:/[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?)*:)?[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?(?:@(?:0|[1-9][0-9]*)(?:\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*))?)?$"
+    },
+    "config": {
+      "description": "Checked against the configSchema of the definition.",
+      "type": "object"
+    },
+    "directions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["request", "response"] }
+    },
+    "phase": {
+      "description": "A phase name, or one per direction; which phases exist is checked by BINDING_PHASE.",
+      "type": ["string", "object"],
+      "additionalProperties": false,
+      "properties": {
+        "request": { "type": "string" },
+        "response": { "type": "string" }
+      }
+    },
+    "date": {
+      "description": "A date YYYY-MM-DD that exists in the calendar. The pattern checks the form for validators that treat format as an annotation.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "format": "date"
+    },
+    "strings": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

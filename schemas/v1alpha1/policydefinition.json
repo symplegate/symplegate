@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PolicyDefinition",
+  "description": "One version of a policy type: its interface and its implementation (spec 001).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": { "const": "gatewright.org/v1alpha1" },
+    "kind": { "const": "PolicyDefinition" },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "$ref": "#/$defs/version" },
+        "labels": { "$ref": "policy.json#/$defs/labels" }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["interface", "implementation"],
+      "properties": {
+        "interface": { "$ref": "#/$defs/interface" },
+        "implementation": { "$ref": "#/$defs/implementation" }
+      }
+    }
+  },
+  "$defs": {
+    "version": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)$"
+    },
+    "category": {
+      "enum": ["authentication", "authorization", "validation", "traffic", "transformation", "logging"]
+    },
+    "capabilityName": {
+      "enum": [
+        "reads-body",
+        "modifies-headers",
+        "modifies-body",
+        "logs-metadata",
+        "logs-headers",
+        "logs-body",
+        "reads-secrets",
+        "calls-external",
+        "can-reject"
+      ]
+    },
+    "directions": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["request", "response"] }
+    },
+    "interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "directions", "capabilities", "configSchema"],
+      "properties": {
+        "category": { "$ref": "#/$defs/category" },
+        "directions": { "$ref": "#/$defs/directions" },
+        "defaultPhase": {
+          "description": "Which phases exist is checked by DEF_PHASE.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "request": { "type": "string" },
+            "response": { "type": "string" }
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "description": "A capability name, or { name, when?, directions? }.",
+            "type": ["string", "object"],
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "$ref": "#/$defs/capabilityName" },
+              "when": { "type": "string", "pattern": "^config\\..+$" },
+              "directions": { "$ref": "#/$defs/directions" }
+            },
+            "if": { "type": "string" },
+            "then": { "$ref": "#/$defs/capabilityName" }
+          }
+        },
+        "configSchema": {
+          "description": "A JSON Schema of draft 2020-12, checked by DEF_SCHEMA_INVALID.",
+          "type": ["object", "boolean"]
+        },
+        "provides": { "$ref": "#/$defs/facts" },
+        "requires": { "$ref": "#/$defs/facts" }
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": { "$ref": "group.json#/$defs/name" }
+    },
+    "implementation": {
+      "description": "What a type requires and allows is narrowed by the conditions below.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["envoy", "wasm", "extProc", "extAuthz"] },
+        "filter": { "type": "string" },
+        "image": { "$ref": "#/$defs/image" },
+        "digest": { "$ref": "#/$defs/digest" },
+        "service": { "$ref": "group.json#/$defs/name" },
+        "timeout": { "type": "string", "pattern": "^[0-9]+(?:ms|s|m|h)$" },
+        "onFailure": { "enum": ["deny", "allow"] },
+        "needs": { "$ref": "policy.json#/$defs/strings" },
+        "local": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["image", "digest"],
+          "properties": {
+            "image": { "$ref": "#/$defs/image" },
+            "digest": { "$ref": "#/$defs/digest" },
+            "resources": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": { "$ref": "#/$defs/quantity" },
+                "memory": { "$ref": "#/$defs/quantity" }
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "envoy" } } },
+          "then": {
+            "required": ["filter"],
+            "properties": {
+              "image": false,
+              "digest": false,
+              "service": false,
+              "timeout": false,
+              "onFailure": false,
+              "needs": false,
+              "local": false
+            }
+          }
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "wasm" } } },
+          "then": {
+            "required": ["image", "digest"],
+            "properties": {
+              "filter": false,
+              "service": false,
+              "timeout": false,
+              "onFailure": false,
+              "local": false
+            }
+          }
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "enum": ["extProc", "extAuthz"] } } },
+          "then": {
+            "required": ["service", "timeout", "onFailure"],
+            "properties": { "filter": false, "image": false, "digest": false }
+          }
+        }
+      ]
+    },
+    "image": {
+      "description": "An OCI image reference without digest: [host[:port]/]path[:tag].",
+      "type": "string",
+      "pattern": "^(?:[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?)*(?::[0-9]+)?/)?[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*(?::[A-Za-z0-9_][-A-Za-z0-9_.]{0,127})?$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "quantity": {
+      "description": "A Kubernetes quantity, such as 500m or 256Mi.",
+      "type": ["string", "number"],
+      "minimum": 0,
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[KMGTPE]i|[numkMGTPE]|[eE][-+]?[0-9]+)?$"
+    }
+  }
+}

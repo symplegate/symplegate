@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: LabelDefinition
+metadata:
+  labels: { owner: platform }
+spec:
+  description: Service tier
+  values: [gold, silver]

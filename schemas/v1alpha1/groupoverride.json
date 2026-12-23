@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GroupOverride",
+  "description": "Values of a group for one environment: the structure of Group.spec with no field required (spec 001).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": { "const": "gatewright.org/v1alpha1" },
+    "kind": { "const": "GroupOverride" },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "environment"],
+      "properties": {
+        "name": { "type": "string" },
+        "environment": { "type": "string" },
+        "labels": { "$ref": "policy.json#/$defs/labels" }
+      }
+    },
+    "spec": {
+      "allOf": [{ "$ref": "group.json#/$defs/spec" }, { "$ref": "#/$defs/notNull" }],
+      "properties": {
+        "policyBindings": false,
+        "exemptions": false,
+        "rulesets": false
+      }
+    }
+  },
+  "$defs": {
+    "notNull": {
+      "description": "An override cannot unset a value, also not inside config and rateLimit.",
+      "type": ["boolean", "number", "string", "array", "object"],
+      "items": { "$ref": "#/$defs/notNull" },
+      "additionalProperties": { "$ref": "#/$defs/notNull" }
+    }
+  }
+}

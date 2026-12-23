@@ -1,14 +1,11 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
 )
-
-var errNotImplemented = errors.New("not implemented")
 
 func newRootCommand() *cobra.Command {
 	root := &cobra.Command{
