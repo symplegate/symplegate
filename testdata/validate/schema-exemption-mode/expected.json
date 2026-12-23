@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 12,
+      "message": "exemptions.no-rate-limit: mode is required with ref"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

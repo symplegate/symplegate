@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 18,
+      "message": "rulesets.naming.rules.short-names: message is required with check"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strings"
 )
 
@@ -66,6 +67,16 @@ var kinds = map[Kind]KindInfo{
 func Lookup(kind string) (KindInfo, bool) {
 	info, ok := kinds[Kind(kind)]
 	return info, ok
+}
+
+// Kinds returns the kinds of spec 001, sorted by name.
+func Kinds() []Kind {
+	out := make([]Kind, 0, len(kinds))
+	for k := range kinds {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Identity is what makes a resource unique (spec 001, Inputs): kind and

@@ -45,11 +45,11 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Schema
 
-- [ ] JSON Schema per kind (`Group`, `GroupOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `Exemption`, `LabelDefinition`, `Ruleset`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`; fields of the policy kinds and `LabelDefinition` as in spec 002, of `Ruleset` as in spec 008, of `trust` as in spec 007
-- [ ] Converter from the source tree to generic values; pin format assertion: `2027-02-30` fails `format: date`
-- [ ] Validate each resource, map errors to node positions, finding `SCHEMA`
-- [ ] `gwr schema export <dir>` and the export test; missing or unwritable `<dir>`: exit code 2
-- [ ] Leak test for every schema error kind
+- [x] JSON Schema per kind (`Group`, `GroupOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `Exemption`, `LabelDefinition`, `Ruleset`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`; fields of the policy kinds and `LabelDefinition` as in spec 002, of `Ruleset` as in spec 008, of `trust` as in spec 007
+- [x] Converter from the source tree to generic values; pin format assertion: `2027-02-30` fails `format: date`
+- [x] Validate each resource, map errors to node positions, finding `SCHEMA`
+- [x] `gwr schema export <dir>` and the export test; missing or unwritable `<dir>`: exit code 2
+- [x] Leak test for every schema error kind (text and JSON; JUnit is added with the JUnit writer)
 
 ## Merge, model and index
 

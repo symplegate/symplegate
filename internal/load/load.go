@@ -275,8 +275,9 @@ func fileUnit(f *File) finding.Unit {
 	return finding.Unit{Kind: finding.UnitFile, Key: f.Path}
 }
 
-// unit is the scope unit of a resource.
-func (r *Resource) unit() finding.Unit {
+// Unit is the scope unit of a resource: its group, contract or platform
+// identity, or the unit of its file if its identity cannot be read.
+func (r *Resource) Unit() finding.Unit {
 	if !r.HasID {
 		return fileUnit(r.File)
 	}
@@ -433,13 +434,13 @@ func (l *loader) checkInputs() {
 		}
 		if r.Info.Platform {
 			r.Left = true
-			l.add(at(CodeSourceKind, r.KindNode, []finding.Unit{r.unit()},
+			l.add(at(CodeSourceKind, r.KindNode, []finding.Unit{r.Unit()},
 				"a %s is a platform resource and is read only from --platform", r.Kind))
 			continue
 		}
 		if in.Group != "" && r.HasGroup && !model.Within(r.Group, in.Group) {
 			r.Left = true
-			l.add(at(CodeSourceGroup, r.GroupNode, []finding.Unit{r.unit()},
+			l.add(at(CodeSourceGroup, r.GroupNode, []finding.Unit{r.Unit()},
 				"group %s lies outside %s", r.Group, in.Option()))
 		}
 	}
@@ -468,7 +469,7 @@ func (l *loader) checkDuplicates() {
 		for _, r := range rs[1:] {
 			r.Left = true
 			p := position(first.IDNode)
-			l.add(at(CodeLoadDuplicate, r.IDNode, []finding.Unit{r.unit(), first.unit()},
+			l.add(at(CodeLoadDuplicate, r.IDNode, []finding.Unit{r.Unit(), first.Unit()},
 				"%s is already defined at %s:%d:%d", r.ID, p.File, p.Line, p.Column))
 		}
 	}
@@ -479,7 +480,7 @@ const nameRule = `lower-case letters, digits and "-", at most 63 characters`
 // checkNames reports LOAD_NAME.
 func (l *loader) checkNames() {
 	for _, r := range l.active() {
-		units := []finding.Unit{r.unit()}
+		units := []finding.Unit{r.Unit()}
 		meta := r.Doc.Root.Get("metadata")
 		if n := meta.Get("name"); n != nil && r.Kind != model.Contract {
 			if name, ok := n.Text(); ok {
@@ -556,7 +557,7 @@ func (l *loader) checkGroups() {
 		if !r.HasGroup {
 			continue
 		}
-		units := []finding.Unit{r.unit()}
+		units := []finding.Unit{r.Unit()}
 		switch r.Kind {
 		case model.Group:
 			segs := strings.Split(r.Group, "/")

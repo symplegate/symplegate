@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/billing-app.invoices.yaml",
+      "line": 7,
+      "column": 12,
+      "message": "expires: must be a date in the form YYYY-MM-DD that exists in the calendar"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

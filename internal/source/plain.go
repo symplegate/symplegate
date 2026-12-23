@@ -1,0 +1,131 @@
+package source
+
+import (
+	"encoding/json"
+	"math"
+	"math/big"
+	"strconv"
+	"strings"
+)
+
+// BadKey is the only key of the map that stands in for a value JSON cannot
+// represent. It starts with the byte 0xFF, which is no valid UTF-8, so no
+// YAML document can hold it: the parser rejects such a byte, and escapes
+// decode to valid UTF-8.
+const BadKey = "\xffgwr-bad"
+
+// Bad is a value that JSON cannot represent, and where it is: map keys and
+// list indexes, one token each, as in a JSON Schema instance location.
+type Bad struct {
+	Node     *Node
+	Location []string
+}
+
+// Plain converts the node into the value a JSON document would give:
+// map[string]any, []any, string, bool, int64, float64, json.Number or nil.
+// Dates keep their text. A value that JSON cannot represent (.inf, .nan, an integer
+// outside the range of a signed 64-bit integer, also one written as 1e20 or
+// 1.0e19, because JSON Schema counts it as an integer) is returned in bad,
+// in document order. In v it becomes a map with the one key BadKey and the
+// index in bad, so that it equals no other value.
+func (n *Node) Plain() (v any, bad []Bad) {
+	v = n.plain(nil, &bad)
+	return v, bad
+}
+
+func (n *Node) plain(location []string, bad *[]Bad) any {
+	switch n.Kind {
+	case Mapping:
+		m := make(map[string]any, len(n.Content)/2)
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			key := n.Content[i].Value
+			m[key] = n.Content[i+1].plain(append(location[:len(location):len(location)], key), bad)
+		}
+		return m
+	case Sequence:
+		items := make([]any, len(n.Content))
+		for i, item := range n.Content {
+			items[i] = item.plain(append(location[:len(location):len(location)], strconv.Itoa(i)), bad)
+		}
+		return items
+	}
+	switch n.Tag {
+	case "!!null":
+		return nil
+	case "!!bool":
+		if b, ok := n.decoded.(bool); ok && n.decodedErr == nil {
+			return b
+		}
+	case "!!int":
+		if n.decodedErr == nil {
+			switch i := n.decoded.(type) {
+			case int:
+				return int64(i)
+			case int64:
+				return i
+			}
+		}
+		// a uint64 above the int64 range, or a value that does not decode
+	case "!!float":
+		if f, ok := n.decoded.(float64); ok && n.decodedErr == nil && !math.IsInf(f, 0) && !math.IsNaN(f) {
+			if v, ok := floatValue(n.Value, f); ok {
+				return v
+			}
+		}
+	default: // !!str, !!timestamp
+		return n.Value
+	}
+	*bad = append(*bad, Bad{Node: n, Location: location})
+	return map[string]any{BadKey: len(*bad) - 1}
+}
+
+// floatValue returns the value of a !!float scalar with text and the finite
+// value f, and false for an integer, as JSON Schema counts integers, outside
+// the range of a signed 64-bit integer. The exact text decides where it
+// parses, f otherwise. Where float64 would change what the value is, the
+// exact value is returned: an integer of the range that rounds up to 2^63
+// as int64, and a number with a fractional part that rounds to an integer
+// as json.Number, which the JSON Schema library compares exactly.
+func floatValue(text string, f float64) (any, bool) {
+	exact := strings.ReplaceAll(text, "_", "")
+	r, parsed := new(big.Rat).SetString(exact)
+	switch {
+	case !parsed:
+		if f == math.Trunc(f) && (f >= 0x1p63 || f < -0x1p63) {
+			return nil, false
+		}
+	case r.IsInt() && !r.Num().IsInt64():
+		return nil, false
+	case r.IsInt() && f >= 0x1p63:
+		return r.Num().Int64(), true
+	case !r.IsInt() && f == math.Trunc(f):
+		return json.Number(exact), true
+	}
+	return f, true
+}
+
+// At returns the key node and the value at a JSON Schema instance location:
+// map keys and list indexes, one token each. The key node is nil for the
+// root and for list items. ok is false if the location does not exist.
+func (n *Node) At(location []string) (key, value *Node, ok bool) {
+	value = n
+	for _, token := range location {
+		switch value.Kind {
+		case Mapping:
+			k, v := value.Entry(token)
+			if k == nil {
+				return nil, nil, false
+			}
+			key, value = k, v
+		case Sequence:
+			i, err := strconv.Atoi(token)
+			if err != nil || i < 0 || i >= len(value.Content) {
+				return nil, nil, false
+			}
+			key, value = nil, value.Content[i]
+		default:
+			return nil, nil, false
+		}
+	}
+	return key, value, true
+}

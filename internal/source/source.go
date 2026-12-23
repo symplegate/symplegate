@@ -39,6 +39,10 @@ type Node struct {
 	Line    int
 	Column  int
 	Content []*Node
+	// decoded is the value of an !!int, !!float or !!bool scalar as the
+	// library decodes it, or an error if it cannot.
+	decoded    any
+	decodedErr error
 }
 
 // Get returns the value of key in a mapping, or nil.
@@ -159,6 +163,10 @@ func (c *converter) node(n *yaml.Node) *Node {
 		out.Kind = Scalar
 		out.Tag = n.ShortTag()
 		out.Value = n.Value
+		switch out.Tag {
+		case "!!int", "!!float", "!!bool":
+			out.decodedErr = n.Decode(&out.decoded)
+		}
 	case yaml.SequenceNode:
 		out.Kind = Sequence
 		for _, item := range n.Content {
