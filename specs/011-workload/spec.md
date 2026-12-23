@@ -19,8 +19,8 @@ Statements about Envoy and Kubernetes are marked: **tested** means tried in a th
 | R-06 | Graceful connection draining | `preStop` hook, grace period | MVP |
 | R-09 | Ready only after configuration is loaded | start order and probes | MVP |
 | R-10 | Admin interface only via Unix socket | bootstrap | MVP |
-| C-18 | `gateway list` | see Deployments | MVP (proposal) |
-| R-11 | Several gateways from one repository | see Deployments | MVP (decided, Andreas, 2026-12-23) |
+| C-18 | `gateway list` | see Several bundles | MVP (proposal) |
+| R-11 | Several gateways from one repository | see Several bundles | MVP (decided, Andreas, 2026-12-23) |
 | G-03 | Environments override values only | `GatewayOverride` | MVP |
 | S-01, S-06 | No secrets in outputs | only names of Kubernetes Secrets | MVP |
 | O-05 (part) | Envoy's own metrics | port and network policy; the endpoint is in spec 004 | MVP (decided, Andreas, 2026-12-23) |
@@ -49,12 +49,12 @@ platform/ + groups/ ──► gwr render, bundle, push ──► OCI registry �
 The command reads only platform resources: the `Gateway` with its `GatewayOverride`, the `Environment` and every `PolicyDefinition` with a `local` block (decided). It renders every local service, not only those an API uses at the moment, so the first OAS policy of a team needs no rollout (decided). `localPolicies` can limit them.
 
 ```text
-gwr workload render --platform <path>... --gateway <name> --env <env> [--deployment <name>]
+gwr workload render --platform <path>... --gateway <name> --env <env> [--bundle <name>]
                     --format containers|helm-values|kustomize-patch|kubernetes
                     [-o <file>] [--findings text|json|junit]
 ```
 
-- Exactly one gateway and one environment, and with `--deployment` one of several deployments of the gateway, see Deployments. The result goes to standard output or to `-o`.
+- Exactly one gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. The result goes to standard output or to `-o`.
 - `--platform` is the input option of spec 001. `--source` and `--group` are accepted, so that a pipeline can use the same options for every command, but have no effect. There are no other scope options.
 - Findings go to standard error. `--findings` selects their format, because `--format` names the output. Exit codes as in spec 001; with an error nothing is written.
 - No network, no Git, no secret store. The same input gives the same bytes.
@@ -99,12 +99,12 @@ spec:
 | Field | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `apis.selector`, `apis.groups` | `selector` | – | which APIs the gateway serves (spec 003) |
-| `localPolicies` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Deployments (proposal) |
+| `localPolicies` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (proposal) |
 | `logging.level`, `logging.policies.<definition>` | no | `info` | level of the log lines of custom policies, for all or for one definition: `error`, `warning`, `info` or `debug` (proposal; spec 003, Logging of custom policies). A change is a route change, not a rollout |
 | `listener.port` | no | 8080 | port of the public listener, 1024 to 65535 (default decided, spec 003) |
 | `listener.trustedProxies` | no | 1 | see spec 003 (decided) |
 | `listener.maxConnections` | no | 10000 | connections of clients that Envoy accepts at the same time; more are closed at once |
-| `bundle.repository` | yes | – | repository the agent follows (spec 005); `--deployment` appends its name |
+| `bundle.repository` | yes | – | repository the agent follows (spec 005); `--bundle` appends its name |
 | `bundle.allowedSources` | no | `[]` | prefixes of further repositories, needed for Wasm modules (spec 004) |
 | `envoy.image`, `envoy.digest` | yes | – | official image; its tag is the version (`v1.40.2`) |
 | `envoy.maxSubscriptions` | no | 60 | see File subscriptions |
@@ -115,7 +115,7 @@ spec:
 | `drainTime` | no | `30s` | how long Envoy drains before it stops |
 | `replicas` | no | – | without it the output has none, so an autoscaler can own the number |
 | `resources.envoy`, `resources.agent`, `resources.services.<service>` | no | see Memory and CPU | `{ cpu?, memory? }` as Kubernetes quantities |
-| `kubernetes.serviceAccount` | no | `gatewright-<gateway>`, with `--deployment` `gatewright-<gateway>--<deployment>` | the ServiceAccount that Vault knows |
+| `kubernetes.serviceAccount` | no | `gatewright-<gateway>`, with `--bundle` `gatewright-<gateway>--<bundle>` | the ServiceAccount that Vault knows |
 | `kubernetes.registrySecret` | no | – | name of a Secret of type `kubernetes.io/dockerconfigjson`, for the agent and for pulling images |
 | `kubernetes.credentialsVolume` | with a `file` secret store | – | a Kubernetes volume source, e.g. `csi` or `secret`, passed on unchanged and mounted at the `pathPrefix` of the secret store |
 | `kubernetes.monitoringNamespaces` | no | `[]` | namespaces that may read metrics, see NetworkPolicy |
@@ -143,62 +143,64 @@ The `Gateway` itself must be complete. `gwr render` uses the merged result as we
 
 **Why a kind of its own** and not a map `environments` inside the `Gateway`: it is the form teams already know from groups, the merge exists, and the production values can have their own approver, because approval works by file (`CODEOWNERS`).
 
-### Deployments
+### Several bundles
 
-A `Gateway` is the definition for all APIs it selects. How they are spread over deployments differs between organizations: one for everything, one per group, one per area. Gatewright prescribes none of these (Andreas, 2026-12-23), so the `Gateway` says nothing about it. All are possible from the first version (R-11; decided, Andreas, 2026-12-23). The rest of this section is a proposal.
+A `Gateway` is the definition for all APIs it selects. Whether one set of pods serves all of them differs between organizations: one for everything, one per group, one per area. Gatewright prescribes none of these (Andreas, 2026-12-23), so the `Gateway` says nothing about it. All are possible from the first version (R-11; decided, Andreas, 2026-12-23). The rest of this section is a proposal.
 
-The pipeline names the deployment and what it serves:
+Without further options a gateway has one bundle per environment. The pipeline can split it into several by giving each a name; each bundle then has pods of its own:
 
 ```text
-gwr render          --gateway main --env prod --deployment finance --group billing,accounting ...
-gwr workload render --gateway main --env prod --deployment finance ...
+gwr render          --gateway main --env prod --bundle finance --group billing,accounting ...
+gwr workload render --gateway main --env prod --bundle finance ...
 ```
 
-| | Without `--deployment` | `--deployment finance --group billing,accounting` |
+The first command says what the bundle `finance` contains, the second creates the pods that load it. The name is what connects the two: `workload render` writes it into the configuration of the agent, and the agent in the running pod pulls the bundle. A bundle is therefore identified by gateway, name and environment.
+
+| | Without `--bundle` | `--bundle finance --group billing,accounting` |
 | --- | --- | --- |
-| Serves | every API the `Gateway` selects | those of them that belong to `billing`, `accounting` or their subgroups |
-| Bundle repository | `…/bundles/main` | `…/bundles/main/finance` |
+| Contains | every API the `Gateway` selects | those of them that belong to `billing`, `accounting` or their subgroups |
+| Bundle in the registry | `…/bundles/main:prod` | `…/bundles/main/finance:prod` |
 | Kubernetes resources | `gatewright-main` | `gatewright-main--finance` |
-| Manifest and agent | `gateway: main` | `gateway: main`, `deployment: finance` |
+| Manifest | `gateway: main` | `gateway: main`, `bundle: finance` |
 
-- **The name** is free and follows the name pattern of spec 001, without `--`; anything else is a usage error (exit code 2). The name of a `Gateway` must not contain `--` either (`SCHEMA`), so two deployments never get the same Kubernetes name. Names of more than 63 characters are shortened like the names of spec 003.
-- **Why a name is needed.** Every deployment follows a tag named after the environment, e.g. `prod`. If several shared a repository, each push would replace the configuration of all others. The agent also refuses a bundle for another deployment than its own.
-- **`--group` alone stays a preview** that `push` refuses (spec 005), because on a shared gateway all other groups would be lost. Only together with `--deployment` does it name the complete content. `--deployment` without `--group` serves everything the `Gateway` selects.
-- **All inputs are still needed**, because contracts name clients of other groups. As with every scope, an error in `sales` does not stop the deployment `finance`, unless one of its own resources refers to what is broken.
-- **Policies, contracts and clients** are the same in every form. A deployment contains every contract for its APIs, also of clients from other groups.
-- **An API may be part of several deployments**, e.g. `sales/orders` in one for `sales` and in one of its own. Rate limits then count in each separately.
-- **The load balancer** must send each host to a deployment that serves it. That lies outside Gatewright.
-- **Removing.** If none of its groups has an API any more, the bundle has no group and the gateway answers `unknown_host`. The pipeline must remove the deployment from the cluster; a deployment that nobody renders any more keeps serving its last bundle.
+- **The name** is free and follows the name pattern of spec 001, without `--`; anything else is a usage error (exit code 2). The name of a `Gateway` must not contain `--` either (`SCHEMA`), so two bundles never get the same Kubernetes name. Names of more than 63 characters are shortened like the names of spec 003.
+- **Why a name is needed.** The agent follows a tag named after the environment, e.g. `prod`. If several bundles shared a repository, each push would replace the configuration of all others. The agent also refuses a bundle with another name than its own.
+- **`--group` alone stays a preview** that `push` refuses (spec 005), because all other groups would be lost. Only together with `--bundle` does it name the complete content. `--bundle` without `--group` contains everything the `Gateway` selects.
+- **All inputs are still needed**, because contracts name clients of other groups. As with every scope, an error in `sales` does not stop the bundle `finance`, unless one of its own resources refers to what is broken.
+- **Policies, contracts and clients** are the same in every form. A bundle contains every contract for its APIs, also of clients from other groups.
+- **An API may be part of several bundles**, e.g. `sales/orders` in one for `sales` and in one of its own. Rate limits then count in each separately.
+- **The load balancer** must send each host to pods that serve it. That lies outside Gatewright.
+- **Removing.** If none of its groups has an API any more, the bundle has no group and the gateway answers `unknown_host`. The pipeline must remove the pods from the cluster; pods whose bundle nobody renders any more keep serving the last one.
 
-**Values for one deployment.** A `GatewayOverride` names a `deployment`, an `environment` or both; naming neither is `SCHEMA`:
+**Values for one bundle.** A `GatewayOverride` names a `bundle`, an `environment` or both; naming neither is `SCHEMA`:
 
 ```yaml
 kind: GatewayOverride
-metadata: { name: main, deployment: finance }
+metadata: { name: main, bundle: finance }
 spec:
   replicas: 4
   localPolicies: [oas-validation, wsdl-validation]
 ```
 
-The order is `Gateway`, override for the environment, for the deployment, for both; the later one wins. `bundle.repository` can differ per environment, but not per deployment (`SCHEMA`), because the name is appended to it.
+The commands do not name overrides; `gwr` finds them by gateway, environment and bundle. The order is `Gateway`, override for the environment, for the bundle, for both; the later one wins. `bundle.repository` can differ per environment, but not per bundle (`SCHEMA`), because the name is appended to it.
 
-**`localPolicies`.** Without it every local service runs in every pod, and that adds up with many deployments: with both validators a pod needs 2 GiB of memory by default, without them 768 MiB. For 100 deployments with 2 replicas these are 400 or 150 GiB per environment. The entries are names of `PolicyDefinition`s without a version, so a new release of a validator needs no change here. If an API uses a policy whose service does not run in its deployment, `gwr render` reports `GATEWAY_SERVICE_MISSING`. Without this check only the agent would notice and refuse the bundle. `gwr validate` knows no deployments and reports it only if the service runs neither by the `Gateway` nor by one of its overrides. A pipeline that wants the exact answer in the pull request runs `gwr render` for its deployments there.
+**`localPolicies`.** Without it every local service runs in every pod, and that adds up with many bundles: with both validators a pod needs 2 GiB of memory by default, without them 768 MiB. For 100 bundles with 2 replicas each these are 400 or 150 GiB per environment. The entries are names of `PolicyDefinition`s without a version, so a new release of a validator needs no change here. If an API uses a policy whose service does not run in the pods of its bundle, `gwr render` reports `GATEWAY_SERVICE_MISSING`. Without this check only the agent would notice and refuse the bundle. `gwr validate` does not know the bundles and reports it only if the service runs neither by the `Gateway` nor by one of its overrides. A pipeline that wants the exact answer in the pull request runs `gwr render` for its bundles there.
 
-**What `gwr` cannot check.** It does not know which deployments exist. It notices neither a group that the pipeline forgot nor an override with a misspelled `deployment`. `gwr workload render` therefore names the overrides it merged on standard error, and `gwr gateway list` (C-18) gives the pipeline the groups:
+**What `gwr` cannot check.** It does not know which bundles exist. It notices neither a group that the pipeline forgot nor an override with a misspelled `bundle`. `gwr workload render` therefore names the overrides it merged on standard error, and `gwr gateway list` (C-18) gives the pipeline the groups:
 
 ```text
 gwr gateway list --platform <path>... [--source [<group-path>=]<path>]... [--env <env>,...] [--format text|json]
 ```
 
-It prints one line per gateway, environment and group with at least one API there, sorted, e.g. `main prod billing`. `json` is a flat array: `{"gateway": "main", "environment": "prod", "group": "billing", "hosts": ["invoices.example.com"]}`. A pipeline with one deployment per group can use it directly as its job matrix, so a new group needs no change to the pipeline. The hosts help to configure the load balancer.
+It prints one line per gateway, environment and group with at least one API there, sorted, e.g. `main prod billing`. `json` is a flat array: `{"gateway": "main", "environment": "prod", "group": "billing", "hosts": ["invoices.example.com"]}`. A pipeline with one bundle per group can use it directly as its job matrix, so a new group needs no change to the pipeline. The hosts help to configure the load balancer.
 
 **Rejected:**
 
 - A field `deployment: perGroup` in the `Gateway`: it prescribes one structure (Andreas, 2026-12-23).
-- A list of deployments with their groups in the `Gateway`: `gwr` could check it, but every new group would need a change by the platform team.
+- A list of bundles with their groups in the `Gateway`: `gwr` could check it, but every new group would need a change by the platform team.
 - One `Gateway` file per group: many nearly identical files.
 
-**Several `Gateway`s** are needed only if the definitions differ, e.g. an internal and an external one with their own selectors. Two gateways must not share a bundle repository, nor may one lie below the other, where the deployments are (`GATEWAY_REPOSITORY_DUPLICATE`). An API can be served by both (decided, concept); it then has the same `host`, policies and contracts on both, and rate limits count on each separately. If it needs another host name or other policies inside than outside, the team defines two APIs with the same `upstream`, e.g. `invoices` and `invoices-internal`, and bindings distinguish them by a label such as `exposure`.
+**Several `Gateway`s** are needed only if the definitions differ, e.g. an internal and an external one with their own selectors. Two gateways must not share a bundle repository, nor may one lie below the other, where the named bundles are (`GATEWAY_REPOSITORY_DUPLICATE`). An API can be served by both (decided, concept); it then has the same `host`, policies and contracts on both, and rate limits count on each separately. If it needs another host name or other policies inside than outside, the team defines two APIs with the same `upstream`, e.g. `invoices` and `invoices-internal`, and bindings distinguish them by a label such as `exposure`.
 
 ## Pod layout
 
@@ -316,7 +318,7 @@ Tested with a limit of 512 MiB, uploads of 8 MB and Envoy's `buffer` filter:
 ## Envoy bootstrap
 
 ```yaml
-node: { id: main, cluster: main-prod }                        # with --deployment finance: main/finance, main/finance-prod
+node: { id: main, cluster: main-prod }                        # with --bundle finance: main/finance, main/finance-prod
 admin:
   address:
     pipe: { path: /var/run/envoy/admin.sock, mode: 432 }      # 0660
@@ -356,9 +358,10 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 
 | Field | Source |
 | --- | --- |
-| `gateway`, `deployment`, `environment` | `--gateway`, `--deployment`, `--env` |
+| `gateway`, `environment` | `--gateway`, `--env` |
+| `bundle.name` | `--bundle`, if given |
 | `envoy.version` | tag of `envoy.image`, without `v` |
-| `bundle.repository`, `bundle.pollInterval` | `bundle.repository` with the deployment appended, `agent.pollInterval` |
+| `bundle.repository`, `bundle.pollInterval` | `bundle.repository` with the name of the bundle appended, `agent.pollInterval` |
 | `registry.authFile` | `/var/run/secrets/gwr/registry/config.json` with `kubernetes.registrySecret` |
 | `registry.allowedSources` | the same repository and `bundle.allowedSources` |
 | `trust` | `Environment.spec.trust`, reduced to the classes `bundle` and `wasm` and their signers, with the trusted roots embedded (spec 007) |
@@ -417,7 +420,7 @@ All four contain the same containers.
 
 **`kustomize-patch`.** The Envoy container of the target must be called `envoy`. The patch replaces its image and arguments and adds mounts and volumes. The sidecars are placed in front of init containers that already exist and keep their order (tested with Kustomize 5.8 and `kubectl patch`). Applied to a rendered chart it works as a post-renderer; Helm 4 expects the name of a plugin there, no longer a program (documented, [Helm 4](https://helm.sh/docs/overview/)).
 
-**`kubernetes`.** All resources are called `gatewright-<gateway>`, with `--deployment` `gatewright-<gateway>--<deployment>`, and have the labels `app.kubernetes.io/name: gatewright` and `app.kubernetes.io/instance` with the same name without `gatewright-`. They name no namespace. The Service is a `ClusterIP` for the listener port. The Deployment replaces pods with `maxUnavailable: 0`.
+**`kubernetes`.** All resources are called `gatewright-<gateway>`, with `--bundle` `gatewright-<gateway>--<bundle>`, and have the labels `app.kubernetes.io/name: gatewright` and `app.kubernetes.io/instance` with the same name without `gatewright-`. They name no namespace. The Service is a `ClusterIP` for the listener port. The Deployment replaces pods with `maxUnavailable: 0`.
 
 **NetworkPolicy** (required by spec 004, only in the format `kubernetes`):
 
@@ -443,13 +446,13 @@ A changed workload replaces the pods, a changed bundle does not. Some changes ne
 | Newer Envoy | workload (spec 004) | the agents refuse the bundle (`AGENT_ENVOY_VERSION`) |
 | Newer agent | workload (spec 004) | `gwr render` fails (`BUNDLE_AGENT_VERSION`) |
 | New entry in `localPolicies` | workload | as for a new service |
-| New gateway or deployment | bundle | the pods wait for the first bundle |
+| New gateway, or a new named bundle | bundle | the pods wait for the first bundle |
 
 These cause a rollout: every field of the `Gateway` except `apis`, `logging`, `envoy.maxSubscriptions` and `kubernetes.monitoringNamespaces`; the secret store and trust of the `Environment`; image, digest or resources of a local service; and a new `gwr` release that changes the bootstrap, which its release notes state. Groups, APIs, contracts and policies never do.
 
 ## File subscriptions
 
-Envoy opens one inotify instance per xDS file, Linux allows 128 per user and node by default, and Envoy aborts above it (spec 003). All gateway pods of a node run Envoy with the same user and share this number. The default of 60 fits two pods per node. A deployment for a single group watches only a few files. For more pods or more groups, the nodes need a higher `fs.inotify.max_user_instances` and the `Gateway` a higher `envoy.maxSubscriptions`. The workload cannot set the kernel value itself.
+Envoy opens one inotify instance per xDS file, Linux allows 128 per user and node by default, and Envoy aborts above it (spec 003). All gateway pods of a node run Envoy with the same user and share this number. The default of 60 fits two pods per node. A bundle with a single group has only a few files. For more pods or more groups, the nodes need a higher `fs.inotify.max_user_instances` and the `Gateway` a higher `envoy.maxSubscriptions`. The workload cannot set the kernel value itself.
 
 ## Hardening
 
@@ -476,15 +479,15 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | `GATEWAY_PORT` | error | all | `listener.port` is 8081, 8082 or the port of a local service |
 | `GATEWAY_REPOSITORY_DUPLICATE` | error | all | two gateways have the same bundle repository, or one lies below the other |
 | `GATEWAY_LOCAL_POLICY` | error | all | `localPolicies` names a definition that does not exist or has no `local` block, or `logging.policies` one that does not exist |
-| `GATEWAY_SERVICE_MISSING` | error | `validate`, `render` | an API uses a policy whose local service does not run in the deployment; in `validate`: neither by the `Gateway` nor by one of its overrides |
-| `GATEWAY_SERVICE_UNKNOWN` | error | all | `resources.services` names a service that no `PolicyDefinition` has; one that only does not run in this deployment is ignored |
+| `GATEWAY_SERVICE_MISSING` | error | `validate`, `render` | an API uses a policy whose local service does not run in the pods of the bundle; in `validate`: neither by the `Gateway` nor by one of its overrides |
+| `GATEWAY_SERVICE_UNKNOWN` | error | all | `resources.services` names a service that no `PolicyDefinition` has; one that only does not run for this bundle is ignored |
 | `GATEWAY_ENVOY_MEMORY` | error | all | `resources.envoy.memory` below 256 MiB plus the budgets of all services |
 | `GATEWAY_CA` | error | all | the file `agent.ca` holds no PEM certificate |
 | `GATEWAY_SOURCE` | error | `validate`, `render` | a Wasm module that the gateway uses lies outside `bundle.repository` and `bundle.allowedSources`; the agent would refuse it (`AGENT_SOURCE`) |
 | `WORKLOAD_SECRET_STORE` | error | `workload render` | secret store `env`, which is for local runs, or `file` without `kubernetes.credentialsVolume` |
 | `WORKLOAD_ENV_SIZE` | error | `workload render` | `GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` larger than 128 KiB |
 
-- "all" means `workload render`, `render` and `validate`. `validate` checks every gateway in every environment, alone and with each deployment that an override names, and reports the same finding once.
+- "all" means `workload render`, `render` and `validate`. `validate` checks every gateway in every environment, alone and with each bundle that an override names, and reports the same finding once.
 - An override for an unknown gateway is `REF_NOT_FOUND`, one for an unknown environment `OVERRIDE_ENVIRONMENT`. A missing file `agent.ca` is `POLICY_FILE_NOT_FOUND`; the rules for files of spec 001 apply.
 - `workload render` reports only findings of the resources it reads. An error in a group or in a binding does not stop it.
 
@@ -508,10 +511,10 @@ Tested with all of these settings: the pod starts and serves requests in a names
 16. In the format `kubernetes`, a pod in another namespace reaches the listener port but not 8082, and 8081 only from a namespace in `monitoringNamespaces` (in a cluster that enforces network policies).
 17. In a namespace that enforces the Pod Security Standard `restricted`, the output of `kubernetes` is accepted and the pod becomes ready. No container can write outside its volumes, and only the agent finds a ServiceAccount token.
 18. A pod in a monitoring namespace reads `/metrics` and `/envoy/metrics` on 8081 and `/metrics` of every local service.
-19. `gwr render --gateway main --env prod --deployment sales --group sales` gives a bundle with the APIs of `sales` and `sales/orders` and none of `billing`, with `partial: false`, and `gwr push` accepts it. Without `--deployment` the same call gives `partial: true`. The deployments `sales` and `billing` run in one namespace, and the agent of `billing` refuses the bundle of `sales`.
-20. The files of a group are the same in a bundle for everything and in one for a deployment, and no group file differs between the two forms. An error in `sales` does not stop the deployment `billing`.
-21. An override with `deployment: finance` changes only the output for `--deployment finance`, and standard error names it. An API with a WSDL policy in a deployment that does not run this validator gives `GATEWAY_SERVICE_MISSING` in `render`.
-22. `--deployment a--b` ends with exit code 2. Two gateways with the same repository give `GATEWAY_REPOSITORY_DUPLICATE`. `gwr gateway list` prints `main prod billing`, `main prod sales` and `main prod sales/orders`.
+19. `gwr render --gateway main --env prod --bundle sales --group sales` gives a bundle with the APIs of `sales` and `sales/orders` and none of `billing`, with `partial: false`, and `gwr push` accepts it. Without `--bundle` the same call gives `partial: true`. The pods for `sales` and `billing` run in one namespace, and the agent of `billing` refuses the bundle `sales`.
+20. The files of a group are the same in the bundle for everything and in a named one, and no group file differs between the two forms. An error in `sales` does not stop the bundle `billing`.
+21. An override with `bundle: finance` changes only the output for `--bundle finance`, and standard error names it. An API with a WSDL policy in a bundle whose pods do not run this validator gives `GATEWAY_SERVICE_MISSING` in `render`.
+22. `--bundle a--b` ends with exit code 2. Two gateways with the same repository give `GATEWAY_REPOSITORY_DUPLICATE`. `gwr gateway list` prints `main prod billing`, `main prod sales` and `main prod sales/orders`.
 23. Changing `logging` leaves the output of `gwr workload render` unchanged; `logging.policies` with an unknown definition gives `GATEWAY_LOCAL_POLICY`.
 24. Every finding has at least one test case.
 
@@ -520,13 +523,13 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | Spec | Change | State |
 | --- | --- | --- |
 | concept | R-11, R-14 and Envoy's metrics in the MVP, start order, mode of the admin socket, `GatewayOverride`, formats, Helm 4 | in this pull request |
-| 003, 004, 005 | `--deployment`, `deployment` in manifest and agent configuration, repository of a deployment (proposal) | in this pull request |
+| 003, 004, 005 | `--bundle`, the name in manifest, push receipt and agent configuration, repository of a named bundle (proposal) | in this pull request |
 | 003 | `RENDER_SERVICE_BUDGET`, error code `gateway_overloaded`, answer to the open question on the overload manager | in this pull request |
 | 004 | R-14 in the MVP, `/envoy/metrics`, start order, `caBundle` instead of `credentials.caFile`, reduced copy of `trust` | in this pull request |
 | 002, 005, 007 | pointers to the specs that define the `Gateway` and the trust configuration of the agent | in this pull request |
-| 001 | schemas: `Gateway`, `GatewayOverride` as platform kinds (the identity of an override includes `metadata.deployment`), `secretStore.auth.audience`; `agent.ca` as a field that names a file | with the implementation of this spec; spec 001 itself is not changed now, because it is being implemented |
+| 001 | schemas: `Gateway`, `GatewayOverride` as platform kinds (the identity of an override includes `metadata.bundle`), `secretStore.auth.audience`; `agent.ca` as a field that names a file | with the implementation of this spec; spec 001 itself is not changed now, because it is being implemented |
 
 ## Open questions
 
-- **A Vault role per deployment.** All deployments use the role of the environment and can therefore read the secrets of all clients. In the MVP these are only hashes. Recommendation: an optional role in the `Gateway` together with the private keys of S-07 (V1).
+- **A Vault role per bundle.** The pods of all bundles use the role of the environment and can therefore read the secrets of all clients. In the MVP these are only hashes. Recommendation: an optional role in the `Gateway` together with the private keys of S-07 (V1).
 - **OpenShift** assigns users itself and refuses the fixed ones by default (assessed). It would need the security context constraint `nonroot-v2` or an option without fixed users.

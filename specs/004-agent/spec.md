@@ -125,9 +125,9 @@ status:                          # V1, optional
 | Field | Required | Rule |
 | --- | --- | --- |
 | `gateway`, `environment` | yes | the agent refuses bundles whose manifest names another gateway or environment |
-| `deployment` | no | name of the deployment, if the gateway has several (proposal, spec 011); the agent refuses bundles whose manifest names another one, or one if this field is missing |
 | `envoy.version` | yes | version of the pod's Envoy image, e.g. `1.36.2`, rendered by the workload from `Gateway.spec.envoy`; see Upgrades and versions |
-| `bundle.repository` | one of the two | one repository per gateway or deployment (spec 005) |
+| `bundle.name` | no | name of the bundle, if the gateway has several (proposal, spec 011); the agent refuses a bundle whose manifest has another name, or a name if this field is missing |
+| `bundle.repository` | one of the two | one repository per gateway, or per named bundle (spec 005) |
 | `bundle.layout` | one of the two | directory with an OCI image layout instead of a registry, for `gwr run` (C-05), tests and operation without a registry (R-12) |
 | `bundle.tag` | no | default: the value of `environment` |
 | `bundle.pollInterval` | no | default `30s`, minimum `5s`; see Load on registry and secret store |
@@ -534,7 +534,7 @@ JSON lines on standard output with time, level, code, message and, where relevan
 | `AGENT_SIGNATURE` | error or warning | bundle signature missing or invalid; error under `enforce`, warning under `warn` (spec 007) | `enforce`: bundle refused; `warn`: applied |
 | `AGENT_ARTIFACT_SIGNATURE` | error or warning | Wasm module signature missing or invalid; level as above (V1) | `enforce`: bundle refused; `warn`: module written |
 | `AGENT_STATE_SIGNATURE` | error | the stored bundle fails verification after a container restart | state discarded, bundle loaded again; `/ready` 503 until applied |
-| `AGENT_TARGET` | error | manifest names another gateway, deployment or environment | bundle refused |
+| `AGENT_TARGET` | error | manifest names another gateway, bundle or environment | bundle refused |
 | `AGENT_PARTIAL` | error | `partial: true` | bundle refused |
 | `AGENT_FORMAT` | error | unknown `formatVersion` or invalid manifest | bundle refused; the agent keeps running with the applied configuration |
 | `AGENT_VERSION` | error | the agent is older than the bundle's `agent.minVersion` | bundle refused; the agent keeps running with the applied configuration |

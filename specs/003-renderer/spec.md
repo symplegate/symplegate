@@ -85,7 +85,7 @@ spec:
 `render` reads these fields and, for `RENDER_SERVICE_BUDGET`, `resources.services`. The full kind and its values per environment (`GatewayOverride`) are defined in [spec 011](../011-workload/spec.md).
 
 - An API is served if its effective labels (spec 002) match `apis.selector` and its group is in the subtree of an entry of `apis.groups`, or `groups` is not set. A matching API in a group that is not listed is an error (`GATEWAY_GROUP_NOT_LISTED`). An API that no gateway selects is a warning of `gwr validate` (`GATEWAY_API_UNSERVED`).
-- With `--deployment <name>` (proposal, [spec 011](../011-workload/spec.md), Deployments) the bundle is for one of several deployments of the gateway and serves only the APIs of the groups in `--group`, including their subgroups. It is a complete bundle. Everything else in this spec applies to a deployment as it does to a gateway.
+- With `--bundle <name>` (proposal, [spec 011](../011-workload/spec.md), Several bundles) the result is one of several bundles of the gateway and contains only the APIs of the groups in `--group`, including their subgroups. It is complete, not a preview. Everything else in this spec applies to it as it does to the bundle of a whole gateway.
 - Only groups with at least one served API get a listener. APIs with `gone: true` count for the public virtual host only.
 - `trustedProxies` is the number of proxies in front of Envoy that append to `X-Forwarded-For`, usually one load balancer.
 
@@ -449,16 +449,16 @@ Envoy opens one inotify instance per watched xDS file. Linux allows 128 per user
 
 ```text
 gwr render --platform <path>... [--source [<group-path>=]<path>]... --gateway <name> --env <env> -o <dir>
-           [--deployment <name>]
+           [--bundle <name>]
            [--now YYYY-MM-DD] [--validation-dir <dir>] [--wasm-dir <dir>]
            [--group ...] [--changed-files ...] [-f ...] [--context repository|platform]
 ```
 
 - Inputs and scope options are those of spec 001. `Gateway` is a platform kind, so it is accepted only from a platform input. The output depends on the content of the resources, never on the names or places of their files.
 
-- Exactly one gateway and one environment, and at most one deployment. `-o` and `--validation-dir` must not exist or must be empty (exit code 2).
+- Exactly one gateway and one environment, and at most one bundle name. `-o` and `--validation-dir` must not exist or must be empty (exit code 2).
 - `render` first runs all checks of specs 001 and 002 on every slice and writes nothing if there is an error.
-- With `--changed-files`, `-f`, `--context platform`, or `--group` without `--deployment`, the result is a preview with `partial: true` (spec 005).
+- With `--changed-files`, `-f`, `--context platform`, or `--group` without `--bundle`, the result is a preview with `partial: true` (spec 005).
 - No network, no Git, no secret store. Output formats and exit codes as in spec 001.
 
 ## Findings
