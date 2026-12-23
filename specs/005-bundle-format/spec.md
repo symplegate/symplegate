@@ -132,9 +132,9 @@ out/
 | --- | --- |
 | `formatVersion` | integer, starts at 1 and matches the version in the media types; raised only if the manifest changes so much that an older agent could not read `agent.minVersion`, never for a new feature; the agent refuses versions it does not know and keeps reading all earlier ones (spec 004, Upgrades and versions) |
 | `agent` | `minVersion`: the lowest agent version that understands every feature the bundle uses, from a table in `gwr`. `gwr render` fails with `BUNDLE_AGENT_VERSION` if the agent in `Gateway.spec.agent.image` of the environment is older; an older agent refuses the bundle and keeps running; unknown fields are ignored with a warning (decided, Andreas, 2026-12-22; spec 004) |
-| `gateway`, `bundle`, `environment` | the agent refuses a bundle for another gateway, name or environment than it is configured for; `bundle` is the name given with `--bundle` and missing without it (decided, Andreas, 2026-12-23, spec 011) |
+| `gateway`, `bundle`, `environment` | the agent refuses a bundle for another gateway, name or environment than it is configured for; `bundle` is the name of the bundle and missing if the gateway has only one without a name (decided, Andreas, 2026-12-23, spec 011) |
 | `revision` | source revision, set by `gwr bundle --revision`; opaque string; required by `push` |
-| `partial` | `true` if rendered with `--changed-files`, `-f`, `--context platform`, or `--group` without `--bundle` (specs 001 and 011); `push` and the agent refuse partial bundles |
+| `partial` | `true` if rendered with `--group`, `--changed-files`, `-f` or `--context platform` (spec 001); `push` and the agent refuse partial bundles |
 | `generator` | informational |
 | `envoy` | `version`: the Envoy version the bundle was rendered and validated for, from `Gateway.spec.envoy`. The agent refuses a bundle for a newer minor version than its own Envoy (proposal, spec 004) |
 | `promotion` | copied from the `Environment`; lets `push` check promotion without reading the repository |

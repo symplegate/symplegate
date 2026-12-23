@@ -8,12 +8,12 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [ ] `GatewayOverride` with the reference `metadata.gateway`, its merge, `REF_NOT_FOUND`, `OVERRIDE_ENVIRONMENT`, `apis` refused
 - [ ] Defaults, quantities for CPU and memory, versions from image tags
 - [ ] `agent.ca` with the file rules of spec 001, `GATEWAY_CA`
-- [ ] `--bundle` for `render` and `workload render`: names, repositories, `--group` as complete content; `GatewayOverride` with `bundle`, merged overrides on standard error; finding `GATEWAY_REPOSITORY_DUPLICATE`
+- [ ] `bundles` in the `Gateway` and `--bundle` for `render` and `workload render`: longest path, names, repositories, scope; `GatewayOverride` with `bundle`, merged overrides on standard error; findings `GATEWAY_BUNDLE_MISSING`, `GATEWAY_REPOSITORY_DUPLICATE`
 - [ ] The name of the bundle in the manifest, the push receipt and the agent configuration (specs 004 and 005)
-- [ ] `gwr gateway list` with groups and hosts
+- [ ] `gwr gateway list` with bundles and hosts
 - [ ] `logging` with levels, no effect on the workload output
 - [ ] `localPolicies`; findings `GATEWAY_LOCAL_POLICY`, `GATEWAY_SERVICE_MISSING`
-- [ ] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`, `GATEWAY_SOURCE`; `gwr validate` checks every gateway in every environment, also with its overrides for bundles
+- [ ] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`, `GATEWAY_SOURCE`; `gwr validate` checks every gateway in every environment, with each of its bundles
 
 ## Pod
 
