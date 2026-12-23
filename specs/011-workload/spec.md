@@ -136,7 +136,7 @@ spec:
   agent: { pollInterval: 10s }
 ```
 
-Decided (Andreas, 2026-12-23). `GatewayOverride` works like `GroupOverride` (spec 001): maps are merged, single values and lists are replaced, `null` is not allowed. It differs in two points:
+Decided (Andreas, 2026-12-23). `GatewayOverride` works like `GroupOverride` (spec 001): maps are merged, single values and lists are replaced, `null` is not allowed. As there, `metadata.name` is no name of its own but refers to the resource that is changed, here the `Gateway`; the file name means nothing. Two overrides for the same gateway, environment and bundle are `LOAD_DUPLICATE`. It differs in two points:
 
 - A key need not exist in the `Gateway`, because the schema fixes all names and the platform team owns both resources.
 - `apis` is not allowed (`SCHEMA`), so a gateway serves the same APIs by the same rule in every environment (G-03).
