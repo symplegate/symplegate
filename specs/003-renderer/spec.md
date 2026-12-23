@@ -375,8 +375,8 @@ Policies do not write lines themselves. They hand result and reason to the helpe
 | `info` | the policy was applied without objection; life cycle | `passed` |
 | `debug` | the steps in between, e.g. operation found, contract found, sizes, time per step | – |
 
-- **The reason belongs to the line.** `message` and `data` say what was checked against what and which rule decided: the operation and the version of the document, the contract and its status, the limit. "Rejected" alone is not enough.
-- **No content of the message** at any level: no header, no query, no body, no credential, no hash (S-06). Rules and places are named, values are not. Only a policy whose purpose is to log messages (O-02) writes values; it declares `logs-headers` or `logs-body`, so that the platform can forbid it, e.g. in prod.
+- **The reason belongs to the line** (decided, same date). `message` and `data` say what was checked against what and which rule decided: the operation and the version of the document, the contract and its status, the limit. "Rejected" alone is not enough.
+- **No content of the message** at any level (decided, Andreas, 2026-12-23): no header, no query, no body, no credential, no hash (S-06). Rules and places are named, values are not. Only a policy whose purpose is to log messages (O-02) writes values; it declares `logs-headers` or `logs-body`, so that the platform can forbid it, e.g. in prod.
 - **No capability needed.** This log is the same for all and cannot be forbidden. `logs-metadata` stays for policies whose purpose is logging, such as `access-log`.
 - **Level:** the `Gateway` sets it, `info` by default, and per policy if needed. A `GatewayOverride` (spec 011) can set another one per environment. The renderer writes it to `context.logLevel`, so a change is a route change without a restart.
 
