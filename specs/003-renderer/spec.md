@@ -76,7 +76,7 @@ metadata: { name: main }
 spec:
   envoy: { image: envoyproxy/envoy:v1.40.2, digest: sha256:... }
   agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:... }
-  listener: { port: 8080, trustedProxies: 1 }     # defaults (proposal)
+  listener: { port: 8080, trustedProxies: 1 }     # defaults (decided)
   apis:
     selector: { exposure: "In [external, partner]" }
     groups: [billing, sales/orders]
@@ -131,11 +131,11 @@ spec:
 | request ID | generated, replaces the value of an external client (tested) | kept | one ID per request (O-04) |
 | `server_header_transformation` | `PASS_THROUGH` | `PASS_THROUGH` | the gateway does not name itself |
 | router `suppress_envoy_headers` | `true` | `true` | clients cannot set timeouts or retries with `x-envoy-*` headers (tested with `x-envoy-upstream-rq-timeout-ms`) |
-| timeouts | request headers 10 s, idle connection 1 h, no stream timeout | stream idle 5 min, otherwise per route | 1 h and 5 min follow Envoy's [edge best practices](https://www.envoyproxy.io/docs/envoy/latest/configuration/best_practices/edge) (documented); 10 s is a proposal |
+| timeouts | request headers 10 s, idle connection 1 h, no stream timeout | stream idle 5 min, otherwise per route | 1 h and 5 min follow Envoy's [edge best practices](https://www.envoyproxy.io/docs/envoy/latest/configuration/best_practices/edge) (documented); 10 s is our own value (decided, Andreas, 2026-12-23) |
 | buffer per connection | 32 KiB | default | edge best practices |
 | access log | none | see Access log | one entry per request |
 
-Headers with underscores stay allowed, contrary to the edge best practices, because clients of other gateways often send `client_id` and `client_secret` as headers (proposal).
+Headers with underscores stay allowed, contrary to the edge best practices, because clients of other gateways often send `client_id` and `client_secret` as headers (decided, Andreas, 2026-12-23).
 
 ## Routes
 
@@ -147,7 +147,7 @@ Each served API becomes one virtual host in `rds/<group>.yaml`, with its `host` 
 | `path: /` and the default route | `prefix: /` |
 | `methods: [POST, PUT]` | header match on `:method` with the regular expression `POST\|PUT` |
 | upstream `https://invoices.internal/api/v1` | `regex_rewrite` that puts `/api/v1` in front of the path |
-| always | `host_rewrite_literal` with the upstream's host, original host in `x-forwarded-host` (proposal) |
+| always | `host_rewrite_literal` with the upstream's host, original host in `x-forwarded-host` (decided, Andreas, 2026-12-23) |
 | no timeout policy | Envoy's default of 15 s, written explicitly |
 
 - **Order.** Longer paths first; for equal paths, routes with `methods` first; then sorted by path and methods, so the output is stable. This is the selection rule of spec 002.
@@ -242,7 +242,7 @@ Envoy runs filters in list order for requests and in reverse order for responses
   Without such a policy Envoy needs 3 to 4 MB per running upload, whatever its size. If the service buffers, most of the memory moves to the service, and Envoy's share depends on how fast the backend reads. If Envoy buffers, it holds about twice the sum of the bodies. For 2 GB of bodies, Envoy and the service together used 12 s of CPU time when the service buffers, 8 s when Envoy buffers, and 2 s without a policy.
 - **Why not Envoy's own buffering** (`BUFFERED`, measured as the alternative): Envoy's peak memory rose to 234 MB for a body of 48 MB. Envoy buffers at most the buffer limit of the group's listener, 1 MiB by default (documented, [listener.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/listener/v3/listener.proto)), so 2 MB got `413` before the service saw them, unless a `buffer` filter earlier in the chain or the route field `per_request_buffer_limit_bytes` raised the limit (tested with 8 MiB). The body is then one gRPC message, and a gRPC server accepts 4 MiB by default (tested with a Go server: 6 MB gave `503`). In the chosen mode no piece was larger than about 75 KB, so neither limit applies and nothing has to be configured for gRPC.
 - **One place for the limit** (decided, Andreas, 2026-12-23): the size limit policy of the route (V-05). A route with neither a size limit nor a policy that reads the body stays unlimited.
-- **The limit reaches the policy** (proposal): the renderer writes the `maxRequestBytes` of the route's size limit into the document of every policy with `requestBody`, as `context.maxRequestBytes`. The service stops collecting at this size and answers `413` with the code `request_too_large`. Without a size limit on the route the value is 1048576, so that a service never collects without a bound; a route that sends larger bodies to such a policy needs a size limit that states the maximum.
+- **The limit reaches the policy** (decided, Andreas, 2026-12-23): the renderer writes the `maxRequestBytes` of the route's size limit into the document of every policy with `requestBody`, as `context.maxRequestBytes`. The service stops collecting at this size and answers `413` with the code `request_too_large`. Without a size limit on the route the value is 1048576, so that a service never collects without a bound; a route that sends larger bodies to such a policy needs a size limit that states the maximum.
 - **The size limit itself** is Envoy's `buffer` filter, which waits "for a fully buffered complete request" (documented, [buffer](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/buffer_filter)). On a route with a size limit Envoy therefore still holds up to `maxRequestBytes` in memory for every running upload (assessed). A larger body gets `413 request_too_large`, with `Content-Length` and chunked (tested with 10 MiB: 5 MB pass, 12 MB do not). A limit that only counts is an open question.
 - **Upper bound.** The platform caps `maxRequestBytes` through the `configSchema` of its size limit definition, because a collected body is held in memory.
 - **Passing pieces on before the end is possible, but it aborts instead of rejecting** (not part of this spec, see Open questions). With the `ext_proc` mode `STREAMED`, the service gets the body "in pieces as they are seen" (documented, [processing_mode.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/processing_mode.proto)) and Envoy passes each piece on after the service answered. Tested: uploads of 50 and 300 MB pass unchanged in pieces of about 0.5 MB at roughly half the throughput of a route without policies, and the backend gets the body chunked, without `Content-Length`. When the service rejects after 20 MiB, the client gets the status and code of the service and the connection is closed, but the backend has already received 19 MB of a request that never ends.
@@ -288,7 +288,7 @@ HTTP Basic with client ID and secret (A-02) does not use Envoy's `basic_auth` as
 }
 ```
 
-- **`needs`** in the definition states what the policy receives (spec 001 leaves the values to this spec). Any other value, or one the type does not support, is `DEF_NEEDS` (proposal):
+- **`needs`** in the definition states what the policy receives (spec 001 leaves the values to this spec). Any other value, or one the type does not support, is `DEF_NEEDS` (decided, Andreas, 2026-12-23):
 
   | Value | Types | Gives |
   | --- | --- | --- |
@@ -311,7 +311,7 @@ HTTP Basic with client ID and secret (A-02) does not use Envoy's `basic_auth` as
 - **Wasm VM:** one per module digest and worker (`vm_id` = digest), shared by all instances. If the module crashes, the affected request gets `503`; with `FAIL_RELOAD` the next one works again, while with `FAIL_CLOSED` every API that uses the module stays blocked (both tested).
 - **`ext_proc` mode:** headers and bodies follow from `needs` and the instance's directions; a request body is sent as `FULL_DUPLEX_STREAMED` (see Request bodies), a response body as `BUFFERED`. `message_timeout` is `timeout`, `allow_mode_override` is off and `route_cache_action` is `RETAIN`, so a policy can never move a request to another route. Unix socket, configuration, attributes and rejection are tested.
 - **Declared capabilities are enforced for `extProc`** (tested): without `modifies-headers` the filter gets `mutation_rules: { disallow_all: true }`, without `can-reject` `disable_immediate_response: true`.
-- **Services:** a service with `local` becomes the cluster `service---<name>` with the socket `/var/run/gwr/proc/<name>.sock` and HTTP/2. An external service needs an address per environment, `Environment.spec.services.<name>.url` (proposal, V1); if it is missing, the finding is `RENDER_SERVICE_ADDRESS`.
+- **Services:** a service with `local` becomes the cluster `service---<name>` with the socket `/var/run/gwr/proc/<name>.sock` and HTTP/2. An external service needs an address per environment, `Environment.spec.services.<name>.url` (decided, Andreas, 2026-12-23; V1); if it is missing, the finding is `RENDER_SERVICE_ADDRESS`.
 
 ## Contracts
 
@@ -420,7 +420,7 @@ for f in check/slice-*.yaml; do envoy --mode validate -c "$f"; done
 Envoy opens one inotify instance per watched xDS file. Linux allows 128 per user by default, for all containers of a node with the same user ID together. If the limit is exceeded, Envoy aborts, also while running when an update adds files (tested with 1.36.2 and 1.40.2: 110 files work, 130 do not).
 
 - The slots keep the number small: 3 files plus one per group and one per client certificate.
-- `render` fails with `RENDER_SUBSCRIPTIONS` if a gateway needs more than `Gateway.spec.envoy.maxSubscriptions`, default 60, so two gateway pods fit on a node with default settings (proposal). The platform raises the value together with `fs.inotify.max_user_instances` on the nodes.
+- `render` fails with `RENDER_SUBSCRIPTIONS` if a gateway needs more than `Gateway.spec.envoy.maxSubscriptions`, default 60, so two gateway pods fit on a node with default settings (decided, Andreas, 2026-12-23). The platform raises the value together with `fs.inotify.max_user_instances` on the nodes.
 - xDS over gRPC (concept, "Later Stage") removes the limit.
 
 ## Command
