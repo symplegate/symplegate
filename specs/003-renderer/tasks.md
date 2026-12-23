@@ -14,7 +14,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 - [ ] Public listener and `rds/gwr---ingress.yaml` with `404 unknown_host`
 - [ ] Group listeners as internal listeners, hairpin clusters with raised limits, HCM settings
-- [ ] Virtual hosts and routes: matches, order, rewrite, `Host`, route names and metadata
+- [ ] Virtual hosts and routes: matches, order, rewrite, `Host` with `hostHeader`, route names and metadata
 - [ ] Upstream clusters: DNS or static, TLS with SNI and host name check
 - [ ] Error format: mapping table in both HCMs
 - [ ] End-to-end fixture with file xDS; tests for client IP, path normalization, error codes, large uploads

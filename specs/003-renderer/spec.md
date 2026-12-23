@@ -147,9 +147,11 @@ Each served API becomes one virtual host in `rds/<group>.yaml`, with its `host` 
 | `path: /` and the default route | `prefix: /` |
 | `methods: [POST, PUT]` | header match on `:method` with the regular expression `POST\|PUT` |
 | upstream `https://invoices.internal/api/v1` | `regex_rewrite` that puts `/api/v1` in front of the path |
-| always | `host_rewrite_literal` with the upstream's host, original host in `x-forwarded-host` (decided, Andreas, 2026-12-23) |
+| `hostHeader: rewrite`, the default | `host_rewrite_literal` with the upstream's host, original host in `x-forwarded-host` (decided, Andreas, 2026-12-23) |
+| `hostHeader: preserve` | no host rewrite: the backend gets the `Host` the client sent (decided, Andreas, 2026-12-23) |
 | no timeout policy | Envoy's default of 15 s, written explicitly |
 
+- **`hostHeader`.** An API has the optional field `apis.<name>.hostHeader` next to `upstream`, with the values `rewrite` (default) and `preserve`; any other value is `SCHEMA`. An override can set it per environment, like `upstream`. `preserve` is for backends that need the original host name and do not read `x-forwarded-host`, e.g. to tell tenants apart or to check a signature that covers the host. It changes only the header: with an `https` upstream, SNI and the certificate check still use the upstream's host (see Clusters). Not rewriting is Envoy's behaviour without a rewrite action (assessed, not tested here).
 - **Order.** Longer paths first; for equal paths, routes with `methods` first; then sorted by path and methods, so the output is stable. This is the selection rule of spec 002.
 - **Path format.** In addition to the rules of spec 001, `path` must not contain `?`, `#`, `%`, `//` or a segment `.` or `..`, and must not end with `/` except for `/` itself (`API_ROUTE_PATH`). Otherwise it could never match a normalized path.
 - **Rewrites** happen in the router, after all policies. Policies therefore always see the path the client sent.
@@ -498,6 +500,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... --gateway <n
 18. Every finding has at least one test case. `render` passes with networking disabled.
 19. Rendering 50 groups with 100 APIs, 500 contracts and three slices takes less than 5 seconds on a CI runner.
 20. An upload of 50 MB to a route without body policies arrives unchanged. With a size limit of 10 MiB, 5 MB pass and 12 MB get `413 request_too_large`. A body of 48 MB reaches an `ext_proc` policy with `requestBody` and then the backend unchanged, while Envoy's memory grows by less than the body if the backend reads without delay. If the policy rejects, the backend receives nothing, not even the headers. Without a size limit on the route, the policy answers `413` above 1 MiB.
+21. Without `hostHeader` the backend receives the upstream's host as `Host` and the original host in `x-forwarded-host`; with `hostHeader: preserve` it receives the `Host` the client sent.
 
 ## Alternatives considered
 
@@ -518,7 +521,7 @@ If the slots prove unsuitable, only the step from adapter output to files change
 | --- | --- | --- |
 | concept | Custom Policy Contract (JSON document, filter state instead of dynamic metadata, no route metadata), delivery and file table without ECDS, `--mode validate`, no `onFailure` for `wasm`, A-02 through `client-contract`, open decisions 25 and 26 | in this pull request |
 | 001 | pointer to `API_ROUTE_PATH`; the pointer to the values of `needs` and `DEF_NEEDS` is already there | in this pull request |
-| 001 | schemas: `Gateway` as an eleventh kind and platform kind, `Environment.spec.services` (V1); the findings above are added to `gwr validate` | with the implementation of this spec |
+| 001 | schemas: `Gateway` as an eleventh kind and platform kind, `Environment.spec.services` (V1), `apis.<name>.hostHeader`; the findings above are added to `gwr validate` | with the implementation of this spec |
 | 002 | `client-identity` as filter state; `GATEWAY_*` and `RENDER_*` findings that `validate` reports | in this pull request |
 | 004 | JSON inside a scalar when replacing placeholders; Wasm modules referenced by RDS files | in this pull request |
 | 005 | examples with route files instead of ECDS; extended placeholder rule; two open questions answered | in this pull request |
@@ -528,7 +531,6 @@ If the slots prove unsuitable, only the step from adapter output to files change
 
 ## Open questions
 
-- Is the original `Host` header needed by some backends? Then `upstream` gets an option to keep it.
 - Load balancers without `X-Forwarded-For` (layer 4) would need the PROXY protocol on the public listener. Is there such a case?
 - Should Envoy's overload manager protect Envoy's memory besides the budgets of the services (see Request bodies)? Not tested. Sizing belongs to the workload spec.
 - A request that Envoy ends with its idle timeout gets `504` with the detail `stream_idle_timeout` if the client had sent it completely (tested), `408` otherwise (documented). Which code does it get in the table of codes, and should routes with policies that read the body get a shorter `idle_timeout` than Envoy's 5 minutes?
