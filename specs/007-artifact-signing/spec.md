@@ -6,7 +6,7 @@ Every artifact that Gatewright produces or loads can be signed, and every compon
 
 The requirement comes from Andreas (2026-12-21): all artifacts must be signable and verifiable, optionally. Bundle signing was already planned (C-04, E-07, spec 005); Wasm modules, container images, validator data, the catalog and the `gwr` releases were only pinned by digest or not covered at all.
 
-Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Signatures". The bundle format is in [spec 005](../005-bundle-format/spec.md) and the agent in spec 004 (draft in pull request #6). This spec owns everything about signatures; "Changes needed in other specs" lists what those specs need to adopt.
+Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Signatures". The bundle format is in [spec 005](../005-bundle-format/spec.md) and the agent in [spec 004](../004-agent/spec.md). This spec owns everything about signatures; "Changes needed in other specs" lists what those specs need to adopt.
 
 ## Requirements covered
 
@@ -64,7 +64,7 @@ Out of scope:
 | Artifact | Class | Produced by | Signed by | Verified by |
 | --- | --- | --- | --- | --- |
 | Bundle: manifest, xDS files, validator data, time slices | `bundle` | `gwr push` | pipeline of the configuration repository, with cosign | agent, before reading content; `gwr push --existing` |
-| Files inside the bundle: LDS, CDS, RDS, ECDS, SDS, OAS, WSDL, XSD, `schedule/` | – | `gwr render` | covered by the bundle signature: the signed manifest lists the SHA-256 of every file (spec 005) | agent, with the bundle |
+| Files inside the bundle: LDS, CDS, RDS, SDS, OAS, WSDL, XSD, `schedule/` | – | `gwr render` | covered by the bundle signature: the signed manifest lists the SHA-256 of every file (spec 005) | agent, with the bundle |
 | Wasm policy modules | `wasm` | release pipeline of the tool repository, or the platform's own module pipeline | that pipeline | agent, before writing the module |
 | Container images: `gwr-agent`, local services such as validators, `gwr` for pipelines | `image` | release pipeline of the tool repository | that pipeline | admission controller of the cluster (I-08); deploy step outside Kubernetes |
 | Envoy image | `image` | upstream | the platform, after mirroring (see Release artifacts) | as above |

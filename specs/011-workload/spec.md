@@ -54,7 +54,7 @@ gwr workload render --platform <path>... [--gateway <name>] --env <env> [--bundl
                     [-o <file>] [--findings text|json|junit]
 ```
 
-- One gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. `--gateway` can be left out if the platform inputs hold exactly one `Gateway` (decided, Andreas, 2026-12-23; spec 003).
+- One gateway and one environment, and with `--bundle` one of several bundles of the gateway, see Several bundles. `--gateway` can be left out if the platform inputs hold exactly one `Gateway` (decided, Andreas, 2026-12-23; spec 003). An unknown name in `--gateway` or `--env`, or no `Gateway` at all, ends with exit code 2 and lists the existing names, as with `--bundle`.
 - The options name resources, not files. `gwr` reads everything below `--platform` and finds the `Gateway` by its `metadata.name` and the overrides by their gateway, environment and bundle. An override is never given on the command line, so a pipeline cannot forget one.
 - The result goes to standard output or to `-o`.
 - `--platform` is the input option of spec 001. `--source` is accepted, so that a pipeline can use the same options for every command, but its files are not read. There are no scope options.
@@ -102,7 +102,7 @@ spec:
 | --- | --- | --- | --- |
 | `apis.selector`, `apis.groups` | `selector` | – | which APIs the gateway serves (spec 003) |
 | `bundles.<name>.groups`, `bundles.<name>.except` | no | – | splits the APIs into several bundles, each with pods of its own; without `bundles` there is one for everything, see Several bundles (decided, Andreas, 2026-12-23) |
-| `policyContainers` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (decided, Andreas, 2026-12-23; the name `policyContainers` is a proposal) |
+| `policyContainers` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (decided, Andreas, 2026-12-23) |
 | `logging.level`, `logging.policies.<definition>` | no | `info` | level of the log lines of custom policies, for all or for one definition: `error`, `warning`, `info` or `debug` (decided, Andreas, 2026-12-23; spec 003, Logging of custom policies). A change is a route change, not a rollout |
 | `listener.port` | no | 8080 | port of the public listener, 1024 to 65535 (default decided, spec 003) |
 | `listener.trustedProxies` | no | 1 | see spec 003 (decided) |
@@ -425,12 +425,12 @@ All four contain the same containers.
 
 | Format | Content | For |
 | --- | --- | --- |
-| `containers` | `pod`, `initContainers`, `envoy`, `volumes` | own tooling |
+| `containers` | `pod`, `initContainers`, `envoy`, `volumes`, and `replicas` if the `Gateway` sets it | own tooling |
 | `helm-values` | the same below the key `gatewright` | a chart the organization maintains |
 | `kustomize-patch` | strategic merge patch for a Deployment | a chart or manifest that cannot be changed |
 | `kubernetes` | ServiceAccount, Deployment, Service, NetworkPolicy | no chart at all |
 
-`pod` holds the settings of the whole pod: `terminationGracePeriodSeconds`, `serviceAccountName`, `automountServiceAccountToken` and `imagePullSecrets`.
+`pod` holds the settings of the whole pod: `terminationGracePeriodSeconds`, `serviceAccountName`, `automountServiceAccountToken` and `imagePullSecrets`. `replicas` belongs to the Deployment and not to the pod: `kustomize-patch` and `kubernetes` write it there, and a chart takes it over from `gatewright.replicas` (proposal).
 
 **`helm-values`.** The chart takes the values over once, as below (tested with Helm 3.22 and 4.3, same result). `gatewright.envoy` holds image, arguments, ports, mounts, probe, hook, resources and security context of the Envoy container.
 
@@ -463,7 +463,7 @@ With the other formats the organization adds this policy itself.
 
 ## Rollout and bundle
 
-A changed workload replaces the pods, a changed bundle does not. Some changes need both. Neither order breaks the gateway, but one is faster:
+A changed workload replaces the pods, a changed bundle does not. Some changes need both. Except for `listener.port`, neither order breaks the gateway, but one is faster:
 
 | Change | First | If the other comes first |
 | --- | --- | --- |
@@ -475,7 +475,9 @@ A changed workload replaces the pods, a changed bundle does not. Some changes ne
 | New entry in `policyContainers` | workload | as for a new service |
 | New gateway, or a new named bundle | bundle | the pods wait for the first bundle |
 
-These cause a rollout: every field of the `Gateway` except `apis`, `bundles`, `logging`, `envoy.maxSubscriptions` and `kubernetes.monitoringNamespaces`; the secret store and trust of the `Environment`; image, digest or resources of a local service; and a new `gwr` release that changes the bootstrap, which its release notes state. Groups, APIs, contracts and policies never do.
+**`listener.port` cannot be changed without an interruption** (assessed). The port of the listener comes from the bundle, the port of the container, the Service and the NetworkPolicy from the workload. Until both are there, traffic goes to a port on which Envoy does not listen, and the pods still count as ready. A change is rarely needed, because a Service can offer any port to the outside. Whoever needs it adds a second `Gateway` with the new port and switches the load balancer.
+
+These cause a rollout: every field of the `Gateway` except `apis`, `bundles`, `logging`, `listener.trustedProxies`, `envoy.maxSubscriptions`, `kubernetes.monitoringNamespaces` and `replicas`, which only changes the number of pods; the secret store and trust of the `Environment`; image, digest or resources of a local service; and a new `gwr` release that changes the bootstrap, which its release notes state. Groups, APIs, contracts and policies never do.
 
 ## File subscriptions
 
@@ -500,7 +502,6 @@ Tested with all of these settings: the pod starts and serves requests in a names
 
 | Code | Severity | Command | Rule |
 | --- | --- | --- | --- |
-| `GATEWAY_NOT_FOUND` | error | `workload render`, `render` | no `Gateway` or `Environment` with this name, or no `Gateway` at all (spec 003) |
 | `RENDER_ENVOY_VERSION` | error | `workload render`, `render` | Envoy older than 1.39, or the tag is no version (spec 003) |
 | `GATEWAY_AGENT_VERSION` | error | all | the tag of `agent.image` is no release version |
 | `GATEWAY_PORT` | error | all | `listener.port` is 8081, 8082 or the port of a local service |
@@ -546,7 +547,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 21. An override with `bundle: finance` changes only the output for `--bundle finance`, and standard error names it; one with `bundle: finanze` is `REF_NOT_FOUND`. An API with a WSDL policy in a bundle whose pods do not run this validator gives `GATEWAY_SERVICE_MISSING`.
 22. An API in the new group `support` gives `GATEWAY_BUNDLE_MISSING` until a bundle lists the group. `--bundle finanze`, and with several bundles no `--bundle`, end with exit code 2 and list the names. Two gateways with the same repository give `GATEWAY_REPOSITORY_DUPLICATE`. `gwr gateway list --env prod` prints `main prod finance` and `main prod sales`.
 23. Changing `logging` leaves the output of `gwr workload render` unchanged; `logging.policies` with an unknown definition gives `REF_NOT_FOUND`.
-24. With one `Gateway` among the platform inputs, `render` and `workload render` give the same output with and without `--gateway`. With two, a call without it ends with exit code 2 and names both.
+24. With one `Gateway` among the platform inputs, `render` and `workload render` give the same output with and without `--gateway`. With two, a call without it, or with an unknown name, ends with exit code 2 and names both.
 25. Every finding has at least one test case.
 
 ## Changes in other specs

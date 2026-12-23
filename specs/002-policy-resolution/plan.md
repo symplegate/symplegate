@@ -9,7 +9,7 @@ Follows the repository layout in [docs/concept.md](../../docs/concept.md), secti
 ```text
 internal/selector/       # parse and match label selectors; also used by Gateway selection
 internal/resolve/
-  resolve.go             # entry point: Resolve(index, env, date, opts) (*Model, []Finding)
+  resolve.go             # entry point: Resolve(index, env, now, opts) ([]Model, []Finding), one model per slice
   labels.go              # effective labels, label rules
   bindings.go            # binding selection per API and environment
   instances.go           # collect entries per route chain, group, versions, directions, phases
@@ -21,13 +21,12 @@ internal/resolve/
   model.go               # resolved model types and JSON encoding
 internal/explain/        # text and JSON output of gwr explain
 cmd/gwr/explain.go       # cobra command
-schemas/v1alpha1/labeldefinition.json
 testdata/resolve/        # one directory per test case
 ```
 
 ## Input and output
 
-Resolution runs after the rules of spec 001, on the index per environment (spec 001 plan, step 5). The index already holds merged groups, decoded resources, definitions by name and version, and named policies by group path and name. Resolution adds a lookup from each group to its ancestors.
+Resolution runs after the rules of spec 001, on the index per environment (spec 001 plan, step 5). The index already holds merged groups, decoded resources, definitions by name and version, and named policies by group path and name. The JSON Schemas of all kinds used here, `LabelDefinition` included, exist since spec 001. Resolution adds a lookup from each group to its ancestors.
 
 ```go
 type Model struct {
@@ -39,6 +38,8 @@ type Model struct {
 
 type API struct {
     Ref       Ref               // group path and name
+    API       *model.API        // merged entry: host, upstream, hostHeader, upstreamTls, lifecycle; not in the JSON output
+    Gone      bool              // after the sunset with afterSunset: gone; Routes then holds only the default route
     Labels    map[string]string
     Bindings  []Ref
     Routes    []RouteChain      // most specific first, default route last
@@ -50,6 +51,7 @@ type RouteChain struct {
     Instances []Instance        // sorted by ID
     Request   []string          // instance IDs in execution order
     Response  []string
+    Dropped   []string          // ids the route leaves out with drop
 }
 
 type Instance struct {
@@ -73,7 +75,7 @@ type Source struct {
 }
 ```
 
-`gwr render` (spec 003) consumes `Model` directly. `gwr explain --format json` encodes the same structure; the encoder writes keys in a fixed order so the output is stable.
+`gwr render` (spec 003) consumes `Model` directly and reaches the merged API and the definitions through its pointers. `gwr explain --format json` encodes the same structure; the encoder writes keys in a fixed order so the output is stable.
 
 ## Algorithm
 
@@ -88,9 +90,9 @@ For each environment and each API in the context:
 7. **Checks:** `RESOLVE_DROP_REQUIRED` and `RESOLVE_DROP_UNKNOWN` for dropped ids, completeness against the full `configSchema` with defaults, effective capabilities, `forbid`, `oneOf`, dependencies.
 8. **Order:** compute the sort key `(phase, level, order)` per direction; reverse the key within each response phase.
 9. **Contracts:** filter by environment and slice start, apply plan and overrides.
-10. **Slices:** collect the expiry instants after the reference date of all contracts and exemptions of the environment (`expires` plus one day, midnight UTC), deduplicate and sort them. For every boundary, copy the previous model and re-resolve only the APIs that an expiring contract or exemption names in `api` or `scope.api`; all other APIs cannot change.
+10. **Slices:** collect the expiry instants after the reference date of all contracts and exemptions of the environment (`expires` plus one day, midnight UTC), add the sunset of every API with `afterSunset: gone`, deduplicate and sort them. For every boundary, copy the previous model and re-resolve only the APIs that an expiring contract or exemption names in `api` or `scope.api` and those whose sunset has passed; all other APIs cannot change.
 
-`Resolve(index, env, now)` returns `[]Model`, one per slice. `validate` resolves all slices and keeps findings of later slices that are not in an earlier one, with the suffix "from <date>" of the first slice in which they occur; findings about expiry itself are taken only from slice 0. `render` passes all slices to the renderer.
+`Resolve` returns `[]Model`, one per slice. `validate` resolves all slices and keeps findings of later slices that are not in an earlier one, with the suffix "from <date>" of the first slice in which they occur; findings about expiry itself are taken only from slice 0. `render` passes all slices to the renderer.
 
 Entries with findings from spec 001 are dropped in step 4. An API whose `group.yaml`, or that of a group above it, cannot be decoded is skipped.
 

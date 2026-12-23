@@ -8,7 +8,7 @@ How bundles are written, packed and pushed. The spec in [spec.md](spec.md) is au
 internal/bundle/          # manifest types, canonical JSON, file list and digests, path rules, schedule and effective state
 internal/bundle/ocilayout # deterministic tar+gzip, OCI image layout writer and reader
 internal/bundle/push      # registry client, tags, receipt, promotion check
-internal/bundle/sign      # signing and verification
+internal/bundle/sign      # verification of signatures; gwr never signs (spec 007)
 internal/render/          # writes the rendered directory and bundle.json (spec 003)
 cmd/gwr/                  # bundle and push commands
 ```
@@ -26,12 +26,12 @@ Assessed, to be confirmed before implementation:
 | Purpose | Candidate |
 | --- | --- |
 | OCI layout and registry access | `oras.land/oras-go/v2` |
-| Signing and verification | `github.com/sigstore/sigstore-go` |
+| Signature verification | `github.com/sigstore/sigstore-go` |
 | In-memory registry for tests | `github.com/google/go-containerregistry/pkg/registry` |
 
 ## Canonical encoding
 
-- Envoy resources: proto → `protojson` → generic value → YAML with sorted keys via `yaml.v3`. The detour removes the deliberate instability of `protojson` output.
+- Envoy resources: proto → `protojson` → generic value → YAML with sorted keys via `go.yaml.in/yaml/v4`, the library of spec 001. The detour removes the deliberate instability of `protojson` output.
 - `bundle.json`: marshal the struct, decode into a generic map and marshal again; `encoding/json` writes map keys sorted. No indentation.
 - Tar: entries sorted by path, `ModTime` zero, `Uid`/`Gid` 0, mode 0644/0755, a fixed tar format. Gzip with empty `Name` and zero `ModTime`.
 

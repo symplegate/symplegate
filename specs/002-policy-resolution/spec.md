@@ -37,7 +37,7 @@ In scope:
 Out of scope:
 
 - How instances become Envoy filters, per-route configuration, and whether one instance needs two filters (spec 003).
-- Which APIs a gateway serves (`Gateway` kind, [spec 003](../003-renderer/spec.md)). Decided: a gateway selects APIs with the selector defined here.
+- Which APIs a gateway serves ([spec 003](../003-renderer/spec.md)) and the `Gateway` kind itself ([spec 011](../011-workload/spec.md)). Decided: a gateway selects APIs with the selector defined here.
 - Bindings per gateway, e.g. a WAF only on the external gateway. Decided: later; an optional `gateways` field in `PolicyBinding` can be added without changing existing files. Until then a binding applies to an API on every gateway that serves it, and resolution runs per environment, not per gateway.
 - How the bundle stores time slices (spec 005) and how the agent switches between them (spec 004). This spec defines the slices.
 - The content of the standard policy catalog.
@@ -387,7 +387,7 @@ The definition's `configSchema` states per property how values of different leve
 - **Objects** without `x-merge` are merged property by property. On an object, only `override` is allowed; it replaces the whole object.
 - **Unset values:** a property no higher level set may be set by the first level that sets it; levels below follow the rules above.
 - **Values from the API:** a property with `x-from: api.openapi` or `x-from: api.wsdl` that no level sets takes the value of this API field (spec 008). A platform binding can thus require `oas-validation` for many APIs, and each one uses its own document. An API without the field leaves the property unset.
-- **Completeness:** spec 001 checks each entry's `config` against `configSchema` without `required`, so a lower level can name only the property it tightens. After merging, the instance's configuration must satisfy the full schema, including `required` (`RESOLVE_CONFIG`). Defaults of the schema are applied after merging.
+- **Completeness:** spec 001 checks each entry's `config` against `configSchema` without `required`, so a lower level can name only the property it tightens. After merging, the instance's configuration must satisfy the full schema, including `required` (`RESOLVE_CONFIG`). Defaults of the schema are applied after merging and before this check, so a `required` property with a default is never missing.
 - **Provenance:** for every property, the resolved model records the level and the entry that set the final value, or the API field for `x-from`.
 
 Violations: changing a locked value is `RESOLVE_LOCKED`; a value against the direction of `min`, `max` or `intersect` is `RESOLVE_LOOSENED`; different values for a locked or `override` property on the same level are `RESOLVE_CONFLICT`.
@@ -502,7 +502,7 @@ For each API and environment, the resolved model lists the contracts of the owni
 - contracts whose `environments` include the environment or are omitted, and that have not expired at the slice's start (see Time slices);
 - with status `active`, or `suspended` if `suspended: true` (the gateway answers `403 contract_suspended`);
 - with the effective rate limit: the plan's `rateLimit` after merging `group.<env>.yaml`, where each key in the contract's `overrides` replaces the plan's value;
-- with the client's effective `clientId` and its credential reference: the path, `<group-path>/<client>` relative to the environment's `pathPrefix` or the client's `credential.path`, and the optional `credential.version` after merging `group.<env>.yaml`. With a version, the agent reads exactly that version and rotation goes through a commit; without one, it refreshes the latest value (decided, spec 004). Never a value.
+- with the client's effective `clientId` and its credential reference: the path, which is the client's `credential.path` or otherwise `<group-path>/<client>`, both relative to the environment's `pathPrefix` (specs 004 and 005), and the optional `credential.version`, after merging `group.<env>.yaml`. With a version, the agent reads exactly that version and rotation goes through a commit; without one, it refreshes the latest value (decided, spec 004). Never a value.
 
 Expired contracts and contracts for other environments are left out.
 
@@ -513,10 +513,10 @@ Contracts and exemptions expire on a date. So that an expiry takes effect on the
 - **Expiry instant:** `expires: <date>` holds through the end of that day in UTC. The expiry instant is the following midnight UTC: `expires: 2027-03-31` ends at `2027-04-01T00:00:00Z`, which is 01:00 in Berlin in winter and 02:00 in summer.
 - **Reference date:** today in UTC, or `--now`, as the validation date in spec 001. Resolution at a date uses midnight UTC of that date; since every expiry instant is a midnight, the state holds for the whole day.
 - **Boundaries:** the distinct expiry instants after the reference date of all contracts and exemptions that apply in the environment, and the sunset of every API with `afterSunset: gone` (spec 008), sorted ascending. Several on the same day form one boundary. Exemptions from rules (`rule`) have no effect on the gateway and form no boundary.
-- **Sunset:** `sunset: <date>` holds through the end of that day in UTC, like `expires`. In the slices from the following midnight on, an API with `afterSunset: gone` has `gone: true` in the resolved model and neither route chains nor contracts.
+- **Sunset:** `sunset: <date>` holds through the end of that day in UTC, like `expires`. In the slices from the following midnight on, an API with `afterSunset: gone` has `gone: true` in the resolved model, no contracts, and only the chain of its default route (see Resolved model).
 - **Slices:** slice 0 is the resolved model at the reference date. Slice *n* is the resolved model at boundary *n*. Each slice is complete and independent of the others. Contracts and exemptions that expired before the reference date are in no slice.
 
-Example: with the reference date 2027-01-15, the contract `sales/orders:orders-app` for `billing:invoices` expiring on 2027-03-31 and the exemption `orders-webhook` expiring on 2027-06-30 give three slices for `prod`:
+Example: with the reference date 2027-01-15, the contract `sales/orders:orders-app` for `billing:invoices`, here expiring on 2027-03-31 instead of the date in spec 001, and the exemption `orders-webhook` expiring on 2027-06-30 give three slices for `prod`:
 
 | Slice | From | Difference from the previous slice |
 | --- | --- | --- |
@@ -540,7 +540,11 @@ Findings about an expiry itself are not reported for later slices: there an expi
 
 ## Resolved model
 
-The resolved model is the output of resolution and the input of the renderer. `gwr explain --format json` prints it for the selected APIs.
+The resolved model is the output of resolution and the main input of the renderer. `gwr explain --format json` prints it for the selected APIs.
+
+It holds what resolution computes and does not repeat what already stands in a resource. The renderer (spec 003) therefore also reads the merged API entry, e.g. `host`, `upstream` and `lifecycle`, and the `implementation` of each instance's `PolicyDefinition`.
+
+The example shows `billing:invoices` of spec 001 with the binding `prod-baseline`. Of the instances only the first one is printed here.
 
 ```json
 {
@@ -570,17 +574,23 @@ The resolved model is the output of resolution and the input of the renderer. `g
                   "file": "platform/policy-bindings/prod-baseline.yaml", "line": 12 }
               ],
               "configSources": { "idHeader": 0 }
-            }
+            },
+            ...
           ],
-          "request": ["client-contract", "contract-rate-limit", "jwt", "rate-limit"],
+          "request": ["client-contract", "jwt", "contract-rate-limit", "oas-validation", "rate-limit"],
           "response": ["audit-log"]
         },
-        { "route": { "default": true }, "instances": [], "request": [], "response": [] }
+        {
+          "route": { "default": true },
+          "instances": [ ... ],
+          "request": ["client-contract", "jwt", "contract-rate-limit", "oas-validation"],
+          "response": ["audit-log"]
+        }
       ],
       "contracts": [
         { "client": "sales/orders:orders-app", "clientId": "orders-app", "plan": "gold", "status": "active",
           "rateLimit": { "requests": 250, "per": "1s" }, "credential": { "path": "sales/orders/orders-app", "version": 8 },
-          "expires": "2027-12-31" }
+          "expires": "2027-03-31" }
       ]
     }
   ]
@@ -590,7 +600,7 @@ The resolved model is the output of resolution and the input of the renderer. `g
 - `from` is the start of the slice, `until` the next boundary; the last slice has no `until`.
 - An API whose `environments` do not include the environment is missing (spec 009).
 - A route that drops policies has `dropped` with their ids.
-- An API after its sunset with `afterSunset: gone` has `gone: true` and empty `routes` and `contracts`; the renderer answers its requests with `410` (spec 003).
+- An API after its sunset with `afterSunset: gone` has `gone: true`, empty `contracts` and in `routes` only the default route. The renderer answers all its requests with `410` and runs no policy; it reads the chain only to see whether `soap-fault` applies, so that the `410` has the right format (spec 003). Resolution reports no findings for such an API (proposal).
 - `id` is the entry's `id` if set, otherwise the definition name for `ref` instances and the policy name for `policy` instances; a second instance of the same definition without `id` in one list gets the suffix `#2`.
 - Platform resources are named by their name, group resources as `<group-path>:<name>`, e.g. a group binding `sales:sales-networks`.
 - `configSources` maps each property to the index of the entry in `sources` that set its final value, or to the API field, e.g. `"api.openapi"`.
@@ -637,7 +647,7 @@ In this example `hmac-signature` identifies the payment provider as a registered
 - A change to a group's `group.yaml` puts its subgroups in scope (spec 001), because they inherit its bindings and named policies.
 - Entries with errors from spec 001, e.g. `REF_NOT_FOUND`, are left out of resolution, so the same problem is not reported twice. An API whose `group.yaml`, or the `group.yaml` of a group above it, cannot be decoded is skipped.
 - A finding that occurs in many route chains is reported once per code and location. Its message names the number of affected route chains and the first one, e.g. `on 12 routes (first: billing:invoices POST /invoices)`; the environments follow at the end, as in spec 001 (` (in prod)`).
-- `gwr validate` also reports the findings of spec 003 that depend only on the resolved model, e.g. `RENDER_ORDER` and `GATEWAY_GROUP_NOT_LISTED`.
+- `gwr validate` also reports findings of the renderer that need no rendered files, e.g. `RENDER_ORDER` and `GATEWAY_GROUP_NOT_LISTED` (spec 003), and those about the gateways (spec 011). The tables of findings in both specs name the commands.
 - `gwr render` resolves every slice of one environment from the reference date (`--now`) and refuses to render if any slice has errors (exit code 1).
 
 ## Validation rules
@@ -697,7 +707,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 ## Acceptance criteria
 
-1. The example repository of spec 001, extended with the bindings `prod-baseline` and `internal-networks`, the group binding `sales-networks` in `sales`, the label `exposure` and the exemption `orders-webhook` from this spec, validates with exit code 0. `gwr explain` for every route of every API in `test` and `prod` matches stored golden files in text and JSON.
+1. The example repository of spec 001, extended with the bindings `prod-baseline` and `internal-networks`, the group binding `sales-networks` in `sales`, the label `exposure` and the exemption `orders-webhook` from this spec, and with the contract of `orders-app` expiring on 2027-03-31, validates with exit code 0. `gwr explain` for every route of every API in `test` and `prod` matches stored golden files in text and JSON.
 2. Every rule in this spec has at least one test repository that triggers exactly that finding, stored as a golden JSON file.
 3. A platform binding requires `ip-allow-list@1` with `allow: [10.0.0.0/8]` (`x-merge: intersect`, items `x-type: cidr`); a binding in `sales` sets `[10.20.0.0/16]`. For an API in `sales/orders`, the result is one instance with `[10.20.0.0/16]` whose `allow` comes from the `sales` binding. A route setting `[192.168.0.0/16]` produces `RESOLVE_LOOSENED` at the route's line.
 4. `rate-limit` with `requests` (`x-merge: min`): platform 1000, binding in `sales` 500, binding in `sales/orders` 200, API 100, route 5 gives 5 on the route and 100 on the default route. A binding in `sales/orders` with 800 produces `RESOLVE_LOOSENED`. Changing the locked `per` produces `RESOLVE_LOCKED`.
@@ -722,7 +732,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 23. Resolving the same input with the same `--now` twice gives byte-identical `gwr explain --format json --slices` output.
 24. Resolution performs no network access and works without Git, as in spec 001.
 25. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings, 5 exemptions and 50 contracts with different expiry dates, still completes in under 2 seconds.
-26. With `--now 2027-01-15`, `prod` has the three slices of the example in "Time slices", with boundaries `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`. With `--now 2027-04-01`, there are two slices and the contract of `orders-app` is in neither. A second contract expiring on 2027-03-31 adds no boundary.
+26. With `--now 2027-01-15`, `prod` has the three slices of the example in "Time slices", with boundaries `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`. With `--now 2027-04-01`, there are two slices and the contract of `orders-app` is in neither. A second contract expiring on 2027-03-31 adds no boundary. An API with `sunset: 2027-05-31` and `afterSunset: gone` adds the boundary `2027-06-01T00:00:00Z`; from there on it has `gone: true` and no contracts.
 27. An exemption expiring on 2027-06-30 skips a required policy whose configuration the API does not complete: with `--now 2027-01-15`, `validate` reports `RESOLVE_CONFIG` with the suffix "from 2027-07-01" and exits with code 1.
 28. An API in `sales/orders` with `jwt@1` and a route `GET /health` with `drop: [jwt]`: that route has no `jwt`; every other route and the default route keep it. `drop: [client-contract]` where `prod-baseline` requires it produces `RESOLVE_DROP_REQUIRED` for `prod`; `drop: [waf]` without such an API entry produces `RESOLVE_DROP_UNKNOWN`. With a platform requirement `{ category: authentication, oneOf: [jwt@1] }`, `drop: [jwt]` produces `RESOLVE_REQUIREMENT_UNMET` on that route.
 29. A definition `geo-block` with `requires: [geo-country]` runs before `geo-lookup` with `provides: [geo-country]` in a route chain: `RESOLVE_DEPENDENCY`; after it, no finding. A definition with `requires: [geo-countyr]` produces `DEF_FACT_UNPROVIDED`.

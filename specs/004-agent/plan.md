@@ -32,7 +32,7 @@ Assessed, to be confirmed before implementation:
 | Signature verification | `github.com/sigstore/sigstore-go`, Sigstore bundles as OCI 1.1 referrers (spec 007); its `sign` package with a key pair for status records (assessed) |
 | Vault | plain HTTP client with the three calls needed (login, renew, KV read) instead of `github.com/hashicorp/vault/api`, to keep dependencies small |
 | Metrics | `github.com/prometheus/client_golang` |
-| YAML | `gopkg.in/yaml.v3` (`yaml.Node`) |
+| YAML | `go.yaml.in/yaml/v4` (`yaml.Node`), the library of spec 001 |
 | In-memory registry for tests | `github.com/google/go-containerregistry/pkg/registry` |
 
 ## Sync loop
@@ -69,7 +69,7 @@ state:  starting → applying → idle ⇄ applying
 3. Remove a top-level `version_info` if present (it should not be), encode, hash, set `version_info: v-<16 hex>`, encode again.
 4. Compare with the bytes on disk.
 
-The encoding must be stable for the same input, so that an unchanged file is not written again. `yaml.v3` with fixed indentation is enough for this; the rendered input is already canonical (spec 005).
+The encoding must be stable for the same input, so that an unchanged file is not written again. The YAML library with fixed indentation is enough for this; the rendered input is already canonical (spec 005).
 
 ## Confirmation
 
@@ -123,10 +123,10 @@ How the newest agent keeps applying every older bundle with the same result (spe
 - **Time slice tests** with a fake clock: switch at the instant, direct load of a later slice, restart after a boundary, rejected slice (acceptance criteria 16 to 19).
 - **Leak test:** every test that uses credentials checks logs, `/status`, `/metrics` and status records for the test values (acceptance criterion 14).
 - **End-to-end tests** with the pinned Envoy, a local registry and a Vault dev server. They close the gaps marked as assessed in the spec:
-  - `version_text` per subscription for file-based LDS, CDS, RDS, ECDS and SDS;
+  - `version_text` per subscription for file-based LDS, CDS, RDS and SDS;
   - a rejected file keeps the previous configuration of its subscription;
   - a rejected first LDS file leaves Envoy LIVE without listeners;
-  - an HTTP ECDS update applies to new streams without dropping existing connections (E-08);
+  - a changed route file with other policies applies to new streams without dropping existing connections (E-08);
   - an Envoy restart reads the files and reports the same versions;
   - a readiness probe of the Envoy container on the agent's port.
 - **No Kubernetes API:** the end-to-end setup runs the agent without a route to the Kubernetes API (acceptance criterion 15).
