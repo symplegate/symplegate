@@ -102,12 +102,12 @@ out/
     { "path": "files/billing/9f2c4e1ab03d/openapi.yaml", "type": "data", "sha256": "..." }
   ],
   "artifacts": [
-    { "type": "wasm", "name": "client-contract",
-      "image": "registry.internal/gateway/policies/client-contract",
+    { "type": "wasm", "name": "gwr-client-contract",
+      "image": "registry.internal/gateway/policies/gwr-client-contract",
       "digest": "sha256:4b1e...", "path": "wasm/client-contract-4b1e....wasm" }
   ],
   "services": [
-    { "name": "oas-1-0-0", "image": "registry.internal/gateway/validators/oas", "digest": "sha256:9c2f..." }
+    { "name": "gwr-oas-validation-1-0-0", "image": "registry.internal/gateway/validators/gwr-oas-validation", "digest": "sha256:9c2f..." }
   ],
   "credentials": [
     { "id": "billing.billing-app", "path": "billing/billing-app", "format": "sha256-hex-list",

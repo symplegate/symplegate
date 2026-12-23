@@ -19,6 +19,7 @@ internal/resolve/
   exemptions.go          # matching and applying exemptions
   contracts.go           # contracts per API
   model.go               # resolved model types and JSON encoding
+internal/catalog/        # names of the standard policies, for POLICY_NAME_RESERVED
 internal/explain/        # text and JSON output of gwr explain
 cmd/gwr/explain.go       # cobra command
 testdata/resolve/        # one directory per test case
@@ -110,6 +111,10 @@ Entries with findings from spec 001 are dropped in step 4. An API whose `group.y
 - Findings carry the `yaml.Node` of the entry or field and are created with the same type as in spec 001.
 - Deduplication by code and node position; the report counts affected route chains and keeps the first in sort order for the message.
 - Messages name fields by JSON pointer converted to a dotted path, never by value.
+
+## Reserved names
+
+`internal/catalog` holds the names from the table "Standard policies" of the concept as a Go list. Once `catalog/policy-definitions/` exists, a test compares both: every directory there has the prefix `gwr-` and is on the list. The list may contain more names, because a name is never removed. The definitions themselves are not embedded.
 
 ## Testing
 

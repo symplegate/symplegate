@@ -44,7 +44,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## Lifecycle, slices, manifest
 
-- [ ] Lifecycle headers and `410 api_sunset`, as a SOAP fault if the default route has `soap-fault` (V1)
+- [ ] Lifecycle headers and `410 api_sunset`, as a SOAP fault if the default route has `gwr-soap-fault` (V1)
 - [ ] All slices, differences, `schedule`; consistency test against runs with `--now`
 - [ ] Manifest: artifacts, services, credentials, `agent.minVersion` with `BUNDLE_AGENT_VERSION` and `BUNDLE_AGENT_BEHIND`, fields from `Environment`
 - [ ] `RENDER_SUBSCRIPTIONS`, `RENDER_SERVICE_BUDGET`

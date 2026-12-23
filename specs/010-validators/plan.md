@@ -19,10 +19,10 @@ How the validators and the library for local `ext_proc` services are built. The 
 ## Module layout
 
 ```text
-cmd/oas-validator/main.go        # wires internal/oas into internal/extproc
-cmd/wsdl-validator/main.go
-build/oas-validator/Dockerfile   # static binary on a distroless base, non-root
-build/wsdl-validator/Dockerfile
+cmd/gwr-oas-validation/main.go       # wires internal/oas into internal/extproc
+cmd/gwr-wsdl-validation/main.go
+build/gwr-oas-validation/Dockerfile  # static binary on a distroless base, non-root
+build/gwr-wsdl-validation/Dockerfile
 internal/extproc/
   server.go        # gRPC on the Unix socket, start and stop, HTTP endpoints
   stream.go        # one request: collect, hold, verdict, return, pass on in report mode
@@ -40,8 +40,8 @@ internal/wsdl/
   mtom.go          # parts, replacement stream
   xsd.go           # the narrow interface around the XSD library
   envelope11.xsd envelope12.xsd   # embedded
-catalog/policy-definitions/oas-validation/1.0.0.yaml
-catalog/policy-definitions/wsdl-validation/1.0.0.yaml
+catalog/policy-definitions/gwr-oas-validation/1.0.0.yaml
+catalog/policy-definitions/gwr-wsdl-validation/1.0.0.yaml
 testdata/oas/ testdata/wsdl/
 test/e2e/validators/
 ```
