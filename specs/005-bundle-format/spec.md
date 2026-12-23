@@ -203,14 +203,14 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 - The repository is given by `--to`, one repository per gateway.
 - `push` uploads blobs and the manifest first, then sets the immutable tag and moves the environment tag last. With `--hold` it stops after the immutable tag; the pipeline signs, and `push --existing` moves the environment tag. Agents therefore never see a bundle before its signature.
 - An existing immutable tag with a different digest is an error (`PUSH_TAG_CONFLICT`). With the same digest, nothing is uploaded and only the environment tag is moved.
-- **Rollback:** `gwr push --existing prod-<revision> --platform <dir>` verifies the already pushed bundle against the bundle signers of the environment in `<dir>` (spec 007) and moves the environment tag to it; without `trust.verify.bundle` it moves the tag without checking. The Git revert (G-08) follows as the permanent fix.
+- **Rollback:** `gwr push --existing prod-<revision> --platform <path>` verifies the already pushed bundle against the bundle signers of the bundle's `Environment` among the platform inputs (specs 001 and 007) and moves the environment tag to it; without `trust.verify.bundle` it moves the tag without checking. The Git revert (G-08) follows as the permanent fix.
 
 ## Signature
 
 Signing and verification are optional and set per environment (decided). Details are in [spec 007](../007-artifact-signing/spec.md).
 
 - **Format (decided):** a Sigstore bundle as written by cosign 3 over the digest of the bundle manifest, stored as an OCI 1.1 referrer whose `subject` is the bundle.
-- **Signing (decided):** `gwr` does not sign. The pipeline runs `push --hold`, signs the printed digest with `cosign sign`, using a key file, a KMS key, Vault Transit or keyless, and then runs `push --existing <tag> --platform <dir>`. That call verifies the signature against `trust.verify.bundle` of the environment in `<dir>` and only then moves the environment tag; failure: `PUSH_SIGNATURE_INVALID`.
+- **Signing (decided):** `gwr` does not sign. The pipeline runs `push --hold`, signs the printed digest with `cosign sign`, using a key file, a KMS key, Vault Transit or keyless, and then runs `push --existing <tag> --platform <path>`. That call verifies the signature against `trust.verify.bundle` of the bundle's `Environment` among the platform inputs and only then moves the environment tag; failure: `PUSH_SIGNATURE_INVALID`.
 - **Required:** if the manifest has `signature.required: true`, `push` without `--hold` fails with `PUSH_SIGNATURE_REQUIRED` before uploading anything. Otherwise a single `push` uploads and moves the tag, unsigned.
 - **Verification:** the agent verifies the signature before it reads any other content, against the signers and with the mode of `trust.verify.bundle` in its configuration: `enforce` refuses a bundle without a valid signature, `warn` applies it and reports a warning, and without `trust.verify.bundle` or with `mode: off` nothing is checked.
 - A signed receipt follows later (spec 007, I-11).
@@ -294,7 +294,7 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 4. A bundle rendered with `--group billing` has `partial: true`, and `gwr push` refuses it with `BUNDLE_PARTIAL` and exit code 1.
 5. The OCI layout has `artifactType`, the config media type and exactly one layer, carries `org.opencontainers.image.revision` and has no creation timestamp.
 6. Against a local test registry, `push` sets `prod-<revision>` and `prod`. Pushing the same bundle again uploads no blob. Pushing a different bundle under the same immutable tag fails with `PUSH_TAG_CONFLICT`.
-7. `push --existing prod-<revision> --platform <dir>` moves `prod` to the earlier bundle after verifying its signature against the bundle signers of `prod`; a bundle without a valid signature fails with `PUSH_SIGNATURE_INVALID` and no tag moves.
+7. `push --existing prod-<revision> --platform <path>` moves `prod` to the earlier bundle after verifying its signature against the bundle signers of `prod`; a bundle without a valid signature fails with `PUSH_SIGNATURE_INVALID` and no tag moves.
 8. With `promotion.after: [test]`, `--promoted-from` a test receipt with the same revision passes; another revision fails with `PROMOTION_REVISION`, a receipt from `dev` with `PROMOTION_ENVIRONMENT`, no option with `PROMOTION_REQUIRED`.
 9. `render` and `bundle` pass with networking disabled; `push`, also with `--hold` and `--existing`, contacts no host other than the registry in `--to`.
 10. Together with spec 004: a bundle with an invalid signature under `enforce`, another gateway or environment, `partial: true`, an unknown `formatVersion`, a missing socket or a missing credential other than a client hash is not applied, and the files on the gateway stay unchanged. A missing client hash denies only that client, and the rest of the bundle is applied.
