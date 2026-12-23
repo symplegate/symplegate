@@ -52,6 +52,7 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | V-08 | CORS | Envoy `cors` | MVP |
 | V-09 | CSRF protection | Envoy `csrf` | Later |
 | V-10 | WAF with OWASP rules | Coraza as Wasm module | Later |
+| V-11 | Size limit that only counts bytes while streaming, without holding the body; backends must cope with aborted requests (spec 003, "Request bodies") | custom policy (Wasm) | Later |
 
 ### Traffic Management
 
