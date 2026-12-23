@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GROUP_DEPTH",
+      "severity": "error",
+      "file": "groups/a/b/c/d/e/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "the group path has more than four segments"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 8
+  }
+}

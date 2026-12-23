@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 7,
+      "message": "merge keys are not allowed"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

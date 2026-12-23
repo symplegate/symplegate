@@ -60,9 +60,10 @@ func Defined() []Code {
 	return codes
 }
 
-// Position is where a finding points. File is relative to the repository
-// root and uses /, or is an -f input as given, or <stdin>. Line and Column
-// start at 1; a finding about a file as a whole is at 1:1.
+// Position is where a finding points. File is the path of the file as the
+// options state it, with / (spec 001, Findings), or an -f input as given,
+// or <stdin>. Line and Column start at 1; a finding about a file as a whole
+// is at 1:1.
 type Position struct {
 	File   string
 	Line   int
@@ -78,17 +79,16 @@ const (
 	// UnitContract is a contract; Key is "<client>><api>", both in the form
 	// <group-path>:<name>.
 	UnitContract
-	// UnitPlatform is a resource or other file below the platform directory;
-	// Key is its path relative to that directory, or for a piped resource
-	// the path its identity states.
+	// UnitPlatform is a platform resource; Key is its kind and identity.
 	UnitPlatform
-	// UnitFile is a file that no other unit holds: an -f input that does not
-	// parse, or a file directly below groups/; Key is the file as written in
-	// findings.
+	// UnitFile is a file that is no resource and lies in no bound source: a
+	// file left out by LOAD_YAML, one without a document whose kind and
+	// identity can be read, an unused data file, or an -f input that does
+	// not parse. Key is the file as written in findings.
 	UnitFile
 )
 
-// Unit is a part of the repository that a scope can select. A finding
+// Unit is a part of the configuration that a scope can select. A finding
 // belongs to one or more units, e.g. two for findings that involve two
 // resources.
 type Unit struct {
@@ -96,7 +96,7 @@ type Unit struct {
 	Key  string
 }
 
-// Finding is one problem found in a repository.
+// Finding is one problem found in a configuration.
 type Finding struct {
 	Code     Code
 	Severity Severity

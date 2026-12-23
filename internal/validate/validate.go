@@ -1,6 +1,6 @@
 // Package validate runs gwr validate: it builds the indexes of a
-// configuration repository, runs the rules over them and returns the
-// findings in report order.
+// configuration, runs the rules over them and returns the findings in
+// report order.
 package validate
 
 import (
@@ -8,12 +8,14 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/load"
 )
 
 // Options configure a run.
 type Options struct {
-	// Path is the root of the configuration repository.
-	Path string
+	// Inputs are the --platform options, then the --source options, each in
+	// the order given.
+	Inputs []load.Input
 	// Now is the validation date, at midnight UTC.
 	Now time.Time
 }
@@ -33,10 +35,10 @@ type rule func(*index.Index, *index.RuleContext) []finding.Finding
 // merge. The rule groups of spec 001 are added here milestone by milestone.
 var rules []rule
 
-// Run validates the repository. An error means the run could not be done at
+// Run validates the configuration. An error means the run could not be done at
 // all, which is exit code 2.
 func Run(o Options) (Result, error) {
-	built, fs, err := index.Build(index.Inputs{Root: o.Path})
+	built, fs, err := index.Build(o.Inputs)
 	if err != nil {
 		return Result{}, err
 	}

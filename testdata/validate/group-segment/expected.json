@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GROUP_SEGMENT",
+      "severity": "error",
+      "file": "groups/team--x/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "group path segment \"team--x\" contains \"--\""
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

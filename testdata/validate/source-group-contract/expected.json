@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SOURCE_GROUP",
+      "severity": "error",
+      "file": "groups/sales/orders/contracts/orders-app.invoices.yaml",
+      "line": 5,
+      "column": 8,
+      "message": "group billing lies outside --source sales/orders=groups/sales/orders/"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

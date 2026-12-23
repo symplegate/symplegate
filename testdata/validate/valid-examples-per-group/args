@@ -1,0 +1,8 @@
+--platform
+../valid-examples/repo/platform/
+--source
+billing=../valid-examples/repo/groups/billing/
+--source
+sales=../valid-examples/repo/groups/sales/
+--source
+sales/orders=../valid-examples/repo/groups/sales/orders/
