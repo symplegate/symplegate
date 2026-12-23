@@ -12,7 +12,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [ ] The name of the bundle in the manifest, the push receipt and the agent configuration (specs 004 and 005)
 - [ ] `gwr gateway list` with bundles and hosts
 - [ ] `logging` with levels, no effect on the workload output
-- [ ] `localPolicies`; findings `GATEWAY_LOCAL_POLICY`, `GATEWAY_SERVICE_MISSING`
+- [ ] `policySidecars`; findings `GATEWAY_POLICY_SIDECAR`, `GATEWAY_SERVICE_MISSING`
 - [ ] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`, `GATEWAY_SOURCE`; `gwr validate` checks every gateway in every environment, with each of its bundles
 
 ## Pod

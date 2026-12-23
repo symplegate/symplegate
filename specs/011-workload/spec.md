@@ -46,7 +46,7 @@ platform/ ──► gwr workload render --gateway main --env prod ──► Helm
 platform/ + groups/ ──► gwr render, bundle, push ──► OCI registry ──► agent in the pod
 ```
 
-The command reads only platform resources: the `Gateway` with its `GatewayOverride`, the `Environment` and every `PolicyDefinition` with a `local` block (decided). It renders every local service, not only those an API uses at the moment, so the first OAS policy of a team needs no rollout (decided). `localPolicies` can limit them.
+The command reads only platform resources: the `Gateway` with its `GatewayOverride`, the `Environment` and every `PolicyDefinition` with a `local` block (decided). It renders every local service, not only those an API uses at the moment, so the first OAS policy of a team needs no rollout (decided). `policySidecars` can limit them.
 
 ```text
 gwr workload render --platform <path>... [--gateway <name>] --env <env> [--bundle <name>]
@@ -102,7 +102,7 @@ spec:
 | --- | --- | --- | --- |
 | `apis.selector`, `apis.groups` | `selector` | – | which APIs the gateway serves (spec 003) |
 | `bundles.<name>.groups`, `bundles.<name>.except` | no | – | splits the APIs into several bundles, each with pods of its own; without `bundles` there is one for everything, see Several bundles (decided, Andreas, 2026-12-23) |
-| `localPolicies` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (proposal) |
+| `policySidecars` | no | all | names of the `PolicyDefinition`s whose local services run in the pods, see Several bundles (proposal) |
 | `logging.level`, `logging.policies.<definition>` | no | `info` | level of the log lines of custom policies, for all or for one definition: `error`, `warning`, `info` or `debug` (decided, Andreas, 2026-12-23; spec 003, Logging of custom policies). A change is a route change, not a rollout |
 | `listener.port` | no | 8080 | port of the public listener, 1024 to 65535 (default decided, spec 003) |
 | `listener.trustedProxies` | no | 1 | see spec 003 (decided) |
@@ -203,12 +203,12 @@ kind: GatewayOverride
 metadata: { gateway: main, bundle: finance }
 spec:
   replicas: 4
-  localPolicies: [oas-validation, wsdl-validation]
+  policySidecars: [oas-validation, wsdl-validation]
 ```
 
 The order is `Gateway`, override for the environment, for the bundle, for both; the later one wins. `bundle.repository` can differ per environment, but not per bundle (`SCHEMA`), because the name is appended to it. A `bundle` that the `Gateway` does not have is `REF_NOT_FOUND`. `gwr workload render` names the overrides it merged on standard error.
 
-**`localPolicies`.** Without it every local service runs in every pod, and that adds up with many bundles: with both validators a pod needs 2 GiB of memory by default, without them 768 MiB. For 100 bundles with 2 replicas each these are 400 or 150 GiB per environment. The entries are names of `PolicyDefinition`s without a version, so a new release of a validator needs no change here. If an API uses a policy whose service does not run in the pods of its bundle, `gwr validate` reports `GATEWAY_SERVICE_MISSING` in the pull request. Without this check only the agent would notice and refuse the bundle.
+**`policySidecars`.** It concerns only policies whose code runs in a container of its own in the pod (`ext_proc` with a `local` block), today the two validators. Wasm policies need no entry: the bundle names image and digest, and the agent loads the module into the running pod. A container cannot be loaded that way, so the pod must state it beforehand. Without the field every local service runs in every pod, and that adds up with many bundles: with both validators a pod needs 2 GiB of memory by default, without them 768 MiB. For 100 bundles with 2 replicas each these are 400 or 150 GiB per environment. The entries are names of `PolicyDefinition`s without a version, so a new release of a validator needs no change here. If an API uses a policy whose service does not run in the pods of its bundle, `gwr validate` reports `GATEWAY_SERVICE_MISSING` in the pull request. Without this check only the agent would notice and refuse the bundle.
 
 **List for the pipeline** (C-18, proposal):
 
@@ -276,7 +276,7 @@ Agreed with spec 010, which defines what a service does with these values:
 | `GWR_PROC_MEMORY_LIMIT` | the memory limit of the container in bytes; the byte budget is a quarter of it (decided, spec 003) |
 | `GWR_PROC_LISTEN` | `:8091` and so on, for `/ready`, `/healthz` and `/metrics` |
 
-- One container per `service` that belongs to a definition in `localPolicies`, or to any definition without that field. If several definitions name the same service, they have the same image (`DEF_SERVICE_IMAGE_CONFLICT`), and the largest `cpu` and `memory` of their `local.resources` count.
+- One container per `service` that belongs to a definition in `policySidecars`, or to any definition without that field. If several definitions name the same service, they have the same image (`DEF_SERVICE_IMAGE_CONFLICT`), and the largest `cpu` and `memory` of their `local.resources` count.
 - **The socket needs mode 0660.** It is created with 0755 (tested), which does not let Envoy connect. After a container restart the old socket file is still there (tested), so the service removes it before it binds.
 - A service gets no secret, no token and no access to the files of Envoy (tested).
 
@@ -472,7 +472,7 @@ A changed workload replaces the pods, a changed bundle does not. Some changes ne
 | New release of a validator | as for a new service, because it has a service name of its own (spec 010); the old one is removed later | |
 | Newer Envoy | workload (spec 004) | the agents refuse the bundle (`AGENT_ENVOY_VERSION`) |
 | Newer agent | workload (spec 004) | `gwr render` fails (`BUNDLE_AGENT_VERSION`) |
-| New entry in `localPolicies` | workload | as for a new service |
+| New entry in `policySidecars` | workload | as for a new service |
 | New gateway, or a new named bundle | bundle | the pods wait for the first bundle |
 
 These cause a rollout: every field of the `Gateway` except `apis`, `bundles`, `logging`, `envoy.maxSubscriptions` and `kubernetes.monitoringNamespaces`; the secret store and trust of the `Environment`; image, digest or resources of a local service; and a new `gwr` release that changes the bootstrap, which its release notes state. Groups, APIs, contracts and policies never do.
@@ -505,7 +505,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | `GATEWAY_AGENT_VERSION` | error | all | the tag of `agent.image` is no release version |
 | `GATEWAY_PORT` | error | all | `listener.port` is 8081, 8082 or the port of a local service |
 | `GATEWAY_REPOSITORY_DUPLICATE` | error | all | two gateways have the same bundle repository, or one lies below the other |
-| `GATEWAY_LOCAL_POLICY` | error | all | `localPolicies` names a definition that does not exist or has no `local` block, or `logging.policies` one that does not exist |
+| `GATEWAY_POLICY_SIDECAR` | error | all | `policySidecars` names a definition without a `local` block, e.g. a Wasm policy |
 | `GATEWAY_SERVICE_MISSING` | error | `validate`, `render` | an API uses a policy whose local service does not run in the pods of its bundle |
 | `GATEWAY_BUNDLE_MISSING` | error | `validate` | the `Gateway` has `bundles` and selects an API that is in none of them |
 | `GATEWAY_BUNDLE_OVERLAP` | warning | `validate` | an API is in several bundles of the same gateway; one finding per group, naming the bundles |
@@ -518,7 +518,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | `WORKLOAD_ENV_SIZE` | error | `workload render` | `GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` larger than 128 KiB |
 
 - "all" means `workload render`, `render` and `validate`. `validate` checks every gateway in every environment, with each of its bundles, and reports the same finding once.
-- An override for an unknown gateway or bundle and an unknown group in `bundles` are `REF_NOT_FOUND`, one for an unknown environment `OVERRIDE_ENVIRONMENT`. A missing file `agent.ca` is `POLICY_FILE_NOT_FOUND`; the rules for files of spec 001 apply.
+- An override for an unknown gateway or bundle, an unknown group in `bundles` and an unknown definition in `policySidecars` or `logging.policies` are `REF_NOT_FOUND`, one for an unknown environment `OVERRIDE_ENVIRONMENT`. A missing file `agent.ca` is `POLICY_FILE_NOT_FOUND`; the rules for files of spec 001 apply.
 - `workload render` reports only findings of the resources it reads. An error in a group or in a binding does not stop it.
 
 ## Acceptance criteria
@@ -545,7 +545,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 20. The files of a group are the same in the bundle for everything and in a named one, and no group file differs between the two forms. An error in `sales` does not stop the bundle `finance`. A third bundle for `sales/orders` leaves the bundle `sales` unchanged, byte by byte, and `validate` gives `GATEWAY_BUNDLE_OVERLAP`, until `sales` has `except: [sales/orders]` and no longer contains these APIs.
 21. An override with `bundle: finance` changes only the output for `--bundle finance`, and standard error names it; one with `bundle: finanze` is `REF_NOT_FOUND`. An API with a WSDL policy in a bundle whose pods do not run this validator gives `GATEWAY_SERVICE_MISSING`.
 22. An API in the new group `support` gives `GATEWAY_BUNDLE_MISSING` until a bundle lists the group. `--bundle finanze`, and with several bundles no `--bundle`, end with exit code 2 and list the names. Two gateways with the same repository give `GATEWAY_REPOSITORY_DUPLICATE`. `gwr gateway list --env prod` prints `main prod finance` and `main prod sales`.
-23. Changing `logging` leaves the output of `gwr workload render` unchanged; `logging.policies` with an unknown definition gives `GATEWAY_LOCAL_POLICY`.
+23. Changing `logging` leaves the output of `gwr workload render` unchanged; `logging.policies` with an unknown definition gives `REF_NOT_FOUND`.
 24. With one `Gateway` among the platform inputs, `render` and `workload render` give the same output with and without `--gateway`. With two, a call without it ends with exit code 2 and names both.
 25. Every finding has at least one test case.
 
