@@ -65,7 +65,7 @@ ECDS files are not generated; the reason is under Policy chains.
 
 ## Envoy version
 
-The renderer targets **Envoy 1.40** and needs at least 1.39 because of the `filter_chain` filter (proposal, open decision 25). The other specs name 1.36.2 so far. Envoy 1.36 has been out of support since October 2026; 1.40 is supported until October 2027 (documented, [RELEASES.md](https://github.com/envoyproxy/envoy/blob/main/RELEASES.md)). `Gateway.spec.envoy.image` with an older version fails with `RENDER_ENVOY_VERSION`; the version is read from the image tag, as for the agent (spec 004).
+The renderer targets **Envoy 1.40** and needs at least 1.39 because of the `filter_chain` filter (decided, Andreas, 2026-12-23, open decision 25). The other specs name 1.36.2 so far. Envoy 1.36 has been out of support since October 2026; 1.40 is supported until October 2027 (documented, [RELEASES.md](https://github.com/envoyproxy/envoy/blob/main/RELEASES.md)). `Gateway.spec.envoy.image` with an older version fails with `RENDER_ENVOY_VERSION`; the version is read from the image tag, as for the agent (spec 004).
 
 ## Selecting the APIs
 
@@ -156,7 +156,7 @@ Each served API becomes one virtual host in `rds/<group>.yaml`, with its `host` 
 
 ## Policy chains
 
-Every route can have its own chain of policies (spec 002), but Envoy's HCM has one fixed list of filters. The renderer bridges this with **slots**.
+Every route can have its own chain of policies (spec 002), but Envoy's HCM has one fixed list of filters. The renderer bridges this with **slots** (decided, Andreas, 2026-12-23, open decision 25).
 
 ### Slots
 
@@ -188,11 +188,11 @@ virtual_hosts:
 - **One slot holds one policy instance**, under its id from the resolved model. The virtual host carries the chain of the default route. A route states only what differs: another configuration of the same id, an additional instance, or `disabled: true` for one it does not have (`drop`, or an exemption with `skip`).
 - **Fail closed.** A route without own settings has the full chain of the API.
 - **All policy changes are route changes.** A new contract, another limit or a new policy changes only `rds/<group>.yaml`. Running requests and long-lived streams continue (tested), while a changed listener ends streams after the drain time (tested).
-- **Slot count.** Every group has 32 slots (proposal). A group needs as many as the longest merged chain of one of its APIs; slots are assigned per API, so two APIs use the same slot for different policies. If a group needs more than 32, its list grows to the next multiple of 8. This is the one case in which a policy change also changes the listener of this group.
+- **Slot count.** Every group has 32 slots (decided, Andreas, 2026-12-23). A group needs as many as the longest merged chain of one of its APIs; slots are assigned per API, so two APIs use the same slot for different policies. If a group needs more than 32, its list grows to the next multiple of 8. This is the one case in which a policy change also changes the listener of this group.
 - **Empty slots.** A slot without an entry on the route and on the virtual host passes the request on unchanged and counts it in `pass_through` (documented, [filter chain](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/filter_chain_filter)). Chains may be shorter than the list and may have gaps (tested with 50 slots, 9 of them in use). Empty slots have no measurable cost: with 0, 16, 32 and 50 empty slots one worker served between 8,300 and 10,200 requests per second, apart from one run with 6,100 at 16 slots, and the runs differed more than the slot counts (tested, small test machine, three runs, routes that answer directly).
 - **Errors stay local.** If Envoy rejects a filter configuration, it rejects this one route file and keeps the previous one (tested). Other groups are not affected.
 
-**Risk.** Envoy describes `filter_chain` as "a general solution for route level filter chains" (documented, [filter chain](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/filter_chain_filter)), but it is new since 1.39, and its API page warns (documented, [filter_chain.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/filter_chain/v3/filter_chain.proto)):
+**Risk**, accepted with the decision for slots. Envoy describes `filter_chain` as "a general solution for route level filter chains" (documented, [filter chain](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/filter_chain_filter)), but it is new since 1.39, and its API page warns (documented, [filter_chain.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/filter_chain/v3/filter_chain.proto)):
 
 - It "has not had substantial production burn time".
 - It has "an unknown security posture and should only be used in deployments where both the downstream and upstream are trusted". The clients of this gateway are not trusted (open decision 2). Envoy says the same about its Wasm extension, whose risk was accepted. `filter_chain` itself reads no request data, it only creates the configured filters, so the risk is smaller than with Wasm (assessed).
