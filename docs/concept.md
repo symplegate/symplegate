@@ -95,7 +95,7 @@ Most of it can be covered with built-in Envoy filters. Custom extensions are nee
 | O-06 | Distributed tracing with OpenTelemetry | Envoy HCM | V1 |
 | O-07 | Log targets: stdout, OTLP, Kafka | Envoy or collector | V1 |
 | O-08 | Uniform error format for all policies | Envoy `local_reply_config` | MVP |
-| O-09 | Turn the errors of the gateway into SOAP faults (decided as a policy of its own, open decision 28) | Envoy `local_reply_config`, switched on per route | MVP (proposal) |
+| O-09 | Turn every error response, of the gateway and of the backend, into a valid SOAP fault (decided as a policy of its own, open decision 28) | Envoy `local_reply_config` and `custom_response`, switched on per route | MVP (proposal) |
 
 ## Feature Wishlist: Platform
 
@@ -176,10 +176,11 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | E-07 | Verify signatures, approved sources only; details in I-01 to I-13 | V1 |
 | E-08 | Swap at runtime without dropping connections | V1 |
 | E-09 | Local state across agent restarts; new pods start from a registry mirror in the cluster (decided) | V1 |
-| E-10 | SDK and test harness for custom Wasm policies | V1 |
+| E-10 | SDK and test harness for custom Wasm policies | V1; log helper and log test in the MVP (E-14) |
 | E-11 | Local `ext_proc` services in the gateway pod, reachable only via Unix socket | MVP |
 | E-12 | Load validator data (OAS, WSDL, XSD) at runtime without restarting the validator | MVP |
 | E-13 | Generic `ext_proc` host that runs Wasm modules outside Envoy | Later |
+| E-14 | Uniform, complete logs of all custom policies: identity, group, correlation and trace ID, result, reason, errors, four levels (decided as a ground rule, Andreas, 2026-12-23; spec 003) | MVP |
 
 ### Credentials
 
@@ -700,7 +701,7 @@ Capabilities describe what a policy does with the request. Every definition must
 | `reads-body` | reads the body |
 | `modifies-headers` | changes, sets or removes headers |
 | `modifies-body` | changes the body |
-| `logs-metadata` | logs status, duration, route, `client_id` |
+| `logs-metadata` | its purpose is to log status, duration, route, `client_id`. The log that every custom policy writes about itself (E-14) is not meant |
 | `logs-headers` | logs header values |
 | `logs-body` | logs the body |
 | `reads-secrets` | receives values from a credential |
@@ -984,7 +985,7 @@ spec:
   interface:
     category: validation
     directions: [request]
-    capabilities: [reads-body, can-reject, logs-metadata]
+    capabilities: [reads-body, can-reject]
   implementation:
     type: extProc
     service: oas-1-0-0              # socket /var/run/gwr/proc/oas-1-0-0.sock
@@ -1230,8 +1231,8 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Standard policy catalog | YAML, Markdown | `PolicyDefinition` files and one page per policy | E-03, chapter 4 | per policy |
 | Standard rulesets | YAML, Markdown | `Ruleset` and Spectral files in the catalog | P-10 | 008 |
 | Wasm policy modules, e.g. `client-contract`, `message-logging` | Go first, Rust if needed (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
-| Wasm SDK helpers and test harness | same as the modules | library, test tool with fuzzing | E-10 | open |
-| ext_proc library | Go | package: gRPC over Unix socket, data reload, memory budgets, startup probe | E-11, E-12 | [010](../specs/010-validators/spec.md), draft |
+| Wasm SDK helpers and test harness | same as the modules | library, test tool with fuzzing | E-10, E-14 | open; log helper in 003 |
+| ext_proc library | Go | package: gRPC over Unix socket, data reload, memory budgets, logs, startup probe | E-11, E-12, E-14 | [010](../specs/010-validators/spec.md), draft |
 | Local validators `oas` and `wsdl` | Go (open decision 10) | container images | V-01, V-02; V-04 later | [010](../specs/010-validators/spec.md), draft |
 | Generic ext_proc host | Go | container image | E-13 | later |
 | Workload rendering incl. Envoy bootstrap | Go, templates | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | later spec, needed for the MVP (C-09) |
@@ -1270,7 +1271,9 @@ Decided. All custom policies share one format, so the renderer needs one generic
 | Data files | – | path under `/etc/gwr/files/<group-path>/<digest>/` in the configuration |
 | Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same, optionally with a line `detail` that names place and rule (proposal, specs 003 and 010) |
 | Failure | always denied | `onFailure: deny` or `allow` |
+| Logging | JSON lines through the helper of the SDK, in Envoy's log | JSON lines through the library, on standard output |
 
+- **Logging is part of the contract** (decided, Andreas, 2026-12-23): it is a ground rule for developing custom policies that each of them logs completely, at the levels `error`, `warning`, `info` and `debug`. Every line names the policy, group, API, client, correlation ID and trace ID, says whether the policy could be applied, what it decided and why, and otherwise what the error was. Contents of messages and credentials are never logged. If a policy cannot run at all, Envoy writes the line. Format and levels are in [spec 003](../specs/003-renderer/spec.md), section Logging of custom policies.
 - **Changed by spec 003** (proposal): the first version of this table used route metadata, `ExtProcPerRoute` and dynamic metadata. Every route now has its own policy chain (open decision 25, decided), so per-route overrides are no longer needed. A Wasm module written in Go stores its results as filter state, not as dynamic metadata (tested).
 - **Documented:** Wasm extensions read attributes such as `xds.route_name` and `xds.route_metadata` via `get_property` ([attributes](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/advanced/attributes)).
 - **Tested:** reading the client identity in a later Wasm module, in `ext_proc`, in the rate limit and in the access log. **Assessed:** size limits for configuration passed as gRPC metadata; spec 003 allows 16 KiB.
@@ -1428,4 +1431,4 @@ The first three items affect architecture and MVP the most.
 25. **How do policies reach Envoy?** Decided (Andreas, 2026-12-23): the listener of every group contains 32 fixed, empty slots, and the routes fill them through Envoy's `filter_chain` filter (spec 003). All policy and contract changes are then route changes that interrupt no connection, and few files are watched. An empty slot passes the request on unchanged, and a group that needs more than 32 slots gets more in steps of 8. Accepted drawbacks: it needs Envoy 1.39 or later, so the renderer targets 1.40 (1.36 is out of support since October 2026), the filter is new, and Envoy recommends it, like Wasm, only for trusted clients and backends. Rejected: one ECDS file per filter (needs a raised kernel limit on every node), and all filters in the listener (every policy change ends long-lived streams of the group).
 26. **How does the public listener reach the HCM of a group?** Decided (Andreas, 2026-12-23): through Envoy's internal listeners (spec 003). They are addressed by the name of the group, so no port has to be assigned and kept stable per group, and other containers of the pod cannot reach them, so nobody can bypass the public listener. The bootstrap must enable the extension `envoy.bootstrap.internal_listener`. Rejected, although they also work in tests: a loopback port per group and a Unix socket per group.
 27. **Fixed repository layout or explicit inputs?** Decided (Andreas, 2026-12-22): explicit inputs. `gwr` prescribes no layout, because organizations differ in their structure and in their terms; the pipeline passes the files. Worked out in spec 001: `gwr` reads the files named with `--platform` and `--source [<group-path>=]<path>`, the content alone says what a resource is, and a bound source may define only its group and the groups below it, which keeps approval by `CODEOWNERS`. Still proposals: whether a source may stay unbound, and the details listed under Explicit Inputs Instead of a Fixed Layout. Rejected: the fixed layout of spec 001. Not pursued: lists of files inside the resources.
-28. **In which format do SOAP APIs get the errors of the gateway?** Decided (Andreas, 2026-12-23): the gateway always answers in the same format, JSON, also after WSDL validation (V-02). A policy of its own turns these answers into SOAP faults (O-09), because SOAP clients do not read `application/problem+json`. Rejected: SOAP faults automatically with WSDL validation or for every API that names a `wsdl` document. See [spec 003](../specs/003-renderer/spec.md), section SOAP faults.
+28. **In which format do SOAP APIs get errors?** Decided (Andreas, 2026-12-23): the gateway always answers in the same format, JSON, also after WSDL validation (V-02). A policy of its own turns every error response into a valid SOAP fault (O-09), because SOAP clients do not read `application/problem+json`. It makes no difference between errors of policies and of the backend. Rejected: SOAP faults automatically with WSDL validation or for every API that names a `wsdl` document. See [spec 003](../specs/003-renderer/spec.md), section SOAP faults.

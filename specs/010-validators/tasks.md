@@ -12,7 +12,7 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [ ] Rejection with status, code and `detail`
 - [ ] Mode `report`: violations pass, bodies above the limit are passed on
 - [ ] Documents: cache by path, polling, one load per document, removal, retry after an error, restriction to `/etc/gwr/files/`
-- [ ] Logs with limits per request and per second; metrics
+- [ ] Logs by the ground rule of spec 003: fields, levels, results, buffer, life cycle; metrics; the log test for custom policies
 
 ## Renderer (spec 003)
 

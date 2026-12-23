@@ -18,6 +18,7 @@ Statements about Envoy and the libraries are marked: **tested** means tried on 2
 | E-12 | Load validator data at runtime | see Documents | MVP |
 | S-06 | No secrets in logs and error messages | violations never contain a value of the request | MVP |
 | O-08 | Uniform error format | codes and the field `detail` | MVP |
+| E-14 | Uniform, complete logs of all custom policies | the library writes them for every local service, see Logs and metrics | MVP |
 
 ## Scope
 
@@ -53,7 +54,7 @@ spec:
     category: validation
     directions: [request]
     defaultPhase: { request: custom }
-    capabilities: [reads-body, can-reject, logs-metadata]
+    capabilities: [reads-body, can-reject]
     configSchema:
       type: object
       additionalProperties: false
@@ -219,7 +220,7 @@ SOAP messages are sent with `POST`. Any other method is a violation, with one ex
   The place contains no `<`, `>` or `&`, so it can be inserted into XML as well. Further examples are `query limit: maximum`, `header X-Tenant: pattern` and `/Envelope/Body/setShipment/Id: facet`. Without it, a client learns only that something is wrong and has to ask the provider. The service sends `detail` as dynamic metadata together with the rejection, and `local_reply_config` inserts it (tested).
 - **No values, no foreign names.** The messages of both libraries can contain values of the request (tested), so they are never used. A property or element that the document does not declare is not named; the place is its parent, e.g. `body /amount: additionalProperties`.
 - `405` has no `Allow` header, although RFC 9110 requires it: Envoy drops headers of a service without `modifies-headers` (tested).
-- **Both validators always answer in the uniform format, i.e. JSON** (decided, Andreas, 2026-12-23, open decision 28), also the WSDL validator. SOAP libraries do not read `application/problem+json`; for their clients a policy of its own, `soap-fault`, turns the errors of a route into SOAP faults (O-09, [spec 003](../003-renderer/spec.md), section Error format). The validator does not know whether it is active.
+- **Both validators always answer in the uniform format, i.e. JSON** (decided, Andreas, 2026-12-23, open decision 28), also the WSDL validator. SOAP libraries do not read `application/problem+json`; for their clients a policy of its own, `soap-fault`, turns every error response of a route into a SOAP fault (O-09, [spec 003](../003-renderer/spec.md), section Error format). The validator does not know whether it is active.
 
 ## Library for local services
 
@@ -323,22 +324,31 @@ A gateway can run only one image per service name (`DEF_SERVICE_IMAGE_CONFLICT`,
 
 ## Logs and metrics
 
-One JSON line per request with a violation, on standard output:
+The validators log by the ground rule for custom policies ([spec 003](../003-renderer/spec.md), section Logging of custom policies): one JSON line per request with identity, group, IDs, result and reason, at the levels `error`, `warning`, `info` and `debug`. The library writes it for every service that uses it. This spec adds the content for the validators:
+
+| Result | Level | When |
+| --- | --- | --- |
+| `passed` | `info` | the request matches the document |
+| `rejected` | `warning` | violation with `mode: reject`, or a limit of the library, e.g. `request_too_large` |
+| `reported` | `warning` | violation with `mode: report` |
+| `unchecked` | `warning` | `mode: report` and body above the limit |
+| `failed` | `error` | document cannot be loaded, `timeout` or budget exhausted, internal error; `effect` says whether the request was denied or passed |
 
 ```json
-{ "time": "2026-12-23T13:05:11Z", "level": "warn", "event": "violation", "service": "oas-1-0-0",
-  "api": "billing:invoices", "route": "billing:invoices POST /invoices", "policy": "oas-validation",
-  "mode": "report", "code": "request_invalid", "requestId": "1e639755-…", "client": "orders-app",
-  "document": "1.4.2", "violations": [ { "in": "body", "at": "/amount/currency", "rule": "enum" } ] }
+"data": { "mode": "report", "document": "1.4.2", "operation": "POST /invoices", "bodyBytes": 2140,
+          "violations": [ { "in": "body", "at": "/amount/currency", "rule": "enum" } ] }
 ```
 
-- At most 10 violations per request and 100 lines per second. What exceeds this is only counted, so hostile clients cannot fill the log.
-- Never a value, a header, a query string or a part of the body (S-06). The line is metadata; the definition therefore declares `logs-metadata`, and an environment that forbids this capability cannot use the validators.
-- `document` is `info.version` or the digest in the path for WSDL, which carries no version.
+- `document` is `info.version`, or the digest in the path for WSDL, which carries no version. `operation` is the path of the document, not the path of the request, or the SOAP operation.
+- At most 10 violations per request; `violationsTotal` counts all that were found.
+- `debug` adds the steps: media type, SOAP version, base path, waiting time for memory, duration of scan and check, number of values. It contains no names of undeclared properties either.
+- Loading a document gives `document_loaded` with version, size and duration, or `document_failed` with the reason and the line in the document.
+- Never a value, a header, a query string or a part of the body (S-06).
+- Lines are written through a buffer of 1 MiB. If it is full, they are dropped and counted, so slow output never holds a request.
 
 | Metric | Type | Labels |
 | --- | --- | --- |
-| `gwr_proc_requests_total` | counter | `api`, `mode`, `result` (`accepted`, `violated`, `unchecked`, `failed`), `code` |
+| `gwr_proc_requests_total` | counter | `api`, `mode`, `result` (`passed`, `rejected`, `reported`, `unchecked`, `failed`), `code` |
 | `gwr_proc_check_duration_seconds` | histogram | `api` |
 | `gwr_proc_reserved_bytes`, `gwr_proc_budget_bytes` | gauge | `budget` (`body`, `check`) |
 | `gwr_proc_documents` | gauge | `state` (`loaded`, `failed`) |
@@ -346,14 +356,14 @@ One JSON line per request with a violation, on standard output:
 | `gwr_proc_log_dropped_total` | counter | – |
 | `gwr_proc_build_info` | gauge, always 1 | `service`, `version` |
 
-`result="unchecked"` needs an alert: with `report` or `onFailure: allow` it is the only sign that requests pass without a check.
+`result="unchecked"` and `result="failed"` need an alert: with `report` or `onFailure: allow`, requests pass without a check.
 
 ## Acceptance criteria
 
 Requests go through a running Envoy unless stated otherwise.
 
 1. For the document `invoices` of spec 009 with `mode: reject`: a valid `POST /invoices` arrives at the backend byte by byte and with the same `Content-Length`. A missing required property gives `400 request_invalid` with `detail`, an undeclared path `404 operation_not_found`, an undeclared method `405 method_not_allowed`, `text/plain` instead of JSON `415 media_type_unsupported`. In all four cases the backend receives nothing.
-2. With `mode: report` the same requests arrive at the backend, and each writes one line with the same code. A body of 20 MB with a limit of 1 MiB arrives completely and is counted as `unchecked`.
+2. With `mode: report` the same requests arrive at the backend, and each writes one line `reported` with the same code. A body of 20 MB with a limit of 1 MiB arrives completely and is counted as `unchecked`.
 3. `{"a":1,"a":2}`, invalid UTF-8, `{}{}`, a byte order mark and `?limit=5&limit=500` for a parameter that is no array are `request_invalid`.
 4. A table of at least 45 requests gives the same verdicts for the OpenAPI 3.0 and the 3.1 version of a document, including `nullable`, `exclusiveMinimum`, `oneOf` with `discriminator`, `deepObject`, form and multipart bodies.
 5. `servers: [{ url: https://other.example.com/v1 }]` accepts `/v1/invoices` and refuses `/invoices`; with `basePath: /` it is the other way round.
@@ -387,8 +397,8 @@ Requests go through a running Envoy unless stated otherwise.
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 003 | `allow_content_length_header` for definitions without `modifies-body`; `detail` in the error format; behaviour with `mode: report`; codes of this spec; policy `soap-fault` | in this pull request |
-| concept | open decision 28 and O-09; specs of the library and the validators; service names with a version | in this pull request |
+| 003 | `allow_content_length_header` for definitions without `modifies-body`; `detail` in the error format; behaviour with `mode: report`; codes of this spec; policy `soap-fault`; logging of custom policies | in this pull request |
+| concept | open decision 28, O-09 and E-14; specs of the library and the validators; service names with a version | in this pull request |
 | 001 | findings `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` join `gwr validate`. No change to the text of spec 001; its example with `service: oas` stays valid | with the implementation of this spec |
 | concept, plan of 001 | `go 1.27.0` in `go.mod` instead of `1.26.0`, because `github.com/jacoelho/xsd` requires it (documented, its `go.mod`). Go 1.26 is supported until 1.28 appears, planned for February 2027 (assessed) | with the implementation of this spec |
 | 011 | the contract with the pod, order of the containers, Envoy's memory limit including a quarter of every local service | agreed, in spec 011 |
