@@ -88,7 +88,7 @@ spec:
   resources:
     envoy: { cpu: "1", memory: 1Gi }
     services:
-      wsdl: { memory: 1Gi }
+      wsdl-1-0-0: { memory: 1Gi }      # service names contain the image version (spec 010)
   kubernetes:
     registrySecret: gatewright-registry
     monitoringNamespaces: [monitoring]
@@ -143,10 +143,10 @@ The `Gateway` itself must be complete. `gwr render` uses the merged result as we
 
 ```text
 Pod
-├── service-oas     native sidecar  ┐ one per local service, sorted by name
-├── service-wsdl    native sidecar  ┘
-├── gateway-agent   native sidecar
-└── envoy           main container
+├── service-oas-1-0-0    native sidecar  ┐ one per local service, sorted by name
+├── service-wsdl-1-0-0   native sidecar  ┘
+├── gateway-agent        native sidecar
+└── envoy                main container
 ```
 
 ### Start order
@@ -406,7 +406,7 @@ With all of these settings the pod works (tested). Without them, a namespace tha
 
 ## Acceptance criteria
 
-1. For the example `Gateway` with the environment `prod` and definitions with the services `oas` and `wsdl`, `--format containers` gives the sidecars `service-oas`, `service-wsdl`, `gateway-agent` in this order, and `replicas: 4` and `pollInterval: 10s` from the override take effect. Two runs give identical bytes, also with networking disabled and with `--source` pointing to a group with errors.
+1. For the example `Gateway` with the environment `prod` and definitions with the services `oas-1-0-0` and `wsdl-1-0-0`, `--format containers` gives the sidecars `service-oas-1-0-0`, `service-wsdl-1-0-0`, `gateway-agent` in this order, and `replicas: 4` and `pollInterval: 10s` from the override take effect. Two runs give identical bytes, also with networking disabled and with `--source` pointing to a group with errors.
 2. A Kubernetes API server accepts the output of `kubernetes` (server-side dry run). `helm-values` with the template above, for Helm 3 and 4, and `kustomize-patch` on a minimal Deployment give the same containers and volumes.
 3. In a cluster, a pod with two local services becomes ready, and a request passes through Envoy to both sockets.
 4. With the sidecar order changed to agent first, the same pod does not become ready (guards against changing the order back).
