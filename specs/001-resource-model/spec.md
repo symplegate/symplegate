@@ -359,7 +359,7 @@ spec:
   - `envoy`: requires `filter`.
   - `wasm`: requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex). This replaces a separate `Artifact` resource.
   - `extProc` or `extAuthz`: require `service`, `timeout` and `onFailure` (`deny` or `allow`). `service` matches the name pattern, and `timeout` has the form `<integer>(ms|s|m|h)`. `onFailure` exists only for these two types.
-  - `wasm`, `extProc` and `extAuthz` may list `needs`, a list of strings such as `requestHeaders` and `requestBody`. This spec does not restrict the values (decided, Andreas, 2026-12-22); spec 003 defines the fixed set per implementation type and the finding `DEF_NEEDS`.
+  - `wasm`, `extProc` and `extAuthz` may list `needs`, a list of strings such as `requestHeaders` and `requestBody`. Interim rule (decided, Andreas, 2026-12-22): this spec does not restrict the values; spec 003 adds the fixed set per implementation type and `DEF_NEEDS`.
   - `extProc` or `extAuthz` may have a `local` block: the service then runs in the gateway pod and is reached via the Unix socket `/var/run/gwr/proc/<service>.sock`. Without `local`, `service` is an external service. `local` requires `image` (OCI reference) and `digest` (`sha256:` + 64 hex); `resources` (`cpu`, `memory` as Kubernetes quantities) is optional.
 
 ```yaml
