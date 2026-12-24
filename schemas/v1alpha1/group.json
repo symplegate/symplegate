@@ -144,7 +144,7 @@
             "additionalProperties": false,
             "properties": {
               "rateLimit": {
-                "description": "Checked against the configSchema of the rate-limit definition by PLAN_RATE_LIMIT.",
+                "description": "Checked against the configSchema of the gwr-rate-limit definition by PLAN_RATE_LIMIT.",
                 "type": "object"
               }
             }

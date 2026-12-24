@@ -14,4 +14,4 @@ spec:
         basic: { rateLimit: { requests: 10, per: 1s } }
         gold:  { rateLimit: { requests: 100, per: 1s } }
       policies:
-        - { ref: rate-limit@1, confg: { requests: 5, per: 1s } }
+        - { ref: gwr-rate-limit@1, confg: { requests: 5, per: 1s } }
