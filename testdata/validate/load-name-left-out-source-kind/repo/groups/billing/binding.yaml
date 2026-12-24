@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: No-Body-Logging
+spec:
+  selector: {}
+  forbid:
+    capabilities: [logs-body]
+  reason: No personal data in logs

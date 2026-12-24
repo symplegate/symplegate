@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SOURCE_KIND",
+      "severity": "error",
+      "file": "groups/billing/binding.yaml",
+      "line": 2,
+      "column": 7,
+      "message": "a PolicyBinding is a platform resource and is read only from --platform"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/binding.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: \"No-Body-Logging\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

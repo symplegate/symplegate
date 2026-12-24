@@ -493,9 +493,14 @@ func (l *loader) checkDuplicates() {
 
 const nameRule = `lower-case letters, digits and "-", at most 63 characters`
 
-// checkNames reports LOAD_NAME.
+// checkNames reports LOAD_NAME on every document whose kind is known, also
+// one that a wrong apiVersion, SOURCE_KIND, SOURCE_GROUP or LOAD_DUPLICATE
+// leaves out.
 func (l *loader) checkNames() {
-	for _, r := range l.active() {
+	for _, r := range l.result.Resources {
+		if !r.Known {
+			continue
+		}
 		units := []finding.Unit{r.Unit()}
 		meta := r.Doc.Root.Get("metadata")
 		// A Contract and a GroupOverride have no name of their own; a
