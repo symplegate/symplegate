@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SERVICE_IMAGE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-definitions/oas-validation/1.1.0.yaml",
+      "line": 17,
+      "column": 15,
+      "message": "implementation.local.digest: definition oas-validation@1.0.0 runs service oas with another digest"
+    },
+    {
+      "code": "DEF_SERVICE_IMAGE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-definitions/oas-validation/2.0.0.yaml",
+      "line": 16,
+      "column": 14,
+      "message": "implementation.local.image: definition oas-validation@1.0.0 runs service oas with another image"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 8
+  }
+}

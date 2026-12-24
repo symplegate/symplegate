@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/bad/1.0.0.yaml",
+      "line": 16,
+      "column": 14,
+      "message": "implementation.local.image: must be an OCI image reference without digest, such as registry.example.com/team/image:1.0.0"
+    },
+    {
+      "code": "DEF_SERVICE_IMAGE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-definitions/both/1.1.0.yaml",
+      "line": 16,
+      "column": 14,
+      "message": "implementation.local.image: definition both@1.0.0 runs service svcb with another image"
+    },
+    {
+      "code": "DEF_SERVICE_IMAGE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-definitions/oas/1.9.0.yaml",
+      "line": 17,
+      "column": 15,
+      "message": "implementation.local.digest: definition oas@1.10.0 runs service oas with another digest"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 9
+  }
+}

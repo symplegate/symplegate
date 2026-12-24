@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 14,
+      "column": 29,
+      "message": "interface.configSchema.properties.a.not.x-type: marks no value of the config below not"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 17,
+      "column": 31,
+      "message": "interface.configSchema.properties.b.contains.x-type: marks no value of the config below contains"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 19,
+      "column": 44,
+      "message": "interface.configSchema.properties.c.if.properties.d.x-type: marks no value of the config below if"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 4
+  }
+}

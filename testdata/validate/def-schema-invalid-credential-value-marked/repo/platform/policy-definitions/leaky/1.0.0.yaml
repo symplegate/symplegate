@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: leaky
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        token:
+          x-type: credential
+          default: { zx81q-inf: .inf }
+          const: { zx81q-const-inf: .inf }
+          enum: [{ zx81q-enum-inf: .inf }]
+          examples: [{ zx81q-example-inf: .inf }]
+        plain: { type: object, default: { visible: .inf } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

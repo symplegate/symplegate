@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "code": "DEF_WHEN",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 11,
+      "column": 35,
+      "message": "interface.capabilities[0].when: the configSchema has no property \"nope\""
+    },
+    {
+      "code": "DEF_WHEN",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 12,
+      "column": 35,
+      "message": "interface.capabilities[1].when: property \"level\" of the configSchema is not boolean"
+    },
+    {
+      "code": "DEF_WHEN",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 14,
+      "column": 41,
+      "message": "interface.capabilities[3].when: the configSchema has no property \"nested.enabled\""
+    },
+    {
+      "code": "DEF_WHEN",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 15,
+      "column": 37,
+      "message": "interface.capabilities[4].when: property \"referenced\" of the configSchema is not boolean"
+    },
+    {
+      "code": "DEF_WHEN",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 16,
+      "column": 34,
+      "message": "interface.capabilities[5].when: property \"nullable\" of the configSchema is not boolean"
+    },
+    {
+      "code": "DEF_WHEN",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 17,
+      "column": 38,
+      "message": "interface.capabilities[6].when: the configSchema has no property \"flag\""
+    },
+    {
+      "code": "DEF_WHEN",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 18,
+      "column": 38,
+      "message": "interface.capabilities[7].when: the configSchema has no property \"inall\""
+    },
+    {
+      "code": "DEF_WHEN",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 19,
+      "column": 39,
+      "message": "interface.capabilities[8].when: property \"open\" of the configSchema is not boolean"
+    }
+  ],
+  "summary": {
+    "errors": 8,
+    "warnings": 0,
+    "files": 4
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 16,
+      "column": 24,
+      "message": "interface.configSchema.properties.level.type: must be a type name or a list of type names"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

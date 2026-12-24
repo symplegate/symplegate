@@ -1,0 +1,8 @@
+groups/billing/group.yaml:12:59: error SCHEMA apis.invoices.policies[0].config.key.<key>: the value cannot be represented in JSON
+groups/billing/group.yaml:12:90: error SCHEMA apis.invoices.policies[0].config.other.<key>: the value cannot be represented in JSON
+groups/billing/group.yaml:13:57: error SCHEMA apis.invoices.policies[1].config.key.<key>: the value cannot be represented in JSON
+groups/billing/group.yaml:14:73: error SCHEMA apis.invoices.policies[2].config.secretkey.<key>: the value cannot be represented in JSON
+platform/policy-definitions/legacy/1.0.0.yaml:14:89: error SCHEMA interface.configSchema.definitions.apiKey.default.<key>: the value cannot be represented in JSON
+platform/policy-definitions/lookaround/1.0.0.yaml:14:9: error DEF_SCHEMA_INVALID interface.configSchema.patternProperties: key "^(?=secret)" must be a regular expression in the syntax of Go's regexp package (RE2)
+platform/policy-definitions/twice/1.0.0.yaml:15:27: error DEF_SCHEMA_INVALID interface.configSchema.$defs.alpha.$anchor: the same anchor as interface.configSchema.$defs.zeta.$anchor
+7 errors, 0 warnings in 6 files

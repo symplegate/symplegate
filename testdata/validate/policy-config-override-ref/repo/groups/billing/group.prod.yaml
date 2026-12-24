@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  policies:
+    limit:
+      ref: api-key@1
+    directed:
+      ref: response-only@1
+    named:
+      ref: response-only@1

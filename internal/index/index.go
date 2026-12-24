@@ -56,6 +56,9 @@ type Index struct {
 	// overridden holds the position of every node of the GroupOverrides
 	// merged into the variant, nil for the base (FromOverride).
 	overridden map[finding.Position]bool
+	// configSchemas caches the compiled configSchema of each definition;
+	// every variant shares it, as it shares the definitions.
+	configSchemas map[*model.PolicyDefinition]*compiledConfig
 }
 
 // Built is the result of Build.
@@ -136,6 +139,7 @@ func (bl *builder) build() []finding.Finding {
 		Rulesets:         map[string]*model.Ruleset{},
 		targets:          map[model.Identity]bool{},
 		leftDefinitions:  map[string][]string{},
+		configSchemas:    map[*model.PolicyDefinition]*compiledConfig{},
 	}
 	bl.base = base
 	bl.groups = map[string]*load.Resource{}

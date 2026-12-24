@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: twice
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      $defs:
+        zeta: { $anchor: secret, x-type: credential }
+        alpha: { $anchor: secret, type: object }
+      properties:
+        key: { $ref: "#secret" }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 14,
+      "column": 32,
+      "message": "interface.configSchema.properties.level.x-tpye: not a keyword of JSON Schema draft 2020-12"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 14,
+      "column": 63,
+      "message": "interface.configSchema.properties.level.maxLength: must be an integer"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

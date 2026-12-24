@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 26,
+      "message": "apis.invoices.policies[2].config.key: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 26,
+      "message": "apis.invoices.policies[3].config.key: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 25,
+      "column": 26,
+      "message": "apis.invoices.policies[4].config.key: must be a reference { credential: <path> } to the secret store"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 4
+  }
+}

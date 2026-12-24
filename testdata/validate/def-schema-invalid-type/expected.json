@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 14,
+      "column": 20,
+      "message": "interface.configSchema.properties.a.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 15,
+      "column": 29,
+      "message": "interface.configSchema.properties.b.type[1]: must be one of array, boolean, integer, null, number, object, string"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 16,
+      "column": 20,
+      "message": "interface.configSchema.properties.c.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 17,
+      "column": 23,
+      "message": "interface.configSchema.properties.d.minimum: must be a number"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 17,
+      "column": 37,
+      "message": "interface.configSchema.properties.d.maxLength: must be at least 0"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 4
+  }
+}

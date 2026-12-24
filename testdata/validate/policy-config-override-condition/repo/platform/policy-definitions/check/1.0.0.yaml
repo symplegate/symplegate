@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: check
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        aaa: { type: integer }
+        mode: { enum: [lax, strict] }
+        header: { type: string }
+      if: { properties: { mode: { const: strict } } }
+      then: { properties: { header: { maxLength: 3 } } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

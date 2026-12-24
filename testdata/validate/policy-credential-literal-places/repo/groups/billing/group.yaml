@@ -1,0 +1,32 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - ref: vault-key@1
+          config:
+            primary: zx81q-primary
+            list: [{ credential: gateway/a }, zx81q-list]
+            alternatives: { token: zx81q-token }
+            extra-one: zx81q-pattern
+  policyBindings:
+    baseline:
+      selector: {}
+      require:
+        - { ref: rate-limit@1, config: { requests: 5, per: 1s } }
+      reason: Every API is rate-limited
+  exemptions:
+    slow:
+      ref: rate-limit
+      binding: baseline
+      mode: replace
+      replacement: { ref: api-key@1, config: { key: zx81q-replacement } }
+      scope: { api: invoices }
+      reason: Load test
+      expires: 2027-09-30

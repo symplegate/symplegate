@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_PHASE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 10,
+      "column": 30,
+      "message": "interface.defaultPhase.request: must be a request phase: pre-auth, auth, post-auth, custom, pre-upstream"
+    },
+    {
+      "code": "DEF_PHASE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 10,
+      "column": 46,
+      "message": "interface.defaultPhase.response: must be a response phase: post-upstream, custom, pre-client"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

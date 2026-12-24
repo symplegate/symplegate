@@ -117,36 +117,37 @@ func (ix *Index) Definition(r model.DefinitionRef) (*model.PolicyDefinition, Sta
 // then of each group above it, then among the platform's Policy resources
 // (spec 001, Policy entries). A group above that is not among the inputs
 // is passed over; one the load stage left out, or whose policies are
-// unknown, makes the result unknown.
-func (ix *Index) NamedPolicy(from, name string) Status {
+// unknown, makes the result unknown. Found returns the named policy and the
+// group it is in, nil for a platform Policy.
+func (ix *Index) NamedPolicy(from, name string) (*model.Entry, *model.Group, Status) {
 	for p, ok := from, from != ""; ok; p, ok = model.ParentGroup(p) {
 		g, st := ix.Group(p)
 		if st == Unknown {
-			return Unknown
+			return nil, nil, Unknown
 		}
 		if st == NotFound {
 			continue
 		}
 		if g.Policies.Unknown {
-			return Unknown
+			return nil, nil, Unknown
 		}
 		if e, ok := g.Policies.V[name]; ok {
 			if e.Unknown {
-				return Unknown
+				return nil, nil, Unknown
 			}
-			return Found
+			return e, g, Found
 		}
 	}
 	if p, ok := ix.Policies[name]; ok {
 		if p.Spec.Unknown {
-			return Unknown
+			return nil, nil, Unknown
 		}
-		return Found
+		return p.Spec, nil, Found
 	}
 	if ix.targets[model.Identity{Kind: model.KindPolicy, Name: name}] {
-		return Unknown
+		return nil, nil, Unknown
 	}
-	return NotFound
+	return nil, nil, NotFound
 }
 
 // Binding looks up the binding an exemption names: an entry of the

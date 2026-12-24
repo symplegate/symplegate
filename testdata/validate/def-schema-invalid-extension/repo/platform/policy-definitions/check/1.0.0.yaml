@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: check
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        a: { type: string, x-merge: bogus }
+        b: { type: string, x-type: secret }
+        c: { type: string, x-type: file, x-from: api.foo }
+        d: { type: string, x-from: api.openapi }
+        e: { type: string, x-type: duration, x-from: api.wsdl }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

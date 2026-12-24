@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 14,
+      "column": 41,
+      "message": "interface.configSchema.properties.level.pattern: must be a regular expression in the syntax of Go's regexp package (RE2)"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 16,
+      "column": 9,
+      "message": "interface.configSchema.patternProperties: key \"^(x\" must be a regular expression in the syntax of Go's regexp package (RE2)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

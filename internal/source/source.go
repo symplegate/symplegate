@@ -174,7 +174,7 @@ func (c *converter) node(n *yaml.Node) *Node {
 		}
 	case yaml.MappingNode:
 		out.Kind = Mapping
-		seen := map[string]bool{}
+		first := map[string]*yaml.Node{}
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			k, v := n.Content[i], n.Content[i+1]
 			switch {
@@ -184,10 +184,13 @@ func (c *converter) node(n *yaml.Node) *Node {
 				c.problem(k, "a map key must be a scalar")
 			case k.Tag == "!!merge":
 				c.problem(k, "merge keys are not allowed")
-			case seen[k.Value]:
-				c.problem(k, "duplicate key %q", k.Value)
+			case first[k.Value] != nil:
+				// The key is not named: it may lie below a credential
+				// property, which the load stage cannot know.
+				f := first[k.Value]
+				c.problem(k, "duplicate key; the first is at line %d, column %d", f.Line, f.Column)
 			default:
-				seen[k.Value] = true
+				first[k.Value] = k
 			}
 			out.Content = append(out.Content, c.node(k), c.node(v))
 		}

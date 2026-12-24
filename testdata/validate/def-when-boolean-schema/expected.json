@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_WHEN",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 11,
+      "column": 35,
+      "message": "interface.capabilities[0].when: the configSchema has no property \"enabled\""
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

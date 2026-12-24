@@ -1,0 +1,8 @@
+groups/billing/group.yaml:12:57: error SCHEMA apis.invoices.policies[0].config.key.<key>: the value cannot be represented in JSON
+groups/billing/group.yaml:16:63: error SCHEMA apis.invoices.routes[0].policies[0].config.key.<key>: the value cannot be represented in JSON
+groups/billing/group.yaml:21:67: error SCHEMA policyBindings.baseline.require[0].config.key.<key>: the value cannot be represented in JSON
+groups/billing/group.yaml:28:78: error SCHEMA exemptions.slow.replacement.config.key.<key>: the value cannot be represented in JSON
+platform/exemptions/load-test.yaml:9:68: error SCHEMA replacement.config.key.<key>: the value cannot be represented in JSON
+platform/policies/audit.yaml:7:34: error SCHEMA config.key.<key>: the value cannot be represented in JSON
+platform/policy-bindings/baseline.yaml:8:57: error SCHEMA require[0].config.key.<key>: the value cannot be represented in JSON
+7 errors, 0 warnings in 7 files

@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 16,
+      "column": 51,
+      "message": "interface.configSchema.properties.token.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 16,
+      "column": 73,
+      "message": "interface.configSchema.properties.token.enum[0]: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 17,
+      "column": 58,
+      "message": "interface.configSchema.properties.other.const: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/leaky/1.0.0.yaml",
+      "line": 16,
+      "column": 33,
+      "message": "interface.configSchema.properties.token.default.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/leaky/1.0.0.yaml",
+      "line": 17,
+      "column": 37,
+      "message": "interface.configSchema.properties.token.const.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/leaky/1.0.0.yaml",
+      "line": 18,
+      "column": 36,
+      "message": "interface.configSchema.properties.token.enum[0].<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/leaky/1.0.0.yaml",
+      "line": 19,
+      "column": 43,
+      "message": "interface.configSchema.properties.token.examples[0].<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/leaky/1.0.0.yaml",
+      "line": 20,
+      "column": 52,
+      "message": "interface.configSchema.properties.plain.default.visible: the value cannot be represented in JSON"
+    }
+  ],
+  "summary": {
+    "errors": 8,
+    "warnings": 0,
+    "files": 5
+  }
+}

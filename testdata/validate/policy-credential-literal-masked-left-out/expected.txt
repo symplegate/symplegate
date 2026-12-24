@@ -1,0 +1,6 @@
+groups/billing/group.yaml:12:58: error SCHEMA apis.invoices.policies[0].config.key.<key>: the value cannot be represented in JSON
+groups/billing/group.yaml:12:93: error SCHEMA apis.invoices.policies[0].config.secret.<key>: the value cannot be represented in JSON
+groups/billing/group.yaml:13:18: error SCHEMA apis.invoices.policies[1].ref: must be a definition reference name, name@MAJOR or name@MAJOR.MINOR.PATCH: a name of lower-case letters, digits and hyphens, at most 63 characters, and a version without leading zeros
+groups/billing/group.yaml:13:65: error SCHEMA apis.invoices.policies[1].config.key.<key>: the value cannot be represented in JSON
+platform/policy-definitions/api-key/1.1.0.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+5 errors, 0 warnings in 5 files

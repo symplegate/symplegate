@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SERVICE_IMAGE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-definitions/oas-validation/1.1.0.yaml",
+      "line": 17,
+      "column": 15,
+      "message": "implementation.local.digest: definition oas-validation@1.0.0 runs service oas with another digest"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

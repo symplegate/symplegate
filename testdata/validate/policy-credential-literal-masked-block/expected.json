@@ -1,0 +1,81 @@
+{
+  "findings": [
+    {
+      "code": "OVERRIDE_STRUCTURE",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "policies.keyed.config.key.<key>: must be a single value, as in the Group"
+    },
+    {
+      "code": "OVERRIDE_STRUCTURE",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 13,
+      "column": 11,
+      "message": "policies.keyed.config.key.<key>: does not exist in the Group; an override cannot add it"
+    },
+    {
+      "code": "OVERRIDE_STRUCTURE",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 18,
+      "column": 13,
+      "message": "policies.deep.config.key.<key>.<key>: does not exist in the Group; an override cannot add it"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 19,
+      "message": "apis.invoices.policies[0].config.keys: the value cannot be represented in JSON"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 15,
+      "message": "apis.invoices.policies[1].config.key: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 25,
+      "column": 38,
+      "message": "apis.invoices.policies[2].config.keys.one[0].<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 98,
+      "message": "apis.invoices.policies[2].config.list[1].<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 32,
+      "column": 11,
+      "message": "policies.keyed.config.key: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 38,
+      "column": 11,
+      "message": "policies.deep.config.key: must be a reference { credential: <path> } to the secret store"
+    }
+  ],
+  "summary": {
+    "errors": 9,
+    "warnings": 0,
+    "files": 6
+  }
+}

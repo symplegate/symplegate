@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 16,
+      "column": 20,
+      "message": "interface.configSchema.properties.key.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 17,
+      "column": 47,
+      "message": "interface.configSchema.properties.key.enum[1]: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 18,
+      "column": 22,
+      "message": "interface.configSchema.properties.key.examples[0]: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 4
+  }
+}

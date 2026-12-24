@@ -1,0 +1,4 @@
+groups/billing/group.yaml:19:26: error POLICY_CREDENTIAL_LITERAL apis.invoices.policies[2].config.key: must be a reference { credential: <path> } to the secret store
+groups/billing/group.yaml:22:26: error POLICY_CREDENTIAL_LITERAL apis.invoices.policies[3].config.key: must be a reference { credential: <path> } to the secret store
+groups/billing/group.yaml:25:26: error POLICY_CREDENTIAL_LITERAL apis.invoices.policies[4].config.key: must be a reference { credential: <path> } to the secret store
+3 errors, 0 warnings in 4 files

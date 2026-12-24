@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 15,
+      "column": 23,
+      "message": "interface.configSchema.$defs.b.$anchor: the same anchor as interface.configSchema.$defs.a.$anchor"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

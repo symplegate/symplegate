@@ -1,0 +1,8 @@
+groups/billing/group.yaml:14:22: error POLICY_CREDENTIAL_LITERAL apis.invoices.policies[0].config.primary: must be a reference { credential: <path> } to the secret store
+groups/billing/group.yaml:15:47: error POLICY_CREDENTIAL_LITERAL apis.invoices.policies[0].config.list[1]: must be a reference { credential: <path> } to the secret store
+groups/billing/group.yaml:16:36: error POLICY_CREDENTIAL_LITERAL apis.invoices.policies[0].config.alternatives.token: must be a reference { credential: <path> } to the secret store
+groups/billing/group.yaml:17:24: error POLICY_CREDENTIAL_LITERAL apis.invoices.policies[0].config.extra-one: must be a reference { credential: <path> } to the secret store
+groups/billing/group.yaml:29:53: error POLICY_CREDENTIAL_LITERAL exemptions.slow.replacement.config.key: must be a reference { credential: <path> } to the secret store
+platform/policies/audit.yaml:7:18: error POLICY_CREDENTIAL_LITERAL config.key: must be a reference { credential: <path> } to the secret store
+platform/policy-bindings/baseline.yaml:11:22: error POLICY_CREDENTIAL_LITERAL require[1].config.key: must be a reference { credential: <path> } to the secret store
+7 errors, 0 warnings in 7 files

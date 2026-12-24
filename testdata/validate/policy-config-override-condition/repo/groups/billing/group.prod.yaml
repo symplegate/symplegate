@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  policies:
+    checked:
+      config:
+        aaa: 2
+        mode: strict

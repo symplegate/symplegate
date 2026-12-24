@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: api-key@1, config: { key: { zx81q-left: .inf }, secret: { zx81q-only-left: .inf } } }
+        - { ref: api-key@1.0, config: { key: { zx81q-malformed: .inf } } }

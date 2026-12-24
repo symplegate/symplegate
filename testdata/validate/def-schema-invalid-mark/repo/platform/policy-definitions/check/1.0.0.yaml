@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: check
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        a: { not: { x-type: credential } }
+        b:
+          type: array
+          contains: { x-type: file }
+        c:
+          if: { properties: { d: { x-type: credential } } }
+          then: { properties: { e: { x-type: credential } } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

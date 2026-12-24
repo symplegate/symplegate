@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 16,
+      "column": 20,
+      "message": "interface.configSchema.properties.a.$ref: must refer to a part of the configSchema, with #"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 17,
+      "column": 20,
+      "message": "interface.configSchema.properties.b.$ref: names no schema in the configSchema"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 18,
+      "column": 20,
+      "message": "interface.configSchema.properties.c.$ref: names no anchor of the configSchema"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 19,
+      "column": 20,
+      "message": "interface.configSchema.properties.d.$ref: names no schema in the configSchema"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 4
+  }
+}

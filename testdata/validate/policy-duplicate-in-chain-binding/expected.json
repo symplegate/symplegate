@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "require[1].ref: definition \"rate-limit\" is also in require[0], and neither has an id"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 4
+  }
+}

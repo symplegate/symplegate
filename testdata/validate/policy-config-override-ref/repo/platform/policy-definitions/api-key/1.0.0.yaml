@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: api-key
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        header: { type: string }
+        key: { x-type: credential }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.api_key_auth

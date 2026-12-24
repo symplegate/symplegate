@@ -1,0 +1,3 @@
+groups/billing/group.prod.yaml:9:12: error POLICY_CONFIG policies.keyed.config.key.<key>: unknown field (in prod)
+groups/billing/group.yaml:12:45: error POLICY_CREDENTIAL_LITERAL policies.keyed.config.key: must be a reference { credential: <path> } to the secret store
+2 errors, 0 warnings in 6 files

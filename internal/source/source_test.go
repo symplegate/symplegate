@@ -76,7 +76,7 @@ func TestParseProblems(t *testing.T) {
 	}{
 		{name: "syntax error", in: "a: b: c\n", line: 1, column: 5, message: "the file is not valid YAML"},
 		{name: "unknown anchor", in: "a: *x\n", line: 1, column: 4, message: "the file is not valid YAML"},
-		{name: "duplicate key", in: "a: 1\nb: 2\na: 3\n", line: 3, column: 1, message: `duplicate key "a"`},
+		{name: "duplicate key", in: "a: 1\nb: 2\na: 3\n", line: 3, column: 1, message: "duplicate key; the first is at line 1, column 1"},
 		{name: "non-scalar key", in: "? [a]\n: 1\n", line: 1, column: 3, message: "a map key must be a scalar"},
 		{name: "anchor", in: "a: &x 1\n", line: 1, column: 4, message: "anchors are not allowed"},
 		{name: "merge key", in: "<<: {a: 1}\n", line: 1, column: 1, message: "merge keys are not allowed"},
