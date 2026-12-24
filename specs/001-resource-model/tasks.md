@@ -85,8 +85,9 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Rules: exemptions and trust
 
-- [ ] Exemptions: `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_WILDCARD`, `EXEMPTION_REPLACEMENT`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING`
-- [ ] Trust (spec 007): `TRUST_SIGNER_INVALID`, `TRUST_SIGNER_UNKNOWN`, `TRUST_SIGNERS_MISSING`, `TRUST_SIGNER_UNUSED`
+- [x] Exemptions: `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_WILDCARD`, `EXEMPTION_REPLACEMENT`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING`; the expiry dates shared with `CONTRACT_EXPIRED` and `CONTRACT_EXPIRING`
+- [x] `POLICY_CREDENTIAL_LITERAL` on the `replacement` of an exemption without `ref`
+- [x] Trust (spec 007): `TRUST_SIGNER_INVALID`, `TRUST_SIGNER_UNKNOWN`, `TRUST_SIGNERS_MISSING`, `TRUST_SIGNER_UNUSED`; key and regexp checks in `internal/trust`; case for criterion 24 (`trust-signer-unknown`)
 
 ## Files
 

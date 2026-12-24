@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 16,
+      "message": "exemptions.slow.expires: more than 180 days after the validation date; the latest allowed is 2027-11-28"
+    },
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 11,
+      "column": 12,
+      "message": "expires: more than 180 days after the validation date; the latest allowed is 2027-11-28"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 5
+  }
+}

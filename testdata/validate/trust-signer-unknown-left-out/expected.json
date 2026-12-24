@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 14,
+      "column": 20,
+      "message": "trust.signers[0].publicKey: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 15,
+      "column": 9,
+      "message": "trust.signers[1]: name is missing"
+    },
+    {
+      "code": "TRUST_SIGNER_UNKNOWN",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 20,
+      "column": 36,
+      "message": "trust.verify.bundle.signers[1]: signer \"prod\" is not in trust.signers"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/test.yaml",
+      "line": 12,
+      "column": 14,
+      "message": "trust.signers: must be a list"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 2
+  }
+}

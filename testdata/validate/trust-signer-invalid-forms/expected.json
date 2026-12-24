@@ -1,0 +1,81 @@
+{
+  "findings": [
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 18,
+      "column": 9,
+      "message": "trust.signers[0]: has both publicKey and keyless; a signer has one of them"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 27,
+      "column": 20,
+      "message": "trust.signers[1]: has both publicKey and keyless; a signer has one of them"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 31,
+      "column": 9,
+      "message": "trust.signers[2]: needs publicKey or keyless"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 36,
+      "column": 26,
+      "message": "trust.signers[3].keyless: has both subject and subjectRegexp; a keyless signer has one of them"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 39,
+      "column": 9,
+      "message": "trust.signers[4].keyless: needs subject or subjectRegexp"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 45,
+      "column": 20,
+      "message": "trust.signers[5].keyless.subject: must not be empty"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 48,
+      "column": 20,
+      "message": "trust.signers[6].publicKey: must be one PEM block of type PUBLIC KEY, with nothing but whitespace around it and no header lines"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 49,
+      "column": 9,
+      "message": "trust.signers[6].keyless: needs subject or subjectRegexp"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 49,
+      "column": 9,
+      "message": "trust.signers[6]: has both publicKey and keyless; a signer has one of them"
+    }
+  ],
+  "summary": {
+    "errors": 9,
+    "warnings": 0,
+    "files": 1
+  }
+}

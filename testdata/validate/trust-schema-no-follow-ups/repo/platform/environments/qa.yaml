@@ -1,0 +1,26 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: qa
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  trust:
+    signers:
+      - name: config-pipeline-qa
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MCowBQYDK2VwAyEA8HRzJeiBNn3+QJmnFVmsVpMOipmzOUk3jM3vCTg2k20=
+          -----END PUBLIC KEY-----
+      - name: mirror
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEPkVjuEZz5mImnt6/nbqH7a6WoHAf
+          Mewlg7i0dMyIJlLZ6d6D8QAyT3fULuTtFxw/NAORhZ8PIjWlRWFHrbpREQ==
+          -----END PUBLIC KEY-----
+    verify:
+      bundle: { signers: [config-pipeline-qa] }
+      release: null

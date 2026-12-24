@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: clients
+spec:
+  rule: external-apis/host-domain
+  scope: { client: billing:billing-app }
+  reason: Load test
+  expires: 2027-09-30

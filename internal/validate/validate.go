@@ -82,6 +82,9 @@ var rules = []rule{
 	{once, serviceImageConflict},
 	{once, platformEntries},
 	{everyVariant, groupEntries},
+	{once, platformExemptions},
+	{everyVariant, groupExemptions},
+	{once, trustRules},
 }
 
 // Run validates the configuration. An error means the run could not be done at

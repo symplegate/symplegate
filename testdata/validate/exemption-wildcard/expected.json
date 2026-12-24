@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 30,
+      "column": 21,
+      "message": "exemptions.star.scope.api: no wildcard; an exemption names one api"
+    },
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 37,
+      "column": 21,
+      "message": "exemptions.subgroups.scope.api: no wildcard; an exemption names one api"
+    },
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 44,
+      "column": 45,
+      "message": "exemptions.declared.scope.routes[0].path: no wildcard; an exemption names one route"
+    },
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 49,
+      "column": 24,
+      "message": "exemptions.clients.scope.client: no wildcard; an exemption names one client"
+    },
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "platform/exemptions/all.yaml",
+      "line": 9,
+      "column": 17,
+      "message": "scope.api: no wildcard; an exemption names one api"
+    },
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "platform/exemptions/group-wide.yaml",
+      "line": 9,
+      "column": 17,
+      "message": "scope.api: no wildcard; an exemption names one api"
+    },
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "platform/exemptions/routes.yaml",
+      "line": 12,
+      "column": 15,
+      "message": "scope.routes[0].path: no wildcard; an exemption names one route"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 7
+  }
+}

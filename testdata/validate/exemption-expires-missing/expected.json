@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRES_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 5,
+      "message": "exemptions.slow: expires is missing"
+    },
+    {
+      "code": "EXEMPTION_EXPIRES_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 5,
+      "message": "exemptions.style: expires is missing"
+    },
+    {
+      "code": "EXEMPTION_EXPIRES_MISSING",
+      "severity": "error",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: expires is missing"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 5
+  }
+}

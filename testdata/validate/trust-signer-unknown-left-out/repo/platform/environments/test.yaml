@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: test
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  trust:
+    signers: config-pipeline-test
+    verify:
+      bundle: { signers: [config-pipeline-test] }

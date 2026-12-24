@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_REPLACEMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 7,
+      "message": "exemptions.skip-with.replacement: allowed only with mode: replace, not with mode: skip"
+    },
+    {
+      "code": "EXEMPTION_REPLACEMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 32,
+      "column": 7,
+      "message": "exemptions.allow-with.replacement: allowed only with mode: replace, not with mode: allow"
+    },
+    {
+      "code": "EXEMPTION_REPLACEMENT",
+      "severity": "error",
+      "file": "platform/exemptions/swap.yaml",
+      "line": 8,
+      "column": 9,
+      "message": "spec: replacement is missing; mode: replace needs one"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 5
+  }
+}

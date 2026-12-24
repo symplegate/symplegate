@@ -1,0 +1,60 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  trust:
+    signers:
+      - name: syntax
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: '^release($'
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: no-dollar
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: '^release'
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: no-caret
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: 'release$'
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: escaped-dollar
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: '^release\$'
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: alternation
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: '^release|main$'
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: quoted
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: '^\Qrelease$'
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: multi-line
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: '^(?m)release$'
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: escaped-backslash
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: '^release\\$'
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: anchored-alternation
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: '^release$|^main$'
+          trustedRoot: ../files/trusted-roots/github.json
+    verify:
+      bundle:
+        signers: [syntax, no-dollar, no-caret, escaped-dollar, alternation, quoted, multi-line, escaped-backslash, anchored-alternation]

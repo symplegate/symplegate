@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_REPLACEMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 20,
+      "message": "exemptions.five.replacement: allowed only with mode: replace, not with mode: skip"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 20,
+      "message": "exemptions.five.replacement: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 32,
+      "column": 20,
+      "message": "exemptions.replace-five.replacement: must be a map"
+    },
+    {
+      "code": "EXEMPTION_REPLACEMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 40,
+      "column": 7,
+      "message": "exemptions.empty.replacement: allowed only with mode: replace, not with mode: allow"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 40,
+      "column": 7,
+      "message": "exemptions.empty.replacement: needs ref or policy"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 4
+  }
+}

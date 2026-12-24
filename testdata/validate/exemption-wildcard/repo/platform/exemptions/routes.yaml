@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: routes
+spec:
+  ref: rate-limit
+  binding: baseline
+  mode: skip
+  scope: 
+    api: billing:invoices
+    routes:
+      - path: /invoices/*
+      - { path: /invoices, methods: ["*"] }
+  reason: Load test
+  expires: 2027-09-30

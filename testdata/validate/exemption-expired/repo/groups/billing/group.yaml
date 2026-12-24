@@ -1,0 +1,26 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    billing-app: {}
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+  policyBindings:
+    baseline:
+      selector: {}
+      require:
+        - { ref: rate-limit@1, config: { requests: 50, per: 1s } }
+      reason: Every API is rate-limited
+  exemptions:
+    slow:
+      ref: rate-limit
+      binding: baseline
+      mode: skip
+      scope: { api: invoices }
+      reason: Load test
+      expires: 2027-05-31

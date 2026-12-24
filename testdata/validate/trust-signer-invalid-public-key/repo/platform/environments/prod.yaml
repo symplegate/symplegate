@@ -1,0 +1,69 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  trust:
+    signers:
+      - name: no-pem
+        publicKey: not a key
+      - name: text-before
+        publicKey: |
+          # prod key 2026
+          -----BEGIN PUBLIC KEY-----
+          MCowBQYDK2VwAyEA8HRzJeiBNn3+QJmnFVmsVpMOipmzOUk3jM3vCTg2k20=
+          -----END PUBLIC KEY-----
+      - name: two-blocks
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MCowBQYDK2VwAyEA8HRzJeiBNn3+QJmnFVmsVpMOipmzOUk3jM3vCTg2k20=
+          -----END PUBLIC KEY-----
+          -----BEGIN PUBLIC KEY-----
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEPkVjuEZz5mImnt6/nbqH7a6WoHAf
+          Mewlg7i0dMyIJlLZ6d6D8QAyT3fULuTtFxw/NAORhZ8PIjWlRWFHrbpREQ==
+          -----END PUBLIC KEY-----
+      - name: certificate
+        publicKey: |
+          -----BEGIN CERTIFICATE-----
+          MIIBszCCAVmgAwIBAgIUZ2V3cmlnaHQ=
+          -----END CERTIFICATE-----
+      - name: p521
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MIGbMBAGByqGSM49AgEGBSuBBAAjA4GGAAQBXIvUm7Xm5SkPwZJcv1H7LieAfzIK
+          hM8O50VlxbarUBFSZ3Xesk9OdY27OVsGbv78z2O7FIkyZ0HJ2OaGc+lq6Q8AyGoY
+          FmXdhoVJDw6px5mTQo0CSDPwGGuDtDuhr5WGWbU/TJ5O/nhG7J16SDaG307Hsa8Q
+          y7i7RYFKrqDyuVMOB8s=
+          -----END PUBLIC KEY-----
+      - name: rsa-small
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCAAAAAAAAAAAAAAAAAAAAAAAAA
+          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+          AAAAAAAAAAAAAAAwOQIDAQAB
+          -----END PUBLIC KEY-----
+      - name: rsa-exponent
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MIIBIDANBgkqhkiG9w0BAQEFAAOCAQ0AMIIBCAKCAQEAgAAAAAAAAAAAAAAAAAAA
+          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAw
+          OQIBBA==
+          -----END PUBLIC KEY-----
+      - name: ed-small-order
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MCowBQYDK2VwAyEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          -----END PUBLIC KEY-----
+    verify:
+      bundle:
+        signers: [no-pem, text-before, two-blocks, certificate, p521, rsa-small, rsa-exponent, ed-small-order]

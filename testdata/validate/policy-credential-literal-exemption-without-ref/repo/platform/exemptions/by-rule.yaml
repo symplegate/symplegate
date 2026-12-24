@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: by-rule
+spec:
+  rule: external-apis/host-domain
+  mode: replace
+  replacement: { ref: api-key@1, config: { key: zx81q-platform } }
+  scope: { api: billing:invoices }
+  reason: Load test
+  expires: 2027-09-30
