@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: sales/orders:reports
+  api: billing:invoices
+  plan: basic
+  expires: 2027-07-02

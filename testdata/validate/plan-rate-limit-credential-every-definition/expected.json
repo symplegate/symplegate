@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 8,
+      "column": 23,
+      "message": "overrides.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 9,
+      "column": 27,
+      "message": "overrides.token.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 78,
+      "message": "apis.invoices.plans.gold.rateLimit.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 113,
+      "message": "apis.invoices.plans.gold.rateLimit.token.<key>: the value cannot be represented in JSON"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 8
+  }
+}

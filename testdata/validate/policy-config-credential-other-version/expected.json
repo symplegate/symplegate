@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "policies.keyed.config.key: key <key> must have at most 3 characters"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 33,
+      "message": "policies.keyed.config.key: key <key> must have at most 3 characters"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 35,
+      "message": "policies.keyed.config.lists.<key>[1]: the same as policies.keyed.config.lists.<key>[0]"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 23,
+      "message": "policies.keyed.config.x: key y: key <key> must have at most 3 characters"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 25,
+      "message": "policies.keyed.config.x: key <key>: key <key> must have at most 3 characters"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 18,
+      "message": "policies.keyed.config.names: key \"abcd\" must have at most 3 characters"
+    }
+  ],
+  "summary": {
+    "errors": 6,
+    "warnings": 0,
+    "files": 4
+  }
+}

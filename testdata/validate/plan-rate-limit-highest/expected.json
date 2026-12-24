@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 41,
+      "message": "apis.invoices.plans.basic.rateLimit.requests: must be at least 50"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 9
+  }
+}

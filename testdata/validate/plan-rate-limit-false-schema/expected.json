@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 18,
+      "message": "apis.invoices.plans.basic.rateLimit: not allowed, as the configSchema is false"
+    },
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 18,
+      "message": "apis.invoices.plans.gold.rateLimit: not allowed, as the configSchema is false"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

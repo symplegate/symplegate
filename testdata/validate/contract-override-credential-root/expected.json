@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/reports.invoices.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "overrides.<key>: not declared under properties of the configSchema of gwr-rate-limit 1.0.0"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 8
+  }
+}

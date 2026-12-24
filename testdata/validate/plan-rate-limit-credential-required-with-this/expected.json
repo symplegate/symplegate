@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "overrides.key: key <key> must have at most 3 characters"
+    },
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 10,
+      "column": 31,
+      "message": "overrides.lists.<key>[1]: the same as overrides.lists.<key>[0]"
+    },
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 20,
+      "message": "apis.invoices.plans.gold.rateLimit.key: key <key> must have at most 3 characters"
+    },
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 51,
+      "message": "apis.invoices.plans.gold.rateLimit.keys.<key>: b is required with this <key>"
+    },
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 21,
+      "column": 44,
+      "message": "apis.invoices.plans.gold.rateLimit.lists.<key>[1]: the same as apis.invoices.plans.gold.rateLimit.lists.<key>[0]"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 8
+  }
+}

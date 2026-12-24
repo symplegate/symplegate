@@ -135,6 +135,10 @@ var configMeta = sync.OnceValues(func() (*meta, error) {
 type ConfigSchema struct {
 	s   *jsonschema.Schema
 	raw any
+	// comp compiled s and compiles the schemas of single properties for
+	// CheckProperty, each once.
+	comp       *jsonschema.Compiler
+	properties map[string]*jsonschema.Schema
 }
 
 // CompileConfig compiles the configSchema at n, the value of the field
@@ -188,7 +192,7 @@ func CompileConfig(n, key *source.Node, path string, units []finding.Unit, code 
 		c.add(nil, c.field(nil), "%s: must be a valid JSON Schema of draft 2020-12", c.path(nil))
 		return nil, c.out, nil
 	}
-	return &ConfigSchema{s: s, raw: value}, nil, nil
+	return &ConfigSchema{s: s, raw: value, comp: comp, properties: map[string]*jsonschema.Schema{}}, nil, nil
 }
 
 // anchorPattern is the form of $anchor and $dynamicAnchor in draft 2020-12.
@@ -642,50 +646,149 @@ func collapse(e *jsonschema.ValidationError) *jsonschema.ValidationError {
 	return &out
 }
 
-// ConfigCodes are the codes CheckConfig reports with.
-type ConfigCodes struct {
-	// Config is for a value that violates the configSchema.
+// ConfigCheck says how CheckConfig and CheckProperty check a value.
+type ConfigCheck struct {
+	// Config is the code for a value that violates the configSchema.
 	Config finding.Code
-	// Credential is for a value of a credential property that is not
-	// { credential: <path> }.
+	// Credential is the code for a value of a credential property that is
+	// not { credential: <path> }.
 	Credential finding.Code
+	// Required keeps the errors of required and dependentRequired, which a
+	// policy entry's config leaves out and a plan's rateLimit and a
+	// contract's overrides do not (spec 001, Plans and contracts).
+	Required bool
 }
 
 // CheckConfig checks the config at n, the value of the field named path
-// whose key is key, against the configSchema without required (spec 001,
-// Policy entries): errors of required and dependentRequired are dropped,
-// and an anyOf or oneOf counts as matched when one of its branches fails
-// only because of them. A value at or below a property marked x-type:
-// credential is checked only to be { credential: <path> }, so its errors
-// are dropped the same way.
-func (cs *ConfigSchema) CheckConfig(n, key *source.Node, path string, units []finding.Unit, codes ConfigCodes) ([]Violation, error) {
+// whose key is key, against the configSchema (spec 001, Policy entries):
+// unless check.Required, without required, so errors of required and
+// dependentRequired are dropped and an anyOf or oneOf counts as matched when
+// one of its branches fails only because of them. A value at or below a
+// property marked x-type: credential is checked only to be
+// { credential: <path> }, so its errors are dropped the same way. A failed
+// anyOf, oneOf or contains is one finding at the value.
+func (cs *ConfigSchema) CheckConfig(n, key *source.Node, path string, units []finding.Unit, check ConfigCheck) ([]Violation, error) {
 	value, bad := n.Plain()
 	if len(bad) > 0 { // SCHEMA reports it
 		return nil, nil
 	}
+	return cs.check(cs.s, value, n, key, path, units, check, cs.Credentials(value), nil)
+}
+
+// Declared reports whether name is a key of properties at the root of the
+// configSchema, as written (spec 001, CONTRACT_OVERRIDE): references, allOf
+// and the like are not followed, and a boolean configSchema declares none.
+func (cs *ConfigSchema) Declared(name string) bool {
+	m, _ := cs.raw.(map[string]any)
+	props, _ := m["properties"].(map[string]any)
+	_, ok := props[name]
+	return ok
+}
+
+// CheckProperty checks the value n of the declared property name, as in a
+// contract's overrides, whose key is key and whose path in messages is
+// path: against the schema of that property only, with required (spec 001,
+// CONTRACT_OVERRIDE). Its credential properties are those of marks, the
+// credential locations that Credentials finds in the whole map that holds
+// the property, and are checked as in CheckConfig; if the map itself is
+// marked, no error of the property is reported. A value JSON cannot
+// represent is SCHEMA, so the errors at or below it are dropped like those
+// of a credential property and nothing else is reported about it. An error
+// means the configSchema cannot be compiled after all.
+func (cs *ConfigSchema) CheckProperty(name string, n, key *source.Node, path string, units []finding.Unit, check ConfigCheck, marks [][]string) ([]Violation, error) {
+	s, ok := cs.properties[name]
+	if !ok {
+		var err error
+		ptr := strings.ReplaceAll(strings.ReplaceAll(name, "~", "~0"), "/", "~1")
+		if s, err = cs.comp.Compile(configURL + "#/properties/" + url.PathEscape(ptr)); err != nil {
+			return nil, err
+		}
+		cs.properties[name] = s
+	}
+	value, bad := n.Plain()
+	var unknown [][]string
+	for _, b := range bad {
+		unknown = append(unknown, b.Location)
+	}
+	var credentials [][]string
+	for _, loc := range marks {
+		switch {
+		case len(loc) == 0:
+			// The whole map is marked: the property is below a credential,
+			// so its errors are dropped, and only a declared key that is
+			// marked itself gets a finding of its own.
+			unknown = append(unknown, []string{})
+		case loc[0] == name:
+			credentials = append(credentials, loc[1:])
+		}
+	}
+	return cs.check(s, value, n, key, path, units, check, credentials, unknown)
+}
+
+// check validates value, read from n, against s and reports as CheckConfig
+// does. The errors at or below a credential location or an unknown one are
+// dropped; a credential location at, above or below an unknown one gets no
+// finding of its own.
+func (cs *ConfigSchema) check(s *jsonschema.Schema, value any, n, key *source.Node, path string, units []finding.Unit, check ConfigCheck, credentials, unknown [][]string) ([]Violation, error) {
 	ks, err := compiled()
 	if err != nil {
 		return nil, err
 	}
-	credentials := cs.Credentials(value)
-	c := checker{locator: locator{root: n, start: key, base: path}, units: units, code: codes.Config}
+	c := checker{locator: locator{root: n, start: key, base: path}, units: units, code: check.Config, config: cs.raw}
 	var ve *jsonschema.ValidationError
-	if err := cs.s.Validate(value); err != nil && !errors.As(err, &ve) {
+	if err := s.Validate(value); err != nil && !errors.As(err, &ve) {
 		return nil, err
 	}
-	if top := collapse(prune(ve, credentials)); top != nil {
+	dropped := slices.Concat(credentials, unknown)
+	if top := collapse(prune(ve, dropped, check.Required)); top != nil {
 		c.report(ks, value, top, nil)
 	}
+	if check.Required {
+		c.oneMissing()
+	}
 	// Two equal items of a list are reported at the later one, which may
-	// be a credential property itself.
-	c.out = slices.DeleteFunc(c.out, func(v Violation) bool { return atOrBelow(v.Location, credentials) })
-	c.code = codes.Credential
+	// be a credential property itself. A key error at the name of such a
+	// property is kept.
+	c.out = slices.DeleteFunc(c.out, func(v Violation) bool { return atOrBelow(v.owner(), dropped) })
+	c.code = check.Credential
 	for _, loc := range credentials {
+		if atOrBelow(loc, unknown) || slices.ContainsFunc(unknown, func(u []string) bool { return hasPrefix(u, loc) }) {
+			continue
+		}
 		if !isCredential(valueAt(value, loc)) {
 			c.add(loc, c.value(loc), "%s: must be a reference { credential: <path> } to the secret store", c.path(loc))
 		}
 	}
 	return c.out, nil
+}
+
+// oneMissing keeps one finding per missing property (spec 001, Required
+// properties): the one at the key of the map when the map requires it
+// anyway, or when two conditions require it at different fields; the first
+// when they require it at the same field.
+func (c *checker) oneMissing() {
+	keep := map[string]int{}
+	var out []Violation
+	for _, v := range c.out {
+		if !v.missing {
+			out = append(out, v)
+			continue
+		}
+		i, seen := keep[locKey(v.Location)]
+		switch {
+		case !seen:
+			keep[locKey(v.Location)] = len(out)
+			out = append(out, v)
+		case out[i].At == nil:
+		case !slices.Equal(v.At, out[i].At): // also when v is unconditional
+			loc, m := v.Location[:len(v.Location)-1], v.Location[len(v.Location)-1]
+			n := c.entry(loc)
+			out[i].Position = finding.Position{File: n.File, Line: n.Line, Column: n.Column}
+			out[i].Message = fmt.Sprintf("%s%s is missing", c.prefix(loc), m)
+			out[i].At = nil
+		}
+	}
+	c.out = out
 }
 
 // isCredential reports whether a value is { credential: <path> }: a map
@@ -699,21 +802,23 @@ func isCredential(v any) bool {
 	return ok
 }
 
-// prune drops from an error tree the errors of required and
-// dependentRequired, and every error at or below one of the credential
-// locations. An anyOf or oneOf that fails is dropped as a whole when one of
-// its branches fails only because of those. contains, minContains and
-// maxContains are kept as the library reports them. A wrapper whose causes
-// are all dropped is dropped too. It returns nil if nothing remains.
-func prune(e *jsonschema.ValidationError, credentials [][]string) *jsonschema.ValidationError {
+// prune drops from an error tree every error at or below one of the
+// dropped locations and, unless required, the errors of required and
+// dependentRequired. An anyOf or oneOf that fails is dropped as a whole when
+// one of its branches fails only because of those. contains, minContains
+// and maxContains are kept as the library reports them. A wrapper whose
+// causes are all dropped is dropped too. It returns nil if nothing remains.
+func prune(e *jsonschema.ValidationError, dropped [][]string, required bool) *jsonschema.ValidationError {
 	if e == nil {
 		return nil
 	}
 	switch e.ErrorKind.(type) {
 	case *kind.Required, *kind.DependentRequired:
-		return nil
+		if !required {
+			return nil
+		}
 	}
-	if atOrBelow(e.InstanceLocation, credentials) {
+	if atOrBelow(e.InstanceLocation, dropped) {
 		return nil
 	}
 	switch e.ErrorKind.(type) {
@@ -725,7 +830,7 @@ func prune(e *jsonschema.ValidationError, credentials [][]string) *jsonschema.Va
 	}
 	var causes []*jsonschema.ValidationError
 	for _, cause := range e.Causes {
-		if p := prune(cause, credentials); p != nil {
+		if p := prune(cause, dropped, required); p != nil {
 			causes = append(causes, p)
 		}
 	}

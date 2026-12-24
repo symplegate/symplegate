@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "platform/policies/both.yaml",
+      "line": 15,
+      "column": 32,
+      "message": "config.key.credential: must be a string"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

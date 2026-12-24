@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 7,
+      "column": 31,
+      "message": "overrides.burst: not declared under properties of the configSchema of gwr-rate-limit 1.0.0"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 7,
+      "column": 46,
+      "message": "overrides.burst.size: the value cannot be represented in JSON"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "PLAN_NO_DEFINITION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 7,
+      "message": "apis.invoices.plans: plans need a gwr-rate-limit definition, and none exists"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
+      "line": 5,
+      "column": 12,
+      "message": "metadata.version: must be a string"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

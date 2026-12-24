@@ -78,6 +78,10 @@ type Result struct {
 	Resources []*Resource
 	// Findings of the load stage.
 	Findings []finding.Finding
+	// LeftOut are the documents of the files that LOAD_YAML leaves out for
+	// a problem other than syntax, such as an anchor, in file order. They
+	// are no resources; masking reads the marks of their definitions.
+	LeftOut []*source.Document
 }
 
 // ResourceFiles counts the resource files, including those left out by
@@ -338,6 +342,7 @@ func (l *loader) read(f *File) error {
 		for _, p := range problems {
 			l.add(fileFinding(CodeLoadYAML, f, p.Line, p.Column, p.Message))
 		}
+		l.result.LeftOut = append(l.result.LeftOut, docs...)
 		return nil
 	}
 	f.Resource = true

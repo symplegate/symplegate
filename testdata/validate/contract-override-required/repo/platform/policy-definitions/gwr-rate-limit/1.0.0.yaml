@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: gwr-rate-limit
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      required: [requests, per]
+      additionalProperties: false
+      properties:
+        requests: { type: integer, minimum: 1, x-merge: min }
+        per: { type: string, enum: [1s, 1m, 1h] }
+        window: { type: object, required: [size], properties: { size: { type: integer } } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.local_ratelimit

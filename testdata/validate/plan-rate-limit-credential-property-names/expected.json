@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 8,
+      "column": 16,
+      "message": "overrides.keys.a: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 62,
+      "message": "apis.invoices.plans.gold.rateLimit.token: must be a reference { credential: <path> } to the secret store"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

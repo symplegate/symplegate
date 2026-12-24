@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 10,
+      "column": 54,
+      "message": "apis.invoices.plans.basic.rateLimit.key.<key>: must not be null"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 60,
+      "message": "apis.invoices.plans.gold.rateLimit.key: must be a reference { credential: <path> } to the secret store"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 8
+  }
+}

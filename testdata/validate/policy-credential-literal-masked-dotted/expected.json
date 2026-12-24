@@ -1,0 +1,105 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 23,
+      "message": "policies.same.config.a.<key>: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 23,
+      "message": "policies.same.config.a.b.<key>: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 26,
+      "message": "policies.more.config.a.<key>.<key>: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 23,
+      "message": "policies.more.config.a.b.<key>: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 21,
+      "column": 25,
+      "message": "policies.fewer.config.a.<key>: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 28,
+      "message": "policies.fewer.config.a.b.<key>.<key>: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 21,
+      "message": "policies.lists.config.a.<key>[1]: the same as policies.lists.config.a.<key>[0]"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 27,
+      "column": 18,
+      "message": "policies.lists.config.a.b[1]: the same as policies.lists.config.a.<key>[0]"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 31,
+      "column": 31,
+      "message": "policies.fewer-lists.config.a.<key>[1]: the same as policies.fewer-lists.config.a.<key>[0]"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 32,
+      "column": 37,
+      "message": "policies.fewer-lists.config.a.b.<key>.<key>.<key>[1]: the same as policies.fewer-lists.config.a.<key>[0]"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 36,
+      "column": 35,
+      "message": "policies.ties.config.a.<key>.<key>.<key>[1]: the same as policies.ties.config.a.<key>.<key>.<key>[0]"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 37,
+      "column": 29,
+      "message": "policies.ties.config.a.b.<key>[1]: the same as policies.ties.config.a.<key>.<key>.<key>[0]"
+    }
+  ],
+  "summary": {
+    "errors": 12,
+    "warnings": 0,
+    "files": 9
+  }
+}

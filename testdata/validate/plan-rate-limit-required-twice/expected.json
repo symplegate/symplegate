@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 18,
+      "message": "apis.invoices.plans.basic.rateLimit: burst is missing"
+    },
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 18,
+      "message": "apis.invoices.plans.gold.rateLimit: burst is missing"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

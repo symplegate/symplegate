@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: sales/orders:reports
+  api: billing:invoices
+  plan: basic
+  overrides:
+    requests: 0
+    zx81q-undeclared: 1

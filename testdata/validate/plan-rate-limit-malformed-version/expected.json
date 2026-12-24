@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 41,
+      "message": "apis.invoices.plans.gold.rateLimit.requests: must be at least 1"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-rate-limit/2.0.yaml",
+      "line": 5,
+      "column": 12,
+      "message": "metadata.version: must be a version MAJOR.MINOR.PATCH of digits without leading zeros"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 8
+  }
+}

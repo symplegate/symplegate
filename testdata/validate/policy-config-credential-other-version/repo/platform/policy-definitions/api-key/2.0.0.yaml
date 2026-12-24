@@ -1,0 +1,24 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: api-key
+  version: 2.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        header: { type: string }
+        key: { type: object, propertyNames: { maxLength: 3 } }
+        lists: { type: object, additionalProperties: { type: array, uniqueItems: true } }
+        "x: key y": { type: object, propertyNames: { maxLength: 3 } }
+        x: { type: object }
+        'x: key "a"': { type: object, propertyNames: { maxLength: 3 } }
+        names: { type: object, propertyNames: { maxLength: 3 } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.api_key_auth

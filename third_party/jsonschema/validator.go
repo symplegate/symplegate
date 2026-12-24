@@ -1,3 +1,5 @@
+// This file was changed for gatewright; see third_party/README.md.
+
 package jsonschema
 
 import (
@@ -293,7 +295,9 @@ func (vd *validator) objValidate(obj map[string]any) {
 			}
 			if err := sch.validate(pname, vd.regexpEngine, meta, resources, vd.assertVocabs, vd.vocabularies); err != nil {
 				verr := err.(*ValidationError)
-				verr.InstanceLocation = vd.vloc
+				// Changed for gatewright: a copy, as vd.error makes one, so
+				// that validating later properties cannot overwrite it.
+				verr.InstanceLocation = slices.Clone(vd.vloc)
 				verr.SchemaURL = s.PropertyNames.Location
 				verr.ErrorKind = &kind.PropertyNames{Property: pname}
 				vd.addErr(verr)
@@ -504,7 +508,8 @@ func (vd *validator) strValidate(str string) {
 		}
 		if err = sch.validate(*deserialized, vd.regexpEngine, meta, resources, vd.assertVocabs, vd.vocabularies); err != nil {
 			verr := err.(*ValidationError)
-			verr.InstanceLocation = vd.vloc
+			// Changed for gatewright: a copy, as for propertyNames.
+			verr.InstanceLocation = slices.Clone(vd.vloc)
 			verr.SchemaURL = s.Location
 			verr.ErrorKind = &kind.ContentSchema{}
 			vd.addErr(verr)

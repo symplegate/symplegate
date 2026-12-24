@@ -30,6 +30,26 @@ var CodeDefSchemaInvalid = finding.Define("DEF_SCHEMA_INVALID")
 type Violation struct {
 	finding.Finding
 	Location []string
+	// missing reports a property that required or dependentRequired lacks.
+	missing bool
+	// At is the location of the field the finding points to when another
+	// field makes the missing one required: the field the if of a then
+	// tests, or the field of a dependentRequired. It is nil otherwise.
+	At []string
+	// name reports a violation of propertyNames, about the name of the key
+	// at Location rather than its value.
+	name bool
+}
+
+// owner returns the location a violation belongs to when the errors at or
+// below a location are dropped: that of the map that holds the key for a
+// violation of propertyNames, since the name of a key is not part of its
+// value (spec 001, Credentials).
+func (v Violation) owner() []string {
+	if v.name {
+		return v.Location[:len(v.Location)-1]
+	}
+	return v.Location
 }
 
 // Check checks one loaded resource. A wrong apiVersion and an unknown or
@@ -62,7 +82,10 @@ type checker struct {
 	// code is the code of the findings: SCHEMA for a document, the code of
 	// a rule for a configSchema or a config.
 	code finding.Code
-	out  []Violation
+	// config is the configSchema as written when the checker checks a
+	// value against one, for the field an if tests.
+	config any
+	out    []Violation
 }
 
 // envelope reports a document that is no resource of spec 001, and whether
@@ -105,6 +128,14 @@ func (c *checker) add(location []string, n *source.Node, format string, args ...
 		},
 		Location: location,
 	})
+}
+
+// addAt reports a missing field at location at the field at, which makes
+// it required: at its value, or at its key if its value is a map.
+func (c *checker) addAt(location, at []string, format string, args ...any) {
+	c.add(location, c.field(at), format, args...)
+	c.out[len(c.out)-1].At = at
+	c.out[len(c.out)-1].missing = true
 }
 
 // addStart reports at the start of the document.
@@ -238,15 +269,12 @@ func valueAt(v any, location []string) any {
 }
 
 // collect returns the innermost errors below e, in the order of the library.
-// A PropertyNames error counts as innermost, and its location is repaired.
+// A PropertyNames error counts as innermost.
 func collect(e, parent *jsonschema.ValidationError, leaves []*jsonschema.ValidationError) []*jsonschema.ValidationError {
 	if e == nil {
 		return leaves
 	}
 	_, isNames := e.ErrorKind.(*kind.PropertyNames)
-	if isNames && parent != nil {
-		e.InstanceLocation = namesLocation(e, parent)
-	}
 	if len(e.Causes) == 0 || isNames {
 		return append(leaves, e)
 	}
@@ -276,35 +304,6 @@ func below(location []string, locations [][]string) bool {
 	return slices.ContainsFunc(locations, func(l []string) bool { return len(location) > len(l) && hasPrefix(location, l) })
 }
 
-// namesLocation returns the location of a PropertyNames error. The library
-// does not copy it, so later steps of the validation overwrite its tokens;
-// its length stays right. It is rebuilt from the location of the parent
-// error, which is copied, and the properties between the two schemas.
-func namesLocation(e, parent *jsonschema.ValidationError) []string {
-	loc := slices.Clone(parent.InstanceLocation)
-	extra := len(e.InstanceLocation) - len(loc)
-	if extra <= 0 {
-		return loc
-	}
-	_, fragment, _ := split(e.SchemaURL)
-	var names []string
-	for rest := strings.TrimSuffix(fragment, "/propertyNames"); ; {
-		i := strings.LastIndex(rest, "/properties/")
-		if i < 0 {
-			break
-		}
-		names = append([]string{rest[i+len("/properties/"):]}, names...)
-		rest = rest[:i]
-	}
-	if len(names) < extra {
-		return loc
-	}
-	for _, n := range names[len(names)-extra:] {
-		loc = append(loc, strings.ReplaceAll(strings.ReplaceAll(n, "~1", "/"), "~0", "~"))
-	}
-	return loc
-}
-
 func hasPrefix(location, prefix []string) bool {
 	return len(location) >= len(prefix) && slices.Equal(location[:len(prefix)], prefix)
 }
@@ -315,10 +314,10 @@ func (c *checker) leaf(ks *kindSchemas, e *jsonschema.ValidationError) {
 	loc := e.InstanceLocation
 	switch k := e.ErrorKind.(type) {
 	case *kind.Required:
-		if cond, ok := ks.thenCondition(e.SchemaURL); ok {
-			at := c.field(child(loc, cond.field))
+		if cond, ok := c.thenCondition(ks, e.SchemaURL, loc); ok {
+			tested := child(loc, cond.field)
 			for _, m := range k.Missing {
-				c.add(child(loc, m), at, "%s%s is required with %s", c.prefix(loc), m, cond.phrase())
+				c.addAt(child(loc, m), tested, "%s%s is required with %s", c.prefix(loc), m, cond.phrase())
 			}
 			return
 		}
@@ -335,11 +334,11 @@ func (c *checker) leaf(ks *kindSchemas, e *jsonschema.ValidationError) {
 		}
 		for _, m := range k.Missing {
 			c.add(child(loc, m), at, "%s%s is missing", c.prefix(loc), m)
+			c.out[len(c.out)-1].missing = true
 		}
 	case *kind.DependentRequired:
-		at := c.field(child(loc, k.Prop))
 		for _, m := range k.Missing {
-			c.add(child(loc, m), at, "%s%s is required with %s", c.prefix(loc), m, k.Prop)
+			c.addAt(child(loc, m), child(loc, k.Prop), "%s%s is required with %s", c.prefix(loc), m, k.Prop)
 		}
 	case *kind.AdditionalProperties:
 		names := slices.Clone(k.Properties)
@@ -367,6 +366,7 @@ func (c *checker) leaf(ks *kindSchemas, e *jsonschema.ValidationError) {
 			form = describe(cause.ErrorKind, cause.SchemaURL)
 		}
 		c.add(child(loc, k.Property), c.key(child(loc, k.Property)), "%s: key %q %s", c.path(loc), k.Property, form)
+		c.out[len(c.out)-1].name = true
 	default:
 		c.add(loc, c.value(loc), "%s: %s", c.path(loc), describe(e.ErrorKind, e.SchemaURL))
 	}

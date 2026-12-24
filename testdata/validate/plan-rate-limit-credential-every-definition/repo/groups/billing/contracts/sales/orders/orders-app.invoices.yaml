@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: sales/orders:orders-app
+  api: billing:invoices
+  plan: gold
+  overrides:
+    key: { zx81q-key: .inf }
+    token: { zx81q-token: .inf }

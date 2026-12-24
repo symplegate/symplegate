@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: d
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      $defs:
+        n: { type: object, propertyNames: { maxLength: 5 }, additionalProperties: { $ref: "#/$defs/n" } }
+      properties:
+        a: { $ref: "#/$defs/n" }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example
