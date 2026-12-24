@@ -851,10 +851,10 @@ spec:
   expires: 2027-06-30
 ```
 
-- **Scope:** always one policy and one API, optionally individual routes and environments. Wildcards such as `api: "*"` are not allowed.
+- **Scope:** one policy definition, by its name without a version (`ref`), or one rule of a ruleset (`rule`, spec 008), for one API (`scope.api`) or, for a rule with `target: client`, one client (`scope.client`); optionally individual environments and, with `ref`, individual routes. Wildcards such as `api: "*"` are not allowed (spec 001).
 - **`skip` or `replace`** exempt from a requirement: `replace` substitutes the policy with another one of the same phase and is usually better because the route stays protected. **`allow`** lifts a prohibition, e.g. body logging for one API during an incident; after expiry the policy is left out again (decided, spec 002).
-- **Approval:** by the level that issued the rule. An exemption from a platform rule is a file under `platform/exemptions/`, one from a group rule an entry under `exemptions` in the `group.yaml` of the group that issued it.
-- **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error. The gateway switches at the expiry instant by itself, as for contracts, and `gwr validate` already checks the state after expiry when the exemption is written (spec 002).
+- **Approval:** by the level that issued the rule. An exemption from a platform rule is a platform resource of kind `Exemption` and is accepted only from a platform input (spec 001); in the example arrangement it is a file under `platform/exemptions/`. One from a group rule is an entry under `exemptions` in the `group.yaml` of the group that issued it.
+- **Expiry:** mandatory, at most 180 days. `gwr` warns 30 days in advance. After expiry the exemption no longer applies and `gwr validate` reports a warning, not an error. For an exemption with `ref`, the gateway switches at the expiry instant by itself, as for contracts, and `gwr validate` already checks the state after expiry when the exemption is written (spec 002). After an exemption with `rule` expires, the violation stays a warning until someone changes the target (spec 008).
 - **Not exemptible** is anything marked `exemptible: false`.
 
 In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `disabled: true` (tested, spec 003).
@@ -897,7 +897,7 @@ spec:
       check: api.description.size() >= 20 && (api.openapi != "" || api.wsdl != "")
       message: Set a description of at least 20 characters and an OpenAPI or WSDL document
     openapi-style:
-      openapi: files/api-rules/openapi/style.yaml     # Spectral format
+      openapi: ../files/api-rules/openapi/style.yaml  # Spectral format, relative to this file
     compatible:
       builtin: openapi-breaking
       message: Publish incompatible changes as a new API, e.g. invoices-v2
@@ -1244,6 +1244,7 @@ Files inside the bundle need no signature of their own: the signed manifest list
 **Optional per environment.** `Environment` gets a `trust` block with signers (public keys or keyless CI identities) and a mode per artifact class: `enforce`, `warn` or `off`. Decided (Andreas, 2026-12-21): everything is opt-in, the bundle included. An environment without `trust` verifies nothing, as in `dev` or local runs; the platform team's review of `platform/` has to make sure production has the block.
 
 ```yaml
+# platform/environments/prod.yaml (excerpt)
 spec:
   trust:
     signers:
@@ -1253,7 +1254,7 @@ spec:
         keyless:
           issuer: https://token.actions.githubusercontent.com
           subjectRegexp: ^https://github\.com/andreaseri/gatewright/\.github/workflows/release\.yml@refs/tags/.+$
-          trustedRoot: files/trusted-roots/github.json
+          trustedRoot: ../files/trusted-roots/github.json   # relative to this file (spec 001)
     verify:
       bundle: { signers: [config-pipeline-prod] }    # mode enforce by default
       wasm:   { signers: [gatewright-release], mode: warn }
