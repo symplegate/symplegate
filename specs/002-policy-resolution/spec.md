@@ -390,7 +390,7 @@ The definition's `configSchema` states per property how values of different leve
 | `max` | ordered | set a value greater than or equal to the inherited one | the largest wins |
 | `intersect` | array | set a subset of the inherited value | the intersection, which must not be empty |
 
-- **Ordered types:** numbers; durations, i.e. strings with `x-type: duration` of the form `<integer>(ms|s|m|h)`, by length of time; strings with `enum`, by their position in the enum (the first is the lowest); booleans, `false` before `true`.
+- **Ordered types:** numbers; durations, i.e. strings with `x-type: duration`, by length of time; strings with `enum`, by their position in the enum (the first is the lowest); booleans, `false` before `true`.
 - **Example for an enum:** `mode: { enum: [report, reject], x-merge: max }` lets lower levels change `report` to `reject`, never back; a platform binding can thus require `reject` in prod (decided, concept, open decision 7).
 - **Subsets:** array elements are compared by equality. For items with `x-type: cidr`, an element is in the inherited value if it lies inside one of its networks, e.g. `10.20.0.0/16` inside `10.0.0.0/8`.
 - **Objects** without `x-merge` are merged property by property. On an object, only `override` is allowed; it replaces the whole object.
@@ -399,7 +399,27 @@ The definition's `configSchema` states per property how values of different leve
 - **Completeness:** spec 001 checks each entry's `config` against `configSchema` without `required`, so a lower level can name only the property it tightens. After merging, the instance's configuration must satisfy the full schema, including `required` (`RESOLVE_CONFIG`). Defaults of the schema are applied after merging and before this check, so a `required` property with a default is never missing.
 - **Provenance:** for every property, the resolved model records the level and the entry that set the final value, or the API field for `x-from`.
 
-Violations: changing a locked value is `RESOLVE_LOCKED`; a value against the direction of `min`, `max` or `intersect` is `RESOLVE_LOOSENED`; different values for a locked or `override` property on the same level are `RESOLVE_CONFLICT`.
+### Durations and networks
+
+Proposal. Spec 001 accepts `x-type: duration` and `x-type: cidr` without checking a value against them. With this spec they restrict a value like `pattern` does. Like `pattern` they apply only to strings, so a definition puts `type: string` next to them.
+
+- **`duration`:** `<integer>(ms|s|m|h)`, digits only, e.g. `5s`, and not longer than Go's `time.Duration` can hold. `0s` is allowed.
+- **`cidr`:** `<address>/<length>` with an IPv4 or IPv6 address without a zone, whose bits behind the length are all zero: `10.0.0.0/8`, but neither `10.1.2.3/8` nor `10.1.2.3`. A single address is `10.1.2.3/32`. Envoy sets the bits behind the length to zero without a message (documented in the source, `cidr_range.cc` in v1.40.2), so a wrong length would otherwise allow a larger network than the address suggests.
+
+A value of another form violates the `configSchema`. It is reported at the value with the code of its place: `POLICY_CONFIG` in a policy entry, `PLAN_RATE_LIMIT` in a plan, `CONTRACT_OVERRIDE` in a contract, and `DEF_SCHEMA_INVALID` for a `default`, `const` or item of `enum` or `examples` in the definition itself.
+
+### Where the keywords are found
+
+Proposal. A `configSchema` may use references and combinations such as `allOf` (spec 001). How a property is merged must be certain before its value is known. Merging therefore reads `x-merge`, `x-type: duration`, `x-type: cidr`, `x-from`, `type`, `enum` and `default` of a property only from the subschemas that apply to it whatever the configuration contains: those reached from the root through `properties`, `additionalProperties`, `$ref` and `allOf`, and for the elements of an array also through `items`.
+
+- An `x-merge` or `x-from` that is reached in any other way, e.g. below `anyOf`, `if`, `patternProperties` or `$dynamicRef`, is `DEF_MERGE` at the keyword, so that it is never ignored silently. The same applies to both below `items`, because an array is merged as a whole, and to `x-from` below `additionalProperties`, because no property is named there. This holds even if the same subschema is also reached in an allowed way; the keyword then belongs next to the `$ref`.
+- If several of these subschemas apply to one property and state the same keyword, they must state the same value; otherwise it is `DEF_MERGE` at the later one in the file.
+- A property for which no `x-merge` is found is locked.
+- Checking a value against the schema is not affected: there every keyword applies where draft 2020-12 applies it, also `duration` and `cidr` below `anyOf`. Credentials are found as spec 001 defines.
+
+### Violations
+
+Changing a locked value is `RESOLVE_LOCKED`; a value against the direction of `min`, `max` or `intersect` is `RESOLVE_LOOSENED`; different values for a locked or `override` property on the same level are `RESOLVE_CONFLICT`.
 
 ```yaml
 # platform/policy-bindings/internal-networks.yaml, level platform
@@ -682,7 +702,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `BINDING_ONEOF_CATEGORY` | error | a definition in `oneOf` has another category than `category` |
 | `BINDING_NO_MATCH` | warning | the binding matches no API in any of its environments; only with `--context repository` |
 | `DEF_FACT_UNPROVIDED` | warning | a definition requires a fact that no definition in the platform provides |
-| `DEF_MERGE` | error | `x-merge` on a type that does not support it, e.g. `min` on a string without `enum` or `x-type: duration`, `intersect` on a scalar |
+| `DEF_MERGE` | error | `x-merge` on a type that does not support it, e.g. `min` on a string without `enum` or `x-type: duration`, `intersect` on a scalar; `x-merge` or `x-from` where merging does not find it; subschemas that contradict each other for one property (see Where the keywords are found) |
 | `POLICY_NAME_RESERVED` | error | the prefix `gwr-` in the name of a `PolicyDefinition` that is no standard policy, in the name of a `Policy` or in the `id` of an entry (see Reserved names) |
 
 ### Resolution
@@ -747,12 +767,14 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 28. An API in `sales/orders` with `gwr-jwt@1` and a route `GET /health` with `drop: [gwr-jwt]`: that route has no `gwr-jwt`; every other route and the default route keep it. `drop: [gwr-client-contract]` where `prod-baseline` requires it produces `RESOLVE_DROP_REQUIRED` for `prod`; `drop: [waf]` without such an API entry produces `RESOLVE_DROP_UNKNOWN`. With a platform requirement `{ category: authentication, oneOf: [gwr-jwt@1] }`, `drop: [gwr-jwt]` produces `RESOLVE_REQUIREMENT_UNMET` on that route.
 29. A definition `geo-block` with `requires: [geo-country]` runs before `geo-lookup` with `provides: [geo-country]` in a route chain: `RESOLVE_DEPENDENCY`; after it, no finding. A definition with `requires: [geo-countyr]` produces `DEF_FACT_UNPROVIDED`.
 30. A definition `gwr-geo-block`, a platform `Policy` named `gwr-audit`, one with this key in `group.yaml` and an entry with `id: gwr-headers` each produce `POLICY_NAME_RESERVED` at the name. The definitions `gwr-jwt` and `geo-block` produce no finding, and neither does a definition `strict-oas-validation` with the service of `gwr-oas-validation`.
+31. For `gwr-ip-allow-list@1`, the values `10.0.0.0/99`, `foo`, `10.1.2.3/8` and `10.1.2.3` in `allow` produce one `POLICY_CONFIG` each, at the value, and `2001:db8::/32` produces none. With `per` marked `x-type: duration`, `per: five minutes` produces `POLICY_CONFIG` in an entry and `PLAN_RATE_LIMIT` in a plan; as the `default` of the definition it produces `DEF_SCHEMA_INVALID`.
+32. An `x-merge: min` that a property gets through `$ref` or `allOf` works like one written at the property. Below `anyOf` it produces `DEF_MERGE`, and so do `x-merge: min` and `x-merge: max` for the same property in two branches of `allOf`.
 
 ## Changes needed in other specs
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 001 | the standard policies in the examples get the prefix `gwr-`; `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION` and `CONTRACT_OVERRIDE` look for the definition `gwr-rate-limit` instead of `rate-limit`, and so do the descriptions in `group.json` and `contract.json` | open; not in this pull request, because spec 001 is being implemented |
+| 001 | the standard policies in the examples get the prefix `gwr-`; `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION` and `CONTRACT_OVERRIDE` look for the definition `gwr-rate-limit` instead of `rate-limit`, and so do the descriptions in `group.json` and `contract.json` | adopted; the code follows with the rules for plans and contracts |
 
 ## Open questions
 

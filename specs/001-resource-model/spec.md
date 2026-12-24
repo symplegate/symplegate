@@ -50,7 +50,7 @@ Out of scope (later specs):
 - Rendering Envoy configuration (spec 003).
 - Resolving secrets, loading Wasm modules, the agent (spec 004).
 - `gwr client create` and `gwr access request` (spec 006, CLI for teams).
-- The `Gateway` kind, `gwr workload render` and `gwr workload verify` (later spec). This spec only validates the `local` block of a definition.
+- The kinds `Gateway` and `GatewayOverride` and `gwr workload render` ([spec 011](../011-workload/spec.md)), and `gwr workload verify` (V1). This spec only validates the `local` block of a definition.
 
 ## Inputs
 
@@ -188,14 +188,14 @@ spec:
         basic: { rateLimit: { requests: 10, per: 1s } }
         gold:  { rateLimit: { requests: 100, per: 1s } }
       policies:
-        - ref: jwt@1
+        - ref: gwr-jwt@1
           config: { issuer: https://login.example.com, audiences: [invoices] }
-        - ref: oas-validation@1            # takes the document from openapi (spec 008)
+        - ref: gwr-oas-validation@1        # takes the document from openapi (spec 008)
       routes:
         - path: /invoices
           methods: [POST]
           policies:
-            - ref: rate-limit@1
+            - ref: gwr-rate-limit@1
               config: { requests: 5, per: 1s }
 
   policies: {}                             # optional named policies of the group
@@ -208,7 +208,7 @@ spec:
 | --- | --- | --- |
 | `owner` | top level only | a single e-mail address without display name (see Groups and references), contact for all clients and APIs of the group; inherited by subgroups that do not set it |
 | `clients.<name>.clientId` | no | defaults to `<name>`; must be unique across all groups; any string, compared byte by byte |
-| `clients.<name>.credential.path` | no | overrides the secret location; default `<secretStore.pathPrefix>/<group-path>/<client>`, or `<group-path>/<client>` for an `env` store |
+| `clients.<name>.credential.path` | no | overrides the secret location; relative to `secretStore.pathPrefix`; default `<group-path>/<client>` (see Environment) |
 | `clients.<name>.credential.version` | no | pins the credential to one version of Vault KV version 2 (positive integer); without it the agent refreshes the newest value periodically, with it a rotation is a commit (spec 004) |
 | `apis.<name>.host` | yes | a lower-case DNS name without port, at most 253 characters; unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL with a host, an optional port and an optional path |
@@ -312,7 +312,7 @@ spec:
     pathPrefix: kv/gateway
 ```
 
-`secretStore` is required. `type` is `vault`, `file` or `env`; `env` is meant for local runs. `vault` requires `address` (an `http` or `https` URL), `auth` (`method: kubernetes` and `role`) and `pathPrefix`; `file` requires `pathPrefix`; `env` has no other field. `address` and `auth` are allowed only with `vault`. There is no `kubernetes` type, because the agent does not talk to the Kubernetes API; a Secret mounted as a volume works with `file` (decided, Andreas, 2026-12-22; spec 004). The secret store replaces a separate `SecretProvider` resource. A client's secret hash is found at `<pathPrefix>/<group-path>/<client>` unless the client overrides `credential.path`; an `env` store has no `pathPrefix`, so there it is `<group-path>/<client>`.
+`secretStore` is required. `type` is `vault`, `file` or `env`; `env` is meant for local runs. `vault` requires `address` (an `http` or `https` URL), `auth` (`method: kubernetes` and `role`) and `pathPrefix`; `file` requires `pathPrefix`; `env` has no other field. `address` and `auth` are allowed only with `vault`. There is no `kubernetes` type, because the agent does not talk to the Kubernetes API; a Secret mounted as a volume works with `file` (decided, Andreas, 2026-12-22; spec 004). The secret store replaces a separate `SecretProvider` resource. Every path of a credential in a resource, that is `credential.path` of a client and `credential` in `upstreamTls.clientCertificate` and in the config of a policy, is relative to `pathPrefix`, so the same path works in every environment. A client's secret hash is found at `<pathPrefix>/<group-path>/<client>` unless the client overrides `credential.path`, and then at `<pathPrefix>/<credential.path>`. An `env` store has no `pathPrefix`; it derives the name of the variable from the path alone (spec 004).
 
 `trust` is optional and holds the public keys or keyless identities whose signatures the environment accepts, and a verification mode per artifact class. Without it nothing is verified (decided). Fields, modes and their effect are defined in [spec 007](../007-artifact-signing/spec.md); `gwr validate` checks them with the rules under Trust. The schema requires the `name` of a signer, with the name pattern, and the `issuer` and `trustedRoot` of a `keyless` identity; `issuer` is an `https` URL with a host, an optional port and an optional path.
 
@@ -331,11 +331,11 @@ spec:
 ### PolicyDefinition
 
 ```yaml
-# platform/policy-definitions/rate-limit/1.0.0.yaml
+# platform/policy-definitions/gwr-rate-limit/1.0.0.yaml
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
 metadata:
-  name: rate-limit
+  name: gwr-rate-limit
   version: 1.0.0
 spec:
   interface:
@@ -377,13 +377,13 @@ spec:
 ```yaml
 implementation:
   type: extProc
-  service: oas
+  service: gwr-oas-validation-1-0-0
   local:                         # optional: runs in the gateway pod
-    image: registry.internal/gateway/validators/oas:1.0.0
+    image: registry.internal/gateway/validators/gwr-oas-validation:1.0.0
     digest: sha256:9c2f...
     resources: { cpu: 500m, memory: 256Mi }
   needs: [requestHeaders, requestBody]
-  timeout: 200ms
+  timeout: 5s
   onFailure: deny
 ```
 
@@ -400,7 +400,7 @@ Rules for the definition of APIs, as resources of their own on platform level or
 A policy entry appears in `apis.<name>.policies`, in `routes[].policies`, in a `Policy`, in `PolicyBinding.require` and as `Exemption.replacement`. It is exactly one of:
 
 ```yaml
-- ref: rate-limit@1          # definition reference
+- ref: gwr-rate-limit@1      # definition reference
   config: { ... }            # validated against the definition's configSchema, without required
   directions: [request]      # optional subset of the definition's directions
   id: add-team-headers       # optional: own instance instead of tightening (spec 002)
@@ -418,7 +418,7 @@ Each entry's `config` is checked against `configSchema` without `required`, beca
 
 Config properties marked `x-type: credential` take `{ credential: <path> }`, a location in the environment's secret store; below such a property only `POLICY_CREDENTIAL_LITERAL` is reported, never `POLICY_CONFIG`; a null there in a `GroupOverride` is `SCHEMA`, as everywhere in an override. Properties marked `x-type: file` take the path of a file, see Files.
 
-**Form.** `POLICY_ENTRY_FORM` checks an entry in two steps. With none of `ref`, `policy` and `category` it is one finding, at the start of the entry: the key of an entry in a map such as `replacement`, the first key of a list item, or the item itself if it is empty. With two or three of them it is one finding per one after the first in the file, at it, and nothing else of the entry is judged. With exactly one, each field that form does not take is one finding, at the later of the two fields: `oneOf` with `ref`; `config`, `id` and `oneOf` with `policy`; `config`, `id`, `directions` and `phase` with `category`. `category` without `oneOf` is one finding at `category`, and an empty `oneOf` next to it one at the `oneOf`. An entry with `POLICY_ENTRY_FORM` is checked for nothing else than its references and `POLICY_PHASE_OUTSIDE_BINDING`: `POLICY_CONFIG`, `POLICY_CREDENTIAL_LITERAL` and `POLICY_DIRECTION` skip it, and `POLICY_DUPLICATE_IN_CHAIN` does not count it, because what its fields mean depends on its form.
+**Form.** `POLICY_ENTRY_FORM` checks an entry in two steps. With none of `ref`, `policy` and `category` it is one finding, at the start of the entry: the key of an entry in a map such as `replacement`, the first key of a list item, or the item itself if it is empty. With two or three of them it is one finding per one after the first in the file, at it, and nothing else of the entry is judged. With exactly one, each field that form does not take is one finding, at the later of the two fields: `oneOf` with `ref`; `config`, `id` and `oneOf` with `policy`; `config`, `id`, `directions` and `phase` with `category`. `category` without `oneOf` is one finding at `category`, and an empty `oneOf` next to it one at the `oneOf`. An entry with `POLICY_ENTRY_FORM` is checked for nothing else than its references and `POLICY_PHASE_OUTSIDE_BINDING`, and with `category` only for its references, because a `phase` next to `category` is only `POLICY_ENTRY_FORM`: `POLICY_CONFIG`, `POLICY_CREDENTIAL_LITERAL` and `POLICY_DIRECTION` skip it, and `POLICY_DUPLICATE_IN_CHAIN` does not count it, because what its fields mean depends on its form.
 
 **Phase.** `POLICY_PHASE_OUTSIDE_BINDING` points to the key `phase` of an entry, and to the key `place` of a group's binding, once per binding. A key counts whatever its value, also `place: []`. An exemption's `replacement` is outside a platform `PolicyBinding`, also on the platform.
 
@@ -469,7 +469,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 - A part of a resource with a `SCHEMA` finding is not checked by the rules: the client, API, plan, route, policy entry, signer or named entry that contains it, or else the field or list item the finding is about, which for a missing field is that field and not the one the finding points to. Its name still counts as a reference target. A named entry is an entry of `policies`, `policyBindings`, `exemptions`, `rulesets` or a ruleset's `rules`, or the `spec` of a platform `Policy`, `PolicyBinding`, `Exemption` or `Ruleset`. In a `GroupOverride` such a part is not merged, so `group.yaml` keeps its own, and not checked for `OVERRIDE_STRUCTURE`; inside a list item of the override, which replaces the item of `group.yaml` as a whole, it is only left out of the checks. The same part of the merged result is not checked in that environment; a part not checked in `group.yaml` is not checked in any environment.
 - Where a code names the problem more precisely, `REF_NOT_FOUND` is not reported: `CONTRACT_PLAN`, `CONTRACT_ENVIRONMENT`, `API_ENVIRONMENT`, `OVERRIDE_ENVIRONMENT`, and `EXEMPTION_WILDCARD` for a `scope.api` with `*`, which gets no `REF_FORM` either. A check that depends on a reference that failed is skipped, for example `CONTRACT_PLAN` when the contract's API does not exist.
 - A reference gets at most one finding of `REF_CROSS_GROUP`, `REF_FORM`, `REF_NOT_FOUND` and `REF_VERSION`, the first that applies in this order; a reference with `REF_CROSS_GROUP` or `REF_FORM` is not looked up.
-- A part that a code other than `SCHEMA` reports, such as an entry with `POLICY_ENTRY_FORM`, still has its references checked. An entry with `POLICY_ENTRY_FORM` is not checked by the other rules on entries, except `POLICY_PHASE_OUTSIDE_BINDING` (see Policy entries).
+- A part that a code other than `SCHEMA` reports, such as an entry with `POLICY_ENTRY_FORM`, still has its references checked. An entry with `POLICY_ENTRY_FORM` is not checked by the other rules on entries, except `POLICY_PHASE_OUTSIDE_BINDING` if it has no `category` (see Policy entries).
 
 **Findings that involve two resources.** `API_HOST_DUPLICATE`, `CLIENT_ID_DUPLICATE`, `DEF_SERVICE_IMAGE_CONFLICT` and `LOAD_DUPLICATE` compare every occurrence with the first one in sort order (file, line, column) and report one finding per occurrence that conflicts with it. An occurrence is at the value such a finding points to (`clientId`, or the client's key if `clientId` is defaulted, and `host`), in an environment at the merged value. Such a finding belongs to both resources and points to the one in scope; if both are, to the later one, except that a finding that occurs only after merging points to the first one if only that one comes from an override file. It names the other one: `LOAD_DUPLICATE` by its position, the others by reference, so that a merged position does not change the message. In an environment the first occurrence can be another resource, for example when the first API does not exist there; the finding that names it is another finding and is reported as well, with the suffix.
 
@@ -556,13 +556,13 @@ A version check that depends on the secret store is skipped in an environment wh
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `PLAN_RATE_LIMIT` | error | `plans.<name>.rateLimit` violates the `configSchema` of the `rate-limit` definition with the highest version, including `required` |
-| `PLAN_NO_DEFINITION` | error | an API has plans but no `rate-limit` definition exists; once per API, at `plans` |
+| `PLAN_RATE_LIMIT` | error | `plans.<name>.rateLimit` violates the `configSchema` of the `gwr-rate-limit` definition with the highest version, including `required` |
+| `PLAN_NO_DEFINITION` | error | an API has plans but no `gwr-rate-limit` definition exists; once per API, at `plans` |
 | `CONTRACT_PLAN` | error | plan does not exist in that API |
 | `CONTRACT_ENVIRONMENT` | error | an environment that does not exist |
 | `CONTRACT_API_ENVIRONMENT` | error | the contract lists an environment in which the API does not exist; without a list, it applies wherever the API exists |
 | `CONTRACT_SUSPENDED_REASON` | error | `suspended: true` without `reason` |
-| `CONTRACT_OVERRIDE` | error | an `overrides` key is not declared under `properties` of the `configSchema` of the `rate-limit` definition with the highest version, or its value violates the schema of that property |
+| `CONTRACT_OVERRIDE` | error | an `overrides` key is not declared under `properties` of the `configSchema` of the `gwr-rate-limit` definition with the highest version, or its value violates the schema of that property |
 | `CONTRACT_EXPIRED` | warning | `expires` lies before the validation date; the contract grants no access |
 | `CONTRACT_EXPIRING` | warning | `expires` is the validation date or one of the 30 days after it |
 
@@ -734,7 +734,7 @@ With exit code 2, gwr prints one line `gwr: <message>` on standard error and not
 
 ## Acceptance criteria
 
-1. The examples from this spec in the example arrangement, completed where they elide values with `...` (groups `billing`, `sales` and `sales/orders` with `group.yaml`, one `GroupOverride`, two contracts, environments `test` and `prod`, definitions `rate-limit`, `jwt` and `oas-validation`), validate with `gwr validate --platform platform/ --source groups/ --now 2027-06-01` with exit code 0 and no findings. The same resources in another arrangement (other names of directories and files, `.yml`, several resources in one file, paths of named files adapted) give the same result, and so does one source per group.
+1. The examples from this spec in the example arrangement, completed where they elide values with `...` (groups `billing`, `sales` and `sales/orders` with `group.yaml`, one `GroupOverride`, two contracts, environments `test` and `prod`, definitions `gwr-rate-limit`, `gwr-jwt` and `gwr-oas-validation`), validate with `gwr validate --platform platform/ --source groups/ --now 2027-06-01` with exit code 0 and no findings. The same resources in another arrangement (other names of directories and files, `.yml`, several resources in one file, paths of named files adapted) give the same result, and so does one source per group.
 2. Every rule in this spec has at least one test case per clause that triggers exactly that finding, and the expected output is stored as a golden JSON file.
 3. A contract referencing plan `platinum`, which does not exist, produces exactly one `CONTRACT_PLAN` error with the correct file, line and column, and exit code 1.
 4. With `--source sales/orders=groups/sales/orders/`, a contract below that directory with `api: billing:invoices` produces `SOURCE_GROUP` at `api`, and so does a `Group` with `metadata.name: billing` at `metadata.name`; with `--source groups/` neither does. A `PolicyBinding` below a source produces `SOURCE_KIND`.
@@ -743,7 +743,7 @@ With exit code 2, gwr prints one line `gwr: <message>` on standard error and not
 7. A policy config value under an `x-type: credential` property written as a literal string produces `POLICY_CREDENTIAL_LITERAL`, and the literal does not appear in text, JSON or JUnit output.
 8. With `--now 2027-06-01`, a contract expiring on 2027-05-31 produces only the warning `CONTRACT_EXPIRED` and exit code 0; with `--strict`, exit code 1.
 9. `gwr validate` performs no network access (verified by running the test suite with networking disabled).
-10. Two definitions `oas-validation@1.0.0` and `oas-validation@1.1.0` with `service: oas` and different `local.digest` values produce exactly one `DEF_SERVICE_IMAGE_CONFLICT`; a `local` block without `digest` produces `SCHEMA`.
+10. Two definitions `gwr-oas-validation@1.0.0` and `gwr-oas-validation@1.1.0` with the same `service` and different `local.digest` values produce exactly one `DEF_SERVICE_IMAGE_CONFLICT`; a `local` block without `digest` produces `SCHEMA`.
 11. `gwr schema export` produces schemas that, with format assertion, accept every valid test resource and reject every `SCHEMA` test case, except those for an unknown or missing `kind`, for a document that is not a map and for a value that cannot be represented in JSON.
 12. Validating inputs with 50 groups, 200 clients, 100 APIs and 500 contracts completes in under 2 seconds on a CI runner.
 13. With an error in group `sales/orders`, `gwr validate --group billing` exits with code 0 and reports nothing from `sales/orders`; the contract of `billing` for `sales/orders:orders-app` still resolves that client.
