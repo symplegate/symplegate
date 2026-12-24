@@ -386,12 +386,13 @@ platform/
 ├── environments/<env>.yaml                    # incl. secret store
 ├── policy-definitions/<name>/<version>.yaml   # incl. Wasm image and digest
 ├── policies/  policy-bindings/  exemptions/  label-definitions/   # optional
-├── rulesets/  files/api-rules/                # optional, proposal: rules for API definitions (spec 008)
+├── rulesets/                                  # optional, proposal: rules for API definitions (spec 008)
+└── files/                                     # optional: api-rules/ (spec 008), policy-data/, trusted-roots/ (spec 007)
 groups/<path>/                                 # nested, e.g. groups/sales/orders/
 ├── group.yaml                                 # owner, clients, APIs with plans and policies
 ├── group.<env>.yaml                           # optional: values for one environment
 ├── contracts/<client-group-path>/<client>.<api>.yaml
-├── files/                                     # optional: api-specs/ (OAS, WSDL, XSD), api-rules/, policy-data/
+├── files/                                     # optional: api-specs/ (OAS, WSDL, XSD), api-rules/, ca-certificates/ (spec 004), policy-data/
 └── <subgroup>/                                # optional, same arrangement
 ```
 
@@ -424,7 +425,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 
 - **Contract to plan:** exactly one plan per contract, one plan in many contracts. A plan is the configuration of a rate limit per client: the `rateLimit` field is validated against the `configSchema` of the `gwr-rate-limit` definition. Further limits such as a daily quota get their own field later.
 - **Plan to API:** a plan always belongs to one API. `gold` at Orders and `gold` at Invoices are different plans.
-- **Client to API:** at most one contract per pair, guaranteed by the contract's file name. Environments are listed in the contract.
+- **Client to API:** at most one contract per pair: a contract's identity is its `client` and `api`, so a second contract for the same pair is `LOAD_DUPLICATE` (spec 001). Environments are listed in the contract.
 - **Client to secret:** the secret hash is found at `<pathPrefix>/<group-path>/<client>` in the environment's secret store, with up to two hashes for rotation.
 
 ```mermaid
@@ -489,7 +490,7 @@ spec:
   expires: 2027-12-31
 ```
 
-The consuming team requests access with `gwr access request`, which only writes the contract file into the provider's directory; the pipeline opens the pull request. Per `CODEOWNERS`, the providing team must approve. Changing the plan is also a change to the contract. `overrides` allows exceptions for individual contracts, for example `requests: 250`.
+The consuming team requests access with `gwr access request`, which only writes the contract file, to `-o <file>` or standard output (spec 006, not written); the pipeline opens the pull request. Per `CODEOWNERS`, the providing team must approve. Changing the plan is also a change to the contract. `overrides` allows exceptions for individual contracts, for example `requests: 250`.
 
 ### Suspending, Revoking and Expiring Contracts
 
@@ -917,7 +918,7 @@ spec:
 Proposal, details in [specs/009-api-documents](../specs/009-api-documents/spec.md). The OpenAPI or WSDL document of an API lies in the configuration repository, next to `group.yaml`. Teams name it once, in the field `openapi` or `wsdl` of the API; validator policies take it from there. Three things have a version: the policy (`gwr-oas-validation@1`), the API (`invoices-v2`) and the document (`1.5.0`).
 
 - **Import:** the pipeline of the team's own repository calls `gwr document import`, which copies the document with all files it references and sets the field. The pipeline opens the pull request. A link to a registry instead of the content would need network access in `validate` and hide the change from the review.
-- **Stage from the version** (decided, open decision 24): `1.5.0-dev.3` in `info.version` is in development and may change at any time, `1.5.0` is stable and never changes. WSDL has no version field; there the directory below the API counts, e.g. `files/api-specs/ledger/2.1.0/`. For OpenAPI this directory is optional but must match the document.
+- **Stage from the version** (decided, open decision 24): `1.5.0-dev.3` in `info.version` is in development and may change at any time, `1.5.0` is stable and never changes. WSDL has no version field; the API states the version next to the document, `wsdlVersion: 2.1.0` (proposal, spec 009). No version is taken from a directory name: one directory per version, e.g. `files/api-specs/ledger/2.1.0/`, is optional, and its name need not match the version.
 - **Per environment:** `group.yaml` names the stable document, `group.test.yaml` can override it with a development version. A ruleset keeps development versions out of `prod`.
 - **New API:** `environments: [test]` at the API keeps it out of `prod` until its first stable version.
 - **On the gateway,** every document lies with its referenced files in a directory named by its digest, so a request never sees a mix of old and new files (assessed).
@@ -1050,7 +1051,7 @@ Containers of a pod are fixed at deployment, so the agent cannot add a new servi
 
 | Level | What is deployed | What the agent loads at runtime | Change of the validator code |
 | --- | --- | --- | --- |
-| Native validators (E-11, E-12) | one container per validator type (OAS, WSDL), image and digest from the `PolicyDefinition`, rendered into the pod spec | OAS, WSDL and XSD files from the group's `files/` directory, delivered with the bundle | rollout of the pod |
+| Native validators (E-11, E-12) | one container per validator type (OAS, WSDL), image and digest from the `PolicyDefinition`, rendered into the pod spec | the OpenAPI and WSDL documents that the gateway's APIs name, with the files they refer to, e.g. XSD, delivered with the bundle | rollout of the pod |
 | Generic host (E-13) | one `ext_proc` host container | Wasm modules, run outside Envoy in a standalone runtime, one socket per policy | none, like Wasm in Envoy |
 
 The first level covers V-01 and V-02, where the specs change often and the validator engine rarely. The second level lets the same Wasm module run inside Envoy (`type: wasm`) or isolated (`type: extProc`) by changing only the `implementation` block.
@@ -1336,7 +1337,7 @@ Decided. All custom policies share one format, so the renderer needs one generic
 | Repository | Content | Maintained by |
 | --- | --- | --- |
 | `gatewright` (this one, mono-repo) | code of all components, schemas, standard catalog, Wasm modules, validators, deployment templates, docs, specs | gateway developers |
-| configuration repository, one or more per organization | `platform/` and `groups/` as in spec 001 | platform team and owning teams |
+| configuration repository, one or more per organization | platform and group resources and the files they name, in any arrangement, e.g. `platform/` and `groups/` as in the example arrangement of spec 001 | platform team and owning teams |
 
 The split between tool and configuration is already set in spec 001. Within the tool, one repository is proposed because:
 
@@ -1405,7 +1406,7 @@ gatewright/
 - **`internal/`** because there is no public Go API yet.
 - **`schemas/` at the top level:** editors and the non-Go parts reference the files directly, and `gwr schema export` writes the same files. A small package in `schemas/` embeds them, because `go:embed` cannot reach parent directories.
 - **Schemas check structure, rules check meaning:** decided (Andreas, 2026-12-22). The schemas check field names, types, fixed sets of values, required fields and value forms without a code of their own, such as a digest, a URL or a date. Every constraint with a finding code of its own, in any spec, is a rule in `gwr`, so a problem is reported once. Editors therefore see the structure but not those constraints.
-- **Spec 001 writes the schemas of the ten kinds of its layout:** decided (Andreas, 2026-12-22). They include the structural `Ruleset` schema and the fields that specs 002, 004, 007, 008 and 009 add, because unknown fields are errors; the rules of those specs stay with them. `promotion` in an `Environment` (spec 005) and the `Gateway` kind are not accepted until their specs add them to spec 001.
+- **Spec 001 writes the schemas of the ten kinds it validates:** decided (Andreas, 2026-12-22). They include the structural `Ruleset` schema and the fields that specs 002, 004, 007, 008 and 009 add, because unknown fields are errors; the rules of those specs stay with them. `promotion` in an `Environment` (spec 005) and the `Gateway` kind are not accepted until their specs add them to spec 001.
 - **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog. A command copies the catalog into a configuration repository, where it is committed (decided, open decision 12).
 - **Separate binaries for CLI and agent:** the agent holds the Vault token and needs neither the renderer nor the Envoy API types, so its image stays small and has fewer dependencies (assessed).
 - **End-to-end tests** run the gateway with the pinned Envoy and repeat everything that specs mark as tested with throwaway configurations, and close the remaining gaps such as `STRICT_DNS`.
