@@ -1,9 +1,6 @@
 package validate
 
 import (
-	"fmt"
-	"time"
-
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/schema"
@@ -21,10 +18,6 @@ var (
 	codeContractExpired         = finding.Define("CONTRACT_EXPIRED")
 	codeContractExpiring        = finding.Define("CONTRACT_EXPIRING")
 )
-
-// expiringDays is how many days after the validation date an expiry is
-// reported as close.
-const expiringDays = 30
 
 // contractPlan reports a contract whose plan does not exist in its API. It
 // is skipped when the API cannot be found, because REF_NOT_FOUND or
@@ -143,32 +136,16 @@ func contractOverride(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 func contractExpiry(ix *index.Index, ctx *index.RuleContext) []finding.Finding {
 	var out []finding.Finding
 	for _, c := range ix.Contracts {
-		if !c.Expires.Set() {
-			continue
+		date, ok := expiryDate(c.Expires)
+		if !ok {
+			continue // not set, or SCHEMA reports it
 		}
-		expires, err := time.Parse(time.DateOnly, c.Expires.V)
-		if err != nil {
-			continue // SCHEMA reports it
-		}
-		switch {
-		case expires.Before(ctx.Now):
+		switch expiryOf(date, ctx.Now) {
+		case expired:
 			out = append(out, warning(codeContractExpired, c.Expires.Node, c.Units, "%s: the contract expired at the end of %s and grants no access", c.Expires.Path, c.Expires.V))
-		case !expires.After(ctx.Now.AddDate(0, 0, expiringDays)):
-			out = append(out, warning(codeContractExpiring, c.Expires.Node, c.Units, "%s: the contract expires at the end of %s, %s", c.Expires.Path, c.Expires.V, until(ctx.Now, expires)))
+		case expiresSoon:
+			out = append(out, warning(codeContractExpiring, c.Expires.Node, c.Units, "%s: the contract expires at the end of %s, %s", c.Expires.Path, c.Expires.V, until(ctx.Now, date)))
 		}
 	}
 	return out
-}
-
-// until says how far a date lies after the validation date, both at
-// midnight UTC.
-func until(now, date time.Time) string {
-	switch days := int(date.Sub(now).Hours() / 24); days {
-	case 0:
-		return "the validation date"
-	case 1:
-		return "in 1 day"
-	default:
-		return fmt.Sprintf("in %d days", days)
-	}
 }

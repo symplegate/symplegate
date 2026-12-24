@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 16,
+      "message": "exemptions.slow.expires: the exemption expired at the end of 2027-05-31 and no longer applies"
+    },
+    {
+      "code": "EXEMPTION_EXPIRED",
+      "severity": "warning",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 12,
+      "column": 12,
+      "message": "expires: the exemption expired at the end of 2027-05-31 and no longer applies"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 2,
+    "files": 5
+  }
+}

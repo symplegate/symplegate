@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 16,
+      "message": "exemptions.long.expires: more than 180 days after the validation date; the latest allowed is 2027-11-28"
+    },
+    {
+      "code": "EXEMPTION_EXPIRED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 29,
+      "column": 16,
+      "message": "exemptions.old.expires: the exemption expired at the end of 2027-05-31 and no longer applies"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 34,
+      "column": 16,
+      "message": "exemptions.soon.expires: the exemption expires at the end of 2027-06-15, in 14 days"
+    },
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 37,
+      "column": 21,
+      "message": "exemptions.wild.scope.api: no wildcard; an exemption names one api"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 2,
+    "files": 5
+  }
+}

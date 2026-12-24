@@ -1,0 +1,54 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  trust:
+    signers:
+      - name: key-then-keyless
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MCowBQYDK2VwAyEA8HRzJeiBNn3+QJmnFVmsVpMOipmzOUk3jM3vCTg2k20=
+          -----END PUBLIC KEY-----
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: keyless-then-key
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/github.json
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MCowBQYDK2VwAyEA8HRzJeiBNn3+QJmnFVmsVpMOipmzOUk3jM3vCTg2k20=
+          -----END PUBLIC KEY-----
+      - name: neither
+      - name: both-subjects
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo
+          subjectRegexp: '^https://github\.com/org/repo$'
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: no-subject
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: empty-subject
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: ""
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: all-wrong
+        publicKey: "x"
+        keyless:
+          issuer: https://i.example
+          trustedRoot: ../files/trusted-roots/github.json
+    verify:
+      bundle:
+        signers: [key-then-keyless, keyless-then-key, neither, both-subjects, no-subject, empty-subject, all-wrong]

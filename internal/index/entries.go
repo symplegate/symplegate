@@ -41,6 +41,9 @@ type EntryList struct {
 	// Entries are the known entries, in their order; a list or entry that a
 	// SCHEMA finding leaves out is not listed.
 	Entries []*model.Entry
+	// CredentialsOnly marks the replacement of an exemption without ref,
+	// which only POLICY_CREDENTIAL_LITERAL checks (spec 001, Exemptions).
+	CredentialsOnly bool
 }
 
 // Platform reports whether the entries are written in a platform resource.
@@ -49,8 +52,8 @@ func (l EntryList) Platform() bool { return l.Group == nil }
 // GroupEntries returns the entry lists of every group of the variant, by
 // group path: of each API that exists in the variant and of its routes, its
 // named policies, the require of its bindings and the replacement of its
-// exemptions with ref; an exemption without ref, which has rule, gets no
-// check of its replacement here (spec 001, Exemptions).
+// exemptions; that of an exemption without ref is marked CredentialsOnly
+// (spec 001, Exemptions).
 func (ix *Index) GroupEntries() []EntryList {
 	var out []EntryList
 	for _, path := range slices.Sorted(maps.Keys(ix.Groups)) {
@@ -83,8 +86,8 @@ func (ix *Index) GroupEntries() []EntryList {
 			}
 		}
 		for _, e := range sorted(g.Exemptions) {
-			if !e.Unknown && e.Ref.Node != nil && e.Replacement.Set() {
-				add(Replacement, nil, e.Replacement.V)
+			if !e.Unknown && e.Replacement.Set() {
+				out = append(out, EntryList{Place: Replacement, Group: g, Units: g.Units, Entries: known([]*model.Entry{e.Replacement.V}), CredentialsOnly: e.Ref.Node == nil})
 			}
 		}
 	}
@@ -92,8 +95,9 @@ func (ix *Index) GroupEntries() []EntryList {
 }
 
 // PlatformEntries returns the entry lists of the platform's Policy,
-// PolicyBinding and Exemption resources, by kind and name, the last only
-// for an exemption with ref. They are the same in every variant.
+// PolicyBinding and Exemption resources, by kind and name; the replacement
+// of an exemption without ref is marked CredentialsOnly. They are the same
+// in every variant.
 func (ix *Index) PlatformEntries() []EntryList {
 	var out []EntryList
 	for _, name := range slices.Sorted(maps.Keys(ix.Policies)) {
@@ -108,8 +112,8 @@ func (ix *Index) PlatformEntries() []EntryList {
 	}
 	for _, name := range slices.Sorted(maps.Keys(ix.Exemptions)) {
 		e := ix.Exemptions[name]
-		if !e.Spec.Unknown && e.Spec.Ref.Node != nil && e.Spec.Replacement.Set() {
-			out = append(out, EntryList{Place: Replacement, Units: e.Units, Entries: known([]*model.Entry{e.Spec.Replacement.V})})
+		if !e.Spec.Unknown && e.Spec.Replacement.Set() {
+			out = append(out, EntryList{Place: Replacement, Units: e.Units, Entries: known([]*model.Entry{e.Spec.Replacement.V}), CredentialsOnly: e.Spec.Ref.Node == nil})
 		}
 	}
 	return out

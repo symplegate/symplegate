@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 21,
+      "message": "exemptions.slow.scope.api: no wildcard; an exemption names one api"
+    },
+    {
+      "code": "EXEMPTION_EXPIRED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 16,
+      "message": "exemptions.slow.expires: the exemption expired at the end of 2027-05-31 and no longer applies"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 4
+  }
+}

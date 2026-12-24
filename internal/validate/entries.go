@@ -42,10 +42,18 @@ func platformEntries(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 // entryLists checks each entry for its form and its phase. An entry with
 // POLICY_ENTRY_FORM is checked for nothing else, because what its fields
 // mean depends on its form; it is not counted for POLICY_DUPLICATE_IN_CHAIN
-// either. Its references are still checked, by the reference rules.
+// either. Its references are still checked, by the reference rules. The
+// replacement of an exemption without ref is checked only for
+// POLICY_CREDENTIAL_LITERAL, whatever its form.
 func entryLists(ix *index.Index, lists []index.EntryList) []finding.Finding {
 	var out []finding.Finding
 	for _, l := range lists {
+		if l.CredentialsOnly {
+			for _, e := range l.Entries {
+				out = append(out, entryConfig(ix, l, e, true)...)
+			}
+			continue
+		}
 		var formed []*model.Entry
 		for _, e := range l.Entries {
 			form := entryForm(l, e)
@@ -56,7 +64,7 @@ func entryLists(ix *index.Index, lists []index.EntryList) []finding.Finding {
 			}
 			formed = append(formed, e)
 			out = append(out, entryDirections(ix, l, e)...)
-			out = append(out, entryConfig(ix, l, e)...)
+			out = append(out, entryConfig(ix, l, e, false)...)
 		}
 		if l.Place == index.APIPolicies || l.Place == index.RoutePolicies || l.Place == index.Require {
 			out = append(out, duplicatesInList(l, formed)...)
@@ -295,10 +303,11 @@ func entryDirections(ix *index.Index, l index.EntryList, e *model.Entry) []findi
 
 // entryConfig checks the config of a ref entry against its definition's
 // configSchema, without required (POLICY_CONFIG), and that every value of a
-// credential property is { credential: <path> } (POLICY_CREDENTIAL_LITERAL).
-// It is skipped if the reference has a finding or its target is unknown, and
-// if the configSchema is invalid (DEF_SCHEMA_INVALID).
-func entryConfig(ix *index.Index, l index.EntryList, e *model.Entry) []finding.Finding {
+// credential property is { credential: <path> } (POLICY_CREDENTIAL_LITERAL),
+// only the latter if credentialsOnly. It is skipped if the reference has a
+// finding or its target is unknown, and if the configSchema is invalid
+// (DEF_SCHEMA_INVALID).
+func entryConfig(ix *index.Index, l index.EntryList, e *model.Entry, credentialsOnly bool) []finding.Finding {
 	if !e.Config.Set() {
 		return nil
 	}
@@ -327,6 +336,9 @@ func entryConfig(ix *index.Index, l index.EntryList, e *model.Entry) []finding.F
 	out := make([]finding.Finding, 0, len(vs))
 	for _, v := range vs {
 		f := v.Finding
+		if credentialsOnly && f.Code != codePolicyCredential {
+			continue
+		}
 		f.Parts = append([]finding.Position{pos(e.Ref.Node)}, configParts(e.Config.Node, v.Location)...)
 		out = append(out, f)
 	}

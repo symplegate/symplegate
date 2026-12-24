@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 16,
+      "column": 26,
+      "message": "trust.signers[0].keyless.subjectRegexp: not a regular expression of Go's regexp syntax (RE2)"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 21,
+      "column": 26,
+      "message": "trust.signers[1].keyless.subjectRegexp: must start with ^ and end with an unescaped $, and be anchored at both ends"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 26,
+      "column": 26,
+      "message": "trust.signers[2].keyless.subjectRegexp: must start with ^ and end with an unescaped $, and be anchored at both ends"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 31,
+      "column": 26,
+      "message": "trust.signers[3].keyless.subjectRegexp: must start with ^ and end with an unescaped $, and be anchored at both ends"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 36,
+      "column": 26,
+      "message": "trust.signers[4].keyless.subjectRegexp: must start with ^ and end with an unescaped $, and be anchored at both ends"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 41,
+      "column": 26,
+      "message": "trust.signers[5].keyless.subjectRegexp: must start with ^ and end with an unescaped $, and be anchored at both ends"
+    },
+    {
+      "code": "TRUST_SIGNER_INVALID",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 46,
+      "column": 26,
+      "message": "trust.signers[6].keyless.subjectRegexp: must start with ^ and end with an unescaped $, and be anchored at both ends"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 1
+  }
+}

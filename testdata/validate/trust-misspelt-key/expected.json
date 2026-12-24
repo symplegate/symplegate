@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "TRUST_SIGNERS_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 25,
+      "column": 7,
+      "message": "trust.verify.bundle: signers is missing; mode enforce needs at least one signer"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 25,
+      "column": 17,
+      "message": "trust.verify.bundle.signer: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/staging.yaml",
+      "line": 24,
+      "column": 5,
+      "message": "trust.verfy: unknown field"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 2
+  }
+}

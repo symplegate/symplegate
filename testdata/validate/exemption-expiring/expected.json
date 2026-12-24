@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 16,
+      "message": "exemptions.tomorrow.expires: the exemption expires at the end of 2027-06-02, in 1 day"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 33,
+      "column": 16,
+      "message": "exemptions.last-day.expires: the exemption expires at the end of 2027-07-01, in 30 days"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 11,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-01, the validation date"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 3,
+    "files": 6
+  }
+}

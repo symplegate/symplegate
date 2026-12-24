@@ -1,0 +1,55 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  trust:
+    signers:
+      - name: config-pipeline-prod
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MCowBQYDK2VwAyEA8HRzJeiBNn3+QJmnFVmsVpMOipmzOUk3jM3vCTg2k20=
+          -----END PUBLIC KEY-----
+      - name: p256
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEPkVjuEZz5mImnt6/nbqH7a6WoHAf
+          Mewlg7i0dMyIJlLZ6d6D8QAyT3fULuTtFxw/NAORhZ8PIjWlRWFHrbpREQ==
+          -----END PUBLIC KEY-----
+      - name: p384
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEJkWOXsiludc3YeoAEyLeWe5h9VTmEecM
+          YQUHYcmuGvKTEqalNksX0/9QevtUMe/Ubt8zseeleRjbgEoxMUeZHmEY8ZNXOqkr
+          TuW26uUW/0qmtxjf4dE3CAxQXOeMMqhC
+          -----END PUBLIC KEY-----
+      - name: rsa
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2QlGhVQ0n5jwC0+Y4hdE
+          5qNpaXjrArBvp6VipAODAui7+a5eR37vSbRi2MUiz0DEUEubYa/VVv/pPPkSRYJx
+          LhkMM9I+qiZstWNCwHL9Gyvs1IVVd9RM0deSrJAGU1bWWYHFflryu+zfovmHJyN2
+          LScEqmMTjvvRfM8jgufreDWo0gDDTSmnYvCEgr/bhxSIOUYT1uIaceJ9YubpPX1h
+          OgtfeG6pvijbbiFXsRFbrERU4KIscOHZe0LBzRap0LWOvUDdrdP+v7eIbjP9kXD3
+          Hxf2YyfvqOKgsT73AT7YC02Lbd9AP7VffFxC0Psi3OUfLc8p/M9s8tOZC0fcDee+
+          IQIDAQAB
+          -----END PUBLIC KEY-----
+      - name: release
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/github.json
+      - name: tags
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: '^https://github\.com/org/repo/\.github/workflows/release\.yaml@refs/tags/v.+$'
+          trustedRoot: ../files/trusted-roots/github.json
+    verify:
+      bundle: { signers: [config-pipeline-prod, p256] }
+      wasm: { signers: [p384, rsa] }
+      image: { mode: warn, signers: [release, tags] }

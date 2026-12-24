@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "TRUST_SIGNER_UNUSED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 18,
+      "column": 15,
+      "message": "trust.signers[1].name: signer \"envoy-mirror\" is listed by no class under verify"
+    },
+    {
+      "code": "TRUST_SIGNER_UNUSED",
+      "severity": "warning",
+      "file": "platform/environments/test.yaml",
+      "line": 13,
+      "column": 15,
+      "message": "trust.signers[0].name: signer \"config-pipeline-test\" is listed by no class under verify"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 2,
+    "files": 2
+  }
+}

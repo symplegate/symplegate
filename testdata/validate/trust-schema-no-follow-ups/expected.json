@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/dev.yaml",
+      "line": 25,
+      "column": 48,
+      "message": "trust.verify.bundle.signers[1]: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 26,
+      "column": 7,
+      "message": "trust.verify.bundel: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 27,
+      "column": 21,
+      "message": "trust.verify.wasm.mode: must be one of enforce, warn, off"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/qa.yaml",
+      "line": 26,
+      "column": 16,
+      "message": "trust.verify.release: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/staging.yaml",
+      "line": 18,
+      "column": 13,
+      "message": "trust.verify: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/test.yaml",
+      "line": 26,
+      "column": 25,
+      "message": "trust.verify.image.signers: must be a list"
+    }
+  ],
+  "summary": {
+    "errors": 6,
+    "warnings": 0,
+    "files": 5
+  }
+}

@@ -142,6 +142,7 @@ Pinned by tests in `internal/source` and `internal/schema`, except the facts und
 - `golang.org/x/mod/semver` needs the `v` prefix and accepts `v1`; gwr checks the version form itself.
 - cobra: `StringSlice` for `--group` and `--env`, `StringArray` for `-f`, `--platform` and `--source`. JSON is written with `SetEscapeHTML(false)`, otherwise `<stdin>` is escaped.
 - `go test ./... -update` fails in packages that do not define the flag, and benchmarks do not run in `go test ./...`; hence the environment variable and the plain timing test below.
+- `encoding/pem` skips text before a block, skips a malformed block and returns the next one, and accepts header lines; `internal/trust` therefore checks that a `publicKey` is one block with nothing but whitespace around it. `crypto/x509` parses X25519 keys (`*ecdh.PublicKey`) and P-224 and P-521 keys (`*ecdsa.PublicKey`) without an error, RSA keys that `crypto/rsa` never verifies with (an even modulus, an exponent below 3, even or above 2³¹−1), and Ed25519 keys off the curve or of small order; `crypto/ed25519` accepts a forged signature for a small-order key. Type, curve, RSA parameters and the Ed25519 point are checked after parsing, the point with `math/big`. Pinned by `TestLibraryFacts` and `TestX509ParsesKeysOutsideTheAllowedSet` in `internal/trust`.
 
 ## Testing
 
