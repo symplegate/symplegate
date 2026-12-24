@@ -209,23 +209,23 @@ func TestJSONSchemaPropertyNamesCauseLocation(t *testing.T) {
 	}
 }
 
-// The location of a PropertyNames error is the validator's own slice, not a
-// copy: validating later properties overwrites its tokens, while its length
-// stays right. Check rebuilds it from the parent error (namesLocation). If
-// this test fails, the library copies it now and namesLocation can go.
-func TestJSONSchemaPropertyNamesLocationIsShared(t *testing.T) {
+// The location of a PropertyNames error is a copy, as for every other error:
+// validating later properties does not overwrite it. The release shares the
+// validator's own slice; the copy in third_party/jsonschema changes that
+// (third_party/README.md). If this test fails, the change is missing.
+func TestJSONSchemaPropertyNamesLocationIsCopied(t *testing.T) {
 	s, err := compile(t, newCompiler(), map[string]string{
 		"k.json": `{"type":"object","properties":{
 			"a":{"type":"object","properties":{"m":{"type":"object","propertyNames":{"pattern":"^[a-z]+$"}}}},
-			"b":{"type":"string"}}}`,
+			"b":{"type":"object","properties":{"n":{"type":"object"}}}}}`,
 	}, "k.json")
 	if err != nil {
 		t.Fatalf("compile: %v", err)
 	}
-	var ve *jsonschema.ValidationError
-	found := false
-	for range 20 { // map order decides whether b is validated after a
-		if !errors.As(s.Validate(map[string]any{"a": map[string]any{"m": map[string]any{"Bad": 1}}, "b": "x"}), &ve) {
+	for range 50 { // map order decides whether b is validated after a
+		var ve *jsonschema.ValidationError
+		v := map[string]any{"a": map[string]any{"m": map[string]any{"Bad": 1}}, "b": map[string]any{"n": map[string]any{}}}
+		if !errors.As(s.Validate(v), &ve) {
 			t.Fatal("no validation error")
 		}
 		var pn *jsonschema.ValidationError
@@ -239,16 +239,9 @@ func TestJSONSchemaPropertyNamesLocationIsShared(t *testing.T) {
 			}
 			e = e.Causes[0]
 		}
-		if pn == nil || len(pn.InstanceLocation) != 2 {
-			t.Fatalf("got %+v, want a PropertyNames error with two tokens", pn)
+		if pn == nil || !slices.Equal(pn.InstanceLocation, []string{"a", "m"}) {
+			t.Fatalf("got %+v, want a PropertyNames error at [a m]", pn)
 		}
-		if !slices.Equal(pn.InstanceLocation, []string{"a", "m"}) {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Error("the location was never overwritten: the library may copy it now")
 	}
 }
 

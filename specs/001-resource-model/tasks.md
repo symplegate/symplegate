@@ -79,9 +79,9 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Rules: plans and contracts
 
-- [ ] Names of the standard policies (decided, open decision 29 of the concept): `gwr-rate-limit`, `gwr-jwt` and `gwr-oas-validation` in `valid-examples`, its two variants and every case whose API has plans, and in the two descriptions in `schemas/v1alpha1/group.json` and `contract.json`
-- [ ] `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION`
-- [ ] `CONTRACT_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT`, `CONTRACT_SUSPENDED_REASON`, `CONTRACT_OVERRIDE`, `CONTRACT_EXPIRED`, `CONTRACT_EXPIRING`
+- [x] Names of the standard policies (decided, open decision 29 of the concept): `gwr-rate-limit`, `gwr-jwt` and `gwr-oas-validation` in `valid-examples`, its two variants and every case whose API has plans, and in the two descriptions in `schemas/v1alpha1/group.json` and `contract.json`
+- [x] `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION`
+- [x] `CONTRACT_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT`, `CONTRACT_SUSPENDED_REASON`, `CONTRACT_OVERRIDE`, `CONTRACT_EXPIRED`, `CONTRACT_EXPIRING`
 
 ## Rules: exemptions and trust
 

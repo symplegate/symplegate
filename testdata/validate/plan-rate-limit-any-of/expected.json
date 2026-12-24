@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 29,
+      "message": "apis.invoices.plans.gold.rateLimit: matches none of the forms that the configSchema allows here"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

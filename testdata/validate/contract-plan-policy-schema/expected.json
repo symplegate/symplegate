@@ -13,7 +13,7 @@
       "severity": "error",
       "file": "groups/billing/group.yaml",
       "line": 17,
-      "column": 32,
+      "column": 36,
       "message": "apis.invoices.policies[0].confg: unknown field"
     }
   ],

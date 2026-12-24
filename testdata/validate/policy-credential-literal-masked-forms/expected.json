@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 33,
+      "message": "policies.deep.config.a.<key>.<key>: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 30,
+      "message": "policies.list.config.a.<key>.<key>[1]: the same as policies.list.config.a.<key>.<key>[0]"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 12,
+      "message": "policies.ends.config.a: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 22,
+      "message": "policies.ends.config.a.<key>[1]: the same as policies.ends.config.a.<key>[0]"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 21,
+      "column": 20,
+      "message": "policies.ends.config.a.<key>.c: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 20,
+      "message": "policies.ends.config.a.<key> c: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 20,
+      "message": "policies.ends.config.a.<key>,c: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 20,
+      "message": "policies.ends.config.a.<key>)c: must be a string"
+    }
+  ],
+  "summary": {
+    "errors": 8,
+    "warnings": 0,
+    "files": 8
+  }
+}

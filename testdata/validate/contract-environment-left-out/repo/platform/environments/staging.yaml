@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1
+kind: Environment
+metadata:
+  name: staging
+spec:
+  secretStore:
+    type: file
+    pathPrefix: /var/run/secrets/gateway

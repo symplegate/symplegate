@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 8,
+      "column": 10,
+      "message": "overrides.key: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/reports.invoices.yaml",
+      "line": 8,
+      "column": 32,
+      "message": "overrides.key.<key>: the value cannot be represented in JSON"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 8
+  }
+}

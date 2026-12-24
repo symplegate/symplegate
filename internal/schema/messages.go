@@ -264,6 +264,100 @@ func (ks *kindSchemas) thenCondition(schemaURL string) (condition, bool) {
 	return ks.condition(file, strings.TrimSuffix(fragment, "/then")+"/if")
 }
 
+// thenCondition returns the condition of the if whose then reports a
+// Required error at loc. In a configSchema the if must test exactly one
+// field of that map by const, enum or presence, and the field must be
+// present (spec 001, Plans and contracts, Required properties); otherwise
+// the error is reported at the key of the map.
+func (c *checker) thenCondition(ks *kindSchemas, schemaURL string, loc []string) (condition, bool) {
+	if !strings.HasPrefix(schemaURL, configURL+"#") {
+		return ks.thenCondition(schemaURL)
+	}
+	p, ok := readPointer(strings.TrimPrefix(schemaURL, configURL+"#"))
+	if !ok || c.config == nil || !p.endsWithKeyword("then") {
+		return condition{}, false
+	}
+	node, ok := walkTokens(c.config, append(slices.Clip(p.tokens[:len(p.tokens)-1]), "if"))
+	if !ok {
+		return condition{}, false
+	}
+	cond, ok := configCondition(node)
+	if !ok {
+		return condition{}, false
+	}
+	if _, _, present := c.root.At(child(loc, cond.field)); !present {
+		return condition{}, false
+	}
+	return cond, true
+}
+
+// annotations are the keywords of a schema that test nothing: those of the
+// meta-data and content vocabularies, and format, which gwr does not assert.
+var annotations = map[string]bool{"$comment": true, "title": true, "description": true, "default": true, "deprecated": true, "readOnly": true, "writeOnly": true, "examples": true, "format": true, "contentEncoding": true, "contentMediaType": true, "contentSchema": true}
+
+// configCondition reads an if of a configSchema that tests exactly one
+// field: { properties: { f: { const } } } or with enum, optionally with
+// required: [f], or { required: [f] } alone, beside annotations and type
+// only. type changes nothing, because a required error arises only on a
+// map; a true schema of f, like an empty one, and an empty properties test
+// nothing (spec 001, Required properties).
+func configCondition(node any) (condition, bool) {
+	m, ok := node.(map[string]any)
+	if !ok {
+		return condition{}, false
+	}
+	var required string
+	for k, v := range m {
+		switch {
+		case annotations[k], k == "properties", k == "type":
+		case k == "required":
+			req, _ := v.([]any)
+			if len(req) != 1 {
+				return condition{}, false
+			}
+			if required, ok = req[0].(string); !ok {
+				return condition{}, false
+			}
+		default:
+			return condition{}, false
+		}
+	}
+	props, isMap := m["properties"].(map[string]any)
+	if _, has := m["properties"]; has && (!isMap || len(props) > 1) {
+		return condition{}, false
+	}
+	for name, p := range props {
+		if required != "" && required != name {
+			return condition{}, false
+		}
+		if p == true {
+			p = map[string]any{}
+		}
+		ps, ok := p.(map[string]any)
+		if !ok {
+			return condition{}, false
+		}
+		tests := 0
+		for k := range ps {
+			switch {
+			case annotations[k]:
+			case k == "const", k == "enum":
+				tests++
+			default:
+				return condition{}, false
+			}
+		}
+		if tests == 0 && required == "" {
+			return condition{}, false // an empty schema tests nothing
+		}
+		return condition{field: name, value: tests > 0}, true
+	}
+	if required == "" {
+		return condition{}, false
+	}
+	return condition{field: required}, true
+}
+
 // elseConditions returns the conditions of the chain of ifs whose last else
 // holds schemaURL, outermost first: a field required there is needed when
 // none of them holds.

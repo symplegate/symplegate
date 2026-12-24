@@ -28,7 +28,7 @@
         "suspended": { "type": "boolean" },
         "reason": { "type": "string" },
         "overrides": {
-          "description": "Checked against the configSchema of the rate-limit definition by CONTRACT_OVERRIDE.",
+          "description": "Checked against the configSchema of the gwr-rate-limit definition by CONTRACT_OVERRIDE.",
           "type": "object"
         }
       }

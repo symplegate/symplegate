@@ -1,0 +1,37 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policies:
+    same:
+      ref: dotted@2
+      config:
+        a: { b.zx81q: 1 }
+        a.b: { zx81q: 2 }
+    more:
+      ref: dotted@3
+      config:
+        a: { b: { zx81q: 1 } }
+        a.b: { zx81q: 2 }
+    fewer:
+      ref: dotted@4
+      config:
+        a: { b.zx81q.y: 1 }
+        a.b: { zx81q: { y: 2 } }
+    lists:
+      ref: dotted@5
+      config:
+        a: { b: [1, 1] }
+        a.b: [2, 2]
+    fewer-lists:
+      ref: dotted@6
+      config:
+        a: { b.zx81q.y.z: [1, 1] }
+        a.b: { zx81q: { y: { z: [2, 2] } } }
+    ties:
+      ref: dotted@7
+      config:
+        a: { b: { zx81q: { c: [1, 1] } } }
+        a.b: { zx81q.c: [2, 2] }

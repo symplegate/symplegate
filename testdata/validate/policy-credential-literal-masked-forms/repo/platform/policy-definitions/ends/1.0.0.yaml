@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: ends
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        a: { x-type: credential }
+        a.zx81q: { type: array, uniqueItems: true }
+        a.zx81q.c: { type: string }
+        a.zx81q c: { type: string }
+        a.zx81q,c: { type: string }
+        a.zx81q)c: { type: string }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

@@ -246,7 +246,7 @@ func TestCheckConfig(t *testing.T) {
 				t.Fatalf("%s: %q", c.schema, problems)
 			}
 			n := configNode(t, c.config)
-			vs, err := cs.CheckConfig(n, n, "c", nil, ConfigCodes{Config: testCodeConfig, Credential: testCodeCredential})
+			vs, err := cs.CheckConfig(n, n, "c", nil, ConfigCheck{Config: testCodeConfig, Credential: testCodeCredential})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -321,5 +321,233 @@ func TestCredentialsAreFoundInInvalidConfigs(t *testing.T) {
 	got := cs.Credentials(v)
 	if !slices.EqualFunc(got, [][]string{{"a", "k"}}, slices.Equal[[]string]) {
 		t.Errorf("got %q", got)
+	}
+}
+
+// TestCheckConfigWithRequired covers a plan's rateLimit (spec 001, Plans
+// and contracts): required and dependentRequired are kept, a missing
+// property points to the field that makes it required, and a failed anyOf
+// is still one finding at the value.
+func TestCheckConfigWithRequired(t *testing.T) {
+	const p = "POLICY_CONFIG c"
+	const then = `{properties: {per: {enum: [1s, 1h]}, burst: {}}, if: %s, then: {required: [burst]}}`
+	for _, c := range []struct {
+		name, schema, config string
+		want                 []string
+	}{
+		{"required", `{required: [requests]}`, `{per: 1s}`, []string{"1 " + p + ": requests is missing"}},
+		{"required in a property", `{properties: {w: {required: [size]}}}`, `{w: {}}`, []string{"2 " + p + ".w: size is missing"}},
+		{"dependentRequired at the requiring field", `{dependentRequired: {burst: [period]}}`, `{a: 1, burst: 5}`, []string{"15 " + p + ": period is required with burst"}},
+		{"anyOf with required is one finding", `{anyOf: [{required: [requests]}, {required: [bytes]}]}`, `{per: 1s}`, []string{"1 " + p + ": matches none of the forms that the configSchema allows here"}},
+		{"then with const and required", fmt.Sprintf(then, `{properties: {per: {const: 1h}}, required: [per]}`), `{per: 1h}`, []string{"7 " + p + ": burst is required with this per"}},
+		{"then with enum", fmt.Sprintf(then, `{properties: {per: {enum: [1h]}}}`), `{per: 1h}`, []string{"7 " + p + ": burst is required with this per"}},
+		{"then with presence", fmt.Sprintf(then, `{required: [per]}`), `{per: 1h}`, []string{"7 " + p + ": burst is required with per"}},
+		{"then with annotations", fmt.Sprintf(then, `{$comment: x, title: t, description: d, default: {}, deprecated: true, readOnly: true, writeOnly: false, examples: [{}], properties: {per: {title: t, description: d, default: 1s, deprecated: true, readOnly: true, writeOnly: false, examples: [1h], $comment: c, format: f, contentEncoding: base64, contentMediaType: text/plain, contentSchema: {}, const: 1h}}}`), `{per: 1h}`, []string{"7 " + p + ": burst is required with this per"}},
+		{"then with type in the if", fmt.Sprintf(then, `{type: object, properties: {per: {const: 1h}}, required: [per]}`), `{per: 1h}`, []string{"7 " + p + ": burst is required with this per"}},
+		{"then with presence and an empty property schema", fmt.Sprintf(then, `{properties: {per: {}}, required: [per]}`), `{per: 1h}`, []string{"7 " + p + ": burst is required with per"}},
+		{"then with presence and a true property schema", fmt.Sprintf(then, `{properties: {per: true}, required: [per]}`), `{per: 1h}`, []string{"7 " + p + ": burst is required with per"}},
+		{"then with presence and empty properties", fmt.Sprintf(then, `{properties: {}, required: [per]}`), `{per: 1h}`, []string{"7 " + p + ": burst is required with per"}},
+		{"then with a false property schema", fmt.Sprintf(then, `{properties: {per: false}}`), `{per: 1h}`, nil},
+		{"required beside a root if", `{required: [requests], properties: {per: {}, requests: {}, burst: {}}, if: {required: [per]}, then: {required: [burst]}}`, `{per: 1s, burst: 1}`, []string{"1 " + p + ": requests is missing"}},
+		{"required and then for the same property", `{required: [burst], properties: {per: {}, burst: {}}, if: {required: [per]}, then: {required: [burst]}}`, `{per: 1h}`, []string{"1 " + p + ": burst is missing"}},
+		{"required and dependentRequired for the same property", `{required: [burst], dependentRequired: {per: [burst]}}`, `{per: 1h}`, []string{"1 " + p + ": burst is missing"}},
+		{"then and dependentRequired for the same property", `{dependentRequired: {per: [burst]}, if: {required: [per]}, then: {required: [burst]}}`, `{per: 1h}`, []string{"7 " + p + ": burst is required with per"}},
+		{"two fields after another finding", `{properties: {requests: {type: integer}}, dependentRequired: {a: [burst]}, if: {required: [per]}, then: {required: [burst]}}`, `{requests: x, per: 1h, a: 1}`, []string{"1 " + p + ": burst is missing", "12 " + p + ".requests: must be an integer"}},
+		{"then inside allOf", `{properties: {per: {}, burst: {}}, allOf: [{if: {required: [per]}, then: {required: [burst]}}]}`, `{per: 1h}`, []string{"7 " + p + ": burst is required with per"}},
+		{"then before an allOf for the same property", `{properties: {per: {}, burst: {}}, if: {required: [per]}, then: {required: [burst]}, allOf: [{required: [burst]}]}`, `{per: 1h}`, []string{"1 " + p + ": burst is missing"}},
+		{"then before a $ref for the same property", `{$defs: {r: {required: [burst]}}, $ref: "#/$defs/r", properties: {per: {}, burst: {}}, if: {required: [per]}, then: {required: [burst]}}`, `{per: 1h}`, []string{"1 " + p + ": burst is missing"}},
+		{"dependentRequired before an allOf for the same property", `{dependentRequired: {per: [burst]}, allOf: [{required: [burst]}]}`, `{per: 1h}`, []string{"1 " + p + ": burst is missing"}},
+		{"then and dependentRequired at different fields", `{dependentRequired: {a: [burst]}, if: {required: [per]}, then: {required: [burst]}}`, `{per: 1h, a: 1}`, []string{"1 " + p + ": burst is missing"}},
+		{"properties named if and then", `{properties: {if: {required: [a]}, then: {required: [b]}}}`, `{then: {a: 1}}`, []string{"2 " + p + ".then: b is missing"}},
+		{"a then below a property named then", `{properties: {then: {properties: {a: {}}, if: {required: [a]}, then: {required: [b]}}}}`, `{then: {a: 1}}`, []string{"12 " + p + ".then: b is required with a"}},
+		{"then on the key of a map value", `{properties: {per: {}, burst: {}}, if: {required: [per]}, then: {required: [burst]}}`, `{per: {a: 1}}`, []string{"2 " + p + ": burst is required with per"}},
+		{"then with the tested field absent", fmt.Sprintf(then, `{properties: {per: {const: 1h}}}`), `{a: 1}`, []string{"1 " + p + ": burst is missing"}},
+		{"then with two tested fields", fmt.Sprintf(then, `{properties: {per: {const: 1h}, a: {const: 1}}}`), `{per: 1h, a: 1}`, []string{"1 " + p + ": burst is missing"}},
+		{"then with another keyword in the if", fmt.Sprintf(then, `{properties: {per: {const: 1h}}, minProperties: 1}`), `{per: 1h}`, []string{"1 " + p + ": burst is missing"}},
+		{"then with another keyword in the property", fmt.Sprintf(then, `{properties: {per: {const: 1h, type: string}}}`), `{per: 1h}`, []string{"1 " + p + ": burst is missing"}},
+		{"then with an empty property schema", fmt.Sprintf(then, `{properties: {per: {}}}`), `{per: 1h}`, []string{"1 " + p + ": burst is missing"}},
+		{"then with required of another field", fmt.Sprintf(then, `{properties: {per: {const: 1h}}, required: [a]}`), `{per: 1h, a: 1}`, []string{"1 " + p + ": burst is missing"}},
+		{"then with two required fields", fmt.Sprintf(then, `{required: [per, a]}`), `{per: 1h, a: 1}`, []string{"1 " + p + ": burst is missing"}},
+		{"else", `{properties: {per: {}}, if: {properties: {per: {const: 1s}}}, then: {}, else: {required: [burst]}}`, `{per: 1h}`, []string{"1 " + p + ": burst is missing"}},
+		{"then below a property", `{properties: {w: {properties: {per: {}}, if: {required: [per]}, then: {required: [burst]}}}}`, `{w: {per: 1h}}`, []string{"11 " + p + ".w: burst is required with per"}},
+		{"then below an escaped property name", `{properties: {"a/b~c%": {properties: {per: {}}, if: {required: [per]}, then: {required: [burst]}}}}`, `{"a/b~c%": {per: 1h}}`, []string{"18 " + p + ".a/b~c%: burst is required with per"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cs, problems := compileConfig(t, c.schema)
+			if cs == nil {
+				t.Fatalf("%s: %q", c.schema, problems)
+			}
+			n := configNode(t, c.config)
+			vs, err := cs.CheckConfig(n, n, "c", nil, ConfigCheck{Config: testCodeConfig, Credential: testCodeCredential, Required: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := lines(vs); !slices.Equal(got, c.want) {
+				t.Errorf("%s with %s\n got: %q\nwant: %q", c.schema, c.config, got, c.want)
+			}
+		})
+	}
+}
+
+// TestCheckProperty covers CONTRACT_OVERRIDE (spec 001, Plans and
+// contracts): a declared property is checked against its own schema, with
+// required, and a credential property as in a config.
+func TestCheckProperty(t *testing.T) {
+	const o = "CONTRACT_OVERRIDE overrides."
+	const literal = ": must be a reference { credential: <path> } to the secret store"
+	schema := `{required: [requests], properties: {requests: {minimum: 1}, w: {required: [size], properties: {size: {type: integer}}}, w2: {type: object, additionalProperties: false, properties: {size: {type: integer}}}, "a/b~c%d": {type: integer}, key: {x-type: credential}, k2: {properties: {s: {x-type: credential}}}, any: {anyOf: [{type: integer}, {required: [x]}]}}, additionalProperties: false}`
+	cs, problems := compileConfig(t, schema)
+	if cs == nil {
+		t.Fatalf("%q", problems)
+	}
+	for _, c := range []struct {
+		name, value string
+		want        []string
+	}{
+		{"requests", `0`, []string{"1 " + o + "requests: must be at least 1"}},
+		{"requests", `5`, nil},
+		{"w", `{}`, []string{"1 " + o + "w: size is missing"}},
+		{"w", `{size: x}`, []string{"8 " + o + "w.size: must be an integer"}},
+		{"a/b~c%d", `x`, []string{"1 " + o + "a/b~c%d: must be an integer"}},
+		{"key", `zx81q`, []string{"1 CREDENTIAL " + "overrides.key" + literal}},
+		{"key", `{credential: x}`, nil},
+		{"k2", `{s: zx81q, t: 1}`, []string{"5 CREDENTIAL overrides.k2.s" + literal}},
+		{"any", `{y: 1}`, []string{"1 " + o + "any: matches none of the forms that the configSchema allows here"}},
+		{"w2", `{size: 1, extra: .inf}`, nil}, // SCHEMA reports the value
+	} {
+		n := configNode(t, c.value)
+		v, _ := n.Plain()
+		marks := cs.Credentials(map[string]any{c.name: v})
+		vs, err := cs.CheckProperty(c.name, n, n, "overrides."+c.name, nil, ConfigCheck{Config: "CONTRACT_OVERRIDE", Credential: "CREDENTIAL", Required: true}, marks)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := lines(vs); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %s\n got: %q\nwant: %q", c.name, c.value, got, c.want)
+		}
+	}
+	for name, want := range map[string]bool{"requests": true, "a/b~c%d": true, "other": false, "": false} {
+		if got := cs.Declared(name); got != want {
+			t.Errorf("Declared(%q) = %v, want %v", name, got, want)
+		}
+	}
+	for _, s := range []string{`true`, `false`, `{additionalProperties: {}}`, `{allOf: [{properties: {a: {}}}]}`} {
+		cs, _ := compileConfig(t, s)
+		if cs != nil && cs.Declared("a") {
+			t.Errorf("%s declares a", s)
+		}
+	}
+}
+
+// TestPropertyNamesLocations checks where a propertyNames error is reported.
+// The release of the library shares the location of such an error between
+// siblings, which the copy in third_party/jsonschema changes, and Go visits
+// properties in random order, so each case runs many times. A key below a
+// credential property is dropped with the property and never named (spec
+// 001, Messages and secrets), and a key in a map beside it is reported in
+// that map.
+func TestPropertyNamesLocations(t *testing.T) {
+	const p = "POLICY_CONFIG c"
+	const lit = "POLICY_CREDENTIAL_LITERAL c"
+	const ref = ": must be a reference { credential: <path> } to the secret store"
+	short := `{propertyNames: {maxLength: 2}}`
+	// The then applies the schema of the other keys to n as well, but only
+	// while m holds the key.
+	nested := `{properties: {n: {}}, additionalProperties: ` + short + `, if: {properties: {m: {required: [abc]}}, required: [m]}, then: {properties: {n: {$ref: "#/additionalProperties"}}}}`
+	nestedCredential := `{properties: {n: {}, p: {x-type: credential}}, additionalProperties: ` + short + `, if: {properties: {m: {required: [abc]}}, required: [m]}, then: {properties: {n: {$ref: "#/additionalProperties"}}}}`
+	for _, c := range []struct {
+		name, schema, config string
+		want                 []string
+	}{
+		{"below a credential through additionalProperties", `{properties: {requests: {}, per: {}, burst: {}}, additionalProperties: {x-type: credential, propertyNames: {maxLength: 3}}}`, `{requests: 1, per: 1s, burst: 2, key: {zx81q-secret: 1}}`, []string{"39 POLICY_CREDENTIAL_LITERAL c.key: must be a reference { credential: <path> } to the secret store"}},
+		{"below a credential property with a space", `{properties: {requests: {}, per: {}, "api key": {x-type: credential, propertyNames: {maxLength: 3}}}}`, `{requests: 1, per: 1s, "api key": {zx81q-secret: 1}}`, []string{"35 POLICY_CREDENTIAL_LITERAL c.api key: must be a reference { credential: <path> } to the secret store"}},
+		{"a property with a space", `{properties: {"a b": ` + short + `, c: ` + short + `, d: ` + short + `}}`, `{"a b": {abc: 1}, c: {x: 1}, d: {y: 1}}`, []string{"10 " + p + ".a b: key \"abc\" must have at most 2 characters"}},
+		{"through additionalProperties", `{additionalProperties: ` + short + `}`, `{x: {abc: 1}, y: {c: 1}, z: {d: 1}}`, []string{"6 " + p + ".x: key \"abc\" must have at most 2 characters"}},
+		{"two maps with the same key", `{additionalProperties: ` + short + `}`, `{x: {abc: 1}, y: {abc: 1}}`, []string{"19 " + p + ".y: key \"abc\" must have at most 2 characters", "6 " + p + ".x: key \"abc\" must have at most 2 characters"}},
+		{"through items", `{properties: {l: {items: ` + short + `}}}`, `{l: [{a: 1}, {abc: 1}]}`, []string{"15 " + p + ".l[1]: key \"abc\" must have at most 2 characters"}},
+		{"the same key below a credential and beside it", `{properties: {plain: {type: object}}, additionalProperties: {x-type: credential, propertyNames: {maxLength: 3}}}`, `{plain: {abcd: 1}, secret: {abcd: 1}}`, []string{"28 POLICY_CREDENTIAL_LITERAL c.secret: must be a reference { credential: <path> } to the secret store"}},
+		{"the same key in a map the schema path rules out", `{properties: {z: ` + short + `, b: {type: object}}}`, `{z: {abc: 1}, b: {abc: 1}}`, []string{"6 " + p + ".z: key \"abc\" must have at most 2 characters"}},
+		{"additionalProperties below a property beside a credential", `{properties: {a: {additionalProperties: ` + short + `}, key: {x-type: credential}}}`, `{a: {x: {abc: 1}}, key: {credential: s}}`, []string{"10 " + p + ".a.x: key \"abc\" must have at most 2 characters"}},
+		{"a key below a credential and in a map without propertyNames", `{properties: {a: {additionalProperties: {x-type: credential, propertyNames: {maxLength: 3}}}, z: {type: object}}}`, `{a: {s: {abcd: 1}}, z: {a: {abcd: 1}}}`, []string{"9 " + lit + ".a.s" + ref}},
+		{"patternProperties below a property beside a credential", `{properties: {a: {patternProperties: {"^x": ` + short + `}}, key: {x-type: credential}}}`, `{a: {x1: {abc: 1}}, key: {credential: s}}`, []string{"11 " + p + ".a.x1: key \"abc\" must have at most 2 characters"}},
+		{"a key below a credential pattern and in a map without propertyNames", `{properties: {a: {patternProperties: {"^s": {x-type: credential, propertyNames: {maxLength: 3}}}}, z: {type: object}}}`, `{a: {s1: {abcd: 1}}, z: {a: {abcd: 1}}}`, []string{"10 " + lit + ".a.s1" + ref}},
+		{"prefixItems beside a credential item", `{properties: {l: {prefixItems: [{x-type: credential}, ` + short + `]}}}`, `{l: [{abc: 1}, {abc: 1}]}`, []string{"17 " + p + ".l[1]: key \"abc\" must have at most 2 characters", "6 " + lit + ".l[0]" + ref}},
+		{"propertyNames of the root beside a credential", `{propertyNames: {maxLength: 5}, properties: {key: {x-type: credential}}}`, `{abcdefg: 1, key: {credential: x}}`, []string{"2 " + p + ": key \"abcdefg\" must have at most 5 characters"}},
+		{"a nested parent beside a credential", `{required: [b], properties: {a: {required: [z], properties: {k: {x-type: credential}}, additionalProperties: ` + short + `}}}`, `{a: {p: {abc: 1}, k: {credential: x}}}`, []string{"1 " + p + ": b is missing", "10 " + p + ".a.p: key \"abc\" must have at most 2 characters", "2 " + p + ".a: z is missing"}},
+		{"additionalProperties beside a credential with the same key", `{properties: {key: {x-type: credential}}, additionalProperties: {propertyNames: {maxLength: 3}}}`, `{key: {abcd: 1}, other: {abcd: 1}}`, []string{"26 " + p + ".other: key \"abcd\" must have at most 3 characters", "7 " + lit + ".key" + ref}},
+		{"two patterns, one a credential", `{patternProperties: {"^s": {x-type: credential, propertyNames: {maxLength: 3}}, "^p": {propertyNames: {maxLength: 3}}}}`, `{p1: {abcd: 1}, s1: {abcd: 1}}`, []string{"21 " + lit + ".s1" + ref, "7 " + p + ".p1: key \"abcd\" must have at most 3 characters"}},
+		{"a pattern for every key beside a credential pattern", `{patternProperties: {".": {propertyNames: {maxLength: 3}}, "^s": {x-type: credential}}}`, `{p1: {abcd: 1}, s1: {abcd: 1}}`, []string{"21 " + lit + ".s1" + ref, "7 " + p + ".p1: key \"abcd\" must have at most 3 characters"}},
+		{"a map with two errors beside one with one", `{additionalProperties: ` + short + `}`, `{x: {abc: 1, abd: 1}, y: {abc: 1}}`, []string{"14 " + p + ".x: key \"abd\" must have at most 2 characters", "27 " + p + ".y: key \"abc\" must have at most 2 characters", "6 " + p + ".x: key \"abc\" must have at most 2 characters"}},
+		{"a pattern that does not match the first map", `{patternProperties: {"^z": ` + short + `}}`, `{a: {abc: 1}, z: {abc: 1}}`, []string{"19 " + p + ".z: key \"abc\" must have at most 2 characters"}},
+		{"additionalProperties beside a declared property", `{properties: {limits: {type: object}}, additionalProperties: {type: object, propertyNames: {maxLength: 2}}}`, `{limits: {abc: 1}, tags: {abc: 1}}`, []string{"27 " + p + ".tags: key \"abc\" must have at most 2 characters"}},
+		{"a pattern that matches a credential property", `{properties: {mcred: {x-type: credential}}, patternProperties: {"^m": {propertyNames: {maxLength: 3}}}}`, `{mcred: {longkey: 1}, mother: {longkey: 1}}`, []string{"32 " + p + ".mother: key \"longkey\" must have at most 3 characters", "9 " + lit + ".mcred" + ref}},
+		{"the key credential below a credential and beside it", `{properties: {token: {x-type: credential}}, additionalProperties: {type: object, propertyNames: {pattern: "^x-"}}}`, `{token: {credential: kv/rate}, headers: {credential: 1}}`, []string{"42 " + p + ".headers: key \"credential\" does not have the required form"}},
+		{"two schemas for the same key", `{properties: {a: ` + short + `}, additionalProperties: {propertyNames: {pattern: "^x"}}}`, `{a: {abc: 1}, b: {abc: 1}}`, []string{"19 " + p + ".b: key \"abc\" does not have the required form", "6 " + p + ".a: key \"abc\" must have at most 2 characters"}},
+		{"two errors in one map, one in another", `{propertyNames: true, additionalProperties: {propertyNames: false}}`, `{a: {xy: 1, z: 1}, b: {xy: 1}}`, []string{"13 " + p + ".a: key \"z\" does not match the schema", "24 " + p + ".b: key \"xy\" does not match the schema", "6 " + p + ".a: key \"xy\" does not match the schema"}},
+		{"a then that applies to one of two maps", `{additionalProperties: {if: {required: [x]}, then: ` + short + `}}`, `{a: {abc: 1}, h: {x: 1, abc: 1}}`, []string{"25 " + p + ".h: key \"abc\" must have at most 2 characters"}},
+		{"the same schema at two depths", `{$defs: {n: {propertyNames: {maxLength: 2}, additionalProperties: {$ref: "#/$defs/n"}}}, $ref: "#/$defs/n"}`, `{abc: {abc: {}}}`, []string{"2 " + p + ": key \"abc\" must have at most 2 characters", "8 " + p + ".abc: key \"abc\" must have at most 2 characters"}},
+		{"a then that applies the other keys' schema to a property", nested, `{m: {abc: 1}, o: {abc: 1}, n: {abc: 1}}`, []string{"19 " + p + ".o: key \"abc\" must have at most 2 characters", "32 " + p + ".n: key \"abc\" must have at most 2 characters", "6 " + p + ".m: key \"abc\" must have at most 2 characters"}},
+		{"a then that applies the other keys' schema to a property, another order", nested, `{a: {abc: 1}, m: {abc: 1}, n: {abc: 1}}`, []string{"19 " + p + ".m: key \"abc\" must have at most 2 characters", "32 " + p + ".n: key \"abc\" must have at most 2 characters", "6 " + p + ".a: key \"abc\" must have at most 2 characters"}},
+		{"a map named like the key beside a credential", `{properties: {key: {x-type: credential}}, additionalProperties: {propertyNames: {maxLength: 3}}}`, `{abcd: {abcd: 1}, key: {abcd: 1}, other: {abcd: 1}}`, []string{"24 " + lit + ".key" + ref, "43 " + p + ".other: key \"abcd\" must have at most 3 characters", "9 " + p + ".abcd: key \"abcd\" must have at most 3 characters"}},
+		{"a map named like the key below credentials", `{properties: {plain: {type: object}}, additionalProperties: {x-type: credential, propertyNames: {maxLength: 3}}}`, `{abcd: {abcd: 1}, plain: {abcd: 1}, secret: {abcd: 1}}`, []string{"45 " + lit + ".secret" + ref, "8 " + lit + ".abcd" + ref}},
+		{"a map named like the key beside a declared property", `{properties: {b: {type: object}}, additionalProperties: ` + short + `}`, `{abc: {abc: 1}, b: {abc: 1}, x: {abc: 1}}`, []string{"34 " + p + ".x: key \"abc\" must have at most 2 characters", "8 " + p + ".abc: key \"abc\" must have at most 2 characters"}},
+		{"a then that tests the key in another map", `{properties: {auth: {x-type: credential}, headers: {type: object}, mode: {type: object}}, if: {properties: {mode: {required: [X_Strict]}}, required: [mode]}, then: {properties: {headers: {propertyNames: {pattern: "^[a-z-]+$"}}}}}`, `{auth: {X_Strict: 1}, headers: {X_Strict: 1}, mode: {X_Strict: true}}`, []string{"33 " + p + ".headers: key \"X_Strict\" does not have the required form", "8 " + lit + ".auth" + ref}},
+		{"the same schema directly and in an anyOf, beside a credential", `{$defs: {A: {additionalProperties: ` + short + `}}, properties: {a: {x-type: credential}}, $ref: "#/$defs/A", anyOf: [{$ref: "#/$defs/A"}, {properties: {b: {type: string}}}]}`, `{a: {abc: 1}, b: {abc: 1}}`, []string{"1 " + p + ": matches none of the forms that the configSchema allows here", "19 " + p + ".b: key \"abc\" must have at most 2 characters", "5 " + lit + ".a" + ref}},
+		{"a then and an else that test the key, beside a credential", `{$defs: {A: {additionalProperties: ` + short + `}}, properties: {x: {x-type: credential}}, allOf: [{if: {properties: {x: {required: [abc]}}, required: [x]}, then: {$ref: "#/$defs/A"}}, {if: {properties: {y: {required: [abc]}}, required: [y]}, else: {$ref: "#/$defs/A"}}]}`, `{x: {abc: 1}, y: {abc: 1}}`, []string{"19 " + p + ".y: key \"abc\" must have at most 2 characters", "5 " + lit + ".x" + ref}},
+		{"a then and an else that test the key", `{$defs: {A: {additionalProperties: ` + short + `}}, allOf: [{if: {properties: {x: {required: [abc]}}, required: [x]}, then: {$ref: "#/$defs/A"}}, {if: {properties: {y: {required: [abc]}}, required: [y]}, else: {$ref: "#/$defs/A"}}]}`, `{x: {abc: 1}, y: {abc: 1}}`, []string{"19 " + p + ".y: key \"abc\" must have at most 2 characters", "6 " + p + ".x: key \"abc\" must have at most 2 characters"}},
+		{"two keys of one schema, one below a credential", `{allOf: [{properties: {x: {x-type: credential}}}], additionalProperties: ` + short + `}`, `{x: {zx81q: 1}, y: {abd: 1}}`, []string{"21 " + p + ".y: key \"abd\" must have at most 2 characters", "5 " + lit + ".x" + ref}},
+		{"the same schema in allOf and anyOf, beside a credential", `{$defs: {n: {additionalProperties: ` + short + `}}, allOf: [{$ref: "#/$defs/n"}], anyOf: [{$ref: "#/$defs/n"}, {required: [zz]}], properties: {x: {x-type: credential}}}`, `{x: {abc: 1}, y: {abc: 1}}`, []string{"1 " + p + ": matches none of the forms that the configSchema allows here", "19 " + p + ".y: key \"abc\" must have at most 2 characters", "5 " + lit + ".x" + ref}},
+		{"the same schema in allOf and anyOf", `{$defs: {n: {additionalProperties: ` + short + `}}, allOf: [{$ref: "#/$defs/n"}], anyOf: [{$ref: "#/$defs/n"}, {required: [zz]}]}`, `{x: {abc: 1}, y: {abc: 1}}`, []string{"1 " + p + ": matches none of the forms that the configSchema allows here", "19 " + p + ".y: key \"abc\" must have at most 2 characters", "6 " + p + ".x: key \"abc\" must have at most 2 characters"}},
+		{"a credential map before a map with the error", nestedCredential, `{m: {abc: 1}, n: {abc: 1}, p: {abc: 1}, z: {abc: 1}}`, []string{"19 " + p + ".n: key \"abc\" must have at most 2 characters", "31 " + lit + ".p" + ref, "45 " + p + ".z: key \"abc\" must have at most 2 characters", "6 " + p + ".m: key \"abc\" must have at most 2 characters"}},
+		{"a then that applies a schema to a property, beside a credential", nestedCredential, `{m: {abc: 1}, n: {abc: 1}, o: {abc: 1}, p: {abc: 1}}`, []string{"19 " + p + ".n: key \"abc\" must have at most 2 characters", "32 " + p + ".o: key \"abc\" must have at most 2 characters", "44 " + lit + ".p" + ref, "6 " + p + ".m: key \"abc\" must have at most 2 characters"}},
+		{"a then with patternProperties beside a credential", `{properties: {p: {x-type: credential}}, if: {properties: {m: {required: [abc]}}, required: [m]}, then: {patternProperties: {"^[mz]": ` + short + `}}}`, `{m: {abc: 1}, p: {abc: 1}, z: {abc: 1}}`, []string{"18 " + lit + ".p" + ref, "32 " + p + ".z: key \"abc\" must have at most 2 characters", "6 " + p + ".m: key \"abc\" must have at most 2 characters"}},
+		{"a deeper map below a credential", `{properties: {n: {}, a: {properties: {b: {x-type: credential}}}}, additionalProperties: ` + short + `, if: {properties: {m: {required: [abc]}}, required: [m]}, then: {properties: {n: {$ref: "#/additionalProperties"}}}}`, `{a: {b: {abc: 1}}, m: {abc: 1}, o: {abc: 1}, n: {abc: 1}}`, []string{"24 " + p + ".m: key \"abc\" must have at most 2 characters", "37 " + p + ".o: key \"abc\" must have at most 2 characters", "50 " + p + ".n: key \"abc\" must have at most 2 characters", "9 " + lit + ".a.b" + ref}},
+		{"an empty credential map", `{properties: {n: {}, a: {x-type: credential}}, additionalProperties: ` + short + `, if: {properties: {m: {required: [abc]}}, required: [m]}, then: {properties: {n: {$ref: "#/additionalProperties"}}}}`, `{a: {}, m: {abc: 1}, o: {abc: 1}, n: {abc: 1}}`, []string{"13 " + p + ".m: key \"abc\" must have at most 2 characters", "26 " + p + ".o: key \"abc\" must have at most 2 characters", "39 " + p + ".n: key \"abc\" must have at most 2 characters", "5 " + lit + ".a" + ref}},
+		{"another key of the same schema", `{properties: {a: {$ref: "#/additionalProperties"}, b: {x-type: credential}}, additionalProperties: ` + short + `}`, `{a: {abc: 1}, b: {abc: 1}, c: {abc: 1}, d: {abd: 1}}`, []string{"18 " + lit + ".b" + ref, "32 " + p + ".c: key \"abc\" must have at most 2 characters", "45 " + p + ".d: key \"abd\" must have at most 2 characters", "6 " + p + ".a: key \"abc\" must have at most 2 characters"}},
+		{"the key in a map below a map that holds it", `{additionalProperties: {properties: {k: {x-type: credential}}, additionalProperties: ` + short + `}}`, `{x: {k: {credential: s}, abc: {abc: 1}}}`, []string{"32 " + p + ".x.abc: key \"abc\" must have at most 2 characters"}},
+		{"an error whose map comes later, in an anyOf", `{allOf: [{properties: {a: {x-type: credential}}}], properties: {z: {anyOf: [{$ref: "#/additionalProperties"}, {required: [q]}]}}, additionalProperties: ` + short + `}`, `{a: {abc: 1}, z: {abc: 1}}`, []string{"18 " + p + ".z: matches none of the forms that the configSchema allows here", "5 " + lit + ".a" + ref}},
+		{"the same schema three times", `{$defs: {n: {additionalProperties: ` + short + `}}, allOf: [{$ref: "#/$defs/n"}, {$ref: "#/$defs/n"}], properties: {n: {}}, if: {properties: {m: {required: [abc]}}, required: [m]}, then: {properties: {n: {$ref: "#/$defs/n/additionalProperties"}}}}`, `{m: {abc: 1}, n: {abc: 1}}`, []string{"19 " + p + ".n: key \"abc\" must have at most 2 characters", "19 " + p + ".n: key \"abc\" must have at most 2 characters", "19 " + p + ".n: key \"abc\" must have at most 2 characters", "6 " + p + ".m: key \"abc\" must have at most 2 characters", "6 " + p + ".m: key \"abc\" must have at most 2 characters"}},
+		{"an anyOf branch that fails only at the keys of a credential", `{properties: {a: {x-type: credential}, b: {}}, anyOf: [{properties: {a: ` + short + `}}, {properties: {b: {type: string}}}]}`, `{a: {credential: kv/x}, b: 5}`, nil},
+		{"the key of a credential property itself", `{propertyNames: {maxLength: 3}, properties: {abcd: {x-type: credential}}}`, `{abcd: {credential: kv/x}}`, []string{"2 " + p + ": key \"abcd\" must have at most 3 characters"}},
+		{"the key of a credential property itself, in an anyOf", `{properties: {abcd: {x-type: credential}, b: {}}, anyOf: [{propertyNames: {maxLength: 3}}, {properties: {b: {type: string}}}]}`, `{abcd: {credential: kv/x}, b: 5}`, []string{"1 " + p + ": matches none of the forms that the configSchema allows here"}},
+		{"the key of a credential property beside a literal", `{propertyNames: {maxLength: 3}, properties: {abcd: {x-type: credential}}}`, `{abcd: zx81q}`, []string{"2 " + p + ": key \"abcd\" must have at most 3 characters", "8 " + lit + ".abcd" + ref}},
+		{"two equal items with a key error each", `{properties: {l: {type: array, uniqueItems: true, items: ` + short + `}}}`, `{l: [{abc: 1}, {abc: 1}]}`, []string{"17 " + p + ".l[1]: key \"abc\" must have at most 2 characters", "7 " + p + ".l[0]: key \"abc\" must have at most 2 characters"}},
+		{"a value of the wrong type", `{properties: {m: {allOf: [{type: array}], propertyNames: {maxLength: 2}}}}`, `{m: {abc: 1}}`, []string{"5 " + p + ".m: must be a list"}},
+		{"below an unknown field", `{additionalProperties: false, allOf: [{properties: {x: ` + short + `}}]}`, `{x: {abc: 1}}`, []string{"2 " + p + ".x: unknown field"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cs, problems := compileConfig(t, c.schema)
+			if cs == nil {
+				t.Fatalf("%s: %q", c.schema, problems)
+			}
+			for range 50 {
+				n := configNode(t, c.config)
+				vs, err := cs.CheckConfig(n, n, "c", nil, ConfigCheck{Config: testCodeConfig, Credential: testCodeCredential, Required: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := lines(vs)
+				if !slices.Equal(got, c.want) {
+					t.Fatalf("%s with %s\n got: %q\nwant: %q", c.schema, c.config, got, c.want)
+				}
+			}
+		})
+	}
+	// A declared key of a contract's overrides, below a credential.
+	cs, problems := compileConfig(t, `{properties: {requests: {}, per: {}, keys: {type: object, properties: {n: {type: integer}, m: {type: integer}}, additionalProperties: {x-type: credential, propertyNames: {maxLength: 3}}}}}`)
+	if cs == nil {
+		t.Fatalf("%q", problems)
+	}
+	for range 50 {
+		n := configNode(t, `{a: {zx81q-secret: 1}, n: 1, m: 2}`)
+		v, _ := n.Plain()
+		vs, err := cs.CheckProperty("keys", n, n, "overrides.keys", nil, ConfigCheck{Config: "CONTRACT_OVERRIDE", Credential: "CREDENTIAL", Required: true}, cs.Credentials(map[string]any{"keys": v}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"5 CREDENTIAL overrides.keys.a: must be a reference { credential: <path> } to the secret store"}
+		if got := lines(vs); !slices.Equal(got, want) {
+			t.Fatalf("overrides\n got: %q\nwant: %q", got, want)
+		}
 	}
 }

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_API_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 7,
+      "column": 24,
+      "message": "environments[1]: api billing:invoices does not exist in environment \"prod\""
+    },
+    {
+      "code": "CONTRACT_API_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 7,
+      "column": 30,
+      "message": "environments[2]: api billing:invoices does not exist in environment \"prod\""
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

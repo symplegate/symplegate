@@ -130,7 +130,7 @@ Pinned by tests in `internal/source` and `internal/schema`, except the facts und
 
 - Every compiler sets `DefaultDraft(jsonschema.Draft2020)` and a refusing loader; the default loader reads local files.
 - `InstanceLocation` is a token slice. `Required` and `AdditionalProperties` are reported at the parent object. The causes of a `PropertyNames` error are located relative to the key, so gwr places the finding at the key itself.
-- The `InstanceLocation` of a `PropertyNames` error is the validator's own slice, not a copy: validating later fields overwrites its tokens, while its length stays right. gwr rebuilds it from the parent error and the `properties` between the two schemas.
+- In the release, the `InstanceLocation` of a `PropertyNames` or `ContentSchema` error is the validator's own slice, not a copy: validating later fields overwrites its tokens, so the error can name another map. gwr builds with a copy of v6.0.3 in `third_party/jsonschema/` that copies the location, as the library does for every other error (`docs/concept.md`, Layout of the Tool Repository). `TestJSONSchemaPropertyNamesLocationIsCopied` fails without the change.
 - A failed `type`, `const`, `enum` or `format` ends the checks of that value, so it gives one error; `pattern`, `minLength` and `maxLength` are checked together.
 - `Error()`, `LocalizedString()` and the output formats contain instance values and are never printed.
 - Unknown keywords never fail compilation; a `$schema` of another draft is accepted silently; `format` is an annotation unless asserted.

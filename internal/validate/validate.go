@@ -70,6 +70,12 @@ var rules = []rule{
 	{everyVariant, upstreamTLS},
 	{perEnvironment, upstreamTLSStore},
 	{everyVariant, contractPlan},
+	{everyVariant, planRateLimit},
+	{everyVariant, planNoDefinition},
+	{once, contractEnvironments},
+	{once, contractSuspendedReason},
+	{once, contractOverride},
+	{once, contractExpiry},
 	{once, definitionSchema},
 	{once, definitionWhen},
 	{once, definitionPhase},
@@ -85,7 +91,7 @@ func Run(o Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	m := masks(built)
+	m := indexMasks(built, masks(built))
 	masked := func(f finding.Finding) finding.Finding {
 		f = mask(f, m)
 		if o := f.Other; o != nil {

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 7,
+      "column": 24,
+      "message": "environments[1]: environment \"staging\" does not exist"
+    },
+    {
+      "code": "CONTRACT_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 7,
+      "column": 33,
+      "message": "environments[2]: environment \"staging\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

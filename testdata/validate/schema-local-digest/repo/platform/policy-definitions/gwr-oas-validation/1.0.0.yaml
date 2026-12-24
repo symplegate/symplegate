@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: gwr-oas-validation
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [reads-body, can-reject]
+    configSchema: { type: object }
+  implementation:
+    type: extProc
+    service: gwr-oas-validation-1-0-0
+    local:
+      image: registry.internal/gateway/validators/gwr-oas-validation:1.0.0
+    timeout: 200ms
+    onFailure: deny

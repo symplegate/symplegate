@@ -32,7 +32,7 @@ spec:
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
 metadata:
-  name: rate-limit
+  name: gwr-rate-limit
   version: 1.0.0
 spec:
   interface:
@@ -53,7 +53,7 @@ spec:
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
 metadata:
-  name: jwt
+  name: gwr-jwt
   version: 1.0.0
 spec:
   interface:
@@ -79,7 +79,7 @@ spec:
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
 metadata:
-  name: oas-validation
+  name: gwr-oas-validation
   version: 1.1.0
 spec:
   interface:
@@ -95,11 +95,11 @@ spec:
         mode: { type: string, enum: [report, reject], default: reject, x-merge: max }
   implementation:
     type: extProc
-    service: oas
+    service: gwr-oas-validation-1-0-0
     local:                         # optional: runs in the gateway pod
-      image: registry.internal/gateway/validators/oas:1.0.0
+      image: registry.internal/gateway/validators/gwr-oas-validation:1.0.0
       digest: sha256:6b9aa91d3d1c8d02c61d28df29a57100eb7ca4189d17ea8b36165520233aaf58
       resources: { cpu: 500m, memory: 256Mi }
     needs: [requestHeaders, requestBody]
-    timeout: 200ms
+    timeout: 5s
     onFailure: deny

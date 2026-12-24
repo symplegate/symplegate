@@ -137,6 +137,19 @@ func toInt(v any) (int64, bool) {
 
 // raw decodes any value as Plain converts it, for config, rateLimit,
 // overrides and configSchema, which later checks read as JSON.
+// open decodes a map that a rule checks key by key, a contract's
+// overrides: a value inside it that JSON cannot represent leaves out only
+// itself (spec 001, Follow-up findings), so V holds the placeholder of
+// source.Node.Plain there, and the map is unknown only if a SCHEMA finding
+// leaves out the field.
+func open(c cursor) Value[any] {
+	if c.node == nil {
+		return value[any](c, nil, true)
+	}
+	v, _ := c.node.Plain()
+	return value(c, v, true)
+}
+
 func raw(c cursor) Value[any] {
 	if c.node == nil {
 		return value[any](c, nil, true)

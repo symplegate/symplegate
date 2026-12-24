@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-rate-limit/1.1.0.yaml",
+      "line": 18,
+      "column": 7,
+      "message": "interface.configSchema.x-tpye: not a keyword of JSON Schema draft 2020-12"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 8
+  }
+}

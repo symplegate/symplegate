@@ -271,9 +271,9 @@ var markers = []string{"zx81q", "ZXQMARK"}
 
 // leakBase is a valid configuration the leak documents refer to.
 var leakBase = map[string]string{
-	"platform/prod.yaml":       "kind: Environment\nmetadata: {name: prod}\nspec:\n  secretStore: {type: env}\n",
-	"platform/rate-limit.yaml": "kind: PolicyDefinition\nmetadata: {name: rate-limit, version: 1.0.0}\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema:\n      type: object\n      required: [requests, per]\n      properties:\n        requests: {type: integer, minimum: 1, x-merge: min}\n        per: {type: string, enum: [1s, 1m, 1h]}\n  implementation: {type: envoy, filter: envoy.filters.http.local_ratelimit}\n",
-	"groups/a.yaml":            "kind: Group\nmetadata: {name: a}\nspec:\n  owner: a@example.com\n  clients:\n    c: {}\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x.internal\n      plans:\n        p: {rateLimit: {requests: 10, per: 1s}}\n",
+	"platform/prod.yaml":           "kind: Environment\nmetadata: {name: prod}\nspec:\n  secretStore: {type: env}\n",
+	"platform/gwr-rate-limit.yaml": "kind: PolicyDefinition\nmetadata: {name: gwr-rate-limit, version: 1.0.0}\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema:\n      type: object\n      required: [requests, per]\n      properties:\n        requests: {type: integer, minimum: 1, x-merge: min}\n        per: {type: string, enum: [1s, 1m, 1h]}\n  implementation: {type: envoy, filter: envoy.filters.http.local_ratelimit}\n",
+	"groups/a.yaml":                "kind: Group\nmetadata: {name: a}\nspec:\n  owner: a@example.com\n  clients:\n    c: {}\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x.internal\n      plans:\n        p: {rateLimit: {requests: 10, per: 1s}}\n",
 }
 
 // The schema stage writes its own messages: no value of a resource reaches
@@ -298,7 +298,7 @@ func TestSchemaFindingsNeverQuoteValues(t *testing.T) {
 		{"minimum", "platform/n8.yaml", "kind: PolicyDefinition\nmetadata: {name: n8, version: 1.0.0}\nspec:\n" + def + "  implementation: {type: extProc, service: s, timeout: 1s, onFailure: deny, local: {image: registry.internal/" + m + ":1.0.0, digest: sha256:" + strings.Repeat("a", 64) + ", resources: {cpu: -1}}}\n", []string{"6:221 implementation.local.resources.cpu: must be at least 0"}},
 		{"unique items", "groups/n9.yaml", "kind: Group\nmetadata: {name: n9}\nspec:\n  owner: a@example.com\n  apis:\n    x:\n      host: n9.example.com\n      upstream: https://x.internal\n      routes:\n        - {path: /a, methods: [" + method + ", " + method + "]}\n", []string{"11:41 apis.x.routes[0].methods[1]: the same as apis.x.routes[0].methods[0]"}},
 		{"required", "platform/n10.yaml", "kind: Environment\nmetadata: {name: n10}\nspec:\n  secretStore: {type: vault, pathPrefix: " + m + "-prefix}\n", []string{"5:23 secretStore: address is required with this type", "5:23 secretStore: auth is required with this type"}},
-		{"dependent required", "platform/n11.yaml", "kind: Exemption\nmetadata: {name: n11}\nspec: {ref: rate-limit, reason: " + m + "-reason, scope: {api: a:x}, expires: 2027-09-30}\n", []string{"4:13 spec: mode is required with ref"}},
+		{"dependent required", "platform/n11.yaml", "kind: Exemption\nmetadata: {name: n11}\nspec: {ref: gwr-rate-limit, reason: " + m + "-reason, scope: {api: a:x}, expires: 2027-09-30}\n", []string{"4:13 spec: mode is required with ref"}},
 		{"additional properties", "groups/n12.yaml", "kind: Group\nmetadata: {name: n12}\nspec:\n  owner: a@example.com\n  color: " + m + "-color\n", []string{"6:3 color: unknown field"}},
 		{"false schema", "platform/n13.yaml", "kind: PolicyDefinition\nmetadata: {name: n13, version: 1.0.0}\nspec:\n" + def + "  implementation: {type: envoy, filter: f, timeout: " + m + "}\n", []string{"6:44 implementation.timeout: not allowed with this type"}},
 		{"not", "platform/n14.yaml", "kind: Exemption\nmetadata: {name: n14}\nspec: {rule: a/b, reason: " + m + "-reason, scope: {api: a:x, client: a:c}, expires: 2027-09-30}\n", []string{"4:41 scope: api is not allowed with client"}},

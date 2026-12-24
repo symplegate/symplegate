@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policies:
+    keyed:
+      ref: api-key@2
+      config:
+        key: { zx81q-secret: 1, 'zx81q: key "y"': 1 }
+        lists: { zx81q-lists: [1, 1] }
+        "x: key y": { zx81q-other: 1 }
+        x: { a: 1 }
+        'x: key "a"': { zx81q-d: 1 }
+        names: { abcd: 1 }

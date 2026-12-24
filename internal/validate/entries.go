@@ -313,7 +313,7 @@ func entryConfig(ix *index.Index, l index.EntryList, e *model.Entry) []finding.F
 	if cs == nil {
 		return nil
 	}
-	vs, err := cs.CheckConfig(e.Config.Node, e.Config.Key, e.Config.Path, l.Units, schema.ConfigCodes{Config: codePolicyConfig, Credential: codePolicyCredential})
+	vs, err := cs.CheckConfig(e.Config.Node, e.Config.Key, e.Config.Path, l.Units, schema.ConfigCheck{Config: codePolicyConfig, Credential: codePolicyCredential})
 	if err != nil {
 		panic(err)
 	}
@@ -334,13 +334,16 @@ func entryConfig(ix *index.Index, l index.EntryList, e *model.Entry) []finding.F
 }
 
 // configParts returns the positions of the nodes from a config down to the
-// node at loc, and of every node below that one.
+// node at loc, and of every node below that one; for the location of a
+// missing property, down to the map that lacks it.
 func configParts(n *source.Node, loc []string) []finding.Position {
 	out := []finding.Position{pos(n)}
 	for _, token := range loc {
 		_, next, ok := n.At([]string{token})
 		if !ok {
-			return out
+			// A missing property: the map that lacks it is at fault, and
+			// the values below it take part.
+			break
 		}
 		n = next
 		out = append(out, pos(n))

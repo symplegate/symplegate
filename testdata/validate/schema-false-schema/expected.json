@@ -3,7 +3,7 @@
     {
       "code": "SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/rate-limit/1.0.0.yaml",
+      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
       "line": 20,
       "column": 5,
       "message": "implementation.onFailure: not allowed with this type"

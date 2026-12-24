@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 21,
+      "message": "policies.p.config.c.<key>: must be a string"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/policy-definitions/d/2.0.0.yaml",
+      "line": 14,
+      "column": 34,
+      "message": "duplicate key; the first is at line 14, column 14"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

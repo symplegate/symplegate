@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: a
+spec:
+  ref: api-key@1
+  config: { key: { credential: gateway/a } }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: b
+spec:
+  ref: hdr@1
+  config: { key: { credential: 5 } }

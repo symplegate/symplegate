@@ -230,7 +230,9 @@ type Contract struct {
 	Expires      Value[string]
 	Suspended    Value[bool]
 	Reason       Value[string]
-	Overrides    Value[any]
+	// Overrides is known unless a SCHEMA finding leaves out the field; a
+	// value inside it that JSON cannot represent is a placeholder.
+	Overrides Value[any]
 }
 
 // Environment is an Environment.

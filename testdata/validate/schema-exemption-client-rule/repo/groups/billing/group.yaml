@@ -14,7 +14,7 @@ spec:
         basic: { rateLimit: { requests: 10, per: 1s } }
   exemptions:
     no-rate-limit:
-      ref: rate-limit
+      ref: gwr-rate-limit
       mode: skip
       reason: Load test
       scope: { client: billing-app }

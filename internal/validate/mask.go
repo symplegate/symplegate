@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,7 +22,9 @@ import (
 // would appear. The configSchema is read as written too, from every
 // definition of the name a ref names, whatever its version and also if the
 // load stage leaves it out, so that neither an invalid configSchema nor a
-// definition that cannot be resolved switches masking off.
+// definition that cannot be resolved switches masking off. A plan's
+// rateLimit and a contract's overrides are masked the same way with every
+// gwr-rate-limit definition.
 
 // maskedPath is the path of a node as messages write it, and the same path
 // with the keys below the credential property written <key>.
@@ -35,6 +38,13 @@ func masks(b *index.Built) map[finding.Position][]maskedPath {
 	// An override may give an entry of its group another ref: the entry's
 	// config is masked with the definitions of all the refs it has in the
 	// group's documents.
+	for _, doc := range b.Loaded.LeftOut {
+		if k := doc.Root.Get("kind"); k != nil && k.Kind == source.Scalar && k.Value == string(model.KindPolicyDefinition) {
+			if spec := doc.Root.Get("spec"); spec != nil && spec.Kind == source.Mapping {
+				w.addDefinition(doc.Root.Get("metadata").Get("name"), spec)
+			}
+		}
+	}
 	for _, collect := range []bool{true, false} {
 		w.collect = collect
 		for _, r := range b.Loaded.Resources {
@@ -57,6 +67,10 @@ func masks(b *index.Built) map[finding.Position][]maskedPath {
 				w.entries(spec.Get("require"), "require", groupOf{})
 			case model.KindExemption:
 				w.entry(spec.Get("replacement"), "replacement", groupOf{})
+			case model.KindContract:
+				if !collect {
+					w.rateLimit(spec.Get("overrides"), "overrides")
+				}
 			case model.KindPolicyDefinition:
 				if collect {
 					w.addDefinition(r.Doc.Root.Get("metadata").Get("name"), spec)
@@ -69,25 +83,228 @@ func masks(b *index.Built) map[finding.Position][]maskedPath {
 	return w.out
 }
 
-// mask rewrites the path in the message of a finding at a node below a
-// credential property: the longest path recorded at its position that the
-// message starts with.
-func mask(f finding.Finding, masks map[finding.Position][]maskedPath) finding.Finding {
-	best := -1
-	for i, m := range masks[f.Position] {
-		rest, ok := strings.CutPrefix(f.Message, m.path)
-		if !ok || (rest != "" && !strings.ContainsAny(rest[:1], ":.[ ")) {
-			continue
-		}
-		if best < 0 || len(m.path) > len(masks[f.Position][best].path) {
-			best = i
+// maskIndex holds the masked paths of each document and of each node.
+type maskIndex struct {
+	// starts are where the documents of each file start, in order.
+	starts map[string][]finding.Position
+	// docs holds the masked paths of each document by its start, the
+	// longest first. A path that names two nodes of the document, because a
+	// key holds a dot, keeps the masked form that shows fewer characters.
+	docs map[finding.Position][]maskedPath
+	// recorded holds the paths of each document.
+	recorded map[finding.Position]map[string]bool
+	// at holds the masked paths of the nodes at a position, the longest
+	// first.
+	at map[finding.Position][]maskedPath
+}
+
+// indexMasks collects the masked paths by document and by position. A
+// message names fields by their path in a document, so a path below a
+// credential in one document of a file is not one in the others.
+func indexMasks(b *index.Built, masks map[finding.Position][]maskedPath) maskIndex {
+	idx := maskIndex{
+		starts:   map[string][]finding.Position{},
+		docs:     map[finding.Position][]maskedPath{},
+		recorded: map[finding.Position]map[string]bool{},
+		at:       map[finding.Position][]maskedPath{},
+	}
+	for _, r := range b.Loaded.Resources {
+		if r.Doc != nil && r.Doc.Root != nil {
+			p := finding.Position{File: r.Doc.Root.File, Line: r.Doc.Line, Column: r.Doc.Column}
+			idx.starts[p.File] = append(idx.starts[p.File], p)
 		}
 	}
-	if best >= 0 {
-		m := masks[f.Position][best]
-		f.Message = m.masked + f.Message[len(m.path):]
+	for file, s := range idx.starts {
+		slices.SortFunc(s, finding.ComparePosition)
+		idx.starts[file] = slices.Compact(s)
 	}
+	byDoc := map[finding.Position]map[string]string{}
+	for p, ms := range masks {
+		d, ok := idx.doc(p)
+		if !ok {
+			continue // every node that masks walks is in a resource's document
+		}
+		if byDoc[d] == nil {
+			byDoc[d] = map[string]string{}
+		}
+		for _, m := range ms {
+			if old, ok := byDoc[d][m.path]; !ok || hidesMore(m.masked, old) {
+				byDoc[d][m.path] = m.masked
+			}
+		}
+		idx.at[p] = slices.SortedFunc(slices.Values(ms), longestFirst)
+	}
+	for d, paths := range byDoc {
+		idx.recorded[d] = map[string]bool{}
+		for p, m := range paths {
+			idx.docs[d] = append(idx.docs[d], maskedPath{p, m})
+			idx.recorded[d][p] = true
+		}
+		slices.SortFunc(idx.docs[d], longestFirst)
+	}
+	return idx
+}
+
+// doc returns the start of the document that holds p: the last start at or
+// before it.
+func (idx maskIndex) doc(p finding.Position) (finding.Position, bool) {
+	s := idx.starts[p.File]
+	i, found := slices.BinarySearchFunc(s, p, finding.ComparePosition)
+	switch {
+	case found:
+		return s[i], true
+	case i == 0:
+		return finding.Position{}, false
+	}
+	return s[i-1], true
+}
+
+// hidesMore reports whether the masked form a starts to mask its path before
+// b does, since everything after that start is masked, or at the same place
+// and shows fewer characters, or as many and sorts first.
+func hidesMore(a, b string) bool {
+	start := func(m string) int {
+		if i := strings.Index(m, "<key>"); i >= 0 {
+			return i
+		}
+		return len(m)
+	}
+	shown := func(m string) int { return len(m) - len("<key>")*strings.Count(m, "<key>") }
+	return cmp.Or(cmp.Compare(start(a), start(b)), cmp.Compare(shown(a), shown(b)), strings.Compare(a, b)) < 0
+}
+
+func longestFirst(a, b maskedPath) int {
+	if c := cmp.Or(cmp.Compare(len(b.path), len(a.path)), strings.Compare(a.path, b.path)); c != 0 {
+		return c
+	}
+	switch {
+	case a.masked == b.masked:
+		return 0
+	case hidesMore(a.masked, b.masked):
+		return -1
+	}
+	return 1
+}
+
+// mask rewrites the paths below a credential property in the message of a
+// finding: every path recorded in its document that stands at the start of
+// the message or after a space and ends where the path does, the longest
+// first. A path at the start of the message that names the node the finding
+// is at takes that node's masked form. A message can name such a path beside
+// its own, as the other of two equal items does, or start with the path of
+// the map that holds the field it is reported at. A key that a message
+// quotes as "<map>: key "<key>"" is written <key> if it is below a
+// credential property.
+func mask(f finding.Finding, idx maskIndex) finding.Finding {
+	d, ok := idx.doc(f.Position)
+	paths := idx.docs[d]
+	if !ok || len(paths) == 0 {
+		return f
+	}
+	msg := maskKeys(maskFields(f.Message, idx.recorded[d]), idx.recorded[d])
+	own := idx.at[f.Position]
+	var b strings.Builder
+	for i := 0; i < len(msg); {
+		if i == 0 || msg[i-1] == ' ' {
+			m, ok := longestAt(msg[i:], paths)
+			if o, isOwn := longestAt(msg, own); i == 0 && isOwn && (!ok || len(o.path) >= len(m.path)) {
+				m, ok = o, true
+			}
+			if ok {
+				b.WriteString(m.masked)
+				i += len(m.path)
+				continue
+			}
+		}
+		b.WriteByte(msg[i])
+		i++
+	}
+	f.Message = b.String()
 	return f
+}
+
+// maskKeys writes <key> for every key that msg quotes after ": key " whose
+// path, the text before it joined with the key, is recorded. Every
+// occurrence is tried, since a key of the map's path or the quoted key
+// itself can hold ": key ".
+func maskKeys(msg string, recorded map[string]bool) string {
+	const marker = ": key "
+	// The quoted spans of every occurrence whose path is recorded, in order
+	// of their start. A span that the path of the map holds can reach into
+	// the quote of the real key, so overlapping spans are written as one.
+	var spans [][2]int
+	for i := 0; ; {
+		j := strings.Index(msg[i:], marker)
+		if j < 0 {
+			break
+		}
+		j += i
+		at := j + len(marker)
+		if q, err := strconv.QuotedPrefix(msg[at:]); err == nil {
+			if k, err := strconv.Unquote(q); err == nil && recorded[join(msg[:j], k)] {
+				spans = append(spans, [2]int{at, at + len(q)})
+			}
+		}
+		i = j + 1
+	}
+	var b strings.Builder
+	done := 0
+	for n := 0; n < len(spans); {
+		from, to := spans[n][0], spans[n][1]
+		for n++; n < len(spans) && spans[n][0] < to; n++ {
+			to = max(to, spans[n][1])
+		}
+		b.WriteString(msg[done:from])
+		b.WriteString("<key>")
+		done = to
+	}
+	b.WriteString(msg[done:])
+	return b.String()
+}
+
+// maskFields writes <key> for the field that msg names at its end after
+// " is required with " or " is required with this ", the present field of a
+// dependentRequired or the field an if tests, if the path of the map, the
+// text before a ": " in front of it, joined with the field is recorded.
+func maskFields(msg string, recorded map[string]bool) string {
+	const marker = " is required with "
+	for i := 0; ; {
+		j := strings.Index(msg[i:], marker)
+		if j < 0 {
+			return msg
+		}
+		j += i
+		at := j + len(marker)
+		for _, from := range []int{at, at + len("this ")} {
+			if from != at && !strings.HasPrefix(msg[at:], "this ") {
+				continue
+			}
+			for k := 0; ; {
+				c := strings.Index(msg[k:j], ": ")
+				if c < 0 {
+					break
+				}
+				c += k
+				if recorded[join(msg[:c], msg[from:])] {
+					return msg[:from] + "<key>"
+				}
+				k = c + 1
+			}
+		}
+		i = j + 1
+	}
+}
+
+// longestAt returns the longest of the paths that s starts with, followed
+// by its end or by a character that ends a path in a message.
+func longestAt(s string, paths []maskedPath) (maskedPath, bool) {
+	for _, m := range paths {
+		rest, ok := strings.CutPrefix(s, m.path)
+		if ok && (rest == "" || strings.ContainsAny(rest[:1], ":.[ ,)")) {
+			return m, true
+		}
+	}
+	return maskedPath{}, false
 }
 
 type maskWalk struct {
@@ -112,6 +329,11 @@ func (w *maskWalk) group(spec *source.Node, path groupOf) {
 	each(spec.Get("apis"), func(name string, api *source.Node) {
 		p := "apis." + name
 		w.entries(api.Get("policies"), p+".policies", path)
+		if !w.collect {
+			each(api.Get("plans"), func(plan string, n *source.Node) {
+				w.rateLimit(n.Get("rateLimit"), p+".plans."+plan+".rateLimit")
+			})
+		}
 		if routes := api.Get("routes"); routes != nil && routes.Kind == source.Sequence {
 			for i, r := range routes.Content {
 				w.entries(r.Get("policies"), p+".routes["+strconv.Itoa(i)+"].policies", path)
@@ -181,13 +403,27 @@ func (w *maskWalk) entry(e *source.Node, path string, group groupOf) {
 		names = append(names, refName(ref))
 	}
 	slices.Sort(names)
-	v, _ := config.Plain()
 	for _, name := range slices.Compact(names) {
-		for _, cs := range w.schemas[name] {
-			for _, loc := range schema.Credentials(cs, v) {
-				if n, p, ok := locate(config, join(path, "config"), loc); ok {
-					w.below(n, p, p)
-				}
+		w.config(config, join(path, "config"), name)
+	}
+}
+
+// rateLimit masks below the credential properties of a plan's rateLimit or
+// a contract's overrides, which are checked against gwr-rate-limit.
+func (w *maskWalk) rateLimit(n *source.Node, path string) {
+	if n != nil {
+		w.config(n, path, rateLimitName)
+	}
+}
+
+// config masks below the credential properties of the value n, whose path
+// is path, according to every configSchema of the definitions named name.
+func (w *maskWalk) config(n *source.Node, path, name string) {
+	v, _ := n.Plain()
+	for _, cs := range w.schemas[name] {
+		for _, loc := range schema.Credentials(cs, v) {
+			if at, p, ok := locate(n, path, loc); ok {
+				w.below(at, p, p)
 			}
 		}
 	}

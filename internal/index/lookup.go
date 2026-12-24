@@ -82,6 +82,31 @@ func (ix *Index) Definition(r model.DefinitionRef) (*model.PolicyDefinition, Sta
 		}
 		return active[len(active)-1], Found
 	}
+	return ix.matching(r.Name, r.Matches)
+}
+
+// HighestDefinition looks up the definition of a name with the highest
+// version, as a reference that matches every version would find it (spec
+// 001, Plans and contracts): NotFound means no definition of the name,
+// active or left out by the load stage. It is unknown, with no finding, when
+// the highest valid version is a definition the load stage left out, or when
+// no definition of the name has a valid version.
+func (ix *Index) HighestDefinition(name string) (*model.PolicyDefinition, Status) {
+	if len(ix.Definitions[name]) == 0 && len(ix.leftDefinitions[name]) == 0 {
+		return nil, NotFound
+	}
+	d, st := ix.matching(name, model.ValidVersion)
+	if st == NoVersion {
+		return nil, Unknown
+	}
+	return d, st
+}
+
+// matching returns the highest version of a name that matches, among the
+// active definitions and those the load stage left out, as Definition
+// describes.
+func (ix *Index) matching(name string, matches func(string) bool) (*model.PolicyDefinition, Status) {
+	active, left := ix.Definitions[name], ix.leftDefinitions[name]
 	var best *model.PolicyDefinition
 	bestLeft, other := "", false
 	for _, d := range active {
@@ -89,7 +114,7 @@ func (ix *Index) Definition(r model.DefinitionRef) (*model.PolicyDefinition, Sta
 		switch {
 		case !model.ValidVersion(v):
 			other = true
-		case r.Matches(v) && (best == nil || model.CompareVersions(v, best.ID.Version) > 0):
+		case matches(v) && (best == nil || model.CompareVersions(v, best.ID.Version) > 0):
 			best = d
 		}
 	}
@@ -97,7 +122,7 @@ func (ix *Index) Definition(r model.DefinitionRef) (*model.PolicyDefinition, Sta
 		switch {
 		case !model.ValidVersion(v):
 			other = true
-		case r.Matches(v) && (bestLeft == "" || model.CompareVersions(v, bestLeft) > 0):
+		case matches(v) && (bestLeft == "" || model.CompareVersions(v, bestLeft) > 0):
 			bestLeft = v
 		}
 	}

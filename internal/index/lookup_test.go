@@ -40,6 +40,8 @@ func TestDefinitionLookup(t *testing.T) {
 		"platform/lm-1.1.0.yaml":   definition("gatewright.org/v1", "lm", "1.1.0"),
 		"platform/lm-1.2.0.yaml":   definition(v1, "lm", "1.2.0"),
 		"platform/lm-1.3.0.yaml":   definition("gatewright.org/v1", "lm", "1.3.0"),
+		"platform/dup-a.yaml":      definition(v1, "dup", "1.0.0"),
+		"platform/dup-b.yaml":      definition(v1, "dup", "1.0.0"),
 		"groups/g.yaml":            header + "kind: Group\nmetadata: { name: g }\nspec: { owner: o@example.com }\n",
 	})
 	b, _ := build(t)
@@ -88,6 +90,34 @@ func TestDefinitionLookup(t *testing.T) {
 		}
 		if got != c.want || version != c.version {
 			t.Errorf("Definition(%q) = %s, %d; want %s, %d", c.ref, version, got, c.version, c.want)
+		}
+	}
+	// The highest version of a name, as plans and contract overrides use it
+	// (spec 001, Plans and contracts): a malformed version counts only
+	// without a valid one, and a left-out highest valid version makes the
+	// choice unknown.
+	for _, c := range []struct {
+		name    string
+		want    Status
+		version string
+	}{
+		{"jwt", Unknown, ""}, // 3.0.0 is left out
+		{"cors", NotFound, ""},
+		{"left", Unknown, ""},
+		{"oas", Unknown, ""}, // only a malformed version
+		{"mix", Found, "1.0.0"},
+		{"two", Found, "1.3.0"},
+		{"lo", Found, "1.0.0"}, // the left-out 2.0 is malformed
+		{"lm", Unknown, ""},
+		{"dup", Found, "1.0.0"}, // the copy that LOAD_DUPLICATE leaves out has the same version
+	} {
+		d, got := b.Base.HighestDefinition(c.name)
+		version := ""
+		if d != nil {
+			version = d.ID.Version
+		}
+		if got != c.want || version != c.version {
+			t.Errorf("HighestDefinition(%q) = %s, %d; want %s, %d", c.name, version, got, c.version, c.want)
 		}
 	}
 }

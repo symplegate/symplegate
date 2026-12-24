@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policies:
+    p:
+      ref: d@1
+      config:
+        a: { zx81q: { c: { d: { e: { f: { g: { h: { i: { zzzzzz: 1 } } } } } } } } }
+        a.zx81q: { c.d.e.f.g.h.i: 1 }
