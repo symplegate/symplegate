@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/copy.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: segment \"Billing\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group Billing is already defined at groups/billing/copy.yaml:4:9"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: segment \"Billing\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 3
+  }
+}

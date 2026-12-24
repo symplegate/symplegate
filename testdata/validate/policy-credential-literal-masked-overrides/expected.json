@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 18,
+      "column": 3,
+      "message": "policyBindings: not allowed in a GroupOverride"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 22,
+      "column": 3,
+      "message": "exemptions: not allowed in a GroupOverride"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 59,
+      "message": "apis.invoices.policies[0].config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 65,
+      "message": "apis.invoices.routes[0].policies[0].config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 62,
+      "message": "policies.keyed.config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 63,
+      "message": "policyBindings.baseline.require[0].config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 30,
+      "column": 74,
+      "message": "exemptions.slow.replacement.config.key.<key>: the value cannot be represented in JSON"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 5
+  }
+}

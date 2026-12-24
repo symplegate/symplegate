@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "metadata.group: segment \"\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: segment \"\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 63,
+      "message": "policies.keyed.config.key.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/orders/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: segment \"\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 8
+  }
+}

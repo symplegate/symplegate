@@ -1,0 +1,5 @@
+groups/billing/group.prod.yaml:4:10: error LOAD_NAME metadata.group: segment "" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
+groups/billing/group.yaml:4:9: error LOAD_NAME metadata.name: segment "" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
+groups/billing/group.yaml:15:63: error SCHEMA policies.keyed.config.key.<key>: the value cannot be represented in JSON
+groups/orders/group.yaml:4:9: error LOAD_NAME metadata.name: segment "" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
+4 errors, 0 warnings in 8 files

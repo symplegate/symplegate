@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "metadata.group: segment \"\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "SOURCE_GROUP",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "group \"\" lies outside --source billing=groups/billing/"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: segment \"\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "SOURCE_GROUP",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "group \"\" lies outside --source billing=groups/billing/"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 3
+  }
+}

@@ -1,0 +1,33 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: open@1, config: { key: { zx81q-over-api: .inf } } }
+      routes:
+        - path: /invoices
+          policies:
+            - { ref: open@1, config: { key: { zx81q-over-route: .inf } } }
+  policies:
+    keyed: { ref: open@1, config: { key: { zx81q-over-named: .inf } } }
+  policyBindings:
+    baseline:
+      selector: {}
+      require:
+        - { ref: open@1, config: { key: { zx81q-over-binding: .inf } } }
+      reason: Every API is checked
+  exemptions:
+    slow:
+      ref: open
+      binding: baseline
+      mode: replace
+      replacement: { ref: open@1, config: { key: { zx81q-over-exemption: .inf } } }
+      scope: { api: invoices }
+      reason: Load test
+      expires: 2027-09-30

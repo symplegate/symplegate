@@ -140,6 +140,59 @@ func TestGroupWithoutCompleteIdentity(t *testing.T) {
 	}
 }
 
+// An empty group path is a group path: LOAD_NAME reports it, it lies
+// outside every bound source, and an override of it and a group below it
+// need the Group "" among the inputs. A Group "" has one segment and needs
+// no Group above it.
+func TestEmptyGroupPath(t *testing.T) {
+	group := groupDoc(`""`, "  clients: {}\n")
+	below := groupDoc("/orders", "  clients: {}\n")
+	override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: \"\"\n  environment: prod\nspec: {}\n"
+	r := load(t, map[string]string{"p/env.yaml": env, "s/group.yaml": group, "s/override.yaml": override}, "p:p", "sales=s")
+	if got := codes(r); !slices.Equal(got, []string{"LOAD_NAME s/group.yaml:4:9", "LOAD_NAME s/override.yaml:4:10", "SOURCE_GROUP s/group.yaml:4:9", "SOURCE_GROUP s/override.yaml:4:10"}) {
+		t.Errorf("bound: got %v", got)
+	}
+	r = load(t, map[string]string{"p/env.yaml": env, "s/override.yaml": override, "s/below.yaml": below}, "p:p", "s")
+	if got := codes(r); !slices.Equal(got, []string{"GROUP_MISSING s/below.yaml:4:9", "GROUP_MISSING s/override.yaml:4:10", "LOAD_NAME s/below.yaml:4:9", "LOAD_NAME s/override.yaml:4:10"}) {
+		t.Errorf("without the Group: got %v", got)
+	}
+	r = load(t, map[string]string{"p/env.yaml": env, "s/group.yaml": group, "s/override.yaml": override, "s/below.yaml": below}, "p:p", "s")
+	if got := codes(r); !slices.Equal(got, []string{"LOAD_NAME s/below.yaml:4:9", "LOAD_NAME s/group.yaml:4:9", "LOAD_NAME s/override.yaml:4:10"}) {
+		t.Errorf("with the Group: got %v", got)
+	}
+}
+
+// LOAD_NAME checks every document whose kind is known, also one that a
+// wrong apiVersion, SOURCE_KIND, SOURCE_GROUP or LOAD_DUPLICATE leaves out;
+// a document of an unknown kind has no names to check.
+func TestNamesOfLeftOutDocuments(t *testing.T) {
+	binding := "apiVersion: gatewright.org/v1alpha1\nkind: PolicyBinding\nmetadata:\n  name: Bad\nspec: {}\n"
+	unknown := "apiVersion: gatewright.org/v1alpha1\nkind: Gateway\nmetadata:\n  name: Bad\nspec: {}\n"
+	files := map[string]string{
+		"p/env.yaml":     env,
+		"s/binding.yaml": binding,
+		"s/unknown.yaml": unknown,
+		"s/a.yaml":       groupDoc("Dup", "  clients:\n    Bad: {}\n"),
+		"s/b.yaml":       groupDoc("Dup", "  clients:\n    Bad: {}\n"),
+		"s/old.yaml":     strings.Replace(groupDoc("Old", "  clients: {}\n"), "v1alpha1", "v1", 1),
+		"o/outside.yaml": groupDoc("Out", "  clients: {}\n"),
+	}
+	r := load(t, files, "p:p", "s", "sales=o")
+	want := []string{
+		"LOAD_DUPLICATE s/b.yaml:4:9",
+		"LOAD_NAME o/outside.yaml:4:9",
+		"LOAD_NAME s/a.yaml:4:9", "LOAD_NAME s/a.yaml:7:5",
+		"LOAD_NAME s/b.yaml:4:9", "LOAD_NAME s/b.yaml:7:5",
+		"LOAD_NAME s/binding.yaml:4:9",
+		"LOAD_NAME s/old.yaml:4:9",
+		"SOURCE_GROUP o/outside.yaml:4:9",
+		"SOURCE_KIND s/binding.yaml:2:7",
+	}
+	if got := codes(r); !slices.Equal(got, want) {
+		t.Errorf("got %v\nwant %v", got, want)
+	}
+}
+
 func TestDatesAsNames(t *testing.T) {
 	r := load(t, map[string]string{"p/env.yaml": env, "g/a.yaml": groupDoc("2027-01-01", "  clients: {}\n"), "g/b.yaml": groupDoc("2027-01-01/x", "  clients: {}\n")}, "p:p", "g")
 	if len(r.Findings) != 0 {

@@ -252,7 +252,7 @@ func entryDirections(ix *index.Index, l index.EntryList, e *model.Entry) []findi
 		if l.Group != nil {
 			from = l.Group.Path
 		}
-		p, g, st := ix.NamedPolicy(from, e.Policy.V)
+		p, g, st := ix.NamedPolicy(from, l.Group != nil, e.Policy.V)
 		if st != index.Found {
 			return nil
 		}

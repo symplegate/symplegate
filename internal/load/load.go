@@ -372,15 +372,17 @@ func newResource(f *File, doc *source.Document) *Resource {
 }
 
 // group reads the group of a Group, GroupOverride or Contract on its own, so
-// that SOURCE_GROUP and GROUP_MISSING need no complete identity. A contract
-// has a group only if its api has the form <group-path>:<name>; otherwise
-// REF_FORM reports it and SOURCE_GROUP does not (spec 001, References).
+// that SOURCE_GROUP and GROUP_MISSING need no complete identity. A string
+// states a group path, also "", which LOAD_NAME reports and which still lies
+// outside every bound source and needs its Group. A contract has a group
+// only if its api has the form <group-path>:<name>; otherwise REF_FORM
+// reports it and SOURCE_GROUP does not (spec 001, References).
 func group(kind model.Kind, root *source.Node) (string, *source.Node, bool) {
 	switch kind {
 	case model.KindGroup, model.KindGroupOverride:
 		n := root.Get("metadata").Get(groupField(kind))
 		name, ok := n.Text()
-		return name, n, ok && name != ""
+		return name, n, ok
 	case model.KindContract:
 		n := root.Get("spec").Get("api")
 		api, ok := n.Text()
@@ -457,7 +459,7 @@ func (l *loader) checkInputs() {
 		if in.Group != "" && r.HasGroup && !model.Within(r.Group, in.Group) {
 			r.Left = true
 			l.add(at(CodeSourceGroup, r.GroupNode, []finding.Unit{r.Unit()},
-				"group %s lies outside %s", r.Group, in.Option()))
+				"group %s lies outside %s", shown(r.Group), in.Option()))
 		}
 	}
 }
@@ -491,9 +493,14 @@ func (l *loader) checkDuplicates() {
 
 const nameRule = `lower-case letters, digits and "-", at most 63 characters`
 
-// checkNames reports LOAD_NAME.
+// checkNames reports LOAD_NAME on every document whose kind is known, also
+// one that a wrong apiVersion, SOURCE_KIND, SOURCE_GROUP or LOAD_DUPLICATE
+// leaves out.
 func (l *loader) checkNames() {
-	for _, r := range l.active() {
+	for _, r := range l.result.Resources {
+		if !r.Known {
+			continue
+		}
 		units := []finding.Unit{r.Unit()}
 		meta := r.Doc.Root.Get("metadata")
 		// A Contract and a GroupOverride have no name of their own; a
@@ -588,15 +595,23 @@ func (l *loader) checkGroups() {
 			if last > 0 {
 				parent := strings.Join(segs[:last], "/")
 				if !known[parent] {
-					l.add(at(CodeGroupMissing, r.GroupNode, units, "the Group %s above %s is not among the inputs", parent, r.Group))
+					l.add(at(CodeGroupMissing, r.GroupNode, units, "the Group %s above %s is not among the inputs", shown(parent), shown(r.Group)))
 				}
 			}
 		case model.KindGroupOverride:
 			if !known[r.Group] {
-				l.add(at(CodeGroupMissing, r.GroupNode, units, "the Group %s of this override is not among the inputs", r.Group))
+				l.add(at(CodeGroupMissing, r.GroupNode, units, "the Group %s of this override is not among the inputs", shown(r.Group)))
 			}
 		}
 	}
+}
+
+// shown writes a group path in a message as it is, and the empty one as "".
+func shown(group string) string {
+	if group == "" {
+		return `""`
+	}
+	return group
 }
 
 // article is "an" before a kind that starts with a vowel, else "a".

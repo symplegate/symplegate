@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: b
+spec:
+  selector: {}
+  require:
+    - { ref: open@1, config: { key: { plain-binding: .inf } } }
+  reason: Every API is checked
