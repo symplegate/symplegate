@@ -396,7 +396,7 @@ The definition's `configSchema` states per property how values of different leve
 - **Objects** without `x-merge` are merged property by property. On an object, only `override` is allowed; it replaces the whole object.
 - **Unset values:** a property no higher level set may be set by the first level that sets it; levels below follow the rules above.
 - **Values from the API:** a property with `x-from: api.openapi` or `x-from: api.wsdl` that no level sets takes the value of this API field (spec 008). A platform binding can thus require `gwr-oas-validation` for many APIs, and each one uses its own document. An API without the field leaves the property unset.
-- **Completeness:** spec 001 checks each entry's `config` against `configSchema` without `required`, so a lower level can name only the property it tightens. After merging, the instance's configuration must satisfy the full schema, including `required` (`RESOLVE_CONFIG`). Defaults of the schema are applied after merging and before this check, so a `required` property with a default is never missing.
+- **Completeness:** spec 001 checks each entry's `config` against `configSchema` without `required`, so a lower level can name only the property it tightens. After merging, the instance's configuration must satisfy the full schema, including `required` (`RESOLVE_CONFIG`). Defaults of the schema are applied after merging and before this check, so a `required` property with a default is never missing. A path that a `default` of the schema holds under `x-type: file` is relative to the file of the definition (spec 001, Files).
 - **Provenance:** for every property, the resolved model records the level and the entry that set the final value, or the API field for `x-from`.
 
 ### Durations and networks
