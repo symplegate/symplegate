@@ -243,12 +243,12 @@ func (r refs) policy(v model.Value[string]) []finding.Finding {
 		return r.crossGroup(v)
 	}
 	if r.group == nil {
-		if _, _, st := r.ix.NamedPolicy("", v.V); st == index.NotFound {
+		if _, _, st := r.ix.NamedPolicy("", false, v.V); st == index.NotFound {
 			return []finding.Finding{at(codeRefNotFound, v.Node, r.units, "%s: policy %q does not exist on the platform", v.Path, v.V)}
 		}
 		return nil
 	}
-	if _, _, st := r.ix.NamedPolicy(r.group.Path, v.V); st != index.NotFound {
+	if _, _, st := r.ix.NamedPolicy(r.group.Path, true, v.V); st != index.NotFound {
 		return nil
 	}
 	where := "group " + r.group.Path + " or on the platform"

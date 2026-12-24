@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: ""
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { policy: mine, directions: [request] }
+  policies:
+    mine: { ref: open@1 }
+    keyed: { ref: open@1, config: { key: { zx81q-empty-group: .inf } } }

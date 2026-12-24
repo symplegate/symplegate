@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  environment: prod
+spec:
+  policies:
+    keyed:
+      ref: api-key@1

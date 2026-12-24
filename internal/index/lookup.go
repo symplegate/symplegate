@@ -113,14 +113,15 @@ func (ix *Index) Definition(r model.DefinitionRef) (*model.PolicyDefinition, Sta
 }
 
 // NamedPolicy looks up a named policy for an entry written in the group
-// from, or on the platform if from is empty: in the policies of that group,
+// from if inGroup, also the group "", or else on the platform: in the
+// policies of that group,
 // then of each group above it, then among the platform's Policy resources
 // (spec 001, Policy entries). A group above that is not among the inputs
 // is passed over; one the load stage left out, or whose policies are
 // unknown, makes the result unknown. Found returns the named policy and the
 // group it is in, nil for a platform Policy.
-func (ix *Index) NamedPolicy(from, name string) (*model.Entry, *model.Group, Status) {
-	for p, ok := from, from != ""; ok; p, ok = model.ParentGroup(p) {
+func (ix *Index) NamedPolicy(from string, inGroup bool, name string) (*model.Entry, *model.Group, Status) {
+	for p, ok := from, inGroup; ok; p, ok = model.ParentGroup(p) {
 		g, st := ix.Group(p)
 		if st == Unknown {
 			return nil, nil, Unknown

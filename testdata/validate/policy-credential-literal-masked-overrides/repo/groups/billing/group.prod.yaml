@@ -1,0 +1,24 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      policies:
+        - { ref: api-key@1 }
+      routes:
+        - path: /invoices
+          policies:
+            - { ref: api-key@1 }
+  policies:
+    keyed:
+      ref: api-key@1
+  policyBindings:
+    baseline:
+      require:
+        - { ref: api-key@1 }
+  exemptions:
+    slow:
+      replacement: { ref: api-key@1 }

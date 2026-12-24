@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: a
+spec:
+  selector: {}
+  require:
+    - { ref: api-key@1 }
+  reason: Every API is checked

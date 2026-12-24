@@ -1,0 +1,8 @@
+groups/empty/group.prod.yaml:3:1: error SCHEMA metadata: group is missing
+groups/empty/group.yaml:4:9: error LOAD_NAME metadata.name: segment "" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
+groups/empty/group.yaml:8:57: error SCHEMA policies.keyed.config.key.plain-empty: the value cannot be represented in JSON
+groups/sales/group.yaml:8:57: error SCHEMA policies.keyed.config.key.plain-sales: the value cannot be represented in JSON
+platform/exemptions/b.yaml:9:65: error SCHEMA replacement.config.key.plain-exemption: the value cannot be represented in JSON
+platform/policies/b.yaml:7:34: error SCHEMA config.key.plain-policy: the value cannot be represented in JSON
+platform/policy-bindings/b.yaml:8:54: error SCHEMA require[0].config.key.plain-binding: the value cannot be represented in JSON
+7 errors, 0 warnings in 13 files

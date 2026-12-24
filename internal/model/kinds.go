@@ -94,14 +94,14 @@ type Identity struct {
 }
 
 // Group is the group a resource belongs to: the name of a Group, the group
-// of a GroupOverride, and the group of the API of a Contract. Platform
-// resources belong to no group.
+// of a GroupOverride, also "", and the group of the API of a Contract.
+// Platform resources belong to no group.
 func (id Identity) Group() (string, bool) {
 	switch id.Kind {
 	case KindGroup:
-		return id.Name, id.Name != ""
+		return id.Name, true
 	case KindGroupOverride:
-		return id.GroupPath, id.GroupPath != ""
+		return id.GroupPath, true
 	case KindContract:
 		group, _, ok := ParseReference(id.API)
 		return group, ok

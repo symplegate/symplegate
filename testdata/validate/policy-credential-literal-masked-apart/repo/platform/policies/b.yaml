@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: b
+spec:
+  ref: open@1
+  config: { key: { plain-policy: .inf } }

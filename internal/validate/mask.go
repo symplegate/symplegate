@@ -47,14 +47,16 @@ func masks(b *index.Built) map[finding.Position][]maskedPath {
 			}
 			switch r.Kind {
 			case model.KindGroup, model.KindGroupOverride:
-				path, _ := r.ID.Group()
-				w.group(spec, path)
+				// The group path is read on its own, so that an override
+				// whose environment cannot be read counts too, and it may
+				// be "".
+				w.group(spec, groupOf{r.Group, r.HasGroup})
 			case model.KindPolicy:
-				w.entry(spec, "", "")
+				w.entry(spec, "", groupOf{})
 			case model.KindPolicyBinding:
-				w.entries(spec.Get("require"), "require", "")
+				w.entries(spec.Get("require"), "require", groupOf{})
 			case model.KindExemption:
-				w.entry(spec.Get("replacement"), "replacement", "")
+				w.entry(spec.Get("replacement"), "replacement", groupOf{})
 			case model.KindPolicyDefinition:
 				if collect {
 					w.addDefinition(r.Doc.Root.Get("metadata").Get("name"), spec)
@@ -98,9 +100,15 @@ type maskWalk struct {
 	schemas map[string][]any
 }
 
-// group walks the entries of a Group or a GroupOverride of the group at
-// path, "" if it cannot be read.
-func (w *maskWalk) group(spec *source.Node, path string) {
+// groupOf is the group of the document an entry is in, if it is a Group or a
+// GroupOverride whose group path can be read.
+type groupOf struct {
+	path string
+	ok   bool
+}
+
+// group walks the entries of a Group or a GroupOverride.
+func (w *maskWalk) group(spec *source.Node, path groupOf) {
 	each(spec.Get("apis"), func(name string, api *source.Node) {
 		p := "apis." + name
 		w.entries(api.Get("policies"), p+".policies", path)
@@ -134,7 +142,7 @@ func each(n *source.Node, f func(string, *source.Node)) {
 }
 
 // entries walks a list of entries.
-func (w *maskWalk) entries(n *source.Node, path, group string) {
+func (w *maskWalk) entries(n *source.Node, path string, group groupOf) {
 	if n == nil || n.Kind != source.Sequence {
 		return
 	}
@@ -146,7 +154,7 @@ func (w *maskWalk) entries(n *source.Node, path, group string) {
 // entry records the ref of an entry, or masks below the credential
 // properties of its config according to the definitions its refs resolve
 // to.
-func (w *maskWalk) entry(e *source.Node, path, group string) {
+func (w *maskWalk) entry(e *source.Node, path string, group groupOf) {
 	if e == nil || e.Kind != source.Mapping {
 		return
 	}
@@ -154,9 +162,9 @@ func (w *maskWalk) entry(e *source.Node, path, group string) {
 	if n := e.Get("ref"); n != nil && n.Kind == source.Scalar {
 		refs = append(refs, n.Value)
 	}
-	key := group + "\x00" + path
+	key := group.path + "\x00" + path
 	if w.collect {
-		if group != "" {
+		if group.ok {
 			w.refs[key] = append(w.refs[key], refs...)
 		}
 		return
@@ -165,7 +173,7 @@ func (w *maskWalk) entry(e *source.Node, path, group string) {
 	if config == nil {
 		return
 	}
-	if group != "" {
+	if group.ok {
 		refs = append(refs, w.refs[key]...)
 	}
 	names := make([]string, 0, len(refs))

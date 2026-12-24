@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/empty/group.prod.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: group is missing"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/empty/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: segment \"\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/empty/group.yaml",
+      "line": 8,
+      "column": 57,
+      "message": "policies.keyed.config.key.plain-empty: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 57,
+      "message": "policies.keyed.config.key.plain-sales: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/exemptions/b.yaml",
+      "line": 9,
+      "column": 65,
+      "message": "replacement.config.key.plain-exemption: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policies/b.yaml",
+      "line": 7,
+      "column": 34,
+      "message": "config.key.plain-policy: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/b.yaml",
+      "line": 8,
+      "column": 54,
+      "message": "require[0].config.key.plain-binding: the value cannot be represented in JSON"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 13
+  }
+}

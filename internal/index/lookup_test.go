@@ -118,41 +118,49 @@ func TestNamedPolicyLookup(t *testing.T) {
 		"groups/x.yaml":           group("gatewright.org/v1", "x", "{ owner: o@example.com }"),
 		"groups/x-y.yaml":         group(v1, "x/y", "{}"),
 		"groups/u.yaml":           group(v1, "u", "{ owner: o@example.com, policies: 5, policyBindings: 5 }"),
+		"groups/empty.yaml":       group(v1, `""`, "{ owner: o@example.com, policies: { q: { ref: jwt@1 } } }"),
+		"groups/empty-o.yaml":     group(v1, "/o", "{}"),
 	})
 	b, _ := build(t)
 	ix := b.Base
+	const platform = "<platform>"
 	for _, c := range []struct {
-		from, name string
-		want       Status
-		in         string // the group the policy is found in, "" for the platform
+		from    string
+		inGroup bool
+		name    string
+		want    Status
+		in      string // where the policy is found
 	}{
-		{"a/b/c", "p", Found, "a"},
-		{"a/b/c", "bad", Unknown, ""},
-		{"a/b/c", "plat", Found, ""},
-		{"a/b/c", "gone", Unknown, ""},
-		{"a/b/c", "none", NotFound, ""},
-		{"a", "p", Found, "a"},
-		{"x/y", "none", Unknown, ""},
-		{"u", "plat", Unknown, ""},
-		{"", "p", NotFound, ""},
-		{"", "plat", Found, ""},
-		{"", "gone", Unknown, ""},
-		{"", "broken", Unknown, ""},
+		{"a/b/c", true, "p", Found, "a"},
+		{"a/b/c", true, "bad", Unknown, ""},
+		{"a/b/c", true, "plat", Found, platform},
+		{"a/b/c", true, "gone", Unknown, ""},
+		{"a/b/c", true, "none", NotFound, ""},
+		{"a", true, "p", Found, "a"},
+		{"x/y", true, "none", Unknown, ""},
+		{"u", true, "plat", Unknown, ""},
+		{"", true, "q", Found, ""},
+		{"/o", true, "q", Found, ""},
+		{"", true, "plat", Found, platform},
+		{"", false, "q", NotFound, ""},
+		{"", false, "p", NotFound, ""},
+		{"", false, "plat", Found, platform},
+		{"", false, "gone", Unknown, ""},
+		{"", false, "broken", Unknown, ""},
 	} {
-		e, g, got := ix.NamedPolicy(c.from, c.name)
+		e, g, got := ix.NamedPolicy(c.from, c.inGroup, c.name)
 		if got != c.want {
-			t.Errorf("NamedPolicy(%q, %q) = %d, want %d", c.from, c.name, got, c.want)
+			t.Errorf("NamedPolicy(%q, %v, %q) = %d, want %d", c.from, c.inGroup, c.name, got, c.want)
 		}
 		if found := e != nil && e.Ref.V == "jwt@1"; found != (c.want == Found) {
-			t.Errorf("NamedPolicy(%q, %q) returned %v, want the named policy only when found", c.from, c.name, e)
+			t.Errorf("NamedPolicy(%q, %v, %q) returned %v, want the named policy only when found", c.from, c.inGroup, c.name, e)
 		}
-		if in := ""; g != nil || c.in != "" {
-			if g != nil {
-				in = g.Path
-			}
-			if in != c.in {
-				t.Errorf("NamedPolicy(%q, %q) found it in group %q, want %q", c.from, c.name, in, c.in)
-			}
+		in := platform
+		if g != nil {
+			in = g.Path
+		}
+		if got == Found && in != c.in {
+			t.Errorf("NamedPolicy(%q, %v, %q) found it in %q, want %q", c.from, c.inGroup, c.name, in, c.in)
 		}
 	}
 	a, u := ix.Groups["a"], ix.Groups["u"]

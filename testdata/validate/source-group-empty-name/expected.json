@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SOURCE_GROUP",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "group \"\" lies outside --source billing=groups/billing/"
+    },
+    {
+      "code": "SOURCE_GROUP",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "group \"\" lies outside --source billing=groups/billing/"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}
