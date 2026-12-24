@@ -915,7 +915,7 @@ spec:
 
 ### Versions of API Documents
 
-Proposal, details in [specs/009-api-documents](../specs/009-api-documents/spec.md). The OpenAPI or WSDL document of an API lies in the configuration repository, next to `group.yaml`. Teams name it once, in the field `openapi` or `wsdl` of the API; validator policies take it from there. Three things have a version: the policy (`gwr-oas-validation@1`), the API (`invoices-v2`) and the document (`1.5.0`).
+Proposal, details in [specs/009-api-documents](../specs/009-api-documents/spec.md). The OpenAPI or WSDL document of an API lies in the configuration repository, inside the input of the `group.yaml` or `group.<env>.yaml` that names it; where exactly is up to the organization (spec 001, Files; spec 009). Teams name it once, in the field `openapi` or `wsdl` of the API; validator policies take it from there. Three things have a version: the policy (`gwr-oas-validation@1`), the API (`invoices-v2`) and the document (`1.5.0`).
 
 - **Import:** the pipeline of the team's own repository calls `gwr document import`, which copies the document with all files it references and sets the field. The pipeline opens the pull request. A link to a registry instead of the content would need network access in `validate` and hide the change from the review.
 - **Stage from the version** (decided, open decision 24): `1.5.0-dev.3` in `info.version` is in development and may change at any time, `1.5.0` is stable and never changes. WSDL has no version field; the API states the version next to the document, `wsdlVersion: 2.1.0` (proposal, spec 009). No version is taken from a directory name: one directory per version, e.g. `files/api-specs/ledger/2.1.0/`, is optional, and its name need not match the version.
