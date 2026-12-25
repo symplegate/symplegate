@@ -109,6 +109,21 @@ func TestParseAliasIsReportedNotFollowed(t *testing.T) {
 	}
 }
 
+// An alias keeps the node it refers to, for the readers of data files.
+func TestParseAliasKeepsItsTarget(t *testing.T) {
+	docs, _ := Parse("f", []byte("a: &x {k: 1}\nb: *x\nc: &y [*y]\n"))
+	root := docs[0].Root
+	if b := root.Get("b"); b.Tag != "!!null" || b.Alias != root.Get("a") {
+		t.Errorf("b = %+v, want a !!null alias of a", b)
+	}
+	if c := root.Get("c"); c.Content[0].Alias != c {
+		t.Errorf("the alias in c does not refer to c")
+	}
+	if root.Get("a").Alias != nil {
+		t.Errorf("a is no alias")
+	}
+}
+
 func TestParseDoesNotQuoteTheContentOfSyntaxErrors(t *testing.T) {
 	_, problems := Parse("f", []byte("password: \"secret\n"))
 	for _, p := range problems {

@@ -43,9 +43,10 @@ func masks(b *index.Built) map[finding.Position][]maskedPath {
 // credential, with its path for messages: the node at each credential
 // location of the config of every entry, the rateLimit of every plan and the
 // overrides of every contract, and of the default, const, enum and examples
-// values of a marked property in every definition. The Files stage takes
-// the same places, so that a value masking hides is never a path (spec
-// 001, Files, Credentials before files).
+// values of a marked property in every definition, in every document that
+// walkDocs returns. The Files stage takes the same places, so that a value
+// masking hides is never a path (spec 001, Files, Credentials before
+// files).
 func credentialPlaces(b *index.Built, visit func(n *source.Node, path string)) {
 	w := &entryWalk{
 		config: func(n *source.Node, path string, schemas []any) {
@@ -71,15 +72,22 @@ func credentialPlaces(b *index.Built, visit func(n *source.Node, path string)) {
 			}
 		},
 	}
-	// The definitions in the files that LOAD_YAML leaves out count for
-	// their marks; nothing else of those files is masked.
-	var definitions []*source.Document
-	for _, doc := range b.Loaded.LeftOut {
-		if kindOf(doc.Root) == model.KindPolicyDefinition {
-			definitions = append(definitions, doc)
+	w.run(walkDocs(b))
+}
+
+// walkDocs returns every parsed document of a known kind, also one that the
+// load stage leaves out: the documents in which masking finds credentials
+// and the Files stage finds the files that are named (spec 001, Messages
+// and secrets; Files, Which documents name files). The refs of an override
+// that LOAD_YAML leaves out count for the entries of its group.
+func walkDocs(b *index.Built) []walkDoc {
+	var out []walkDoc
+	for _, d := range append(resourceDocs(b), leftOutDocs(b)...) {
+		if _, known := model.Lookup(string(d.kind)); known {
+			out = append(out, d)
 		}
 	}
-	w.run(resourceDocs(b), definitions)
+	return out
 }
 
 // walkDoc is a document as entryWalk reads it: its kind and, for a Group
@@ -148,13 +156,8 @@ type entryWalk struct {
 }
 
 // run walks docs; of definitions, only the configSchemas are recorded.
-func (w *entryWalk) run(docs []walkDoc, definitions []*source.Document) {
+func (w *entryWalk) run(docs []walkDoc) {
 	w.refs, w.schemas = map[string][]string{}, map[string][]any{}
-	for _, doc := range definitions {
-		if spec := doc.Root.Get("spec"); spec != nil && spec.Kind == source.Mapping {
-			w.addDefinition(doc.Root.Get("metadata").Get("name"), spec)
-		}
-	}
 	for _, collect := range []bool{true, false} {
 		w.collect = collect
 		for _, d := range docs {

@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-sales@example.com
+  apis:
+    quotes:
+      host: quotes.example.com
+      upstream: https://quotes.internal
+      policies:
+        - { policy: named }
+  policies:
+    named: { ref: fileonly@1, config: { token: zx81q-plain } }

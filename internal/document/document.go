@@ -18,7 +18,6 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf16"
-	"unicode/utf8"
 
 	"github.com/andreaseri/gatewright/internal/source"
 )
@@ -33,8 +32,10 @@ var namespaces = map[string]bool{
 // bom is the byte-order mark of UTF-8.
 var bom = []byte{0xEF, 0xBB, 0xBF}
 
-// References returns the paths a document refers to, each once and in a
-// fixed order: the keys of a map sorted, then the entries of extends. A $ref
+// References returns the paths a document refers to, each once and in the
+// order they are written: every $ref, then the entries of extends. Each
+// $ref with a string value counts, also the first of two equal keys and one
+// whose value is a YAML alias of a string. A $ref
 // and an XML location are URI references: what follows # or ? is cut off
 // and %-escapes are decoded. An entry of extends is a plain path. A reference
 // with a scheme or a leading //, one that names the document itself, and
@@ -57,15 +58,15 @@ func References(data []byte) []string {
 	case trimmed[0] == '<':
 		refs = xmlRefs(data, false)
 	default:
-		values, ok := jsonValues(trimmed)
+		roots, ok := jsonNodes(trimmed)
 		if !ok {
-			values, ok = yamlValues(data)
+			roots, ok = yamlNodes(data)
 		}
 		if !ok {
 			return nil
 		}
-		for _, v := range values {
-			refs = append(refs, valueRefs(v)...)
+		for _, root := range roots {
+			refs = append(refs, nodeRefs(root)...)
 		}
 	}
 	return paths(refs)
@@ -116,112 +117,200 @@ func (r ref) path() (string, bool) {
 	return p, true
 }
 
-// jsonValues parses the JSON values of a document, false if it is not JSON.
-// JSON is parsed on its own before YAML is tried, because the YAML library
-// rejects some JSON, such as a surrogate pair written as two escapes.
-func jsonValues(data []byte) ([]any, bool) {
+// maxDepth is the deepest nesting of a JSON document that is read, as for
+// encoding/json; a deeper one refers to nothing.
+const maxDepth = 10000
+
+// jsonNodes parses the JSON values of a document as nodes, false if it is
+// not JSON. Every key of an object is kept, also the first of two equal
+// ones. JSON is parsed on its own before YAML is tried, because the YAML
+// library rejects some JSON, such as a surrogate pair written as two
+// escapes.
+func jsonNodes(data []byte) ([]*source.Node, bool) {
 	if data[0] != '{' && data[0] != '[' {
 		return nil, false
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
-	var out []any
+	dec.UseNumber()
+	var out []*source.Node
 	for {
-		var v any
-		err := dec.Decode(&v)
+		tok, err := dec.Token()
 		if errors.Is(err, io.EOF) {
 			return out, true
 		}
 		if err != nil {
 			return nil, false
 		}
-		out = append(out, v)
+		n, ok := jsonNode(dec, tok, 0)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, n)
 	}
 }
 
-// yamlValues parses the YAML documents of a file, false if it has a syntax
-// error. Anchors, duplicate keys and the like are no problem in a data
-// file; an alias reads as null.
-func yamlValues(data []byte) ([]any, bool) {
+// jsonNode reads the value that starts with tok. A string is a !!str scalar;
+// a number, true, false and null are !!null scalars, because only strings
+// matter here.
+func jsonNode(dec *json.Decoder, tok json.Token, depth int) (*source.Node, bool) {
+	switch t := tok.(type) {
+	case string:
+		return &source.Node{Kind: source.Scalar, Tag: "!!str", Value: t}, true
+	case json.Delim:
+		if (t != '{' && t != '[') || depth >= maxDepth {
+			return nil, false
+		}
+		n := &source.Node{Kind: source.Sequence}
+		if t == '{' {
+			n.Kind = source.Mapping
+		}
+		for dec.More() {
+			if n.Kind == source.Mapping {
+				k, err := dec.Token()
+				key, ok := k.(string)
+				if err != nil || !ok {
+					return nil, false
+				}
+				n.Content = append(n.Content, &source.Node{Kind: source.Scalar, Tag: "!!str", Value: key})
+			}
+			v, err := dec.Token()
+			if err != nil {
+				return nil, false
+			}
+			item, ok := jsonNode(dec, v, depth+1)
+			if !ok {
+				return nil, false
+			}
+			n.Content = append(n.Content, item)
+		}
+		if _, err := dec.Token(); err != nil {
+			return nil, false
+		}
+		return n, true
+	}
+	return &source.Node{Kind: source.Scalar, Tag: "!!null"}, true
+}
+
+// yamlNodes parses the YAML documents of a data file, false if it is not
+// YAML. Anchors, aliases, duplicate keys and tags are fine in a data file.
+func yamlNodes(data []byte) ([]*source.Node, bool) {
 	docs, problems := source.Parse("", data)
 	if len(docs) == 0 && len(problems) > 0 {
 		return nil, false
 	}
-	out := make([]any, 0, len(docs))
+	out := make([]*source.Node, 0, len(docs))
 	for _, d := range docs {
-		v, _ := d.Root.Plain()
-		out = append(out, v)
+		out = append(out, d.Root)
 	}
 	return out, true
 }
 
-// valueRefs returns the references of one JSON or YAML document: every $ref
-// with a string value, at any depth, and the entries of extends at the root
-// and in the items of overrides, in the order they appear.
-func valueRefs(root any) []ref {
-	var out []ref
-	var walk func(v any)
-	walk = func(v any) {
-		switch x := v.(type) {
-		case map[string]any:
-			if s, ok := x["$ref"].(string); ok {
-				out = append(out, ref{s, true})
-			}
-			for _, k := range sortedKeys(x) {
-				walk(x[k])
-			}
-		case []any:
-			for _, item := range x {
-				walk(item)
-			}
+// target returns the node an alias refers to, n itself for any other node.
+func target(n *source.Node) *source.Node {
+	for n != nil && n.Alias != nil {
+		n = n.Alias
+	}
+	return n
+}
+
+// text returns the string value of a node, false if it has none.
+func text(n *source.Node) (string, bool) {
+	n = target(n)
+	if n == nil || n.Kind != source.Scalar {
+		return "", false
+	}
+	v, _ := n.Plain()
+	s, ok := v.(string)
+	return s, ok
+}
+
+// pairs calls f for every key and value of a mapping, keys that are aliases
+// resolved.
+func pairs(n *source.Node, f func(key string, value *source.Node)) {
+	n = target(n)
+	if n == nil || n.Kind != source.Mapping {
+		return
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if k, ok := text(n.Content[i]); ok {
+			f(k, n.Content[i+1])
 		}
 	}
-	walk(root)
-	if m, ok := root.(map[string]any); ok {
-		out = append(out, extends(m["extends"])...)
-		if overrides, ok := m["overrides"].([]any); ok {
-			for _, o := range overrides {
-				if om, ok := o.(map[string]any); ok {
-					out = append(out, extends(om["extends"])...)
+}
+
+// nodeRefs returns the $ref values below root in the order they are written,
+// then the entries of extends at the root and in the items of overrides.
+// Each node is visited once, also when aliases reach it several times, so
+// that aliases cannot make the walk grow beyond the size of the document.
+func nodeRefs(root *source.Node) []ref {
+	var out []ref
+	seen := map[*source.Node]bool{}
+	stack := []*source.Node{root}
+	for len(stack) > 0 {
+		n := target(stack[len(stack)-1])
+		stack = stack[:len(stack)-1]
+		if n == nil || seen[n] {
+			continue
+		}
+		seen[n] = true
+		var children []*source.Node
+		switch n.Kind {
+		case source.Mapping:
+			pairs(n, func(key string, value *source.Node) {
+				if s, ok := text(value); ok && key == "$ref" {
+					out = append(out, ref{s, true})
 				}
+			})
+			for i := 1; i < len(n.Content); i += 2 {
+				children = append(children, n.Content[i])
+			}
+		case source.Sequence:
+			children = n.Content
+		}
+		for i := len(children) - 1; i >= 0; i-- {
+			stack = append(stack, children[i])
+		}
+	}
+	pairs(root, func(key string, value *source.Node) {
+		switch key {
+		case "extends":
+			out = append(out, extends(value)...)
+		case "overrides":
+			if v := target(value); v != nil && v.Kind == source.Sequence {
+				for _, o := range v.Content {
+					pairs(o, func(key string, value *source.Node) {
+						if key == "extends" {
+							out = append(out, extends(value)...)
+						}
+					})
+				}
+			}
+		}
+	})
+	return out
+}
+
+// extends returns the entries of an extends value: a name, or a list of
+// names and of [name, severity] pairs. Entries are plain paths.
+func extends(v *source.Node) []ref {
+	if s, ok := text(v); ok {
+		return []ref{{s, false}}
+	}
+	v = target(v)
+	if v == nil || v.Kind != source.Sequence {
+		return nil
+	}
+	var out []ref
+	for _, item := range v.Content {
+		if s, ok := text(item); ok {
+			out = append(out, ref{s, false})
+		} else if e := target(item); e != nil && e.Kind == source.Sequence && len(e.Content) > 0 {
+			if s, ok := text(e.Content[0]); ok {
+				out = append(out, ref{s, false})
 			}
 		}
 	}
 	return out
-}
-
-// extends returns the entries of an extends: a path, a list of paths, or a
-// list whose items are a path followed by a rule set, as Spectral writes
-// them.
-func extends(v any) []ref {
-	switch x := v.(type) {
-	case string:
-		return []ref{{x, false}}
-	case []any:
-		var out []ref
-		for _, item := range x {
-			switch e := item.(type) {
-			case string:
-				out = append(out, ref{e, false})
-			case []any:
-				if len(e) > 0 {
-					if s, ok := e[0].(string); ok {
-						out = append(out, ref{s, false})
-					}
-				}
-			}
-		}
-		return out
-	}
-	return nil
-}
-
-func sortedKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	return keys
 }
 
 // xmlRefs returns the location and schemaLocation of every import and
@@ -320,11 +409,20 @@ func utf16Text(data []byte) ([]byte, bool) {
 	for i := range units {
 		units[i] = order.Uint16(data[2*i:])
 	}
-	var b strings.Builder
-	for _, r := range utf16.Decode(units) {
-		if r == utf8.RuneError {
+	// An unpaired surrogate is not UTF-16. A U+FFFD written in the text is.
+	for i := 0; i < len(units); i++ {
+		switch u := units[i]; {
+		case u >= 0xD800 && u < 0xDC00:
+			if i+1 == len(units) || units[i+1] < 0xDC00 || units[i+1] > 0xDFFF {
+				return nil, false
+			}
+			i++
+		case u >= 0xDC00 && u <= 0xDFFF:
 			return nil, false
 		}
+	}
+	var b strings.Builder
+	for _, r := range utf16.Decode(units) {
 		b.WriteRune(r)
 	}
 	return []byte(b.String()), true

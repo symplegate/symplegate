@@ -73,12 +73,9 @@ func collectFiles(b *index.Built) (*files, error) {
 			values = append(values, n)
 		}
 	}
-	var docs []walkDoc
-	for _, d := range append(resourceDocs(b), leftOutDocs(b)...) {
-		if _, known := model.Lookup(string(d.kind)); known {
-			docs = append(docs, d)
-			namedFields(d.kind, d.root.Get("spec"), add)
-		}
+	docs := walkDocs(b)
+	for _, d := range docs {
+		namedFields(d.kind, d.root.Get("spec"), add)
 	}
 	credentialPlaces(b, func(n *source.Node, _ string) {
 		for _, p := range positions(n) {
@@ -109,7 +106,7 @@ func collectFiles(b *index.Built) (*files, error) {
 			}
 		},
 	}
-	w.run(docs, nil)
+	w.run(docs)
 	for _, n := range values {
 		if f.credential[pos(n)] {
 			continue

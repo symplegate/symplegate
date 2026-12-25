@@ -159,17 +159,20 @@ func TestFilesReferences(t *testing.T) {
 		"groups/billing/specs/real/a.yaml":    "$ref: c.yaml\n",
 		"groups/billing/specs/real/c.yaml":    "type: string\n",
 		"groups/billing/specs/schemas/d.yaml": "type: string\n",
-		"platform/files/b.yaml":               "type: string\n",
+		"platform/files/b.yaml":               "$ref: e.yaml\n",
+		"platform/files/e.yaml":               "type: string\n",
 	})
 	symlink(t, "real", "groups/billing/specs/linked")
 	if err := syscall.Mkfifo("groups/billing/specs/pipe.yaml", 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// a.yaml is used through the link but not followed, so c.yaml is not
-	// used; b.yaml is used although it lies outside the input.
+	// used; b.yaml is used although it lies outside the input, and not
+	// followed, so e.yaml is not used.
 	equalFindings(t, validateFiles(t), []string{
 		"FILE_UNUSED groups/billing/specs/real/c.yaml:1:1 no resource names this file, and no document it names refers to it",
 		"FILE_UNUSED groups/billing/specs/schemas/d.yaml:1:1 no resource names this file, and no document it names refers to it",
+		"FILE_UNUSED platform/files/e.yaml:1:1 no resource names this file, and no document it names refers to it",
 	})
 }
 
@@ -249,7 +252,7 @@ func TestFilesUnreadable(t *testing.T) {
 func TestFilesLinkToAFile(t *testing.T) {
 	filesRepo(t, map[string]string{
 		"groups/billing/group.yaml":            filesGroup("specs/current.yaml"),
-		"groups/billing/specs/invoices.yaml":   filesOpenAPI,
+		"groups/billing/specs/invoices.yaml":   filesOpenAPI + "components:\n  schemas:\n    T: { $ref: real/types.yaml }\n",
 		"groups/billing/specs/real/types.yaml": "type: string\n",
 		"groups/sales/group.yaml":              strings.ReplaceAll(strings.ReplaceAll(filesGroup("specs/openapi.yaml"), "billing", "sales"), "invoices", "quotes"),
 		"groups/sales/specs/openapi.yaml":      filesOpenAPI + "components:\n  schemas:\n    T: { $ref: types.yaml }\n",
@@ -259,8 +262,9 @@ func TestFilesLinkToAFile(t *testing.T) {
 	symlink(t, "real/types.yaml", "groups/sales/specs/types.yaml")
 	equalFindings(t, validateFiles(t), []string{
 		`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/specs/current.yaml" goes through the symbolic link "groups/billing/specs/current.yaml"`,
-		// Nothing names the billing types.yaml; the sales one is used through
-		// the link.
+		// invoices.yaml is used through the link but not followed, so the
+		// billing types.yaml is not used; the sales one is used through the
+		// link that a reference names.
 		"FILE_UNUSED groups/billing/specs/real/types.yaml:1:1 no resource names this file, and no document it names refers to it",
 	})
 }
@@ -341,5 +345,53 @@ func TestFilesReferencesNotFollowed(t *testing.T) {
 	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/", "--source", "sales/orders=groups/sales/orders/"), []string{
 		"FILE_UNUSED groups/billing/specs/abs-child.yaml:1:1 no resource names this file, and no document it names refers to it",
 		"FILE_UNUSED groups/sales/orders/files/y.yaml:1:1 no resource names this file, and no document it names refers to it",
+	})
+}
+
+// A named file with FILE_LOCATION is never read: one through a link, one in
+// another input and one outside the input, each of them a file that cannot
+// be read. Reading any of them would be exit code 2.
+func TestFilesLocationIsNotRead(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	group := `apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    linked:
+      host: linked.example.com
+      upstream: https://linked.internal
+      openapi: specs/linked/x.json
+    owner:
+      host: owner.example.com
+      upstream: https://owner.internal
+      openapi: ../sales/x.json
+    outside:
+      host: outside.example.com
+      upstream: https://outside.internal
+      openapi: ../../outside/x.json
+`
+	sales := "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n"
+	filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":        group,
+		"groups/billing/specs/real/x.json": `{"openapi": "3.1.0"}`,
+		"groups/sales/group.yaml":          sales,
+		"groups/sales/x.json":              `{"openapi": "3.1.0"}`,
+		"outside/x.json":                   `{"openapi": "3.1.0"}`,
+	})
+	symlink(t, "real", "groups/billing/specs/linked")
+	for _, name := range []string{"groups/billing/specs/real/x.json", "groups/sales/x.json", "outside/x.json"} {
+		if err := os.Chmod(name, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/", "--source", "sales=groups/sales/"), []string{
+		`FILE_LOCATION groups/billing/group.yaml:11:16 apis.linked.openapi: "groups/billing/specs/linked/x.json" goes through the symbolic link "groups/billing/specs/linked"`,
+		`FILE_LOCATION groups/billing/group.yaml:15:16 apis.owner.openapi: "groups/sales/x.json" belongs to --source sales=groups/sales/`,
+		`FILE_LOCATION groups/billing/group.yaml:19:16 apis.outside.openapi: "outside/x.json" lies outside --source groups/`,
 	})
 }

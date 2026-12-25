@@ -1,7 +1,9 @@
 package document
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"unicode/utf16"
 )
@@ -52,6 +54,16 @@ func TestReferences(t *testing.T) {
 		{"xml in utf-16be with a byte-order mark", utf16be(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="b.xsd"/></xs:schema>`), []string{"b.xsd"}},
 		{"xml that declares utf-16 in utf-8", `<?xml version="1.0" encoding="UTF-16"?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="a.xsd"/></xs:schema>`, nil},
 		{"xml in another encoding", `<?xml version="1.0" encoding="Shift_JIS"?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="a.xsd"/></xs:schema>`, nil},
+		{"xml in utf-16 with a written U+FFFD", utf16le("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"><!-- \ufffd --><xs:include schemaLocation=\"a.xsd\"/></xs:schema>"), []string{"a.xsd"}},
+		{"xml in utf-16 with an unpaired surrogate", "\xff\xfe<\x00a\x00\x00\xd8/\x00>\x00", nil},
+		{"in the order written", "b: { $ref: b.yaml }\na: { $ref: a.yaml }\n", []string{"b.yaml", "a.yaml"}},
+		{"yaml alias of a string", "x-money: &money money.yaml\nPrice: { $ref: *money }\n", []string{"money.yaml"}},
+		{"yaml first of two $ref keys", "a:\n  $ref: first.yaml\n  $ref: second.yaml\n", []string{"first.yaml", "second.yaml"}},
+		{"json first of two $ref keys", `{"a": {"$ref": "first.json", "$ref": "second.json"}}`, []string{"first.json", "second.json"}},
+		{"json numbers of any size", `{"n": 1e400, "a": {"$ref": "a.json"}}`, []string{"a.json"}},
+		{"yaml alias that contains itself", "a: &a [ *a, { $ref: x.yaml } ]\n", []string{"x.yaml"}},
+		{"yaml aliases that would expand without end", laughs(), []string{"deep.yaml"}},
+		{"extends through an alias", "x: &b base.yaml\nextends: [ *b ]\n", []string{"base.yaml"}},
 		{"pem", "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n", nil},
 		{"empty", "", nil},
 	}
@@ -78,4 +90,18 @@ func utf16be(text string) string {
 		out = append(out, byte(u>>8), byte(u))
 	}
 	return string(out)
+}
+
+// laughs returns YAML whose aliases expand to 10^40 copies of a $ref.
+func laughs() string {
+	var b strings.Builder
+	b.WriteString("l0: &l0 { $ref: deep.yaml }\n")
+	for i := 1; i <= 40; i++ {
+		fmt.Fprintf(&b, "l%d: &l%d [", i, i)
+		for j := 0; j < 10; j++ {
+			fmt.Fprintf(&b, "*l%d, ", i-1)
+		}
+		b.WriteString("]\n")
+	}
+	return b.String()
 }
