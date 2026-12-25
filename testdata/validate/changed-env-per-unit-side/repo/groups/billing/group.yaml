@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    pay:
+      host: pay.example.com
+      upstream: https://pay.internal

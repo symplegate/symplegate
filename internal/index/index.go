@@ -85,6 +85,9 @@ type RuleContext struct {
 	Now time.Time
 	// Environment is the environment of the variant, empty for the base.
 	Environment string
+	// Platform is true with --context platform: a reference into a group
+	// that is not loaded is SCOPE_UNCHECKED, not REF_NOT_FOUND.
+	Platform bool
 }
 
 // Build reads the inputs, checks every resource against the schema of its

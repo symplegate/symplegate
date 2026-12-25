@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    pay: { upstream: https://pay-prod.internal }

@@ -99,6 +99,10 @@ type walkDoc struct {
 	root   *source.Node
 	group  groupOf
 	origin load.Origin
+	// res is the resource of the document, nil for one in a file that
+	// LOAD_YAML leaves out; file is its file.
+	res  *load.Resource
+	file *load.File
 }
 
 // resourceDocs returns the documents of the resource files, also those the
@@ -108,7 +112,7 @@ func resourceDocs(b *index.Built) []walkDoc {
 	var out []walkDoc
 	for _, r := range b.Loaded.Resources {
 		if r.Doc != nil && r.Doc.Root != nil {
-			out = append(out, walkDoc{r.Kind, r.Doc.Root, groupOf{r.Group, r.HasGroup}, r.Origin()})
+			out = append(out, walkDoc{r.Kind, r.Doc.Root, groupOf{r.Group, r.HasGroup}, r.Origin(), r, r.File})
 		}
 	}
 	return out
@@ -121,7 +125,7 @@ func leftOutDocs(b *index.Built) []walkDoc {
 	for _, ld := range b.Loaded.LeftOut {
 		doc := ld.Doc
 		k := kindOf(doc.Root)
-		d := walkDoc{kind: k, root: doc.Root, origin: ld.File.Origin()}
+		d := walkDoc{kind: k, root: doc.Root, origin: ld.File.Origin(), file: ld.File}
 		switch k {
 		case model.KindGroup:
 			d.group.path, d.group.ok = doc.Root.Get("metadata").Get("name").Text()

@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      upstream: https://invoices.prod.internal
+      plans:
+        gold: { rateLimit: { requests: 200 } }
+    tls: { upstream: http://tls-prod.internal }

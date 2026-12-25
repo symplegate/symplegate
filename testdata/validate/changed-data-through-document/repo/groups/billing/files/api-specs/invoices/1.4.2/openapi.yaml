@@ -1,0 +1,14 @@
+openapi: 3.0.3
+info:
+  title: Invoices
+  version: 1.4.2
+paths:
+  /invoices:
+    post:
+      operationId: createInvoice
+      responses:
+        "201":
+          description: Created
+components:
+  schemas:
+    Invoice: { $ref: "common.yaml#/Invoice" }

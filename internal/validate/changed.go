@@ -1,0 +1,419 @@
+package validate
+
+import (
+	"path"
+	"path/filepath"
+	"strings"
+
+	"github.com/andreaseri/gatewright/internal/changed"
+	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/source"
+)
+
+// selection adds to a scope what the lines of --changed-files select (spec
+// 001, Scope and context, --changed-files).
+type selection struct {
+	s      *scope
+	loaded *load.Result
+	built  *index.Built
+	files  *files
+	// contractsOf holds the units of the contracts whose client or api, in
+	// the form <group-path>:<name>, names a group, by that group path.
+	contractsOf map[string][]finding.Unit
+	// definitionsOf holds the definition names each group references as
+	// written, by group path; definitions the units of the
+	// PolicyDefinitions by name.
+	definitionsOf map[string]map[string]bool
+	// contracts holds the contracts of the base by their unit key.
+	contracts map[string]*model.Contract
+}
+
+// selectChanged adds the scope that lines select. dir is the working
+// directory the lines are relative to.
+func (s *scope) selectChanged(lines []changed.Line, dir string, b *index.Built, f *files) {
+	sel := &selection{
+		s:             s,
+		loaded:        b.Loaded,
+		built:         b,
+		files:         f,
+		contractsOf:   map[string][]finding.Unit{},
+		definitionsOf: referencedDefinitions(walkDocs(b)),
+		contracts:     map[string]*model.Contract{},
+	}
+	for _, r := range b.Loaded.Resources {
+		if r.Kind != model.KindContract || !r.Known || r.Doc == nil {
+			continue
+		}
+		spec := r.Doc.Root.Get("spec")
+		for _, field := range []string{"client", "api"} {
+			text, _ := spec.Get(field).Text()
+			if g, _, ok := model.ParseReference(text); ok {
+				sel.contractsOf[g] = append(sel.contractsOf[g], r.Unit())
+			}
+		}
+	}
+	for _, c := range b.Base.Contracts {
+		if len(c.Units) > 0 {
+			sel.contracts[c.Units[0].Key] = c
+		}
+	}
+	for _, l := range lines {
+		sel.line(l.Path, dir)
+	}
+}
+
+// line adds what one line selects. An absolute path selects nothing.
+func (sel *selection) line(p, dir string) {
+	if strings.HasPrefix(p, "/") {
+		return
+	}
+	trailing := strings.HasSuffix(p, "/")
+	abs := filepath.Join(dir, filepath.FromSlash(path.Clean(p)))
+	loc := sel.loaded.Locate(abs, trailing)
+	switch loc.Where {
+	case load.Outside:
+	case load.Skipped:
+		sel.namers(loc.Abs, nil)
+	case load.Missing, load.Directory:
+		for _, in := range loc.Inputs {
+			sel.deleted(in)
+		}
+	case load.Special:
+		sel.namers(loc.Abs, nil)
+	case load.Regular:
+		if loc.File == nil {
+			sel.namers(loc.Abs, nil)
+			return
+		}
+		sel.file(loc.File, loc.Abs)
+	}
+}
+
+// file adds what a listed file of the inventory selects: the rows of its
+// resources, or of a used data file, and the file itself.
+func (sel *selection) file(f *load.File, abs string) {
+	used := sel.files.used[f]
+	named := sel.namers(abs, f)
+	resourceFile := f.Resource || f.Unparsable && (!f.Syntax || !used)
+	if !resourceFile {
+		if named || used || f.YAMLData() {
+			sel.unit(f.Unit(), allEnvs())
+		}
+		return
+	}
+	sel.unit(f.Unit(), allEnvs())
+	readable := false
+	if !f.Unparsable {
+		for _, r := range sel.loaded.Resources {
+			if r.File != f || !r.Known || !r.HasID {
+				continue
+			}
+			readable = true
+			sel.resource(r)
+		}
+	}
+	if !readable && f.Input != nil {
+		sel.deleted(f.Input)
+	}
+}
+
+// resource adds the row of a listed resource file for one of its resources.
+func (sel *selection) resource(r *load.Resource) {
+	s := sel.s
+	u := r.Unit()
+	switch r.ID.Kind {
+	case model.KindGroup:
+		sel.group(u.Group, allEnvs())
+	case model.KindGroupOverride:
+		sel.group(u.Group, envsOf(r.ID.Environment))
+	case model.KindContract:
+		sel.unit(u, sel.contractEnvs(u))
+	case model.KindEnvironment:
+		e := envsOf(r.ID.Name)
+		addTo(s.platform, keyOfUnit(u), e)
+		sel.allGroups(e)
+	case model.KindPolicyDefinition:
+		addTo(s.platform, keyOfUnit(u), allEnvs())
+		for g, names := range sel.definitionsOf {
+			if names[r.ID.Name] {
+				addTo(s.exact, g, allEnvs())
+			}
+		}
+	default:
+		addTo(s.platform, keyOfUnit(u), allEnvs())
+		sel.allGroups(allEnvs())
+	}
+}
+
+// group selects a group, its subgroups and the contracts that reference
+// one of their clients or APIs.
+func (sel *selection) group(g string, e envSet) {
+	addTo(sel.s.subtree, g, e)
+	for ref, units := range sel.contractsOf {
+		if model.Within(ref, g) {
+			for _, u := range units {
+				sel.unit(u, e)
+			}
+		}
+	}
+}
+
+// unit selects a contract or the unit of a file.
+func (sel *selection) unit(u finding.Unit, e envSet) {
+	switch u.Kind {
+	case finding.UnitContract:
+		addTo(sel.s.contracts, u.Key, e)
+	case finding.UnitFile:
+		addTo(sel.s.fileUnits, u.Key, e)
+	}
+}
+
+func (sel *selection) allGroups(e envSet) {
+	if sel.s.allGroups == nil {
+		sel.s.allGroups = &envSet{}
+	}
+	sel.s.allGroups.add(e)
+}
+
+// deleted adds what a path that does not exist selects below an input:
+// the group of a bound source with its subgroups and their contracts;
+// below another input all groups and the files of that input, and below a
+// platform input every platform resource as well.
+func (sel *selection) deleted(in *load.Input) {
+	if in.Group != "" {
+		sel.group(in.Group, allEnvs())
+		return
+	}
+	sel.allGroups(allEnvs())
+	for _, f := range sel.loaded.Files {
+		if f.Input == in {
+			sel.unit(f.Unit(), allEnvs())
+		}
+	}
+	if in.Platform {
+		if sel.s.allPlatform == nil {
+			sel.s.allPlatform = &envSet{}
+		}
+		sel.s.allPlatform.add(allEnvs())
+	}
+}
+
+// namers adds the rows of the documents that name a file, directly or
+// through documents, by its file of the inventory or its absolute path,
+// and reports whether there is one. A piped resource names none.
+func (sel *selection) namers(abs string, f *load.File) bool {
+	docs := sel.files.namedAt[abs]
+	if f != nil {
+		for _, d := range sel.files.namedBy[f] {
+			docs = appendDoc(docs, d)
+		}
+	}
+	for _, d := range docs {
+		sel.namer(d)
+	}
+	return len(docs) > 0
+}
+
+// namer adds the row of a document that names a used data file: its group
+// without subgroups, its contract, or a platform resource with all groups;
+// a document whose identity cannot be read selects the unit of its file.
+func (sel *selection) namer(d walkDoc) {
+	r := d.res
+	if r == nil || !r.Known || !r.HasID {
+		u := d.file.Unit()
+		sel.unit(u, allEnvs())
+		if u.Grouped {
+			addTo(sel.s.exact, u.Group, allEnvs())
+		}
+		return
+	}
+	u := r.Unit()
+	switch u.Kind {
+	case finding.UnitGroup:
+		addTo(sel.s.exact, u.Group, allEnvs())
+	case finding.UnitContract:
+		sel.unit(u, allEnvs())
+	default:
+		addTo(sel.s.platform, keyOfUnit(u), allEnvs())
+		sel.allGroups(allEnvs())
+	}
+}
+
+// contractEnvs returns the environments in which a contract applies: those
+// its environments names that exist or, without a list, those in which its
+// API exists; every environment if either list is unknown or the API does
+// not exist (spec 001, --changed-files, All of the contract).
+func (sel *selection) contractEnvs(u finding.Unit) envSet {
+	c := sel.contracts[u.Key]
+	if c == nil {
+		return allEnvs()
+	}
+	existing := sel.s.existing
+	names := func(list model.Value[[]model.Value[string]]) envSet {
+		e := envsOf()
+		for _, n := range list.V {
+			if existing[n.V] {
+				e.names[n.V] = true
+			}
+		}
+		return e
+	}
+	switch {
+	case c.Environments.Unknown:
+		return allEnvs()
+	case c.Environments.Node != nil:
+		return names(c.Environments)
+	}
+	api, status := sel.built.Base.API(c.API.V)
+	switch {
+	case !c.API.Set() || status != index.Found || api.Environments.Unknown || api.Environments.Node == nil:
+		return allEnvs()
+	}
+	return names(api.Environments)
+}
+
+// referencedDefinitions returns the definition names each group references
+// as written, in its Group and its GroupOverrides, also those the load stage
+// leaves out: every ref of an entry, oneOf, forbid.definitions and
+// place[].ref of a binding, ref and replacement of an exemption, the
+// definitions of the named policies an entry uses, in the group, the groups
+// above it and the platform, and gwr-rate-limit for plans (spec 001,
+// --changed-files, Referencing a definition).
+func referencedDefinitions(docs []walkDoc) map[string]map[string]bool {
+	refs := map[string]map[string]bool{}
+	uses := map[string]map[string]bool{}
+	named := map[string]map[string][]string{}
+	platform := map[string][]string{}
+	add := func(m map[string]map[string]bool, g, name string) {
+		if m[g] == nil {
+			m[g] = map[string]bool{}
+		}
+		m[g][name] = true
+	}
+	for _, d := range docs {
+		spec := d.root.Get("spec")
+		if spec == nil || spec.Kind != source.Mapping {
+			continue
+		}
+		switch d.kind {
+		case model.KindPolicy:
+			name, ok := d.root.Get("metadata").Get("name").Text()
+			if ref, isRef := spec.Get("ref").Text(); ok && isRef {
+				platform[name] = append(platform[name], refName(ref))
+			}
+			continue
+		case model.KindGroup, model.KindGroupOverride:
+		default:
+			continue
+		}
+		if !d.group.ok {
+			continue
+		}
+		g := d.group.path
+		w := refWalk{
+			ref: func(ref string) { add(refs, g, refName(ref)) },
+			use: func(name string) { add(uses, g, name) },
+		}
+		each(spec.Get("apis"), func(_ string, api *source.Node) {
+			w.entries(api.Get("policies"))
+			if routes := api.Get("routes"); routes != nil && routes.Kind == source.Sequence {
+				for _, r := range routes.Content {
+					w.entries(r.Get("policies"))
+				}
+			}
+			if plans := api.Get("plans"); plans != nil && plans.Kind == source.Mapping && len(plans.Content) > 0 {
+				add(refs, g, rateLimitName)
+			}
+		})
+		each(spec.Get("policies"), func(name string, e *source.Node) {
+			w.entry(e)
+			if ref, ok := e.Get("ref").Text(); ok {
+				if named[g] == nil {
+					named[g] = map[string][]string{}
+				}
+				named[g][name] = append(named[g][name], refName(ref))
+			}
+		})
+		each(spec.Get("policyBindings"), func(_ string, b *source.Node) {
+			w.entries(b.Get("require"))
+			w.strings(b.Get("forbid").Get("definitions"))
+			if place := b.Get("place"); place != nil && place.Kind == source.Sequence {
+				for _, p := range place.Content {
+					w.refOf(p)
+				}
+			}
+		})
+		each(spec.Get("exemptions"), func(_ string, e *source.Node) {
+			w.refOf(e)
+			w.entry(e.Get("replacement"))
+		})
+	}
+	for g, names := range uses {
+		for name := range names {
+			for above, policies := range named {
+				if model.Within(g, above) {
+					for _, def := range policies[name] {
+						add(refs, g, def)
+					}
+				}
+			}
+			for _, def := range platform[name] {
+				add(refs, g, def)
+			}
+		}
+	}
+	return refs
+}
+
+// refWalk reads the definition names of entries as written.
+type refWalk struct {
+	ref func(string)
+	use func(string)
+}
+
+func (w refWalk) entries(n *source.Node) {
+	if n != nil && n.Kind == source.Sequence {
+		for _, e := range n.Content {
+			w.entry(e)
+		}
+	}
+}
+
+// entry reads an entry's ref, its oneOf and the named policy it uses.
+func (w refWalk) entry(e *source.Node) {
+	if e == nil || e.Kind != source.Mapping {
+		return
+	}
+	w.refOf(e)
+	if name, ok := e.Get("policy").Text(); ok {
+		w.use(name)
+	}
+	if one := e.Get("oneOf"); one != nil && one.Kind == source.Sequence {
+		for _, o := range one.Content {
+			if ref, ok := o.Text(); ok {
+				w.ref(ref)
+			} else {
+				w.entry(o)
+			}
+		}
+	}
+}
+
+func (w refWalk) refOf(n *source.Node) {
+	if ref, ok := n.Get("ref").Text(); ok {
+		w.ref(ref)
+	}
+}
+
+func (w refWalk) strings(n *source.Node) {
+	if n != nil && n.Kind == source.Sequence {
+		for _, x := range n.Content {
+			if ref, ok := x.Text(); ok {
+				w.ref(ref)
+			}
+		}
+	}
+}

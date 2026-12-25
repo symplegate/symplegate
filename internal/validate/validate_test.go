@@ -18,7 +18,7 @@ import (
 // a finding and to its other occurrence.
 func runRules(ixs []*index.Index, rules []rule, now time.Time, mask func(finding.Finding) finding.Finding) []finding.Finding {
 	var out []finding.Finding
-	for _, x := range collectRules(ixs, rules, now, mask) {
+	for _, x := range collectRules(ixs, rules, index.RuleContext{Now: now}, mask) {
 		f := x.suffixed()
 		if x.Other != nil {
 			o := seen{Finding: *x.Other, base: x.base, envs: x.envs}.suffixed()

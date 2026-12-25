@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_HOST_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 13,
+      "message": "apis.pay.host: api sales:shop has the same host (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

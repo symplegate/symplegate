@@ -38,10 +38,12 @@ type fileKey struct {
 	value        string
 }
 
-// namedValue is a value that names a file, with where it is resolved from.
+// namedValue is a value that names a file, with where it is resolved from
+// and the document that holds it.
 type namedValue struct {
 	n      *source.Node
 	origin load.Origin
+	doc    walkDoc
 }
 
 // docStart is where a document of the context starts, with its origin.
@@ -66,6 +68,15 @@ type files struct {
 	// followed the files whose references were followed for an input.
 	content  map[string][]byte
 	followed map[followKey]bool
+	// refs holds the paths that the references of each followed document
+	// name, for namedBy.
+	refs map[followKey][]load.Resolved
+	// namedBy holds the documents that name each file of the inventory,
+	// directly or through documents, and namedAt the same by the absolute
+	// path a value or reference names, also for a file the inventory does
+	// not hold; a piped resource names none (spec 001, --changed-files).
+	namedBy map[*load.File][]walkDoc
+	namedAt map[string][]walkDoc
 	// starts are the documents of the context by file, in order, so that a
 	// value a rule checks is resolved from the origin of its document.
 	starts map[string][]docStart
@@ -89,6 +100,9 @@ func collectFiles(b *index.Built) (*files, error) {
 		used:       map[*load.File]bool{},
 		content:    map[string][]byte{},
 		followed:   map[followKey]bool{},
+		refs:       map[followKey][]load.Resolved{},
+		namedBy:    map[*load.File][]walkDoc{},
+		namedAt:    map[string][]walkDoc{},
 		starts:     map[string][]docStart{},
 	}
 	for _, r := range b.Loaded.Resources {
@@ -98,15 +112,15 @@ func collectFiles(b *index.Built) (*files, error) {
 		}
 	}
 	var values []namedValue
-	var cur load.Origin
+	var cur walkDoc
 	add := func(n *source.Node) {
 		if _, ok := n.Text(); ok {
-			values = append(values, namedValue{n, cur})
+			values = append(values, namedValue{n, cur.origin, cur})
 		}
 	}
 	docs := walkDocs(b)
 	for _, d := range docs {
-		cur = d.origin
+		cur = d
 		namedFields(d.kind, d.root.Get("spec"), add)
 	}
 	credentialPlaces(b, func(n *source.Node, _ string) {
@@ -117,7 +131,7 @@ func collectFiles(b *index.Built) (*files, error) {
 	var w *entryWalk
 	w = &entryWalk{
 		config: func(n *source.Node, _ string, schemas []any) {
-			cur = w.cur.origin
+			cur = w.cur
 			v, _ := n.Plain()
 			for _, cs := range schemas {
 				for _, loc := range schema.FileMarks(cs, []string{}, v) {
@@ -128,7 +142,7 @@ func collectFiles(b *index.Built) (*files, error) {
 			}
 		},
 		definition: func(spec *source.Node) {
-			cur = w.cur.origin
+			cur = w.cur
 			cs := spec.Get("interface").Get("configSchema")
 			if cs == nil {
 				return
@@ -157,7 +171,53 @@ func collectFiles(b *index.Built) (*files, error) {
 			}
 		}
 	}
+	for _, v := range values {
+		if !f.credential[pos(v.n)] {
+			f.name(v)
+		}
+	}
 	return f, nil
+}
+
+// name records the files that a value names, directly or through
+// documents, as named by its document; a piped resource names none.
+func (f *files) name(v namedValue) {
+	if v.doc.res != nil && v.doc.res.Piped() {
+		return
+	}
+	res, err := f.resolveFrom(v.n, v.origin)
+	if err != nil {
+		return
+	}
+	seen := map[followKey]bool{}
+	var walk func(load.Resolved)
+	walk = func(r load.Resolved) {
+		if r.File != nil {
+			f.namedBy[r.File] = appendDoc(f.namedBy[r.File], v.doc)
+		}
+		if r.Abs != "" {
+			f.namedAt[r.Abs] = appendDoc(f.namedAt[r.Abs], v.doc)
+		}
+		k := followKey{r.Abs, v.origin.Input}
+		if r.Problem != load.PathOK || seen[k] {
+			return
+		}
+		seen[k] = true
+		for _, next := range f.refs[k] {
+			walk(next)
+		}
+	}
+	walk(res)
+}
+
+// appendDoc adds a document to a list once.
+func appendDoc(docs []walkDoc, d walkDoc) []walkDoc {
+	for _, x := range docs {
+		if x.root == d.root {
+			return docs
+		}
+	}
+	return append(docs, d)
 }
 
 // namedFields calls add for the value of every field of a document's spec
@@ -231,6 +291,10 @@ func (f *files) follow(res load.Resolved, in *load.Input, root *source.Node, fir
 		r, err := f.loaded.Resolve(o, ref)
 		if err != nil {
 			return fmt.Errorf("cannot read a file that the file named at %s refers to: %w", where(root), err)
+		}
+		switch r.Problem {
+		case load.PathOK, load.PathAbsolute, load.PathOutside, load.PathOwner, load.PathLink:
+			f.refs[k] = append(f.refs[k], r)
 		}
 		switch r.Problem {
 		case load.PathOK:

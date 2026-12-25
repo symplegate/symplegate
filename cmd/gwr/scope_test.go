@@ -90,6 +90,15 @@ func TestScopeExitCode2(t *testing.T) {
 		{name: "empty base", args: []string{"--base", ""}, stderr: `gwr: invalid value "" for --base: want a directory`},
 		{name: "missing base", args: []string{"--base", "old"}, stderr: "gwr: cannot read --base old: "},
 		{name: "base of a file", args: []string{"--base", "groups/billing/group.yaml"}, stderr: "gwr: --base groups/billing/group.yaml is not a directory"},
+		{name: "empty changed files", args: []string{"--changed-files", ""}, stderr: `gwr: invalid value "" for --changed-files: want a file, or - for standard input`},
+		{name: "changed files twice", args: []string{"--changed-files", "a.txt", "--changed-files", "a.txt"}, stderr: "gwr: --changed-files is given twice: name all changed paths in one list"},
+		{name: "standard input for -f and changed files", args: []string{"-f", "-", "--changed-files", "-"}, stderr: "gwr: --changed-files - and -f - are both given: standard input can be read only once"},
+		{name: "standard input for changed files and -f", args: []string{"--changed-files", "-", "-f", "-"}, stderr: "gwr: --changed-files - and -f - are both given: standard input can be read only once"},
+		{name: "missing changed files", args: []string{"--changed-files", "missing.txt"}, stderr: "gwr: cannot read --changed-files missing.txt: "},
+		{name: "changed files of a directory", args: []string{"--changed-files", "groups"}, stderr: "gwr: cannot read --changed-files groups: "},
+		{name: "unknown context", args: []string{"--context", "group"}, stderr: `gwr: invalid value "group" for --context: want repository or platform`},
+		{name: "empty context", args: []string{"--context", ""}, stderr: `gwr: invalid value "" for --context: want repository or platform`},
+		{name: "context in other letter case", args: []string{"--context", "Platform"}, stderr: `gwr: invalid value "Platform" for --context: want repository or platform`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
@@ -126,6 +135,15 @@ func TestScopeOrderOfExitCode2(t *testing.T) {
 		{name: "unknown group before unknown env", args: []string{"--platform", "platform/", "--source", "groups/", "--env", "dev", "--group", "suport"}, stderr: `gwr: unknown value "suport" for --group`},
 		{name: "first unknown group", args: []string{"--platform", "platform/", "--source", "groups/", "--group", "sales,suport", "--group", "biling"}, stderr: `gwr: unknown value "suport" for --group`},
 		{name: "first unknown env", args: []string{"--platform", "platform/", "--source", "groups/", "--env", "prod,stage", "--env", "dev"}, stderr: `gwr: unknown value "stage" for --env`},
+		{name: "-f before changed files", args: []string{"--changed-files", "", "-f", ""}, stderr: `gwr: invalid value "" for -f`},
+		{name: "changed files before context", args: []string{"--context", "x", "--changed-files", ""}, stderr: `gwr: invalid value "" for --changed-files`},
+		{name: "context before base", args: []string{"--base", "", "--context", "x"}, stderr: `gwr: invalid value "x" for --context`},
+		{name: "changed files before no platform", args: []string{"--changed-files", "a.txt", "--changed-files", "b.txt"}, stderr: "gwr: --changed-files is given twice"},
+		{name: "standard input twice counts at changed files", args: []string{"--context", "x", "--changed-files", "-", "-f", "-"}, stderr: "gwr: --changed-files - and -f - are both given"},
+		{name: "env before standard input at changed files", args: []string{"--env", "", "-f", "-", "--changed-files", "-"}, stderr: `gwr: invalid value "" for --env`},
+		{name: "base before changed files", args: []string{"--platform", "platform/", "--base", "old", "--changed-files", "missing.txt"}, stderr: "gwr: cannot read --base old: "},
+		{name: "-f input before changed files", args: []string{"--platform", "platform/", "--changed-files", "missing.txt", "-f", "drafts/a.yaml"}, stderr: "gwr: cannot read -f drafts/a.yaml: "},
+		{name: "changed files before unknown group", args: []string{"--platform", "platform/", "--source", "groups/", "--group", "suport", "--changed-files", "missing.txt"}, stderr: "gwr: cannot read --changed-files missing.txt: "},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer

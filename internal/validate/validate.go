@@ -4,12 +4,16 @@
 package validate
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"os"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/andreaseri/gatewright/internal/changed"
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
@@ -29,6 +33,12 @@ type Options struct {
 	// --group; Envs are the --env values, nil without --env. Both are split
 	// at "," and hold no empty item.
 	Groups, Envs []string
+	// Changed is the --changed-files value, "-" for standard input, if
+	// HasChanged.
+	Changed    string
+	HasChanged bool
+	// Platform is true with --context platform.
+	Platform bool
 	// Base is the --base directory, "" without --base.
 	Base string
 	// Now is the validation date, at midnight UTC.
@@ -96,6 +106,7 @@ var rules = []rule{
 	{once, platformExemptions},
 	{everyVariant, groupExemptions},
 	{once, trustRules},
+	{everyVariant, scopeUnchecked},
 }
 
 // Run validates the configuration. An error means the run could not be done at
@@ -113,6 +124,12 @@ func Run(o Options) (Result, error) {
 	loaded, err := load.LoadWith(o.Inputs, o.Piped, o.Stdin)
 	if err != nil {
 		return Result{}, err
+	}
+	var lines []changed.Line
+	if o.HasChanged {
+		if lines, err = readChanged(o.Changed, o.Stdin); err != nil {
+			return Result{}, err
+		}
 	}
 	if err := checkSelection(o, loaded); err != nil {
 		return Result{}, err
@@ -149,12 +166,48 @@ func Run(o Options) (Result, error) {
 	for _, f := range fs {
 		found = append(found, seen{Finding: f, base: true})
 	}
-	found = append(found, collectRules(built.Variants(), append(slices.Clone(rules), files.rules()...), o.Now, masked)...)
+	ctx := index.RuleContext{Now: o.Now, Platform: o.Platform}
+	found = append(found, collectRules(built.Variants(), append(slices.Clone(rules), files.rules()...), ctx, masked)...)
 	if files.err != nil {
 		return Result{}, files.err
 	}
 	s := newScope(o, loaded)
+	if o.HasChanged {
+		dir, err := os.Getwd()
+		if err != nil {
+			return Result{}, fmt.Errorf("cannot read the working directory: %w", err)
+		}
+		s.selectChanged(lines, dir, built, files)
+	}
 	return Result{Findings: finding.Sort(s.report(found)), Files: s.files(loaded, dropped)}, nil
+}
+
+// readChanged reads the --changed-files input, from stdin for "-" (spec
+// 001, Exit codes, step 5): a directory cannot be read, and a FIFO is read
+// like a file. The error names the input and the reason the operating
+// system gives, or the line whose content is not a path.
+func readChanged(v string, stdin io.Reader) ([]changed.Line, error) {
+	var data []byte
+	var err error
+	if v == "-" {
+		if stdin != nil {
+			data, err = io.ReadAll(stdin)
+		}
+	} else {
+		data, err = os.ReadFile(v)
+	}
+	if err != nil {
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return nil, fmt.Errorf("cannot read --changed-files %s: %w", v, err)
+	}
+	lines, err := changed.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read --changed-files %s: %w", v, err)
+	}
+	return lines, nil
 }
 
 // checkSelection reports an unknown --group value, then an unknown --env
@@ -184,15 +237,16 @@ func checkSelection(o Options, loaded *load.Result) error {
 // finding that involves two resources keeps the first occurrence as Other,
 // for the scope to choose between them; the scope appends the environments
 // once it has chosen, because two findings can become the same only then.
-func collectRules(ixs []*index.Index, rules []rule, now time.Time, mask func(finding.Finding) finding.Finding) []seen {
+func collectRules(ixs []*index.Index, rules []rule, base index.RuleContext, mask func(finding.Finding) finding.Finding) []seen {
 	c := collector{mask: mask}
 	for _, ix := range ixs {
-		ctx := &index.RuleContext{Now: now, Environment: ix.Env}
+		ctx := base
+		ctx.Environment = ix.Env
 		for _, r := range rules {
 			if (r.on == once && !ix.Base) || (r.on == perEnvironment && ix.Base) {
 				continue
 			}
-			for _, f := range r.check(ix, ctx) {
+			for _, f := range r.check(ix, &ctx) {
 				c.add(f, ix)
 			}
 		}

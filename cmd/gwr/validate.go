@@ -25,6 +25,8 @@ type validateFlags struct {
 	piped     []string
 	groups    []string
 	envs      []string
+	changed   []string
+	context   string
 	base      string
 	baseSet   bool
 	format    string
@@ -39,7 +41,7 @@ var runValidation = validate.Run
 func newValidateCommand() *cobra.Command {
 	var fl validateFlags
 	cmd := &cobra.Command{
-		Use:   "validate --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]... [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--base <dir>]",
+		Use:   "validate --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]... [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--changed-files <file> | --changed-files -] [--context repository|platform] [--base <dir>]",
 		Short: "Check a configuration against the resource model",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -59,6 +61,8 @@ func newValidateCommand() *cobra.Command {
 	f.StringArrayVarP(&fl.piped, "file", "f", nil, "a file with resources to check in place of those with the same identity, or - for standard input; repeatable")
 	f.StringArrayVar(&fl.groups, "group", nil, "check the resources of a group, its subgroups and the contracts for their APIs; comma-separated, repeatable")
 	f.StringArrayVar(&fl.envs, "env", nil, "merge and check only this environment; comma-separated, repeatable")
+	f.StringArrayVar(&fl.changed, "changed-files", nil, "a file with the changed paths, one per line, or - for standard input; check what they affect")
+	f.StringVar(&fl.context, "context", "repository", "repository, or platform if the inputs hold only part of the groups")
 	f.StringVar(&fl.base, "base", "", "a directory with the state before the change")
 	f.StringVar(&fl.format, "format", "text", "output format: text or json")
 	f.StringVar(&fl.now, "now", "", "validation date as YYYY-MM-DD (default: today in UTC)")
@@ -99,18 +103,29 @@ func runValidate(cmd *cobra.Command, fl validateFlags) error {
 	if err := checkPiped(fl.piped); err != nil {
 		return err
 	}
+	if err := checkChanged(fl.changed, fl.piped); err != nil {
+		return err
+	}
+	if fl.context != "repository" && fl.context != "platform" {
+		return fmt.Errorf("invalid value %q for --context: want repository or platform", fl.context)
+	}
 	if fl.baseSet && fl.base == "" {
 		return errors.New(`invalid value "" for --base: want a directory`)
 	}
-	res, err := runValidation(validate.Options{
-		Inputs: inputs,
-		Piped:  fl.piped,
-		Stdin:  cmd.InOrStdin(),
-		Groups: groups,
-		Envs:   envs,
-		Base:   fl.base,
-		Now:    now,
-	})
+	opts := validate.Options{
+		Inputs:   inputs,
+		Piped:    fl.piped,
+		Stdin:    cmd.InOrStdin(),
+		Groups:   groups,
+		Envs:     envs,
+		Platform: fl.context == "platform",
+		Base:     fl.base,
+		Now:      now,
+	}
+	if len(fl.changed) > 0 {
+		opts.Changed, opts.HasChanged = fl.changed[0], true
+	}
+	res, err := runValidation(opts)
 	if err != nil {
 		return err
 	}
@@ -183,6 +198,23 @@ func checkPiped(values []string) error {
 			return errors.New("-f - is given twice: standard input can be read only once")
 		case v == "-":
 			stdin = true
+		}
+	}
+	return nil
+}
+
+// checkChanged checks the --changed-files values: given at most once, not
+// empty, and not standard input when -f reads it too, which counts at
+// --changed-files (spec 001, Exit codes).
+func checkChanged(values, piped []string) error {
+	for i, v := range values {
+		switch {
+		case i > 0:
+			return errors.New("--changed-files is given twice: name all changed paths in one list")
+		case v == "":
+			return errors.New(`invalid value "" for --changed-files: want a file, or - for standard input`)
+		case v == "-" && slices.Contains(piped, "-"):
+			return errors.New("--changed-files - and -f - are both given: standard input can be read only once")
 		}
 	}
 	return nil
