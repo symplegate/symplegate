@@ -1,6 +1,6 @@
 # 001 Resource Model and Validation
 
-Status: approved
+Status: implemented
 
 `gwr validate` loads the resources that the command line names, checks them against the resource model and reports all problems in one run, without network access. It can be limited to selected groups, environments or changed files. It is the first gate in every pull request and the foundation that the renderer (spec 003) builds on.
 
@@ -745,7 +745,7 @@ groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRA
 
 The summary line is `<n> errors, <n> warnings in <n> files`, each noun in the singular for 1. `files` counts the resource files and `-f` inputs in scope, including those left out by a `LOAD_*` finding; data files are not counted. A `.yaml` or `.yml` file below a directory that is not valid YAML counts unless it is used as a data file. Findings with severity `info` are listed but not counted.
 
-The parenthesis appears only when `--group`, `-f`, `--changed-files` or `--env` is given, and reads `(scope: <scope>; environments: <environments>)`. `<scope>` is `all` without `--group`, `-f` and `--changed-files`; otherwise it joins with `, ` the parts `groups <g>, <g>` (the `--group` values without a leading `/`, sorted by name, without duplicates), `files <name>, <name>` (the `-f` inputs as written in findings, in the order given) and `changed files`, in this order. `<environments>` is `none` if no environment is checked for a unit in scope, also when there is no `Environment`; otherwise it lists the environments checked for at least one unit in scope, sorted by name, or reads `all` if that is every `Environment` whose name can be read and that the load stage does not leave out, whatever `--env` selects.
+The parenthesis appears only when `--group`, `-f`, `--changed-files` or `--env` is given, and reads `(scope: <scope>; environments: <environments>)`. `<scope>` is `all` without `--group`, `-f` and `--changed-files`; otherwise it joins with `, ` the parts `groups <g>, <g>` (the `--group` values without a leading `/`, sorted by name, without duplicates), `files <name>, <name>` (the `-f` inputs as written in findings, in the order given) and `changed files`, in this order. `<environments>` is `none` if no environment is checked for a unit in scope, also when there is no `Environment`; otherwise it lists the environments checked for at least one unit in scope, sorted by name, or reads `all` if that is every `Environment` whose name can be read and that the load stage does not leave out, whatever `--env` selects. A `Group` and a `Contract` are checked for each environment that is merged, and a `GroupOverride` for its own; every other resource is checked once, for no environment, so piping only a `PolicyDefinition` reads `environments: none`. An `-f` input given twice is listed once, at its first place (decided, Andreas, 2026-12-25).
 
 JSON:
 
@@ -771,7 +771,7 @@ JSON:
 
 Findings of rulesets additionally have `rule` and, if set, `docs`, after `message` (spec 008). JSON is indented by two spaces, keys appear in the order shown, `findings` is `[]` when there are none, and `<`, `>` and `&` are not escaped.
 
-JUnit: one `testsuite` named `gwr validate`; one `testcase` per file counted in `summary.files` and per other file a finding points to, in path order, named by the file; one `failure` per error finding, with the code as `type`, `<line>:<column>: <message>` as `message` and no text content. Warnings and `info` findings of a file appear in the `system-out` of its `testcase`, one line each in the form `<line>:<column>: <severity> <code> <message>`. `testsuite` has the attributes `name`, `tests` and `failures`; `testcase` has `name` and `classname="gwr validate"`; there is no `time` or `timestamp`.
+JUnit: one `testsuite` named `gwr validate`; one `testcase` per file counted in `summary.files` and per other file a finding points to, in path order, named by the file; one `failure` per error finding, with the code as `type`, `<line>:<column>: <message>` as `message` and no text content. Warnings and `info` findings of a file appear in the `system-out` of its `testcase`, one line each in the form `<line>:<column>: <severity> <code> <message>`. `testsuite` has the attributes `name`, `tests` and `failures`; `testcase` has `name` and `classname="gwr validate"`; there is no `time` or `timestamp`. The document starts with `<?xml version="1.0" encoding="UTF-8"?>`, is indented by two spaces and ends with a line feed; `tests` counts the `testcase` elements and `failures` those with at least one `failure`, as JUnit counts failed tests. An element without content is an empty-element tag, such as `<testcase name="groups/billing/group.yaml" classname="gwr validate"/>`. Values are escaped as XML requires; a tab, line feed or carriage return in a value is a character reference, so that each finding in `system-out` is one line, and a character that XML 1.0 cannot hold, or a byte that is not UTF-8, is written as U+FFFD (decided, Andreas, 2026-12-25).
 
 ### Exit codes
 
@@ -796,7 +796,7 @@ If several cases apply, gwr reports the first in this order (decided, Andreas, 2
 ## Acceptance criteria
 
 1. The examples from this spec in the example arrangement, completed where they elide values with `...` (groups `billing`, `sales` and `sales/orders` with `group.yaml`, one `GroupOverride`, two contracts, environments `test` and `prod`, definitions `gwr-rate-limit`, `gwr-jwt` and `gwr-oas-validation`), validate with `gwr validate --platform platform/ --source groups/ --now 2027-06-01` with exit code 0 and no findings. The same resources in another arrangement (other names of directories and files, `.yml`, several resources in one file, paths of named files adapted) give the same result, and so does one source per group.
-2. Every rule in this spec has at least one test case per clause that triggers exactly that finding, and the expected output is stored as a golden JSON file.
+2. Every rule in this spec has at least one test case per clause that triggers exactly that finding, and the expected output is stored as a golden JSON file. A clause that needs a state of the file system that a repository cannot hold, such as a symbolic link, a FIFO or a file that cannot be read, is a table test in Go instead (decided, Andreas, 2026-12-25).
 3. A contract referencing plan `platinum`, which does not exist, produces exactly one `CONTRACT_PLAN` error with the correct file, line and column, and exit code 1.
 4. With `--source sales/orders=groups/sales/orders/`, a contract below that directory with `api: billing:invoices` produces `SOURCE_GROUP` at `api`, and so does a `Group` with `metadata.name: billing` at `metadata.name`; with `--source groups/` neither does. A `PolicyBinding` below a source produces `SOURCE_KIND`.
 5. A `group.prod.yaml` that adds a new client produces `OVERRIDE_STRUCTURE` pointing to the line in the override.
