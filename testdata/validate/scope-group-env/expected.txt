@@ -1,0 +1,3 @@
+groups/sales/group.prod.yaml:7:10: error GROUP_OWNER owner: must be a single e-mail address without display name (in prod)
+groups/sales/orders/group.test.yaml:7:3: error OVERRIDE_STRUCTURE owner: does not exist in the Group; an override cannot add it
+2 errors, 0 warnings in 5 files (scope: groups sales; environments: prod, test)

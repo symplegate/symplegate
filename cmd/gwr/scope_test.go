@@ -230,3 +230,19 @@ func TestScopePipedFileTwice(t *testing.T) {
 		t.Errorf("repeated after another:\n%s\nwant\n%s", got, valid)
 	}
 }
+
+// Criterion 14 of spec 001 without --strict: the command of the criterion
+// exits with code 0 and reports what the golden case context-platform
+// reports with --strict.
+func TestContextPlatformWithoutStrict(t *testing.T) {
+	t.Chdir(caseRepo(t, "context-platform"))
+	want, err := os.ReadFile("../expected.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	exit := run([]string{"validate", "--context", "platform", "--platform", "platform/", "--source", "groups/billing/", "--format", "json", "--now", goldenNow}, strings.NewReader(""), &stdout, &stderr)
+	if exit != exitOK || stdout.String() != string(want) || stderr.Len() > 0 {
+		t.Errorf("exit %d, stderr %q, stdout\n%s\nwant 0, nothing, expected.json of context-platform", exit, stderr.String(), stdout.String())
+	}
+}

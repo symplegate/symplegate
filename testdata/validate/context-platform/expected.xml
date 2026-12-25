@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="gwr validate" tests="8" failures="0">
+  <testcase name="groups/billing/contracts/sales/orders/orders-app.invoices.yaml" classname="gwr validate">
+    <system-out>4:11: info SCOPE_UNCHECKED client: group &#34;sales/orders&#34; is not loaded, so client &#34;orders-app&#34; is not checked</system-out>
+  </testcase>
+  <testcase name="groups/billing/group.prod.yaml" classname="gwr validate">
+    <system-out>8:23: info SCOPE_UNCHECKED apis.invoices.host: api billing:invoices is not compared with the hosts of the groups that are not loaded (in prod)</system-out>
+  </testcase>
+  <testcase name="groups/billing/group.yaml" classname="gwr validate">
+    <system-out>10:5: info SCOPE_UNCHECKED clients.billing-app: client billing:billing-app is not compared with the clients of the groups that are not loaded
+12:17: info SCOPE_UNCHECKED clients.billing-batch.clientId: client billing:billing-batch is not compared with the clients of the groups that are not loaded
+18:13: info SCOPE_UNCHECKED apis.invoices.host: api billing:invoices is not compared with the hosts of the groups that are not loaded</system-out>
+  </testcase>
+  <testcase name="platform/environments/prod.yaml" classname="gwr validate"/>
+  <testcase name="platform/environments/test.yaml" classname="gwr validate"/>
+  <testcase name="platform/policy-definitions/gwr-jwt/1.0.0.yaml" classname="gwr validate"/>
+  <testcase name="platform/policy-definitions/gwr-oas-validation/1.1.0.yaml" classname="gwr validate"/>
+  <testcase name="platform/policy-definitions/gwr-rate-limit/1.0.0.yaml" classname="gwr validate"/>
+</testsuite>

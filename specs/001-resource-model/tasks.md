@@ -110,11 +110,12 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Report and acceptance
 
-- [ ] JUnit writer and `--format junit`, added to the leak test; scope and environments in the text summary
-- [ ] The meta test also fails when one of the 56 codes of `spec.md` is not defined
-- [ ] Performance test (50 groups, 200 clients, 100 APIs, 500 contracts) under 2 seconds
-- [ ] Run without Git, outside a Git repository
-- [ ] Every acceptance criterion names its test; set status in `spec.md` to "implemented"
+- [x] JUnit writer and `--format junit`, added to the leak tests; scope and environments in the text summary (`TestWriteJUnit`, `TestScopeInTheSummary`, `expected.xml` in `valid-examples`, `contract-plan`, `contract-expired`, `context-platform`, `load-yaml-syntax`, `scope-pipe-contract`, `policy-credential-literal-masked`; `expected.txt` in the scope cases)
+- [x] The meta test also fails when one of the 56 codes of `spec.md` is not defined (`TestSpecCodesAreDefined`)
+- [x] Cases for clauses that had no case holding only their code (`load-name-entry-keys`, `policy-duplicate-in-chain-lists`, `override-structure-key-name`), for criterion 28 in files and directories named freely (`names-arranged`), and the scope checks of criteria 14, 17 and 20 (`TestContextPlatformWithoutStrict`; an unrelated contract in `changed-override` and `changed-deleted-bound`; an override for prod in `scope-group-env`)
+- [x] Performance test (50 groups, 200 clients, 100 APIs, 500 contracts) under 2 seconds (`TestPerformance`)
+- [x] Run without Git, outside a Git repository (`TestWithoutGit`, CI job `smoke`)
+- [x] Every acceptance criterion names its test; set status in `spec.md` to "implemented" (see the table below)
 
 ## Acceptance criteria by section
 
@@ -133,3 +134,39 @@ Work through in order, one pull request per section. Tick off each task when its
 | 14, 17 | Changed files and context |
 | 26, 27 | Files |
 | 7 (JUnit), 12, 19, 28 | Report and acceptance |
+
+## Acceptance criteria and their tests
+
+Golden cases are those of `testdata/validate/`, run by `TestGolden`; the other names are Go tests or CI jobs.
+
+| Criterion | Tests |
+| --- | --- |
+| 1 | `valid-examples`, `valid-examples-arranged`, `valid-examples-per-group`; CI job `smoke` |
+| 2 | `TestEveryDefinedCodeHasACase`, `TestSpecCodesAreDefined`; clauses a repository cannot hold: `TestFilesSymbolicLink` and the other table tests in `cmd/gwr/files_test.go`, `changed_test.go` and `internal/load` |
+| 3 | `contract-plan`, `contract-expired-still-checked` |
+| 4 | `source-group-contract`, `source-group-group`, `source-group-unbound`, `source-kind` |
+| 5 | `override-structure-key` |
+| 6 | `plan-rate-limit-override` |
+| 7 | `policy-credential-literal`, `policy-credential-literal-masked` (with `expected.xml`); `TestCredentialValuesNeverAppear` in text, JSON and JUnit |
+| 8 | `contract-expired`, `contract-expired-strict`; `TestValidateExitCodesWithFindings` |
+| 9 | CI job `test-offline` (sandbox without network, and the traced sockets of the tests of `cmd/gwr`); `make guard-imports` |
+| 10 | `def-service-image-conflict`, `def-service-image-conflict-schema`, `schema-local-digest` |
+| 11 | `TestExportedSchemasAgreeWithTheGoldenCases`, `TestExportedDatesWithoutFormatAssertion`, `TestSchemaExportWritesTheFiles` |
+| 12 | `TestPerformance` |
+| 13 | `scope-group`, `TestScopeGroupHidesOtherGroups` |
+| 14 | `context-platform` (with `--strict`), `TestContextPlatformWithoutStrict`, `TestContextPlatform` |
+| 15 | `scope-pipe-contract` |
+| 16 | `scope-pipe-host`, `scope-pipe-host-file`, `scope-pipe-host-group` |
+| 17 | `changed-override`, `changed-deleted-bound` (each with a contract that references neither group) |
+| 18 | `TestValidateExitCode2`, `TestScopeOrderOfExitCode2` |
+| 19 | `TestWithoutGit`; CI job `smoke`; `make guard-imports` |
+| 20 | `scope-group-env`, `TestScopeListForms` |
+| 21 | `group-owner-missing`, `valid-examples` |
+| 22 | `group-depth`, `group-segment`, `group-named-files`, `group-missing` |
+| 23 | `ref-form-contract-client` |
+| 24 | `trust-signer-unknown`, `valid-examples` |
+| 25 | `load-duplicate`, `TestTheFirstDuplicateIsUsed` |
+| 26 | `file-location`, `file-override-directory`, `TestResolve` |
+| 27 | `file-unused` |
+| 28 | `names-arranged`, `valid-examples-arranged`, `valid-examples-per-group`, `group-named-files`, `changed-several-resources` |
+| 29 | `schema-override-name`, `schema-override-name-and-group`, `group-missing-override` |

@@ -1,6 +1,14 @@
 {
   "findings": [
     {
+      "code": "GROUP_OWNER",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 7,
+      "column": 10,
+      "message": "owner: must be a single e-mail address without display name (in prod)"
+    },
+    {
       "code": "OVERRIDE_STRUCTURE",
       "severity": "error",
       "file": "groups/sales/orders/group.test.yaml",
@@ -10,8 +18,8 @@
     }
   ],
   "summary": {
-    "errors": 1,
+    "errors": 2,
     "warnings": 0,
-    "files": 4
+    "files": 5
   }
 }

@@ -1,0 +1,28 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      openapi: docs/api.yaml
+      plans:
+        basic: { rateLimit: { requests: 10, per: 1s } }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  owner: Team Billing <team-billing@example.com>
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: sales/orders:orders-app
+  api: billing:invoices
+  plan: platinum

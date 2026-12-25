@@ -49,8 +49,17 @@ type Options struct {
 type Result struct {
 	// Findings are sorted, without duplicates.
 	Findings []finding.Finding
-	// Files counts the resource files and -f inputs in scope.
-	Files int
+	// Files are the paths of the resource files and -f inputs in scope,
+	// sorted.
+	Files []string
+	// Piped are the paths of the -f inputs as findings write them, in the
+	// order given.
+	Piped []string
+	// Environments are the environments checked for at least one unit in
+	// scope, sorted; AllEnvironments is true if that is every Environment
+	// that the load stage does not leave out (spec 001, Output).
+	Environments    []string
+	AllEnvironments bool
 }
 
 // check checks one index and reports its findings.
@@ -179,7 +188,12 @@ func Run(o Options) (Result, error) {
 		}
 		s.selectChanged(lines, dir, built, files)
 	}
-	return Result{Findings: finding.Sort(s.report(found)), Files: s.files(loaded, dropped)}, nil
+	res := Result{Findings: finding.Sort(s.report(found)), Files: s.files(loaded, dropped)}
+	for _, f := range loaded.Piped {
+		res.Piped = append(res.Piped, f.Path)
+	}
+	res.Environments, res.AllEnvironments = s.checkedEnvironments(built)
+	return res, nil
 }
 
 // readChanged reads the --changed-files input, from stdin for "-" (spec

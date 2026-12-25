@@ -396,7 +396,7 @@ func TestSchemaFindingsNeverQuoteValues(t *testing.T) {
 		write(d.file, d.doc)
 	}
 	args := []string{"validate", "--platform", filepath.Join(dir, "platform"), "--source", filepath.Join(dir, "groups"), "--now", goldenNow, "--format"}
-	for _, format := range []string{"text", "json"} {
+	for _, format := range []string{"text", "json", "junit"} {
 		var stdout, stderr bytes.Buffer
 		exit := run(append(args, format), strings.NewReader(""), &stdout, &stderr)
 		if exit != exitFindings {

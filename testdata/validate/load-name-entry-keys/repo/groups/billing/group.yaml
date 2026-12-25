@@ -1,0 +1,38 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+  policies:
+    Audit_Log:
+      ref: rate-limit@1
+      config: { requests: 5, per: 1s }
+  policyBindings:
+    Base_Line:
+      selector: {}
+      require:
+        - { ref: rate-limit@1, config: { requests: 50, per: 1s } }
+      reason: Every API is rate-limited
+  exemptions:
+    Slow_Test:
+      ref: rate-limit
+      binding: Base_Line
+      mode: skip
+      scope: { api: invoices }
+      reason: Load test
+      expires: 2027-07-15
+  rulesets:
+    Api_Style:
+      description: Style rules for API definitions
+      selector: {}
+      enforce: warn
+      rules:
+        Https_Upstream:
+          check: api.upstream.startsWith("https://")
+          target: api
+          message: An upstream must use https

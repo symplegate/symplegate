@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "OVERRIDE_STRUCTURE",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "clients.Billing_New: does not exist in the Group; an override cannot add it"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

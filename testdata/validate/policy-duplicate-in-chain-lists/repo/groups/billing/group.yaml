@@ -1,0 +1,32 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - ref: rate-limit@1
+          config: { requests: 5, per: 1s }
+        - ref: rate-limit@1.0.0
+          config: { requests: 9, per: 1s }
+        - { ref: rate-limit@1, id: burst, config: { requests: 50, per: 1s } }
+        - { ref: rate-limit@1, id: burst, config: { requests: 60, per: 1s } }
+        - { ref: rate-limit@1, id: burst, config: { requests: 65, per: 1s } }
+        - { ref: rate-limit@1, id: other, config: { requests: 70, per: 1s } }
+      routes:
+        - path: /invoices
+          policies:
+            - ref: rate-limit@1
+              config: { requests: 5, per: 1s }
+        - path: /reports
+          policies:
+            - ref: rate-limit@1
+              config: { requests: 5, per: 1s }
+            - ref: rate-limit@1
+              config: { requests: 6, per: 1s }
+  policies:
+    limit: { ref: rate-limit@1, config: { requests: 5, per: 1s } }

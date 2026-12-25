@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Ruleset
+metadata:
+  name: style
+spec:
+  description: Style rules for API definitions
+  selector: {}
+  enforce: warn
+  rules:
+    Bad_Rule:
+      check: api.upstream.startsWith("https://")
+      target: api
+      message: An upstream must use https

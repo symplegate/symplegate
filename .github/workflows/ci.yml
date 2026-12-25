@@ -32,6 +32,14 @@ jobs:
       - run: make build
       - run: ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01
         working-directory: testdata/validate/valid-examples/repo
+      # Spec 001, acceptance criterion 19: without Git and outside a Git
+      # repository, with a search path that holds no program at all.
+      - run: |
+          dir="$(mktemp -d)"
+          cp -R testdata/validate/valid-examples/repo/. "$dir"
+          cd "$dir"
+          if git rev-parse --git-dir 2>/dev/null; then echo "$dir lies in a Git repository"; exit 1; fi
+          env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/gwr" validate --platform platform/ --source groups/ --now 2027-06-01
 
   # Spec 001, acceptance criterion 9: gwr validate performs no network access.
   test-offline:
@@ -67,3 +75,17 @@ jobs:
           cd testdata/validate/valid-examples/repo
           sudo unshare --net -- sudo -u "$(id -un)" \
             ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01
+      # The sandbox only shows that gwr needs no network; this step also
+      # finds an attempt that gwr would tolerate, by tracing the sockets
+      # that the tests of cmd/gwr, every golden case among them, open.
+      - name: Check that the tests open no internet socket
+        run: |
+          command -v strace >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq strace; }
+          go test -c -o "$RUNNER_TEMP/gwr.test" ./cmd/gwr
+          cd cmd/gwr
+          strace -f -qq --seccomp-bpf -e trace=socket,connect -o "$RUNNER_TEMP/net.trace" \
+            "$RUNNER_TEMP/gwr.test" -test.count=1 -test.skip '^TestPerformance$'
+          if grep -E 'AF_INET6?' "$RUNNER_TEMP/net.trace"; then
+            echo "the tests of cmd/gwr opened an internet socket"
+            exit 1
+          fi

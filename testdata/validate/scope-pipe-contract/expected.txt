@@ -1,0 +1,2 @@
+<stdin>:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
+1 error, 0 warnings in 1 file (scope: files <stdin>; environments: all)

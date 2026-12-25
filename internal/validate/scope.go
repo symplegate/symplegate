@@ -1,9 +1,11 @@
 package validate
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
 )
@@ -284,12 +286,12 @@ func (s *scope) place(x seen) (finding.Finding, []string, bool) {
 	return *first, counted, true
 }
 
-// files counts the resource files and -f inputs in scope (spec 001, Output):
-// a file counts if one of its documents that no piped one replaces is in
-// scope or, for a file left out by LOAD_YAML, if the file is. A file below
-// a directory that is used as a data file does not count. Files written the
-// same count once.
-func (s *scope) files(loaded *load.Result, dropped map[*load.File]bool) int {
+// files returns the resource files and -f inputs in scope, sorted (spec
+// 001, Output): a file counts if one of its documents that no piped one
+// replaces is in scope or, for a file left out by LOAD_YAML, if the file
+// is. A file below a directory that is used as a data file does not count.
+// Files written the same count once.
+func (s *scope) files(loaded *load.Result, dropped map[*load.File]bool) []string {
 	byFile := map[*load.File][]*load.Resource{}
 	for _, r := range loaded.Resources {
 		byFile[r.File] = append(byFile[r.File], r)
@@ -307,5 +309,41 @@ func (s *scope) files(loaded *load.Result, dropped map[*load.File]bool) int {
 			counted[f.Path] = true
 		}
 	}
-	return len(counted)
+	return slices.Sorted(maps.Keys(counted))
+}
+
+// checkedEnvironments returns the environments checked for at least one
+// unit in scope, sorted, and whether that is every Environment that the
+// load stage does not leave out (spec 001, Output): a Group and a Contract
+// are checked for each environment that is merged, a GroupOverride for its
+// own, and every other resource once, for no environment.
+func (s *scope) checkedEnvironments(b *index.Built) ([]string, bool) {
+	merged := map[string]bool{}
+	for _, ix := range b.Environments {
+		merged[ix.Env] = true
+	}
+	checked := map[string]bool{}
+	for _, r := range b.Loaded.Resources {
+		if r.Left || r.Replaced || !r.Known || !r.HasID {
+			continue
+		}
+		e, ok := s.unitEnvs(r.Unit())
+		if !ok {
+			continue
+		}
+		switch r.Kind {
+		case model.KindGroup, model.KindContract:
+			for env := range merged {
+				if e.has(env) {
+					checked[env] = true
+				}
+			}
+		case model.KindGroupOverride:
+			if merged[r.ID.Environment] && e.has(r.ID.Environment) {
+				checked[r.ID.Environment] = true
+			}
+		}
+	}
+	all := len(checked) > 0 && len(checked) == len(b.Base.Environments)
+	return slices.Sorted(maps.Keys(checked)), all
 }

@@ -16,10 +16,13 @@ var example = []finding.Finding{{
 	Message:  `plan "platinum" does not exist in api invoices`,
 }}
 
+// files5 are the five files of the examples of spec 001, section Output.
+var files5 = []string{"a.yaml", "b.yaml", "c.yaml", "d.yaml", "groups/billing/contracts/sales/orders/orders-app.invoices.yaml"}
+
 // The examples of spec 001, section Output.
 func TestWriteTextMatchesTheSpec(t *testing.T) {
 	var b bytes.Buffer
-	if err := WriteText(&b, example, NewSummary(example, 5)); err != nil {
+	if err := WriteText(&b, example, NewSummary(example, files5, nil)); err != nil {
 		t.Fatal(err)
 	}
 	want := `groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
@@ -32,7 +35,7 @@ func TestWriteTextMatchesTheSpec(t *testing.T) {
 
 func TestWriteJSONMatchesTheSpec(t *testing.T) {
 	var b bytes.Buffer
-	if err := WriteJSON(&b, example, NewSummary(example, 5)); err != nil {
+	if err := WriteJSON(&b, example, NewSummary(example, files5, nil)); err != nil {
 		t.Fatal(err)
 	}
 	want := `{
@@ -74,7 +77,7 @@ func TestSummaryCountsNoInfoAndUsesTheSingular(t *testing.T) {
 		{Code: "B", Severity: finding.Info, Position: finding.Position{File: "f", Line: 2, Column: 1}, Message: "i"},
 	}
 	var b bytes.Buffer
-	if err := WriteText(&b, fs, NewSummary(fs, 1)); err != nil {
+	if err := WriteText(&b, fs, NewSummary(fs, []string{"f"}, nil)); err != nil {
 		t.Fatal(err)
 	}
 	want := "f:1:1: warning A w\nf:2:1: info B i\n0 errors, 1 warning in 1 file\n"
@@ -100,5 +103,75 @@ func TestJSONEscaping(t *testing.T) {
 	}
 	if !strings.Contains(b.String(), `"file": "<stdin>"`) || !strings.Contains(b.String(), `"message": "a & b"`) {
 		t.Errorf("got %s, want <stdin> and & unescaped", b.String())
+	}
+}
+
+// The parenthesis of the summary line (spec 001, Output).
+func TestScopeInTheSummary(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		scope Scope
+		want  string
+	}{
+		{"example of the spec", Scope{Groups: []string{"sales/orders", "billing"}, Environments: []string{"prod"}}, "(scope: groups billing, sales/orders; environments: prod)"},
+		{"groups sorted once", Scope{Groups: []string{"b", "a", "b"}, AllEnvironments: true}, "(scope: groups a, b; environments: all)"},
+		{"files in the order given, once", Scope{Files: []string{"z.yaml", "<stdin>", "z.yaml"}, AllEnvironments: true}, "(scope: files z.yaml, <stdin>; environments: all)"},
+		{"every part", Scope{Groups: []string{"g"}, Files: []string{"f.yaml"}, Changed: true, Environments: []string{"prod", "test"}}, "(scope: groups g, files f.yaml, changed files; environments: prod, test)"},
+		{"only --env", Scope{Environments: []string{"test"}}, "(scope: all; environments: test)"},
+		{"nothing checked", Scope{Files: []string{"d.yaml"}}, "(scope: files d.yaml; environments: none)"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var b bytes.Buffer
+			if err := WriteText(&b, nil, NewSummary(nil, files5, &tt.scope)); err != nil {
+				t.Fatal(err)
+			}
+			if want := "0 errors, 0 warnings in 5 files " + tt.want + "\n"; b.String() != want {
+				t.Errorf("got %q, want %q", b.String(), want)
+			}
+		})
+	}
+}
+
+// The JUnit form of spec 001, Output: a testcase per counted file and per
+// other file with a finding, in path order; a failure per error; warnings
+// and info in system-out; values escaped.
+func TestWriteJUnit(t *testing.T) {
+	fs := []finding.Finding{
+		{Code: "FILE_UNUSED", Severity: finding.Warning, Position: finding.Position{File: "groups/billing/files/x.yaml", Line: 1, Column: 1}, Message: "no resource names this file"},
+		{Code: "CONTRACT_PLAN", Severity: finding.Error, Position: finding.Position{File: "groups/billing/contracts/x.yaml", Line: 6, Column: 9}, Message: `plan "platinum" & <more>`},
+		{Code: "CONTRACT_EXPIRED", Severity: finding.Warning, Position: finding.Position{File: "groups/billing/contracts/x.yaml", Line: 7, Column: 3}, Message: "expired\ttab"},
+		{Code: "SCOPE_UNCHECKED", Severity: finding.Info, Position: finding.Position{File: "groups/billing/contracts/x.yaml", Line: 8, Column: 1}, Message: "line\nfeed \x01"},
+		{Code: "LOAD_YAML", Severity: finding.Error, Position: finding.Position{File: "<stdin>", Line: 1, Column: 14}, Message: "did not find expected node content"},
+	}
+	files := []string{"<stdin>", "groups/billing/contracts/x.yaml", "groups/billing/group.yaml"}
+	var b bytes.Buffer
+	if err := WriteJUnit(&b, finding.Sort(fs), NewSummary(fs, files, nil)); err != nil {
+		t.Fatal(err)
+	}
+	want := `<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="gwr validate" tests="4" failures="2">
+  <testcase name="&lt;stdin&gt;" classname="gwr validate">
+    <failure type="LOAD_YAML" message="1:14: did not find expected node content"/>
+  </testcase>
+  <testcase name="groups/billing/contracts/x.yaml" classname="gwr validate">
+    <failure type="CONTRACT_PLAN" message="6:9: plan &#34;platinum&#34; &amp; &lt;more&gt;"/>
+    <system-out>7:3: warning CONTRACT_EXPIRED expired&#x9;tab
+8:1: info SCOPE_UNCHECKED line&#xA;feed ` + "\uFFFD" + `</system-out>
+  </testcase>
+  <testcase name="groups/billing/files/x.yaml" classname="gwr validate">
+    <system-out>1:1: warning FILE_UNUSED no resource names this file</system-out>
+  </testcase>
+  <testcase name="groups/billing/group.yaml" classname="gwr validate"/>
+</testsuite>
+`
+	if b.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
+	}
+	b.Reset()
+	if err := WriteJUnit(&b, nil, Summary{}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"gwr validate\" tests=\"0\" failures=\"0\"/>\n"; b.String() != want {
+		t.Errorf("no files: got %q, want %q", b.String(), want)
 	}
 }

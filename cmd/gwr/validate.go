@@ -64,7 +64,7 @@ func newValidateCommand() *cobra.Command {
 	f.StringArrayVar(&fl.changed, "changed-files", nil, "a file with the changed paths, one per line, or - for standard input; check what they affect")
 	f.StringVar(&fl.context, "context", "repository", "repository, or platform if the inputs hold only part of the groups")
 	f.StringVar(&fl.base, "base", "", "a directory with the state before the change")
-	f.StringVar(&fl.format, "format", "text", "output format: text or json")
+	f.StringVar(&fl.format, "format", "text", "output format: text, json or junit")
 	f.StringVar(&fl.now, "now", "", "validation date as YYYY-MM-DD (default: today in UTC)")
 	f.BoolVar(&fl.strict, "strict", false, "treat warnings as errors for the exit code")
 	return cmd
@@ -81,8 +81,12 @@ func runValidate(cmd *cobra.Command, fl validateFlags) error {
 		write = func(c *cobra.Command, fs []finding.Finding, s report.Summary) error {
 			return report.WriteJSON(c.OutOrStdout(), fs, s)
 		}
-	default: // junit follows with the report milestone of specs/001-resource-model/tasks.md
-		return fmt.Errorf("invalid value %q for --format: want text or json", fl.format)
+	case "junit":
+		write = func(c *cobra.Command, fs []finding.Finding, s report.Summary) error {
+			return report.WriteJUnit(c.OutOrStdout(), fs, s)
+		}
+	default:
+		return fmt.Errorf("invalid value %q for --format: want text, json or junit", fl.format)
 	}
 	now, err := validationDate(fl.now, fl.nowSet, time.Now())
 	if err != nil {
@@ -129,7 +133,17 @@ func runValidate(cmd *cobra.Command, fl validateFlags) error {
 	if err != nil {
 		return err
 	}
-	if err := write(cmd, res.Findings, report.NewSummary(res.Findings, res.Files)); err != nil {
+	var scope *report.Scope
+	if groups != nil || len(fl.piped) > 0 || opts.HasChanged || envs != nil {
+		scope = &report.Scope{
+			Groups:          groups,
+			Files:           res.Piped,
+			Changed:         opts.HasChanged,
+			Environments:    res.Environments,
+			AllEnvironments: res.AllEnvironments,
+		}
+	}
+	if err := write(cmd, res.Findings, report.NewSummary(res.Findings, res.Files, scope)); err != nil {
 		return err
 	}
 	if fails(finding.Count(res.Findings), fl.strict) {

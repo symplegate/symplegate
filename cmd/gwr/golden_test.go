@@ -36,6 +36,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -269,6 +270,40 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 	for _, code := range finding.Defined() {
 		if !covered[code] {
 			t.Errorf("%s has no case whose expected.json contains only that code", code)
+		}
+	}
+}
+
+// The tables of codes in spec 001 and the codes gwr defines are the same
+// set, so a code that the spec names but no rule reports, or one that gwr
+// reports but the spec does not list, fails (spec 001, acceptance
+// criterion 2).
+func TestSpecCodesAreDefined(t *testing.T) {
+	data, err := os.ReadFile("../../specs/001-resource-model/spec.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| (error|warning|info) \\|")
+	inSpec := map[finding.Code]bool{}
+	for _, m := range row.FindAllStringSubmatch(string(data), -1) {
+		if inSpec[finding.Code(m[1])] {
+			t.Errorf("spec 001 lists %s twice", m[1])
+		}
+		inSpec[finding.Code(m[1])] = true
+	}
+	if len(inSpec) != 56 {
+		t.Errorf("spec 001 lists %d codes, want 56", len(inSpec))
+	}
+	defined := map[finding.Code]bool{}
+	for _, code := range finding.Defined() {
+		defined[code] = true
+		if !inSpec[code] {
+			t.Errorf("%s is defined but not listed in spec 001", code)
+		}
+	}
+	for code := range inSpec {
+		if !defined[code] {
+			t.Errorf("%s is listed in spec 001 but not defined", code)
 		}
 	}
 }

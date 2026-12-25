@@ -1,0 +1,12 @@
+drafts/new.yaml:19:16: error FILE_LOCATION apis.hidden.openapi: "drafts/.git/config" goes through a name that starts with "."
+drafts/new.yaml:23:16: error FILE_LOCATION apis.absolute.openapi: the path is absolute; a path is relative to the file that names it
+drafts/new.yaml:27:13: error FILE_LOCATION apis.url.wsdl: the path is a URL; a path names a file
+drafts/new.yaml:31:16: error FILE_LOCATION apis.backslash.openapi: the path holds a backslash; a path separates its segments with "/"
+drafts/new.yaml:43:16: error POLICY_FILE_NOT_FOUND apis.dot.openapi: the path names no file
+drafts/new.yaml:47:16: error POLICY_FILE_NOT_FOUND apis.lettercase.openapi: "drafts/specs/API.yaml" does not exist; there is "api.yaml", which differs only in letter case
+drafts/new.yaml:65:24: error TRUST_ROOT_MISSING trust.signers[0].keyless.trustedRoot: "drafts/roots/staging.json" is not a Sigstore trusted root: its mediaType must be a string that starts with application/vnd.dev.sigstore.trustedroot
+groups/billing/files/backslash.yaml:1:1: warning FILE_UNUSED no resource names this file, and no document it names refers to it
+groups/billing/files/dotref.yaml:1:1: warning FILE_UNUSED no resource names this file, and no document it names refers to it
+groups/billing/files/scheme.yaml:1:1: warning FILE_UNUSED no resource names this file, and no document it names refers to it
+groups/billing/files/unused.yaml:1:1: warning FILE_UNUSED no resource names this file, and no document it names refers to it
+7 errors, 4 warnings in 2 files (scope: groups billing, files drafts/new.yaml; environments: all)

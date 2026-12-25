@@ -1,0 +1,6 @@
+groups/billing/contracts/sales/orders/orders-app.invoices.yaml:4:11: info SCOPE_UNCHECKED client: group "sales/orders" is not loaded, so client "orders-app" is not checked
+groups/billing/group.prod.yaml:8:23: info SCOPE_UNCHECKED apis.invoices.host: api billing:invoices is not compared with the hosts of the groups that are not loaded (in prod)
+groups/billing/group.yaml:10:5: info SCOPE_UNCHECKED clients.billing-app: client billing:billing-app is not compared with the clients of the groups that are not loaded
+groups/billing/group.yaml:12:17: info SCOPE_UNCHECKED clients.billing-batch.clientId: client billing:billing-batch is not compared with the clients of the groups that are not loaded
+groups/billing/group.yaml:18:13: info SCOPE_UNCHECKED apis.invoices.host: api billing:invoices is not compared with the hosts of the groups that are not loaded
+0 errors, 0 warnings in 8 files

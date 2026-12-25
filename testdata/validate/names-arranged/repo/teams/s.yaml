@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-sales@example.com
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales/orders
+spec:
+  clients:
+    orders-app: {}

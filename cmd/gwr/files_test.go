@@ -1119,7 +1119,7 @@ func TestScopePipedDataFile(t *testing.T) {
 	for _, piped := range []string{"groups/billing/broken.yaml", broken} {
 		var stdout, stderr bytes.Buffer
 		exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/", "--now", goldenNow, "-f", piped}, strings.NewReader(""), &stdout, &stderr)
-		want := piped + ":2:1: error LOAD_YAML the file is not valid YAML\n1 error, 0 warnings in 1 file\n"
+		want := piped + ":2:1: error LOAD_YAML the file is not valid YAML\n1 error, 0 warnings in 1 file (scope: files " + piped + "; environments: none)\n"
 		if exit != 1 || stdout.String() != want || stderr.Len() > 0 {
 			t.Errorf("-f %s: exit %d, stdout %q, stderr %q; want 1, %q", piped, exit, stdout.String(), stderr.String(), want)
 		}
