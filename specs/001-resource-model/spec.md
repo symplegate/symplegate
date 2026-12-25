@@ -761,8 +761,8 @@ With exit code 2, gwr prints one line `gwr: <message>` on standard error and not
 
 If several cases apply, gwr reports the first in this order (decided, Andreas, 2026-12-25):
 
-1. the command line: an unknown command or option, a positional argument, an invalid value of an option (`--format`, `--now`, `--source`, an empty `--group` or `--env` value or item, an empty value of `--platform`, `--source`, `-f` or `--base`), `-f -` given twice (decided, Andreas, 2026-12-25);
-2. the inputs: no `--platform`, an input that does not exist or cannot be read, the same path in two inputs;
+1. the command line: an unknown command or option, or an invalid value of `--strict`, as the arguments are read; then a positional argument; then an invalid value of an option (`--format`, `--now`, `--source`, an empty `--group` or `--env` value or item, also `--group /`, an empty value of `--platform`, `--source`, `-f` or `--base`) (decided, Andreas, 2026-12-25), the options in the order `--format`, `--now`, `--platform`, `--source`, `--group`, `--env`, `-f`, `--base` and the values of each in the order given, where `-f -` given twice counts at the second `-` (decided, Andreas, 2026-12-25);
+2. the inputs: no `--platform`; then each input in the order given, the `--platform` inputs before the `--source` inputs, if it does not exist or cannot be read, or names the same path as an earlier input (decided, Andreas, 2026-12-25);
 3. `--base`;
 4. a file below an input that cannot be read;
 5. the `-f` inputs, in the order given;
