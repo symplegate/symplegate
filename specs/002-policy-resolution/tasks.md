@@ -6,7 +6,7 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 Spec 001 has already written the JSON Schemas of all kinds this spec uses, with their fields.
 
-- [ ] Compare the schemas of `LabelDefinition`, `Policy`, `PolicyBinding`, `Exemption` and `PolicyDefinition`, and `drop` on declared routes, with this spec; close gaps in the same change
+- [ ] Compare the schemas of `LabelDefinition`, `Policy`, `PolicyBinding`, `Exemption` and `PolicyDefinition`, and `drop` on declared routes, with this spec; close gaps in the same change (spec 001 built the structural schemas of these kinds and checks the fields it reads; this line compares them with this spec)
 - [ ] Finding `DEF_FACT_UNPROVIDED`
 - [ ] `internal/catalog` with the names of the standard policies; finding `POLICY_NAME_RESERVED` for definitions, named policies and `id`
 - [ ] Check values of `x-type: duration` and `x-type: cidr` in configs, plans, contract overrides and in the definition itself (spec 001 only accepts the keywords)
