@@ -18,11 +18,9 @@ type scope struct {
 	groups []string
 	// piped holds the units of the piped resources, without their group;
 	// pipedGroups the paths of the piped Groups, whose loaded overrides are
-	// in scope with them; pipedFiles the -f inputs as written, and the
-	// files of the inputs that are the same files, however -f writes them.
+	// in scope with them.
 	piped       map[unitKey]bool
 	pipedGroups map[string]bool
-	pipedFiles  map[string]bool
 	// envs are the environments --env selects, nil without --env; existing
 	// holds the name of every Environment that exists.
 	envs     map[string]bool
@@ -46,25 +44,12 @@ func newScope(o Options, loaded *load.Result) *scope {
 		groups:      o.Groups,
 		piped:       map[unitKey]bool{},
 		pipedGroups: map[string]bool{},
-		pipedFiles:  map[string]bool{},
 		existing:    loaded.EnvironmentNames(),
 	}
 	if o.Envs != nil {
 		s.envs = map[string]bool{}
 		for _, e := range o.Envs {
 			s.envs[e] = true
-		}
-	}
-	pipedAbs := map[string]bool{}
-	for _, f := range loaded.Piped {
-		s.pipedFiles[f.Path] = true
-		if f.Abs != "" {
-			pipedAbs[f.Abs] = true
-		}
-	}
-	for _, f := range loaded.Files {
-		if pipedAbs[f.Abs] {
-			s.pipedFiles[f.Path] = true
 		}
 	}
 	for _, r := range loaded.Resources {
@@ -97,9 +82,9 @@ func (s *scope) in(u finding.Unit) bool {
 	}
 	switch u.Kind {
 	case finding.UnitFile:
-		// A file in a bound source belongs to the group of the source,
-		// which only --group brings into scope (spec 001, -f).
-		return !u.Grouped && s.pipedFiles[u.Key]
+		// -f selects the -f inputs, never a file of the inventory, also not
+		// the same file as an input reaches it (spec 001, -f).
+		return u.Piped
 	case finding.UnitGroup:
 		if s.pipedGroups[u.Key] {
 			return true

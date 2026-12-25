@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -591,21 +590,37 @@ func TestFilesPipedOpenOrigin(t *testing.T) {
 	}
 }
 
-// A file that an unbound source reads and an -f input names is the same
-// file however -f writes it, so its FILE_UNUSED is in scope; below a bound
-// source it belongs to the group of the source.
+// An -f input is a file of its own, also when an input reaches the same
+// file: only its own findings are in scope, so the FILE_UNUSED of the file
+// as the input reaches it is not, and one syntax error is one finding in
+// one file, however -f writes the path (spec 001, -f).
 func TestScopePipedDataFile(t *testing.T) {
 	dir := filesRepo(t, map[string]string{
 		"groups/billing/group.yaml":         filesGroup("specs/openapi.yaml"),
 		"groups/billing/specs/openapi.yaml": filesOpenAPI,
 		"groups/billing/files/unused.yaml":  "type: object\n",
+		"groups/billing/broken.yaml":        "a: [\n",
 	})
-	abs := filepath.Join(dir, "groups/billing/files/unused.yaml")
-	unused := "FILE_UNUSED groups/billing/files/unused.yaml:1:1 no resource names this file, and no document it names refers to it"
-	schema := []string{
-		"SCHEMA " + filepath.ToSlash(abs) + ":1:1 apiVersion is missing",
-		"SCHEMA " + filepath.ToSlash(abs) + ":1:1 kind is missing",
+	symlink(t, "groups", "link")
+	abs := filepath.ToSlash(filepath.Join(dir, "groups/billing/files/unused.yaml"))
+	for _, tt := range []struct{ source, piped, written string }{
+		{"groups/", "groups/billing/files/unused.yaml", "groups/billing/files/unused.yaml"},
+		{"groups/", abs, abs},
+		{"groups/", "link/billing/files/unused.yaml", "link/billing/files/unused.yaml"},
+		{"billing=groups/billing/", abs, abs},
+	} {
+		equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", tt.source, "-f", tt.piped), []string{
+			"SCHEMA " + tt.written + ":1:1 apiVersion is missing",
+			"SCHEMA " + tt.written + ":1:1 kind is missing",
+		})
 	}
-	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/", "-f", abs), append(slices.Clone(schema), unused))
-	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=groups/billing/", "-f", abs), schema)
+	broken := filepath.ToSlash(filepath.Join(dir, "groups/billing/broken.yaml"))
+	for _, piped := range []string{"groups/billing/broken.yaml", broken} {
+		var stdout, stderr bytes.Buffer
+		exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/", "--now", goldenNow, "-f", piped}, strings.NewReader(""), &stdout, &stderr)
+		want := piped + ":2:1: error LOAD_YAML the file is not valid YAML\n1 error, 0 warnings in 1 file\n"
+		if exit != 1 || stdout.String() != want || stderr.Len() > 0 {
+			t.Errorf("-f %s: exit %d, stdout %q, stderr %q; want 1, %q", piped, exit, stdout.String(), stderr.String(), want)
+		}
+	}
 }

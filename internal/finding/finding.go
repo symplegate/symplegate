@@ -89,7 +89,8 @@ const (
 	UnitPlatform
 	// UnitFile is a file as a whole: a file left out by LOAD_YAML, one with
 	// a document whose kind or identity cannot be read, an unused data
-	// file, or an -f input. Key is the file as written in findings.
+	// file, or an -f input. Key is the file as written in findings, Piped
+	// tells an -f input from a file of the inventory.
 	UnitFile
 )
 
@@ -109,6 +110,10 @@ type Unit struct {
 	// HasEnv; an environment may be named "", which LOAD_NAME reports.
 	Env    string
 	HasEnv bool
+	// Piped is true for the unit of an -f input as a file. An -f input is a
+	// file of its own, also when an input reaches the same file, so -f
+	// selects only these file units (spec 001, -f).
+	Piped bool
 }
 
 // String writes a unit for tests: its kind and key, the group that --group
@@ -131,6 +136,9 @@ func (u Unit) String() string {
 	}
 	if u.HasEnv {
 		s += " @" + u.Env
+	}
+	if u.Piped {
+		s += " (piped)"
 	}
 	return s
 }

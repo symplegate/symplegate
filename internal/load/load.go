@@ -471,7 +471,7 @@ func (l *loader) addOf(r *Resource, f finding.Finding) {
 // selects it by the group of the bound source that holds it, if any (spec
 // 001, Scope and context, Reporting).
 func fileUnit(f *File) finding.Unit {
-	u := finding.Unit{Kind: finding.UnitFile, Key: f.Path}
+	u := finding.Unit{Kind: finding.UnitFile, Key: f.Path, Piped: f.Piped}
 	if f.Input != nil && f.Input.Group != "" {
 		u.Group, u.Grouped = f.Input.Group, true
 	}
