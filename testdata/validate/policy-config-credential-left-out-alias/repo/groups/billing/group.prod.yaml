@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  x-n: &e named
+  policies:
+    *e : { ref: vault@1 }

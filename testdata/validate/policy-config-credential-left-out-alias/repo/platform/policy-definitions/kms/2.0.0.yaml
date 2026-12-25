@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: kms
+  version: 2.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [reads-body, can-reject]
+    configSchema:
+      type: object
+      properties:
+        token: { type: object, additionalProperties: { type: integer } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.kms

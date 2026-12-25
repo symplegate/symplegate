@@ -40,11 +40,15 @@ type Node struct {
 	Column  int
 	Content []*Node
 	// Alias is the node an alias refers to, nil for any other node. An
-	// alias is a !!null scalar itself. Text, Plain and Entry read an alias
-	// of a scalar as that scalar, which matters only in a file that
-	// LOAD_YAML leaves out (spec 001, Messages and secrets); an alias of a
-	// map or a list stays empty for them, so that aliases cannot expand
-	// without bound. The readers of data files follow every alias.
+	// alias is a !!null scalar itself. Text and Plain read an alias of a
+	// scalar as that scalar, as a value and, in Plain, as a key; this
+	// matters only in a file that LOAD_YAML leaves out (spec 001, Messages
+	// and secrets), the only resource file with aliases. An alias of a map
+	// or a list stays empty for them, so that aliases cannot expand without
+	// bound. Entry compares keys as written: the load stage reads every
+	// YAML file with it, data files too, which may use aliases, and tells
+	// a resource from a data file by its keys. The readers of data files
+	// follow every alias.
 	Alias *Node
 	// decoded is the value of an !!int, !!float or !!bool scalar as the
 	// library decodes it, or an error if it cannot.
@@ -64,7 +68,7 @@ func (n *Node) Entry(key string) (*Node, *Node) {
 		return nil, nil
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Resolved().Value == key {
+		if n.Content[i].Value == key {
 			return n.Content[i], n.Content[i+1]
 		}
 	}

@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: vault@2, config: { token: { zx81q-by-name: one } } }
+        - { ref: kms@2, config: { token: { zx81q-by-kind: two } } }
+        - { policy: named }
+  policies:
+    named: { ref: plain@1, config: { token: { zx81q-by-key: three } } }

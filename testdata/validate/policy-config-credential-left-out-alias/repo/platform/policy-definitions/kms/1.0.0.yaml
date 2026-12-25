@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+x-kind: &k PolicyDefinition
+kind: *k
+metadata:
+  name: kms
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [reads-body, can-reject]
+    configSchema:
+      type: object
+      properties:
+        token: { x-type: credential }
+  implementation: { builtin: envoy.filters.http.lua }

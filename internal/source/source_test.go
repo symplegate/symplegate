@@ -124,8 +124,9 @@ func TestParseAliasKeepsItsTarget(t *testing.T) {
 	}
 }
 
-// Text, Plain and Entry read an alias of a scalar as that scalar, and an
-// alias of a map or a list as empty.
+// Text and Plain read an alias of a scalar as that scalar, and an alias of a
+// map or a list as empty. Entry compares keys as written, because the load
+// stage tells a resource from a data file by its keys.
 func TestAliasOfAScalarReadsAsTheScalar(t *testing.T) {
 	docs, _ := Parse("f", []byte("k: &k ref\ns: &s vault@1\nm: &m {a: 1}\nr: *s\nn: *m\nx: {*k: 1}\n"))
 	root := docs[0].Root
@@ -135,8 +136,8 @@ func TestAliasOfAScalarReadsAsTheScalar(t *testing.T) {
 	if _, ok := root.Get("n").Text(); ok {
 		t.Errorf("an alias of a map has a text")
 	}
-	if root.Get("x").Get("ref") == nil {
-		t.Errorf("Entry does not find a key that is an alias")
+	if root.Get("x").Get("ref") != nil {
+		t.Errorf("Entry finds a key through an alias")
 	}
 	v, _ := root.Plain()
 	m := v.(map[string]any)
