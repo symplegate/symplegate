@@ -14,9 +14,10 @@ import (
 	"testing"
 )
 
-// The cases of spec 001, --changed-files, Reading the list, that a golden
-// case cannot hold: forms of lines, links, FIFOs, directories that cannot
-// be listed, and lists that cannot be read.
+// The cases of spec 001, --changed-files and --context platform, that a
+// golden case cannot hold: forms of lines, links, FIFOs, directories that
+// cannot be listed, lists that cannot be read, and rows checked over many
+// variants of one repository.
 
 // changedGroup is a Group whose owner has a display name, so that each
 // group in scope shows one GROUP_OWNER.
@@ -544,6 +545,48 @@ func TestChangedNamedAcrossInputs(t *testing.T) {
 		equalFindings(t, unused, []string{"groups/sales/files/x.yaml:1:1"})
 		list := "groups/sales/files/x.yaml\n"
 		wantFiles(t, list, changedRun(t, list, args...), []string{"groups/sales/files/x.yaml"})
+	})
+	// The retry with links resolved checks the letter case that the value
+	// writes before the link is resolved.
+	t.Run("value through a link in another letter case", func(t *testing.T) {
+		changedRepo(t, map[string]string{
+			billing:                     changedGroup("billing") + api("a", "../../F/x.yaml"),
+			"groups/sales/files/x.yaml": filesOpenAPI,
+		})
+		symlink(t, "groups/sales/files", "f")
+		if _, err := os.Stat("F/x.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		args := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/"}
+		var unused []string
+		for _, f := range validateFiles(t, args...) {
+			if strings.HasPrefix(f, "FILE_UNUSED") {
+				unused = append(unused, strings.SplitN(f, " ", 3)[1])
+			}
+		}
+		equalFindings(t, unused, []string{"groups/sales/files/x.yaml:1:1"})
+		list := "groups/sales/files/x.yaml\n"
+		wantFiles(t, list, changedRun(t, list, args...), []string{"groups/sales/files/x.yaml"})
+	})
+	// Only the segments that the value writes below the directory it shares
+	// with its resource's directory must match: the spelling of the input
+	// itself does not count.
+	t.Run("value from an input written in another letter case", func(t *testing.T) {
+		changedRepo(t, map[string]string{
+			billing:                     changedGroup("billing") + api("a", "../sales/files/x.yaml"),
+			"groups/sales/files/x.yaml": filesOpenAPI,
+		})
+		if _, err := os.Stat("Groups/billing/group.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		args := []string{"--platform", "platform/", "--source", "billing=Groups/billing/", "--source", "sales=groups/sales/"}
+		for _, f := range validateFiles(t, args...) {
+			if strings.HasPrefix(f, "FILE_UNUSED") {
+				t.Errorf("got %s, want the file used", f)
+			}
+		}
+		list := "groups/sales/files/x.yaml\n"
+		wantFiles(t, list, changedRun(t, list, args...), []string{"Groups/billing/group.yaml"})
 	})
 	t.Run("value into a nested input in another letter case", func(t *testing.T) {
 		changedRepo(t, map[string]string{

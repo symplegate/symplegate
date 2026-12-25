@@ -480,6 +480,9 @@ func (t *tree) lookup(from, p string) *File {
 		rest = append([]string{filepath.Base(d)}, rest...)
 		d = filepath.Dir(d)
 	}
+	if !t.exact(common(from, p), d) {
+		return nil
+	}
 	real, err := filepath.EvalSymlinks(d)
 	if err != nil || real == d {
 		return nil
@@ -528,8 +531,7 @@ func common(a, b string) string {
 
 // exact reports whether each segment from the directory anchor down to d
 // equals an entry of its directory exactly; d that does not lie below
-// anchor has none. A segment below a directory that cannot be listed
-// counts, as in chain.
+// anchor has none.
 func (t *tree) exact(anchor, d string) bool {
 	rel, ok := below(anchor, d)
 	if !ok {
@@ -537,12 +539,24 @@ func (t *tree) exact(anchor, d string) bool {
 	}
 	dir := anchor
 	for _, seg := range segments(rel) {
-		if entries, err := t.list(dir); err == nil && !slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == seg }) {
+		if !t.entry(dir, seg) {
 			return false
 		}
 		dir = filepath.Join(dir, seg)
 	}
 	return true
+}
+
+// entry reports whether seg equals the name of an entry of dir exactly: as
+// dir lists it, or, where dir cannot be listed, as the file system stores
+// it, so that letter case never leads into another input (spec 001, Files,
+// Nested inputs).
+func (t *tree) entry(dir, seg string) bool {
+	if entries, err := t.list(dir); err == nil {
+		return slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == seg })
+	}
+	name, ok := storedName(filepath.Join(dir, seg))
+	return ok && name == seg
 }
 
 // owners returns the inputs a path below the area a belongs to: the input
@@ -576,16 +590,13 @@ func (t *tree) owners(a area, rel string, f *File) []*Input {
 // as far as each segment equals an entry of its directory exactly and is a
 // directory, not a link, then that directory and every directory above it
 // with links resolved. Below a directory that cannot be listed, a segment
-// counts if it is a directory.
+// is compared with the name the file system stores (tree.entry).
 func (t *tree) chain(a area, rel string) []any {
 	var ids []any
 	dir := a.abs
 	for _, seg := range segments(rel) {
-		if entries, err := t.list(dir); err == nil {
-			i := slices.IndexFunc(entries, func(e fs.DirEntry) bool { return e.Name() == seg })
-			if i < 0 || !entries[i].IsDir() {
-				break
-			}
+		if !t.entry(dir, seg) {
+			break
 		}
 		dir = filepath.Join(dir, seg)
 		info, err := os.Lstat(dir)

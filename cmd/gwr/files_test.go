@@ -449,6 +449,65 @@ func TestFilesUnlistableIntoADirectoryInput(t *testing.T) {
 	}
 }
 
+// Below a directory that cannot be listed, a segment leads into another
+// input only in the letter case the file system stores, so a repository
+// gives the same result on file systems that ignore case and on those that
+// do not: the path stays in its own input, where the directory is exit
+// code 2, or outside it, where the file of the other input is not used.
+func TestFilesUnlistableLetterCase(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	sales := "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n"
+	lock := func(t *testing.T, dir string) {
+		if err := os.Chmod(dir, 0o311); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(dir, 0o755) })
+	}
+	for _, named := range []bool{true, false} {
+		t.Run(map[bool]string{true: "named", false: "referred to"}[named]+" next to a file input", func(t *testing.T) {
+			files := map[string]string{"x/locked/sales/group.yaml": sales, "x/locked/sales/q.yaml": filesOpenAPI}
+			want := "gwr: cannot read the file named at x/a.yaml:11:16: permission denied\n"
+			if named {
+				files["x/a.yaml"] = filesGroup("locked/Sales/q.yaml")
+			} else {
+				files["x/a.yaml"] = filesGroup("spec.yaml")
+				files["x/spec.yaml"] = filesOpenAPI + "components:\n  schemas:\n    Q: { $ref: locked/Sales/q.yaml }\n"
+				want = "gwr: cannot read a file that the file named at x/a.yaml:11:16 refers to: permission denied\n"
+			}
+			filesRepo(t, files)
+			if _, err := os.Stat("x/locked/Sales/q.yaml"); err != nil {
+				t.Skip("the file system compares letter case")
+			}
+			lock(t, "x/locked")
+			var stdout, stderr bytes.Buffer
+			exit := run([]string{"validate", "--platform", "platform/", "--source", "billing=x/a.yaml", "--source", "sales=x/locked/sales/"}, strings.NewReader(""), &stdout, &stderr)
+			if exit != exitUsage || stdout.Len() > 0 || stderr.String() != want {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, %q", exit, stdout.String(), stderr.String(), want)
+			}
+		})
+	}
+	for _, spelling := range []string{"sales", "Sales"} {
+		t.Run("outside the input, written "+spelling, func(t *testing.T) {
+			filesRepo(t, map[string]string{
+				"groups/billing/group.yaml": filesGroup("../../locked/" + spelling + "/files/x.yaml"),
+				"locked/sales/group.yaml":   sales,
+				"locked/sales/files/x.yaml": filesOpenAPI,
+			})
+			if _, err := os.Stat("locked/" + spelling + "/files/x.yaml"); err != nil {
+				t.Skip("the file system compares letter case")
+			}
+			lock(t, "locked")
+			want := []string{`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "locked/` + spelling + `/files/x.yaml" lies outside --source billing=groups/billing/`}
+			if spelling == "Sales" {
+				want = append(want, "FILE_UNUSED locked/sales/files/x.yaml:1:1 no resource names this file, and no document it names refers to it")
+			}
+			equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=locked/sales/"), want)
+		})
+	}
+}
+
 // A path through a symbolic link is FILE_LOCATION and is not listed past the
 // link, so a directory there that cannot be listed is no exit code 2, for a
 // named value and for a reference of a used document.
