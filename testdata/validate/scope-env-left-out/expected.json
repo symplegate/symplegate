@@ -1,6 +1,22 @@
 {
   "findings": [
     {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.nope.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "metadata.environment: environment \"nope\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.nope.yaml",
+      "line": 8,
+      "column": 15,
+      "message": "apis.secure.port: unknown field"
+    },
+    {
       "code": "SCHEMA",
       "severity": "error",
       "file": "groups/billing/group.staging.yaml",
@@ -18,8 +34,8 @@
     }
   ],
   "summary": {
-    "errors": 2,
+    "errors": 4,
     "warnings": 0,
-    "files": 3
+    "files": 4
   }
 }

@@ -26,14 +26,16 @@ import (
 // its resource and belongs to it, and follows the references of what it
 // reads. The rules look the paths up afterwards.
 
-// fileKey identifies a value that names a file: where it is resolved from
-// and its text. One file can hold documents with different origins, such as
+// fileKey identifies a value that names a file: where it is resolved from,
+// with the directory as findings write it, which differs between two -f
+// inputs in one directory, and its text. One file can hold documents with
+// different origins, such as
 // an -f input with a piped document that replaces a loaded one and one that
 // is added (spec 001, -f).
 type fileKey struct {
-	dir   string
-	in    *load.Input
-	value string
+	dir, written string
+	in           *load.Input
+	value        string
 }
 
 // namedValue is a value that names a file, with where it is resolved from.
@@ -290,7 +292,7 @@ func (f *files) resolve(n *source.Node) (load.Resolved, error) {
 // resolveFrom resolves the path that the string n names from o, each once.
 func (f *files) resolveFrom(n *source.Node, o load.Origin) (load.Resolved, error) {
 	text, _ := n.Text()
-	k := fileKey{o.Dir, o.Input, text}
+	k := fileKey{o.Dir, o.Written, o.Input, text}
 	if res, ok := f.resolved[k]; ok {
 		return res, nil
 	}

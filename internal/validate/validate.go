@@ -145,12 +145,16 @@ func Run(o Options) (Result, error) {
 		return Result{}, err
 	}
 	fs, dropped := files.dropLoadYAML(fs)
-	fs = append(fs, runRules(built.Variants(), append(slices.Clone(rules), files.rules()...), o.Now, masked)...)
+	found := make([]seen, 0, len(fs))
+	for _, f := range fs {
+		found = append(found, seen{Finding: f, base: true})
+	}
+	found = append(found, collectRules(built.Variants(), append(slices.Clone(rules), files.rules()...), o.Now, masked)...)
 	if files.err != nil {
 		return Result{}, files.err
 	}
 	s := newScope(o, loaded)
-	return Result{Findings: finding.Sort(s.report(fs)), Files: s.files(loaded, dropped)}, nil
+	return Result{Findings: finding.Sort(s.report(found)), Files: s.files(loaded, dropped)}, nil
 }
 
 // checkSelection reports an unknown --group value, then an unknown --env
@@ -172,14 +176,15 @@ func checkSelection(o Options, loaded *load.Result) error {
 	return nil
 }
 
-// runRules runs the rules over the variants, the base first, and reports
-// each finding once (spec 001, Overrides): as it is if it occurs on the
-// base, and otherwise moved to the override value that causes it and with
-// the environments it occurs in appended. mask, if not nil, masks the
+// collectRules runs the rules over the variants, the base first, and
+// collects each finding once (spec 001, Overrides): as it is if it occurs
+// on the base, and otherwise moved to the override value that causes it,
+// with the environments it occurs in. mask, if not nil, masks the
 // credentials in a finding where the rule reported it, before it moves. A
 // finding that involves two resources keeps the first occurrence as Other,
-// for the scope to choose between them.
-func runRules(ixs []*index.Index, rules []rule, now time.Time, mask func(finding.Finding) finding.Finding) []finding.Finding {
+// for the scope to choose between them; the scope appends the environments
+// once it has chosen, because two findings can become the same only then.
+func collectRules(ixs []*index.Index, rules []rule, now time.Time, mask func(finding.Finding) finding.Finding) []seen {
 	c := collector{mask: mask}
 	for _, ix := range ixs {
 		ctx := &index.RuleContext{Now: now, Environment: ix.Env}
@@ -215,6 +220,8 @@ type seenKey struct {
 
 func keyOf(f finding.Finding) seenKey { return seenKey{f.Code, f.Position, f.Message} }
 
+// seen is a finding with the variants it occurs in: the base, or only the
+// environments in envs.
 type seen struct {
 	finding.Finding
 	base bool
@@ -325,25 +332,30 @@ func moved(f finding.Finding, ix *index.Index) finding.Finding {
 	return f
 }
 
-func (c *collector) findings() []finding.Finding {
-	out := make([]finding.Finding, 0, len(c.order))
+func (c *collector) findings() []seen {
+	out := make([]seen, 0, len(c.order))
 	for _, s := range c.order {
-		f := s.Finding
+		x := *s
 		if s.Other != nil {
 			first := *s.Other
-			f.Other = &first
+			x.Other = &first
 		}
-		if !s.base {
-			slices.Sort(s.envs)
-			suffix := " (in " + strings.Join(s.envs, ", ") + ")"
-			f.Message += suffix
-			if f.Other != nil {
-				f.Other.Message += suffix
-			}
-		}
-		out = append(out, f)
+		x.envs = slices.Clone(s.envs)
+		out = append(out, x)
 	}
 	return out
+}
+
+// suffixed is a finding as it is reported: one that does not occur on the
+// base ends with the environments it occurs in.
+func (s seen) suffixed() finding.Finding {
+	f := s.Finding
+	if !s.base {
+		envs := slices.Clone(s.envs)
+		slices.Sort(envs)
+		f.Message += " (in " + strings.Join(envs, ", ") + ")"
+	}
+	return f
 }
 
 // at builds an error finding at a node.

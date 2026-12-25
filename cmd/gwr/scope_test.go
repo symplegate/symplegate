@@ -57,6 +57,8 @@ func TestScopeExitCode2(t *testing.T) {
 		// unknown.
 		"groups/broken/group.yaml":         "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: broken\nspec: [\n",
 		"platform/environments/stage.yaml": strings.Replace(scopeEnv, "%s", "stage", 1) + "  x: &a 1\n",
+		// a Group whose name cannot be read states none
+		"groups/listed/group.yaml": "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: [listed]\nspec:\n  owner: team-listed@example.com\n",
 	})
 	inputs := []string{"validate", "--platform", "platform/", "--source", "groups/"}
 	for _, tt := range []struct {
@@ -76,6 +78,7 @@ func TestScopeExitCode2(t *testing.T) {
 		{name: "unknown group", args: []string{"--group", "suport"}, stderr: `gwr: unknown value "suport" for --group: no Group of that name is among the inputs`},
 		{name: "unknown subgroup", args: []string{"--group", "sales/orders"}, stderr: `gwr: unknown value "sales/orders" for --group: no Group of that name is among the inputs`},
 		{name: "group of a broken file", args: []string{"--group", "broken"}, stderr: `gwr: unknown value "broken" for --group: no Group of that name is among the inputs`},
+		{name: "group whose name cannot be read", args: []string{"--group", "listed"}, stderr: `gwr: unknown value "listed" for --group: no Group of that name is among the inputs`},
 		{name: "unknown env", args: []string{"--env", "dev"}, stderr: `gwr: unknown value "dev" for --env: no Environment of that name is among the inputs`},
 		{name: "env of a broken file", args: []string{"--env", "stage"}, stderr: `gwr: unknown value "stage" for --env: no Environment of that name is among the inputs`},
 		{name: "env in other letter case", args: []string{"--env", "Prod"}, stderr: `gwr: unknown value "Prod" for --env: no Environment of that name is among the inputs`},
@@ -113,6 +116,8 @@ func TestScopeOrderOfExitCode2(t *testing.T) {
 		{name: "empty item before no platform", args: []string{"--group", "sales,"}, stderr: `gwr: invalid value "sales," for --group`},
 		{name: "standard input twice before no platform", args: []string{"-f", "-", "-f", "-"}, stderr: "gwr: -f - is given twice"},
 		{name: "empty base before an unreadable input", args: []string{"--platform", "missing/", "--base", ""}, stderr: `gwr: invalid value "" for --base`},
+		{name: "empty -f before an unreadable input", args: []string{"--platform", "missing/", "-f", ""}, stderr: `gwr: invalid value "" for -f`},
+		{name: "empty platform before no platform", args: []string{"--platform", "", "--base", "old"}, stderr: `gwr: invalid value "" for --platform`},
 		{name: "no platform before base", args: []string{"--source", "groups/", "--base", "old"}, stderr: "gwr: --platform is required"},
 		{name: "unreadable input before base", args: []string{"--platform", "missing/", "--base", "old"}, stderr: "gwr: cannot read --platform missing/: "},
 		{name: "base before -f", args: []string{"--platform", "platform/", "--base", "old", "-f", "drafts/a.yaml"}, stderr: "gwr: cannot read --base old: "},
@@ -120,6 +125,7 @@ func TestScopeOrderOfExitCode2(t *testing.T) {
 		{name: "-f before unknown group", args: []string{"--platform", "platform/", "--group", "suport", "-f", "drafts/a.yaml"}, stderr: "gwr: cannot read -f drafts/a.yaml: "},
 		{name: "unknown group before unknown env", args: []string{"--platform", "platform/", "--source", "groups/", "--env", "dev", "--group", "suport"}, stderr: `gwr: unknown value "suport" for --group`},
 		{name: "first unknown group", args: []string{"--platform", "platform/", "--source", "groups/", "--group", "sales,suport", "--group", "biling"}, stderr: `gwr: unknown value "suport" for --group`},
+		{name: "first unknown env", args: []string{"--platform", "platform/", "--source", "groups/", "--env", "prod,stage", "--env", "dev"}, stderr: `gwr: unknown value "stage" for --env`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
@@ -198,5 +204,11 @@ func TestScopePipedFileTwice(t *testing.T) {
 	other, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml", "-f", "drafts/../drafts/contract.yaml")
 	if want := strings.ReplaceAll(once, `"drafts/contract.yaml"`, `"drafts/../drafts/contract.yaml"`); other != want {
 		t.Errorf("with ..:\n%s\nwant\n%s", other, want)
+	}
+	// The repeated value is read at the place of the first, so the valid
+	// contract, given after it, replaces it.
+	valid, _ := runCase(t, repo, "", "-f", "drafts/valid.yaml")
+	if got, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml", "-f", "drafts/valid.yaml", "-f", "./drafts/contract.yaml"); got != valid {
+		t.Errorf("repeated after another:\n%s\nwant\n%s", got, valid)
 	}
 }

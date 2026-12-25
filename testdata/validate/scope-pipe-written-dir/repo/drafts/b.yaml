@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: beta
+spec:
+  owner: team-beta@example.com
+  apis:
+    b:
+      host: b.example.com
+      upstream: https://b.internal
+      openapi: specs/missing.yaml

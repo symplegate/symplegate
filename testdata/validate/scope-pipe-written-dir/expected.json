@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "../repo/drafts/b.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "apis.b.openapi: \"../repo/drafts/specs/missing.yaml\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "drafts/a.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "apis.a.openapi: \"drafts/specs/missing.yaml\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 2
+  }
+}

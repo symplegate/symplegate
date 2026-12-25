@@ -13,6 +13,22 @@ import (
 	"github.com/andreaseri/gatewright/internal/load"
 )
 
+// runRules collects the findings of the rules over the variants as a run
+// without a limited scope reports them: with the environments appended, to
+// a finding and to its other occurrence.
+func runRules(ixs []*index.Index, rules []rule, now time.Time, mask func(finding.Finding) finding.Finding) []finding.Finding {
+	var out []finding.Finding
+	for _, x := range collectRules(ixs, rules, now, mask) {
+		f := x.suffixed()
+		if x.Other != nil {
+			o := seen{Finding: *x.Other, base: x.base, envs: x.envs}.suffixed()
+			f.Other = &o
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
 func TestFindingsOfSeveralVariants(t *testing.T) {
 	var code = finding.Code("TEST_VARIANTS")
 	f := func(line int, message, unit string) finding.Finding {

@@ -9,12 +9,52 @@
       "message": "apis.hidden.openapi: \"drafts/.git/config\" goes through a name that starts with \".\""
     },
     {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "drafts/new.yaml",
+      "line": 23,
+      "column": 16,
+      "message": "apis.absolute.openapi: the path is absolute; a path is relative to the file that names it"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "drafts/new.yaml",
+      "line": 27,
+      "column": 13,
+      "message": "apis.url.wsdl: the path is a URL; a path names a file"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "drafts/new.yaml",
+      "line": 31,
+      "column": 16,
+      "message": "apis.backslash.openapi: the path holds a backslash; a path separates its segments with \"/\""
+    },
+    {
       "code": "TRUST_ROOT_MISSING",
       "severity": "error",
       "file": "drafts/new.yaml",
-      "line": 37,
+      "line": 49,
       "column": 24,
       "message": "trust.signers[0].keyless.trustedRoot: \"drafts/roots/staging.json\" is not a Sigstore trusted root: its mediaType must be a string that starts with application/vnd.dev.sigstore.trustedroot"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/files/backslash.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/files/scheme.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
     },
     {
       "code": "FILE_UNUSED",
@@ -26,8 +66,8 @@
     }
   ],
   "summary": {
-    "errors": 2,
-    "warnings": 1,
+    "errors": 5,
+    "warnings": 3,
     "files": 2
   }
 }

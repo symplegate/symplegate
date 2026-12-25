@@ -98,25 +98,54 @@ func (s *scope) in(u finding.Unit) bool {
 
 func (s *scope) inAny(units []finding.Unit) bool { return slices.ContainsFunc(units, s.in) }
 
-// report returns the findings in scope. A finding that involves two
-// resources points to the one in scope, and to the later one, or the one
-// the merge chose, if both are (spec 001, Findings that involve two
-// resources).
-func (s *scope) report(fs []finding.Finding) []finding.Finding {
-	out := make([]finding.Finding, 0, len(fs))
-	for _, f := range fs {
-		other := f.Other
-		f.Other = nil
-		switch {
-		case s.inAny(f.Units):
-			out = append(out, f)
-		case other != nil && s.inAny(other.Units):
-			first := *other
-			first.Other = nil
-			out = append(out, first)
+// report returns the findings in scope, as they are reported. A finding
+// that involves two resources points to the one in scope, and to the later
+// one, or the one the merge chose, if both are (spec 001, Findings that
+// involve two resources). Findings that are the same once a side is chosen
+// are one, on the base if one of them is, and otherwise in all their
+// environments (spec 001, Overrides).
+func (s *scope) report(found []seen) []finding.Finding {
+	var order []*seen
+	byKey := map[seenKey]*seen{}
+	for _, x := range found {
+		f, ok := s.side(x.Finding)
+		if !ok {
+			continue
+		}
+		k := keyOf(f)
+		m, ok := byKey[k]
+		if !ok {
+			m = &seen{Finding: f}
+			byKey[k] = m
+			order = append(order, m)
+		}
+		m.base = m.base || x.base
+		for _, e := range x.envs {
+			if !slices.Contains(m.envs, e) {
+				m.envs = append(m.envs, e)
+			}
 		}
 	}
+	out := make([]finding.Finding, 0, len(order))
+	for _, m := range order {
+		out = append(out, m.suffixed())
+	}
 	return out
+}
+
+// side is the occurrence of a finding in scope, if any, without Other.
+func (s *scope) side(f finding.Finding) (finding.Finding, bool) {
+	other := f.Other
+	f.Other = nil
+	switch {
+	case s.inAny(f.Units):
+		return f, true
+	case other != nil && s.inAny(other.Units):
+		first := *other
+		first.Other = nil
+		return first, true
+	}
+	return finding.Finding{}, false
 }
 
 // files counts the resource files and -f inputs in scope (spec 001, Output):

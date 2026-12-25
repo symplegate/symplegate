@@ -482,3 +482,71 @@ func TestFilesUnreadableNamedByAPipedResource(t *testing.T) {
 		})
 	}
 }
+
+// --base must be a directory that can be read; a FIFO is never opened. The
+// checks of exit code 2 below an input come after --base and before the -f
+// inputs (spec 001, Exit codes).
+func TestScopeBase(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any directory")
+	}
+	filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":         filesGroup("specs/openapi.yaml"),
+		"groups/billing/specs/openapi.yaml": filesOpenAPI,
+		"old/groups/billing/group.yaml":     filesGroup("specs/openapi.yaml"),
+		"locked/groups/locked.yaml":         "a: 1\n",
+	})
+	if err := syscall.Mkfifo("fifo", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir("unreadable", 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod("unreadable", 0o755) })
+	if err := os.Symlink("old", "linked"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod("locked/groups/locked.yaml", 0o000); err != nil {
+		t.Fatal(err)
+	}
+	inputs := []string{"validate", "--platform", "platform/", "--source", "groups/"}
+	for _, tt := range []struct {
+		name   string
+		args   []string
+		exit   int
+		stderr string
+	}{
+		{name: "readable directory", args: []string{"--base", "old"}, exit: exitOK},
+		{name: "link to a directory", args: []string{"--base", "linked"}, exit: exitOK},
+		{name: "FIFO", args: []string{"--base", "fifo"}, exit: exitUsage, stderr: "gwr: --base fifo is not a directory\n"},
+		{name: "unreadable directory", args: []string{"--base", "unreadable"}, exit: exitUsage, stderr: "gwr: cannot read --base unreadable: permission denied\n"},
+		{name: "base before a file below an input", args: []string{"--source", "locked/groups/", "--base", "missing"}, exit: exitUsage, stderr: "gwr: cannot read --base missing: no such file or directory\n"},
+		{name: "file below an input before -f", args: []string{"--source", "locked/groups/", "-f", "missing.yaml"}, exit: exitUsage, stderr: "gwr: cannot read locked/groups/locked.yaml: permission denied\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			exit := run(append(append([]string{}, inputs...), tt.args...), strings.NewReader(""), &stdout, &stderr)
+			if exit != tt.exit || stderr.String() != tt.stderr || (exit == exitUsage) != (stdout.Len() == 0) {
+				t.Errorf("exit %d, stdout %q, stderr %q; want %d, %q", exit, stdout.String(), stderr.String(), tt.exit, tt.stderr)
+			}
+		})
+	}
+}
+
+// An -f file that is a symbolic link resolves the paths of an added
+// resource from the directory of the path as given, as a file input does.
+func TestFilesPipedLink(t *testing.T) {
+	filesRepo(t, map[string]string{
+		"elsewhere/new.yaml":           strings.Replace(filesGroup("specs/openapi.yaml"), "name: billing", "name: alpha", 1),
+		"elsewhere/specs/openapi.yaml": filesOpenAPI,
+	})
+	if err := os.Mkdir("links", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../elsewhere/new.yaml", "links/new.yaml"); err != nil {
+		t.Fatal(err)
+	}
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "-f", "elsewhere/new.yaml"), nil)
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "-f", "links/new.yaml"),
+		[]string{`POLICY_FILE_NOT_FOUND links/new.yaml:11:16 apis.invoices.openapi: "links/specs/openapi.yaml" does not exist`})
+}

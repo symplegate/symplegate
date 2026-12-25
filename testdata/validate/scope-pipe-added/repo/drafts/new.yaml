@@ -17,6 +17,18 @@ spec:
       host: hidden.example.com
       upstream: https://hidden.internal
       openapi: specs/../.git/config
+    absolute:
+      host: absolute.example.com
+      upstream: https://absolute.internal
+      openapi: /etc/openapi.yaml
+    url:
+      host: url.example.com
+      upstream: https://url.internal
+      wsdl: https://example.com/orders.wsdl
+    backslash:
+      host: backslash.example.com
+      upstream: https://backslash.internal
+      openapi: 'specs\api.yaml'
 ---
 apiVersion: gatewright.org/v1alpha1
 kind: Environment

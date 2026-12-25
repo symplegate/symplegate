@@ -192,10 +192,17 @@ func (l *loader) readPiped(piped []string, stdin io.Reader) error {
 		} else {
 			f.Path = written(v, "")
 		}
-		if seen[f.Path] {
+		// Values written the same are one input. Cleaning removes a
+		// leading ./, . segments and doubled /, but not a trailing /,
+		// which names no file (spec 001, Findings).
+		key := f.Path
+		if v != "-" && strings.HasSuffix(filepath.ToSlash(v), "/") {
+			key += "/"
+		}
+		if seen[key] {
 			continue
 		}
-		seen[f.Path] = true
+		seen[key] = true
 		var data []byte
 		var err error
 		if v == "-" {

@@ -1,0 +1,4 @@
+-f
+drafts/a.yaml
+-f
+../repo/drafts/b.yaml
