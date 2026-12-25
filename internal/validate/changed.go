@@ -24,9 +24,10 @@ type selection struct {
 	// the form <group-path>:<name>, names a group, by that group path.
 	contractsOf map[string][]finding.Unit
 	// definitionsOf holds the definition names each group references as
-	// written, by group path; definitions the units of the
-	// PolicyDefinitions by name.
+	// written, by group path, and definitionsIn those that documents whose
+	// identity cannot be read reference, by the unit of their file.
 	definitionsOf map[string]map[string]bool
+	definitionsIn map[finding.Unit]map[string]bool
 	// contracts holds the contracts of the base by their unit key.
 	contracts map[string]*model.Contract
 	// rateLimited are the units of the contracts with overrides, which
@@ -38,14 +39,14 @@ type selection struct {
 // directory the lines are relative to.
 func (s *scope) selectChanged(lines []changed.Line, dir string, b *index.Built, f *files) {
 	sel := &selection{
-		s:             s,
-		loaded:        b.Loaded,
-		built:         b,
-		files:         f,
-		contractsOf:   map[string][]finding.Unit{},
-		definitionsOf: referencedDefinitions(walkDocs(b)),
-		contracts:     map[string]*model.Contract{},
+		s:           s,
+		loaded:      b.Loaded,
+		built:       b,
+		files:       f,
+		contractsOf: map[string][]finding.Unit{},
+		contracts:   map[string]*model.Contract{},
 	}
+	sel.definitionsOf, sel.definitionsIn = referencedDefinitions(walkDocs(b))
 	// The contracts as written, also those the load stage leaves out, read
 	// as masking reads them (Referencing contracts, Referencing a
 	// definition). One in a file that LOAD_YAML leaves out states no
@@ -152,6 +153,11 @@ func (sel *selection) resource(r *load.Resource) {
 		for g, names := range sel.definitionsOf {
 			if names[r.ID.Name] {
 				addTo(s.exact, g, allEnvs())
+			}
+		}
+		for u, names := range sel.definitionsIn {
+			if names[r.ID.Name] {
+				sel.document(u, allEnvs())
 			}
 		}
 		if r.ID.Name == rateLimitName {
@@ -309,18 +315,29 @@ func (sel *selection) contractEnvs(u finding.Unit) envSet {
 // leaves out: every ref of an entry, oneOf, forbid.definitions and
 // place[].ref of a binding, ref and replacement of an exemption, the
 // definitions of the named policies an entry uses, in the group, the groups
-// above it and the platform, and gwr-rate-limit for plans (spec 001,
+// above it and the platform, and gwr-rate-limit for plans. A document whose
+// identity cannot be read references for the unit of its file, which the
+// second map holds; the named policies it uses are looked up from the group
+// its metadata states, or among the platform's only (spec 001,
 // --changed-files, Referencing a definition).
-func referencedDefinitions(docs []walkDoc) map[string]map[string]bool {
-	refs := map[string]map[string]bool{}
-	uses := map[string]map[string]bool{}
+func referencedDefinitions(docs []walkDoc) (map[string]map[string]bool, map[finding.Unit]map[string]bool) {
+	// A referrer is a group, by its path, or the unit of a file; group is
+	// where the named policies it uses are looked up.
+	type referrer struct {
+		unit     finding.Unit
+		byUnit   bool
+		group    string
+		hasGroup bool
+	}
+	refs := map[referrer]map[string]bool{}
+	uses := map[referrer]map[string]bool{}
 	named := map[string]map[string][]string{}
 	platform := map[string][]string{}
-	add := func(m map[string]map[string]bool, g, name string) {
-		if m[g] == nil {
-			m[g] = map[string]bool{}
+	add := func(m map[referrer]map[string]bool, r referrer, name string) {
+		if m[r] == nil {
+			m[r] = map[string]bool{}
 		}
-		m[g][name] = true
+		m[r][name] = true
 	}
 	for _, d := range docs {
 		spec := d.root.Get("spec")
@@ -338,28 +355,32 @@ func referencedDefinitions(docs []walkDoc) map[string]map[string]bool {
 		default:
 			continue
 		}
-		if !d.group.ok {
+		g := d.group.path
+		r := referrer{group: g, hasGroup: d.group.ok}
+		switch {
+		case d.res == nil || !d.res.Known || !d.res.HasID:
+			r.unit, r.byUnit = d.file.Unit(), true
+		case !d.group.ok:
 			continue
 		}
-		g := d.group.path
 		w := refWalk{
-			ref: func(ref string) { add(refs, g, refName(ref)) },
-			use: func(name string) { add(uses, g, name) },
+			ref: func(ref string) { add(refs, r, refName(ref)) },
+			use: func(name string) { add(uses, r, name) },
 		}
 		each(spec.Get("apis"), func(_ string, api *source.Node) {
 			w.entries(api.Get("policies"))
 			if routes := api.Get("routes"); routes != nil && routes.Kind == source.Sequence {
-				for _, r := range routes.Content {
-					w.entries(r.Get("policies"))
+				for _, rt := range routes.Content {
+					w.entries(rt.Get("policies"))
 				}
 			}
 			if plans := api.Get("plans"); plans != nil && plans.Kind == source.Mapping && len(plans.Content) > 0 {
-				add(refs, g, rateLimitName)
+				add(refs, r, rateLimitName)
 			}
 		})
 		each(spec.Get("policies"), func(name string, e *source.Node) {
 			w.entry(e)
-			if ref, ok := scalar(e.Get("ref")); ok {
+			if ref, ok := scalar(e.Get("ref")); ok && d.group.ok {
 				if named[g] == nil {
 					named[g] = map[string][]string{}
 				}
@@ -380,21 +401,42 @@ func referencedDefinitions(docs []walkDoc) map[string]map[string]bool {
 			w.entry(e.Get("replacement"))
 		})
 	}
-	for g, names := range uses {
+	for r, names := range uses {
 		for name := range names {
-			for above, policies := range named {
-				if model.Within(g, above) {
-					for _, def := range policies[name] {
-						add(refs, g, def)
+			if r.hasGroup {
+				for above, policies := range named {
+					if model.Within(r.group, above) {
+						for _, def := range policies[name] {
+							add(refs, r, def)
+						}
 					}
 				}
 			}
 			for _, def := range platform[name] {
-				add(refs, g, def)
+				add(refs, r, def)
 			}
 		}
 	}
-	return refs
+	byGroup := map[string]map[string]bool{}
+	byUnit := map[finding.Unit]map[string]bool{}
+	for r, names := range refs {
+		m := byGroup[r.group]
+		if r.byUnit {
+			m = byUnit[r.unit]
+		}
+		if m == nil {
+			m = map[string]bool{}
+			if r.byUnit {
+				byUnit[r.unit] = m
+			} else {
+				byGroup[r.group] = m
+			}
+		}
+		for name := range names {
+			m[name] = true
+		}
+	}
+	return byGroup, byUnit
 }
 
 // refWalk reads the definition names of entries as written.

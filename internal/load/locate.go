@@ -38,42 +38,40 @@ type Located struct {
 	Where  Where
 	File   *File
 	Inputs []*Input
-	// Abs is the path, absolute and lexically cleaned. Below an input it
-	// is written from the directory of that input as the option names it,
-	// so that it compares with the paths that resources name.
-	Abs string
 	// Spellings are the path written from the directory of every input it
-	// lies in, at every depth, so that a value that names it from an input
-	// that spells a directory otherwise finds it as well.
+	// lies in, at every depth and before and after a link that is resolved,
+	// so that a value that names it from an input that spells a directory
+	// otherwise finds it as well.
 	Spellings []string
 }
 
 // level is an input directory on a changed path: its areas and the
-// segments of the path below it.
+// segments of the path below it. A level of the path before a link that is
+// resolved only gives a spelling.
 type level struct {
-	areas []*area
-	rest  []string
+	areas    []*area
+	rest     []string
+	spelling bool
 }
 
 // Locate finds what abs names, the absolute and lexically cleaned path of
 // a line of --changed-files; dir is true if the line ends with "/", which
 // only a directory may (spec 001, --changed-files, Matching). The input a
 // line lies in is the one whose directory lies deepest on the line, found
-// by the identity of each directory on the way, so that links up to that
-// directory and, on a file system that ignores case, another letter case
-// do not matter. Below it, each segment must equal what its directory
-// lists, and links are not followed.
+// by the identity of each directory on the way. Up to the first input
+// directory, links and, on a file system that ignores case, another letter
+// case do not matter. Below it, each segment must equal what its directory
+// lists, and a link is resolved only if the path of an input as written
+// runs through it.
 func (r *Result) Locate(abs string, dir bool) Located {
 	t := r.tree
-	levels := t.match(abs)
-	if len(levels) == 0 {
-		if inner := t.within(abs); len(inner) > 0 {
-			return Located{Where: Directory, Inputs: inner, Abs: abs}
-		}
-		return Located{Where: Outside, Abs: abs}
-	}
+	all := t.match(abs)
+	var levels []level
 	var spellings []string
-	for _, l := range levels {
+	for _, l := range all {
+		if !l.spelling {
+			levels = append(levels, l)
+		}
 		for _, a := range l.areas {
 			sp := filepath.Join(append([]string{a.abs}, l.rest...)...)
 			if !slices.Contains(spellings, sp) {
@@ -81,24 +79,25 @@ func (r *Result) Locate(abs string, dir bool) Located {
 			}
 		}
 	}
-	deepest := levels[len(levels)-1]
-	areas, rest := deepest.areas, deepest.rest
-	from := areas[0]
-	for _, a := range areas {
-		if a.dir {
-			from = a
-			break
+	if len(levels) == 0 {
+		if inner := t.within(abs); len(inner) > 0 {
+			return Located{Where: Directory, Inputs: inner}
 		}
+		return Located{Where: Outside}
 	}
+	deepest := levels[len(levels)-1]
+	// Every area of a level names the same directory, so any of them
+	// walks the same entries.
+	areas, rest, from := deepest.areas, deepest.rest, deepest.areas[0]
 	// The file that a file input names, also if it is a link or its name
 	// starts with "." (Directories and links, Dot names).
 	if len(rest) == 1 {
 		for _, a := range areas {
 			if !a.dir && filepath.Base(a.file) == rest[0] {
 				if dir {
-					return Located{Where: Missing, Inputs: []*Input{a.in}, Abs: a.file, Spellings: spellings}
+					return Located{Where: Missing, Inputs: []*Input{a.in}, Spellings: spellings}
 				}
-				return Located{Where: Regular, File: t.byKey[a.named], Abs: a.file, Spellings: spellings}
+				return Located{Where: Regular, File: t.byKey[a.named], Spellings: spellings}
 			}
 		}
 	}
@@ -107,20 +106,29 @@ func (r *Result) Locate(abs string, dir bool) Located {
 	if rel != "" {
 		abs = filepath.Join(from.abs, filepath.FromSlash(rel))
 	}
-	if slices.ContainsFunc(rest, func(s string) bool { return strings.HasPrefix(s, ".") }) {
-		if inner := t.within(abs); len(inner) > 0 {
-			return Located{Where: Directory, Inputs: inner, Abs: abs, Spellings: spellings}
+	// Names that start with "." are judged below the directory input the
+	// line belongs to, as the walk of that input skips them (Dot names).
+	below := rest
+	for i := len(levels) - 1; i >= 0; i-- {
+		if slices.ContainsFunc(levels[i].areas, func(a *area) bool { return a.dir }) {
+			below = levels[i].rest
+			break
 		}
-		return Located{Where: Skipped, Abs: abs, Spellings: spellings}
+	}
+	if slices.ContainsFunc(below, func(s string) bool { return strings.HasPrefix(s, ".") }) {
+		if inner := t.within(abs); len(inner) > 0 {
+			return Located{Where: Directory, Inputs: inner, Spellings: spellings}
+		}
+		return Located{Where: Skipped, Spellings: spellings}
 	}
 	w, _ := t.walk(from.abs, rest, lenient)
 	switch {
 	case w.link >= 0:
-		return Located{Where: Special, Abs: abs, Spellings: spellings}
+		return Located{Where: Special, Spellings: spellings}
 	case w.missing || dir && !w.mode.IsDir():
-		return Located{Where: Missing, Inputs: t.owners(*from, rel, nil), Abs: abs, Spellings: spellings}
+		return Located{Where: Missing, Inputs: t.owners(*from, rel, nil), Spellings: spellings}
 	case !w.mode.IsDir() && !w.mode.IsRegular():
-		return Located{Where: Special, Abs: abs, Spellings: spellings}
+		return Located{Where: Special, Spellings: spellings}
 	case w.mode.IsDir():
 		ins := t.owners(*from, rel, nil)
 		for _, in := range t.within(abs) {
@@ -128,18 +136,19 @@ func (r *Result) Locate(abs string, dir bool) Located {
 				ins = append(ins, in)
 			}
 		}
-		return Located{Where: Directory, Inputs: ins, Abs: abs, Spellings: spellings}
+		return Located{Where: Directory, Inputs: ins, Spellings: spellings}
 	}
-	return Located{Where: Regular, File: t.key(abs), Abs: abs, Spellings: spellings}
+	return Located{Where: Regular, File: t.key(abs), Spellings: spellings}
 }
 
 // match returns the input directories on the path abs, compared by
-// identity, outermost first, each with the segments of abs below it. Up to
-// the first of them, links are followed. Below it, each segment must equal
-// an entry of its directory exactly, and a symbolic link ends the search,
-// so that a link below an input does not lead into another input, unless
-// the path of an input as written runs through that link, compared by the
-// link's identity (spec 001, --changed-files, Matching).
+// identity, outermost first, each with the segments of abs below it. Below
+// the first of them, each segment must equal an entry of its directory
+// exactly. A symbolic link is resolved, and the path matched again with it
+// resolved, if no input directory lies on the path before it or if the path
+// of an input as written runs through that link, compared by the link's
+// identity; another link ends the search, so that a link below an input
+// does not lead into another input (spec 001, --changed-files, Matching).
 func (t *tree) match(abs string) []level {
 	ids := t.identities()
 	vol := filepath.VolumeName(abs)
@@ -152,7 +161,7 @@ func (t *tree) match(abs string) []level {
 	p := vol + sep
 	if info, err := os.Stat(p); err == nil {
 		if as := ids[dirID(info, p)]; as != nil {
-			levels = append(levels, level{as, segs})
+			levels = append(levels, level{areas: as, rest: segs})
 		}
 	}
 	for k, seg := range segs {
@@ -172,15 +181,20 @@ func (t *tree) match(abs string) []level {
 			if len(levels) > 0 && !t.linkIDs[linkID(info, p)] {
 				break
 			}
-			if info, err = os.Stat(p); err != nil {
+			real, err := filepath.EvalSymlinks(p)
+			if err != nil {
 				break
 			}
+			for i := range levels {
+				levels[i].spelling = true
+			}
+			return append(levels, t.match(filepath.Join(append([]string{real}, segs[k+1:]...)...))...)
 		}
 		if !info.IsDir() {
 			break
 		}
 		if as := ids[dirID(info, p)]; as != nil {
-			levels = append(levels, level{as, segs[k+1:]})
+			levels = append(levels, level{areas: as, rest: segs[k+1:]})
 		}
 	}
 	return levels

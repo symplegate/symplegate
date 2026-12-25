@@ -459,29 +459,29 @@ func (t *tree) key(p string) *File {
 }
 
 // lookup returns the file of the inventory that p names, outside the area
-// of the input that names it: walked from the area with the longest path
-// that holds it, nil if none does.
+// of the input that names it: walked from the area whose directory lies
+// deepest on p, compared by identity with the links resolved, nil if none
+// does.
 func (t *tree) lookup(p string) *File {
-	var from *area
-	for i := range t.areas {
-		a := &t.areas[i]
-		if _, ok := below(a.abs, p); ok && (from == nil || len(a.abs) > len(from.abs)) {
-			from = a
+	ids := t.identities()
+	var rest []string
+	for d := p; ; d = filepath.Dir(d) {
+		if info, err := os.Stat(d); err == nil && info.IsDir() {
+			if as := ids[dirID(info, d)]; as != nil {
+				if slices.ContainsFunc(rest, func(s string) bool { return strings.HasPrefix(s, ".") }) {
+					return nil
+				}
+				if w, _ := t.walk(as[0].abs, rest, lenient); !w.regular() {
+					return nil
+				}
+				return t.key(p)
+			}
 		}
+		if d == filepath.Dir(d) {
+			return nil
+		}
+		rest = append([]string{filepath.Base(d)}, rest...)
 	}
-	if from == nil {
-		return nil
-	}
-	rel, _ := below(from.abs, p)
-	segs := segments(rel)
-	if slices.ContainsFunc(segs, func(s string) bool { return strings.HasPrefix(s, ".") }) {
-		return nil
-	}
-	w, _ := t.walk(from.abs, segs, lenient)
-	if !w.regular() {
-		return nil
-	}
-	return t.key(p)
 }
 
 // owners returns the inputs a path below the area a belongs to: the input
