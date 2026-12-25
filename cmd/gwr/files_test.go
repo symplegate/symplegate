@@ -449,6 +449,40 @@ func TestFilesUnlistableIntoADirectoryInput(t *testing.T) {
 	}
 }
 
+// A path through a symbolic link is FILE_LOCATION and is not listed past the
+// link, so a directory there that cannot be listed is no exit code 2, for a
+// named value and for a reference of a used document.
+func TestFilesLinkToAnUnlistableDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	for _, mode := range []os.FileMode{0o311, 0o000} {
+		for _, tt := range []struct {
+			name, openapi string
+			want          []string
+		}{
+			{name: "named", openapi: "specs/locked/x.json", want: []string{
+				`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/specs/locked/x.json" goes through the symbolic link "groups/billing/specs/locked"`,
+			}},
+			{name: "referred to", openapi: "specs/openapi.json"},
+		} {
+			t.Run(tt.name+" "+mode.String(), func(t *testing.T) {
+				filesRepo(t, map[string]string{
+					"groups/billing/group.yaml":         filesGroup(tt.openapi),
+					"groups/billing/specs/openapi.json": `{"openapi": "3.1.0", "components": {"schemas": {"T": {"$ref": "locked/x.json"}}}}`,
+					"shared/real/x.json":                `{"openapi": "3.1.0"}`,
+				})
+				symlink(t, "../../../shared/real", "groups/billing/specs/locked")
+				if err := os.Chmod("shared/real", mode); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { os.Chmod("shared/real", 0o755) })
+				equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/"), tt.want)
+			})
+		}
+	}
+}
+
 // A resource that -f adds reads the files it names wherever they lie, so
 // one that cannot be read is exit code 2, with the position in the -f
 // input. An unknown --env is found before any named file is read.

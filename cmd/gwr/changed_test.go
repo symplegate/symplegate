@@ -524,6 +524,46 @@ func TestChangedNamedAcrossInputs(t *testing.T) {
 		list := "groups/sales/files/x.yaml\n"
 		wantFiles(t, list, changedRun(t, list, "--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/"), []string{"groups/sales/files/x.yaml"})
 	})
+	// Letter case never leads into another input: a segment in another
+	// case between the naming input and the other input uses no file.
+	t.Run("value whose segment to another input is in another letter case", func(t *testing.T) {
+		changedRepo(t, map[string]string{
+			billing:                     changedGroup("billing") + api("a", "../Sales/files/x.yaml"),
+			"groups/sales/files/x.yaml": filesOpenAPI,
+		})
+		if _, err := os.Stat("groups/Sales/files/x.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		args := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/"}
+		var unused []string
+		for _, f := range validateFiles(t, args...) {
+			if strings.HasPrefix(f, "FILE_UNUSED") {
+				unused = append(unused, strings.SplitN(f, " ", 3)[1])
+			}
+		}
+		equalFindings(t, unused, []string{"groups/sales/files/x.yaml:1:1"})
+		list := "groups/sales/files/x.yaml\n"
+		wantFiles(t, list, changedRun(t, list, args...), []string{"groups/sales/files/x.yaml"})
+	})
+	t.Run("value into a nested input in another letter case", func(t *testing.T) {
+		changedRepo(t, map[string]string{
+			billing:                            changedGroup("billing") + api("a", "../sales/Orders/files/y.yaml"),
+			"groups/sales/orders/files/y.yaml": filesOpenAPI,
+		})
+		if _, err := os.Stat("groups/sales/Orders/files/y.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		var got []string
+		for _, f := range validateFiles(t, "--platform", "platform/", "--source", "groups/", "--source", "sales=groups/sales/", "--source", "sales/orders=groups/sales/orders/") {
+			if strings.HasPrefix(f, "FILE_") {
+				got = append(got, f)
+			}
+		}
+		equalFindings(t, got, []string{
+			`FILE_LOCATION groups/billing/group.yaml:11:16 apis.a.openapi: "groups/sales/Orders/files/y.yaml" belongs to --source sales=groups/sales/`,
+			"FILE_UNUSED groups/sales/orders/files/y.yaml:1:1 no resource names this file, and no document it names refers to it",
+		})
+	})
 	t.Run("reference that leaves the input", func(t *testing.T) {
 		changedRepo(t, map[string]string{
 			billing:                             changedGroup("billing") + api("a", "files/openapi.yaml"),

@@ -190,7 +190,7 @@ func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 		return res, nil
 	case strings.HasPrefix(value, "/"):
 		res.Problem, res.Abs, res.Written = PathAbsolute, filepath.Clean(value), path.Clean(value)
-		res.File = t.lookup(res.Abs)
+		res.File = t.lookup(o.Dir, res.Abs)
 		return res, nil
 	case strings.Contains(value, "://"):
 		res.Problem = PathURL
@@ -208,14 +208,14 @@ func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 	rel, inside := below(a.abs, res.Abs)
 	if !inside {
 		res.Problem = PathOutside
-		res.File = t.lookup(res.Abs)
+		res.File = t.lookup(o.Dir, res.Abs)
 		return res, nil
 	}
 	segs := segments(rel)
 	if slices.ContainsFunc(segs, func(s string) bool { return strings.HasPrefix(s, ".") }) {
 		// The walk skips such names, but an input may lie below one.
 		res.Problem = PathDotName
-		res.File = t.lookup(res.Abs)
+		res.File = t.lookup(o.Dir, res.Abs)
 		return res, nil
 	}
 	// The input a path belongs to is decided from the directories of the
@@ -236,7 +236,7 @@ func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 	} else if mode == lenient {
 		// The lenient walk stops at a directory it cannot list; the input
 		// that lists the file decides whether the text uses it.
-		res.File = t.lookup(res.Abs)
+		res.File = t.lookup(o.Dir, res.Abs)
 	}
 	if w.link >= 0 {
 		res.Problem = PathLink
@@ -285,7 +285,7 @@ func (t *tree) resolveOpen(o Origin, value string, res Resolved) (Resolved, erro
 	}
 	if slices.ContainsFunc(segs, func(s string) bool { return strings.HasPrefix(s, ".") }) {
 		res.Problem = PathDotName
-		res.File = t.lookup(res.Abs)
+		res.File = t.lookup(o.Dir, res.Abs)
 		return res, nil
 	}
 	w, err := t.walk(start, segs, strict)
@@ -458,14 +458,18 @@ func (t *tree) key(p string) *File {
 	return t.byKey[entryKey{dirID(info, dir), filepath.Base(p)}]
 }
 
-// lookup returns the file of the inventory that p names, outside the area
-// of the input that names it: walked from the area whose directory lies
-// deepest on p, compared by identity with the links resolved, nil if none
-// does. If no directory on p as written is an area's, p may run through a
-// link above every input directory, so it is tried once more with the links
-// of its existing part resolved.
-func (t *tree) lookup(p string) *File {
-	if f, found := t.lookupFrom(p); found {
+// lookup returns the file of the inventory that p names, a path that a
+// value written from the directory from names outside the area of its
+// input: walked from the area whose directory lies deepest on p, compared
+// by identity with the links resolved, nil if none does. The segments that
+// p writes below the directory it shares with from must equal the entries
+// of their directories exactly, so that letter case never leads into
+// another input (spec 001, Files, Nested inputs). If no directory on p as
+// written is an area's, p may run through a link above every input
+// directory, so it is tried once more with the links of its existing part
+// resolved.
+func (t *tree) lookup(from, p string) *File {
+	if f, found := t.lookupFrom(from, p); found {
 		return f
 	}
 	d, rest := p, []string(nil)
@@ -480,19 +484,23 @@ func (t *tree) lookup(p string) *File {
 	if err != nil || real == d {
 		return nil
 	}
-	f, _ := t.lookupFrom(filepath.Join(append([]string{real}, rest...)...))
+	if r, err := filepath.EvalSymlinks(from); err == nil {
+		from = r
+	}
+	f, _ := t.lookupFrom(from, filepath.Join(append([]string{real}, rest...)...))
 	return f
 }
 
 // lookupFrom is lookup without resolving the links of p; found reports
 // whether a directory on p is an area's.
-func (t *tree) lookupFrom(p string) (f *File, found bool) {
+func (t *tree) lookupFrom(from, p string) (f *File, found bool) {
 	ids := t.identities()
+	anchor := common(from, p)
 	var rest []string
 	for d := p; ; d = filepath.Dir(d) {
 		if info, err := os.Stat(d); err == nil && info.IsDir() {
 			if as := ids[dirID(info, d)]; as != nil {
-				if slices.ContainsFunc(rest, func(s string) bool { return strings.HasPrefix(s, ".") }) {
+				if slices.ContainsFunc(rest, func(s string) bool { return strings.HasPrefix(s, ".") }) || !t.exact(anchor, d) {
 					return nil, true
 				}
 				if w, _ := t.walk(as[0].abs, rest, lenient); !w.regular() {
@@ -506,6 +514,35 @@ func (t *tree) lookupFrom(p string) (f *File, found bool) {
 		}
 		rest = append([]string{filepath.Base(d)}, rest...)
 	}
+}
+
+// common returns the deepest directory that a and b both lie at or below,
+// compared as written.
+func common(a, b string) string {
+	for d := a; ; d = filepath.Dir(d) {
+		if _, ok := below(d, b); ok || d == filepath.Dir(d) {
+			return d
+		}
+	}
+}
+
+// exact reports whether each segment from the directory anchor down to d
+// equals an entry of its directory exactly; d that does not lie below
+// anchor has none. A segment below a directory that cannot be listed
+// counts, as in chain.
+func (t *tree) exact(anchor, d string) bool {
+	rel, ok := below(anchor, d)
+	if !ok {
+		return true
+	}
+	dir := anchor
+	for _, seg := range segments(rel) {
+		if entries, err := t.list(dir); err == nil && !slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == seg }) {
+			return false
+		}
+		dir = filepath.Join(dir, seg)
+	}
+	return true
 }
 
 // owners returns the inputs a path below the area a belongs to: the input
