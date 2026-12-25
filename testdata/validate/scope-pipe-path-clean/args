@@ -1,0 +1,4 @@
+-f
+./drafts//contract.yaml
+-f
+drafts/contract.yaml

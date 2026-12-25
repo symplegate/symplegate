@@ -7,8 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/andreaseri/gatewright/internal/finding"
 )
 
 // load writes files into a temporary directory and loads it with inputs
@@ -231,6 +229,7 @@ func TestOverlapThroughALink(t *testing.T) {
 func TestUnits(t *testing.T) {
 	binding := "apiVersion: gatewright.org/v1alpha1\nkind: PolicyBinding\nmetadata:\n  name: b\nspec: {}\n"
 	contract := "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  client: sales:app\n  api: sales:invoices\n"
+	nogroup := "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  client: sales:app\n  api: invoices\n"
 	files := map[string]string{
 		"p/env.yaml":           env,
 		"b/broken.yaml":        "a: [\n",
@@ -241,25 +240,36 @@ func TestUnits(t *testing.T) {
 		"u/b.yaml":             contract,
 		"u/orphan.yaml":        groupDoc("x/y", "  clients: {}\n"),
 		"u/unnamed-group.yaml": "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata: {}\nspec:\n  clients:\n    Bad: {}\n",
+		// a contract whose api has no group path belongs to its bound source
+		"b/c1.yaml":           nogroup,
+		"b/c2.yaml":           nogroup,
+		"b/billing.Prod.yaml": "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata: { group: billing, environment: Prod }\nspec: {}\n",
 	}
 	r := load(t, files, "p:p", "billing=b", "u")
 	got := map[string]string{}
 	for _, f := range r.Findings {
 		var units []string
 		for _, u := range f.Units {
-			units = append(units, fmt.Sprintf("%d:%s", u.Kind, u.Key))
+			units = append(units, u.String())
+		}
+		if o := f.Other; o != nil {
+			units = append(units, "; other "+o.File)
+			for _, u := range o.Units {
+				units = append(units, u.String())
+			}
 		}
 		got[fmt.Sprintf("%s %s", f.Code, f.File)] = strings.Join(units, " ")
 	}
-	g, c, p, file := finding.UnitGroup, finding.UnitContract, finding.UnitPlatform, finding.UnitFile
 	want := map[string]string{
-		"LOAD_YAML b/broken.yaml":        fmt.Sprintf("%d:billing", g),
-		"LOAD_YAML u/broken.yaml":        fmt.Sprintf("%d:u/broken.yaml", file),
-		"SOURCE_KIND b/binding.yaml":     fmt.Sprintf("%d:PolicyBinding b", p),
-		"LOAD_NAME b/billing.yaml":       fmt.Sprintf("%d:billing", g),
-		"LOAD_DUPLICATE u/b.yaml":        fmt.Sprintf("%d:sales:app>sales:invoices %d:sales:app>sales:invoices", c, c),
-		"GROUP_MISSING u/orphan.yaml":    fmt.Sprintf("%d:x/y", g),
-		"LOAD_NAME u/unnamed-group.yaml": fmt.Sprintf("%d:u/unnamed-group.yaml", file),
+		"LOAD_YAML b/broken.yaml":        "file b/broken.yaml of billing",
+		"LOAD_YAML u/broken.yaml":        "file u/broken.yaml",
+		"SOURCE_KIND b/binding.yaml":     "platform PolicyBinding b",
+		"LOAD_NAME b/billing.yaml":       "group billing",
+		"LOAD_NAME b/billing.Prod.yaml":  "group billing @Prod",
+		"LOAD_DUPLICATE b/c2.yaml":       "contract sales:app>invoices of billing ; other b/c1.yaml contract sales:app>invoices of billing",
+		"LOAD_DUPLICATE u/b.yaml":        "contract sales:app>sales:invoices of sales ; other u/a.yaml contract sales:app>sales:invoices of sales",
+		"GROUP_MISSING u/orphan.yaml":    "group x/y",
+		"LOAD_NAME u/unnamed-group.yaml": "file u/unnamed-group.yaml",
 	}
 	for k, v := range want {
 		if got[k] != v {

@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "drafts/new.yaml",
+      "line": 19,
+      "column": 16,
+      "message": "apis.hidden.openapi: \"drafts/.git/config\" goes through a name that starts with \".\""
+    },
+    {
+      "code": "TRUST_ROOT_MISSING",
+      "severity": "error",
+      "file": "drafts/new.yaml",
+      "line": 37,
+      "column": 24,
+      "message": "trust.signers[0].keyless.trustedRoot: \"drafts/roots/staging.json\" is not a Sigstore trusted root: its mediaType must be a string that starts with application/vnd.dev.sigstore.trustedroot"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/files/unused.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 2
+  }
+}

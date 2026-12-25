@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_PLAN",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 6,
+      "column": 9,
+      "message": "plan \"platinum\" does not exist in api invoices"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

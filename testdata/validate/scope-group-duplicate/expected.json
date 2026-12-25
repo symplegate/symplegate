@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/contracts/invoices.yaml",
+      "line": 5,
+      "column": 8,
+      "message": "Contract sales:app for invoices is defined again at groups/sales/contracts/invoices.yaml:5:8"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "groups/billing/contracts/invoices.yaml",
+      "line": 5,
+      "column": 8,
+      "message": "api: must have the form <group-path>:<name>"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 2
+  }
+}

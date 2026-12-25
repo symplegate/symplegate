@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      openapi: specs/invoices.yaml
+      upstreamTls: { clientCertificate: { credential: c } }
+    outside:
+      host: outside.example.com
+      upstream: https://outside.internal
+      openapi: ../../platform/files/shared.yaml

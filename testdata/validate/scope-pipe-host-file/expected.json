@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_HOST_DUPLICATE",
+      "severity": "error",
+      "file": "piped/support.yaml",
+      "line": 10,
+      "column": 13,
+      "message": "apis.tickets.host: api sales/orders:orders has the same host"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

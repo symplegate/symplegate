@@ -5,6 +5,7 @@ package validate
 
 import (
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"time"
@@ -20,6 +21,16 @@ type Options struct {
 	// Inputs are the --platform options, then the --source options, each in
 	// the order given.
 	Inputs []load.Input
+	// Piped are the -f values in the order given, "-" for standard input,
+	// which Stdin holds.
+	Piped []string
+	Stdin io.Reader
+	// Groups are the --group values without a leading "/", nil without
+	// --group; Envs are the --env values, nil without --env. Both are split
+	// at "," and hold no empty item.
+	Groups, Envs []string
+	// Base is the --base directory, "" without --base.
+	Base string
 	// Now is the validation date, at midnight UTC.
 	Now time.Time
 }
@@ -88,9 +99,32 @@ var rules = []rule{
 }
 
 // Run validates the configuration. An error means the run could not be done at
-// all, which is exit code 2.
+// all, which is exit code 2; the checks run in the order of spec 001, Exit
+// codes, after those of the command line.
 func Run(o Options) (Result, error) {
-	built, fs, err := index.Build(o.Inputs)
+	if err := load.Check(o.Inputs); err != nil {
+		return Result{}, err
+	}
+	if o.Base != "" {
+		if err := load.CheckBase(o.Base); err != nil {
+			return Result{}, err
+		}
+	}
+	loaded, err := load.LoadWith(o.Inputs, o.Piped, o.Stdin)
+	if err != nil {
+		return Result{}, err
+	}
+	if err := checkSelection(o, loaded); err != nil {
+		return Result{}, err
+	}
+	var envs map[string]bool
+	if o.Envs != nil {
+		envs = map[string]bool{}
+		for _, e := range o.Envs {
+			envs[e] = true
+		}
+	}
+	built, fs, err := index.BuildLoaded(loaded, envs)
 	if err != nil {
 		return Result{}, err
 	}
@@ -115,14 +149,36 @@ func Run(o Options) (Result, error) {
 	if files.err != nil {
 		return Result{}, files.err
 	}
-	return Result{Findings: finding.Sort(fs), Files: built.Files - dropped}, nil
+	s := newScope(o, loaded)
+	return Result{Findings: finding.Sort(s.report(fs)), Files: s.files(loaded, dropped)}, nil
+}
+
+// checkSelection reports an unknown --group value, then an unknown --env
+// value, each the first in the order given (spec 001, Exit codes). The line
+// names no value of a resource.
+func checkSelection(o Options, loaded *load.Result) error {
+	groups := loaded.GroupNames()
+	for _, g := range o.Groups {
+		if !groups[g] {
+			return fmt.Errorf("unknown value %q for --group: no Group of that name is among the inputs", g)
+		}
+	}
+	envs := loaded.EnvironmentNames()
+	for _, e := range o.Envs {
+		if !envs[e] {
+			return fmt.Errorf("unknown value %q for --env: no Environment of that name is among the inputs", e)
+		}
+	}
+	return nil
 }
 
 // runRules runs the rules over the variants, the base first, and reports
 // each finding once (spec 001, Overrides): as it is if it occurs on the
 // base, and otherwise moved to the override value that causes it and with
 // the environments it occurs in appended. mask, if not nil, masks the
-// credentials in a finding where the rule reported it, before it moves.
+// credentials in a finding where the rule reported it, before it moves. A
+// finding that involves two resources keeps the first occurrence as Other,
+// for the scope to choose between them.
 func runRules(ixs []*index.Index, rules []rule, now time.Time, mask func(finding.Finding) finding.Finding) []finding.Finding {
 	c := collector{mask: mask}
 	for _, ix := range ixs {
@@ -178,13 +234,18 @@ func (c *collector) add(f finding.Finding, ix *index.Index) {
 			s.addUnits(f)
 			return
 		}
-		f = moved(f, ix)
+		f = withOverrideUnits(moved(f, ix), ix)
 	}
 	k := keyOf(f)
 	s, ok := c.byKey[k]
 	if !ok {
 		s = &seen{Finding: f}
 		s.Units, s.Parts, s.Other = nil, nil, nil
+		if f.Other != nil {
+			first := *f.Other
+			first.Units, first.Other = nil, nil
+			s.Other = &first
+		}
 		c.byKey[k] = s
 		c.order = append(c.order, s)
 	}
@@ -198,17 +259,39 @@ func (c *collector) add(f finding.Finding, ix *index.Index) {
 }
 
 // addUnits adds the units of a finding and, for one that involves two
-// resources, of the other occurrence, because it belongs to both.
+// resources, those of the other occurrence to it.
 func (s *seen) addUnits(f finding.Finding) {
-	units := f.Units
-	if f.Other != nil {
-		units = append(slices.Clone(units), f.Other.Units...)
+	s.Units = union(s.Units, f.Units)
+	if f.Other != nil && s.Other != nil {
+		s.Other.Units = union(s.Other.Units, f.Other.Units)
 	}
-	for _, u := range units {
-		if !slices.Contains(s.Units, u) {
-			s.Units = append(s.Units, u)
+}
+
+func union(units, more []finding.Unit) []finding.Unit {
+	for _, u := range more {
+		if !slices.Contains(units, u) {
+			units = append(units, u)
 		}
 	}
+	return units
+}
+
+// withOverrideUnits adds to a finding of an environment, and to its other
+// occurrence, the unit of the override its position lies in: the finding
+// points to that override, so it belongs to it as well (spec 001, Scope and
+// context, -f).
+func withOverrideUnits(f finding.Finding, ix *index.Index) finding.Finding {
+	if u, ok := ix.OverrideUnit(f.Position); ok {
+		f.Units = union(slices.Clone(f.Units), []finding.Unit{u})
+	}
+	if f.Other != nil {
+		if u, ok := ix.OverrideUnit(f.Other.Position); ok {
+			o := *f.Other
+			o.Units = union(slices.Clone(o.Units), []finding.Unit{u})
+			f.Other = &o
+		}
+	}
+	return f
 }
 
 // moved returns where a finding of an environment that does not occur on
@@ -246,9 +329,17 @@ func (c *collector) findings() []finding.Finding {
 	out := make([]finding.Finding, 0, len(c.order))
 	for _, s := range c.order {
 		f := s.Finding
+		if s.Other != nil {
+			first := *s.Other
+			f.Other = &first
+		}
 		if !s.base {
 			slices.Sort(s.envs)
-			f.Message += " (in " + strings.Join(s.envs, ", ") + ")"
+			suffix := " (in " + strings.Join(s.envs, ", ") + ")"
+			f.Message += suffix
+			if f.Other != nil {
+				f.Other.Message += suffix
+			}
 		}
 		out = append(out, f)
 	}

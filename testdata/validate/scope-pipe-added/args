@@ -1,0 +1,8 @@
+--platform
+platform/
+--source
+billing=groups/billing/
+--group
+billing
+-f
+drafts/new.yaml

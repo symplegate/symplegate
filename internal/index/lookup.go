@@ -15,16 +15,28 @@ import (
 // into the variant, always false for the base. It compares positions, not
 // files, because a Group and its GroupOverride may share a file, and not
 // nodes, because the merge builds new nodes for maps and lists.
-func (ix *Index) FromOverride(p finding.Position) bool { return ix.overridden[p] }
+func (ix *Index) FromOverride(p finding.Position) bool {
+	_, ok := ix.overridden[p]
+	return ok
+}
 
-// mark records the position of a node and of every node below it.
-func mark(n *source.Node, set map[finding.Position]bool) {
+// OverrideUnit returns the scope unit of the GroupOverride merged into the
+// variant that a position lies in, if any: a finding there belongs to it as
+// well (spec 001, Scope and context, -f).
+func (ix *Index) OverrideUnit(p finding.Position) (finding.Unit, bool) {
+	u, ok := ix.overridden[p]
+	return u, ok
+}
+
+// mark records the position of a node and of every node below it with the
+// unit of the override that holds them.
+func mark(n *source.Node, u finding.Unit, set map[finding.Position]finding.Unit) {
 	if n == nil {
 		return
 	}
-	set[finding.Position{File: n.File, Line: n.Line, Column: n.Column}] = true
+	set[finding.Position{File: n.File, Line: n.Line, Column: n.Column}] = u
 	for _, c := range n.Content {
-		mark(c, set)
+		mark(c, u, set)
 	}
 }
 

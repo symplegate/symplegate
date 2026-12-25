@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  apis:
+    secure:
+      host: secure.example.com
+      upstream: https://secure.internal
+      upstreamTls: { clientCertificate: { credential: c } }

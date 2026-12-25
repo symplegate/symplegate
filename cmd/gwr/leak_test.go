@@ -14,12 +14,13 @@ import (
 const leakMarker = "zx81q"
 
 // TestCredentialValuesNeverAppear runs every golden case whose repository
-// contains the marker in every format and checks that no output contains
-// it.
+// or standard input contains the marker in every format and checks that no
+// output contains it.
 func TestCredentialValuesNeverAppear(t *testing.T) {
 	cases := 0
 	for _, c := range goldenCases(t) {
-		if !containsMarker(t, filepath.Join(c.dir, "repo")) {
+		stdin, _ := c.optional(t, "stdin")
+		if !strings.Contains(stdin, leakMarker) && !containsMarker(t, filepath.Join(c.dir, "repo")) {
 			continue
 		}
 		cases++

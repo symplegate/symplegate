@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    base:
+      host: base.example.com
+      upstream: http://base.internal
+      upstreamTls: { clientCertificate: { credential: c } }
+    prodonly:
+      host: prodonly.example.com
+      upstream: https://prodonly.internal
+      upstreamTls: { clientCertificate: { credential: c } }
+    testonly:
+      host: testonly.example.com
+      upstream: https://testonly.internal
+      upstreamTls: { clientCertificate: { credential: c } }
+    both:
+      host: both.example.com
+      upstream: https://both.internal
+      upstreamTls: { clientCertificate: { credential: c } }

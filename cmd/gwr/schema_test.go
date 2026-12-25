@@ -238,12 +238,24 @@ type schemaFinding struct {
 	Message string
 }
 
-// schemaFindings returns the SCHEMA findings of a golden case by file.
+// schemaFindings returns the SCHEMA findings of a golden case by file. A
+// case that limits the scope is run without --group, --env and -f, so that
+// every file of its repository is checked.
 func schemaFindings(t *testing.T, gc goldenCase) map[string][]schemaFinding {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(gc.dir, "expected.json"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if extra, scoped := unscoped(gc.args(t)); scoped {
+		t.Chdir(gc.workDir())
+		args := append([]string{"validate"}, defaultInputs(t, gc.workDir(), extra)...)
+		args = append(append(args, "--format", "json", "--now", goldenNow), extra...)
+		var stdout, stderr bytes.Buffer
+		if exit := run(args, strings.NewReader(""), &stdout, &stderr); exit == exitUsage {
+			t.Fatalf("%s without its scope: %s", gc.name, stderr.String())
+		}
+		data = stdout.Bytes()
 	}
 	var report struct {
 		Findings []struct {
@@ -263,6 +275,26 @@ func schemaFindings(t *testing.T, gc goldenCase) map[string][]schemaFinding {
 		}
 	}
 	return out
+}
+
+// unscoped drops the options that limit the scope, with their values, and
+// says whether there were any.
+func unscoped(args []string) ([]string, bool) {
+	var out []string
+	scoped := false
+	for i := 0; i < len(args); i++ {
+		name, _, inline := strings.Cut(args[i], "=")
+		switch name {
+		case "--group", "--env", "-f", "--file":
+			scoped = true
+			if !inline {
+				i++
+			}
+			continue
+		}
+		out = append(out, args[i])
+	}
+	return out, scoped
 }
 
 // markers are values that must never appear in any output: one for free

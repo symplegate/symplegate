@@ -79,26 +79,60 @@ func ComparePosition(a, b Position) int {
 type UnitKind int
 
 const (
-	// UnitGroup is a group; Key is its path, e.g. sales/orders.
+	// UnitGroup is a Group, or a GroupOverride with Env set; Key is the
+	// group path, e.g. sales/orders.
 	UnitGroup UnitKind = iota + 1
-	// UnitContract is a contract; Key is "<client>><api>", both in the form
-	// <group-path>:<name>.
+	// UnitContract is a contract; Key is "<client>><api>" as written.
 	UnitContract
-	// UnitPlatform is a platform resource; Key is its kind and identity.
+	// UnitPlatform is a platform resource, an Environment with Env set; Key
+	// is its kind and identity.
 	UnitPlatform
-	// UnitFile is a file that is no resource and lies in no bound source: a
-	// file left out by LOAD_YAML, one without a document whose kind and
-	// identity can be read, an unused data file, or an -f input that does
-	// not parse. Key is the file as written in findings.
+	// UnitFile is a file as a whole: a file left out by LOAD_YAML, one with
+	// a document whose kind or identity cannot be read, an unused data
+	// file, or an -f input. Key is the file as written in findings.
 	UnitFile
 )
 
 // Unit is a part of the configuration that a scope can select. A finding
 // belongs to one or more units, e.g. two for findings that involve two
-// resources.
+// resources (spec 001, Scope and context).
 type Unit struct {
 	Kind UnitKind
 	Key  string
+	// Group is the group that --group selects the unit with, if Grouped:
+	// the path of a Group or GroupOverride, the group in the api of a
+	// contract or else the group of its bound source, and the group of the
+	// bound source that holds a file.
+	Group   string
+	Grouped bool
+	// Env is the environment of a GroupOverride or an Environment, if
+	// HasEnv; an environment may be named "", which LOAD_NAME reports.
+	Env    string
+	HasEnv bool
+}
+
+// String writes a unit for tests: its kind and key, the group that --group
+// selects it by if that is another, and its environment after "@".
+func (u Unit) String() string {
+	var s string
+	switch u.Kind {
+	case UnitGroup:
+		s = "group "
+	case UnitContract:
+		s = "contract "
+	case UnitPlatform:
+		s = "platform "
+	case UnitFile:
+		s = "file "
+	}
+	s += u.Key
+	if u.Grouped && (u.Kind != UnitGroup || u.Group != u.Key) {
+		s += " of " + u.Group
+	}
+	if u.HasEnv {
+		s += " @" + u.Env
+	}
+	return s
 }
 
 // Finding is one problem found in a configuration.

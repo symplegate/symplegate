@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: sales
+  environment: dev
+spec:
+  owner: Sales Dev <dev@example.com>

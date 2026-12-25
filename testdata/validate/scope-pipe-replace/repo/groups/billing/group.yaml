@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    Invoices:
+      host: Invoices.example.com
+      upstream: https://Invoices.internal
+      openapi: specs/invoices.yaml

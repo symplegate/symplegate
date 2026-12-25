@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_HOST_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 10,
+      "column": 13,
+      "message": "apis.orders.host: api support:tickets has the same host"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

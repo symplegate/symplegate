@@ -448,3 +448,37 @@ func TestFilesUnlistableIntoADirectoryInput(t *testing.T) {
 		})
 	}
 }
+
+// A resource that -f adds reads the files it names wherever they lie, so
+// one that cannot be read is exit code 2, with the position in the -f
+// input. An unknown --env is found before any named file is read.
+func TestFilesUnreadableNamedByAPipedResource(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	filesRepo(t, map[string]string{
+		"groups/sales/group.yaml":   "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n",
+		"drafts/specs/openapi.yaml": filesOpenAPI,
+	})
+	if err := os.Chmod("drafts/specs/openapi.yaml", 0o000); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, stderr string
+		args         []string
+	}{
+		{name: "standard input", args: []string{"-f", "-"},
+			stderr: "gwr: cannot read the file named at <stdin>:11:16: permission denied\n"},
+		{name: "unknown env first", args: []string{"-f", "-", "--env", "staging"},
+			stderr: `gwr: unknown value "staging" for --env: no Environment of that name is among the inputs` + "\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			args := append([]string{"validate", "--platform", "platform/", "--source", "groups/"}, tt.args...)
+			exit := run(args, strings.NewReader(filesGroup("drafts/specs/openapi.yaml")), &stdout, &stderr)
+			if exit != exitUsage || stdout.Len() > 0 || stderr.String() != tt.stderr {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, %q", exit, stdout.String(), stderr.String(), tt.stderr)
+			}
+		})
+	}
+}

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GROUP_MISSING",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 4,
+      "column": 9,
+      "message": "the Group a above a/b is not among the inputs"
+    },
+    {
+      "code": "GROUP_SEGMENT",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 11,
+      "column": 9,
+      "message": "group path segment \"team--x\" contains \"--\""
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 2
+  }
+}

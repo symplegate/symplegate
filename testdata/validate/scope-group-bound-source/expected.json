@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/billing/broken.yaml",
+      "line": 2,
+      "column": 1,
+      "message": "the file is not valid YAML"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "groups/billing/contracts/invoices.yaml",
+      "line": 5,
+      "column": 8,
+      "message": "api: must have the form <group-path>:<name>"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/files/unused.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/no-kind.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "kind is missing"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 1,
+    "files": 4
+  }
+}

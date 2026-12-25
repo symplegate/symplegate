@@ -87,6 +87,23 @@ func Check(inputs []Input) error {
 	return nil
 }
 
+// CheckBase checks the --base directory, which must be a directory that can
+// be read (spec 001, Command). It is not opened if it is no directory, so a
+// FIFO cannot block the run.
+func CheckBase(path string) error {
+	info, err := os.Stat(path)
+	if err == nil && !info.IsDir() {
+		return fmt.Errorf("--base %s is not a directory", path)
+	}
+	if err == nil {
+		_, err = readable(path)
+	}
+	if err != nil {
+		return fmt.Errorf("cannot read --base %s: %w", path, reason(err))
+	}
+	return nil
+}
+
 // readable opens a file, or lists a directory, and returns its information.
 func readable(path string) (os.FileInfo, error) {
 	f, err := os.Open(path)

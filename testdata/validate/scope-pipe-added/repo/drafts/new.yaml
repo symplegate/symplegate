@@ -1,0 +1,39 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing/reports
+spec:
+  owner: team-billing@example.com
+  apis:
+    drafted:
+      host: drafted.example.com
+      upstream: https://drafted.internal
+      openapi: specs/api.yaml
+    shared:
+      host: shared.example.com
+      upstream: https://shared.internal
+      openapi: ../groups/billing/files/shared.yaml
+    hidden:
+      host: hidden.example.com
+      upstream: https://hidden.internal
+      openapi: specs/../.git/config
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: staging
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  trust:
+    signers:
+      - name: release
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: roots/staging.json
+    verify:
+      image: { signers: [release] }

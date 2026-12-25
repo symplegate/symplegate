@@ -1,0 +1,27 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: gwr-oas-validation
+  version: 1.1.0
+spec:
+  interface:
+    category: validation
+    directions: [request, response]
+    defaultPhase: { request: post-auth, response: post-upstream }
+    capabilities: [reads-body, can-reject]
+    configSchema:
+      type: object
+      required: [spec]
+      properties:
+        spec: { type: string, x-type: file, x-from: api.openapi }
+        mode: { type: string, enum: [report, reject], default: reject, x-merge: max }
+  implementation:
+    type: extProc
+    service: gwr-oas-validation-1-0-0
+    local:                         # optional: runs in the gateway pod
+      image: registry.internal/gateway/validators/gwr-oas-validation:1.0.0
+      digest: sha256:6b9aa91d3d1c8d02c61d28df29a57100eb7ca4189d17ea8b36165520233aaf58
+      resources: { cpu: 500m, memory: 256Mi }
+    needs: [requestHeaders, requestBody]
+    timeout: 5s
+    onFailure: deny

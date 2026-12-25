@@ -58,18 +58,37 @@ type tree struct {
 }
 
 // Origin is where a path is resolved from: a directory and the input whose
-// area the path must stay in.
+// area the path must stay in. An origin without an input is open: that of a
+// resource that -f adds, whose paths may lead anywhere (spec 001, -f).
 type Origin struct {
 	// Dir is the directory, absolute and lexically cleaned; Written is the
-	// same directory as findings write it.
+	// same directory as findings write it, "" for the working directory.
 	Dir, Written string
 	Input        *Input
 }
 
 // Origin returns where the paths that the file names are resolved from:
-// its directory, inside its input.
+// its directory, inside its input; for an -f input, its directory or the
+// working directory for standard input, without an input.
 func (f *File) Origin() Origin {
+	if f.Piped {
+		o := Origin{Dir: f.dir}
+		if f.Abs != "" {
+			o.Written = path.Dir(f.Path)
+		}
+		return o
+	}
 	return Origin{Dir: filepath.Dir(f.Abs), Written: path.Dir(f.Path), Input: f.Input}
+}
+
+// Origin returns where the paths of a resource are resolved from: for a
+// piped one that replaces a loaded one, the file of that one, inside its
+// input; else its own file (spec 001, -f).
+func (r *Resource) Origin() Origin {
+	if r.Takes != nil {
+		return r.Takes.File.Origin()
+	}
+	return r.File.Origin()
 }
 
 // File returns the file of the inventory that findings write as p, or nil.
@@ -170,6 +189,9 @@ func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 	}
 	res.Abs = filepath.Join(o.Dir, filepath.FromSlash(value))
 	res.Written = path.Join(o.Written, value)
+	if o.Input == nil {
+		return t.resolveOpen(o, value, res)
+	}
 	a := t.area(o.Input)
 	rel, inside := below(a.abs, res.Abs)
 	if !inside {
@@ -189,14 +211,17 @@ func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 	// strictly: one into the directory of another input is FILE_LOCATION
 	// also through a directory there that cannot be listed (spec 001,
 	// Files, The file must exist).
-	mine := slices.Contains(t.owners(a, rel, nil), o.Input)
-	w, err := t.walk(a.abs, segs, mine)
+	mode := lenient
+	if slices.Contains(t.owners(a, rel, nil), o.Input) {
+		mode = strictUntilLink
+	}
+	w, err := t.walk(a.abs, segs, mode)
 	if err != nil {
 		return res, err
 	}
 	if w.regular() {
 		res.File = t.key(res.Abs)
-	} else if !mine {
+	} else if mode == lenient {
 		// The lenient walk stops at a directory it cannot list; the input
 		// that lists the file decides whether the text uses it.
 		res.File = t.lookup(res.Abs)
@@ -211,6 +236,11 @@ func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 		res.Problem, res.Owners = PathOwner, owners
 		return res, nil
 	}
+	return named(res, value, w), nil
+}
+
+// named sets what a path without a location problem names.
+func named(res Resolved, value string, w walked) Resolved {
 	last := value[strings.LastIndex(value, "/")+1:]
 	switch {
 	case last == "" || last == "." || last == "..":
@@ -223,7 +253,37 @@ func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 	case !w.mode.IsRegular():
 		res.Problem = PathNotRegular
 	}
-	return res, nil
+	return res
+}
+
+// resolveOpen resolves a path from an open origin, after the checks of its
+// form (spec 001, -f): only a segment of its text whose name starts with "."
+// once "." and ".." are resolved is FILE_LOCATION; links and inputs are not
+// checked. Each segment it names below the leading ".." is matched against
+// what its directory lists; a directory there that cannot be listed is an
+// error, exit code 2.
+func (t *tree) resolveOpen(o Origin, value string, res Resolved) (Resolved, error) {
+	segs := segments(path.Clean(value))
+	start := o.Dir
+	for len(segs) > 0 && segs[0] == ".." {
+		start, segs = filepath.Dir(start), segs[1:]
+	}
+	if len(segs) == 1 && segs[0] == "." {
+		segs = nil
+	}
+	if slices.ContainsFunc(segs, func(s string) bool { return strings.HasPrefix(s, ".") }) {
+		res.Problem = PathDotName
+		res.File = t.lookup(res.Abs)
+		return res, nil
+	}
+	w, err := t.walk(start, segs, strict)
+	if err != nil {
+		return res, err
+	}
+	if w.regular() {
+		res.File = t.key(res.Abs)
+	}
+	return named(res, value, w), nil
 }
 
 // Read reads a resolved path. The error holds the reason the operating
@@ -282,17 +342,29 @@ type walked struct {
 
 func (w walked) regular() bool { return !w.missing && w.mode.IsRegular() }
 
+// walkMode says what walk does with a directory that cannot be listed.
+type walkMode int
+
+const (
+	// lenient lets such a directory name nothing.
+	lenient walkMode = iota
+	// strictUntilLink makes it an error until a link is met, after which
+	// the path is FILE_LOCATION anyway.
+	strictUntilLink
+	// strict makes it an error.
+	strict
+)
+
 // walk follows segs from the directory start, matching each segment
 // exactly against the names its directory lists, and follows the links it
-// meets. strict makes a directory that cannot be listed an error, until a
-// link is met; otherwise it names nothing.
-func (t *tree) walk(start string, segs []string, strict bool) (walked, error) {
+// meets; mode decides about a directory that cannot be listed.
+func (t *tree) walk(start string, segs []string, mode walkMode) (walked, error) {
 	w := walked{link: -1, mode: fs.ModeDir}
 	dir := start
 	for i, seg := range segs {
 		entries, err := t.list(dir)
 		if err != nil {
-			if strict && w.link < 0 {
+			if mode == strict || mode == strictUntilLink && w.link < 0 {
 				return w, err
 			}
 			w.missing = true
@@ -393,7 +465,7 @@ func (t *tree) lookup(p string) *File {
 	if slices.ContainsFunc(segs, func(s string) bool { return strings.HasPrefix(s, ".") }) {
 		return nil
 	}
-	w, _ := t.walk(from.abs, segs, false)
+	w, _ := t.walk(from.abs, segs, lenient)
 	if !w.regular() {
 		return nil
 	}

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 16,
+      "column": 16,
+      "message": "apis.outside.openapi: \"platform/files/shared.yaml\" lies outside --source groups/"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 8,
+      "column": 27,
+      "message": "apis.invoices.upstreamTls: needs an https upstream (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 2
+  }
+}
