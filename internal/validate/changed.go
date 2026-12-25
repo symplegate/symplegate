@@ -101,15 +101,17 @@ func (sel *selection) line(p, dir string) {
 			sel.namers(loc.Spellings, nil)
 			return
 		}
-		sel.file(loc.File, loc.Spellings)
+		sel.file(loc.File)
 	}
 }
 
 // file adds what a listed file of the inventory selects: the rows of its
-// resources, or of a used data file, and the file itself.
-func (sel *selection) file(f *load.File, spellings []string) {
+// resources, or of the documents that use it as a data file, and the file
+// itself. A value that names the file's path but does not use it, such as
+// one in another letter case, selects nothing through it.
+func (sel *selection) file(f *load.File) {
 	used := sel.files.used[f]
-	named := sel.namers(spellings, f)
+	named := sel.namers(nil, f)
 	resourceFile := f.Resource || f.Unparsable && (!f.Syntax || !used)
 	if !resourceFile {
 		if named || used || f.YAMLData() {

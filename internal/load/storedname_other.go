@@ -13,7 +13,9 @@ import (
 // system stores it, without listing its directory. Without a way to read
 // it, the name is known only where the file system compares letter case:
 // if the name with its letter case swapped finds the same entry, it is not
-// known. It does not follow a link at the end of path.
+// known, and a segment below a directory that cannot be listed then never
+// leads into another input (spec 001, Files, Nested inputs). It does not
+// follow a link at the end of path.
 func storedName(path string) (string, bool) {
 	base := filepath.Base(path)
 	info, err := os.Lstat(path)

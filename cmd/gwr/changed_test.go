@@ -543,8 +543,10 @@ func TestChangedNamedAcrossInputs(t *testing.T) {
 			}
 		}
 		equalFindings(t, unused, []string{"groups/sales/files/x.yaml:1:1"})
-		list := "groups/sales/files/x.yaml\n"
-		wantFiles(t, list, changedRun(t, list, args...), []string{"groups/sales/files/x.yaml"})
+		for _, line := range []string{"groups/sales/files/x.yaml", "groups/Sales/files/x.yaml"} {
+			list := line + "\n"
+			wantFiles(t, list, changedRun(t, list, args...), []string{"groups/sales/files/x.yaml"})
+		}
 	})
 	// The retry with links resolved checks the letter case that the value
 	// writes before the link is resolved.
@@ -565,8 +567,48 @@ func TestChangedNamedAcrossInputs(t *testing.T) {
 			}
 		}
 		equalFindings(t, unused, []string{"groups/sales/files/x.yaml:1:1"})
+		for _, line := range []string{"groups/sales/files/x.yaml", "f/x.yaml", "F/x.yaml"} {
+			list := line + "\n"
+			wantFiles(t, list, changedRun(t, list, args...), []string{"groups/sales/files/x.yaml"})
+		}
+	})
+	t.Run("value through a file link in another letter case", func(t *testing.T) {
+		changedRepo(t, map[string]string{
+			billing:                     changedGroup("billing") + api("a", "../../XL.yaml"),
+			"groups/sales/files/x.yaml": filesOpenAPI,
+		})
+		symlink(t, "groups/sales/files/x.yaml", "xl.yaml")
+		if _, err := os.Stat("XL.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		args := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/"}
+		var unused []string
+		for _, f := range validateFiles(t, args...) {
+			if strings.HasPrefix(f, "FILE_UNUSED") {
+				unused = append(unused, strings.SplitN(f, " ", 3)[1])
+			}
+		}
+		equalFindings(t, unused, []string{"groups/sales/files/x.yaml:1:1"})
 		list := "groups/sales/files/x.yaml\n"
 		wantFiles(t, list, changedRun(t, list, args...), []string{"groups/sales/files/x.yaml"})
+	})
+	t.Run("value through a link from an input written in another letter case", func(t *testing.T) {
+		changedRepo(t, map[string]string{
+			billing:                     changedGroup("billing") + api("a", "../l2/x.yaml"),
+			"groups/sales/files/x.yaml": filesOpenAPI,
+		})
+		symlink(t, "sales/files", "groups/l2")
+		if _, err := os.Stat("Groups/billing/group.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		args := []string{"--platform", "platform/", "--source", "billing=Groups/billing/", "--source", "sales=groups/sales/"}
+		for _, f := range validateFiles(t, args...) {
+			if strings.HasPrefix(f, "FILE_UNUSED") {
+				t.Errorf("got %s, want the file used", f)
+			}
+		}
+		list := "groups/sales/files/x.yaml\n"
+		wantFiles(t, list, changedRun(t, list, args...), []string{"Groups/billing/group.yaml"})
 	})
 	// Only the segments that the value writes below the directory it shares
 	// with its resource's directory must match: the spelling of the input

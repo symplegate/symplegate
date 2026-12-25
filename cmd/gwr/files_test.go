@@ -488,6 +488,21 @@ func TestFilesUnlistableLetterCase(t *testing.T) {
 			}
 		})
 	}
+	// The name of a link at the end of the path is its own, not that of its
+	// target; the link's name holds no letter, so this needs no file system
+	// that ignores case.
+	t.Run("outside the input, through a link", func(t *testing.T) {
+		filesRepo(t, map[string]string{
+			"groups/billing/group.yaml": filesGroup("../../locked/1/files/x.yaml"),
+			"locked/sales/group.yaml":   sales,
+			"locked/sales/files/x.yaml": filesOpenAPI,
+		})
+		symlink(t, "sales", "locked/1")
+		lock(t, "locked")
+		equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=locked/sales/"), []string{
+			`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "locked/1/files/x.yaml" lies outside --source billing=groups/billing/`,
+		})
+	})
 	for _, spelling := range []string{"sales", "Sales"} {
 		t.Run("outside the input, written "+spelling, func(t *testing.T) {
 			filesRepo(t, map[string]string{
