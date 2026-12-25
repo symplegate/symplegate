@@ -461,24 +461,48 @@ func (t *tree) key(p string) *File {
 // lookup returns the file of the inventory that p names, outside the area
 // of the input that names it: walked from the area whose directory lies
 // deepest on p, compared by identity with the links resolved, nil if none
-// does.
+// does. If no directory on p as written is an area's, p may run through a
+// link above every input directory, so it is tried once more with the links
+// of its existing part resolved.
 func (t *tree) lookup(p string) *File {
+	if f, found := t.lookupFrom(p); found {
+		return f
+	}
+	d, rest := p, []string(nil)
+	for d != filepath.Dir(d) {
+		if _, err := os.Lstat(d); err == nil {
+			break
+		}
+		rest = append([]string{filepath.Base(d)}, rest...)
+		d = filepath.Dir(d)
+	}
+	real, err := filepath.EvalSymlinks(d)
+	if err != nil || real == d {
+		return nil
+	}
+	f, _ := t.lookupFrom(filepath.Join(append([]string{real}, rest...)...))
+	return f
+}
+
+// lookupFrom is lookup without resolving the links of p; found reports
+// whether a directory on p is an area's.
+func (t *tree) lookupFrom(p string) (f *File, found bool) {
 	ids := t.identities()
 	var rest []string
 	for d := p; ; d = filepath.Dir(d) {
 		if info, err := os.Stat(d); err == nil && info.IsDir() {
 			if as := ids[dirID(info, d)]; as != nil {
 				if slices.ContainsFunc(rest, func(s string) bool { return strings.HasPrefix(s, ".") }) {
-					return nil
+					return nil, true
 				}
 				if w, _ := t.walk(as[0].abs, rest, lenient); !w.regular() {
-					return nil
+					return nil, true
 				}
-				return t.key(p)
+				return t.key(p), true
 			}
 		}
 		if d == filepath.Dir(d) {
-			return nil
+			return nil, false
 		}
 		rest = append([]string{filepath.Base(d)}, rest...)
 	}

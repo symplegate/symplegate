@@ -174,6 +174,8 @@ func TestChangedInputsOfAPath(t *testing.T) {
 		{"missing path with a dot name below a bound source", bound, "groups/billing/.old/group.yaml\n", nil},
 		{"dot directory that holds an input", dotPlatform, "groups/.config\n", append(slices.Clone(unbound), "groups/.config/platform/policies/p.yaml")},
 		{"directory above a dot directory that holds an input", dotPlatform, "groups\n", append(slices.Clone(unbound), "groups/.config/platform/policies/p.yaml")},
+		{"file in an input below a dot directory", dotPlatform, "groups/.config/platform/policies/p.yaml\n", append(slices.Clone(unbound), "groups/.config/platform/policies/p.yaml")},
+		{"missing path in an input below a dot directory", dotPlatform, "groups/.config/platform/gone.yaml\n", append(slices.Clone(unbound), "groups/.config/platform/policies/p.yaml")},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			changedRepo(t, map[string]string{
@@ -216,6 +218,7 @@ func TestChangedLinks(t *testing.T) {
 	long := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=sales-through-a-long-link/"}
 	linkedPlatform := []string{"--platform", "pl/", "--source", "groups/"}
 	throughOrders := []string{"--platform", "platform/", "--source", "groups/", "--source", "sales/orders=groups/alias/orders/"}
+	throughCurrent := []string{"--platform", "platform/", "--source", "groups/", "--source", "sales/orders=groups/current/orders/"}
 	for _, tt := range []struct {
 		name, list string
 		args       []string
@@ -239,6 +242,10 @@ func TestChangedLinks(t *testing.T) {
 		{"directory above the target of a file input that is a link", "groups/billing\n", linkInput, nil},
 		{"link that an input's path runs through, to no input directory", "groups/alias\n", throughOrders, []string{billing, sales, "groups/alias/orders/group.yaml"}},
 		{"missing path through a link that an input's path runs through", "groups/alias/gone.yaml\n", throughOrders, []string{billing, sales, "groups/alias/orders/group.yaml"}},
+		// archive/sales/orders/group.yaml holds the Group sales/orders as
+		// well, so the row selects both copies.
+		{"link that an input's path runs through, out of the outer input", "groups/current\n", throughCurrent, []string{"groups/current/orders/group.yaml", orders}},
+		{"missing path through a link that an input's path runs through, out of the outer input", "groups/current/gone.yaml\n", throughCurrent, nil},
 		{"link outside the inputs to below an input", "s/group.yaml\n", nil, []string{sales, orders}},
 		{"missing path through a link outside the inputs to below an input", "s/gone.yaml\n", nil, allGroups},
 		{"link outside the inputs to a directory below an input", "s\n", nil, allGroups},
@@ -260,6 +267,13 @@ func TestChangedLinks(t *testing.T) {
 			symlink(t, "groups/sales", "s")
 			symlink(t, "groups/sales", "sales-through-a-long-link")
 			symlink(t, "platform", "pl")
+			if err := os.MkdirAll("archive/sales/orders", 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile("archive/sales/orders/group.yaml", []byte(changedGroup("sales/orders")), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			symlink(t, "../archive/sales", "groups/current")
 			if err := os.Mkdir("inputs", 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -450,6 +464,66 @@ func TestChangedNamedAcrossInputs(t *testing.T) {
 			wantFiles(t, list, changedRun(t, list, "--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales="+spelling), []string{billing})
 		})
 	}
+	// A link, a dot name and a file next to a file input are found only
+	// by their path, which the value writes from its own input.
+	for _, spelling := range []string{"groups/sales/", "s/", "Groups/sales/"} {
+		t.Run("path the inventory does not hold, in a bound source written as "+spelling, func(t *testing.T) {
+			changedRepo(t, map[string]string{
+				billing:                       changedGroup("billing") + api("a", "../sales/link.json") + "    b:\n      host: b.example.com\n      upstream: https://b.internal\n      openapi: ../sales/.hidden/x.json\n",
+				"groups/sales/files/x.json":   "{}\n",
+				"groups/sales/.hidden/x.json": "{}\n",
+			})
+			symlink(t, "files/x.json", "groups/sales/link.json")
+			symlink(t, "groups/sales", "s")
+			if _, err := os.Stat("Groups/sales/group.yaml"); err != nil && spelling == "Groups/sales/" {
+				t.Skip("the file system compares letter case")
+			}
+			args := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=" + spelling}
+			for _, line := range []string{"groups/sales/link.json", "groups/sales/.hidden/x.json"} {
+				wantFiles(t, line, changedRun(t, line+"\n", args...), []string{billing})
+			}
+		})
+	}
+	t.Run("file next to a file input written through a link", func(t *testing.T) {
+		changedRepo(t, map[string]string{
+			billing:                   changedGroup("billing") + api("a", "../sales/data.json"),
+			"groups/sales/extra.yaml": changedGroup("extra"),
+			"groups/sales/data.json":  "{}\n",
+		})
+		symlink(t, "groups/sales", "s")
+		list := "groups/sales/data.json\n"
+		wantFiles(t, list, changedRun(t, list, "--platform", "platform/", "--source", "billing=groups/billing/", "--source", "extra=s/extra.yaml"), []string{billing})
+	})
+	// The text of a value that leaves its input may run through a link
+	// above every input directory; it still uses the file it names.
+	t.Run("value through a link above every input directory", func(t *testing.T) {
+		changedRepo(t, map[string]string{
+			orders:                      changedGroup("sales/orders") + api("c", "../files/x.yaml"),
+			"groups/sales/files/x.yaml": filesOpenAPI,
+		})
+		symlink(t, "groups/sales", "s")
+		args := []string{"--platform", "platform/", "--source", "groups/", "--source", "sales/orders=s/orders/"}
+		for _, f := range validateFiles(t, args...) {
+			if strings.HasPrefix(f, "FILE_UNUSED") {
+				t.Errorf("unexpected %s", f)
+			}
+		}
+		list := "groups/sales/files/x.yaml\n"
+		wantFiles(t, list, changedRun(t, list, args...), []string{"s/orders/group.yaml"})
+	})
+	// A path into another input must match its entries exactly: one in
+	// another letter case uses no file, which stays unused.
+	t.Run("value into another input in another letter case", func(t *testing.T) {
+		changedRepo(t, map[string]string{
+			billing:                     changedGroup("billing") + api("a", "../sales/Files/x.yaml"),
+			"groups/sales/files/x.yaml": filesOpenAPI,
+		})
+		if _, err := os.Stat("groups/sales/Files/x.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		list := "groups/sales/files/x.yaml\n"
+		wantFiles(t, list, changedRun(t, list, "--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/"), []string{"groups/sales/files/x.yaml"})
+	})
 	t.Run("reference that leaves the input", func(t *testing.T) {
 		changedRepo(t, map[string]string{
 			billing:                             changedGroup("billing") + api("a", "files/openapi.yaml"),
@@ -519,6 +593,22 @@ func TestChangedDefinitionReferencesWithoutIdentity(t *testing.T) {
 		changedRepo(t, files)
 		wantFiles(t, list, changedRun(t, list), []string{noEnv, noName, viaNP})
 	})
+	t.Run("named policy of the stated group, and plans", func(t *testing.T) {
+		const (
+			usesNP  = "groups/billing/usesnp.yaml"
+			planned = "groups/sales/planned.yaml"
+			rate    = "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml"
+		)
+		changedRepo(t, map[string]string{
+			def:     files[def],
+			rate:    strings.ReplaceAll(files[def], "target", "gwr-rate-limit"),
+			billing: changedGroup("billing") + "  policies:\n    mine: { ref: target@1 }\n",
+			usesNP:  h + "kind: GroupOverride\nmetadata:\n  group: billing\nspec:\n  apis:\n    x:\n      policies:\n        - policy: mine\n",
+			planned: h + "kind: Group\nmetadata: {}\nspec:\n  apis:\n    y:\n      host: y.example.com\n      upstream: https://y.internal\n      plans: { gold: {} }\n",
+		})
+		wantFiles(t, list, changedRun(t, list), []string{billing, usesNP})
+		wantFiles(t, rate, changedRun(t, rate+"\n"), []string{planned})
+	})
 }
 
 // A changed PolicyDefinition selects the groups that reference its name as
@@ -563,6 +653,9 @@ func TestChangedDefinitionReferences(t *testing.T) {
 		path("replacement"):                                     group("replacement", exemption("      ref: other\n      mode: replace\n      replacement: { ref: target@1 }\n")),
 		path("platformnamed"):                                   group("platformnamed", api("platformnamed", "      policies:\n        - policy: np\n")),
 		path("groupnamed"):                                      group("groupnamed", "  policies:\n    mine: { ref: target@1 }\n"),
+		path("ovnamed"):                                         group("ovnamed", "  policies:\n    ov: { ref: other@1 }\n"),
+		"groups/ovnamed/group.prod.yaml":                        override("ovnamed", "  policies:\n    ov: { ref: target@1 }\n"),
+		path("ovnamed/sub"):                                     group("ovnamed/sub", api("ovnamedsub", "      policies:\n        - policy: ov\n")),
 		path("groupnamed/sub"):                                  group("groupnamed/sub", api("groupnamedsub", "      policies:\n        - policy: mine\n")),
 		path("prodonly"):                                        group("prodonly", ""),
 		"groups/prodonly/group.prod.yaml":                       override("prodonly", "  policies:\n    p: { ref: target@1 }\n"),
@@ -580,7 +673,7 @@ func TestChangedDefinitionReferences(t *testing.T) {
 		"groups/plain/contracts/c.yaml":                         h + "kind: Contract\nspec:\n  client: plain:app\n  api: plain:plain\n  plan: gold\n  overrides: { requests: x }\n",
 		"groups/plain/contracts/d.yaml":                         h + "kind: Contract\nspec:\n  client: plain:app\n  api: plain:nope\n  plan: gold\n",
 	}
-	referencing := []string{path("entry"), path("route"), path("oneof"), path("oneofentry"), path("forbid"), path("place"), path("exemption"), path("replacement"), path("platformnamed"), path("groupnamed"), path("groupnamed/sub"), path("prodonly"), path("leftout"), "groups/alias/group.prod.yaml", "groups/tag/group.prod.yaml", path("schemapart")}
+	referencing := []string{path("entry"), path("route"), path("oneof"), path("oneofentry"), path("forbid"), path("place"), path("exemption"), path("replacement"), path("platformnamed"), path("groupnamed"), path("groupnamed/sub"), path("ovnamed"), path("ovnamed/sub"), path("prodonly"), path("leftout"), "groups/alias/group.prod.yaml", "groups/tag/group.prod.yaml", path("schemapart")}
 	for _, tt := range []struct {
 		name, list string
 		args       []string
@@ -681,8 +774,9 @@ func TestChangedDotFileInput(t *testing.T) {
 	wantFiles(t, hidden, changedRun(t, hidden+"\n", args...), []string{hidden})
 }
 
-// A value names a path in the spelling of its own input. A line finds it
-// in the spelling of every input the line lies in, also when one input
+// A value names a path from the directory of its own input, as that input
+// spells it. A line finds it in its own spelling, with its links resolved,
+// and in the spelling of every input the line lies in, also when one input
 // writes a directory through a link and another does not.
 func TestChangedSpellings(t *testing.T) {
 	api := func(name, value string) string {
