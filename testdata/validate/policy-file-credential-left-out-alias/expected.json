@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 8,
+      "column": 19,
+      "message": "anchors are not allowed"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 9,
+      "column": 19,
+      "message": "aliases are not allowed"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 5
+  }
+}

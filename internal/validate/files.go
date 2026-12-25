@@ -239,11 +239,12 @@ func (f *files) origin(n *source.Node) load.Origin {
 
 // resolve resolves the path that the string n names, each once.
 func (f *files) resolve(n *source.Node) (load.Resolved, error) {
-	k := fileKey{n.File, n.Value}
+	text, _ := n.Text()
+	k := fileKey{n.File, text}
 	if res, ok := f.resolved[k]; ok {
 		return res, nil
 	}
-	res, err := f.loaded.Resolve(f.origin(n), n.Value)
+	res, err := f.loaded.Resolve(f.origin(n), text)
 	if err != nil {
 		return res, fmt.Errorf("cannot read the file named at %s: %w", where(n), err)
 	}

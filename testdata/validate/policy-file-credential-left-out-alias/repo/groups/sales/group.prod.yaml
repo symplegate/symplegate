@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: sales
+  environment: prod
+spec:
+  policies:
+    other: { ref: &v vault@1 }
+    named: { ref: *v }

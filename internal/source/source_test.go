@@ -124,6 +124,27 @@ func TestParseAliasKeepsItsTarget(t *testing.T) {
 	}
 }
 
+// Text, Plain and Entry read an alias of a scalar as that scalar, and an
+// alias of a map or a list as empty.
+func TestAliasOfAScalarReadsAsTheScalar(t *testing.T) {
+	docs, _ := Parse("f", []byte("k: &k ref\ns: &s vault@1\nm: &m {a: 1}\nr: *s\nn: *m\nx: {*k: 1}\n"))
+	root := docs[0].Root
+	if s, ok := root.Get("r").Text(); !ok || s != "vault@1" {
+		t.Errorf("Text of r = %q, %v", s, ok)
+	}
+	if _, ok := root.Get("n").Text(); ok {
+		t.Errorf("an alias of a map has a text")
+	}
+	if root.Get("x").Get("ref") == nil {
+		t.Errorf("Entry does not find a key that is an alias")
+	}
+	v, _ := root.Plain()
+	m := v.(map[string]any)
+	if m["r"] != "vault@1" || m["n"] != nil || m["x"].(map[string]any)["ref"] == nil {
+		t.Errorf("Plain = %v", m)
+	}
+}
+
 func TestParseDoesNotQuoteTheContentOfSyntaxErrors(t *testing.T) {
 	_, problems := Parse("f", []byte("password: \"secret\n"))
 	for _, p := range problems {

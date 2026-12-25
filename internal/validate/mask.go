@@ -131,7 +131,7 @@ func leftOutDocs(b *index.Built) []walkDoc {
 
 // kindOf returns the kind a document states, "" if none.
 func kindOf(root *source.Node) model.Kind {
-	if k := root.Get("kind"); k != nil && k.Kind == source.Scalar {
+	if k := root.Get("kind").Resolved(); k != nil && k.Kind == source.Scalar {
 		return model.Kind(k.Value)
 	}
 	return ""
@@ -451,7 +451,7 @@ func each(n *source.Node, f func(string, *source.Node)) {
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		if n.Content[i+1].Kind == source.Mapping {
-			f(n.Content[i].Value, n.Content[i+1])
+			f(n.Content[i].Resolved().Value, n.Content[i+1])
 		}
 	}
 }
@@ -473,7 +473,7 @@ func (w *entryWalk) entry(e *source.Node, path string, group groupOf) {
 		return
 	}
 	var refs []string
-	if n := e.Get("ref"); n != nil && n.Kind == source.Scalar {
+	if n := e.Get("ref").Resolved(); n != nil && n.Kind == source.Scalar {
 		refs = append(refs, n.Value)
 	}
 	key := group.path + "\x00" + path
@@ -525,6 +525,7 @@ func refName(ref string) string {
 // the name its metadata.name states.
 func (w *entryWalk) addDefinition(name, spec *source.Node) {
 	cs := spec.Get("interface").Get("configSchema")
+	name = name.Resolved()
 	if name == nil || name.Kind != source.Scalar || cs == nil {
 		return
 	}

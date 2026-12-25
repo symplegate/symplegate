@@ -34,11 +34,12 @@ func (n *Node) Plain() (v any, bad []Bad) {
 }
 
 func (n *Node) plain(location []string, bad *[]Bad) any {
+	n = n.Resolved()
 	switch n.Kind {
 	case Mapping:
 		m := make(map[string]any, len(n.Content)/2)
 		for i := 0; i+1 < len(n.Content); i += 2 {
-			key := n.Content[i].Value
+			key := n.Content[i].Resolved().Value
 			m[key] = n.Content[i+1].plain(append(location[:len(location):len(location)], key), bad)
 		}
 		return m

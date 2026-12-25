@@ -40,9 +40,11 @@ type Node struct {
 	Column  int
 	Content []*Node
 	// Alias is the node an alias refers to, nil for any other node. An
-	// alias is a !!null scalar otherwise, as for every reader of resource
-	// files, which may not use aliases; the readers of data files, which
-	// may, can follow it.
+	// alias is a !!null scalar itself. Text, Plain and Entry read an alias
+	// of a scalar as that scalar, which matters only in a file that
+	// LOAD_YAML leaves out (spec 001, Messages and secrets); an alias of a
+	// map or a list stays empty for them, so that aliases cannot expand
+	// without bound. The readers of data files follow every alias.
 	Alias *Node
 	// decoded is the value of an !!int, !!float or !!bool scalar as the
 	// library decodes it, or an error if it cannot.
@@ -62,16 +64,26 @@ func (n *Node) Entry(key string) (*Node, *Node) {
 		return nil, nil
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		if n.Content[i].Value == key {
+		if n.Content[i].Resolved().Value == key {
 			return n.Content[i], n.Content[i+1]
 		}
 	}
 	return nil, nil
 }
 
+// Resolved returns the scalar an alias of a scalar refers to, n itself for
+// any other node.
+func (n *Node) Resolved() *Node {
+	if n != nil && n.Alias != nil && n.Alias.Kind == Scalar {
+		return n.Alias
+	}
+	return n
+}
+
 // Text returns the value of a string scalar, and whether n is one. A date
 // counts as a string, as in the schema stage.
 func (n *Node) Text() (string, bool) {
+	n = n.Resolved()
 	if n == nil || n.Kind != Scalar || (n.Tag != "!!str" && n.Tag != "!!timestamp") {
 		return "", false
 	}

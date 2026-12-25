@@ -44,10 +44,10 @@ var bom = []byte{0xEF, 0xBB, 0xBF}
 // left out. The paths are not resolved: whether one leads outside the
 // input, through a link or to a file that exists is for the caller.
 func References(data []byte) []string {
-	if text, ok := utf16Text(data); ok {
+	if text, m, ok := utf16Text(data); ok {
 		// Only XML is read in UTF-16 here; YAML reads it itself.
 		if t := bytes.TrimLeft(text, " \t\r\n"); len(t) > 0 && t[0] == '<' {
-			return paths(xmlRefs(text, utf16Mark))
+			return paths(xmlRefs(text, m))
 		}
 	}
 	m := noMark
@@ -324,10 +324,14 @@ type mark int
 const (
 	noMark mark = iota
 	utf8Mark
-	// utf16Mark is a mark of UTF-16 in either byte order; the text has been
+	// A mark of UTF-16 little-endian or big-endian; the text has been
 	// decoded to UTF-8.
-	utf16Mark
+	utf16LEMark
+	utf16BEMark
 )
+
+// utf16 tells whether m is a mark of UTF-16.
+func (m mark) utf16() bool { return m == utf16LEMark || m == utf16BEMark }
 
 // encodingPattern is the encoding declaration of an XML declaration.
 var encodingPattern = regexp.MustCompile(`\bencoding\s*=\s*(?:"([^"]*)"|'([^']*)')`)
@@ -349,7 +353,7 @@ func xmlRefs(data []byte, m mark) []ref {
 		if err != nil {
 			return nil
 		}
-		if pi, ok := tok.(xml.ProcInst); ok && pi.Target == "xml" && m == utf16Mark {
+		if pi, ok := tok.(xml.ProcInst); ok && pi.Target == "xml" && m.utf16() {
 			// encoding/xml asks the CharsetReader about every label but
 			// UTF-8, which contradicts a mark of UTF-16.
 			if d := encodingPattern.FindSubmatch(pi.Inst); d != nil && strings.EqualFold(string(d[1])+string(d[2]), "utf-8") {
@@ -416,7 +420,15 @@ func charsetReader(label string, in io.Reader, m mark) (io.Reader, error) {
 	label = strings.ToLower(label)
 	switch {
 	case slices.Contains(utf16Labels, label):
-		if m == utf16Mark {
+		// A label of one byte order goes only with the mark of that order.
+		if m.utf16() && (label == "utf-16" || label == "csutf16" ||
+			m == utf16LEMark && (label == "utf-16le" || label == "csutf16le") ||
+			m == utf16BEMark && (label == "utf-16be" || label == "csutf16be")) {
+			return in, nil
+		}
+	case label == "csutf8":
+		// encoding/xml reads every other label of UTF-8 itself.
+		if !m.utf16() {
 			return in, nil
 		}
 	case m != noMark:
@@ -441,21 +453,22 @@ func charsetReader(label string, in io.Reader, m mark) (io.Reader, error) {
 }
 
 // utf16Text returns a document that starts with the byte-order mark of
-// UTF-16 as UTF-8, false if it does not start with one or is not valid
-// UTF-16.
-func utf16Text(data []byte) ([]byte, bool) {
+// UTF-16 as UTF-8, with the mark, false if it does not start with one or is
+// not valid UTF-16.
+func utf16Text(data []byte) ([]byte, mark, bool) {
 	var order binary.ByteOrder
+	m := utf16BEMark
 	switch {
 	case bytes.HasPrefix(data, []byte{0xFE, 0xFF}):
 		order = binary.BigEndian
 	case bytes.HasPrefix(data, []byte{0xFF, 0xFE}):
-		order = binary.LittleEndian
+		order, m = binary.LittleEndian, utf16LEMark
 	default:
-		return nil, false
+		return nil, noMark, false
 	}
 	data = data[2:]
 	if len(data)%2 != 0 {
-		return nil, false
+		return nil, noMark, false
 	}
 	units := make([]uint16, len(data)/2)
 	for i := range units {
@@ -466,16 +479,16 @@ func utf16Text(data []byte) ([]byte, bool) {
 		switch u := units[i]; {
 		case u >= 0xD800 && u < 0xDC00:
 			if i+1 == len(units) || units[i+1] < 0xDC00 || units[i+1] > 0xDFFF {
-				return nil, false
+				return nil, noMark, false
 			}
 			i++
 		case u >= 0xDC00 && u <= 0xDFFF:
-			return nil, false
+			return nil, noMark, false
 		}
 	}
 	var b strings.Builder
 	for _, r := range utf16.Decode(units) {
 		b.WriteRune(r)
 	}
-	return []byte(b.String()), true
+	return []byte(b.String()), m, true
 }
