@@ -16,6 +16,7 @@ func TestParse(t *testing.T) {
 		{"spaces belong to the path", " a b.yaml ", []Line{{1, " a b.yaml "}}},
 		{"byte-order mark once", "\xef\xbb\xbfa.yaml\n\xef\xbb\xbfb.yaml", []Line{{1, "a.yaml"}, {2, "\xef\xbb\xbfb.yaml"}}},
 		{"Git quoting", `"caf\303\251.yaml"` + "\n" + `"a\"b\\c\td.yaml"`, []Line{{1, "café.yaml"}, {2, "a\"b\\c\td.yaml"}}},
+		{"every escape", `"a\ab\bc\nd\ve\ff\rg.yaml"`, []Line{{1, "a\ab\bc\nd\ve\ff\rg.yaml"}}},
 		{"a quote inside is no quoting", `a"b".yaml`, []Line{{1, `a"b".yaml`}}},
 		{"one quote alone", `"`, []Line{{1, `"`}}},
 		{"no trailing newline", "a.yaml", []Line{{1, "a.yaml"}}},

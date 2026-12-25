@@ -48,12 +48,16 @@ func (s *scope) selectChanged(lines []changed.Line, dir string, b *index.Built, 
 	}
 	// The contracts as written, also those the load stage leaves out, read
 	// as masking reads them (Referencing contracts, Referencing a
-	// definition).
+	// definition). One in a file that LOAD_YAML leaves out states no
+	// identity and has the unit of its file.
 	for _, d := range walkDocs(b) {
-		if d.kind != model.KindContract || d.res == nil {
+		if d.kind != model.KindContract {
 			continue
 		}
-		u := d.res.Unit()
+		u := d.file.Unit()
+		if d.res != nil {
+			u = d.res.Unit()
+		}
 		spec := d.root.Get("spec")
 		for _, field := range []string{"client", "api"} {
 			text, _ := scalar(spec.Get(field))
@@ -85,28 +89,26 @@ func (sel *selection) line(p, dir string) {
 	loc := sel.loaded.Locate(abs, trailing)
 	switch loc.Where {
 	case load.Outside:
-	case load.Skipped:
-		sel.namers(loc.Abs, nil)
+	case load.Skipped, load.Special:
+		sel.namers(loc.Spellings, nil)
 	case load.Missing, load.Directory:
 		for _, in := range loc.Inputs {
 			sel.deleted(in)
 		}
-	case load.Special:
-		sel.namers(loc.Abs, nil)
 	case load.Regular:
 		if loc.File == nil {
-			sel.namers(loc.Abs, nil)
+			sel.namers(loc.Spellings, nil)
 			return
 		}
-		sel.file(loc.File, loc.Abs)
+		sel.file(loc.File, loc.Spellings)
 	}
 }
 
 // file adds what a listed file of the inventory selects: the rows of its
 // resources, or of a used data file, and the file itself.
-func (sel *selection) file(f *load.File, abs string) {
+func (sel *selection) file(f *load.File, spellings []string) {
 	used := sel.files.used[f]
-	named := sel.namers(abs, f)
+	named := sel.namers(spellings, f)
 	resourceFile := f.Resource || f.Unparsable && (!f.Syntax || !used)
 	if !resourceFile {
 		if named || used || f.YAMLData() {
@@ -154,7 +156,7 @@ func (sel *selection) resource(r *load.Resource) {
 		}
 		if r.ID.Name == rateLimitName {
 			for _, c := range sel.rateLimited {
-				sel.unit(c, sel.contractEnvs(c))
+				sel.document(c, sel.contractEnvs(c))
 			}
 		}
 	default:
@@ -170,9 +172,19 @@ func (sel *selection) group(g string, e envSet) {
 	for ref, units := range sel.contractsOf {
 		if model.Within(ref, g) {
 			for _, u := range units {
-				sel.unit(u, e)
+				sel.document(u, e)
 			}
 		}
+	}
+}
+
+// document selects the unit of a document: a contract, or for one whose
+// identity cannot be read the unit of its file, which in a bound source is
+// the group of the source without its subgroups (Data files).
+func (sel *selection) document(u finding.Unit, e envSet) {
+	sel.unit(u, e)
+	if u.Kind == finding.UnitFile && u.Grouped {
+		addTo(sel.s.exact, u.Group, e)
 	}
 }
 
@@ -217,10 +229,16 @@ func (sel *selection) deleted(in *load.Input) {
 }
 
 // namers adds the rows of the documents that name a file, directly or
-// through documents, by its file of the inventory or its absolute path,
-// and reports whether there is one. A piped resource names none.
-func (sel *selection) namers(abs string, f *load.File) bool {
-	docs := sel.files.namedAt[abs]
+// through documents, by its file of the inventory or its absolute path in
+// any of its spellings, and reports whether there is one. A piped resource
+// names none.
+func (sel *selection) namers(spellings []string, f *load.File) bool {
+	var docs []walkDoc
+	for _, sp := range spellings {
+		for _, d := range sel.files.namedAt[sp] {
+			docs = appendDoc(docs, d)
+		}
+	}
 	if f != nil {
 		for _, d := range sel.files.namedBy[f] {
 			docs = appendDoc(docs, d)
@@ -238,11 +256,7 @@ func (sel *selection) namers(abs string, f *load.File) bool {
 func (sel *selection) namer(d walkDoc) {
 	r := d.res
 	if r == nil || !r.Known || !r.HasID {
-		u := d.file.Unit()
-		sel.unit(u, allEnvs())
-		if u.Grouped {
-			addTo(sel.s.exact, u.Group, allEnvs())
-		}
+		sel.document(d.file.Unit(), allEnvs())
 		return
 	}
 	u := r.Unit()

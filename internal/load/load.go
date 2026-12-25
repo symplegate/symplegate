@@ -340,6 +340,7 @@ func inventory(inputs []Input) (*tree, error) {
 			if err != nil {
 				return nil, fmt.Errorf("cannot read %s: %w", in.Option(), reason(err))
 			}
+			t.areas[len(t.areas)-1].named = key
 			add(key, &File{Path: written(in.Path, ""), Abs: abs, Input: in, Named: true})
 			continue
 		}

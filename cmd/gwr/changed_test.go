@@ -124,8 +124,16 @@ func TestChangedLineForms(t *testing.T) {
 	}
 	t.Run("absolute path", func(t *testing.T) {
 		dir := changedRepo(t, nil)
-		list := filepath.Join(dir, billing) + "\n"
-		wantFiles(t, list, changedRun(t, list), nil)
+		for _, list := range []string{filepath.Join(dir, billing) + "\n", "/" + billing + "\n"} {
+			wantFiles(t, list, changedRun(t, list), nil)
+		}
+	})
+	// A trailing / after the path of a file input names a directory that
+	// does not exist below that input, not the resource file.
+	t.Run("trailing slash after a file input", func(t *testing.T) {
+		changedRepo(t, nil)
+		list := billing + "/\n"
+		wantFiles(t, list, changedRun(t, list, "--platform", "platform/", "--source", billing, "--source", "groups/sales/"), []string{billing, sales, orders})
 	})
 }
 
@@ -226,6 +234,8 @@ func TestChangedLinks(t *testing.T) {
 		{"file input that is a link", "inputs/billing.yaml\n", linkInput, []string{"inputs/billing.yaml"}},
 		{"target of a file input that is a link", "groups/billing/group.yaml\n", linkInput, nil},
 		{"input through a link with a short name", "groups/sales/gone.yaml\n", short, []string{"s/group.yaml", "s/orders/group.yaml"}},
+		{"directory that an input lies in through a link", "groups\n", short, []string{billing, "s/group.yaml", "s/orders/group.yaml"}},
+		{"directory above the target of a file input that is a link", "groups/billing\n", linkInput, nil},
 		{"input through a link with a long name", "groups/sales/gone.yaml\n", long, []string{"sales-through-a-long-link/group.yaml", "sales-through-a-long-link/orders/group.yaml"}},
 		{"platform through a link", "platform/policies/p.yaml\n", linkedPlatform, append(slices.Clone(allGroups), "pl/policies/p.yaml")},
 	} {
@@ -341,6 +351,74 @@ func TestChangedDataFiles(t *testing.T) {
 	}
 }
 
+// Documents whose identity cannot be read, also those in a file that
+// LOAD_YAML leaves out for anything but a syntax error, take part as
+// written and select the unit of their file: in a bound source the group of
+// the source without its subgroups, otherwise the file itself. A listed
+// file brings its own findings into scope next to the rows of its readable
+// resources: the Group in two.yaml has no finding, its second document
+// lacks kind. All groups bring the findings of the files in bound sources.
+func TestChangedUnreadableDocuments(t *testing.T) {
+	const (
+		extra    = "groups/billing/extra.yaml"
+		override = "groups/billing/group.prod.yaml"
+		reports  = "groups/billing/reports/group.yaml"
+		anon     = "platform/environments/anon.yaml"
+		two      = "groups/sales/two.yaml"
+		left     = "groups/sales/orders/legacy.yaml"
+		noClient = "groups/sales/c2.yaml"
+		anchored = "groups/sales/ly.yaml"
+		broken   = "groups/billing/broken.yaml"
+		unused   = "groups/billing/files/unused.yaml"
+	)
+	h := "apiVersion: gatewright.org/v1alpha1\n"
+	files := map[string]string{
+		"platform/environments/prod.yaml":                       h + "kind: Environment\nmetadata:\n  name: prod\nspec:\n  secretStore: { type: env }\n",
+		"platform/policy-definitions/gwr-rate-limit/1.0.0.yaml": h + "kind: PolicyDefinition\nmetadata:\n  name: gwr-rate-limit\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: envoy\n    filter: envoy.filters.http.gwr_rate_limit\n",
+		anon:                             h + "kind: Environment\nmetadata: {}\nspec:\n  secretStore: { type: env }\n  trust:\n    signers:\n      - name: ci\n        keyless:\n          issuer: https://token.actions.githubusercontent.com\n          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main\n          trustedRoot: ../files/anon-root.json\n",
+		"platform/files/anon-root.json":  "{}\n",
+		extra:                            h + "kind: Group\nmetadata: {}\nspec:\n  owner: team@example.com\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x.internal\n      openapi: files/spec.json\n",
+		"groups/billing/files/spec.json": "{}\n",
+		override:                         h + "kind: GroupOverride\nmetadata:\n  group: &g billing\n  environment: prod\nspec:\n  apis:\n    x:\n      openapi: files/ov.json\n",
+		"groups/billing/files/ov.json":   "{}\n",
+		reports:                          changedGroup("billing/reports"),
+		two:                              h + "kind: Group\nmetadata:\n  name: sales/two\nspec: {}\n---\n" + h + "metadata:\n  name: x\n",
+		left:                             "apiVersion: gatewright.org/v1\nkind: Contract\nspec:\n  client: billing:batch\n  api: sales/orders:orders\n  plan: gold\n",
+		noClient:                         h + "kind: Contract\nspec:\n  api: billing:invoices\n  plan: gold\n",
+		anchored:                         h + "kind: Contract\nspec:\n  client: billing:batch\n  api: far:x\n  plan: gold\n  reason: a\n  reason: b\n  overrides: { requests: 1 }\n",
+		broken:                           "a: [\n",
+		unused:                           "a: 1\n",
+	}
+	bound := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/"}
+	for _, tt := range []struct {
+		name, list string
+		args       []string
+		want       []string
+	}{
+		{"data file named by a Group without name, bound", "groups/billing/files/spec.json\n", bound, []string{billing, extra, override, broken, unused}},
+		{"data file named by a Group without name", "groups/billing/files/spec.json\n", nil, []string{extra}},
+		{"data file named by an Environment without name", "platform/files/anon-root.json\n", nil, []string{anon}},
+		{"data file named in a file LOAD_YAML leaves out, bound", "groups/billing/files/ov.json\n", bound, []string{billing, extra, override, broken, unused}},
+		{"data file named in a file LOAD_YAML leaves out", "groups/billing/files/ov.json\n", nil, []string{override}},
+		{"listed file with a document without kind", two + "\n", nil, []string{two}},
+		{"group referenced by contracts the load stage leaves out", billing + "\n", nil, []string{billing, reports, left, noClient, anchored}},
+		{"group referenced by a contract LOAD_YAML leaves out, bound", billing + "\n", bound, []string{billing, extra, override, reports, broken, unused, sales, anchored, two, noClient, left}},
+		{"gwr-rate-limit and a contract LOAD_YAML leaves out", "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml\n", nil, []string{anchored}},
+		{"gwr-rate-limit and a contract LOAD_YAML leaves out, bound", "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml\n", bound, []string{sales, anchored, two, noClient}},
+		{"resource file LOAD_YAML leaves out for an anchor, bound", override + "\n", bound, []string{billing, extra, override, reports, broken, unused, sales, anchored, two, noClient, left}},
+		{"resource file LOAD_YAML leaves out for a duplicate key", anchored + "\n", nil, []string{billing, extra, override, reports, broken, sales, orders, two, left, noClient, anchored, unused}},
+		{"all groups with bound sources", "platform/environments/prod.yaml\n", bound, []string{billing, extra, override, reports, broken, unused, sales, orders, two, left, noClient, anchored}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			changedRepo(t, files)
+			want := slices.Clone(tt.want)
+			slices.Sort(want)
+			want = slices.Compact(want)
+			wantFiles(t, tt.list, changedRun(t, tt.list, tt.args...), want)
+		})
+	}
+}
+
 // A changed PolicyDefinition selects the groups that reference its name as
 // written, in every place an entry or a name of a definition can stand,
 // also in documents or parts that the load stage or SCHEMA leaves out, and
@@ -432,12 +510,21 @@ func TestChangedDefinitionReferences(t *testing.T) {
 
 // On a file system that ignores letter case, a line lies in an input whose
 // directory it names in another letter case, as the inputs match each
-// other; below that directory, the case must match.
+// other, and inputs that spell a directory in another case share it as
+// they do on disk; below the directory of an input, the case must match.
 func TestChangedLetterCase(t *testing.T) {
-	changedRepo(t, nil)
+	changedRepo(t, map[string]string{
+		"groups/sales/extra.yaml":           changedGroup("extra"),
+		"groups/billing/extra/support.yaml": changedGroup("support") + "  apis:\n    a:\n      host: a.example.com\n      upstream: https://a.internal\n      openapi: gone.json\n",
+	})
 	if _, err := os.Stat("GROUPS/billing/group.yaml"); err != nil {
 		t.Skip("the file system compares letter case")
 	}
+	symlink(t, "sales", "groups/alias")
+	every := []string{billing, sales, orders, "groups/sales/extra.yaml", "groups/billing/extra/support.yaml"}
+	nested := []string{"--platform", "platform/", "--source", "groups/", "--source", "sales=groups/sales/"}
+	shared := []string{"--platform", "platform/", "--source", "sales=groups/sales/group.yaml", "--source", "extra=GROUPS/sales/extra.yaml"}
+	fileInDir := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "support=GROUPS/billing/extra/support.yaml"}
 	for _, tt := range []struct {
 		name, list string
 		args       []string
@@ -445,13 +532,105 @@ func TestChangedLetterCase(t *testing.T) {
 	}{
 		{"input in another case than the line", "groups/billing/group.yaml\n", []string{"--platform", "platform/", "--source", "Groups/"}, []string{"Groups/billing/group.yaml"}},
 		{"line in another case than the input", "Groups/billing/group.yaml\n", nil, []string{billing}},
-		{"missing path in another case than the input", "Groups/gone.yaml\n", nil, allGroups},
-		{"case below the input directory", "groups/Billing/group.yaml\n", nil, allGroups},
+		{"missing path in another case than the input", "Groups/gone.yaml\n", nil, every},
+		{"case below the input directory", "groups/Billing/group.yaml\n", nil, every},
+		{"case below the outer of nested inputs", "groups/Sales/gone.yaml\n", nested, every},
+		{"file inputs that share a directory in another case", "groups/sales/gone.yaml\n", shared, []string{sales, "GROUPS/sales/extra.yaml"}},
+		{"file input in another case in a directory input", "groups/billing/extra/gone.yaml\n", fileInDir, []string{billing}},
+		{"directory of a file input in another case", "groups/billing/extra\n", fileInDir, []string{billing, "GROUPS/billing/extra/support.yaml"}},
+		{"file input named in another case", "groups/billing/GROUP.yaml\n", []string{"--platform", "platform/", "--source", "billing=groups/billing/GROUP.yaml", "--source", "sales=groups/sales/"}, []string{"groups/billing/GROUP.yaml"}},
+		{"link in another case that an input runs through", "GROUPS/alias/gone.yaml\n", []string{"--platform", "platform/", "--source", "groups/", "--source", "sales=groups/alias/"}, []string{"groups/alias/group.yaml", "groups/alias/orders/group.yaml"}},
+		{"input written in another case through a link", "groups/alias/gone.yaml\n", []string{"--platform", "platform/", "--source", "groups/", "--source", "sales=GROUPS/alias/"}, []string{"GROUPS/alias/group.yaml", "GROUPS/alias/orders/group.yaml"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			want := slices.Clone(tt.want)
 			slices.Sort(want)
 			wantFiles(t, tt.list, changedRun(t, tt.list, tt.args...), want)
+		})
+	}
+	// The input a named file belongs to is decided in the same way.
+	t.Run("named file below a file input in another case", func(t *testing.T) {
+		var got []string
+		for _, f := range validateFiles(t, fileInDir...) {
+			if strings.HasPrefix(f, "FILE_LOCATION") || strings.HasPrefix(f, "POLICY_FILE_NOT_FOUND") {
+				got = append(got, f)
+			}
+		}
+		equalFindings(t, got, []string{`FILE_LOCATION GROUPS/billing/extra/support.yaml:11:16 apis.a.openapi: "GROUPS/billing/extra/gone.json" belongs to --source billing=groups/billing/`})
+	})
+}
+
+// A file input whose name starts with "." is read, so a line that names it
+// selects as that resource file; another such name next to it names
+// nothing an input reads.
+func TestChangedDotFileInput(t *testing.T) {
+	const draft = "groups/sales/.draft.yaml"
+	changedRepo(t, map[string]string{draft: changedGroup("drafts"), "groups/sales/.other.yaml": changedGroup("other")})
+	args := []string{"--platform", "platform/", "--source", "groups/", "--source", draft}
+	wantFiles(t, draft, changedRun(t, draft+"\n", args...), []string{draft})
+	wantFiles(t, "groups/sales/.other.yaml", changedRun(t, "groups/sales/.other.yaml\n", args...), nil)
+}
+
+// A value names a path in the spelling of its own input. A line finds it
+// in the spelling of every input the line lies in, also when one input
+// writes a directory through a link and another does not.
+func TestChangedSpellings(t *testing.T) {
+	api := func(name, value string) string {
+		return "    " + name + ":\n      host: " + name + ".example.com\n      upstream: https://" + name + ".internal\n      openapi: " + value + "\n"
+	}
+	for _, tt := range []struct {
+		name  string
+		files map[string]string
+		links [][2]string
+		args  []string
+		lines []string
+		want  []string
+	}{
+		{
+			"input written through a link",
+			map[string]string{billing: changedGroup("billing") + "  apis:\n" + api("a", "link.json")},
+			[][2]string{{"groups/billing", "b"}, {"files/x.json", "groups/billing/link.json"}},
+			[]string{"--platform", "platform/", "--source", "billing=b/"},
+			[]string{"groups/billing/link.json", "b/link.json"},
+			[]string{"b/group.yaml"},
+		},
+		{
+			"value of an outer input into an inner input written through a link",
+			map[string]string{billing: changedGroup("billing") + "  apis:\n" + api("a", "../sales/slink.json")},
+			[][2]string{{"groups/sales", "s"}, {"files/x.json", "groups/sales/slink.json"}},
+			[]string{"--platform", "platform/", "--source", "groups/", "--source", "sales=s/"},
+			[]string{"groups/sales/slink.json"},
+			[]string{billing},
+		},
+		{
+			"file input written through a link next to a directory input",
+			map[string]string{"groups/billing/extra.yaml": changedGroup("extra") + "  apis:\n" + api("a", "link.json")},
+			[][2]string{{"groups/billing", "b"}, {"files/x.json", "groups/billing/link.json"}},
+			[]string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "extra=b/extra.yaml"},
+			[]string{"groups/billing/link.json", "b/link.json"},
+			[]string{"b/extra.yaml"},
+		},
+		{
+			"dot name in an input written through a link",
+			map[string]string{billing: changedGroup("billing") + "  apis:\n" + api("a", ".hidden/x.json"), "groups/billing/.hidden/x.json": "{}\n"},
+			[][2]string{{"groups/billing", "b"}},
+			[]string{"--platform", "platform/", "--source", "billing=b/"},
+			[]string{"groups/billing/.hidden/x.json"},
+			[]string{"b/group.yaml"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			files := map[string]string{"groups/billing/files/x.json": "{}\n", "groups/sales/files/x.json": "{}\n"}
+			for k, v := range tt.files {
+				files[k] = v
+			}
+			changedRepo(t, files)
+			for _, l := range tt.links {
+				symlink(t, l[0], l[1])
+			}
+			for _, line := range tt.lines {
+				wantFiles(t, line, changedRun(t, line+"\n", tt.args...), tt.want)
+			}
 		})
 	}
 }

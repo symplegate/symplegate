@@ -25,9 +25,11 @@ type area struct {
 	// written is the directory as findings write it.
 	written string
 	// dir is true for an input that names a directory; file is the file a
-	// file input names, absolute and lexically cleaned.
-	dir  bool
-	file string
+	// file input names, absolute and lexically cleaned, and named its key
+	// in the inventory.
+	dir   bool
+	file  string
+	named entryKey
 }
 
 // newArea returns the area of an input. The area of a file input is the
@@ -58,10 +60,12 @@ type tree struct {
 	lists   map[string][]fs.DirEntry
 	listErr map[string]error
 	byPath  map[string]*File
-	// areaIDs holds the areas by the identity of their directory, and
-	// above the identities of the directories above the path of each input,
-	// both built when a line of --changed-files is first located.
+	// areaIDs holds the areas by the identity of their directory, linkIDs
+	// the identities of the symbolic links that the paths of the inputs as
+	// written run through, and above the identities of the directories above
+	// the path of each input, all built when first needed.
 	areaIDs map[any][]*area
+	linkIDs map[any]bool
 	above   map[*Input]map[any]bool
 }
 
@@ -481,31 +485,62 @@ func (t *tree) lookup(p string) *File {
 }
 
 // owners returns the inputs a path below the area a belongs to: the input
-// of its file in the inventory; else the directory input with the longest
-// path that holds it; else the file inputs with the longest directory that
-// holds it, which share it.
+// of its file in the inventory; else the directory input whose directory
+// lies deepest on the path; else the file inputs whose directory lies
+// deepest on it, which share it. Directories are compared by identity, so
+// that the spelling of an input, through links or in another letter case,
+// does not matter.
 func (t *tree) owners(a area, rel string, f *File) []*Input {
 	if f != nil {
 		return []*Input{f.Input}
 	}
-	real := a.real
-	if rel != "" {
-		real = filepath.Join(a.real, filepath.FromSlash(rel))
-	}
-	var best []*Input
-	bestLen, bestDir := -1, false
-	for _, b := range t.areas {
-		if _, ok := below(b.real, real); !ok {
-			continue
-		}
-		switch {
-		case b.dir && (!bestDir || len(b.real) > bestLen):
-			best, bestLen, bestDir = []*Input{b.in}, len(b.real), true
-		case !b.dir && !bestDir && len(b.real) > bestLen:
-			best, bestLen = []*Input{b.in}, len(b.real)
-		case !b.dir && !bestDir && len(b.real) == bestLen:
-			best = append(best, b.in)
+	ids := t.identities()
+	var files []*Input
+	filesAt := -1
+	for i, id := range t.chain(a, rel) {
+		for _, b := range ids[id] {
+			if b.dir {
+				return []*Input{b.in}
+			}
+			if filesAt < 0 || filesAt == i {
+				files, filesAt = append(files, b.in), i
+			}
 		}
 	}
-	return best
+	return files
+}
+
+// chain returns the identities of the directories a path below the area a
+// lies in, deepest first: those that rel names below the directory of a,
+// as far as each segment equals an entry of its directory exactly and is a
+// directory, not a link, then that directory and every directory above it
+// with links resolved. Below a directory that cannot be listed, a segment
+// counts if it is a directory.
+func (t *tree) chain(a area, rel string) []any {
+	var ids []any
+	dir := a.abs
+	for _, seg := range segments(rel) {
+		if entries, err := t.list(dir); err == nil {
+			i := slices.IndexFunc(entries, func(e fs.DirEntry) bool { return e.Name() == seg })
+			if i < 0 || !entries[i].IsDir() {
+				break
+			}
+		}
+		dir = filepath.Join(dir, seg)
+		info, err := os.Lstat(dir)
+		if err != nil || !info.IsDir() {
+			break
+		}
+		ids = append(ids, dirID(info, dir))
+	}
+	slices.Reverse(ids)
+	for d := a.real; ; d = filepath.Dir(d) {
+		if info, err := os.Stat(d); err == nil {
+			ids = append(ids, dirID(info, d))
+		}
+		if d == filepath.Dir(d) {
+			break
+		}
+	}
+	return ids
 }
