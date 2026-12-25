@@ -155,7 +155,8 @@ type entryWalk struct {
 	schemas map[string][]any
 }
 
-// run walks docs; of definitions, only the configSchemas are recorded.
+// run walks docs in two passes: the first records the refs of every entry
+// and the configSchemas of every definition, the second calls the visitors.
 func (w *entryWalk) run(docs []walkDoc) {
 	w.refs, w.schemas = map[string][]string{}, map[string][]any{}
 	for _, collect := range []bool{true, false} {
@@ -226,7 +227,7 @@ func indexMasks(b *index.Built, masks map[finding.Position][]maskedPath) maskInd
 	for p, ms := range masks {
 		d, ok := idx.doc(p)
 		if !ok {
-			continue // every node that masks walks is in a resource's document
+			continue // a node of a file that LOAD_YAML leaves out: no message names a path there
 		}
 		if byDoc[d] == nil {
 			byDoc[d] = map[string]string{}

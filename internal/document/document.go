@@ -32,8 +32,9 @@ var namespaces = map[string]bool{
 // bom is the byte-order mark of UTF-8.
 var bom = []byte{0xEF, 0xBB, 0xBF}
 
-// References returns the paths a document refers to, each once and in the
-// order they are written: every $ref, then the entries of extends. Each
+// References returns the paths a document refers to, each once and in a
+// fixed order: every $ref in pre-order, the $ref of a map before those
+// below it and otherwise as written, then the entries of extends. Each
 // $ref with a string value counts, also the first of two equal keys and one
 // whose value is a YAML alias of a string. A $ref
 // and an XML location are URI references: what follows # or ? is cut off
@@ -242,7 +243,7 @@ func pairs(n *source.Node, f func(key string, value *source.Node)) {
 	}
 }
 
-// nodeRefs returns the $ref values below root in the order they are written,
+// nodeRefs returns the $ref values below root in pre-order,
 // then the entries of extends at the root and in the items of overrides.
 // Each node is visited once, also when aliases reach it several times, so
 // that aliases cannot make the walk grow beyond the size of the document.
@@ -337,7 +338,7 @@ var encodingPattern = regexp.MustCompile(`\bencoding\s*=\s*(?:"([^"]*)"|'([^']*)
 // differs from its byte-order mark (spec 001, Files, How references are
 // read).
 func xmlRefs(data []byte, m mark) []ref {
-	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec := xml.NewDecoder(bytes.NewReader(tightDeclaration(data)))
 	dec.CharsetReader = func(label string, in io.Reader) (io.Reader, error) { return charsetReader(label, in, m) }
 	var out []ref
 	for {
@@ -385,10 +386,32 @@ var cp1252 = [32]rune{
 	0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178,
 }
 
+// spaceAroundEq is the encoding declaration with the white space around "="
+// that XML allows.
+var spaceAroundEq = regexp.MustCompile(`\bencoding\s*=\s*`)
+
+// tightDeclaration removes the white space around "=" of the encoding
+// declaration in the XML declaration, which encoding/xml would not see, so
+// that it asks the CharsetReader about every label.
+func tightDeclaration(data []byte) []byte {
+	start := len(data) - len(bytes.TrimLeft(data, " \t\r\n"))
+	rest := data[start:]
+	if len(rest) < 6 || !bytes.HasPrefix(rest, []byte("<?xml")) || !strings.ContainsRune(" \t\r\n", rune(rest[5])) {
+		return data
+	}
+	end := bytes.Index(rest, []byte("?>"))
+	if end < 0 {
+		return data
+	}
+	out := append([]byte{}, data[:start]...)
+	out = append(out, spaceAroundEq.ReplaceAll(rest[:end], []byte("encoding="))...)
+	return append(out, rest[end:]...)
+}
+
 // charsetReader returns the UTF-8 text of an XML document that declares the
-// encoding label. fromUTF16 tells that the document was in UTF-16 and is
-// UTF-8 already. Any other encoding is an error, so the document refers to
-// nothing.
+// encoding label. m is the byte-order mark of the document; after a mark of
+// UTF-16 the text is UTF-8 already. Any other encoding, and one that
+// contradicts the mark, is an error, so the document refers to nothing.
 func charsetReader(label string, in io.Reader, m mark) (io.Reader, error) {
 	label = strings.ToLower(label)
 	switch {

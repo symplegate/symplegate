@@ -96,7 +96,7 @@ type Result struct {
 	Findings []finding.Finding
 	// LeftOut are the documents of the files that LOAD_YAML leaves out for
 	// a problem other than syntax, such as an anchor, in file order. They
-	// are no resources; masking reads the marks of their definitions.
+	// are no resources; masking and the Files stage walk them as written.
 	LeftOut []*source.Document
 	// tree is what the walk knows about the inputs, for Resolve.
 	tree *tree

@@ -417,3 +417,34 @@ func TestFilesUnlistableInAnotherInput(t *testing.T) {
 		`FILE_LOCATION x/a.yaml:11:16 apis.invoices.openapi: "x/sub/locked/f.json" belongs to --source sales=x/sub/b.yaml`,
 	})
 }
+
+// A path into another directory input through a directory that cannot be
+// listed still uses the file that input lists, so the mistake gives one
+// finding, for a named value and for a reference.
+func TestFilesUnlistableIntoADirectoryInput(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	for _, named := range []bool{true, false} {
+		t.Run(map[bool]string{true: "named", false: "referred to"}[named], func(t *testing.T) {
+			files := map[string]string{
+				"x/locked/sales/group.yaml": "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n",
+				"x/locked/sales/q.yaml":     filesOpenAPI,
+			}
+			want := []string{`FILE_LOCATION x/a.yaml:11:16 apis.invoices.openapi: "x/locked/sales/q.yaml" belongs to --source sales=x/locked/sales/`}
+			if named {
+				files["x/a.yaml"] = filesGroup("locked/sales/q.yaml")
+			} else {
+				files["x/a.yaml"] = filesGroup("spec.yaml")
+				files["x/spec.yaml"] = filesOpenAPI + "components:\n  schemas:\n    Q: { $ref: locked/sales/q.yaml }\n"
+				want = nil
+			}
+			filesRepo(t, files)
+			if err := os.Chmod("x/locked", 0o311); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Chmod("x/locked", 0o755) })
+			equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=x/a.yaml", "--source", "sales=x/locked/sales/"), want)
+		})
+	}
+}

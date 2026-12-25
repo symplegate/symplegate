@@ -196,6 +196,10 @@ func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 	}
 	if w.regular() {
 		res.File = t.key(res.Abs)
+	} else if !mine {
+		// The lenient walk stops at a directory it cannot list; the input
+		// that lists the file decides whether the text uses it.
+		res.File = t.lookup(res.Abs)
 	}
 	if w.link >= 0 {
 		res.Problem = PathLink
