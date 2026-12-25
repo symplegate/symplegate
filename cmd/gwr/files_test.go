@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -558,9 +559,10 @@ func TestFilesLinkToAnUnlistableDirectory(t *testing.T) {
 }
 
 // A value or a reference that goes through a link below its input into the
-// directory of another input still uses the file its text names when a
-// directory on the way after the link can be searched but not listed (spec
-// 001, Files, A wrong path still uses its file): the mistake is one
+// directory of an input still uses the file its text names when a directory
+// on the way after the link can be searched but not listed (spec 001, Files,
+// A wrong path still uses its file), also through a second link in that
+// directory into a subdirectory of an input: the mistake is one
 // FILE_LOCATION or none, without FILE_UNUSED, and a --changed-files line for
 // the file selects the group that names it, shown by its GROUP_OWNER.
 func TestFilesLinkIntoAnUnlistableInput(t *testing.T) {
@@ -569,34 +571,56 @@ func TestFilesLinkIntoAnUnlistableInput(t *testing.T) {
 	}
 	sales := "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n"
 	owner := `GROUP_OWNER groups/billing/group.yaml:6:10 owner: must be a single e-mail address without display name`
+	unused := `FILE_UNUSED locked/sales/files/x.yaml:1:1 no resource names this file, and no document it names refers to it`
+	through := func(p string) string {
+		return `FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/` + p + `" goes through the symbolic link "groups/billing/lk"`
+	}
 	for _, tt := range []struct {
-		name, openapi, file string
-		want                []string
+		// openapi is the value; with ref, it is files/spec.yaml, which
+		// refers to ref. second is a link in locked to target.
+		name, openapi, ref, file, second, target string
+		want                                     []string
 	}{
-		{name: "named", openapi: "lk/sales/files/x.yaml", file: "locked/sales/files/x.yaml", want: []string{
-			owner,
-			`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/lk/sales/files/x.yaml" goes through the symbolic link "groups/billing/lk"`,
-		}},
-		{name: "referred to", openapi: "files/spec.yaml", file: "locked/sales/files/r.yaml", want: []string{owner}},
+		{name: "named", openapi: "lk/sales/files/x.yaml", file: "locked/sales/files/x.yaml",
+			want: []string{owner, through("lk/sales/files/x.yaml")}},
+		{name: "referred to", ref: "../lk/sales/files/x.yaml", file: "locked/sales/files/x.yaml",
+			want: []string{owner}},
+		{name: "named through a second link into another input", openapi: "lk/mid/x.yaml", file: "locked/sales/files/x.yaml",
+			second: "locked/mid", target: "sales/files", want: []string{owner, through("lk/mid/x.yaml")}},
+		{name: "named through a second link into its own input", openapi: "lk/back/x.yaml", file: "groups/billing/files/x.yaml",
+			second: "locked/back", target: "../groups/billing/files", want: []string{owner, through("lk/back/x.yaml")}},
+		{name: "referred to through a second link", ref: "../lk/mid/x.yaml", file: "locked/sales/files/x.yaml",
+			second: "locked/mid", target: "sales/files", want: []string{owner}},
+		{name: "named through a second link in another letter case", openapi: "lk/MID/x.yaml", file: "locked/sales/files/x.yaml",
+			second: "locked/mid", target: "sales/files", want: []string{owner, through("lk/MID/x.yaml"), unused}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			openapi := tt.openapi
 			files := map[string]string{
-				"groups/billing/group.yaml": strings.Replace(filesGroup(tt.openapi), "owner: team-billing@example.com", "owner: Team <team-billing@example.com>", 1),
-				"locked/sales/group.yaml":   sales,
-				tt.file:                     filesOpenAPI,
+				"locked/sales/group.yaml": sales,
+				tt.file:                   filesOpenAPI,
 			}
-			if tt.openapi == "files/spec.yaml" {
-				files["groups/billing/files/spec.yaml"] = "openapi: 3.1.0\ninfo: { title: Invoices, version: 1.0.0 }\npaths: {}\ncomponents:\n  schemas:\n    T: { $ref: ../lk/sales/files/r.yaml }\n"
+			if tt.ref != "" {
+				openapi = "files/spec.yaml"
+				files["groups/billing/files/spec.yaml"] = "openapi: 3.1.0\ninfo: { title: Invoices, version: 1.0.0 }\npaths: {}\ncomponents:\n  schemas:\n    T: { $ref: " + tt.ref + " }\n"
 			}
+			files["groups/billing/group.yaml"] = strings.Replace(filesGroup(openapi), "owner: team-billing@example.com", "owner: Team <team-billing@example.com>", 1)
 			filesRepo(t, files)
 			symlink(t, "../../locked", "groups/billing/lk")
+			if tt.second != "" {
+				symlink(t, tt.target, tt.second)
+			}
 			if err := os.Chmod("locked", 0o311); err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { os.Chmod("locked", 0o755) })
 			inputs := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=locked/sales/"}
 			equalFindings(t, validateFiles(t, inputs...), tt.want)
-			wantFiles(t, tt.file, changedRun(t, tt.file+"\n", inputs...), []string{"groups/billing/group.yaml"})
+			selects := []string{"groups/billing/group.yaml"}
+			if slices.Contains(tt.want, unused) {
+				selects = []string{tt.file}
+			}
+			wantFiles(t, tt.file, changedRun(t, tt.file+"\n", inputs...), selects)
 		})
 	}
 }

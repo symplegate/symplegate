@@ -347,9 +347,11 @@ type walked struct {
 	link int
 	// missing is true if a segment names nothing, or a segment before the
 	// last names no directory; fold is a name the directory lists for it in
-	// another letter case.
-	missing bool
-	fold    string
+	// another letter case. unlisted is true if a lenient walk stopped at a
+	// directory it cannot list.
+	missing  bool
+	fold     string
+	unlisted bool
 	// mode is the type of what the last segment names.
 	mode fs.FileMode
 }
@@ -381,7 +383,7 @@ func (t *tree) walk(start string, segs []string, mode walkMode) (walked, error) 
 			if mode == strict || mode == strictUntilLink && w.link < 0 {
 				return w, err
 			}
-			w.missing = true
+			w.missing, w.unlisted = true, true
 			return w, nil
 		}
 		var entry fs.DirEntry
@@ -467,9 +469,9 @@ func (t *tree) key(p string) *File {
 // p writes below the directory it shares with from must equal the entries
 // of their directories exactly, so that letter case never leads into
 // another input (spec 001, Files, Nested inputs). If no directory on p as
-// written is an area's, p may run through a link above every input
-// directory, so it is tried once more with the links of its existing part
-// resolved.
+// written is an area's, or the walk from it stops at a directory that
+// cannot be listed, p may run through a link that leads elsewhere, so it is
+// tried once more with the links of its existing part resolved.
 func (t *tree) lookup(from, p string) *File {
 	if f, found := t.lookupFrom(from, p); found {
 		return f
@@ -497,7 +499,8 @@ func (t *tree) lookup(from, p string) *File {
 }
 
 // lookupFrom is lookup without resolving the links of p; found reports
-// whether a directory on p is an area's.
+// whether a directory on p is an area's and decides: one from which the
+// walk stops at a directory it cannot list does not.
 func (t *tree) lookupFrom(from, p string) (f *File, found bool) {
 	ids := t.identities()
 	anchor := common(from, p)
@@ -509,7 +512,7 @@ func (t *tree) lookupFrom(from, p string) (f *File, found bool) {
 					return nil, true
 				}
 				if w, _ := t.walk(as[0].abs, rest, lenient); !w.regular() {
-					return nil, true
+					return nil, !w.unlisted
 				}
 				return t.key(p), true
 			}
