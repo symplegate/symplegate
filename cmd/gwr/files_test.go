@@ -624,3 +624,40 @@ func TestScopePipedDataFile(t *testing.T) {
 		}
 	}
 }
+
+// A file input is no -f input: under -f, its file findings stay out of
+// scope like those of any file of the inventory. Where --group also brings
+// the copy an input reads, both copies are reported, each at its own path
+// (spec 001, -f).
+func TestScopePipedFileInputs(t *testing.T) {
+	dir := filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":         filesGroup("specs/openapi.yaml"),
+		"groups/billing/specs/openapi.yaml": filesOpenAPI,
+		"groups/billing/extra.yaml":         "a: [\n",
+		"groups/billing/noname.yaml":        "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata: {}\nspec: {}\n",
+		"drafts/sales.yaml":                 strings.NewReplacer("name: billing", "name: sales", "invoices.example.com", "sales.example.com").Replace(filesGroup("../groups/billing/specs/openapi.yaml")),
+	})
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/billing/group.yaml",
+		"--source", "groups/billing/extra.yaml", "--source", "groups/billing/noname.yaml", "-f", "drafts/sales.yaml"), nil)
+
+	abs := filepath.ToSlash(filepath.Join(dir, "groups/billing/extra.yaml"))
+	for _, tt := range []struct {
+		piped string
+		want  []string
+	}{
+		{"groups/billing/extra.yaml", []string{"LOAD_YAML groups/billing/extra.yaml:2:1 the file is not valid YAML"}},
+		{abs, []string{
+			"LOAD_YAML " + abs + ":2:1 the file is not valid YAML",
+			"LOAD_YAML groups/billing/extra.yaml:2:1 the file is not valid YAML",
+		}},
+	} {
+		got := validateFiles(t, "--platform", "platform/", "--source", "billing=groups/billing/", "--group", "billing", "-f", tt.piped)
+		var loadYAML []string
+		for _, f := range got {
+			if strings.HasPrefix(f, "LOAD_YAML ") {
+				loadYAML = append(loadYAML, f)
+			}
+		}
+		equalFindings(t, loadYAML, tt.want)
+	}
+}
