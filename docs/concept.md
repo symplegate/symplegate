@@ -680,7 +680,7 @@ Not pursued: D, because every new contract and override also changes a list in `
 - **Checks on data files.** `FILE_LOCATION` no longer checks the purpose of a directory, only that a named file lies inside the input of its resource. `FILE_UNUSED` covers only YAML files below a directory input (spec 001).
 - **Fewer suppressed findings.** Without the path, `gwr` cannot tell what an unreadable file was meant to define, so findings that only follow from the missing resource are reported as well (spec 001, Follow-up findings).
 - **Finer approval inside a group.** A separate owner for `contracts/` works today because a contract can lie nowhere else. Inside a source, any file may hold one.
-- **Deleted files and changed identities without a base.** `--changed-files` cannot tell what a deleted path was or what identity a changed file had. With `--base` it reads the file there; without, a deleted path selects everything the path's source may define, and a changed file selects by what it holds now, so the resources that reference an identity renamed in place are reported only by a run without `--changed-files`.
+- **Deleted files and changed identities.** `--changed-files` cannot tell what a deleted path was or what identity a changed file had; spec 001 does not read the file in `--base`. A deleted path selects everything the path's source may define, and a changed file selects by what it holds now, so a run without `--changed-files` reports the resources that reference an identity renamed in place.
 - **The same look of every configuration repository,** unless teams follow a recommended layout voluntarily.
 
 **What is gained.**
