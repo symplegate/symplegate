@@ -24,8 +24,10 @@ type area struct {
 	abs, real string
 	// written is the directory as findings write it.
 	written string
-	// dir is true for an input that names a directory.
-	dir bool
+	// dir is true for an input that names a directory; file is the file a
+	// file input names, absolute and lexically cleaned.
+	dir  bool
+	file string
 }
 
 // newArea returns the area of an input. The area of a file input is the
@@ -36,6 +38,7 @@ type area struct {
 func newArea(in *Input, abs, real string, dir bool) area {
 	a := area{in: in, abs: abs, real: real, written: written(in.Path, ""), dir: dir}
 	if !dir {
+		a.file = abs
 		a.abs, a.written = filepath.Dir(abs), path.Dir(a.written)
 		a.real = a.abs
 		if r, err := filepath.EvalSymlinks(a.abs); err == nil {
@@ -55,6 +58,11 @@ type tree struct {
 	lists   map[string][]fs.DirEntry
 	listErr map[string]error
 	byPath  map[string]*File
+	// areaIDs holds the areas by the identity of their directory, and
+	// above the identities of the directories above the path of each input,
+	// both built when a line of --changed-files is first located.
+	areaIDs map[any][]*area
+	above   map[*Input]map[any]bool
 }
 
 // Origin is where a path is resolved from: a directory and the input whose

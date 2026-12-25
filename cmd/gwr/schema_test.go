@@ -323,7 +323,7 @@ func unscoped(args []string) (rest, piped []string, scoped bool) {
 	for i := 0; i < len(args); i++ {
 		name, value, inline := strings.Cut(args[i], "=")
 		switch name {
-		case "--group", "--env", "-f", "--file":
+		case "--group", "--env", "-f", "--file", "--changed-files":
 			scoped = true
 			if !inline && i+1 < len(args) {
 				i++

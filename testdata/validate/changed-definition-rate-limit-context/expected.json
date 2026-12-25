@@ -1,0 +1,81 @@
+{
+  "findings": [
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/sales/orders/contracts/billing/billing-app.orders.yaml",
+      "line": 4,
+      "column": 11,
+      "message": "client: group \"billing\" is not loaded, so client \"billing-app\" is not checked"
+    },
+    {
+      "code": "CONTRACT_PLAN",
+      "severity": "error",
+      "file": "groups/sales/orders/contracts/billing/billing-app.orders.yaml",
+      "line": 6,
+      "column": 9,
+      "message": "plan \"platinum\" does not exist in api orders"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/sales/orders/contracts/x.yaml",
+      "line": 5,
+      "column": 8,
+      "message": "api: group \"billing\" is not loaded, so api \"invoices\" is not checked"
+    },
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/sales/orders/contracts/x.yaml",
+      "line": 7,
+      "column": 26,
+      "message": "overrides.requests: must be an integer"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/sales/orders/group.prod.yaml",
+      "line": 8,
+      "column": 25,
+      "message": "apis.orders.upstreamTls: needs an https upstream (in prod)"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/sales/orders/group.test.yaml",
+      "line": 8,
+      "column": 25,
+      "message": "apis.orders.upstreamTls: needs an https upstream (in test)"
+    },
+    {
+      "code": "GROUP_OWNER",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 6,
+      "column": 10,
+      "message": "owner: must be a single e-mail address without display name"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "clients.orders-app: client sales/orders:orders-app is not compared with the clients of the groups that are not loaded"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 11,
+      "column": 13,
+      "message": "apis.orders.host: api sales/orders:orders is not compared with the hosts of the groups that are not loaded"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 6
+  }
+}

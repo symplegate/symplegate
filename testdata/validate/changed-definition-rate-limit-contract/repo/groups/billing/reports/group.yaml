@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing/reports
+spec:
+  owner: Reports <reports@example.com>
+  apis:
+    reports:
+      host: reports.example.com
+      upstream: https://reports.internal

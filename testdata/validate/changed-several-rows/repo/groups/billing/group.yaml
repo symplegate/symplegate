@@ -1,0 +1,43 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+  labels: { team: billing }  # optional
+spec:
+  owner: Billing <team-billing@example.com>
+
+  clients:                                 # billing as consumer
+    billing-app: {}                        # clientId defaults to the name
+    billing-batch:
+      clientId: billing-batch-2024         # optional override
+
+  apis:                                    # billing as provider
+    tls:
+      host: tls.example.com
+      upstream: https://tls.internal
+      upstreamTls: { clientCertificate: { credential: c } }
+      openapi: ../sales/orders/contracts/billing/billing-app.orders.yaml
+    invoices:
+      description: Create and query invoices for partners
+      openapi: files/api-specs/invoices/1.4.2/openapi.yaml
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      labels: { exposure: partner }
+      plans:
+        basic: { rateLimit: { requests: 10, per: 1s } }
+        gold:  { rateLimit: { requests: 100, per: 1s } }
+      policies:
+        - ref: gwr-jwt@1
+          config: { issuer: https://login.example.com, audiences: [invoices] }
+        - ref: gwr-oas-validation@1            # takes the document from openapi (spec 008)
+      routes:
+        - path: /invoices
+          methods: [POST]
+          policies:
+            - ref: gwr-rate-limit@1
+              config: { requests: 5, per: 1s }
+
+  policies: {}                             # optional named policies of the group
+  policyBindings: {}                       # optional bindings for the group's subtree
+  exemptions: {}                           # optional exemptions from the group's bindings and rulesets
+  rulesets: {}                             # optional rules for API definitions in the group's subtree (spec 008)

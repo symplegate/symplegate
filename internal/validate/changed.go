@@ -29,6 +29,9 @@ type selection struct {
 	definitionsOf map[string]map[string]bool
 	// contracts holds the contracts of the base by their unit key.
 	contracts map[string]*model.Contract
+	// rateLimited are the units of the contracts with overrides, which
+	// reference gwr-rate-limit.
+	rateLimited []finding.Unit
 }
 
 // selectChanged adds the scope that lines select. dir is the working
@@ -43,16 +46,23 @@ func (s *scope) selectChanged(lines []changed.Line, dir string, b *index.Built, 
 		definitionsOf: referencedDefinitions(walkDocs(b)),
 		contracts:     map[string]*model.Contract{},
 	}
-	for _, r := range b.Loaded.Resources {
-		if r.Kind != model.KindContract || !r.Known || r.Doc == nil {
+	// The contracts as written, also those the load stage leaves out, read
+	// as masking reads them (Referencing contracts, Referencing a
+	// definition).
+	for _, d := range walkDocs(b) {
+		if d.kind != model.KindContract || d.res == nil {
 			continue
 		}
-		spec := r.Doc.Root.Get("spec")
+		u := d.res.Unit()
+		spec := d.root.Get("spec")
 		for _, field := range []string{"client", "api"} {
-			text, _ := spec.Get(field).Text()
+			text, _ := scalar(spec.Get(field))
 			if g, _, ok := model.ParseReference(text); ok {
-				sel.contractsOf[g] = append(sel.contractsOf[g], r.Unit())
+				sel.contractsOf[g] = append(sel.contractsOf[g], u)
 			}
+		}
+		if spec.Get("overrides") != nil {
+			sel.rateLimited = append(sel.rateLimited, u)
 		}
 	}
 	for _, c := range b.Base.Contracts {
@@ -140,6 +150,11 @@ func (sel *selection) resource(r *load.Resource) {
 		for g, names := range sel.definitionsOf {
 			if names[r.ID.Name] {
 				addTo(s.exact, g, allEnvs())
+			}
+		}
+		if r.ID.Name == rateLimitName {
+			for _, c := range sel.rateLimited {
+				sel.unit(c, sel.contractEnvs(c))
 			}
 		}
 	default:
@@ -300,8 +315,8 @@ func referencedDefinitions(docs []walkDoc) map[string]map[string]bool {
 		}
 		switch d.kind {
 		case model.KindPolicy:
-			name, ok := d.root.Get("metadata").Get("name").Text()
-			if ref, isRef := spec.Get("ref").Text(); ok && isRef {
+			name, ok := scalar(d.root.Get("metadata").Get("name"))
+			if ref, isRef := scalar(spec.Get("ref")); ok && isRef {
 				platform[name] = append(platform[name], refName(ref))
 			}
 			continue
@@ -330,7 +345,7 @@ func referencedDefinitions(docs []walkDoc) map[string]map[string]bool {
 		})
 		each(spec.Get("policies"), func(name string, e *source.Node) {
 			w.entry(e)
-			if ref, ok := e.Get("ref").Text(); ok {
+			if ref, ok := scalar(e.Get("ref")); ok {
 				if named[g] == nil {
 					named[g] = map[string][]string{}
 				}
@@ -375,7 +390,7 @@ type refWalk struct {
 }
 
 func (w refWalk) entries(n *source.Node) {
-	if n != nil && n.Kind == source.Sequence {
+	if n = n.Resolved(); n != nil && n.Kind == source.Sequence {
 		for _, e := range n.Content {
 			w.entry(e)
 		}
@@ -388,12 +403,12 @@ func (w refWalk) entry(e *source.Node) {
 		return
 	}
 	w.refOf(e)
-	if name, ok := e.Get("policy").Text(); ok {
+	if name, ok := scalar(e.Get("policy")); ok {
 		w.use(name)
 	}
-	if one := e.Get("oneOf"); one != nil && one.Kind == source.Sequence {
+	if one := e.Get("oneOf").Resolved(); one != nil && one.Kind == source.Sequence {
 		for _, o := range one.Content {
-			if ref, ok := o.Text(); ok {
+			if ref, ok := scalar(o); ok {
 				w.ref(ref)
 			} else {
 				w.entry(o)
@@ -403,17 +418,26 @@ func (w refWalk) entry(e *source.Node) {
 }
 
 func (w refWalk) refOf(n *source.Node) {
-	if ref, ok := n.Get("ref").Text(); ok {
+	if ref, ok := scalar(n.Get("ref")); ok {
 		w.ref(ref)
 	}
 }
 
 func (w refWalk) strings(n *source.Node) {
-	if n != nil && n.Kind == source.Sequence {
+	if n = n.Resolved(); n != nil && n.Kind == source.Sequence {
 		for _, x := range n.Content {
-			if ref, ok := x.Text(); ok {
+			if ref, ok := scalar(x); ok {
 				w.ref(ref)
 			}
 		}
 	}
+}
+
+// scalar reads a value as masking does (spec 001, Messages and secrets):
+// a scalar whatever its tag, and the scalar an alias names.
+func scalar(n *source.Node) (string, bool) {
+	if n = n.Resolved(); n != nil && n.Kind == source.Scalar {
+		return n.Value, true
+	}
+	return "", false
 }

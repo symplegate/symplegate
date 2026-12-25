@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -130,12 +131,18 @@ func TestChangedLineForms(t *testing.T) {
 
 // A path that does not exist, or a directory, selects by the inputs it
 // belongs to: the group of a bound source with its subgroups, the inputs
-// that lie in a directory, and under nested inputs the innermost one. The
-// Group support in the source of sales (SOURCE_GROUP) belongs to support,
-// which only all groups bring into scope.
+// that lie in a directory, also a file input whose file lies directly in
+// it, and under nested inputs the innermost one. Below a name that starts
+// with ".", nothing is read, so such a path selects nothing unless an
+// input lies in it. The Group support in the source of sales
+// (SOURCE_GROUP) belongs to support, which only all groups bring into
+// scope.
 func TestChangedInputsOfAPath(t *testing.T) {
 	bound := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/"}
 	nested := []string{"--platform", "platform/", "--source", "groups/", "--source", "sales=groups/sales/"}
+	fileInDir := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "support=groups/billing/extra/support.yaml"}
+	dotPlatform := []string{"--platform", "groups/.config/platform/", "--source", "groups/"}
+	unbound := append(slices.Clone(allGroups), "groups/sales/extra.yaml")
 	for _, tt := range []struct {
 		name string
 		args []string
@@ -148,11 +155,33 @@ func TestChangedInputsOfAPath(t *testing.T) {
 		{"path below the inner of nested inputs", nested, "groups/sales/gone.yaml\n", []string{sales, orders}},
 		{"path below the outer of nested inputs", nested, "groups/gone.yaml\n", append(slices.Clone(allGroups), "groups/sales/extra.yaml")},
 		{"path below the shared directory of file inputs", []string{"--platform", "platform/", "--source", "groups/sales/group.yaml", "--source", "groups/sales/extra.yaml"}, "groups/sales/gone.yaml\n", []string{"groups/sales/extra.yaml", sales}},
+		{"directory under nested inputs", nested, "groups/sales\n", []string{sales, orders}},
+		{"directory below the outer of nested inputs", nested, "groups/billing\n", unbound},
+		{"directory of a file input in a directory input", fileInDir, "groups/billing/extra\n", []string{billing, "groups/billing/extra/support.yaml"}},
+		{"directory of a file input, with a slash", fileInDir, "groups/billing/extra/\n", []string{billing, "groups/billing/extra/support.yaml"}},
+		{"path next to a file input in a directory input", fileInDir, "groups/billing/extra/gone.yaml\n", []string{billing}},
+		{"directory whose name starts with a dot", nil, "groups/.hidden\n", nil},
+		{"file below a dot directory", nil, "groups/.hidden/a.yaml\n", nil},
+		{"missing path through a dot name", nil, "groups/billing/.old/group.yaml\n", nil},
+		{"missing path with a dot name below a bound source", bound, "groups/billing/.old/group.yaml\n", nil},
+		{"dot directory that holds an input", dotPlatform, "groups/.config\n", append(slices.Clone(unbound), "groups/.config/platform/policies/p.yaml")},
+		{"directory above a dot directory that holds an input", dotPlatform, "groups\n", append(slices.Clone(unbound), "groups/.config/platform/policies/p.yaml")},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			changedRepo(t, nil)
+			changedRepo(t, map[string]string{
+				"groups/billing/extra/support.yaml":       changedGroup("support"),
+				"groups/.hidden/a.yaml":                   changedGroup("hidden"),
+				"groups/.config/platform/policies/p.yaml": "apiVersion: gatewright.org/v1alpha1\nkind: Policy\nmetadata:\n  name: p\nspec:\n  ref: missing@1\n",
+			})
 			if err := os.WriteFile("groups/sales/extra.yaml", []byte(changedGroup("support")), 0o644); err != nil {
 				t.Fatal(err)
+			}
+			if !slices.Equal(tt.args, fileInDir) {
+				// Only an input of its own keeps groups/billing/extra
+				// apart from the second Group support.
+				if err := os.RemoveAll("groups/billing/extra"); err != nil {
+					t.Fatal(err)
+				}
 			}
 			want := slices.Clone(tt.want)
 			slices.Sort(want)
@@ -161,21 +190,44 @@ func TestChangedInputsOfAPath(t *testing.T) {
 	}
 }
 
-// A line that names a symbolic link, a path through one or a FIFO selects
-// the resources whose values name that path in their text, and otherwise
-// nothing; a line that reaches an input through a link selects as the path
-// the input names.
+// A line that names a symbolic link, also one whose target does not exist,
+// a path through one, or a FIFO selects the resources whose values name
+// that path in their text, and otherwise nothing; a link below an input
+// does not lead into another input unless the input's path as written runs
+// through it. A line that reaches an input through links up to its
+// directory selects as the path the input names, whatever the names of the
+// links, and a line that names a file input selects it, also if it is a
+// link.
 func TestChangedLinks(t *testing.T) {
 	named := changedGroup("billing") + "  apis:\n    a:\n      host: a.example.com\n      upstream: https://a.internal\n      openapi: link.json\n"
+	bound := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/"}
+	nested := []string{"--platform", "platform/", "--source", "groups/", "--source", "sales=groups/sales/"}
+	throughAlias := []string{"--platform", "platform/", "--source", "groups/", "--source", "sales=groups/alias/"}
+	linkInput := []string{"--platform", "platform/", "--source", "billing=inputs/billing.yaml"}
+	short := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=s/"}
+	long := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=sales-through-a-long-link/"}
+	linkedPlatform := []string{"--platform", "pl/", "--source", "groups/"}
 	for _, tt := range []struct {
 		name, list string
+		args       []string
 		want       []string
 	}{
-		{"link that a value names", "groups/billing/link.json\n", []string{billing}},
-		{"link that nothing names", "groups/sales/alias.yaml\n", nil},
-		{"path through a linked directory", "groups/sales/specs/x.json\n", nil},
-		{"FIFO", "groups/sales/pipe\n", nil},
-		{"input reached through a link", "linked/sales/group.yaml\n", []string{sales, orders}},
+		{"link that a value names", "groups/billing/link.json\n", nil, []string{billing}},
+		{"link that nothing names", "groups/sales/alias.yaml\n", nil, nil},
+		{"link whose target does not exist", "groups/sales/dangling.json\n", nil, nil},
+		{"path through a linked directory", "groups/sales/specs/x.json\n", nil, nil},
+		{"missing path through a linked directory", "groups/sales/specs/gone.json\n", nil, nil},
+		{"FIFO", "groups/sales/pipe\n", nil, nil},
+		{"input reached through a link", "linked/sales/group.yaml\n", nil, []string{sales, orders}},
+		{"missing path reached through a link", "linked/sales/gone.yaml\n", bound, []string{sales, orders}},
+		{"link below an input into a nested input", "groups/alias/group.yaml\n", nested, nil},
+		{"missing path through a link into a nested input", "groups/alias/gone.yaml\n", nested, nil},
+		{"link below an input that a nested input names", "groups/alias/gone.yaml\n", throughAlias, []string{"groups/alias/group.yaml", "groups/alias/orders/group.yaml"}},
+		{"file input that is a link", "inputs/billing.yaml\n", linkInput, []string{"inputs/billing.yaml"}},
+		{"target of a file input that is a link", "groups/billing/group.yaml\n", linkInput, nil},
+		{"input through a link with a short name", "groups/sales/gone.yaml\n", short, []string{"s/group.yaml", "s/orders/group.yaml"}},
+		{"input through a link with a long name", "groups/sales/gone.yaml\n", long, []string{"sales-through-a-long-link/group.yaml", "sales-through-a-long-link/orders/group.yaml"}},
+		{"platform through a link", "platform/policies/p.yaml\n", linkedPlatform, append(slices.Clone(allGroups), "pl/policies/p.yaml")},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			changedRepo(t, map[string]string{
@@ -185,12 +237,221 @@ func TestChangedLinks(t *testing.T) {
 			})
 			symlink(t, "files/x.json", "groups/billing/link.json")
 			symlink(t, "group.yaml", "groups/sales/alias.yaml")
+			symlink(t, "../../shared/none.json", "groups/sales/dangling.json")
 			symlink(t, "files", "groups/sales/specs")
+			symlink(t, "sales", "groups/alias")
 			symlink(t, "groups", "linked")
+			symlink(t, "groups/sales", "s")
+			symlink(t, "groups/sales", "sales-through-a-long-link")
+			symlink(t, "platform", "pl")
+			if err := os.Mkdir("inputs", 0o755); err != nil {
+				t.Fatal(err)
+			}
+			symlink(t, "../groups/billing/group.yaml", "inputs/billing.yaml")
 			if err := syscall.Mkfifo("groups/sales/pipe", 0o644); err != nil {
 				t.Fatal(err)
 			}
-			wantFiles(t, tt.list, changedRun(t, tt.list), tt.want)
+			want := slices.Clone(tt.want)
+			slices.Sort(want)
+			wantFiles(t, tt.list, changedRun(t, tt.list, tt.args...), want)
+		})
+	}
+}
+
+// A data file that is used selects the resources that name it: a
+// contract whose overrides name it; a platform resource and all groups,
+// also for a document of a platform kind in a source; the group of a
+// group.<env>.yaml without its subgroups. It does so also when the value
+// that names it has a location problem, when the document that names it
+// is left out by the load stage, and when the file is a .yaml file that
+// is not valid YAML. Such a file that nothing uses selects as a resource
+// file that LOAD_YAML leaves out.
+func TestChangedDataFiles(t *testing.T) {
+	const (
+		contract = "groups/billing/contracts/c.yaml"
+		legacy   = "groups/legacy/group.yaml"
+		inSource = "groups/sales/waf.yaml"
+		env      = "platform/environments/prod.yaml"
+		waf      = "platform/policies/waf.yaml"
+	)
+	// All groups: every Group and Contract, not the Policy in a source.
+	groups := []string{billing, sales, orders, legacy, contract}
+	h := "apiVersion: gatewright.org/v1alpha1\n"
+	def := func(name, props string) string {
+		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema:\n      type: object\n      additionalProperties: false\n      properties:\n" + props + "  implementation:\n    type: envoy\n    filter: envoy.filters.http." + strings.ReplaceAll(name, "-", "_") + "\n"
+	}
+	api := func(name, extra string) string {
+		return "    " + name + ":\n      host: " + name + ".example.com\n      upstream: https://" + name + ".internal\n" + extra
+	}
+	files := map[string]string{
+		"platform/policy-definitions/gwr-rate-limit/1.0.0.yaml": def("gwr-rate-limit", "        requests: { type: integer }\n        per: { type: string }\n        allowList: { type: string, x-type: file }\n"),
+		"platform/policy-definitions/waf/1.0.0.yaml":            def("waf", "        rules: { type: string, x-type: file, default: ../../files/default.conf }\n"),
+		"platform/files/default.conf":                           "default\n",
+		"platform/files/policy.conf":                            "policy\n",
+		"platform/files/root.json":                              "{}\n",
+		env:                                                     h + "kind: Environment\nmetadata:\n  name: prod\nspec:\n  secretStore: { type: env }\n  trust:\n    signers:\n      - name: ci\n        keyless:\n          issuer: https://token.actions.githubusercontent.com\n          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main\n          trustedRoot: ../files/root.json\n",
+		waf:                                                     h + "kind: Policy\nmetadata:\n  name: waf\nspec:\n  ref: waf@1\n  config: { rules: ../files/policy.conf, bogus: 1 }\n",
+		inSource:                                                h + "kind: Policy\nmetadata:\n  name: inline\nspec:\n  ref: waf@1\n  config: { rules: files/inline.conf }\n",
+		"groups/sales/files/inline.conf":                        "inline\n",
+		billing: changedGroup("billing") + "  apis:\n" +
+			api("invoices", "      plans: { gold: { rateLimit: { requests: 1, per: 1s } } }\n") +
+			api("bad", "      openapi: files/bad.yaml\n") +
+			api("escape", "      openapi: ../sales/files/out.json\n") +
+			api("dot", "      openapi: .hidden/x.json\n"),
+		"groups/billing/files/bad.yaml":        "a: [\n",
+		"groups/billing/files/unused-bad.yaml": "a: [\n",
+		"groups/billing/.hidden/x.json":        "{}\n",
+		"groups/sales/files/out.json":          "{}\n",
+		contract:                               h + "kind: Contract\nspec:\n  client: sales/orders:app\n  api: billing:invoices\n  plan: platinum\n  overrides: { allowList: ../files/allow.txt }\n",
+		"groups/billing/files/allow.txt":       "allow\n",
+		sales:                                  changedGroup("sales") + "  policies:\n    named: { ref: waf@1, config: { rules: files/base.conf } }\n",
+		"groups/sales/files/base.conf":         "base\n",
+		"groups/sales/group.prod.yaml":         h + "kind: GroupOverride\nmetadata:\n  group: sales\n  environment: prod\nspec:\n  policies:\n    named: { config: { rules: files/prod.conf } }\n",
+		"groups/sales/files/prod.conf":         "prod\n",
+		orders:                                 changedGroup("sales/orders") + "  clients: { app: {} }\n",
+		legacy:                                 strings.Replace(changedGroup("legacy"), "v1alpha1", "v1", 1) + "  apis:\n" + api("legacy", "      openapi: files/l.json\n"),
+		"groups/legacy/files/l.json":           "{}\n",
+	}
+	bound := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/"}
+	nested := []string{"--platform", "platform/", "--source", "groups/", "--source", "sales=groups/sales/"}
+	for _, tt := range []struct {
+		name, list string
+		args       []string
+		want       []string
+	}{
+		{"named by the overrides of a contract", "groups/billing/files/allow.txt\n", nil, []string{contract}},
+		{"named by a trusted root", "platform/files/root.json\n", nil, append(slices.Clone(groups), env)},
+		{"named by the default of a definition", "platform/files/default.conf\n", nil, groups},
+		{"named by the config of a Policy", "platform/files/policy.conf\n", nil, append(slices.Clone(groups), waf)},
+		{"named by a Policy in a source", "groups/sales/files/inline.conf\n", nil, append(slices.Clone(groups), inSource)},
+		{"named by a group.<env>.yaml", "groups/sales/files/prod.conf\n", nil, []string{sales}},
+		{"used and not valid YAML", "groups/billing/files/bad.yaml\n", nil, []string{billing, contract}},
+		{"named from outside its bound source", "groups/sales/files/out.json\n", bound, []string{billing, contract, "groups/billing/files/unused-bad.yaml"}},
+		{"named in a nested input", "groups/sales/files/out.json\n", nested, []string{billing, contract}},
+		{"named through a dot name", "groups/billing/.hidden/x.json\n", nil, []string{billing, contract}},
+		{"named by a document the load stage leaves out", "groups/legacy/files/l.json\n", nil, []string{legacy}},
+		{"unused and not valid YAML", "groups/billing/files/unused-bad.yaml\n", nil, append(slices.Clone(groups), "groups/billing/files/unused-bad.yaml")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			changedRepo(t, files)
+			want := slices.Clone(tt.want)
+			slices.Sort(want)
+			wantFiles(t, tt.list, changedRun(t, tt.list, tt.args...), want)
+		})
+	}
+}
+
+// A changed PolicyDefinition selects the groups that reference its name as
+// written, in every place an entry or a name of a definition can stand,
+// also in documents or parts that the load stage or SCHEMA leaves out, and
+// whatever --env selects; their subgroups only if they reference it
+// themselves. A contract with overrides references gwr-rate-limit.
+func TestChangedDefinitionReferences(t *testing.T) {
+	h := "apiVersion: gatewright.org/v1alpha1\n"
+	def := func(name string) string {
+		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: envoy\n    filter: envoy.filters.http." + strings.ReplaceAll(name, "-", "_") + "\n"
+	}
+	group := func(name, body string) string { return changedGroup(name) + body }
+	api := func(name, policies string) string {
+		return "  apis:\n    " + name + ":\n      host: " + name + ".example.com\n      upstream: https://" + name + ".internal\n" + policies
+	}
+	override := func(g, body string) string {
+		return h + "kind: GroupOverride\nmetadata:\n  group: " + g + "\n  environment: prod\nspec:\n" + body
+	}
+	path := func(g string) string { return "groups/" + g + "/group.yaml" }
+	env := func(name string) string {
+		return h + "kind: Environment\nmetadata:\n  name: " + name + "\nspec:\n  secretStore: { type: env }\n"
+	}
+	exemption := func(fields string) string {
+		return "  exemptions:\n    x:\n" + fields + "      scope: { api: \"*\" }\n      reason: r\n      expires: 2027-06-30\n"
+	}
+	files := map[string]string{
+		"platform/environments/prod.yaml":                       env("prod"),
+		"platform/environments/test.yaml":                       env("test"),
+		"platform/policy-definitions/target/1.0.0.yaml":         def("target"),
+		"platform/policy-definitions/other/1.0.0.yaml":          def("other"),
+		"platform/policy-definitions/gwr-rate-limit/1.0.0.yaml": def("gwr-rate-limit"),
+		"platform/policies/np.yaml":                             h + "kind: Policy\nmetadata:\n  name: np\nspec:\n  ref: target@1\n",
+		path("entry"):                                           group("entry", api("entry", "      policies:\n        - ref: target@1\n")),
+		path("entry/sub"):                                       group("entry/sub", ""),
+		path("route"):                                           group("route", api("route", "      routes:\n        - path: /x\n          policies:\n            - ref: target@1\n")),
+		path("oneof"):                                           group("oneof", "  policyBindings:\n    b:\n      require:\n        - category: traffic\n          oneOf: [other@1, target@1]\n"),
+		path("oneofentry"):                                      group("oneofentry", "  policyBindings:\n    b:\n      require:\n        - oneOf: [{ ref: target@1 }]\n"),
+		path("forbid"):                                          group("forbid", "  policyBindings:\n    b:\n      forbid: { definitions: [target] }\n"),
+		path("place"):                                           group("place", "  policyBindings:\n    b:\n      place:\n        - ref: target\n          phase: custom\n"),
+		path("exemption"):                                       group("exemption", exemption("      ref: target\n      mode: skip\n")),
+		path("replacement"):                                     group("replacement", exemption("      ref: other\n      mode: replace\n      replacement: { ref: target@1 }\n")),
+		path("platformnamed"):                                   group("platformnamed", api("platformnamed", "      policies:\n        - policy: np\n")),
+		path("groupnamed"):                                      group("groupnamed", "  policies:\n    mine: { ref: target@1 }\n"),
+		path("groupnamed/sub"):                                  group("groupnamed/sub", api("groupnamedsub", "      policies:\n        - policy: mine\n")),
+		path("prodonly"):                                        group("prodonly", ""),
+		"groups/prodonly/group.prod.yaml":                       override("prodonly", "  policies:\n    p: { ref: target@1 }\n"),
+		path("leftout"):                                         strings.Replace(group("leftout", "  policies:\n    p: { ref: target@1 }\n"), "v1alpha1", "v1", 1),
+		path("alias"):                                           group("alias", ""),
+		"groups/alias/group.prod.yaml":                          override("alias", "  apis:\n    a: { docs: &v target@1 }\n  policies:\n    p: { ref: *v }\n"),
+		path("tag"):                                             group("tag", ""),
+		"groups/tag/group.prod.yaml":                            override("tag", "  policies:\n    p: { ref: !x target@1 }\n"),
+		path("schemapart"):                                      group("schemapart", "  policies:\n    p: { ref: target@1, bogus: 1 }\n"),
+		path("nonstring"):                                       group("nonstring", "  policies:\n    p: { ref: 42 }\n"),
+		"platform/policy-definitions/42/1.0.0.yaml":             strings.Replace(def("n42"), "name: n42", `name: "42"`, 1),
+		path("others"):                                          group("others", "  policies:\n    p: { ref: other@1 }\n"),
+		path("plans"):                                           group("plans", api("plans", "      plans: { gold: {} }\n")),
+		path("plain"):                                           group("plain", api("plain", "")),
+		"groups/plain/contracts/c.yaml":                         h + "kind: Contract\nspec:\n  client: plain:app\n  api: plain:plain\n  plan: gold\n  overrides: { requests: x }\n",
+		"groups/plain/contracts/d.yaml":                         h + "kind: Contract\nspec:\n  client: plain:app\n  api: plain:nope\n  plan: gold\n",
+	}
+	referencing := []string{path("entry"), path("route"), path("oneof"), path("oneofentry"), path("forbid"), path("place"), path("exemption"), path("replacement"), path("platformnamed"), path("groupnamed"), path("groupnamed/sub"), path("prodonly"), path("leftout"), path("alias"), path("tag"), path("schemapart")}
+	for _, tt := range []struct {
+		name, list string
+		args       []string
+		want       []string
+	}{
+		// The override of prodonly adds a named policy (OVERRIDE_STRUCTURE),
+		// reported only for prod.
+		{"every form of reference", "platform/policy-definitions/target/1.0.0.yaml\n", nil, append(slices.Clone(referencing), "groups/prodonly/group.prod.yaml")},
+		{"whatever --env selects", "platform/policy-definitions/target/1.0.0.yaml\n", []string{"--env", "test"}, referencing},
+		{"gwr-rate-limit", "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml\n", nil, []string{path("plans"), "groups/plain/contracts/c.yaml"}},
+		// A ref that SCHEMA rejects, as a number, names the definition
+		// whose name it reads as.
+		{"ref that is not a string", "platform/policy-definitions/42/1.0.0.yaml\n", nil, []string{path("nonstring")}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			changedRepo(t, files)
+			for _, f := range []string{billing, sales, orders} {
+				if err := os.Remove(f); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := slices.Clone(tt.want)
+			slices.Sort(want)
+			got := changedRun(t, tt.list, append([]string{"--platform", "platform/", "--source", "groups/"}, tt.args...)...)
+			wantFiles(t, tt.list, got, want)
+		})
+	}
+}
+
+// On a file system that ignores letter case, a line lies in an input whose
+// directory it names in another letter case, as the inputs match each
+// other; below that directory, the case must match.
+func TestChangedLetterCase(t *testing.T) {
+	changedRepo(t, nil)
+	if _, err := os.Stat("GROUPS/billing/group.yaml"); err != nil {
+		t.Skip("the file system compares letter case")
+	}
+	for _, tt := range []struct {
+		name, list string
+		args       []string
+		want       []string
+	}{
+		{"input in another case than the line", "groups/billing/group.yaml\n", []string{"--platform", "platform/", "--source", "Groups/"}, []string{"Groups/billing/group.yaml"}},
+		{"line in another case than the input", "Groups/billing/group.yaml\n", nil, []string{billing}},
+		{"missing path in another case than the input", "Groups/gone.yaml\n", nil, allGroups},
+		{"case below the input directory", "groups/Billing/group.yaml\n", nil, allGroups},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			want := slices.Clone(tt.want)
+			slices.Sort(want)
+			wantFiles(t, tt.list, changedRun(t, tt.list, tt.args...), want)
 		})
 	}
 }
@@ -303,12 +564,46 @@ func TestChangedListExitCode2(t *testing.T) {
 	})
 }
 
+// The list is read after the walk of the inputs and before the files that
+// resources name: a file below an input that cannot be read wins over a
+// list that cannot be read, and the list wins over a named file that
+// cannot be read.
+func TestChangedOrderOfExitCode2(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every file")
+	}
+	named := changedGroup("billing") + "  apis:\n    a:\n      host: a.example.com\n      upstream: https://a.internal\n      openapi: files/locked.json\n"
+	for _, tt := range []struct {
+		name, locked, stderr string
+		files                map[string]string
+	}{
+		{"walk before the list", "groups/sales/locked.yaml", "gwr: cannot read groups/sales/locked.yaml: permission denied\n", map[string]string{"groups/sales/locked.yaml": changedGroup("locked")}},
+		{"list before a named file", "groups/billing/files/locked.json", "gwr: cannot read --changed-files missing.txt: no such file or directory\n", map[string]string{billing: named, "groups/billing/files/locked.json": "{}\n"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			changedRepo(t, tt.files)
+			if err := os.Chmod(tt.locked, 0o000); err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr bytes.Buffer
+			exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/", "--changed-files", "missing.txt"}, strings.NewReader(""), &stdout, &stderr)
+			if exit != exitUsage || stdout.Len() > 0 || stderr.String() != tt.stderr {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, %q", exit, stdout.String(), stderr.String(), tt.stderr)
+			}
+		})
+	}
+}
+
 // --context platform: a reference into a group that is not loaded is
 // SCOPE_UNCHECKED, also into a subgroup of a loaded group, while a Group
 // that the load stage leaves out counts as loaded and a missing name in a
 // loaded group stays REF_NOT_FOUND. Every client and host in scope gets a
 // SCOPE_UNCHECKED, also next to a duplicate, but not one that SCHEMA
-// leaves out. The last --context given counts.
+// leaves out, and not one of an API in an environment it does not exist
+// in; a clientId or host that an override sets gets one of its own, with
+// the suffix. A contract's api into a group that is not loaded skips the
+// checks that depend on it, and so does a scope.api of a platform
+// Exemption. The last --context given counts.
 func TestContextPlatform(t *testing.T) {
 	src := caseRepo(t, "exemption-expired-still-checked")
 	dir := t.TempDir()
@@ -334,17 +629,24 @@ func TestContextPlatform(t *testing.T) {
 		"    billing-app: {}\n", "    billing-app: {}\n    dup: { clientId: billing-app }\n    bad: { clientId: 5 }\n",
 		`scope: { api: "*" }`, `scope: { api: "billing/reports:reports" }`,
 		"expires: 2027-05-31", "expires: 2027-06-30",
+		"      upstream: https://invoices.internal\n", "      upstream: https://invoices.internal\n    testonly:\n      host: testonly.example.com\n      upstream: https://testonly.internal\n      environments: [test]\n    broken:\n      host: broken.example.com\n      upstream: 5\n",
 	).Replace(string(group))
 	write("groups/billing/group.yaml", text)
 	write("groups/billing/contracts/a.yaml", strings.Replace(contract, "%s", "sales/orders:app", 1))
 	write("groups/billing/contracts/b.yaml", strings.Replace(contract, "%s", "billing:missing", 1))
 	write("groups/billing/contracts/c.yaml", strings.Replace(contract, "%s", "left:app", 1))
 	write("groups/left/group.yaml", "apiVersion: gatewright.org/v1\nkind: Group\nmetadata:\n  name: left\nspec:\n  owner: team-left@example.com\n")
+	write("groups/left/contracts/e.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  client: billing:billing-app\n  api: far:invoices\n  plan: platinum\n")
+	write("groups/billing/group.prod.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: billing\n  environment: prod\nspec:\n  clients:\n    dup: { clientId: dup-prod }\n  apis:\n    testonly: { host: testonly-prod.example.com }\n")
+	write("platform/environments/test.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Environment\nmetadata:\n  name: test\nspec:\n  secretStore: { type: env }\n")
+	exemption := "apiVersion: gatewright.org/v1alpha1\nkind: Exemption\nmetadata:\n  name: %s\nspec:\n  ref: rate-limit\n  binding: baseline\n  mode: skip\n  scope: { api: \"%s\" }\n  reason: Load test\n  expires: 2027-06-30\n"
+	write("platform/exemptions/far.yaml", fmt.Sprintf(exemption, "far", "far:invoices"))
+	write("platform/exemptions/near.yaml", fmt.Sprintf(exemption, "near", "billing:missing"))
 	only := func(got []string) []string {
 		var out []string
 		for _, f := range got {
 			code, _, _ := strings.Cut(f, " ")
-			if code == "SCOPE_UNCHECKED" || code == "REF_NOT_FOUND" || code == "CLIENT_ID_DUPLICATE" {
+			if code == "SCOPE_UNCHECKED" || code == "REF_NOT_FOUND" || code == "CLIENT_ID_DUPLICATE" || strings.Contains(f, "contracts/e.yaml") {
 				out = append(out, f)
 			}
 		}
@@ -354,16 +656,24 @@ func TestContextPlatform(t *testing.T) {
 	equalFindings(t, only(validateFiles(t, append([]string{"--context", "platform"}, inputs...)...)), []string{
 		`SCOPE_UNCHECKED groups/billing/contracts/a.yaml:4:11 client: group "sales/orders" is not loaded, so client "app" is not checked`,
 		`REF_NOT_FOUND groups/billing/contracts/b.yaml:4:11 client: client "missing" does not exist in group billing`,
+		`SCOPE_UNCHECKED groups/billing/group.prod.yaml:8:22 clients.dup.clientId: client billing:dup is not compared with the clients of the groups that are not loaded (in prod)`,
 		`SCOPE_UNCHECKED groups/billing/group.yaml:8:5 clients.billing-app: client billing:billing-app is not compared with the clients of the groups that are not loaded`,
 		`CLIENT_ID_DUPLICATE groups/billing/group.yaml:9:22 clients.dup.clientId: client billing:billing-app has the same clientId`,
 		`SCOPE_UNCHECKED groups/billing/group.yaml:9:22 clients.dup.clientId: client billing:dup is not compared with the clients of the groups that are not loaded`,
 		`SCOPE_UNCHECKED groups/billing/group.yaml:13:13 apis.invoices.host: api billing:invoices is not compared with the hosts of the groups that are not loaded`,
-		`SCOPE_UNCHECKED groups/billing/group.yaml:26:21 exemptions.slow.scope.api: group "billing/reports" is not loaded, so api "reports" is not checked`,
+		`SCOPE_UNCHECKED groups/billing/group.yaml:16:13 apis.testonly.host: api billing:testonly is not compared with the hosts of the groups that are not loaded`,
+		`SCOPE_UNCHECKED groups/billing/group.yaml:33:21 exemptions.slow.scope.api: group "billing/reports" is not loaded, so api "reports" is not checked`,
+		`SCOPE_UNCHECKED groups/left/contracts/e.yaml:5:8 api: group "far" is not loaded, so api "invoices" is not checked`,
+		`SCOPE_UNCHECKED platform/exemptions/far.yaml:9:17 scope.api: group "far" is not loaded, so api "invoices" is not checked`,
+		`REF_NOT_FOUND platform/exemptions/near.yaml:9:17 scope.api: api "missing" does not exist in group billing`,
 	})
 	equalFindings(t, only(validateFiles(t, append([]string{"--context", "platform", "--context", "repository"}, inputs...)...)), []string{
 		`REF_NOT_FOUND groups/billing/contracts/a.yaml:4:11 client: group "sales/orders" does not exist`,
 		`REF_NOT_FOUND groups/billing/contracts/b.yaml:4:11 client: client "missing" does not exist in group billing`,
 		`CLIENT_ID_DUPLICATE groups/billing/group.yaml:9:22 clients.dup.clientId: client billing:billing-app has the same clientId`,
-		`REF_NOT_FOUND groups/billing/group.yaml:26:21 exemptions.slow.scope.api: group "billing/reports" does not exist`,
+		`REF_NOT_FOUND groups/billing/group.yaml:33:21 exemptions.slow.scope.api: group "billing/reports" does not exist`,
+		`REF_NOT_FOUND groups/left/contracts/e.yaml:5:8 api: group "far" does not exist`,
+		`REF_NOT_FOUND platform/exemptions/far.yaml:9:17 scope.api: group "far" does not exist`,
+		`REF_NOT_FOUND platform/exemptions/near.yaml:9:17 scope.api: api "missing" does not exist in group billing`,
 	})
 }

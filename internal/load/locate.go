@@ -15,7 +15,7 @@ const (
 	// Outside is a path that lies below no input.
 	Outside Where = iota
 	// Skipped is a path below an input through a name that starts with
-	// ".", which the walk skips, so no file there is read.
+	// ".", which the walk skips, so no file there is read (Dot names).
 	Skipped
 	// Regular is a regular file; File is its file of the inventory, if the
 	// inventory holds it.
@@ -27,8 +27,8 @@ const (
 	// Directory is a directory; Inputs are the inputs it lies in and those
 	// that lie in it.
 	Directory
-	// Special is a symbolic link, a path through one, or a file that is
-	// not regular, such as a FIFO.
+	// Special is a symbolic link, also one whose target does not exist, a
+	// path through one, or a file that is not regular, such as a FIFO.
 	Special
 )
 
@@ -38,56 +38,68 @@ type Located struct {
 	File   *File
 	Inputs []*Input
 	// Abs is the path, absolute and lexically cleaned. Below an input it
-	// is written from the directory of that input as the walk reads it,
+	// is written from the directory of that input as the option names it,
 	// so that it compares with the paths that resources name.
 	Abs string
 }
 
 // Locate finds what abs names, the absolute and lexically cleaned path of
 // a line of --changed-files; dir is true if the line ends with "/", which
-// only a directory may. The input a path lies in is found by the path as
-// written and with its links resolved, up to the directory of the input;
-// below it, each segment must equal what its directory lists, and links
-// are not followed (spec 001, --changed-files, Matching).
+// only a directory may (spec 001, --changed-files, Matching). The input a
+// line lies in is the one whose directory lies deepest on the line, found
+// by the identity of each directory on the way, so that links up to that
+// directory and, on a file system that ignores case, another letter case
+// do not matter. Below it, each segment must equal what its directory
+// lists, and links are not followed.
 func (r *Result) Locate(abs string, dir bool) Located {
 	t := r.tree
-	real := existingReal(abs)
-	var from *area
-	var rel string
-	for i := range t.areas {
-		a := &t.areas[i]
-		x, ok := below(a.abs, abs)
-		if !ok {
-			x, ok = below(a.real, real)
-		}
-		if ok && (from == nil || len(a.abs) > len(from.abs)) {
-			from, rel = a, x
-		}
-	}
-	inner := t.within(abs, real)
-	if from == nil {
-		if info, err := os.Stat(abs); err == nil && info.IsDir() && len(inner) > 0 {
+	areas, rest := t.match(abs)
+	if areas == nil {
+		if inner := t.within(abs); len(inner) > 0 {
 			return Located{Where: Directory, Inputs: inner, Abs: abs}
 		}
 		return Located{Where: Outside, Abs: abs}
 	}
+	from := areas[0]
+	for _, a := range areas {
+		if a.dir {
+			from = a
+			break
+		}
+	}
+	// The file that a file input names, also if it is a link.
+	if len(rest) == 1 {
+		for _, a := range areas {
+			if !a.dir && filepath.Base(a.file) == rest[0] {
+				if dir {
+					return Located{Where: Missing, Inputs: []*Input{a.in}, Abs: a.file}
+				}
+				return Located{Where: Regular, File: t.key(a.file), Abs: a.file}
+			}
+		}
+	}
+	rel := strings.Join(rest, "/")
 	abs = from.abs
 	if rel != "" {
 		abs = filepath.Join(from.abs, filepath.FromSlash(rel))
 	}
-	segs := segments(rel)
-	if slices.ContainsFunc(segs, func(s string) bool { return strings.HasPrefix(s, ".") }) {
+	if slices.ContainsFunc(rest, func(s string) bool { return strings.HasPrefix(s, ".") }) {
+		if inner := t.within(abs); len(inner) > 0 {
+			return Located{Where: Directory, Inputs: inner, Abs: abs}
+		}
 		return Located{Where: Skipped, Abs: abs}
 	}
-	w, _ := t.walk(from.abs, segs, lenient)
+	w, _ := t.walk(from.abs, rest, lenient)
 	switch {
-	case w.missing || dir && !w.mode.IsDir() && w.link < 0:
+	case w.link >= 0:
+		return Located{Where: Special, Abs: abs}
+	case w.missing || dir && !w.mode.IsDir():
 		return Located{Where: Missing, Inputs: t.owners(*from, rel, nil), Abs: abs}
-	case w.link >= 0 || !w.mode.IsDir() && !w.mode.IsRegular():
+	case !w.mode.IsDir() && !w.mode.IsRegular():
 		return Located{Where: Special, Abs: abs}
 	case w.mode.IsDir():
 		ins := t.owners(*from, rel, nil)
-		for _, in := range inner {
+		for _, in := range t.within(abs) {
 			if !slices.Contains(ins, in) {
 				ins = append(ins, in)
 			}
@@ -97,34 +109,110 @@ func (r *Result) Locate(abs string, dir bool) Located {
 	return Located{Where: Regular, File: t.key(abs), Abs: abs}
 }
 
-// within returns the inputs whose directory lies below p, lexically or
-// with links resolved, not at p itself.
-func (t *tree) within(p, real string) []*Input {
+// match returns the areas whose directory is the directory on the path abs
+// that lies deepest, compared by identity, and the segments of abs below
+// it. Up to the first such directory, links are followed; below it, a
+// symbolic link ends the search, so that a link below an input does not
+// lead into another input, unless the path of an input as written runs
+// through it (spec 001, --changed-files, Matching).
+func (t *tree) match(abs string) ([]*area, []string) {
+	ids := t.identities()
+	vol := filepath.VolumeName(abs)
+	sep := string(filepath.Separator)
+	var segs []string
+	if s := strings.TrimPrefix(abs[len(vol):], sep); s != "" {
+		segs = strings.Split(s, sep)
+	}
+	var areas []*area
+	var rest []string
+	p := vol + sep
+	if info, err := os.Stat(p); err == nil {
+		if as := ids[dirID(info, p)]; as != nil {
+			areas, rest = as, segs
+		}
+	}
+	for k, seg := range segs {
+		p = filepath.Join(p, seg)
+		stat := os.Lstat
+		if areas == nil || t.writtenThrough(p) {
+			stat = os.Stat
+		}
+		info, err := stat(p)
+		if err != nil || !info.IsDir() {
+			break
+		}
+		if as := ids[dirID(info, p)]; as != nil {
+			areas, rest = as, segs[k+1:]
+		}
+	}
+	return areas, rest
+}
+
+// identities returns the areas by the identity of their directory.
+func (t *tree) identities() map[any][]*area {
+	if t.areaIDs == nil {
+		t.areaIDs = map[any][]*area{}
+		for i := range t.areas {
+			a := &t.areas[i]
+			if info, err := os.Stat(a.abs); err == nil {
+				id := dirID(info, a.abs)
+				t.areaIDs[id] = append(t.areaIDs[id], a)
+			}
+		}
+	}
+	return t.areaIDs
+}
+
+// writtenThrough reports whether the path of an input as written runs
+// through p, or is p.
+func (t *tree) writtenThrough(p string) bool {
+	for _, a := range t.areas {
+		if _, ok := below(p, a.abs); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// within returns the inputs that lie in the directory p: those whose path,
+// the file itself for a file input, lies below p, as written or with its
+// links resolved. Nothing lies in a path that is no directory.
+func (t *tree) within(p string) []*Input {
+	info, err := os.Stat(p)
+	if err != nil || !info.IsDir() {
+		return nil
+	}
+	id := dirID(info, p)
+	if t.above == nil {
+		t.above = map[*Input]map[any]bool{}
+		for _, a := range t.areas {
+			own := a.abs
+			if !a.dir {
+				own = a.file
+			}
+			chains := []string{own}
+			if real, err := filepath.EvalSymlinks(own); err == nil {
+				chains = append(chains, real)
+			}
+			ids := map[any]bool{}
+			for _, c := range chains {
+				for q := filepath.Dir(c); ; q = filepath.Dir(q) {
+					if st, err := os.Stat(q); err == nil {
+						ids[dirID(st, q)] = true
+					}
+					if q == filepath.Dir(q) {
+						break
+					}
+				}
+			}
+			t.above[a.in] = ids
+		}
+	}
 	var out []*Input
 	for _, a := range t.areas {
-		rel, ok := below(p, a.abs)
-		if !ok || rel == "" {
-			rel, ok = below(real, a.real)
-		}
-		if ok && rel != "" && !slices.Contains(out, a.in) {
+		if t.above[a.in][id] && !slices.Contains(out, a.in) {
 			out = append(out, a.in)
 		}
 	}
 	return out
-}
-
-// existingReal resolves the links in the part of p that exists.
-func existingReal(p string) string {
-	rest := ""
-	for {
-		if r, err := filepath.EvalSymlinks(p); err == nil {
-			return filepath.Join(r, rest)
-		}
-		parent := filepath.Dir(p)
-		if parent == p {
-			return filepath.Join(p, rest)
-		}
-		rest = filepath.Join(filepath.Base(p), rest)
-		p = parent
-	}
 }

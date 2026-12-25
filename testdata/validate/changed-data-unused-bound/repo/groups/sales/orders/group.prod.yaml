@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: sales/orders
+  environment: prod
+spec:
+  apis:
+    orders: { upstream: http://orders-prod.internal }
