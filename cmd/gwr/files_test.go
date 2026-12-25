@@ -1,0 +1,450 @@
+//go:build unix
+
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+// The cases of spec 001, Files, that a golden case cannot hold: a symbolic
+// link, a FIFO and a file that cannot be read. Each builds its repository
+// in a temporary directory.
+
+const filesEnv = `apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+`
+
+const filesOpenAPI = "openapi: 3.1.0\ninfo: { title: Invoices, version: 1.0.0 }\npaths: {}\n"
+
+// filesGroup is a group billing whose API invoices names openapi.
+func filesGroup(openapi string) string {
+	return `apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      openapi: ` + openapi + "\n"
+}
+
+// filesRepo writes the files into a new directory, with the environment
+// prod, and changes into it.
+func filesRepo(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	files["platform/environments/prod.yaml"] = filesEnv
+	for name, text := range files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	return dir
+}
+
+type fileFinding struct {
+	Code, File, Message string
+	Line, Column        int
+}
+
+// validateFiles runs gwr validate with the given inputs and returns the
+// findings as "<code> <file>:<line>:<column> <message>".
+func validateFiles(t *testing.T, inputs ...string) []string {
+	t.Helper()
+	if len(inputs) == 0 {
+		inputs = []string{"--platform", "platform/", "--source", "groups/"}
+	}
+	var stdout, stderr bytes.Buffer
+	args := append([]string{"validate", "--format", "json", "--now", goldenNow}, inputs...)
+	exit := run(args, strings.NewReader(""), &stdout, &stderr)
+	if exit == exitUsage || stderr.Len() > 0 {
+		t.Fatalf("exit %d, stderr %q", exit, stderr.String())
+	}
+	var r struct{ Findings []fileFinding }
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, f := range r.Findings {
+		out = append(out, f.Code+" "+f.File+":"+itoa(f.Line)+":"+itoa(f.Column)+" "+f.Message)
+	}
+	return out
+}
+
+func itoa(n int) string {
+	b, _ := json.Marshal(n)
+	return string(b)
+}
+
+func symlink(t *testing.T, target, name string) {
+	t.Helper()
+	if err := os.Symlink(target, name); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func equalFindings(t *testing.T, got, want []string) {
+	t.Helper()
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// A segment below the input that is a symbolic link is FILE_LOCATION, also
+// if it points inside the input; the file it reaches is still used. A ".."
+// after the link is resolved in the text, so the link is never touched.
+func TestFilesSymbolicLink(t *testing.T) {
+	filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":               filesGroup("specs/current/openapi.yaml"),
+		"groups/billing/specs/1.4.2/openapi.yaml": filesOpenAPI,
+		"groups/billing/specs/x.yaml":             filesOpenAPI,
+		"groups/sales/group.yaml": strings.ReplaceAll(strings.ReplaceAll(filesGroup("specs/current/../x.yaml"),
+			"billing", "sales"), "invoices", "quotes"),
+		"groups/sales/specs/x.yaml": filesOpenAPI,
+	})
+	symlink(t, "1.4.2", "groups/billing/specs/current")
+	symlink(t, "missing", "groups/sales/specs/current")
+	equalFindings(t, validateFiles(t), []string{
+		`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/specs/current/openapi.yaml" goes through the symbolic link "groups/billing/specs/current"`,
+		// The billing x.yaml is named by nothing.
+		"FILE_UNUSED groups/billing/specs/x.yaml:1:1 no resource names this file, and no document it names refers to it",
+	})
+}
+
+// Links in the path of the input itself are allowed.
+func TestFilesLinkAboveTheInput(t *testing.T) {
+	dir := filesRepo(t, map[string]string{
+		"real/billing/group.yaml":         filesGroup("specs/openapi.yaml"),
+		"real/billing/specs/openapi.yaml": filesOpenAPI,
+	})
+	symlink(t, filepath.Join(dir, "real"), "groups")
+	equalFindings(t, validateFiles(t), nil)
+}
+
+// A reference that goes through a link, leaves the input or names a
+// directory uses its file if it is one of the inventory, and is not
+// followed; a FIFO is never opened.
+func TestFilesReferences(t *testing.T) {
+	filesRepo(t, map[string]string{
+		"groups/billing/group.yaml": filesGroup("specs/openapi.yaml"),
+		"groups/billing/specs/openapi.yaml": filesOpenAPI + `components:
+  schemas:
+    Linked: { $ref: "linked/a.yaml" }
+    Outside: { $ref: "../../../platform/files/b.yaml" }
+    Directory: { $ref: "schemas" }
+    Pipe: { $ref: "pipe.yaml" }
+`,
+		"groups/billing/specs/real/a.yaml":    "$ref: c.yaml\n",
+		"groups/billing/specs/real/c.yaml":    "type: string\n",
+		"groups/billing/specs/schemas/d.yaml": "type: string\n",
+		"platform/files/b.yaml":               "$ref: e.yaml\n",
+		"platform/files/e.yaml":               "type: string\n",
+	})
+	symlink(t, "real", "groups/billing/specs/linked")
+	if err := syscall.Mkfifo("groups/billing/specs/pipe.yaml", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// a.yaml is used through the link but not followed, so c.yaml is not
+	// used; b.yaml is used although it lies outside the input, and not
+	// followed, so e.yaml is not used.
+	equalFindings(t, validateFiles(t), []string{
+		"FILE_UNUSED groups/billing/specs/real/c.yaml:1:1 no resource names this file, and no document it names refers to it",
+		"FILE_UNUSED groups/billing/specs/schemas/d.yaml:1:1 no resource names this file, and no document it names refers to it",
+		"FILE_UNUSED platform/files/e.yaml:1:1 no resource names this file, and no document it names refers to it",
+	})
+}
+
+// A FIFO that a resource names is POLICY_FILE_NOT_FOUND, and gwr does not
+// open it, which would block.
+func TestFilesFIFO(t *testing.T) {
+	filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("specs/pipe.yaml")})
+	if err := os.Mkdir("groups/billing/specs", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo("groups/billing/specs/pipe.yaml", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	equalFindings(t, validateFiles(t), []string{
+		`POLICY_FILE_NOT_FOUND groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/specs/pipe.yaml" is not a regular file`,
+	})
+}
+
+// File inputs in the same directory share the files next to them.
+func TestFilesSharedDirectoryOfFileInputs(t *testing.T) {
+	sales := strings.ReplaceAll(strings.ReplaceAll(filesGroup("x.yaml"), "billing", "sales"), "invoices", "quotes")
+	filesRepo(t, map[string]string{
+		"dir/billing.yaml": filesGroup("x.yaml"),
+		"dir/sales.yaml":   sales,
+		"dir/x.yaml":       filesOpenAPI,
+	})
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=dir/billing.yaml", "--source", "sales=dir/sales.yaml"), nil)
+}
+
+// A named file, or a file that a used document refers to, that cannot be
+// read is exit code 2, with the position of the value that names it. A YAML
+// file below a directory input is read by the load stage first, which names
+// its path; JSON and XML are read only because a resource names them.
+func TestFilesUnreadable(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	for _, tt := range []struct {
+		name, locked, stderr string
+		anchor               bool
+	}{
+		{name: "named", locked: "groups/billing/specs/openapi.json",
+			stderr: "gwr: cannot read the file named at groups/billing/group.yaml:11:16: permission denied\n"},
+		{name: "referred to", locked: "groups/billing/specs/types.xsd",
+			stderr: "gwr: cannot read a file that the file named at groups/billing/group.yaml:11:16 refers to: permission denied\n"},
+		{name: "YAML below an input", locked: "groups/billing/specs/common.yaml",
+			stderr: "gwr: cannot read groups/billing/specs/common.yaml: permission denied\n"},
+		{name: "named by a document that is left out", locked: "groups/billing/specs/openapi.json", anchor: true,
+			stderr: "gwr: cannot read the file named at groups/billing/group.yaml:11:16: permission denied\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			group := filesGroup("specs/openapi.json")
+			if tt.anchor {
+				// LOAD_YAML leaves the group out; it still names its files.
+				group = strings.Replace(group, "owner: team-billing@example.com", "owner: &o team-billing@example.com", 1)
+			}
+			filesRepo(t, map[string]string{
+				"groups/billing/group.yaml":         group,
+				"groups/billing/specs/openapi.json": `{"openapi": "3.1.0", "components": {"schemas": {"T": {"$ref": "types.xsd"}, "C": {"$ref": "common.yaml"}}}}` + "\n",
+				"groups/billing/specs/types.xsd":    "<schema/>\n",
+				"groups/billing/specs/common.yaml":  "type: string\n",
+			})
+			if err := os.Chmod(tt.locked, 0o000); err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr bytes.Buffer
+			exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/"}, strings.NewReader(""), &stdout, &stderr)
+			if exit != exitUsage || stdout.Len() > 0 || stderr.String() != tt.stderr {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, %q", exit, stdout.String(), stderr.String(), tt.stderr)
+			}
+		})
+	}
+}
+
+// A path whose last segment is a link to a file is FILE_LOCATION and uses the
+// file the link points to, as a named value and as a reference.
+func TestFilesLinkToAFile(t *testing.T) {
+	filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":            filesGroup("specs/current.yaml"),
+		"groups/billing/specs/invoices.yaml":   filesOpenAPI + "components:\n  schemas:\n    T: { $ref: real/types.yaml }\n",
+		"groups/billing/specs/real/types.yaml": "type: string\n",
+		"groups/sales/group.yaml":              strings.ReplaceAll(strings.ReplaceAll(filesGroup("specs/openapi.yaml"), "billing", "sales"), "invoices", "quotes"),
+		"groups/sales/specs/openapi.yaml":      filesOpenAPI + "components:\n  schemas:\n    T: { $ref: types.yaml }\n",
+		"groups/sales/specs/real/types.yaml":   "type: string\n",
+	})
+	symlink(t, "invoices.yaml", "groups/billing/specs/current.yaml")
+	symlink(t, "real/types.yaml", "groups/sales/specs/types.yaml")
+	equalFindings(t, validateFiles(t), []string{
+		`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/specs/current.yaml" goes through the symbolic link "groups/billing/specs/current.yaml"`,
+		// invoices.yaml is used through the link but not followed, so the
+		// billing types.yaml is not used; the sales one is used through the
+		// link that a reference names.
+		"FILE_UNUSED groups/billing/specs/real/types.yaml:1:1 no resource names this file, and no document it names refers to it",
+	})
+}
+
+// A file input that is a symbolic link resolves its paths from the
+// directory of the path the option names, which is its area, also when the
+// link points into a directory input.
+func TestFilesLinkedFileInput(t *testing.T) {
+	filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":   filesGroup("specs/x.json"),
+		"groups/billing/specs/x.json": `{"openapi": "3.1.0"}`,
+		"groups/sales/group.yaml":     strings.ReplaceAll(strings.ReplaceAll(filesGroup("specs/q.yaml"), "billing", "sales"), "invoices", "quotes"),
+		"groups/sales/specs/q.yaml":   filesOpenAPI,
+	})
+	if err := os.MkdirAll("inputs", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	symlink(t, "../groups/billing/group.yaml", "inputs/billing.yaml")
+	inputs := []string{"--platform", "platform/", "--source", "groups/", "--source", "billing=inputs/billing.yaml"}
+	equalFindings(t, validateFiles(t, inputs...), []string{
+		`POLICY_FILE_NOT_FOUND inputs/billing.yaml:11:16 apis.invoices.openapi: "inputs/specs/x.json" does not exist`,
+	})
+	if err := os.MkdirAll("inputs/specs", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("inputs/specs/x.json", []byte(`{"openapi": "3.1.0"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	equalFindings(t, validateFiles(t, inputs...), nil)
+}
+
+// A directory on the path that cannot be listed is exit code 2, also next to
+// a file input where the file itself could be opened.
+func TestFilesUnlistableDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":         filesGroup("specs/openapi.json"),
+		"groups/billing/specs/openapi.json": `{"openapi": "3.1.0"}`,
+	})
+	if err := os.Chmod("groups/billing/specs", 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod("groups/billing/specs", 0o755) })
+	var stdout, stderr bytes.Buffer
+	exit := run([]string{"validate", "--platform", "platform/", "--source", "billing=groups/billing/group.yaml"}, strings.NewReader(""), &stdout, &stderr)
+	want := "gwr: cannot read the file named at groups/billing/group.yaml:11:16: permission denied\n"
+	if exit != exitUsage || stdout.Len() > 0 || stderr.String() != want {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, %q", exit, stdout.String(), stderr.String(), want)
+	}
+}
+
+// A reference with a leading "/" and one into another input use their files
+// but are not followed.
+func TestFilesReferencesNotFollowed(t *testing.T) {
+	dir := filesRepo(t, map[string]string{
+		"groups/sales/group.yaml":             "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n",
+		"groups/sales/orders/group.yaml":      "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales/orders\nspec:\n  clients:\n    orders-app: {}\n",
+		"groups/sales/orders/files/x.yaml":    "$ref: y.yaml\n",
+		"groups/sales/orders/files/y.yaml":    "type: string\n",
+		"groups/billing/specs/abs.yaml":       "$ref: abs-child.yaml\n",
+		"groups/billing/specs/abs-child.yaml": "type: string\n",
+	})
+	abs := filepath.Join(dir, "groups/billing/specs/abs.yaml")
+	files := map[string]string{
+		"groups/billing/group.yaml":         filesGroup("specs/openapi.yaml"),
+		"groups/billing/specs/openapi.yaml": filesOpenAPI + "components:\n  schemas:\n    A: { $ref: \"" + abs + "\" }\n    O: { $ref: ../../sales/orders/files/x.yaml }\n",
+	}
+	for name, text := range files {
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/", "--source", "sales/orders=groups/sales/orders/"), []string{
+		"FILE_UNUSED groups/billing/specs/abs-child.yaml:1:1 no resource names this file, and no document it names refers to it",
+		"FILE_UNUSED groups/sales/orders/files/y.yaml:1:1 no resource names this file, and no document it names refers to it",
+	})
+}
+
+// A named file with FILE_LOCATION is never read: one through a link, one in
+// another input and one outside the input, each of them a file that cannot
+// be read. Reading any of them would be exit code 2.
+func TestFilesLocationIsNotRead(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	group := `apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    linked:
+      host: linked.example.com
+      upstream: https://linked.internal
+      openapi: specs/linked/x.json
+    owner:
+      host: owner.example.com
+      upstream: https://owner.internal
+      openapi: ../sales/x.json
+    outside:
+      host: outside.example.com
+      upstream: https://outside.internal
+      openapi: ../../outside/x.json
+`
+	sales := "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n"
+	filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":        group,
+		"groups/billing/specs/real/x.json": `{"openapi": "3.1.0"}`,
+		"groups/sales/group.yaml":          sales,
+		"groups/sales/x.json":              `{"openapi": "3.1.0"}`,
+		"outside/x.json":                   `{"openapi": "3.1.0"}`,
+	})
+	symlink(t, "real", "groups/billing/specs/linked")
+	for _, name := range []string{"groups/billing/specs/real/x.json", "groups/sales/x.json", "outside/x.json"} {
+		if err := os.Chmod(name, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/", "--source", "sales=groups/sales/"), []string{
+		`FILE_LOCATION groups/billing/group.yaml:11:16 apis.linked.openapi: "groups/billing/specs/linked/x.json" goes through the symbolic link "groups/billing/specs/linked"`,
+		`FILE_LOCATION groups/billing/group.yaml:15:16 apis.owner.openapi: "groups/sales/x.json" belongs to --source sales=groups/sales/`,
+		`FILE_LOCATION groups/billing/group.yaml:19:16 apis.outside.openapi: "outside/x.json" lies outside --source groups/`,
+	})
+}
+
+// A path into the directory of another input is FILE_LOCATION also through
+// a directory there that cannot be listed: the input a path belongs to is
+// decided from the directories of the inputs, before anything is listed.
+func TestFilesUnlistableInAnotherInput(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	filesRepo(t, map[string]string{
+		"x/a.yaml":            filesGroup("sub/locked/f.json"),
+		"x/sub/b.yaml":        strings.ReplaceAll(strings.ReplaceAll(filesGroup("q.json"), "billing", "sales"), "invoices", "quotes"),
+		"x/sub/q.json":        `{"openapi": "3.1.0"}`,
+		"x/sub/locked/f.json": `{"openapi": "3.1.0"}`,
+	})
+	if err := os.Chmod("x/sub/locked", 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod("x/sub/locked", 0o755) })
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=x/a.yaml", "--source", "sales=x/sub/b.yaml"), []string{
+		`FILE_LOCATION x/a.yaml:11:16 apis.invoices.openapi: "x/sub/locked/f.json" belongs to --source sales=x/sub/b.yaml`,
+	})
+}
+
+// A path into another directory input through a directory that cannot be
+// listed still uses the file that input lists, so the mistake gives one
+// finding, for a named value and for a reference.
+func TestFilesUnlistableIntoADirectoryInput(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	for _, named := range []bool{true, false} {
+		t.Run(map[bool]string{true: "named", false: "referred to"}[named], func(t *testing.T) {
+			files := map[string]string{
+				"x/locked/sales/group.yaml": "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n",
+				"x/locked/sales/q.yaml":     filesOpenAPI,
+			}
+			want := []string{`FILE_LOCATION x/a.yaml:11:16 apis.invoices.openapi: "x/locked/sales/q.yaml" belongs to --source sales=x/locked/sales/`}
+			if named {
+				files["x/a.yaml"] = filesGroup("locked/sales/q.yaml")
+			} else {
+				files["x/a.yaml"] = filesGroup("spec.yaml")
+				files["x/spec.yaml"] = filesOpenAPI + "components:\n  schemas:\n    Q: { $ref: locked/sales/q.yaml }\n"
+				want = nil
+			}
+			filesRepo(t, files)
+			if err := os.Chmod("x/locked", 0o311); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Chmod("x/locked", 0o755) })
+			equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=x/a.yaml", "--source", "sales=x/locked/sales/"), want)
+		})
+	}
+}

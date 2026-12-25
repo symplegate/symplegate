@@ -1,0 +1,27 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    billing-app: {}
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: waf@1, config: { rules: rules/missing.conf, extra: [rules/a.conf, rules/missing.conf] } }
+      plans:
+        basic: { rateLimit: { requests: 10, per: 1s, allowList: lists/missing.txt } }
+        gold: { rateLimit: { requests: 100, per: 1s, allowList: lists/vip.txt } }
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      policies:
+        - { ref: waf@1, config: { rules: "builtin:crs" } }
+    quotes:
+      host: quotes.example.com
+      upstream: https://quotes.internal
+      policies:
+        - { ref: waf@1, config: { strict: rules/strict.txt, nested: { path: rules/nested.yaml } } }

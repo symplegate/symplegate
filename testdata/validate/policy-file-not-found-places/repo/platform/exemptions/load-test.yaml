@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: load-test
+spec:
+  ref: waf
+  binding: platform
+  mode: replace
+  replacement: { ref: waf@1, config: { rules: ../files/r/replacement.conf } }
+  scope: { api: billing:invoices }
+  reason: Load test
+  expires: 2027-09-30

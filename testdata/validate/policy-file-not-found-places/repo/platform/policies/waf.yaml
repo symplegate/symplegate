@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: waf
+spec:
+  ref: waf@1
+  config: { rules: ../files/r/policy.conf }

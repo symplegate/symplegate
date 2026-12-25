@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "apis.invoices.openapi: \"groups/billing/files/openapi.yaml\" belongs to --source groups/"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "teams/sales/group.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "apis.quotes.openapi: \"teams/sales/orders/files/quotes.yaml\" belongs to --source sales/orders=teams/sales/orders/"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 17,
+      "column": 24,
+      "message": "trust.signers[0].keyless.trustedRoot: \"../root.json\" lies outside --platform platform/"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 22,
+      "column": 24,
+      "message": "trust.signers[1].keyless.trustedRoot: the path is absolute; a path is relative to the file that names it"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 1
+  }
+}

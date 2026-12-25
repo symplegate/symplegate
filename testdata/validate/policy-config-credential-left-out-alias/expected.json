@@ -1,0 +1,81 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 7,
+      "column": 8,
+      "message": "anchors are not allowed"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "aliases are not allowed"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 61,
+      "message": "apis.invoices.policies[0].config.token.<key>: must be an integer"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 59,
+      "message": "apis.invoices.policies[1].config.token.<key>: must be an integer"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 61,
+      "message": "policies.named.config.token.<key>: must be an integer"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/policy-definitions/kms/1.0.0.yaml",
+      "line": 2,
+      "column": 9,
+      "message": "anchors are not allowed"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/policy-definitions/kms/1.0.0.yaml",
+      "line": 3,
+      "column": 7,
+      "message": "aliases are not allowed"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/policy-definitions/vault/1.0.0.yaml",
+      "line": 4,
+      "column": 11,
+      "message": "anchors are not allowed"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/policy-definitions/vault/1.0.0.yaml",
+      "line": 5,
+      "column": 9,
+      "message": "aliases are not allowed"
+    }
+  ],
+  "summary": {
+    "errors": 9,
+    "warnings": 0,
+    "files": 8
+  }
+}

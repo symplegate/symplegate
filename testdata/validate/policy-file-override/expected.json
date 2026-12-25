@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/prod/override.yaml",
+      "line": 8,
+      "column": 31,
+      "message": "policies.named.config.rules: \"groups/billing/prod/r/override.conf\" does not exist (in prod)"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/prod/override.yaml",
+      "line": 9,
+      "column": 18,
+      "message": "policies.swap.config.path: \"groups/billing/r/swap.conf\" does not exist (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

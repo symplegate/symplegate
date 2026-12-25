@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { policy: named }
+        - { policy: swap }
+  policies:
+    named: { ref: waf@1, config: { rules: r/base.conf } }
+    swap: { ref: plain@1, config: { path: r/swap.conf } }

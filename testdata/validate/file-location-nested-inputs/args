@@ -1,0 +1,10 @@
+--platform
+platform/
+--source
+sales=teams/sales/
+--source
+sales/orders=teams/sales/orders/
+--source
+groups/
+--source
+billing=groups/billing/group.yaml

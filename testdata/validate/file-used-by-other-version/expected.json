@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 54,
+      "message": "apis.invoices.plans.basic.rateLimit.oldList: unknown field"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/policy-definitions/waf/2.0.0.yaml",
+      "line": 8,
+      "column": 15,
+      "message": "anchors are not allowed"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

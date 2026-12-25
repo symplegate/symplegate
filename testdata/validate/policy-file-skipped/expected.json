@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 33,
+      "message": "apis.invoices.policies[0]: policy is not allowed with ref"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 33,
+      "message": "apis.invoices.policies[0].policy: policy \"other\" does not exist in group billing or on the platform"
+    },
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 18,
+      "message": "apis.invoices.policies[1].ref: definition \"waf\" has no version that matches waf@2"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 18,
+      "message": "apis.invoices.policies[2].ref: definition \"nope\" does not exist"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/bad/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 4
+  }
+}

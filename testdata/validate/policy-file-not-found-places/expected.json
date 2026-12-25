@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 46,
+      "message": "apis.invoices.routes[0].policies[0].config.rules: \"groups/billing/r/route.conf\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 43,
+      "message": "policies.named.config.rules: \"groups/billing/r/named.conf\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 42,
+      "message": "policyBindings.baseline.require[0].config.rules: \"groups/billing/r/binding.conf\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 30,
+      "column": 51,
+      "message": "exemptions.slow.replacement.config.rules: \"groups/billing/r/replacement.conf\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/exemptions/load-test.yaml",
+      "line": 9,
+      "column": 47,
+      "message": "replacement.config.rules: \"platform/files/r/replacement.conf\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policies/waf.yaml",
+      "line": 7,
+      "column": 20,
+      "message": "config.rules: \"platform/files/r/policy.conf\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/platform.yaml",
+      "line": 8,
+      "column": 38,
+      "message": "require[0].config.rules: \"platform/files/r/binding.conf\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 6
+  }
+}

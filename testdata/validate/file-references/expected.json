@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/specs/unused.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/wsdl/codes/orphan.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "platform/files/api-rules/orphan.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 3,
+    "files": 3
+  }
+}

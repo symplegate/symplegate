@@ -109,6 +109,43 @@ func TestParseAliasIsReportedNotFollowed(t *testing.T) {
 	}
 }
 
+// An alias keeps the node it refers to, for the readers of data files.
+func TestParseAliasKeepsItsTarget(t *testing.T) {
+	docs, _ := Parse("f", []byte("a: &x {k: 1}\nb: *x\nc: &y [*y]\n"))
+	root := docs[0].Root
+	if b := root.Get("b"); b.Tag != "!!null" || b.Alias != root.Get("a") {
+		t.Errorf("b = %+v, want a !!null alias of a", b)
+	}
+	if c := root.Get("c"); c.Content[0].Alias != c {
+		t.Errorf("the alias in c does not refer to c")
+	}
+	if root.Get("a").Alias != nil {
+		t.Errorf("a is no alias")
+	}
+}
+
+// Text and Plain read an alias of a scalar as that scalar, and an alias of a
+// map or a list as empty. Entry compares keys as written, because the load
+// stage tells a resource from a data file by its keys.
+func TestAliasOfAScalarReadsAsTheScalar(t *testing.T) {
+	docs, _ := Parse("f", []byte("k: &k ref\ns: &s vault@1\nm: &m {a: 1}\nr: *s\nn: *m\nx: {*k: 1}\n"))
+	root := docs[0].Root
+	if s, ok := root.Get("r").Text(); !ok || s != "vault@1" {
+		t.Errorf("Text of r = %q, %v", s, ok)
+	}
+	if _, ok := root.Get("n").Text(); ok {
+		t.Errorf("an alias of a map has a text")
+	}
+	if root.Get("x").Get("ref") != nil {
+		t.Errorf("Entry finds a key through an alias")
+	}
+	v, _ := root.Plain()
+	m := v.(map[string]any)
+	if m["r"] != "vault@1" || m["n"] != nil || m["x"].(map[string]any)["ref"] == nil {
+		t.Errorf("Plain = %v", m)
+	}
+}
+
 func TestParseDoesNotQuoteTheContentOfSyntaxErrors(t *testing.T) {
 	_, problems := Parse("f", []byte("password: \"secret\n"))
 	for _, p := range problems {

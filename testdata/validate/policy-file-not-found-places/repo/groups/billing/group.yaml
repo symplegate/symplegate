@@ -1,0 +1,33 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      routes:
+        - path: /invoices
+          policies:
+            - { ref: waf@1, config: { rules: r/route.conf } }
+      policies:
+        - { policy: named }
+  policies:
+    named: { ref: waf@1, config: { rules: r/named.conf } }
+  policyBindings:
+    baseline:
+      selector: {}
+      require:
+        - { ref: waf@1, config: { rules: r/binding.conf } }
+      reason: Every API has a WAF
+  exemptions:
+    slow:
+      ref: waf
+      binding: baseline
+      mode: replace
+      replacement: { ref: waf@1, config: { rules: r/replacement.conf } }
+      scope: { api: invoices }
+      reason: Load test
+      expires: 2027-09-30

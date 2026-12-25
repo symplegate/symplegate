@@ -13,5 +13,5 @@ func dirID(info fs.FileInfo, abs string) any {
 	if st, ok := info.Sys().(*syscall.Stat_t); ok {
 		return [2]uint64{uint64(st.Dev), st.Ino}
 	}
-	return abs
+	return realPath(abs)
 }

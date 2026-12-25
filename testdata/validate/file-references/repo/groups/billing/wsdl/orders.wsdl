@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" targetNamespace="urn:orders">
+  <import namespace="urn:orders:types" location="types/orders.xsd"/>
+</definitions>

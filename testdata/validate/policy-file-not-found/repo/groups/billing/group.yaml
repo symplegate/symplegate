@@ -1,0 +1,40 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    missing:
+      host: missing.example.com
+      upstream: https://missing.internal
+      openapi: specs/missing.yaml
+      upstreamTls: { ca: certs/missing.pem }
+    empty:
+      host: empty.example.com
+      upstream: https://empty.internal
+      openapi: ""
+    directory:
+      host: directory.example.com
+      upstream: https://directory.internal
+      openapi: specs
+    slash:
+      host: slash.example.com
+      upstream: https://slash.internal
+      openapi: specs/invoices.yaml/
+    dot:
+      host: dot.example.com
+      upstream: https://dot.internal
+      wsdl: .
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      openapi: specs/invoices.yaml
+      upstreamTls: { ca: certs/ca.pem }
+  rulesets:
+    api-style:
+      description: Style rules for API definitions
+      selector: {}
+      enforce: warn
+      rules:
+        spectral: { openapi: rules/missing.yaml }

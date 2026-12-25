@@ -1,0 +1,2 @@
+extends: ./nested/deep.yaml
+rules: {}

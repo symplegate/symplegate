@@ -1,0 +1,4 @@
+Invoice:
+  type: object
+  properties:
+    total: { $ref: "../common/money.json" }

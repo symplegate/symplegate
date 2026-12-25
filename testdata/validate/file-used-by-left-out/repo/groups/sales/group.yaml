@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Grop
+metadata:
+  name: sales
+spec:
+  apis:
+    quotes: { openapi: specs/quotes.yaml }

@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "apis.missing.openapi: \"groups/billing/specs/missing.yaml\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 26,
+      "message": "apis.missing.upstreamTls.ca: \"groups/billing/certs/missing.pem\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 16,
+      "message": "apis.empty.openapi: the path names no file"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 16,
+      "message": "apis.directory.openapi: \"groups/billing/specs\" is a directory, not a file"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 16,
+      "message": "apis.slash.openapi: the path names no file"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 28,
+      "column": 13,
+      "message": "apis.dot.wsdl: the path names no file"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 40,
+      "column": 30,
+      "message": "rulesets.api-style.rules.spectral.openapi: \"groups/billing/rules/missing.yaml\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/rulesets/api-style.yaml",
+      "line": 10,
+      "column": 26,
+      "message": "rules.spectral.openapi: \"platform/files/api-rules/missing.yaml\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 8,
+    "warnings": 0,
+    "files": 3
+  }
+}

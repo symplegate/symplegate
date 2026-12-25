@@ -1,0 +1,32 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    outside:
+      host: outside.example.com
+      upstream: https://outside.internal
+      openapi: ../../platform/files/shared.yaml
+      upstreamTls: { ca: ../../../ca.pem }
+    absolute:
+      host: absolute.example.com
+      upstream: https://absolute.internal
+      openapi: /etc/openapi.yaml
+    url:
+      host: url.example.com
+      upstream: https://url.internal
+      wsdl: https://example.com/orders.wsdl
+    backslash:
+      host: backslash.example.com
+      upstream: https://backslash.internal
+      openapi: 'specs\openapi.yaml'
+    hidden:
+      host: hidden.example.com
+      upstream: https://hidden.internal
+      openapi: .hidden/openapi.yaml
+    dotted:
+      host: dotted.example.com
+      upstream: https://dotted.internal
+      openapi: specs/../.git/config

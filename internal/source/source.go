@@ -39,6 +39,17 @@ type Node struct {
 	Line    int
 	Column  int
 	Content []*Node
+	// Alias is the node an alias refers to, nil for any other node. An
+	// alias is a !!null scalar itself. Text and Plain read an alias of a
+	// scalar as that scalar, as a value and, in Plain, as a key; this
+	// matters only in a file that LOAD_YAML leaves out (spec 001, Messages
+	// and secrets), the only resource file with aliases. An alias of a map
+	// or a list stays empty for them, so that aliases cannot expand without
+	// bound. Entry compares keys as written: the load stage reads every
+	// YAML file with it, data files too, which may use aliases, and tells
+	// a resource from a data file by its keys. The readers of data files
+	// follow every alias.
+	Alias *Node
 	// decoded is the value of an !!int, !!float or !!bool scalar as the
 	// library decodes it, or an error if it cannot.
 	decoded    any
@@ -64,9 +75,19 @@ func (n *Node) Entry(key string) (*Node, *Node) {
 	return nil, nil
 }
 
+// Resolved returns the scalar an alias of a scalar refers to, n itself for
+// any other node.
+func (n *Node) Resolved() *Node {
+	if n != nil && n.Alias != nil && n.Alias.Kind == Scalar {
+		return n.Alias
+	}
+	return n
+}
+
 // Text returns the value of a string scalar, and whether n is one. A date
 // counts as a string, as in the schema stage.
 func (n *Node) Text() (string, bool) {
+	n = n.Resolved()
 	if n == nil || n.Kind != Scalar || (n.Tag != "!!str" && n.Tag != "!!timestamp") {
 		return "", false
 	}
@@ -118,7 +139,7 @@ func Parse(file string, data []byte) (docs []*Document, problems []Problem) {
 		if root.Kind == yaml.ScalarNode && root.ShortTag() == "!!null" && root.Value == "" && root.Style&yaml.TaggedStyle == 0 && root.Tag != "!" && root.Anchor == "" {
 			continue // an empty document, such as the one after a trailing ---; an explicit null is a document
 		}
-		c := converter{file: file}
+		c := converter{file: file, anchored: map[*yaml.Node]*Node{}}
 		docs = append(docs, &Document{Root: c.node(root), Line: n.Line, Column: n.Column})
 		problems = append(problems, c.problems...)
 	}
@@ -138,6 +159,8 @@ func syntaxProblem(err error) Problem {
 type converter struct {
 	file     string
 	problems []Problem
+	// anchored holds the converted node of every anchored node so far.
+	anchored map[*yaml.Node]*Node
 }
 
 func (c *converter) problem(n *yaml.Node, format string, args ...any) {
@@ -150,6 +173,7 @@ func (c *converter) node(n *yaml.Node) *Node {
 	out := &Node{File: c.file, Line: n.Line, Column: n.Column}
 	if n.Anchor != "" {
 		c.problem(n, "anchors are not allowed")
+		c.anchored[n] = out
 	}
 	if n.Style&yaml.TaggedStyle != 0 || n.Tag == "!" {
 		c.problem(n, "explicit tags are not allowed")
@@ -159,6 +183,7 @@ func (c *converter) node(n *yaml.Node) *Node {
 		c.problem(n, "aliases are not allowed")
 		out.Kind = Scalar
 		out.Tag = "!!null"
+		out.Alias = c.anchored[n.Alias]
 	case yaml.ScalarNode:
 		out.Kind = Scalar
 		out.Tag = n.ShortTag()
