@@ -180,8 +180,18 @@ type Resolved struct {
 // form of the value, the area of the input, the names of its segments, the
 // links among them, the input the file belongs to, and what the path names.
 // An error means a directory on a path into the input's own directory
-// cannot be listed, which is exit code 2.
+// cannot be listed, which is exit code 2. A text whose last segment is
+// empty, "." or ".." names no file, so it uses none, also with a location
+// problem (spec 001, Files, The file must exist).
 func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
+	res, err := r.resolve(o, value)
+	if last := value[strings.LastIndex(value, "/")+1:]; last == "" || last == "." || last == ".." {
+		res.File = nil
+	}
+	return res, err
+}
+
+func (r *Result) resolve(o Origin, value string) (Resolved, error) {
 	t := r.tree
 	res := Resolved{}
 	switch {
@@ -409,8 +419,12 @@ func (t *tree) walk(start string, segs []string, mode walkMode) (walked, error) 
 			if w.link < 0 {
 				w.link = i
 			}
-			info, err := os.Stat(p)
-			if err != nil {
+			real, ok := "", false
+			if base, err := filepath.EvalSymlinks(dir); err == nil {
+				real, ok = t.follow(base, []string{seg})
+			}
+			info, err := os.Stat(real)
+			if !ok || err != nil {
 				w.missing = true
 				return w, nil
 			}
@@ -484,11 +498,17 @@ func (t *tree) lookup(from, p string) *File {
 		rest = append([]string{filepath.Base(d)}, rest...)
 		d = filepath.Dir(d)
 	}
-	if !t.exact(common(from, p), d) {
+	anchor := common(from, p)
+	if !t.exact(anchor, d) {
 		return nil
 	}
-	real, err := filepath.EvalSymlinks(d)
-	if err != nil || real == d {
+	base, err := filepath.EvalSymlinks(anchor)
+	if err != nil {
+		return nil
+	}
+	rel, _ := below(anchor, d)
+	real, ok := t.follow(base, segments(rel))
+	if !ok || real == d {
 		return nil
 	}
 	if r, err := filepath.EvalSymlinks(from); err == nil {
@@ -504,14 +524,30 @@ func (t *tree) lookup(from, p string) *File {
 func (t *tree) lookupFrom(from, p string) (f *File, found bool) {
 	ids := t.identities()
 	anchor := common(from, p)
+	base, err := filepath.EvalSymlinks(anchor)
+	if err != nil {
+		base = anchor
+	}
 	var rest []string
 	for d := p; ; d = filepath.Dir(d) {
-		if info, err := os.Stat(d); err == nil && info.IsDir() {
-			if as := ids[dirID(info, d)]; as != nil {
+		// Below anchor, the links of d lead where their targets, compared
+		// exactly, lead.
+		q, ok := d, true
+		if rel, in := below(anchor, d); in && rel != "" {
+			q, ok = t.follow(base, segments(rel))
+		}
+		if info, err := os.Stat(q); ok && err == nil && info.IsDir() {
+			if as := ids[dirID(info, q)]; as != nil {
 				if slices.ContainsFunc(rest, func(s string) bool { return strings.HasPrefix(s, ".") }) || !t.exact(anchor, d) {
 					return nil, true
 				}
-				if w, _ := t.walk(as[0].abs, rest, lenient); !w.regular() {
+				// Above anchor, the segments are from's, as its input
+				// writes them, so the walk starts at anchor.
+				start, segs := as[0].abs, rest
+				if r, ok := below(d, anchor); ok && r != "" {
+					start, segs = anchor, rest[len(segments(r)):]
+				}
+				if w, _ := t.walk(start, segs, lenient); !w.regular() {
 					return nil, !w.unlisted
 				}
 				return t.key(p), true
@@ -522,6 +558,59 @@ func (t *tree) lookupFrom(from, p string) (f *File, found bool) {
 		}
 		rest = append([]string{filepath.Base(d)}, rest...)
 	}
+}
+
+// follow returns dir, a directory with its links resolved, joined with
+// segs, each link on the way resolved. segs are taken as written; each
+// segment of a link's target must equal the entry of its directory exactly
+// (tree.entry), so that a target in another letter case names nothing, as
+// on a file system that compares case (spec 001, Files, Links and dot
+// names). ok is false if a segment names nothing.
+func (t *tree) follow(dir string, segs []string) (string, bool) {
+	hops := 0
+	return t.followFrom(dir, segs, false, &hops)
+}
+
+// followFrom is follow; target says that segs are a link's target, and hops
+// counts the links followed, at most 255, so that a cycle ends.
+func (t *tree) followFrom(dir string, segs []string, target bool, hops *int) (string, bool) {
+	for _, seg := range segs {
+		switch seg {
+		case "", ".":
+			continue
+		case "..":
+			dir = filepath.Dir(dir)
+			continue
+		}
+		if target && !t.entry(dir, seg) {
+			return "", false
+		}
+		p := filepath.Join(dir, seg)
+		info, err := os.Lstat(p)
+		if err != nil {
+			return "", false
+		}
+		if info.Mode()&fs.ModeSymlink == 0 {
+			dir = p
+			continue
+		}
+		*hops++
+		to, err := os.Readlink(p)
+		if err != nil || *hops > 255 {
+			return "", false
+		}
+		start := dir
+		if filepath.IsAbs(to) {
+			start = filepath.VolumeName(to) + string(filepath.Separator)
+			to = strings.TrimPrefix(to, start)
+		}
+		r, ok := t.followFrom(start, strings.Split(filepath.ToSlash(to), "/"), true, hops)
+		if !ok {
+			return "", false
+		}
+		dir = r
+	}
+	return dir, true
 }
 
 // common returns the deepest directory that a and b both lie at or below,

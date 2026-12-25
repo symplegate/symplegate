@@ -171,11 +171,12 @@ func (t *tree) match(abs string, paths *[]string) []level {
 	for k, seg := range segs {
 		parent := p
 		p = filepath.Join(p, seg)
-		if len(levels) > 0 {
-			entries, err := t.list(parent)
-			if err != nil || !slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == seg }) {
-				break
-			}
+		// On the way to a deeper input, a directory that cannot be listed
+		// is passed by the name the file system stores; below the deepest,
+		// the caller's walk makes it a path that does not exist (spec 001,
+		// --changed-files, Matching).
+		if len(levels) > 0 && !t.entry(parent, seg) {
+			break
 		}
 		info, err := os.Lstat(p)
 		if err != nil {
