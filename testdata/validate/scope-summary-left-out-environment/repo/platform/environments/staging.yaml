@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v9
+kind: Environment
+metadata:
+  name: staging
+spec:
+  secretStore: { type: env }

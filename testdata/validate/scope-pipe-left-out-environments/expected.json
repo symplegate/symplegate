@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 10,
+      "column": 1,
+      "message": "spec: client is missing"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 1
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 16,
+      "message": "apis.invoices.policies[1].ref: definition \"rate-limit\" is also in apis.invoices.policies[0], and neither has an id"
+    },
+    {
+      "code": "REF_CROSS_GROUP",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 16,
+      "message": "apis.invoices.policies[1].ref: a reference across groups (<group-path>:<name>) is not allowed here"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 3
+  }
+}

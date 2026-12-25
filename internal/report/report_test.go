@@ -175,3 +175,31 @@ func TestWriteJUnit(t *testing.T) {
 		t.Errorf("no files: got %q, want %q", b.String(), want)
 	}
 }
+
+// Every value of the JUnit document is escaped as spec 001 decides (Output,
+// JUnit): a carriage return is a character reference, in an attribute and in
+// system-out, and U+0000, U+FFFE, U+FFFF and each byte that is not UTF-8
+// become U+FFFD.
+func TestWriteJUnitEscapesEveryValue(t *testing.T) {
+	file := "a\xffb\xed\xa0\x80.yaml"
+	fs := []finding.Finding{
+		{Code: "LOAD_YAML", Severity: finding.Error, Position: finding.Position{File: file, Line: 1, Column: 1}, Message: "carriage\rreturn"},
+		{Code: "FILE_UNUSED", Severity: finding.Warning, Position: finding.Position{File: file, Line: 2, Column: 1}, Message: "nul\x00 fffe\uFFFE ffff\uFFFF cr\r"},
+	}
+	var b bytes.Buffer
+	if err := WriteJUnit(&b, finding.Sort(fs), NewSummary(fs, nil, nil)); err != nil {
+		t.Fatal(err)
+	}
+	r := "\uFFFD"
+	want := `<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="gwr validate" tests="1" failures="1">
+  <testcase name="a` + r + `b` + r + r + r + `.yaml" classname="gwr validate">
+    <failure type="LOAD_YAML" message="1:1: carriage&#xD;return"/>
+    <system-out>2:1: warning FILE_UNUSED nul` + r + ` fffe` + r + ` ffff` + r + ` cr&#xD;</system-out>
+  </testcase>
+</testsuite>
+`
+	if b.String() != want {
+		t.Errorf("got\n%q\nwant\n%q", b.String(), want)
+	}
+}

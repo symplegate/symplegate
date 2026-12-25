@@ -163,6 +163,6 @@ Pinned by tests in `internal/source` and `internal/schema`, except the facts und
 
 ## CI
 
-- `make check` on every pull request and on pushes to `main`: `gofmt`, `go vet`, staticcheck (pinned in the Makefile), `go test ./...`, and `make guard-imports`, which fails if the packages behind `validate` import `net/http`, `crypto/tls` or `os/exec`.
+- `make check` on every pull request and on pushes to `main`: `gofmt`, `go vet`, staticcheck (pinned in the Makefile), `go test ./...`, and `make guard-imports`, which fails if the packages behind `validate` import `net/http`, `crypto/tls` or `os/exec`, or if `bin/gwr` links a function that starts a program or opens a socket (`os.StartProcess`, `syscall.forkExec`, `syscall.Exec`, `syscall.StartProcess`, `syscall.Socket`, `syscall.Connect`, `net.(*Dialer).DialContext`).
 - A smoke job builds `gwr` and runs `gwr validate --platform platform/ --source groups/ --now 2027-06-01` inside `testdata/validate/valid-examples/repo`, and once more on a copy in a temporary directory outside the checkout, with `env -i PATH=/nonexistent`, so without Git and outside a Git repository (criterion 19, also `TestWithoutGit`).
 - A job `test-offline` runs `go mod download` and builds `gwr`, proves that its sandbox has no network, then runs `go test -count=1 ./...` and the smoke test inside `sudo unshare --net` as the runner user with `GOPROXY=off`. Fallback if that fails on the hosted runner: `docker run --network none`.

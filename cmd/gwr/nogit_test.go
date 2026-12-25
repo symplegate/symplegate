@@ -12,8 +12,10 @@ import (
 // Criterion 19 of spec 001: gwr validate works without Git installed and in
 // a directory that is not a Git repository. The search path holds no git,
 // the examples are copied to a directory with no .git above it, and the
-// run gives the result of the golden case. That gwr never starts a program
-// is checked by make guard-imports, which forbids os/exec behind validate.
+// run gives the result of the golden case. That gwr never starts a program,
+// also by an absolute path, is checked by make guard-imports, which forbids
+// os/exec behind validate and the functions of os and syscall that start
+// one in the built binary.
 func TestWithoutGit(t *testing.T) {
 	dir := t.TempDir()
 	for d := dir; ; d = filepath.Dir(d) {

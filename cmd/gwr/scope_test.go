@@ -170,9 +170,15 @@ func caseRepo(t *testing.T, name string) string {
 // stdout and the exit code.
 func runCase(t *testing.T, repo string, stdin string, args ...string) (string, int) {
 	t.Helper()
+	return runCaseIn(t, "json", repo, stdin, args...)
+}
+
+// runCaseIn is runCase with the output format.
+func runCaseIn(t *testing.T, format, repo string, stdin string, args ...string) (string, int) {
+	t.Helper()
 	t.Chdir(repo)
 	var stdout, stderr bytes.Buffer
-	all := append([]string{"validate", "--platform", "platform/", "--source", "groups/", "--format", "json", "--now", goldenNow}, args...)
+	all := append([]string{"validate", "--platform", "platform/", "--source", "groups/", "--format", format, "--now", goldenNow}, args...)
 	exit := run(all, strings.NewReader(stdin), &stdout, &stderr)
 	if stderr.Len() > 0 {
 		t.Fatalf("%q: stderr %q", args, stderr.String())
@@ -190,21 +196,29 @@ func TestScopeGroupHidesOtherGroups(t *testing.T) {
 }
 
 // Criterion 20: lists can be given with commas or by repeating the option, a
-// leading / of a group is optional, and an item given twice counts once.
+// leading / of a group is optional, and an item given twice counts once, in
+// the findings and in the scope of the text summary. Selecting every
+// environment with --env reads "environments: all".
 func TestScopeListForms(t *testing.T) {
 	repo := caseRepo(t, "scope-group-env")
-	want, exit := runCase(t, repo, "", "--group", "sales", "--env", "test,prod")
-	if exit != exitFindings {
-		t.Fatalf("exit %d, want 1", exit)
-	}
-	for _, args := range [][]string{
-		{"--group", "/sales", "--env", "test", "--env", "prod"},
-		{"--group=sales,/sales", "--env", "prod,test,prod"},
-		{"--group", "sales", "--group", "sales", "--env=prod", "--env", "test"},
-	} {
-		if got, _ := runCase(t, repo, "", args...); got != want {
-			t.Errorf("%q: output\n%s\nwant\n%s", args, got, want)
+	for _, format := range []string{"json", "text"} {
+		want, exit := runCaseIn(t, format, repo, "", "--group", "sales", "--env", "test,prod")
+		if exit != exitFindings {
+			t.Fatalf("exit %d, want 1", exit)
 		}
+		for _, args := range [][]string{
+			{"--group", "/sales", "--env", "test", "--env", "prod"},
+			{"--group=sales,/sales", "--env", "prod,test,prod"},
+			{"--group", "sales", "--group", "sales", "--env=prod", "--env", "test"},
+		} {
+			if got, _ := runCaseIn(t, format, repo, "", args...); got != want {
+				t.Errorf("%s %q: output\n%s\nwant\n%s", format, args, got, want)
+			}
+		}
+	}
+	got, _ := runCaseIn(t, "text", repo, "", "--group", "sales", "--env", "dev,test,prod")
+	if want := "(scope: groups sales; environments: all)\n"; !strings.HasSuffix(got, want) {
+		t.Errorf("every environment: output\n%s\nwant it to end with %q", got, want)
 	}
 }
 
@@ -214,11 +228,18 @@ func TestScopeListForms(t *testing.T) {
 // the earlier file then holds nothing in scope and is not counted.
 func TestScopePipedFileTwice(t *testing.T) {
 	repo := caseRepo(t, "scope-pipe-path-clean")
-	once, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml")
-	twice, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml", "-f", "./drafts//contract.yaml")
-	if once != twice {
-		t.Errorf("twice:\n%s\nwant\n%s", twice, once)
+	for _, format := range []string{"json", "text"} {
+		once, _ := runCaseIn(t, format, repo, "", "-f", "drafts/contract.yaml")
+		for _, args := range [][]string{
+			{"-f", "drafts/contract.yaml", "-f", "./drafts//contract.yaml"},
+			{"-f", "./drafts//contract.yaml", "-f", "drafts/contract.yaml"},
+		} {
+			if twice, _ := runCaseIn(t, format, repo, "", args...); twice != once {
+				t.Errorf("%s %q:\n%s\nwant\n%s", format, args, twice, once)
+			}
+		}
 	}
+	once, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml")
 	other, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml", "-f", "drafts/../drafts/contract.yaml")
 	if want := strings.ReplaceAll(once, `"drafts/contract.yaml"`, `"drafts/../drafts/contract.yaml"`); other != want {
 		t.Errorf("with ..:\n%s\nwant\n%s", other, want)
