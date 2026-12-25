@@ -110,7 +110,7 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Report and acceptance
 
-- [x] JUnit writer and `--format junit`, added to the leak tests; scope and environments in the text summary (`TestWriteJUnit`, `TestWriteJUnitEscapesEveryValue`, `TestScopeInTheSummary`, `scope-summary-no-environment`, `scope-summary-left-out-environment`, `scope-pipe-left-out-environments`, `expected.xml` in `valid-examples`, `contract-plan`, `contract-expired`, `context-platform`, `load-yaml-syntax`, `scope-pipe-contract`, `policy-credential-literal-masked`; `expected.txt` in the scope cases)
+- [x] JUnit writer and `--format junit`, added to the leak tests; scope and environments in the text summary (`TestWriteJUnit`, `TestWriteJUnitEscapesEveryValue`, `TestScopeInTheSummary`, `scope-summary-no-environment`, `scope-summary-left-out-environment`, `scope-pipe-left-out-environments`, `TestScopeSummaryOfPipedInputs`, `expected.txt` of `scope-pipe-written-dir`, `expected.xml` in `valid-examples`, `contract-plan`, `contract-expired`, `context-platform`, `load-yaml-syntax`, `scope-pipe-contract`, `policy-credential-literal-masked`; `expected.txt` in the scope cases)
 - [x] The meta test also fails when one of the 56 codes of `spec.md` is not defined (`TestSpecCodesAreDefined`)
 - [x] Cases for clauses that had no case holding only their code (`load-name-entry-keys`, `policy-duplicate-in-chain-lists`, `override-structure-key-name`), for criterion 28 in files and directories named freely (`names-arranged`), and the scope checks of criteria 14, 17 and 20 (`TestContextPlatformWithoutStrict`; an unrelated contract in `changed-override` and `changed-deleted-bound`; an override for prod in `scope-group-env`)
 - [x] Performance test (50 groups, 200 clients, 100 APIs, 500 contracts) under 2 seconds (`TestPerformance`)
@@ -142,14 +142,14 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`; the other n
 | Criterion | Tests |
 | --- | --- |
 | 1 | `valid-examples`, `valid-examples-arranged`, `valid-examples-per-group`; CI job `smoke` |
-| 2 | `TestEveryDefinedCodeHasACase`, `TestSpecCodesAreDefined`; a clause whose finding always comes with another: `policy-duplicate-in-chain-prefix`; clauses a repository cannot hold: `TestFilesSymbolicLink` and the other table tests in `cmd/gwr/files_test.go`, `changed_test.go` and `internal/load` |
+| 2 | `TestEveryDefinedCodeHasACase`, `TestSpecCodesAreDefined`; a clause whose finding always comes with another (decided in criterion 2): `policy-duplicate-in-chain-prefix`; clauses a repository cannot hold: `TestFilesSymbolicLink` and the other table tests in `cmd/gwr/files_test.go`, `changed_test.go` and `internal/load` |
 | 3 | `contract-plan`, `contract-expired-still-checked` |
 | 4 | `source-group-contract`, `source-group-group`, `source-group-unbound`, `source-kind` |
 | 5 | `override-structure-key` |
 | 6 | `plan-rate-limit-override` |
 | 7 | `policy-credential-literal`, `policy-credential-literal-masked` (with `expected.xml`); `TestCredentialValuesNeverAppear` in text, JSON and JUnit |
 | 8 | `contract-expired`, `contract-expired-strict`; `TestValidateExitCodesWithFindings` |
-| 9 | CI job `test-offline` (sandbox without network, and the traced sockets of the tests of `cmd/gwr`); `make guard-imports` (imports, and the socket functions the binary links) |
+| 9 | CI job `test-offline` (sandbox without network, and the traced sockets of the tests of `cmd/gwr`); `make guard-imports` for linux, darwin and windows (imports, cgo, direct system calls, and the socket functions each binary links) |
 | 10 | `def-service-image-conflict`, `def-service-image-conflict-schema`, `schema-local-digest` |
 | 11 | `TestExportedSchemasAgreeWithTheGoldenCases`, `TestExportedDatesWithoutFormatAssertion`, `TestSchemaExportWritesTheFiles` |
 | 12 | `TestPerformance` |
@@ -159,7 +159,7 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`; the other n
 | 16 | `scope-pipe-host`, `scope-pipe-host-file`, `scope-pipe-host-group` |
 | 17 | `changed-override`, `changed-deleted-bound` (each with a contract that references neither group) |
 | 18 | `TestValidateExitCode2`, `TestScopeOrderOfExitCode2` |
-| 19 | `TestWithoutGit`; CI job `smoke`; `make guard-imports` (no `os/exec`, and no function the binary links starts a program) |
+| 19 | `TestWithoutGit`; CI job `smoke`; `make guard-imports` for linux, darwin and windows (no `os/exec`, no direct system call, and no function each binary links starts a program); the traced programs of `test-offline` |
 | 20 | `scope-group-env`, `TestScopeListForms` (findings and text summary) |
 | 21 | `group-owner-missing`, `valid-examples` |
 | 22 | `group-depth`, `group-segment`, `group-named-files`, `group-missing` |

@@ -77,15 +77,20 @@ jobs:
             ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01
       # The sandbox only shows that gwr needs no network; this step also
       # finds an attempt that gwr would tolerate, by tracing the sockets
-      # that the tests of cmd/gwr, every golden case among them, open.
-      - name: Check that the tests open no internet socket
+      # that the tests of cmd/gwr, every golden case among them, open, and
+      # the programs they start: none besides the test binary itself.
+      - name: Check that the tests open no internet socket and start no program
         run: |
           command -v strace >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq strace; }
           go test -c -o "$RUNNER_TEMP/gwr.test" ./cmd/gwr
           cd cmd/gwr
-          strace -f -qq --seccomp-bpf -e trace=socket,connect -o "$RUNNER_TEMP/net.trace" \
+          strace -f -qq --seccomp-bpf -e trace=socket,connect,execve,execveat -o "$RUNNER_TEMP/trace" \
             "$RUNNER_TEMP/gwr.test" -test.count=1 -test.skip '^TestPerformance$'
-          if grep -E 'AF_INET6?' "$RUNNER_TEMP/net.trace"; then
+          if grep -E 'AF_INET6?' "$RUNNER_TEMP/trace"; then
             echo "the tests of cmd/gwr opened an internet socket"
+            exit 1
+          fi
+          if grep -E 'execve(at)?\(' "$RUNNER_TEMP/trace" | grep -v -F "(\"$RUNNER_TEMP/gwr.test\""; then
+            echo "the tests of cmd/gwr started a program"
             exit 1
           fi

@@ -267,3 +267,31 @@ func TestContextPlatformWithoutStrict(t *testing.T) {
 		t.Errorf("exit %d, stderr %q, stdout\n%s\nwant 0, nothing, expected.json of context-platform", exit, stderr.String(), stdout.String())
 	}
 }
+
+// The scope of the text summary lists the -f inputs in the order given, each
+// once at its first place, and the environments checked for them: none for
+// a piped resource other than a Group, a GroupOverride or a Contract, which
+// is checked once, for no environment (spec 001, Output).
+func TestScopeSummaryOfPipedInputs(t *testing.T) {
+	for _, tt := range []struct {
+		name, repo string
+		args       []string
+		want       string
+	}{
+		{"order given, first place", "scope-pipe-written-dir", []string{"-f", "drafts/a.yaml", "-f", "../repo/drafts/b.yaml", "-f", "drafts/a.yaml"},
+			"(scope: files drafts/a.yaml, ../repo/drafts/b.yaml; environments: all)\n"},
+		{"order given, reversed", "scope-pipe-written-dir", []string{"-f", "../repo/drafts/b.yaml", "-f", "drafts/a.yaml"},
+			"(scope: files ../repo/drafts/b.yaml, drafts/a.yaml; environments: all)\n"},
+		{"a PolicyDefinition", "valid-examples", []string{"-f", "platform/policy-definitions/gwr-jwt/1.0.0.yaml"},
+			"(scope: files platform/policy-definitions/gwr-jwt/1.0.0.yaml; environments: none)\n"},
+		{"an Environment", "valid-examples", []string{"-f", "platform/environments/prod.yaml"},
+			"(scope: files platform/environments/prod.yaml; environments: none)\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, _ := runCaseIn(t, "text", caseRepo(t, tt.repo), "", tt.args...)
+			if !strings.HasSuffix(got, tt.want) {
+				t.Errorf("%q: output\n%s\nwant it to end with %q", tt.args, got, tt.want)
+			}
+		})
+	}
+}
