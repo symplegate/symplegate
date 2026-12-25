@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Ruleset
+metadata:
+  name: api-style
+spec:
+  description: Style rules for API definitions
+  selector: {}
+  enforce: warn
+  rules:
+    spectral: { openapi: ../files/api-rules/style.yaml }

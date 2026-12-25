@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: waf@1, policy: other, config: { rules: r/form.conf } }
+        - { ref: waf@2, config: { rules: r/version.conf } }
+        - { ref: nope@1, config: { rules: r/unknown.conf } }
+        - { ref: bad@1, config: { rules: r/invalid.conf } }
+  exemptions:
+    by-rule:
+      rule: external-apis/host-domain
+      mode: replace
+      replacement: { ref: waf@1, config: { rules: r/noref.conf } }
+      scope: { api: invoices }
+      reason: Load test
+      expires: 2027-09-30

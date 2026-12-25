@@ -106,8 +106,16 @@ func Run(o Options) (Result, error) {
 	for i := range fs {
 		fs[i] = masked(fs[i])
 	}
-	fs = append(fs, runRules(built.Variants(), rules, o.Now, masked)...)
-	return Result{Findings: finding.Sort(fs), Files: built.Files}, nil
+	files, err := collectFiles(built)
+	if err != nil {
+		return Result{}, err
+	}
+	fs, dropped := files.dropLoadYAML(fs)
+	fs = append(fs, runRules(built.Variants(), append(slices.Clone(rules), files.rules()...), o.Now, masked)...)
+	if files.err != nil {
+		return Result{}, files.err
+	}
+	return Result{Findings: finding.Sort(fs), Files: built.Files - dropped}, nil
 }
 
 // runRules runs the rules over the variants, the base first, and reports

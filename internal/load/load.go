@@ -40,6 +40,22 @@ type File struct {
 	Resource bool
 	// Unparsable is true for a file left out by LOAD_YAML.
 	Unparsable bool
+	// Syntax is true for a file below a directory that is not valid YAML;
+	// it is also Unparsable. Used as a data file, it loses its LOAD_YAML
+	// (spec 001, Files).
+	Syntax bool
+}
+
+// Unit is the scope unit of a finding about the file: the group of its
+// bound source, or the file itself.
+func (f *File) Unit() finding.Unit { return fileUnit(f) }
+
+// YAMLData reports whether the file is a data file ending in .yaml or .yml
+// below a directory, which FILE_UNUSED looks at, or such a file that is not
+// valid YAML. A resource file that LOAD_YAML leaves out for an anchor or
+// the like is none.
+func (f *File) YAMLData() bool {
+	return !f.Named && !f.Resource && (!f.Unparsable || f.Syntax) && isYAML(f.Path)
 }
 
 // Resource is one non-empty document of a resource file.
@@ -82,6 +98,8 @@ type Result struct {
 	// a problem other than syntax, such as an anchor, in file order. They
 	// are no resources; masking reads the marks of their definitions.
 	LeftOut []*source.Document
+	// tree is what the walk knows about the inputs, for Resolve.
+	tree *tree
 }
 
 // ResourceFiles counts the resource files, including those left out by
@@ -102,12 +120,12 @@ func Load(inputs []Input) (*Result, error) {
 	if err := Check(inputs); err != nil {
 		return nil, err
 	}
-	files, err := inventory(inputs)
+	t, err := inventory(inputs)
 	if err != nil {
 		return nil, err
 	}
-	l := &loader{result: &Result{Files: files}}
-	for _, f := range files {
+	l := &loader{result: &Result{Files: t.files, tree: t}}
+	for _, f := range t.files {
 		if err := l.read(f); err != nil {
 			return nil, err
 		}
@@ -130,7 +148,8 @@ type entryKey struct {
 // inventory walks the inputs. A file that several inputs reach is read once
 // and belongs to the input with the longest path, compared after resolving
 // links.
-func inventory(inputs []Input) ([]*File, error) {
+func inventory(inputs []Input) (*tree, error) {
+	t := &tree{lists: map[string][]fs.DirEntry{}}
 	byKey := map[entryKey]*File{}
 	inputLen := map[*Input]int{}
 	add := func(key entryKey, f *File) {
@@ -154,6 +173,7 @@ func inventory(inputs []Input) ([]*File, error) {
 		if err != nil {
 			return nil, fmt.Errorf("cannot read %s: %w", in.Option(), reason(err))
 		}
+		t.areas = append(t.areas, newArea(in, abs, real, info.IsDir()))
 		if !info.IsDir() {
 			key, err := namedKey(real, info)
 			if err != nil {
@@ -195,12 +215,13 @@ func inventory(inputs []Input) ([]*File, error) {
 			return nil, err
 		}
 	}
-	files := make([]*File, 0, len(byKey))
+	t.byKey = byKey
+	t.files = make([]*File, 0, len(byKey))
 	for _, f := range byKey {
-		files = append(files, f)
+		t.files = append(t.files, f)
 	}
-	slices.SortFunc(files, func(a, b *File) int { return strings.Compare(a.Path, b.Path) })
-	return files, nil
+	slices.SortFunc(t.files, func(a, b *File) int { return strings.Compare(a.Path, b.Path) })
+	return t, nil
 }
 
 // namedKey is the entry key of a file an input names; real is its path with
@@ -330,6 +351,7 @@ func (l *loader) read(f *File) error {
 	}
 	docs, problems := source.Parse(f.Path, data)
 	syntax := len(docs) == 0 && len(problems) > 0
+	f.Syntax = syntax && !f.Named
 	switch {
 	case !f.Named && !syntax && (len(docs) == 0 || !hasAPIVersion(docs[0].Root)):
 		return nil // a data file

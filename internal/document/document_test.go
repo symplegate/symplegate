@@ -1,0 +1,81 @@
+package document
+
+import (
+	"slices"
+	"testing"
+	"unicode/utf16"
+)
+
+func TestReferences(t *testing.T) {
+	tests := []struct {
+		name string
+		doc  string
+		want []string
+	}{
+		{"yaml $ref with a fragment", "paths:\n  /a:\n    $ref: 'paths/a.yaml#/get'\n", []string{"paths/a.yaml"}},
+		{"yaml $ref in an example", "examples:\n  x:\n    value: { $ref: other.yaml }\n", []string{"other.yaml"}},
+		{"fragment only", "a: { $ref: '#/components/schemas/x' }\n", nil},
+		{"query cut off", "a: { $ref: 'x.yaml?v=1#/y' }\n", []string{"x.yaml"}},
+		{"escapes decoded", "a: { $ref: 'my%20api.yaml' }\n", []string{"my api.yaml"}},
+		{"bad escape", "a: { $ref: 'rates%zz.yaml' }\n", nil},
+		{"scheme", "a: { $ref: 'https://example.com/x.yaml' }\nb: { $ref: 'C:/x.yaml' }\n", nil},
+		{"network path", "a: { $ref: '//example.com/x.yaml' }\n", nil},
+		{"absolute path kept", "a: { $ref: /etc/x.yaml }\n", []string{"/etc/x.yaml"}},
+		{"not a string", "a: { $ref: 5 }\n", nil},
+		{"each once", "a: { $ref: x.yaml }\nb: { $ref: 'x.yaml#/b' }\n", []string{"x.yaml"}},
+		{"several documents", "a: { $ref: x.yaml }\n---\nb: { $ref: y.yaml }\n", []string{"x.yaml", "y.yaml"}},
+		{"anchors are fine in a data file", "a: &s { $ref: x.yaml }\nb: *s\n", []string{"x.yaml"}},
+		{"yaml syntax error", "a: { $ref: x.yaml\n", nil},
+		{"json", `{"paths": {"/a": {"$ref": "a.json"}}}`, []string{"a.json"}},
+		{"json the yaml library rejects", `{"x": "\ud83d\ude00", "y": {"$ref": "y.json"}}`, []string{"y.json"}},
+		{"json after a byte-order mark", "\ufeff{\"$ref\": \"b.json\"}", []string{"b.json"}},
+		{"yaml flow mapping that is no json", "{a: {$ref: f.yaml}}\n", []string{"f.yaml"}},
+		{"extends string", "extends: base.yaml\n", []string{"base.yaml"}},
+		{"extends plain path", "extends: 'my%20rules.yaml'\n", []string{"my%20rules.yaml"}},
+		{"extends list and pairs", "extends: [spectral:oas, ./a.yaml, [../b.yaml, recommended]]\n", []string{"./a.yaml", "../b.yaml"}},
+		{"extends in overrides", "overrides:\n  - files: ['*.yaml']\n    extends: c.yaml\n", []string{"c.yaml"}},
+		{"extends below the root", "rules:\n  x:\n    extends: d.yaml\n", nil},
+		{"xsd import and include", `<?xml version="1.0"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:import namespace="urn:a" schemaLocation="a.xsd"/>
+  <xs:include schemaLocation="types/b.xsd#x"/>
+</xs:schema>`, []string{"a.xsd", "types/b.xsd"}},
+		{"wsdl 1.1 import", `<definitions xmlns="http://schemas.xmlsoap.org/wsdl/"><import namespace="urn:a" location="other.wsdl"/><types><schema xmlns="http://www.w3.org/2001/XMLSchema"><import schemaLocation="c.xsd"/></schema></types></definitions>`, []string{"other.wsdl", "c.xsd"}},
+		{"wsdl 2.0 include", `<description xmlns="http://www.w3.org/ns/wsdl"><include location="d.wsdl"/></description>`, []string{"d.wsdl"}},
+		{"other namespace", `<root xmlns="urn:other"><import location="x.xsd"/><include schemaLocation="y.xsd"/></root>`, nil},
+		{"no namespace", `<import location="x.xsd"/>`, nil},
+		{"xml not well formed", `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:import schemaLocation="a.xsd">`, nil},
+		{"xml in iso-8859-1", "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<!-- caf\xe9 -->\n<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"><xs:include schemaLocation=\"caf\xe9.xsd\"/></xs:schema>", []string{"café.xsd"}},
+		{"xml in windows-1252", "<?xml version=\"1.0\" encoding=\"windows-1252\"?>\n<!-- \x93quoted\x94 -->\n<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"><xs:include schemaLocation=\"a.xsd\"/></xs:schema>", []string{"a.xsd"}},
+		{"xml in us-ascii", `<?xml version="1.0" encoding="us-ascii"?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="a.xsd"/></xs:schema>`, []string{"a.xsd"}},
+		{"xml in utf-16le with a byte-order mark", utf16le(`<?xml version="1.0" encoding="UTF-16"?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="a.xsd"/></xs:schema>`), []string{"a.xsd"}},
+		{"xml in utf-16be with a byte-order mark", utf16be(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="b.xsd"/></xs:schema>`), []string{"b.xsd"}},
+		{"xml that declares utf-16 in utf-8", `<?xml version="1.0" encoding="UTF-16"?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="a.xsd"/></xs:schema>`, nil},
+		{"xml in another encoding", `<?xml version="1.0" encoding="Shift_JIS"?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="a.xsd"/></xs:schema>`, nil},
+		{"pem", "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n", nil},
+		{"empty", "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := References([]byte(tt.doc)); !slices.Equal(got, tt.want) {
+				t.Errorf("References = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func utf16le(text string) string {
+	out := []byte{0xFF, 0xFE}
+	for _, u := range utf16.Encode([]rune(text)) {
+		out = append(out, byte(u), byte(u>>8))
+	}
+	return string(out)
+}
+
+func utf16be(text string) string {
+	out := []byte{0xFE, 0xFF}
+	for _, u := range utf16.Encode([]rune(text)) {
+		out = append(out, byte(u>>8), byte(u))
+	}
+	return string(out)
+}

@@ -1,0 +1,22 @@
+﻿{
+  "mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1",
+  "certificateAuthorities": [
+    {
+      "subject": {
+        "organization": "GitHub, Inc.",
+        "commonName": "Internal Services Root"
+      },
+      "uri": "fulcio.githubapp.com",
+      "certChain": {
+        "certificates": [
+          {
+            "rawBytes": "MIIB"
+          }
+        ]
+      },
+      "validFor": {
+        "start": "2026-01-01T00:00:00Z"
+      }
+    }
+  ]
+}

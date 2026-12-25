@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: plain
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [reads-body, can-reject]
+    configSchema:
+      type: object
+      properties:
+        path: { type: string }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.plain

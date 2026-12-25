@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/prod/override.yaml",
+      "line": 9,
+      "column": 24,
+      "message": "apis.orders.openapi: \"groups/billing/prod/specs/orders.yaml\" does not exist (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

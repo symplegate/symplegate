@@ -91,11 +91,11 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Files
 
-- [ ] One collector for every field that names a file; paths relative to the file that names them and inside the input of its resource
-- [ ] Files a document refers to: `$ref`, `import`, `include`, `extends`
-- [ ] `FILE_LOCATION`, `POLICY_FILE_NOT_FOUND`, `TRUST_ROOT_MISSING`, `FILE_UNUSED`; drop `LOAD_YAML` for an unparsable `.yaml` that is used as a data file
-- [ ] A named file that cannot be read: exit code 2
-- [ ] Cases for a `$ref`, an XSD import chain, a rule file's `extends`, a file named in the wrong letter case, a path that leaves the input, an absolute path, a path through a symbolic link, a named file next to a file input, and the same `openapi` value in a `group.yaml` and a `group.<env>.yaml` that lie in different directories
+- [x] One collector for every field that names a file; paths relative to the file that names them and inside the input of its resource
+- [x] Files a document refers to: `$ref`, `import`, `include`, `extends`
+- [x] `FILE_LOCATION`, `POLICY_FILE_NOT_FOUND`, `TRUST_ROOT_MISSING`, `FILE_UNUSED`; drop `LOAD_YAML` for an unparsable `.yaml` that is used as a data file
+- [x] A named file that cannot be read: exit code 2
+- [x] Cases for a `$ref`, an XSD import chain, a rule file's `extends`, a file named in the wrong letter case, a path that leaves the input, an absolute path, a path through a symbolic link, a named file next to a file input, and the same `openapi` value in a `group.yaml` and a `group.<env>.yaml` that lie in different directories
 
 ## Scope
 

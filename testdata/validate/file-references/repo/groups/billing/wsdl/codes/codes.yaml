@@ -1,0 +1,2 @@
+# A YAML file at the end of the chain, so that FILE_UNUSED shows it is used.
+codes: [A, B]

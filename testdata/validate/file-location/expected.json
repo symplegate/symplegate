@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "apis.outside.openapi: \"platform/files/shared.yaml\" lies outside --source groups/"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 26,
+      "message": "apis.outside.upstreamTls.ca: \"../ca.pem\" lies outside --source groups/"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 16,
+      "message": "apis.absolute.openapi: the path is absolute; a path is relative to the file that names it"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 13,
+      "message": "apis.url.wsdl: the path is a URL; a path names a file inside the input"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 16,
+      "message": "apis.backslash.openapi: the path holds a backslash; a path separates its segments with \"/\""
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 28,
+      "column": 16,
+      "message": "apis.hidden.openapi: \"groups/billing/.hidden/openapi.yaml\" goes through a name that starts with \".\""
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 32,
+      "column": 16,
+      "message": "apis.dotted.openapi: \"groups/billing/.git/config\" goes through a name that starts with \".\""
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 2
+  }
+}

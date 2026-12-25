@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "anchors are not allowed"
+    },
+    {
+      "code": "GROUP_MISSING",
+      "severity": "error",
+      "file": "groups/billing/staging.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "the Group billing of this override is not among the inputs"
+    },
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/staging.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "metadata.environment: environment \"staging\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 2,
+      "column": 7,
+      "message": "kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/sales/specs/quotes.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 1,
+    "files": 4
+  }
+}

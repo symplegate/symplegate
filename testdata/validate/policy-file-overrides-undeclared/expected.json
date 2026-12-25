@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/billing-app.invoices.yaml",
+      "line": 7,
+      "column": 16,
+      "message": "overrides.extra: not declared under properties of the configSchema of gwr-rate-limit 1.0.0"
+    },
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/billing-app.invoices.yaml",
+      "line": 7,
+      "column": 44,
+      "message": "overrides.other: not declared under properties of the configSchema of gwr-rate-limit 1.0.0"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/contracts/billing-app.invoices.yaml",
+      "line": 7,
+      "column": 90,
+      "message": "overrides.allowList: \"groups/billing/lists/missing.txt\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 4
+  }
+}

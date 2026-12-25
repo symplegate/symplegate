@@ -1,0 +1,81 @@
+{
+  "findings": [
+    {
+      "code": "TRUST_ROOT_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 17,
+      "column": 24,
+      "message": "trust.signers[0].keyless.trustedRoot: \"platform/files/trusted-roots/missing.json\" does not exist"
+    },
+    {
+      "code": "TRUST_ROOT_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 22,
+      "column": 24,
+      "message": "trust.signers[1].keyless.trustedRoot: \"platform/files/trusted-roots\" is a directory, not a file"
+    },
+    {
+      "code": "TRUST_ROOT_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 27,
+      "column": 24,
+      "message": "trust.signers[2].keyless.trustedRoot: \"platform/files/trusted-roots/root.yaml\" is not a Sigstore trusted root: it is not valid JSON"
+    },
+    {
+      "code": "TRUST_ROOT_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 32,
+      "column": 24,
+      "message": "trust.signers[3].keyless.trustedRoot: \"platform/files/trusted-roots/duplicate.json\" is not a Sigstore trusted root: it holds an object with a duplicate key"
+    },
+    {
+      "code": "TRUST_ROOT_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 37,
+      "column": 24,
+      "message": "trust.signers[4].keyless.trustedRoot: \"platform/files/trusted-roots/media-type.json\" is not a Sigstore trusted root: its mediaType must be a string that starts with application/vnd.dev.sigstore.trustedroot"
+    },
+    {
+      "code": "TRUST_ROOT_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 42,
+      "column": 24,
+      "message": "trust.signers[5].keyless.trustedRoot: \"platform/files/trusted-roots/no-authorities.json\" is not a Sigstore trusted root: its certificateAuthorities must be a non-empty list"
+    },
+    {
+      "code": "TRUST_ROOT_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 47,
+      "column": 24,
+      "message": "trust.signers[6].keyless.trustedRoot: \"platform/files/trusted-roots/bom.json\" is not a Sigstore trusted root: it starts with a byte-order mark"
+    },
+    {
+      "code": "TRUST_ROOT_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 52,
+      "column": 24,
+      "message": "trust.signers[7].keyless.trustedRoot: \"platform/files/trusted-roots/trailing.json\" is not a Sigstore trusted root: it holds more than one JSON value"
+    },
+    {
+      "code": "TRUST_ROOT_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 57,
+      "column": 24,
+      "message": "trust.signers[8].keyless.trustedRoot: \"platform/files/trusted-roots/array.json\" is not a Sigstore trusted root: it is not a JSON object"
+    }
+  ],
+  "summary": {
+    "errors": 9,
+    "warnings": 0,
+    "files": 1
+  }
+}

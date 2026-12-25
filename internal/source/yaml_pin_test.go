@@ -282,3 +282,20 @@ func TestYAMLConstructsLeftInTheTree(t *testing.T) {
 		}
 	})
 }
+
+// An XML document is one plain scalar to the library, without an error, so
+// internal/document detects XML before it tries YAML.
+func TestYAMLReadsXMLAsAScalar(t *testing.T) {
+	n := root(t, "<?xml version=\"1.0\"?>\n<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\n  <xs:include schemaLocation=\"a.xsd\"/>\n</xs:schema>\n")
+	if n.Kind != yaml.ScalarNode {
+		t.Errorf("kind %v, want a scalar", n.Kind)
+	}
+}
+
+// The library rejects some JSON, such as a surrogate pair written as two
+// escapes, so internal/document reads JSON with encoding/json first.
+func TestYAMLRejectsSomeJSON(t *testing.T) {
+	if _, err := loadAll(t, `{"x": "\ud83d\ude00"}`); err == nil {
+		t.Error("the library read a surrogate pair written as two escapes")
+	}
+}

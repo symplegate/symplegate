@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/waf/1.0.0.yaml",
+      "line": 14,
+      "column": 24,
+      "message": "interface.configSchema.properties.rules.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "platform/policy-definitions/waf/2.0.0.yaml",
+      "line": 14,
+      "column": 55,
+      "message": "interface.configSchema.properties.rules.default: \"groups/billing/rules.yaml\" lies outside --platform platform/"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

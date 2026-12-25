@@ -139,6 +139,9 @@ type ConfigSchema struct {
 	// CheckProperty, each once.
 	comp       *jsonschema.Compiler
 	properties map[string]*jsonschema.Schema
+	// subs are the compiled subschemas that Files validates branches and
+	// conditions against, by location.
+	subs map[string]*jsonschema.Schema
 }
 
 // CompileConfig compiles the configSchema at n, the value of the field
@@ -863,7 +866,20 @@ func (cs *ConfigSchema) Credentials(v any) [][]string { return Credentials(cs.ra
 // few. A pattern that is not valid RE2 counts as matching every key, and
 // additionalProperties still applies to a key that nothing else matches.
 // Nothing below a marked location is walked. A mark below the other keywords is DEF_SCHEMA_INVALID.
-func Credentials(schema, v any) [][]string {
+func Credentials(schema, v any) [][]string { return marked(schema, []string{}, v, "credential") }
+
+// FileMarks returns the locations in the instance v of the values that the
+// subschema at at of the configSchema value schema marks x-type: file, as
+// Credentials finds credentials: in every branch, whether or not the value
+// matches it, so that a file a config may mean is never reported unused
+// (spec 001, Files). Nothing below a credential mark is walked, and the
+// caller drops the locations at or below the credentials of every version
+// of the definition.
+func FileMarks(schema any, at []string, v any) [][]string { return marked(schema, at, v, "file") }
+
+// marked walks the subschema at at of schema and the instance v together
+// and returns the locations that mark, a value of x-type, marks.
+func marked(schema any, at []string, v any, mark string) [][]string {
 	x := indexMarks(schema)
 	patterns := map[string]*regexp.Regexp{}
 	compile := func(pattern string) *regexp.Regexp {
@@ -887,8 +903,11 @@ func Credentials(schema, v any) [][]string {
 			return
 		}
 		seen[key] = true
-		if s["x-type"] == "credential" {
+		switch s["x-type"] {
+		case mark:
 			out = append(out, slices.Clone(loc))
+			return
+		case "credential":
 			return
 		}
 		for _, next := range x.applied(at, s) {
@@ -929,9 +948,14 @@ func Credentials(schema, v any) [][]string {
 			}
 		}
 	}
-	walk([]string{}, v, nil)
+	walk(at, v, nil)
 	slices.SortFunc(out, slices.Compare)
 	out = slices.CompactFunc(out, slices.Equal)
+	if mark != "credential" {
+		// A file mark below another one, in another branch, is a path of its
+		// own; only a credential covers what lies below it.
+		return out
+	}
 	return slices.DeleteFunc(out, func(l []string) bool {
 		return slices.ContainsFunc(out, func(o []string) bool { return len(o) < len(l) && slices.Equal(o, l[:len(o)]) })
 	})

@@ -1,0 +1,29 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: waf
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [reads-body, can-reject]
+    configSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        rules:
+          anyOf:
+            - { type: string, x-type: file, not: { pattern: "^builtin:" } }
+            - { type: string, pattern: "^builtin:" }
+        extra: { type: array, items: { type: string, x-type: file } }
+        data: { type: string, x-type: file, default: ../../files/policy-data/waf/crs.yaml }
+        fallback: { type: string, x-type: file, default: ../../files/policy-data/waf/missing.yaml }
+        strict: { type: string, pattern: "\\.conf$", x-type: file }
+        nested:
+          anyOf:
+            - { type: string, x-type: file }
+            - { type: object, properties: { path: { type: string, x-type: file } } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.waf

@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: platform
+spec:
+  selector: {}
+  require:
+    - { ref: waf@1, config: { rules: ../files/r/binding.conf } }
+  reason: Every API has a WAF

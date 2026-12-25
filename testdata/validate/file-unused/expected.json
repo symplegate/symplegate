@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/notes.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/specs/old.yml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/typo.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "platform/files/unused.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 4,
+    "files": 2
+  }
+}

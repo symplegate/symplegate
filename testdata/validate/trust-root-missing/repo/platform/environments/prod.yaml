@@ -1,0 +1,64 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  trust:
+    signers:
+      - name: missing
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/missing.json
+      - name: directory
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots
+      - name: yaml
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/root.yaml
+      - name: duplicate
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/duplicate.json
+      - name: media-type
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/media-type.json
+      - name: no-authorities
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/no-authorities.json
+      - name: bom
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/bom.json
+      - name: trailing
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/trailing.json
+      - name: array
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/array.json
+      - name: valid
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/github.json
+    verify:
+      image: { signers: [missing, directory, yaml, duplicate, media-type, no-authorities, bom, trailing, array, valid] }

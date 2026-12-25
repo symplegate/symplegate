@@ -1,0 +1,20 @@
+openapi: 3.1.0
+info: { title: Invoices, version: 1.0.0 }
+paths:
+  /invoices:
+    get:
+      responses:
+        "200":
+          description: The invoices
+          content:
+            application/json:
+              schema: { $ref: "schemas/invoice.yaml#/Invoice" }
+components:
+  schemas:
+    Item: { $ref: "schemas/line%20item.yaml" }
+    Remote: { $ref: "https://example.com/schemas/remote.yaml" }
+    Local: { $ref: "#/components/schemas/Item" }
+    Tagged:
+      $id: https://example.com/schemas/tagged
+      properties:
+        tag: { $ref: tag.yaml }

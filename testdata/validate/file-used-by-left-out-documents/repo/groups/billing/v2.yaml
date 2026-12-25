@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v2
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    v2:
+      host: v2.example.com
+      upstream: https://v2.internal
+      openapi: specs/v2.yaml

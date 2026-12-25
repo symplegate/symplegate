@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "SOURCE_KIND",
+      "severity": "error",
+      "file": "groups/billing/ruleset.yaml",
+      "line": 2,
+      "column": 7,
+      "message": "a Ruleset is a platform resource and is read only from --platform"
+    },
+    {
+      "code": "SOURCE_GROUP",
+      "severity": "error",
+      "file": "groups/billing/sales.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "group sales lies outside --source billing=groups/billing/"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/v2.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/zz-copy.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group billing is already defined at groups/billing/group.yaml:4:9"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 6
+  }
+}
