@@ -233,9 +233,11 @@ func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 	}
 	if w.regular() {
 		res.File = t.key(res.Abs)
-	} else if mode == lenient {
-		// The lenient walk stops at a directory it cannot list; the input
-		// that lists the file decides whether the text uses it.
+	} else if mode == lenient || w.link >= 0 {
+		// The lenient walk, and a strict one after a link, stops at a
+		// directory it cannot list; the input that lists the file decides
+		// whether the text uses it (spec 001, Files, A wrong path still
+		// uses its file).
 		res.File = t.lookup(o.Dir, res.Abs)
 	}
 	if w.link >= 0 {

@@ -557,6 +557,50 @@ func TestFilesLinkToAnUnlistableDirectory(t *testing.T) {
 	}
 }
 
+// A value or a reference that goes through a link below its input into the
+// directory of another input still uses the file its text names when a
+// directory on the way after the link can be searched but not listed (spec
+// 001, Files, A wrong path still uses its file): the mistake is one
+// FILE_LOCATION or none, without FILE_UNUSED, and a --changed-files line for
+// the file selects the group that names it, shown by its GROUP_OWNER.
+func TestFilesLinkIntoAnUnlistableInput(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	sales := "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n"
+	owner := `GROUP_OWNER groups/billing/group.yaml:6:10 owner: must be a single e-mail address without display name`
+	for _, tt := range []struct {
+		name, openapi, file string
+		want                []string
+	}{
+		{name: "named", openapi: "lk/sales/files/x.yaml", file: "locked/sales/files/x.yaml", want: []string{
+			owner,
+			`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/lk/sales/files/x.yaml" goes through the symbolic link "groups/billing/lk"`,
+		}},
+		{name: "referred to", openapi: "files/spec.yaml", file: "locked/sales/files/r.yaml", want: []string{owner}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			files := map[string]string{
+				"groups/billing/group.yaml": strings.Replace(filesGroup(tt.openapi), "owner: team-billing@example.com", "owner: Team <team-billing@example.com>", 1),
+				"locked/sales/group.yaml":   sales,
+				tt.file:                     filesOpenAPI,
+			}
+			if tt.openapi == "files/spec.yaml" {
+				files["groups/billing/files/spec.yaml"] = "openapi: 3.1.0\ninfo: { title: Invoices, version: 1.0.0 }\npaths: {}\ncomponents:\n  schemas:\n    T: { $ref: ../lk/sales/files/r.yaml }\n"
+			}
+			filesRepo(t, files)
+			symlink(t, "../../locked", "groups/billing/lk")
+			if err := os.Chmod("locked", 0o311); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Chmod("locked", 0o755) })
+			inputs := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=locked/sales/"}
+			equalFindings(t, validateFiles(t, inputs...), tt.want)
+			wantFiles(t, tt.file, changedRun(t, tt.file+"\n", inputs...), []string{"groups/billing/group.yaml"})
+		})
+	}
+}
+
 // A resource that -f adds reads the files it names wherever they lie, so
 // one that cannot be read is exit code 2, with the position in the -f
 // input. An unknown --env is found before any named file is read.
