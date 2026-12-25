@@ -1,1 +1,1 @@
-type: object
+$ref: '../../groups/billing/files/deep.yaml'

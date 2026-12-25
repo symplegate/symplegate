@@ -63,10 +63,11 @@ func ParseSource(value string) (Input, error) {
 	return in, nil
 }
 
-// Check reports the problems of the inputs that are exit code 2, in this
-// order: no platform input, an input that cannot be read, and two inputs
-// that name the same file or directory, also through a symbolic link or a
-// different letter case.
+// Check reports the problems of the inputs that are exit code 2: no
+// platform input, then for each input in the order given, the --platform
+// inputs first, one that cannot be read or that names the same file or
+// directory as an earlier one, also through a symbolic link or a different
+// letter case (spec 001, Exit codes).
 func Check(inputs []Input) error {
 	if !slices.ContainsFunc(inputs, func(in Input) bool { return in.Platform }) {
 		return errors.New("--platform is required")

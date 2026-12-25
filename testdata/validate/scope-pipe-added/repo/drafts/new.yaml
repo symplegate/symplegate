@@ -29,6 +29,22 @@ spec:
       host: backslash.example.com
       upstream: https://backslash.internal
       openapi: 'specs\api.yaml'
+    dotslash:
+      host: dotslash.example.com
+      upstream: https://dotslash.internal
+      openapi: ./specs/api.yaml
+    dotresolved:
+      host: dotresolved.example.com
+      upstream: https://dotresolved.internal
+      openapi: specs/.tmp/../api.yaml
+    dot:
+      host: dot.example.com
+      upstream: https://dot.internal
+      openapi: .
+    lettercase:
+      host: lettercase.example.com
+      upstream: https://lettercase.internal
+      openapi: specs/API.yaml
 ---
 apiVersion: gatewright.org/v1alpha1
 kind: Environment

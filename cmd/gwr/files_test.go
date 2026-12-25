@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -549,4 +550,62 @@ func TestFilesPipedLink(t *testing.T) {
 	equalFindings(t, validateFiles(t, "--platform", "platform/", "-f", "elsewhere/new.yaml"), nil)
 	equalFindings(t, validateFiles(t, "--platform", "platform/", "-f", "links/new.yaml"),
 		[]string{`POLICY_FILE_NOT_FOUND links/new.yaml:11:16 apis.invoices.openapi: "links/specs/openapi.yaml" does not exist`})
+}
+
+// The files an added -f resource names are read on the same terms as any
+// named file: a directory on the path that cannot be listed is exit code
+// 2, and a reference with a leading / or through a dot name is not
+// followed, so the unreadable files they name are never opened.
+func TestFilesPipedOpenOrigin(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	dir := filesRepo(t, map[string]string{
+		"groups/sales/group.yaml":    "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n",
+		"drafts/locked/openapi.yaml": filesOpenAPI,
+		"drafts/specs/.cache/a.yaml": "type: string\n",
+		"drafts/secret/abs.yaml":     "type: string\n",
+		"drafts/new.yaml":            strings.Replace(filesGroup("specs/openapi.yaml"), "name: billing", "name: support", 1),
+	})
+	abs := filepath.Join(dir, "drafts/secret/abs.yaml")
+	if err := os.WriteFile("drafts/specs/openapi.yaml", []byte(filesOpenAPI+"components:\n  schemas:\n    A: { $ref: \""+abs+"\" }\n    D: { $ref: .cache/a.yaml }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"drafts/specs/.cache/a.yaml", "drafts/secret/abs.yaml"} {
+		if err := os.Chmod(p, 0o000); err != nil {
+			t.Fatal(err)
+		}
+	}
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/", "-f", "drafts/new.yaml"), nil)
+
+	if err := os.Chmod("drafts/locked", 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(dir, "drafts/locked"), 0o755) })
+	var stdout, stderr bytes.Buffer
+	exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/", "-f", "-"},
+		strings.NewReader(filesGroup("drafts/locked/openapi.yaml")), &stdout, &stderr)
+	want := "gwr: cannot read the file named at <stdin>:11:16: permission denied\n"
+	if exit != exitUsage || stdout.Len() > 0 || stderr.String() != want {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, %q", exit, stdout.String(), stderr.String(), want)
+	}
+}
+
+// A file that an unbound source reads and an -f input names is the same
+// file however -f writes it, so its FILE_UNUSED is in scope; below a bound
+// source it belongs to the group of the source.
+func TestScopePipedDataFile(t *testing.T) {
+	dir := filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":         filesGroup("specs/openapi.yaml"),
+		"groups/billing/specs/openapi.yaml": filesOpenAPI,
+		"groups/billing/files/unused.yaml":  "type: object\n",
+	})
+	abs := filepath.Join(dir, "groups/billing/files/unused.yaml")
+	unused := "FILE_UNUSED groups/billing/files/unused.yaml:1:1 no resource names this file, and no document it names refers to it"
+	schema := []string{
+		"SCHEMA " + filepath.ToSlash(abs) + ":1:1 apiVersion is missing",
+		"SCHEMA " + filepath.ToSlash(abs) + ":1:1 kind is missing",
+	}
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/", "-f", abs), append(slices.Clone(schema), unused))
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=groups/billing/", "-f", abs), schema)
 }

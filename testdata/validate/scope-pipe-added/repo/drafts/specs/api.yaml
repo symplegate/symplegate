@@ -7,3 +7,4 @@ components:
     Up: { $ref: '../../groups/billing/files/./refd.yaml#/x' }
     Scheme: { $ref: 'file:../../groups/billing/files/scheme.yaml' }
     Backslash: { $ref: '..\\..\\groups\\billing\\files\\backslash.yaml' }
+    Dotted: { $ref: 'dotted.yaml' }

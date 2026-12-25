@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/files/unused.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/files/unused.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "apiVersion is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/files/unused.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "kind is missing"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 1
+  }
+}

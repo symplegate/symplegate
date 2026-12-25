@@ -33,10 +33,26 @@
       "message": "apis.backslash.openapi: the path holds a backslash; a path separates its segments with \"/\""
     },
     {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "drafts/new.yaml",
+      "line": 43,
+      "column": 16,
+      "message": "apis.dot.openapi: the path names no file"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "drafts/new.yaml",
+      "line": 47,
+      "column": 16,
+      "message": "apis.lettercase.openapi: \"drafts/specs/API.yaml\" does not exist; there is \"api.yaml\", which differs only in letter case"
+    },
+    {
       "code": "TRUST_ROOT_MISSING",
       "severity": "error",
       "file": "drafts/new.yaml",
-      "line": 49,
+      "line": 65,
       "column": 24,
       "message": "trust.signers[0].keyless.trustedRoot: \"drafts/roots/staging.json\" is not a Sigstore trusted root: its mediaType must be a string that starts with application/vnd.dev.sigstore.trustedroot"
     },
@@ -44,6 +60,14 @@
       "code": "FILE_UNUSED",
       "severity": "warning",
       "file": "groups/billing/files/backslash.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "no resource names this file, and no document it names refers to it"
+    },
+    {
+      "code": "FILE_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/files/dotref.yaml",
       "line": 1,
       "column": 1,
       "message": "no resource names this file, and no document it names refers to it"
@@ -66,8 +90,8 @@
     }
   ],
   "summary": {
-    "errors": 5,
-    "warnings": 3,
+    "errors": 7,
+    "warnings": 4,
     "files": 2
   }
 }
