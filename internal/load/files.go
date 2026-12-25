@@ -148,8 +148,8 @@ type Resolved struct {
 // o. The checks run in this order, and the first that fails decides: the
 // form of the value, the area of the input, the names of its segments, the
 // links among them, the input the file belongs to, and what the path names.
-// An error means a directory inside the area cannot be listed, which is
-// exit code 2.
+// An error means a directory on a path into the input's own directory
+// cannot be listed, which is exit code 2.
 func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 	t := r.tree
 	res := Resolved{}
@@ -184,7 +184,13 @@ func (r *Result) Resolve(o Origin, value string) (Resolved, error) {
 		res.File = t.lookup(res.Abs)
 		return res, nil
 	}
-	w, err := t.walk(a.abs, segs, true)
+	// The input a path belongs to is decided from the directories of the
+	// inputs, so only a path into the input's own directory is listed
+	// strictly: one into the directory of another input is FILE_LOCATION
+	// also through a directory there that cannot be listed (spec 001,
+	// Files, The file must exist).
+	mine := slices.Contains(t.owners(a, rel, nil), o.Input)
+	w, err := t.walk(a.abs, segs, mine)
 	if err != nil {
 		return res, err
 	}

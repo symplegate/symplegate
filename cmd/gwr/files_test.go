@@ -395,3 +395,25 @@ spec:
 		`FILE_LOCATION groups/billing/group.yaml:19:16 apis.outside.openapi: "outside/x.json" lies outside --source groups/`,
 	})
 }
+
+// A path into the directory of another input is FILE_LOCATION also through
+// a directory there that cannot be listed: the input a path belongs to is
+// decided from the directories of the inputs, before anything is listed.
+func TestFilesUnlistableInAnotherInput(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	filesRepo(t, map[string]string{
+		"x/a.yaml":            filesGroup("sub/locked/f.json"),
+		"x/sub/b.yaml":        strings.ReplaceAll(strings.ReplaceAll(filesGroup("q.json"), "billing", "sales"), "invoices", "quotes"),
+		"x/sub/q.json":        `{"openapi": "3.1.0"}`,
+		"x/sub/locked/f.json": `{"openapi": "3.1.0"}`,
+	})
+	if err := os.Chmod("x/sub/locked", 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod("x/sub/locked", 0o755) })
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=x/a.yaml", "--source", "sales=x/sub/b.yaml"), []string{
+		`FILE_LOCATION x/a.yaml:11:16 apis.invoices.openapi: "x/sub/locked/f.json" belongs to --source sales=x/sub/b.yaml`,
+	})
+}

@@ -46,8 +46,12 @@ func References(data []byte) []string {
 	if text, ok := utf16Text(data); ok {
 		// Only XML is read in UTF-16 here; YAML reads it itself.
 		if t := bytes.TrimLeft(text, " \t\r\n"); len(t) > 0 && t[0] == '<' {
-			return paths(xmlRefs(text, true))
+			return paths(xmlRefs(text, utf16Mark))
 		}
+	}
+	m := noMark
+	if bytes.HasPrefix(data, bom) {
+		m = utf8Mark
 	}
 	data = bytes.TrimPrefix(data, bom)
 	trimmed := bytes.TrimLeft(data, " \t\r\n")
@@ -56,7 +60,7 @@ func References(data []byte) []string {
 	case len(trimmed) == 0:
 		return nil
 	case trimmed[0] == '<':
-		refs = xmlRefs(data, false)
+		refs = xmlRefs(data, m)
 	default:
 		roots, ok := jsonNodes(trimmed)
 		if !ok {
@@ -313,12 +317,28 @@ func extends(v *source.Node) []ref {
 	return out
 }
 
+// mark is the byte-order mark a document starts with.
+type mark int
+
+const (
+	noMark mark = iota
+	utf8Mark
+	// utf16Mark is a mark of UTF-16 in either byte order; the text has been
+	// decoded to UTF-8.
+	utf16Mark
+)
+
+// encodingPattern is the encoding declaration of an XML declaration.
+var encodingPattern = regexp.MustCompile(`\bencoding\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+
 // xmlRefs returns the location and schemaLocation of every import and
 // include element of WSDL 1.1, WSDL 2.0 and XML Schema, nil if the document
-// is not well-formed XML.
-func xmlRefs(data []byte, fromUTF16 bool) []ref {
+// is not well-formed XML or declares an encoding gwr does not read or that
+// differs from its byte-order mark (spec 001, Files, How references are
+// read).
+func xmlRefs(data []byte, m mark) []ref {
 	dec := xml.NewDecoder(bytes.NewReader(data))
-	dec.CharsetReader = func(label string, in io.Reader) (io.Reader, error) { return charsetReader(label, in, fromUTF16) }
+	dec.CharsetReader = func(label string, in io.Reader) (io.Reader, error) { return charsetReader(label, in, m) }
 	var out []ref
 	for {
 		tok, err := dec.Token()
@@ -327,6 +347,13 @@ func xmlRefs(data []byte, fromUTF16 bool) []ref {
 		}
 		if err != nil {
 			return nil
+		}
+		if pi, ok := tok.(xml.ProcInst); ok && pi.Target == "xml" && m == utf16Mark {
+			// encoding/xml asks the CharsetReader about every label but
+			// UTF-8, which contradicts a mark of UTF-16.
+			if d := encodingPattern.FindSubmatch(pi.Inst); d != nil && strings.EqualFold(string(d[1])+string(d[2]), "utf-8") {
+				return nil
+			}
 		}
 		el, ok := tok.(xml.StartElement)
 		if !ok || !namespaces[el.Name.Space] || (el.Name.Local != "import" && el.Name.Local != "include") {
@@ -362,13 +389,15 @@ var cp1252 = [32]rune{
 // encoding label. fromUTF16 tells that the document was in UTF-16 and is
 // UTF-8 already. Any other encoding is an error, so the document refers to
 // nothing.
-func charsetReader(label string, in io.Reader, fromUTF16 bool) (io.Reader, error) {
+func charsetReader(label string, in io.Reader, m mark) (io.Reader, error) {
 	label = strings.ToLower(label)
 	switch {
 	case slices.Contains(utf16Labels, label):
-		if fromUTF16 {
+		if m == utf16Mark {
 			return in, nil
 		}
+	case m != noMark:
+		// A single-byte encoding contradicts any byte-order mark.
 	case slices.Contains(asciiLabels, label), slices.Contains(latin1Labels, label), slices.Contains(cp1252Labels, label):
 		data, err := io.ReadAll(in)
 		if err != nil {
