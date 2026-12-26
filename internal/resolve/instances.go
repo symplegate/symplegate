@@ -192,7 +192,6 @@ func ambiguous(e, other *Entry, sameID bool) *Problem {
 		return "could belong to several instances of its definition, see " + see + "; an id solves this"
 	}
 	return &Problem{
-		entry:    e,
 		Code:     codeAmbiguous,
 		Severity: finding.Error,
 		Places: []Place{

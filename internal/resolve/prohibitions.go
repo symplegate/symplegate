@@ -279,6 +279,7 @@ func (c *chains) forbidden(id string, p prohibition) *Problem {
 	entry := e.place(t.Node, "%s: %s forbids %s", t.Path, of, p.what())
 	item := Place{Node: p.item.Node, Units: b.Units, Group: b.Group, Parts: []*source.Node{p.item.Node}}
 	out := &Problem{
+		entry:    e,
 		Code:     codeForbidden,
 		Severity: finding.Error,
 		About: func(g *model.Group) string {
@@ -314,6 +315,7 @@ func (c *chains) forbidden(id string, p prohibition) *Problem {
 func allowExpired(p prohibition, x *Exemption) *Problem {
 	t := p.entry.target()
 	return &Problem{
+		entry:    p.entry,
 		Code:     codeAllowExpired,
 		Severity: finding.Warning,
 		Places: []Place{p.entry.place(t.Node, "%s: binding %s forbids %s, and exemption %s, which allowed it, expired at the end of %s; the entry is left out",

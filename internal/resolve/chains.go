@@ -277,24 +277,35 @@ func (c *chains) chain(r *routeEntries) *Chain {
 			replacements[p.entry.ID], reserved[p.entry.ID] = p, true
 		}
 	}
-	instances, ambiguous := group(slices.Concat(entries, r.entries), slices.Concat(lost, r.lost), reserved)
-	for id, p := range replacements {
-		of := func(is []*Instance) *Instance {
-			return is[slices.IndexFunc(is, func(i *Instance) bool { return i.Entries[0] == p.first })]
+	entries, lost = slices.Concat(entries, r.entries), slices.Concat(lost, r.lost)
+	var all []*built
+	// Without the entries that an expired allow leaves out, the others may
+	// form other instances, so it starts again until it leaves out none. Only
+	// the findings about these entries stay.
+	for left := true; left; {
+		instances, ambiguous := group(entries, lost, reserved)
+		for id, p := range replacements {
+			of := func(is []*Instance) *Instance {
+				return is[slices.IndexFunc(is, func(i *Instance) bool { return i.Entries[0] == p.first })]
+			}
+			instances = append(instances, &Instance{ID: id, Entries: []*Entry{p.entry}, replaces: of(full), permitted: of(before)})
 		}
-		instances = append(instances, &Instance{ID: id, Entries: []*Entry{p.entry}, replaces: of(full), permitted: of(before)})
-	}
-	slices.SortStableFunc(instances, compareInstances)
-	all := make([]*built, 0, len(instances))
-	for _, i := range instances {
-		all = append(all, c.build(i))
-	}
-	all, forbidden := c.prohibit(r.route, all)
-	problems = append(problems, forbidden...)
-	for _, p := range ambiguous {
-		if slices.ContainsFunc(all, func(b *built) bool { return slices.Contains(b.all, p.entry) }) {
-			problems = append(problems, p) // or an expired allow leaves the entry out
+		slices.SortStableFunc(instances, compareInstances)
+		all = nil
+		for _, i := range instances {
+			all = append(all, c.build(i))
 		}
+		var forbidden []*Problem
+		all, forbidden = c.prohibit(r.route, all)
+		gone := func(e *Entry) bool {
+			return !slices.ContainsFunc(all, func(b *built) bool { return slices.Contains(b.all, e) })
+		}
+		if left = slices.ContainsFunc(entries, gone); left {
+			forbidden = slices.DeleteFunc(forbidden, func(p *Problem) bool { return !gone(p.entry) })
+			ambiguous = nil
+		}
+		entries = slices.DeleteFunc(entries, gone)
+		problems = slices.Concat(problems, forbidden, ambiguous)
 	}
 	for _, b := range all {
 		problems = append(problems, b.problems...)
