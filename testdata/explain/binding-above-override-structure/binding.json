@@ -1,0 +1,20 @@
+{
+  "binding": "a/b:own",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 1,
+      "apis": [
+        "a/b:x"
+      ]
+    },
+    {
+      "environment": "test",
+      "count": 1,
+      "apis": [
+        "a/b:x"
+      ]
+    }
+  ],
+  "findings": []
+}

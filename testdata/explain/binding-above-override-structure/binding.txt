@@ -1,0 +1,5 @@
+group binding a/b:own: An example
+prod: 1 API
+  a/b:x
+test: 1 API
+  a/b:x

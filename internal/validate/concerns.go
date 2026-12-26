@@ -539,8 +539,8 @@ func (c *bindingConcerns) reaches(group string) bool {
 // inPart reports whether a place in a group lies in a part whose errors
 // leave the labels and environments of the APIs alone.
 func inPart(at []string) bool {
-	if len(at) < 3 || at[1] != "apis" {
-		return len(at) >= 3
+	if len(at) < 3 || at[0] != "spec" || at[1] != "apis" {
+		return len(at) >= 3 && at[0] == "spec"
 	}
 	return len(at) >= 5 && slices.Contains([]string{"plans", "routes", "policies"}, at[3])
 }
@@ -553,15 +553,17 @@ func (c *bindingConcerns) above(p place, code finding.Code) bool {
 	if !model.Within(c.binding.group, group) {
 		return false
 	}
-	if code == load.CodeGroupMissing || slices.Equal(p.at, []string{"spec"}) || slices.Equal(p.at, []string{"spec", "apis"}) {
-		return true
+	// lost reports whether a finding at the APIs of the group or at what holds
+	// them leaves these out.
+	lost := func(g *model.Group) bool {
+		return (slices.Equal(p.at, []string{"spec"}) || slices.Equal(p.at, []string{"spec", "apis"})) && g != nil && g.APIs.Unknown
 	}
 	if p.res.Kind == model.KindGroup {
-		_, st := c.built.Base.Group(group)
-		return leavesOut(p, code) && st != index.Found
+		g, st := c.built.Base.Group(group)
+		return code == load.CodeGroupMissing || leavesOut(p, code) && st != index.Found || lost(g)
 	}
 	ix := variant(c.built, p.res.ID.Environment)
-	return leavesOut(p, code) && ix != nil && ix.OverrideLeftOut(group)
+	return ix != nil && (leavesOut(p, code) && ix.OverrideLeftOut(group) || lost(ix.Groups[group]))
 }
 
 // within reports whether the subtree of a group holds a group in the reach
