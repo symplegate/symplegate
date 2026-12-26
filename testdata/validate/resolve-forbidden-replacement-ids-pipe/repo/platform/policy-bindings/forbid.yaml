@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: forbid
+spec:
+  environments: [prod, test]
+  selector: {}
+  forbid: { definitions: [ident] }
+  reason: An example

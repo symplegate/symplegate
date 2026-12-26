@@ -309,6 +309,8 @@ func (c *chains) forbidden(id string, p prohibition) *Problem {
 	t := e.target()
 	of := "binding " + b.FullName()
 	entry := e.place(t.Node, "%s: %s forbids %s", t.Path, of, p.what())
+	// At the item, the policy has a name that does not depend on the API, so
+	// several APIs with the same cause are one finding there.
 	item := Place{Node: p.item.Node, Units: b.Units, Group: b.Group, Parts: []*source.Node{p.item.Node}}
 	out := &Problem{
 		entry:    e,
@@ -321,11 +323,11 @@ func (c *chains) forbidden(id string, p prohibition) *Problem {
 		Bindings: append(bindingsOf(e), b),
 	}
 	if e.Binding == nil {
-		who := "an API"
+		who, policy := "an API", e.Definition.ID.Name
 		if e.Exemption != nil {
-			who = e.Name()
+			who, policy = e.Name(), unnumbered(e.ID)
 		}
-		item.Text = fmt.Sprintf("%s: %s adds the policy %s, which this forbids", p.item.Path, who, id)
+		item.Text = fmt.Sprintf("%s: %s adds the policy %s, which this forbids", p.item.Path, who, policy)
 		out.Places = []Place{entry, item}
 		return out
 	}
@@ -334,7 +336,7 @@ func (c *chains) forbidden(id string, p prohibition) *Problem {
 	if e.Binding == b {
 		who = e.Path
 	}
-	item.Text = fmt.Sprintf("%s: %s requires the policy %s, which this forbids", p.item.Path, who, id)
+	item.Text = fmt.Sprintf("%s: %s requires the policy %s, which this forbids", p.item.Path, who, e.ID)
 	if compareBindings(e.Binding, b) > 0 {
 		out.Places = []Place{entry, item}
 	} else {

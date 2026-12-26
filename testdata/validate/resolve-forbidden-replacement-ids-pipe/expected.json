@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "platform/policy-bindings/forbid.yaml",
+      "line": 8,
+      "column": 27,
+      "message": "forbid.definitions[0]: an API adds the policy ident, which this forbids on billing:invoices default (in test)"
+    },
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "platform/policy-bindings/forbid.yaml",
+      "line": 8,
+      "column": 27,
+      "message": "forbid.definitions[0]: exemption filter adds the policy ident, which this forbids on billing:invoices default (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 1
+  }
+}
