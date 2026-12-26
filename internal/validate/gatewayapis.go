@@ -299,7 +299,7 @@ func (p *pods) judge(first *resolve.Entry, d *model.PolicyDefinition) []*resolve
 // dropped are the files that are used as data files and have no LOAD_YAML.
 func apiUnserved(b *index.Built, dropped map[*load.File]bool) []finding.Finding {
 	envs := environmentsOf(b)
-	if envs == nil || len(b.Base.Gateways) == 0 || unreadGateway(b, dropped) {
+	if envs == nil || len(b.Base.Gateways) == 0 || unreadGateway(b) {
 		return nil
 	}
 	var selectors []resolve.Selector
@@ -334,20 +334,12 @@ func apiUnserved(b *index.Built, dropped map[*load.File]bool) []finding.Finding 
 	return out
 }
 
-// unreadGateway reports whether there may be a Gateway that is not known: one
-// that the load stage leaves out, unless another of its name is used, or
-// whose name cannot be read, or a file or document that cannot be read and
-// could hold one.
-func unreadGateway(b *index.Built, dropped map[*load.File]bool) bool {
-	return slices.ContainsFunc(append(slices.Clone(b.Loaded.Files), b.Loaded.Piped...), func(f *load.File) bool {
-		return f.Unparsable && !dropped[f] && holdsPlatform(f)
-	}) || slices.ContainsFunc(b.Loaded.Resources, func(r *load.Resource) bool {
-		if r.Replaced {
-			return false
-		}
-		if !r.Known {
-			return holdsPlatform(r.File)
-		}
-		return r.Kind == model.KindGateway && (!r.HasID || r.Left && b.Base.Gateways[r.ID.Name] == nil)
+// unreadGateway reports whether a Gateway may select APIs that is not known:
+// one that the load stage leaves out, unless another of its name is used, or
+// one whose name cannot be read. A file or document of the platform that
+// cannot be read could hold a Group as well, which apiUnserved looks at.
+func unreadGateway(b *index.Built) bool {
+	return slices.ContainsFunc(b.Loaded.Resources, func(r *load.Resource) bool {
+		return r.Known && r.Kind == model.KindGateway && (!r.HasID || r.Left && b.Base.Gateways[r.ID.Name] == nil)
 	})
 }
