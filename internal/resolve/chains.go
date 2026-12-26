@@ -253,17 +253,19 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	}
 	entries, unknown, problems := c.dropped(r.route, true)
 	active := func(e *Entry) bool { return c.removed(e, r.route, false) != nil }
-	// The instances without an exemption that removes or replaces entries, if
-	// one does.
-	var before []*Instance
+	// The instances without any exemption, if one removes an entry, and what
+	// an expired allow leaves of them.
+	var full, before []*Instance
 	if slices.ContainsFunc(c.requiredEntries, active) {
 		all, _, _ := c.dropped(r.route, false)
 		instances, _ := group(slices.Concat(all, r.entries), unknown, nil)
-		var bs []*built
 		for _, i := range instances {
-			bs = append(bs, c.build(i))
+			b := c.build(i)
+			full = append(full, &b.Instance)
+			if b = c.permitted(r.route, b); b != nil {
+				before = append(before, &b.Instance)
+			}
 		}
-		before = c.permitted(r.route, bs)
 	}
 	replacements := map[string]*replaced{}
 	reserved := map[string]bool{}
@@ -275,8 +277,10 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	instances, ambiguous := group(slices.Concat(entries, r.entries), unknown, reserved)
 	problems = append(problems, ambiguous...)
 	for id, p := range replacements {
-		n := slices.IndexFunc(before, func(i *Instance) bool { return i.Entries[0] == p.first })
-		instances = append(instances, &Instance{ID: id, Entries: []*Entry{p.entry}, replaces: before[n]})
+		of := func(is []*Instance) *Instance {
+			return is[slices.IndexFunc(is, func(i *Instance) bool { return i.Entries[0] == p.first })]
+		}
+		instances = append(instances, &Instance{ID: id, Entries: []*Entry{p.entry}, replaces: of(full), permitted: of(before)})
 	}
 	slices.SortStableFunc(instances, compareInstances)
 	all := make([]*built, 0, len(instances))

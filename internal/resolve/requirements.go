@@ -55,15 +55,13 @@ func (r *Resolver) requirements(b *Binding) []*requirement {
 }
 
 // met reports whether an instance meets the requirement: its definition is
-// of the category and one of the references matches it.
+// of the category and one of the references matches it. One that logs a
+// client in or decides what it may do must run on the request.
 func (q *requirement) met(i *Instance) bool {
-	return i.Definition.Interface.V.Category.V == q.category.V && q.runs(i) &&
-		slices.ContainsFunc(q.oneOf, func(r model.DefinitionRef) bool { return matches(r, i.Definition) })
-}
-
-// runs reports whether an instance runs where the category needs it: one
-// that logs a client in or decides what it may do on the request.
-func (q *requirement) runs(i *Instance) bool {
+	if i.Definition.Interface.V.Category.V != q.category.V ||
+		!slices.ContainsFunc(q.oneOf, func(r model.DefinitionRef) bool { return matches(r, i.Definition) }) {
+		return false
+	}
 	switch q.category.V {
 	case "authentication", "authorization":
 		return slices.Contains(i.Directions, model.Request)
@@ -73,15 +71,14 @@ func (q *requirement) runs(i *Instance) bool {
 
 // metBy reports whether a replacement meets the requirement in place of the
 // instance it replaced: only for a binding of the level of its exemption or
-// of a lower one that allows exemptions, and only if it runs where the
-// category needs it.
+// of a lower one that allows exemptions.
 func (q *requirement) metBy(i *Instance) bool {
 	if i.replaces == nil {
 		return false
 	}
 	b, x := q.binding, i.Entries[0].Exemption
 	lower := b.Group != nil && (x.Group == nil || b.Group.Path != x.Group.Path && model.Within(b.Group.Path, x.Group.Path))
-	return (lower || x.from(b)) && b.exemptible() && q.runs(i) && q.met(i.replaces)
+	return (lower || x.from(b)) && b.exemptible() && q.met(i.permitted)
 }
 
 // unmet reports the requirements that a route chain does not meet: at the
@@ -213,7 +210,7 @@ func (c *chains) dependency(chain *Chain, i *Instance, fact string, later *Insta
 		gone := slices.IndexFunc(before, func(o *Instance) bool {
 			return o.provides(fact) && slices.ContainsFunc(o.Entries, x.removes) &&
 				!slices.ContainsFunc(chain.Instances, func(n *Instance) bool {
-					return n.provides(fact) && slices.ContainsFunc(n.Entries, func(e *Entry) bool { return slices.Contains(o.Entries, e) })
+					return n.provides(fact) && slices.ContainsFunc(n.Entries, func(e *Entry) bool { return slices.Contains(o.all, e) })
 				})
 		})
 		if gone < 0 {

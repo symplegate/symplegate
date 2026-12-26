@@ -217,24 +217,18 @@ func (c *chains) match(allows []*Use, ps []prohibition, certain bool) {
 	}
 }
 
-// permitted returns the instances of a route chain without what an expired
-// allow no longer permits, as prohibit does, but without its findings.
-func (c *chains) permitted(route *model.Route, instances []*built) []*Instance {
-	var out []*Instance
-	for _, i := range instances {
-		allows := c.allowsOf(route, i)
-		ps, _ := c.prohibited(&i.Instance)
-		if slices.ContainsFunc(ps, func(p prohibition) bool {
-			_, expired := c.allowed(allows, p.binding)
-			return expired != nil
-		}) {
-			if i = c.withoutOwn(i); i == nil {
-				continue
-			}
-		}
-		out = append(out, &i.Instance)
+// permitted returns an instance without what an expired allow no longer
+// permits, nil if nothing remains, as prohibit does, but without a finding.
+func (c *chains) permitted(route *model.Route, i *built) *built {
+	allows := c.allowsOf(route, i)
+	ps, _ := c.prohibited(&i.Instance)
+	if slices.ContainsFunc(ps, func(p prohibition) bool {
+		_, expired := c.allowed(allows, p.binding)
+		return expired != nil
+	}) {
+		return c.withoutOwn(i)
 	}
-	return out
+	return i
 }
 
 // allowsOf returns the exemptions with mode allow for the policy of an
@@ -271,7 +265,7 @@ func (c *chains) withoutOwn(i *built) *built {
 	case 0:
 		return nil
 	}
-	return c.build(&Instance{ID: i.ID, Entries: rest, ambiguous: i.ambiguous, replaces: i.replaces})
+	return c.build(&Instance{ID: i.ID, Entries: rest, ambiguous: i.ambiguous, replaces: i.replaces, permitted: i.permitted})
 }
 
 // forbidden reports an instance that a binding forbids: RESOLVE_FORBIDDEN at

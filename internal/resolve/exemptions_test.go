@@ -489,9 +489,16 @@ func TestRequirements(t *testing.T) {
 		{"a requirement of a higher level", oneOf("auth", "a@1") +
 			theAPI("  policyBindings: { own: { reason: test, selector: {}, require: [{ ref: a@1 }] } }\n  exemptions:\n    e:\n      reason: test\n"+indent(exempt("replace a", "scope: { api: x }", "replacement: { ref: b@1 }"), 4), ""),
 			[]string{unmet + "a@1 for the category authentication"}},
-		{"a replacement that does not run on the request", oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "authentication") + strings.ReplaceAll(strings.ReplaceAll(login, "traffic", "authentication"), "login", "other") +
+		{"a replacement takes over what an entry of the API met", oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "authentication") + strings.ReplaceAll(strings.ReplaceAll(login, "traffic", "authentication"), "login", "other") +
 			bindingFile("base", "  require: [{ ref: login@1, directions: [response] }]\n") + exemptionFile("e", exempt("replace login", "replacement: { ref: other@1, directions: [response] }")) +
-			theAPI("", "      policies: [{ ref: login@1 }]\n      routes: [{ path: /r, drop: [login] }]\n"), []string{"RESOLVE_REQUIREMENT_UNMET | group apis.x.routes[0] | auth require[0].category | binding auth requires one of login@1 for the category authentication"}},
+			theAPI("", "      policies: [{ ref: login@1 }]\n"), nil},
+		{"nor what an expired allow no longer permits", oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "authentication") + strings.ReplaceAll(strings.ReplaceAll(login, "traffic", "authentication"), "login", "other") +
+			strings.ReplaceAll(strings.ReplaceAll(forbidA, "[a]", "[login]"), "ref: a", "ref: login") +
+			bindingFile("base", "  require: [{ ref: login@1, directions: [response] }]\n") + exemptionFile("e", exempt("replace login", "replacement: { ref: other@1, directions: [response] }")) +
+			theAPI("", "      policies: [{ ref: login@1 }]\n"), []string{
+			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
+			"RESOLVE_REQUIREMENT_UNMET | auth require[0].category | group apis.x: binding auth requires one of login@1 for the category authentication",
+		}},
 		{"what a replacement is itself", oneOf("auth", "b@1") + base + exemptionFile("e", exempt("replace a", "replacement: { ref: b@1 }")) + theAPI("", ""), nil},
 
 		{"a fact", base + theAPI("", "      policies: [{ ref: need@1 }]\n"), nil},

@@ -32,8 +32,9 @@ type Instance struct {
 	// in the order is not certain.
 	phaseFault bool
 	// replaces is the instance that this one replaces, as it is without any
-	// exemption, nil for one that is no replacement.
-	replaces *Instance
+	// exemption, nil for one that is no replacement; permitted is what an
+	// expired allow leaves of it.
+	replaces, permitted *Instance
 }
 
 // compareInstances orders the instances of a route chain by their first

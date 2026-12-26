@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRED",
+      "severity": "warning",
+      "file": "platform/exemptions/old.yaml",
+      "line": 11,
+      "column": 12,
+      "message": "expires: the exemption expired at the end of 2027-05-31 and no longer applies"
+    },
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/no-logs.yaml",
+      "line": 7,
+      "column": 27,
+      "message": "forbid.definitions[0]: binding baseline requires the policy logs, which this forbids on sales:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 8
+  }
+}
