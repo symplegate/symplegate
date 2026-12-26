@@ -86,7 +86,14 @@ spec:
 
 The excerpt shows the fields that decide about listeners and APIs. `render` also reads `bundles`, `policyContainers`, `logging`, `bundle.repository`, `bundle.allowedSources`, `envoy.maxSubscriptions` and `resources`. The full kind, its values per environment and bundle (`GatewayOverride`) and the findings about both are defined in [spec 011](../011-workload/spec.md).
 
-- An API is served if its effective labels (spec 002) match `apis.selector` and its group is in the subtree of an entry of `apis.groups`, or `groups` is not set. A matching API in a group that is not listed is an error (`GATEWAY_GROUP_NOT_LISTED`). An API that no gateway selects is a warning of `gwr validate` (`GATEWAY_API_UNSERVED`).
+- A gateway **selects** an API in an environment if the API exists and is resolved there (spec 002) and its effective labels match `apis.selector`. It **serves** a selected API if `apis.groups` is missing or an item of it names the API's group or a group above it. A selected API that it does not serve is an error (`GATEWAY_GROUP_NOT_LISTED`) (decided, Andreas, 2026-12-26).
+- An API that no gateway selects is a warning of `gwr validate` (`GATEWAY_API_UNSERVED`), so an API gets at most one of the two findings for the same gateway. It is judged over all environments together, like `BINDING_NO_MATCH` (spec 002): one warning per API that no gateway selects in any environment in which the API exists, without environments in the message (decided, Andreas, 2026-12-26). It is not reported
+  - if no `Gateway` is among the inputs, because the configuration then describes no gateway;
+  - if the API exists in no environment, or if one of its environments does not exist or is not checked, or the API is not resolved in one of them;
+  - if an unknown gateway might select the API: a `Gateway` that the load stage leaves out or that states no identity, one whose `apis.selector` is unknown or has a finding, or a file or document that cannot be read and could hold a `Gateway` (spec 002, Findings in explain).
+
+  It is reported with `--context platform` as well, because the platform is always complete. A selector of a `Gateway` that matches no API or names a group that does not exist is no finding of its own: unlike a binding it leaves nothing unprotected, and an API that no gateway selects gets this warning.
+- An API with `afterSunset: gone` counts in all of this, because the gateway still answers for it.
 - A `Gateway` can split its APIs into several `bundles` by their groups ([spec 011](../011-workload/spec.md), Several bundles). `--bundle <name>` renders one of them (both decided, Andreas, 2026-12-23), as a complete bundle. Everything else in this spec applies to it as it does to the bundle of a whole gateway.
 - Only groups with at least one served API get a listener. APIs with `gone: true` count for the public virtual host only.
 - `trustedProxies` is the number of proxies in front of Envoy that append to `X-Forwarded-For`, usually one load balancer.
@@ -589,7 +596,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <
 | Code | Severity | Command | Rule |
 | --- | --- | --- | --- |
 | `GATEWAY_GROUP_NOT_LISTED` | error | both | selector matches an API of a group that `apis.groups` does not list |
-| `GATEWAY_API_UNSERVED` | warning | `validate` | no gateway serves the API |
+| `GATEWAY_API_UNSERVED` | warning | `validate` | no gateway selects the API |
 | `API_ROUTE_PATH` | error | `validate` | `path` of a route could never match, see Routes |
 | `DEF_ADAPTER_UNKNOWN` | error | `validate` | no adapter for `implementation.filter` |
 | `DEF_ADAPTER_SCHEMA` | error | `validate` | `configSchema` does not fit the adapter's configuration |
@@ -604,7 +611,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <
 | `RENDER_SERVICE_BUDGET` | error | both | size limit of a route above the byte budget of a local service whose policy reads the body, on a gateway that serves the API (spec 011) |
 | `RENDER_INTERNAL` | error | `render` | self-check failed; a bug in `gwr` |
 
-"both" means that `gwr validate` already reports it, since it needs no rendered files. Where a finding concerns a gateway, `validate` checks every gateway in every environment with each of its bundles, as in spec 011. Findings name the policy entry with file and line, taken from `sources` of the resolved model.
+"both" means that `gwr validate` already reports it, since it needs no rendered files. Where a finding concerns a gateway, `validate` checks every gateway in every environment with each of its bundles, as in spec 011. Findings name the policy entry with file and line, taken from `sources` of the resolved model; the table When a rule runs of spec 011 states the places of the codes `GATEWAY_*`.
 
 ## Acceptance criteria
 

@@ -101,7 +101,7 @@ bundle:
 registry:
   authFile: /var/run/secrets/gwr/registry/config.json
   allowedSources:
-    - registry.internal/gatewright/bundles/
+    - registry.internal/gatewright/bundles/main
     - registry.internal/gateway/policies/
 caBundle: "-----BEGIN CERTIFICATE-----\n..."   # from Gateway.spec.agent.ca, optional
 trust:                           # from Environment.spec.trust (spec 007), optional
@@ -132,7 +132,7 @@ status:                          # V1, optional
 | `bundle.tag` | no | default: the value of `environment` |
 | `bundle.pollInterval` | no | default `30s`, minimum `5s`; see Load on registry and secret store |
 | `registry.authFile` | no | registry credentials in Docker config format, mounted from a Kubernetes Secret (decided); without it the agent pulls anonymously. Workload identity of cloud registries comes later |
-| `registry.allowedSources` | yes | repository prefixes; the bundle repository and every artifact in the manifest must match one |
+| `registry.allowedSources` | yes | repositories, each with everything below it (spec 011, Agent configuration, Sources); the bundle repository and every artifact in the manifest must match one |
 | `caBundle` | no | PEM with CA certificates for the registry and the secret store, in addition to the public ones; `gwr workload render` embeds the file `Gateway.spec.agent.ca` (decided, Andreas, 2026-12-23; spec 011) |
 | `trust` | no | copy of `Environment.spec.trust` (spec 007), reduced to the classes the agent verifies (`bundle`, `wasm`) and their signers, with the trusted roots of keyless signers embedded by `gwr workload render` (spec 011); without it, or for a class not listed under `verify`, nothing is verified (decided) |
 | `secretStore` | yes | copy of `Environment.spec.secretStore` (spec 001), passed through by the workload |
