@@ -1,0 +1,58 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "gwr-jwt",
+                  "definition": "gwr-jwt@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 11
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "gwr-jwt"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

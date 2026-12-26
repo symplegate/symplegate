@@ -16,7 +16,8 @@ import (
 // also by an absolute path, is checked by make guard-imports
 // (scripts/guard-imports.sh) for linux, darwin and windows on amd64 and
 // arm64 and for the binary of make build, and by the trace of the
-// test-offline job in CI.
+// test-offline job in CI. The same holds for gwr explain (spec 002,
+// criterion 24).
 func TestWithoutGit(t *testing.T) {
 	dir := t.TempDir()
 	for d := dir; ; d = filepath.Dir(d) {
@@ -39,5 +40,10 @@ func TestWithoutGit(t *testing.T) {
 	exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/", "--now", goldenNow}, strings.NewReader(""), &stdout, &stderr)
 	if want := "0 errors, 0 warnings in 13 files\n"; exit != 0 || stdout.String() != want || stderr.Len() > 0 {
 		t.Errorf("exit %d, stdout %q, stderr %q; want 0, %q, nothing", exit, stdout.String(), stderr.String(), want)
+	}
+	stdout.Reset()
+	exit = run([]string{"explain", "--binding", "client-contract", "--platform", "platform/", "--source", "groups/"}, strings.NewReader(""), &stdout, &stderr)
+	if want := "prod: 2 APIs\n  billing:invoices\n  sales/orders:orders\n"; exit != 0 || !strings.Contains(stdout.String(), want) || stderr.Len() > 0 {
+		t.Errorf("explain: exit %d, stdout %q, stderr %q; want 0, a text with %q, nothing", exit, stdout.String(), stderr.String(), want)
 	}
 }

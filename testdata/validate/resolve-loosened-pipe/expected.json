@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 12,
+      "column": 31,
+      "message": "policyBindings.limits.require[0].config.requests: binding sales/orders:limits sets a value that is not allowed below it on 2 routes (first: sales/orders:orders POST /orders) (in prod)"
+    },
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 14,
+      "column": 28,
+      "message": "policyBindings.limits.require[1].config.allow: an API sets a value that is not allowed below it on sales/orders:orders POST /orders (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 1
+  }
+}

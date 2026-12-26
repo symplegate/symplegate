@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: prod-baseline
+spec:
+  environments: [prod]
+  selector: { gatewright.org/group: billing }
+  forbid: { capabilities: [logs-body] }
+  reason: An example

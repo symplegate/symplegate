@@ -1,0 +1,18 @@
+sales:tighter in prod from 2027-01-15
+labels
+  gatewright.org/api      tighter
+  gatewright.org/group    sales
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  none
+route default
+request
+  custom  rate-limit@1.0.0  ← api; burst narrowed from platform binding baseline; requests narrowed from platform binding baseline
+response
+  none
+contracts
+  none
+changes
+  none

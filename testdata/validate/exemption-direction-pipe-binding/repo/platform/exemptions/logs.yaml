@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: logs
+spec:
+  ref: logs
+  mode: replace
+  scope:
+    api: billing:invoices
+  replacement: { ref: filter@1 }
+  expires: 2027-09-30
+  reason: An example

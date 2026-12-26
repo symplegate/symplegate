@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/z.yaml",
+      "line": 8,
+      "column": 15,
+      "message": "require[0].policy: binding a forbids the policy logs on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

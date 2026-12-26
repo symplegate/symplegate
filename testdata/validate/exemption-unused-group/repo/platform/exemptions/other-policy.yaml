@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: other-policy
+spec:
+  ref: jwt-auth
+  mode: skip
+  scope:
+    api: billing:invoices
+  expires: 2027-09-30
+  reason: An example

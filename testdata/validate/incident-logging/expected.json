@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "../../explain/incident-logging/repo/platform/exemptions/invoices-incident-logging.yaml",
+      "line": 14,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-01-22, in 7 days"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 6
+  }
+}

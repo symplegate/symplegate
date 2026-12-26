@@ -1,0 +1,8 @@
+platform binding prod-baseline: Baseline for APIs reachable from outside
+prod: 3 APIs
+  billing:invoices
+  hr:holidays
+  sales/orders:orders
+
+findings
+<stdin>:12:5: error LABEL_MISSING apis.holidays: label "exposure" is required

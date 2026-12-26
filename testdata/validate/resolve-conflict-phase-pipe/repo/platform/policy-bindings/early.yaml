@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: early
+spec:
+  selector: {}
+  place:
+    - ref: jwt-auth@1
+      phase: { request: pre-auth }
+  reason: An example

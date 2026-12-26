@@ -40,6 +40,7 @@ jobs:
           cd "$dir"
           if git rev-parse --git-dir 2>/dev/null; then echo "$dir lies in a Git repository"; exit 1; fi
           env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/gwr" validate --platform platform/ --source groups/ --now 2027-06-01
+          env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/gwr" explain billing:invoices --env prod --platform platform/ --source groups/ --now 2027-06-01
 
   # Spec 001, acceptance criterion 9: gwr validate performs no network access.
   test-offline:
@@ -75,6 +76,8 @@ jobs:
           cd testdata/validate/valid-examples/repo
           sudo unshare --net -- sudo -u "$(id -un)" \
             ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01
+          sudo unshare --net -- sudo -u "$(id -un)" \
+            ../../../../bin/gwr explain billing:invoices --env prod --platform platform/ --source groups/ --now 2027-06-01
       # The sandbox only shows that gwr needs no network; this step also
       # finds an attempt that gwr would tolerate, by tracing the sockets
       # that the tests of cmd/gwr, every golden case among them, open, and

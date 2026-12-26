@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Ruleset
+metadata:
+  name: guidelines
+spec:
+  description: An example
+  selector: { gatewright.org/stage: a }
+  enforce: warn
+  rules:
+    a-rule: { check: "true", message: An example }

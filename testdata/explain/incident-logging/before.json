@@ -1,0 +1,77 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-01-23T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "prod-baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "gwr-message-logging",
+                  "definition": "gwr-message-logging@1.1.0",
+                  "directions": [
+                    "request",
+                    "response"
+                  ],
+                  "phase": {
+                    "request": "pre-auth",
+                    "response": "pre-client"
+                  },
+                  "config": {
+                    "includeBody": true,
+                    "includeHeaders": false
+                  },
+                  "capabilities": [
+                    "logs-body"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 12
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": 0,
+                    "includeHeaders": "default"
+                  },
+                  "allowed": [
+                    {
+                      "exemption": "invoices-incident-logging",
+                      "expires": "2027-01-22"
+                    }
+                  ]
+                }
+              ],
+              "request": [
+                "gwr-message-logging"
+              ],
+              "response": [
+                "gwr-message-logging"
+              ]
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

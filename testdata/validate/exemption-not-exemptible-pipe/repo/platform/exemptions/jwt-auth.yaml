@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: jwt-auth
+spec:
+  ref: jwt-auth
+  mode: replace
+  scope:
+    api: billing:invoices
+  environments: [prod]
+  replacement: { ref: jwt-auth@1, id: other }
+  expires: 2027-09-30
+  reason: An example

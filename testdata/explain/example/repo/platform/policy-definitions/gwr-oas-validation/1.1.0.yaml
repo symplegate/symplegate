@@ -11,10 +11,12 @@ spec:
     capabilities: [reads-body, can-reject]
     configSchema:
       type: object
-      required: [spec]
+      additionalProperties: false
+      required: [spec, mode]
       properties:
         spec: { type: string, x-type: file, x-from: api.openapi }
         mode: { type: string, enum: [report, reject], default: reject, x-merge: max }
+        basePath: { type: string, pattern: "^/" }
   implementation:
     type: extProc
     service: gwr-oas-validation-1-0-0

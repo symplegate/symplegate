@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "platform/policy-bindings/unused.yaml",
+      "line": 6,
+      "column": 3,
+      "message": "selector: matches no API in any environment of the binding"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/unused.yaml",
+      "line": 8,
+      "column": 30,
+      "message": "place[0].phase: must be a request phase: pre-auth, auth, post-auth, custom, pre-upstream"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 4
+  }
+}

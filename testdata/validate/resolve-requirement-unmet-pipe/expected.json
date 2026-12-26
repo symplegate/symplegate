@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIREMENT_UNMET",
+      "severity": "error",
+      "file": "platform/policy-bindings/auth.yaml",
+      "line": 8,
+      "column": 19,
+      "message": "require[0].category: an API has none of the policies in oneOf on 3 routes (first: billing:invoices /reports) (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales/orders:orders",
+          "labels": {
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "sales/orders",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "limits",
+            "sales:limits",
+            "sales/orders:limits"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/orders",
+                "methods": [
+                  "POST"
+                ]
+              },
+              "instances": [
+                {
+                  "id": "gwr-rate-limit",
+                  "definition": "gwr-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "per": "1s",
+                    "requests": 5
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "limits",
+                      "file": "platform/policy-bindings/limits.yaml",
+                      "line": 8
+                    },
+                    {
+                      "level": "group",
+                      "resource": "sales:limits",
+                      "file": "groups/sales/group.yaml",
+                      "line": 11
+                    },
+                    {
+                      "level": "group",
+                      "resource": "sales/orders:limits",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 11
+                    },
+                    {
+                      "level": "api",
+                      "resource": "sales/orders:orders",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 19
+                    },
+                    {
+                      "level": "route",
+                      "resource": "sales/orders:orders",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 25
+                    }
+                  ],
+                  "configSources": {
+                    "per": 0,
+                    "requests": 4
+                  }
+                }
+              ],
+              "request": [
+                "gwr-rate-limit"
+              ],
+              "response": []
+            },
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "gwr-rate-limit",
+                  "definition": "gwr-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "per": "1s",
+                    "requests": 100
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "limits",
+                      "file": "platform/policy-bindings/limits.yaml",
+                      "line": 8
+                    },
+                    {
+                      "level": "group",
+                      "resource": "sales:limits",
+                      "file": "groups/sales/group.yaml",
+                      "line": 11
+                    },
+                    {
+                      "level": "group",
+                      "resource": "sales/orders:limits",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 11
+                    },
+                    {
+                      "level": "api",
+                      "resource": "sales/orders:orders",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 19
+                    }
+                  ],
+                  "configSources": {
+                    "per": 0,
+                    "requests": 3
+                  }
+                }
+              ],
+              "request": [
+                "gwr-rate-limit"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

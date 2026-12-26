@@ -1,6 +1,6 @@
 # 002 Policy Resolution
 
-Status: approved
+Status: implemented
 
 `gwr` resolves, for every environment, API and route, which policies apply, in which order, with which configuration and where each of them comes from. Resolution combines policy definitions, named policies, bindings and exemptions of the platform and of the groups above an API with the policies of the API and its routes, after `group.<env>.yaml` has been merged. `gwr validate` runs it and reports its findings, `gwr render` (spec 003) renders its result, and `gwr explain` shows it.
 

@@ -1,0 +1,5 @@
+sales/orders:orders
+GET
+/webhooks/payment
+--env
+test,prod

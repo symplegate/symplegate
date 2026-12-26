@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: a-limits
+spec:
+  selector: {}
+  require:
+    - ref: rate-limit@1
+      config: { requests: 100, per: 1s, zone: a, allow: [1] }
+  reason: An example

@@ -1,0 +1,73 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "a-limits",
+            "b-limits"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "gwr-rate-limit",
+                  "definition": "gwr-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "per": "1s",
+                    "requests": 50
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "a-limits",
+                      "file": "platform/policy-bindings/a-limits.yaml",
+                      "line": 8
+                    },
+                    {
+                      "level": "platform",
+                      "resource": "b-limits",
+                      "file": "platform/policy-bindings/b-limits.yaml",
+                      "line": 8
+                    }
+                  ],
+                  "configSources": {
+                    "per": 0,
+                    "requests": 1
+                  }
+                }
+              ],
+              "request": [
+                "gwr-rate-limit"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}
