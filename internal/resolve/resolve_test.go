@@ -646,9 +646,58 @@ func TestInstances(t *testing.T) {
 		{name: "twice in a later list, the second with an error", require: "[{ ref: p@1 }]", api: "[{ ref: p@1 }, { ref: p@9 }]", route: "[{ ref: p@1 }]",
 			want: []string{"p p@1.2.0 a+api+route {}"}},
 		{name: "twice in the first list, one with an error", api: "[{ ref: p@1 }, { ref: p@9 }]", route: "[{ ref: p@1 }]",
-			want: []string{"p p@1.2.0 api {}", "p#2 p@1.2.0 route {}"},
+			want: []string{"p p@1.2.0 api {}", "p#3 p@1.2.0 route {}"},
 			problems: []string{
 				"RESOLVE_AMBIGUOUS group:13:27 apis.x.routes[0].policies[0].ref: could belong to several instances of its definition, see apis.x.policies[0]; an id solves this | group:10:25 apis.x.policies[0].ref: apis.x.routes[0].policies[0] cannot be told apart from this entry | apis.x: policy p: apis.x.routes[0].policies[0] cannot be told apart from apis.x.policies[0]",
+			}},
+		{name: "a doubled list after a list with an error only", require: "[{ ref: p@9 }]", api: "[{ ref: p@1 }, { ref: p@9 }]", route: "[{ ref: p@1 }]",
+			want: []string{"p p@1.2.0 api+route {}"}},
+		{name: "a list with errors only that is doubled", require: "[{ ref: p@9 }, { ref: p@9 }]", api: "[{ ref: p@1 }]", route: "[{ ref: p@1 }]",
+			want: []string{"p#3 p@1.2.0 api {}", "p#4 p@1.2.0 route {}"},
+			problems: []string{
+				"RESOLVE_AMBIGUOUS group:10:25 apis.x.policies[0].ref: could belong to several instances of its definition, see binding a; an id solves this | a:7:20 require[0].ref: API billing:x cannot be told apart from this entry | apis.x: policy p: apis.x.policies[0] cannot be told apart from binding a",
+				"RESOLVE_AMBIGUOUS group:13:27 apis.x.routes[0].policies[0].ref: could belong to several instances of its definition, see binding a; an id solves this | a:7:20 require[0].ref: API billing:x cannot be told apart from this entry | apis.x: policy p: apis.x.routes[0].policies[0] cannot be told apart from binding a",
+			}},
+		{name: "a doubled list after one entry with an error", require: "[{ ref: p@9 }]", api: "[{ ref: p@1 }, { ref: p@1 }]", route: "[{ ref: p@1 }]",
+			want: []string{"p p@1.2.0 api+route {}", "p#2 p@1.2.0 api {}"},
+			problems: []string{
+				"RESOLVE_AMBIGUOUS group:10:39 apis.x.policies[1].ref: could belong to several instances of its definition, see binding a; an id solves this | a:7:20 require[0].ref: API billing:x cannot be told apart from this entry | apis.x: policy p: apis.x.policies[1] cannot be told apart from binding a",
+			}},
+		{name: "a route drops an entry with an error after a required one", require: "[{ ref: p@1 }]", api: "[{ ref: p@9 }, { ref: p@9 }, { ref: p@1 }]", drop: "['p#3']",
+			want: []string{"p p@1.2.0 a {}"}},
+		{name: "a route drops an entry with an error of a doubled list", require: "[{ ref: p@1 }, { ref: p@9 }]", api: "[{ ref: p@1 }]", drop: "['p#2']",
+			want: []string{"p p@1.2.0 a {}", "p#3 p@1.2.0 api {}"},
+			problems: []string{
+				"RESOLVE_AMBIGUOUS group:10:25 apis.x.policies[0].ref: could belong to several instances of its definition, see binding a; an id solves this | a:7:20 require[0].ref: API billing:x cannot be told apart from this entry | apis.x: policy p: apis.x.policies[0] cannot be told apart from binding a",
+			}},
+		{name: "a doubled entry and one with its id", require: "[{ ref: p@1 }, { ref: p@1 }]", api: "[{ ref: q@1, id: p }]", route: "[{ ref: p@1 }]",
+			want: []string{"p p@1.2.0 a {}", "p#2 p@1.2.0 a {}", "p#3 q@1.0.0 api {}", "p#4 p@1.2.0 route {}"},
+			problems: []string{
+				"RESOLVE_AMBIGUOUS group:13:27 apis.x.routes[0].policies[0].ref: could belong to several instances of its definition, see binding a; an id solves this | a:7:20 require[0].ref: API billing:x cannot be told apart from this entry | apis.x: policy p: apis.x.routes[0].policies[0] cannot be told apart from binding a",
+				"RESOLVE_AMBIGUOUS group:10:34 apis.x.policies[0].id: gives its instance the same id as binding a; another name or id solves this | a:7:20 require[0].ref: API billing:x cannot be told apart from this entry | apis.x: policy p: apis.x.policies[0] cannot be told apart from binding a",
+			}},
+		{name: "one id of an entry with an error and of another definition", api: "[{ ref: p@9 }, { ref: p@1, id: q }, { ref: q@1 }]", route: "[{ ref: q@1 }]",
+			want: []string{"q p@1.2.0 api {}", "q#2 q@1.0.0 api+route {}"},
+			problems: []string{
+				"RESOLVE_AMBIGUOUS group:10:60 apis.x.policies[2].ref: gives its instance the same id as apis.x.policies[1]; another name or id solves this | group:10:48 apis.x.policies[1].id: apis.x.policies[2] cannot be told apart from this entry | apis.x: policy q: apis.x.policies[2] cannot be told apart from apis.x.policies[1]",
+			}},
+		{name: "an instance whose first entry has an error", require: "[{ ref: p@9 }, { ref: q@1 }]", api: "[{ ref: p@1 }]",
+			want: []string{"q q@1.0.0 a {}", "p p@1.2.0 api {}"}},
+		{name: "one id, the first entry of an instance has an error", require: "[{ ref: p@9 }]", api: "[{ ref: q@1, id: p }, { ref: p@1 }]",
+			want: []string{"p#2 q@1.0.0 api {}", "p p@1.2.0 api {}"},
+			problems: []string{
+				"RESOLVE_AMBIGUOUS group:10:34 apis.x.policies[0].id: gives its instance the same id as apis.x.policies[1]; another name or id solves this | group:10:46 apis.x.policies[1].ref: apis.x.policies[0] cannot be told apart from this entry | apis.x: policy p: apis.x.policies[0] cannot be told apart from apis.x.policies[1]",
+			}},
+		{name: "a route drops a required policy that also an entry with an error has", require: "[{ ref: p@1 }]", api: "[{ ref: p@9 }, { ref: p@1 }]", drop: "[p]",
+			want: []string{"p p@1.2.0 a {}", "p#2 p@1.2.0 api {}"},
+			problems: []string{
+				"RESOLVE_DROP_REQUIRED group:13:16 apis.x.routes[0].drop[0]: binding a requires the policy \"p\"; leaving it out needs an exemption | a:7:20 require[0].ref: a route drops the required policy p | apis.x: a route drops the policy p, which binding a requires",
+				"RESOLVE_AMBIGUOUS group:10:39 apis.x.policies[1].ref: could belong to several instances of its definition, see binding a; an id solves this | a:7:20 require[0].ref: API billing:x cannot be told apart from this entry | apis.x: policy p: apis.x.policies[1] cannot be told apart from binding a",
+			}},
+		{name: "a route has an entry with an error first", api: "[{ ref: p@1 }]", route: "[{ ref: p@9 }, { ref: p@1 }]",
+			want: []string{"p p@1.2.0 api {}", "p#2 p@1.2.0 route {}"},
+			problems: []string{
+				"RESOLVE_AMBIGUOUS group:13:41 apis.x.routes[0].policies[1].ref: could belong to several instances of its definition, see apis.x.policies[0]; an id solves this | group:10:25 apis.x.policies[0].ref: apis.x.routes[0].policies[1] cannot be told apart from this entry | apis.x: policy p: apis.x.routes[0].policies[1] cannot be told apart from apis.x.policies[0]",
 			}},
 		{name: "an entry with an error and one with an id", api: "[{ ref: p@9 }, { ref: q@9 }, { ref: p@1, id: mine }]", route: "[{ ref: p@1, id: mine }]",
 			want: []string{"mine p@1.2.0 api+route {}"}},
@@ -957,9 +1006,10 @@ func TestRegion(t *testing.T) {
 		{Region{Group: "sales/orders"}, true},
 		{Region{Group: "sales/orders/eu"}, false},
 		{Region{Group: "billing"}, false},
-		{Region{Group: "sales", Env: "prod"}, true},
-		{Region{Group: "sales", Env: "test"}, false},
-		{Region{All: true, Env: "test"}, false},
+		{Region{Group: "sales", Env: "prod", OneEnv: true}, true},
+		{Region{Group: "sales", Env: "test", OneEnv: true}, false},
+		{Region{All: true, Env: "test", OneEnv: true}, false},
+		{Region{All: true, OneEnv: true}, false},
 	} {
 		r := resolver(t, "prod", definitionFile("p", "    directions: [request]\n    capabilities: []\n    configSchema: { required: [n] }\n")+groupFile("sales", "")+
 			groupFile("sales/orders", "  apis:\n    x:\n      host: x.example.com\n      upstream: https://x.internal\n      policies: [{ ref: p@1 }]\n"))

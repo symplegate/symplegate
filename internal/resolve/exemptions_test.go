@@ -207,6 +207,10 @@ func TestExempt(t *testing.T) {
 			[]string{"/r: a(base) b(base)", "  ! RESOLVE_DROP_REQUIRED group apis.x.routes[0].drop[0]", "default: a(base) b(base)"}},
 		{"drop with two exemptions", two + exemptionFile("e", exempt("skip a", "binding: more")) + exemptionFile("f", exempt("skip a", "binding: base")) + theAPI("", inAPI+"      routes: [{ path: /r, drop: [a] }]\n"),
 			[]string{"/r: b(base)", "default: b(base) a(api)"}},
+		{"entries that an expired allow leaves out", bindingFile("no", "  forbid: { capabilities: [logs-body] }\n") + exemptionFile("e", exempt("allow logs", "expires: 2027-05-31")) +
+			theAPI("", "      policies: [{ ref: logs@1, config: { body: true } }, { ref: logs@1, config: { body: true } }]\n      routes: [{ path: /r, policies: [{ ref: logs@1 }] }]\n"),
+			[]string{"/r: logs(route)", "  ! RESOLVE_ALLOW_EXPIRED group apis.x.policies[0].ref", "  ! RESOLVE_ALLOW_EXPIRED group apis.x.policies[1].ref",
+				"default:", "  ! RESOLVE_ALLOW_EXPIRED group apis.x.policies[0].ref", "  ! RESOLVE_ALLOW_EXPIRED group apis.x.policies[1].ref"}},
 		{"drop of a replacement", one + exemptionFile("e", exempt("replace a", "replacement: { ref: b@1, id: own }")) + theAPI("", "      routes: [{ path: /r, drop: [own] }]\n"),
 			[]string{"/r: own(exemption e) b(base)", "  ! RESOLVE_DROP_UNKNOWN group apis.x.routes[0].drop[0]", "default: own(exemption e) b(base)"}},
 	} {
@@ -216,15 +220,47 @@ func TestExempt(t *testing.T) {
 	}
 }
 
-// An entry with an error counts for the ids of its list, so the one after it
-// can form an instance with an id of its own once the binding's entry is
-// gone. A replacement avoids that id.
+// An entry with an error counts for the ids of its list and for which
+// instance another one belongs to, unless an exemption removes it. A
+// replacement avoids an id that solving the error gives another entry.
 func TestExemptNextToAnError(t *testing.T) {
-	r, _ := resolverWith(t, "prod", exemptionDefinitions+bindingFile("one", "  require: [{ ref: a@1 }]\n")+bindingFile("two", "  require: [{ ref: b@1 }]\n")+
-		exemptionFile("x", exempt("replace b", "replacement: { ref: a@1 }"))+exemptionFile("y", exempt("skip a"))+
-		theAPI("", "      policies: [{ ref: a@9 }, { ref: a@1 }]\n"))
-	g := r.ix.Groups["billing"]
-	same(t, "chains", summary(r.API(g, g.APIs.V["x"], date)), []string{"default: a#3(exemption x) a#2(api)"})
+	const twice = "  require: [{ ref: a@9 }, { ref: a@9 }]\n"
+	for _, tt := range []struct {
+		name, text string
+		want       []string
+	}{
+		{"the id of the entry after it", bindingFile("one", "  require: [{ ref: a@1 }]\n") + bindingFile("two", "  require: [{ ref: b@1 }]\n") +
+			exemptionFile("x", exempt("replace b", "replacement: { ref: a@1 }")) + exemptionFile("y", exempt("skip a")) +
+			theAPI("", "      policies: [{ ref: a@9 }, { ref: a@1 }]\n"),
+			[]string{"default: a#3(exemption x) a#2(api)"}},
+		{"its own id", bindingFile("two", "  require: [{ ref: b@1 }]\n") + exemptionFile("x", exempt("replace b", "replacement: { ref: a@1 }")) + theAPI("", "      policies: [{ ref: a@9 }]\n"),
+			[]string{"default: a#2(exemption x)"}},
+		{"its own id on a route", bindingFile("two", "  require: [{ ref: b@1 }]\n") + exemptionFile("x", exempt("replace b", "replacement: { ref: a@1 }")) + theAPI("", "      routes: [{ path: /r, policies: [{ ref: a@9 }] }]\n"),
+			[]string{"/r: a#2(exemption x)", "default: a#2(exemption x)"}},
+		{"twice in a binding", bindingFile("one", twice) + theAPI("", "      policies: [{ ref: a@1 }]\n"),
+			[]string{"default: a#3(api)", "  ! RESOLVE_AMBIGUOUS group apis.x.policies[0].ref"}},
+		{"twice in a binding, removed", bindingFile("one", twice) + exemptionFile("y", exempt("skip a")) + theAPI("", "      policies: [{ ref: a@1 }]\n"),
+			[]string{"default: a(api)"}},
+		{"twice in a binding, removed on a route", bindingFile("one", twice) + exemptionFile("y", exempt("skip a", "scope: { api: 'billing:x', routes: [{ path: /r }] }")) + theAPI("", "      policies: [{ ref: a@1 }]\n      routes: [{ path: /r }]\n"),
+			[]string{"/r: a(api)", "default: a#3(api)", "  ! RESOLVE_AMBIGUOUS group apis.x.policies[0].ref"}},
+		{"twice in a binding, no longer removed", bindingFile("one", twice) + exemptionFile("y", exempt("skip a", "expires: 2027-05-31")) + theAPI("", "      policies: [{ ref: a@1 }]\n"),
+			[]string{"default: a#3(api)", "  ! RESOLVE_AMBIGUOUS group apis.x.policies[0].ref"}},
+		{"replaced together with an entry with an error", bindingFile("one", "  require: [{ ref: a@9 }, { ref: a@1 }]\n") + exemptionFile("x", exempt("replace a", "replacement: { ref: a@1 }")) + theAPI("", ""),
+			[]string{"default: a(exemption x)"}},
+		{"it makes two instances, both replaced", bindingFile("one", "  require: [{ ref: a@1 }]\n") + bindingFile("two", "  require: [{ ref: a@9 }, { ref: a@1 }]\n") + exemptionFile("x", exempt("replace a", "replacement: { ref: b@1 }")) + theAPI("", ""),
+			[]string{"default: b(exemption x) b#2(exemption x)"}},
+		{"an id that it gives another entry", bindingFile("one", twice) + bindingFile("two", "  require: [{ ref: b@1 }]\n") + exemptionFile("x", exempt("replace b", "replacement: { ref: a@1 }")) + theAPI("", "      policies: [{ ref: a@1 }]\n"),
+			[]string{"default: a#4(exemption x) a#3(api)", "  ! RESOLVE_AMBIGUOUS group apis.x.policies[0].ref"}},
+		{"the first entry of an instance that is replaced", bindingFile("one", "  require: [{ ref: a@9 }]\n") + bindingFile("two", "  require: [{ ref: b@1 }, { ref: a@1 }]\n") + exemptionFile("x", exempt("replace a", "replacement: { ref: a@1 }")) +
+			theAPI("", "      policies: [{ ref: a@9 }, { ref: a@1 }]\n      routes: [{ path: /r, drop: [a] }]\n"),
+			[]string{"/r: b(two) a#3(exemption x) a#2(api)", "default: b(two) a#3(exemption x) a#2(api)"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r, _ := resolverWith(t, "prod", exemptionDefinitions+tt.text)
+			g := r.ix.Groups["billing"]
+			same(t, "chains", summary(r.API(g, g.APIs.V["x"], date)), tt.want)
+		})
+	}
 }
 
 func indent(text string, n int) string {
@@ -413,6 +449,24 @@ func TestProhibitions(t *testing.T) {
 			[]string{"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref"}, "logs(must) logs#2(must)"},
 		{"an ambiguous entry that stays", forbid("capabilities: [logs-body]") + bindingFile("must", "  require: [{ ref: logs@1 }, { ref: logs@1 }]\n") + exemptionFile("e", exempt("allow logs", expired)) + theAPI("", "      policies: [{ ref: logs@1 }]\n"),
 			[]string{"RESOLVE_AMBIGUOUS | group apis.x.policies[0].ref | must require[0].ref | policy logs: apis.x.policies[0] cannot be told apart from binding must"}, "logs(must) logs#2(must) logs#3(api)"},
+		{"an entry with the id of one that the allow leaves out", forbid("capabilities: [logs-body]") + exemptionFile("e", exempt("allow logs", expired)) + theAPI("", "      policies: [{ ref: logs@1, config: { body: true } }, { ref: b@1, id: logs }]\n"),
+			[]string{"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref"}, "logs(api)"},
+		{"another one that is forbidden has the id then", forbid("capabilities: [logs-body]") + bindingFile("too", "  forbid: { definitions: [b] }\n") + exemptionFile("e", exempt("allow logs", expired)) + theAPI("", "      policies: [{ ref: logs@1, config: { body: true } }, { ref: b@1, id: logs }]\n"), []string{
+			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
+			"RESOLVE_FORBIDDEN | group apis.x.policies[1].ref | too forbid.definitions[0] | policy logs: binding too forbids the policy b, which apis.x.policies[1] adds"}, "logs(api)"},
+		{"what is forbidden besides at the entry left out", forbid("capabilities: [logs-body]") + bindingFile("too", "  forbid: { definitions: [logs] }\n") + exemptionFile("e", exempt("allow logs", expired, "binding: no")) + theAPI("", body), []string{
+			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
+			"RESOLVE_FORBIDDEN | group apis.x.policies[0].ref | too forbid.definitions[0] | policy logs: binding too forbids the policy logs, which apis.x.policies[0] adds"}, ""},
+		{"the second entry after one that the allow leaves out", forbid("capabilities: [logs-body]") + require("") + exemptionFile("e", exempt("allow logs", expired)) + theAPI("", "      policies: [{ ref: logs@1, config: { body: true } }, { ref: logs@1 }]\n"),
+			[]string{"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref"}, "logs(must+api)"},
+		{"an entry that is forbidden only without the one before it", forbid("capabilities: [modifies-body]") + require(", directions: [request], config: { body: true }") + exemptionFile("e", exempt("allow logs", expired)) +
+			theAPI("", "      policies: [{ ref: logs@1, directions: [response] }, { ref: logs@1, directions: [response] }]\n"), []string{
+			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
+			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[1].ref"}, "logs(must)"},
+		{"what is forbidden besides is reported once", forbid("capabilities: [logs-body]") + bindingFile("too", "  forbid: { definitions: [a, logs] }\n") + bindingFile("must", "  require: [{ ref: a@1 }, { ref: logs@1 }]\n") + exemptionFile("e", exempt("allow logs", expired, "binding: no")) + theAPI("", body), []string{
+			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
+			"RESOLVE_REQUIRE_FORBID_CONFLICT | too forbid.definitions[0] | must require[0].ref | policy a: binding too forbids the policy a, which binding must adds",
+			"RESOLVE_REQUIRE_FORBID_CONFLICT | too forbid.definitions[1] | must require[1].ref | policy logs: binding too forbids the policy logs, which binding must adds"}, "a(must) logs(must)"},
 		{"another version that the allow leaves out", forbid("capabilities: [logs-body]") + require(", config: { body: true }") + definitionFile("logs@2.0.0", "    directions: [request]\n    capabilities: []\n    configSchema: {}\n") +
 			exemptionFile("e", exempt("allow logs", expired)) + theAPI("", "      policies: [{ ref: logs@2 }]\n"), []string{
 			"RESOLVE_REQUIRE_FORBID_CONFLICT | no forbid.capabilities[0] | must require[0].ref | policy logs: binding no forbids the capability logs-body, which binding must adds"}, "logs(must)"},
@@ -578,6 +632,9 @@ func TestRequirements(t *testing.T) {
 		{"authorization on the response only", bindingFile("auth", "  require: [{ category: authorization, oneOf: [login@1] }]\n") + strings.ReplaceAll(login, "traffic", "authorization") + theAPI("", "      policies: [{ ref: login@1, directions: [response] }]\n"),
 			[]string{unmet + "login@1 for the category authorization"}},
 		{"an item with an error leaves it out", oneOf("auth", "a@1, logs@1") + oneOf("too", "a@1, c@1") + theAPI("", ""), nil},
+		{"an item of a definition whose category is not known", oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "nonsense") + theAPI("", ""), nil},
+		{"an item of a definition with a version that is left out", oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "authentication") +
+			strings.NewReplacer("traffic", "authentication", "1.0.0", "1.1.0", "gatewright.org/v1alpha1", "gatewright.org/v9").Replace(login) + theAPI("", ""), nil},
 		{"not in an incomplete chain", oneOf("auth", "a@1") + theAPI("", "      policies: [{ ref: c@1 }]\n"), nil},
 		{"after a skip", oneOf("auth", "a@1") + base + exemptionFile("e", exempt("skip a")) + theAPI("", ""), []string{unmet + "a@1 for the category authentication"}},
 		{"a replacement takes over", oneOf("auth", "a@1") + base + exemptionFile("e", exempt("replace a", "replacement: { ref: b@1 }")) + theAPI("", ""), nil},
