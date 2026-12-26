@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_MISSING",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 3,
+      "message": "bundles: no bundle contains group \"billing\", of which the gateway serves an API (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

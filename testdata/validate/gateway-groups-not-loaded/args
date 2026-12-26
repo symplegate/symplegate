@@ -1,0 +1,6 @@
+--platform
+platform/
+--source
+sales=groups/sales/
+--context
+platform

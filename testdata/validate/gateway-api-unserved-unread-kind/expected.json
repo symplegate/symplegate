@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_API_UNSERVED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.admin: no gateway selects this API"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/unknown.yaml",
+      "line": 2,
+      "column": 7,
+      "message": "kind: must be one of Contract, Environment, Exemption, Gateway, GatewayOverride, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 7
+  }
+}

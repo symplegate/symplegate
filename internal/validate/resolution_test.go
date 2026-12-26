@@ -154,6 +154,7 @@ func TestRecord(t *testing.T) {
 		{"another place on the same day", []chainProblem{problem("", "p", "", 1, 2), problem("", "p", "", 1, 3)}, "[1 2] ; [1 3] "},
 		{"a fact at another place", []chainProblem{problem("", "p", "user", 1), problem("2027-07-01", "p", "user", 2)}, "[1] ; [2] known"},
 		{"a requirement at another place", []chainProblem{problem("", "", "auth", 1), problem("2027-07-01", "", "auth", 2)}, "[1] "},
+		{"another requirement later", []chainProblem{problem("", "", "auth", 1), problem("2027-07-01", "", "client", 1, 2)}, "[1] ; [1 2] 2027-07-01"},
 	} {
 		var out []chainProblem
 		r := newRecord(&out)
