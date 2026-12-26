@@ -221,6 +221,7 @@ spec:
 | `clients.<name>.credential.version` | no | pins the credential to one version of Vault KV version 2 (positive integer); without it the agent refreshes the newest value periodically, with it a rotation is a commit (spec 004) |
 | `apis.<name>.host` | yes | a lower-case DNS name without port, at most 253 characters; unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL with a host, an optional port and an optional path |
+| `apis.<name>.hostHeader` | no | `rewrite` (default) or `preserve`: the `Host` header that the backend gets (spec 003, Routes); an override can change it only if `group.yaml` sets it (decided, Andreas, 2026-12-26) |
 | `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential; `ca` is the path of a PEM file (see Files) that the backend's certificate must chain to; both may differ per environment (S-07, proposal, spec 004) |
 | `apis.<name>.description` | no | one or two sentences |
 | `apis.<name>.docs` | no | `https` URL of the documentation |

@@ -549,7 +549,6 @@ Tested with all of these settings: the pod starts and serves requests in a names
 
 | Code | Severity | Command | Rule |
 | --- | --- | --- | --- |
-| `RENDER_ENVOY_VERSION` | error | `workload render`, `render` | Envoy older than 1.39, or the tag is no version (spec 003) |
 | `GATEWAY_AGENT_VERSION` | error | all | the tag of `agent.image` is no release version |
 | `GATEWAY_PORT` | error | all | `listener.port` is 8081, 8082 or the port of a local service |
 | `GATEWAY_REPOSITORY_DUPLICATE` | error | all | two gateways have the same bundle repository, or one lies below the other |
@@ -572,6 +571,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 What the rules check in detail (decided, Andreas, 2026-12-26):
 
 - `GATEWAY_AGENT_VERSION`: a tag is a release version if it has the form of `metadata.version` of a `PolicyDefinition` (spec 001): `MAJOR.MINOR.PATCH` without `v`, leading zeros or a suffix. Every other tag, and an image without a tag, is this finding.
+- `RENDER_ENVOY_VERSION` (spec 003): the tag of `envoy.image` must be `v` and a release version `MAJOR.MINOR.PATCH` without leading zeros or a suffix, e.g. `v1.40.2`, and not older than the minimum of spec 003. A newer version is accepted. Every other tag, and an image without a tag, is this finding. Like `GATEWAY_AGENT_VERSION` it reads one field of the `Gateway`, so `validate` reports it as well.
 - `GATEWAY_PORT`: with n services of the bundle, the ports 8081, 8082 and 8091 to 8090 + n are taken.
 - `GATEWAY_ENVOY_MEMORY`, `GATEWAY_PORT`: a service that is unknown because of a finding, and for the memory one whose memory is unknown, is not counted. The number or the sum can then only be too small, so what is reported is always true.
 - `GATEWAY_SERVICE_UNKNOWN`: CPU and memory of an external service, one without `local`, have no effect. It is one finding per key, and it is not reported while the load stage leaves out a definition whose identity can be read or a `SCHEMA` finding leaves the `service` or `local` of one unknown.
@@ -586,6 +586,7 @@ For findings about a gateway, the `Gateway` takes the place of `group.yaml` and 
 
 | Code | Runs | Points to | Further places |
 | --- | --- | --- | --- |
+| `RENDER_ENVOY_VERSION` (spec 003) | gateway | the value of `envoy.image` | – |
 | `GATEWAY_AGENT_VERSION` | gateway | the value of `agent.image` | – |
 | `GATEWAY_PORT` | gateway | the value of `listener.port`; `policyContainers` takes part | – |
 | `GATEWAY_REPOSITORY_DUPLICATE` | gateway | the value of `bundle.repository`; involves two resources (spec 001) | – |

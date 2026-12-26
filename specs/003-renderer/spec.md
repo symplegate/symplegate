@@ -67,7 +67,7 @@ ECDS files are not generated; the reason is under Policy chains.
 
 ## Envoy version
 
-The renderer targets **Envoy 1.40** and needs at least 1.39 because of the `filter_chain` filter (decided, Andreas, 2026-12-23, open decision 25). Links to Envoy's source code in the other specs point to v1.36.2, the version they were written against. Envoy 1.36 has been out of support since October 2026; 1.40 is supported until October 2027 (documented, [RELEASES.md](https://github.com/envoyproxy/envoy/blob/main/RELEASES.md)). `Gateway.spec.envoy.image` with an older version fails with `RENDER_ENVOY_VERSION`; the version is read from the image tag, as for the agent (spec 004).
+The renderer targets **Envoy 1.40** and needs at least **1.39.1**: 1.39 because of the `filter_chain` filter (decided, Andreas, 2026-12-23, open decision 25), and 1.39.1 because only from this version on Envoy ignores path parameters in every segment, also in `/..;x/` (documented, [release notes](https://www.envoyproxy.io/docs/envoy/latest/version_history/v1.39/v1.39.1); see Routes, Path parameters) (decided, Andreas, 2026-12-26). Links to Envoy's source code in the other specs point to v1.36.2, the version they were written against. Envoy 1.36 has been out of support since October 2026; 1.40 is supported until October 2027 (documented, [RELEASES.md](https://github.com/envoyproxy/envoy/blob/main/RELEASES.md)). `Gateway.spec.envoy.image` with an older version, or with a tag that is no version, is `RENDER_ENVOY_VERSION`; the version is read from the image tag, as for the agent (spec 004). Spec 011 states the form of the tag.
 
 ## Selecting the APIs
 
@@ -96,11 +96,12 @@ The excerpt shows the fields that decide about listeners and APIs. `render` also
 - An API with `afterSunset: gone` counts in all of this, because the gateway still answers for it.
 - A `Gateway` can split its APIs into several `bundles` by their groups ([spec 011](../011-workload/spec.md), Several bundles). `--bundle <name>` renders one of them (both decided, Andreas, 2026-12-23), as a complete bundle. Everything else in this spec applies to it as it does to the bundle of a whole gateway.
 - Only groups with at least one served API get a listener. APIs with `gone: true` count for the public virtual host only.
+- A gateway or bundle without a served API is rendered as well: `lds.yaml` with the public listener, `cds.yaml` with an empty list and `rds/gwr---ingress.yaml` without virtual hosts. These three files always exist. Every request gets `404 unknown_host`. This is no finding (decided, Andreas, 2026-12-26).
 - `trustedProxies` is the number of proxies in front of Envoy that append to `X-Forwarded-For`, usually one load balancer.
 
 ## Listeners and hairpin
 
-**Public listener `gwr---ingress`.** One HCM without policies. It selects the group by `Host` and passes the request on. It has no timeout and no retries of its own, so the settings of the group's HCM apply alone.
+**Public listener `gwr---ingress`.** One HCM without policies. It selects the group by `Host` and passes the request on. It has no timeout and no retries of its own, so the settings of the group's HCM apply alone. There is no virtual host for all other hosts: if none fits, Envoy answers `404` itself (detail `route_not_found`), and the error table gives it the code `unknown_host` (decided, Andreas, 2026-12-26).
 
 **One internal listener per group**, reached through an *internal address* instead of a loopback port (decided, Andreas, 2026-12-23, open decision 26):
 
@@ -137,13 +138,18 @@ The excerpt shows the fields that decide about listeners and APIs. `render` also
 | `use_remote_address` | `true` | `false` | with `xff_num_trusted_hops: <trustedProxies>` on both, IP policies see the client's address (tested for all three transports) |
 | `normalize_path`, `merge_slashes` | `true` | `true` | `/x/../health` and `//health` are normalized before the route is chosen (tested) |
 | `path_with_escaped_slashes_action` | `REJECT_REQUEST` | the same | `%2F` could otherwise bypass a route's policies; answer `400` (tested) |
-| `strip_any_host_port` | `true` | `true` | `Host: invoices.example.com:443` finds its virtual host (tested) |
+| `strip_any_host_port` | `true` | `true` | `Host: invoices.example.com:443` finds its virtual host (tested); the port is removed from the header itself |
+| HTTP/2 | accepted without TLS, 100 parallel streams, 64 KiB window per stream, 1 MiB per connection | not used | edge best practices; a load balancer may speak HTTP/1.1 or HTTP/2 |
 | request ID | generated, replaces the value of an external client (tested) | kept | one ID per request (O-04) |
 | `server_header_transformation` | `PASS_THROUGH` | `PASS_THROUGH` | the gateway does not name itself |
 | router `suppress_envoy_headers` | `true` | `true` | clients cannot set timeouts or retries with `x-envoy-*` headers (tested with `x-envoy-upstream-rq-timeout-ms`) |
-| timeouts | request headers 10 s, idle connection 1 h, no stream timeout | stream idle 5 min, otherwise per route | 1 h and 5 min follow Envoy's [edge best practices](https://www.envoyproxy.io/docs/envoy/latest/configuration/best_practices/edge) (documented); 10 s is our own value (decided, Andreas, 2026-12-23) |
+| timeouts | request headers 10 s, idle connection 1 h, no stream timeout, 5 min for a client that does not read its response | stream idle 5 min, otherwise per route | 1 h and 5 min follow Envoy's [edge best practices](https://www.envoyproxy.io/docs/envoy/latest/configuration/best_practices/edge) (documented); 10 s is our own value (decided, Andreas, 2026-12-23) |
 | buffer per connection | 32 KiB | default | edge best practices |
 | access log | none | see Access log | one entry per request |
+
+**Timeouts** (decided, Andreas, 2026-12-26). The public HCM has `request_headers_timeout: 10s`, an `idle_timeout` of `3600s` for connections, `stream_idle_timeout: 0s` and `stream_flush_timeout: 300s`; its routes have `timeout: 0s` and no `retry_policy`. The zeros are necessary, because Envoy's defaults are 5 minutes and 15 seconds, and without the third value a client that never reads its response would hold the stream forever (documented). The HCM of a group has `stream_idle_timeout: 300s`; its routes have `timeout: 15s`. `gwr.route` can set `timeout`, `idle_timeout` and retries of a route; without it a route has no `idle_timeout`, and the 5 minutes of the group's HCM apply. `request_timeout` and `max_stream_duration` are never set.
+
+**HTTP/2** (decided, Andreas, 2026-12-26). `codec_type` is not written: Envoy recognizes the protocol itself. The connection to a group's listener uses HTTP/1.1.
 
 Headers with underscores stay allowed, contrary to the edge best practices, because clients of other gateways often send `client_id` and `client_secret` as headers (decided, Andreas, 2026-12-23).
 
@@ -156,22 +162,26 @@ Each served API becomes one virtual host in `rds/<group>.yaml`, with its `host` 
 | `path: /invoices` | `path_separated_prefix: /invoices`, matches `/invoices` and `/invoices/7`, not `/invoicesx` |
 | `path: /` and the default route | `prefix: /` |
 | `methods: [POST, PUT]` | header match on `:method` with the regular expression `POST\|PUT` |
-| upstream `https://invoices.internal/api/v1` | `regex_rewrite` that puts `/api/v1` in front of the path |
-| `hostHeader: rewrite`, the default | `host_rewrite_literal` with the upstream's host, original host in `x-forwarded-host` (decided, Andreas, 2026-12-23) |
-| `hostHeader: preserve` | no host rewrite: the backend gets the `Host` the client sent (decided, Andreas, 2026-12-23) |
+| upstream `https://invoices.internal/api/v1` | `regex_rewrite` that replaces the pattern `^/` by `/api/v1/` |
+| `hostHeader: rewrite`, the default | `host_rewrite_literal` with the upstream's host and its port if it is not the default of the scheme, original host in `x-forwarded-host` (decided, Andreas, 2026-12-23) |
+| `hostHeader: preserve` | no host rewrite: the backend gets the `Host` the client sent, without a port (decided, Andreas, 2026-12-23) |
 | no timeout policy | Envoy's default of 15 s, written explicitly |
 
-- **`hostHeader`.** An API has the optional field `apis.<name>.hostHeader` next to `upstream`, with the values `rewrite` (default) and `preserve`; any other value is `SCHEMA`. An override can change it per environment if `group.yaml` sets it, as for every value (merge rules of spec 001). `preserve` is for backends that need the original host name and do not read `x-forwarded-host`, e.g. to tell tenants apart or to check a signature that covers the host. It changes only the header: with an `https` upstream, SNI and the certificate check still use the upstream's host (see Clusters). Not rewriting is Envoy's behaviour without a rewrite action (assessed, not tested here).
-- **Order.** Longer paths first; for equal paths, routes with `methods` first; then sorted by path and methods, so the output is stable. This is the selection rule of spec 002.
-- **Path format.** In addition to the rules of spec 001, `path` must not contain `?`, `#`, `%`, `//` or a segment `.` or `..`, and must not end with `/` except for `/` itself (`API_ROUTE_PATH`). Otherwise it could never match a normalized path.
-- **Rewrites** happen in the router, after all policies. Policies therefore always see the path the client sent.
-- **Route name.** `<group-path>:<api> <methods> <path>`, e.g. `billing:invoices POST /invoices` or `billing:invoices default`, the notation of `gwr explain`. It appears in the access log as `%ROUTE_NAME%` and for custom policies as `xds.route_name` (tested).
-- **Route metadata.** Namespace `gatewright` with `api` and `log` (see Access log), `policies` (see If a policy cannot run at all) and `soap` (see SOAP faults).
+- **`hostHeader`.** An API has the optional field `apis.<name>.hostHeader` next to `upstream`, with the values `rewrite` (default) and `preserve`; any other value is `SCHEMA`. An override can change it per environment if `group.yaml` sets it, as for every value (merge rules of spec 001). `preserve` is for backends that need the original host name and do not read `x-forwarded-host`, e.g. to tell tenants apart or to check a signature that covers the host. It changes only the header: with an `https` upstream, SNI and the certificate check still use the upstream's host (see Clusters). Not rewriting is Envoy's behaviour without a rewrite action (assessed, not tested here). A port in the client's `Host` does not reach the backend, because both HCMs remove it before they choose the virtual host (decided, Andreas, 2026-12-26).
+- **`x-forwarded-host`** (decided, Andreas, 2026-12-26). The public listener removes the header `x-forwarded-host` of the client (`request_headers_to_remove` in `rds/gwr---ingress.yaml`), because Envoy would append the original host to it (documented). With `rewrite` the backend therefore gets exactly one value, the original host. With `preserve` it gets no `x-forwarded-host`.
+- **Order** (decided, Andreas, 2026-12-26). Routes stand in the order of the resolved model (spec 002, Resolved model), the default route last. `methods` keep the order of the resource, in the route name joined with `,` and in the regular expression joined with `|`; a single method is a regular expression as well. Resources in `lds.yaml` and `cds.yaml` and the virtual hosts of a route configuration are sorted by `name`, byte by byte. All other lists have the order this spec states, because Envoy evaluates them in order.
+- **Path format** (decided, Andreas, 2026-12-26). `path` is `/`, or one or more segments that each start with `/` and hold one or more of the characters `A-Z a-z 0-9 - . _ ~`. No segment is `.` or `..`. Anything else is `API_ROUTE_PATH`: a `/` at the end, `//`, `%`, `?`, `#`, `;`, a wildcard or a template such as `{id}`. These are the unreserved characters of RFC 3986. Envoy decodes them before it compares a path (`%41` becomes `A`). It leaves other characters as the client sent them, plain or encoded, or it encodes them. A route with such a character would never match, or a client could avoid its policies by writing `%3A` instead of `:`. A route is a prefix, so `/invoices` also covers `/invoices/7`. The list can be widened later without breaking a configuration.
+- **Path parameters** (decided, Andreas, 2026-12-26). Every route configuration of a group sets `ignore_path_parameters_in_path_matching: true`. In each segment, Envoy ignores `;` and everything behind it when it chooses the route, so `/admin;x=1` uses the route `/admin` with its policies. The backend gets the path as the client sent it. The public route configuration does not need the setting, because it has only the prefix `/`.
+- **Rewrites** happen in the router, after all policies. Policies therefore always see the path the client sent. All `/` at the end of the upstream's path are removed. If nothing is left, there is no rewrite. Otherwise `/api/v1` turns `/invoices/7` into `/api/v1/invoices/7`. The rest of the upstream's path stays as it is written in the resource, and the query string does not change (decided, Andreas, 2026-12-26).
+- **Route name.** `<group-path>:<api> <methods> <path>`, e.g. `billing:invoices POST /invoices` or `billing:invoices default`, the notation of `gwr explain`. It appears in the access log as `%ROUTE_NAME%` and for custom policies as `xds.route_name` (tested). Routes of the public listener have no name.
+- **Route metadata.** Namespace `gatewright` with `api`, which is `<group-path>:<api>`, e.g. `sales/orders:orders`, and `log` (see Access log), `policies` (see If a policy cannot run at all) and `soap` (see SOAP faults).
 - **CORS preflight.** A browser asks with `OPTIONS`, which a route with `methods: [POST]` does not match. If a `gwr-cors` instance applies to such a route, a second Envoy route in front of it takes `OPTIONS` requests with `access-control-request-method` for this path and has the same policies (tested).
 
 ## Policy chains
 
 Every route can have its own chain of policies (spec 002), but Envoy's HCM has one fixed list of filters. The renderer bridges this with **slots** (decided, Andreas, 2026-12-23, open decision 25).
+
+The renderer never writes a route for which it has not turned every policy instance of the chain into a filter or a setting of the route. If it cannot, it writes nothing (decided, Andreas, 2026-12-26).
 
 ### Slots
 
@@ -181,7 +191,7 @@ The HCM of every group has the same kind of list: empty placeholders `slot-01`, 
 # envoy/rds/billing.yaml, excerpt
 name: billing
 virtual_hosts:
-  - name: invoices
+  - name: billing---invoices
     domains: [invoices.example.com]
     typed_per_filter_config:                 # chain of the default route, applies to every route
       slot-01: { ...filter_chain.v3.FilterChainConfigPerRoute, filter_chain: { filters: [{ name: gwr-client-contract, typed_config: ... }] } }
@@ -232,7 +242,9 @@ Envoy runs filters in list order for requests and in reverse order for responses
 - Otherwise the instance becomes **two** filters, `<id>/request` and `<id>/response`, each active in one direction only. Which instances are split follows from the longest common subsequence of the request order and the reversed response order; everything in it stays whole.
 - An adapter states whether its filter can be split. If it cannot, e.g. `cors`, the order is not possible and `render` fails with `RENDER_ORDER`, naming both policies.
 
-**Self-check.** After generating a route file, the renderer reads it again and computes, for every route, the enabled filters in list order. They must equal `request` and, reversed, `response` of the resolved model. A difference is a bug in `gwr` and stops the run (`RENDER_INTERNAL`). Envoy does not find such errors: a per-route entry for a slot that does not exist passes `--mode validate` (tested).
+**Self-check.** After generating a route file, the renderer reads it again and computes, for every route, the enabled filters in list order. They must equal `request` and, reversed, `response` of the resolved model. Envoy does not find such errors: a per-route entry for a slot that does not exist passes `--mode validate` (tested).
+
+A difference is a bug in `gwr`, and so are a message that violates the rules of Envoy's API and two resources with the same name but different content. `render` then writes nothing and ends with exit code 2 as an internal error (spec 001). The message names the file and the resource, never a value from a resource or a text of the Protobuf library (decided, Andreas, 2026-12-26).
 
 ### Limits and counters
 
@@ -248,7 +260,7 @@ Envoy runs filters in list order for requests and in reverse order for responses
 - **On the way back Envoy holds what the backend has not read yet** (tested): with a backend that reads 20 MB per second, an upload of 100 MB raised Envoy's peak memory by 108 MB, i.e. by the whole body, while the same upload without a policy raised it by 5 MB. Envoy does not slow the service down to the pace of the backend, and no setting tried changes that (tested): the service had returned the 100 MB within 0.2 to 0.4 s, also with HTTP/2 windows of 65535 bytes on the service's cluster, with `per_connection_buffer_limit_bytes` of 32 KiB on the backend's cluster, and with both. Only the service can slow the return: when it returned at 20 MB per second, Envoy's memory rose by 26 MB, but a service does not know the pace of the backend.
 - **Towards the service Envoy does slow down** (tested): a service that reads only 20 MB per second made an upload of 100 MB last 6.5 s, and Envoy's peak memory rose by 26 MB instead of by the body. A service that stops reading therefore holds the client back without filling Envoy.
 - **The service answers the headers only with its verdict** (decided, Andreas, 2026-12-23). In this mode a service may buffer the entire message, including the headers, before it sends back any response (documented, [processing_mode.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/processing_mode.proto)). Tested: when the service holds its answer to the request headers until the body is checked, a rejected request opens no connection to the backend, while otherwise the backend gets the headers of a request that is then aborted. An accepted request arrives unchanged, with `Content-Length` and chunked, and an upload that lasts 6 s still passes. The helper code does this for every policy with `requestBody`.
-- **The service enforces its own `timeout`** (decided, Andreas, 2026-12-23). `message_timeout` does not apply when the body mode is `FULL_DUPLEX_STREAMED` (documented, [ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto), field `message_timeout`). Tested: a service that never answered after the body was ended neither by a `message_timeout` of 2 s nor by a route timeout of 30 s within 45 s, because the route timeout starts only when the request has reached the router completely. An `idle_timeout` of 3 s on the route ended it with `504` and the detail `stream_idle_timeout`; the renderer sets none, so Envoy's default of 5 minutes applies as the backstop (decided, Andreas, 2026-12-23; documented, [http_connection_manager.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto), field `stream_idle_timeout`). The renderer therefore writes the definition's `timeout` into the document as `context.timeoutMs`. It limits the time from the last piece of the body to the verdict, and when it passes, the helper code answers by itself according to `onFailure`: `503 policy_unavailable`, or it lets the request pass.
+- **The service enforces its own `timeout`** (decided, Andreas, 2026-12-23). `message_timeout` does not apply when the body mode is `FULL_DUPLEX_STREAMED` (documented, [ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto), field `message_timeout`). Tested: a service that never answered after the body was ended neither by a `message_timeout` of 2 s nor by a route timeout of 30 s within 45 s, because the route timeout starts only when the request has reached the router completely. An `idle_timeout` of 3 s on the route ended it with `504` and the detail `stream_idle_timeout`; without `gwr.route` the renderer sets none, so the 5 minutes of the group's HCM apply as the backstop (decided, Andreas, 2026-12-23; documented, [http_connection_manager.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/network/http_connection_manager/v3/http_connection_manager.proto), field `stream_idle_timeout`). The renderer therefore writes the definition's `timeout` into the document as `context.timeoutMs`. It limits the time from the last piece of the body to the verdict, and when it passes, the helper code answers by itself according to `onFailure`: `503 policy_unavailable`, or it lets the request pass.
 - **A bound for what a service collects** (decided, Andreas, 2026-12-23; the sizing is assessed). The size limit bounds one body, not the sum of all bodies. Every local service therefore has a budget of bytes it may hold at the same time. For a request with `Content-Length` it reserves the size before it reads; without one it reserves piece by piece. When the budget is used up, the service stops reading, which holds the client back (see above), and if no budget becomes free within `timeout` it answers `503` with the code `policy_overloaded` and `Retry-After`. As a starting point the budget is a quarter of the container's memory limit: the naive test service needed 1.3 to 1.6 times the collected bodies, and parsing comes on top. With a limit of 1 GiB that is 256 MiB, i.e. 32 bodies of 8 MiB at the same time. In the worst case Envoy holds the same bytes again on the way back, so Envoy's memory limit has to include the budgets of the services. The numbers are in [spec 011](../011-workload/spec.md), the metric that counts refusals belongs to the validator spec. A route whose size limit, or `context.maxRequestBytes` without one, exceeds the budget of a service it uses could never be served completely and is `RENDER_SERVICE_BUDGET`.
 - **Under load** (tested; 50 uploads at the same time, Envoy with two workers, peak memory in MB; the backend of the test is slow, and the test service copies naively):
 
@@ -298,7 +310,7 @@ Rules for every adapter:
 
 - **Published configuration.** An adapter has a JSON Schema of the configuration it accepts; `gwr schema export` writes it. The `configSchema` of a definition may offer fewer properties or stricter rules, e.g. only `allow` for a `gwr-ip-allow-list`. A property the adapter does not know, or a missing one it requires, is `DEF_ADAPTER_SCHEMA` in `gwr validate`. An unknown `filter` is `DEF_ADAPTER_UNKNOWN`.
 - **Typed.** Adapters build the Go types of `go-control-plane` and call their `Validate`, so a wrong field name does not compile.
-- **Escaping.** Envoy reads `%` in header values as the start of a variable. Every value from a resource is escaped (`%%`), and values in regular expressions are quoted (tested for route headers, `header_mutation` and `ext_proc` metadata).
+- **Escaping.** Envoy reads `%` in header values as the start of a variable. Every value from a resource is escaped there (`%%`), and values in regular expressions are quoted (tested for route headers, `header_mutation` and `ext_proc` metadata). `%` is doubled only where Envoy reads a format string: values of headers in `request_headers_to_add`, `response_headers_to_add` and `header_mutation`, `initial_metadata` of a gRPC service, and texts inside a format. All other fields hold the value as it is, e.g. `host_rewrite_literal`, `substitution` of `regex_rewrite`, prefixes, names, metadata and addresses. The formats of the error answers and of the access log contain no value from a resource except the header names of `gwr.access_log` (decided, Andreas, 2026-12-26).
 - **Route features** have no position in the chain. Two instances that set the same route field are an error (`RENDER_CONFLICT`).
 - **Enforced limits.** `local_ratelimit` always sets `filter_enabled` and `filter_enforced` to 100 %, because both default to 0 % (documented).
 
@@ -446,8 +458,9 @@ A crashed module or an unreachable service writes nothing. Envoy therefore write
 | `remote---<host>---<12 hex>` | host that a policy fetches from, e.g. JWKS; the dots of the host become `-`, because names allow only `a-z`, `0-9` and `-` (spec 005), and the hash covers scheme, host and port |
 
 - **Stable names.** A changed upstream changes the content of its cluster, never the name, so routes never point to a removed cluster (requirement of spec 004). Two APIs with the same upstream have two clusters.
-- **Host names** use `STRICT_DNS`, IP addresses `STATIC`. Connect timeout 5 s.
-- **`https`** always checks the server certificate against the host name and the CA bundle of the Envoy image, and sends SNI.
+- **Host names** use `STRICT_DNS` with `dns_lookup_family: V4_PREFERRED`, IP addresses `STATIC`. Connect timeout 5 s, also for the hairpin clusters. Refresh rate and load balancing are Envoy's defaults. Envoy's own default would ask for IPv6 first, which fails in a cluster whose DNS answers with IPv6 addresses that cannot be reached (decided, Andreas, 2026-12-26).
+- **Host and port** (decided, Andreas, 2026-12-26). The host of `upstream` is used in lower case, an IP address in its short standard form. The cluster address always has the port, `80` or `443` if the URL states none. The `Host` header that `rewrite` sets is the host, plus `:<port>` if the URL states a port other than the default of its scheme; an IPv6 address stands in brackets there. SNI and the certificate check use the host without a port.
+- **`https`** always checks the server certificate against the CA bundle of the Envoy image (`/etc/ssl/certs/ca-certificates.crt`) and against the host: for a name with `match_typed_subject_alt_names` of type `DNS` and the exact host, which is also sent as SNI, for an IP address with type `IP_ADDRESS` and without SNI. TLS versions, cipher suites and ALPN are Envoy's defaults; `gwr` speaks HTTP/1.1 to the backend (decided, Andreas, 2026-12-26).
 - **`upstreamTls` (S-07):** `ca` replaces the CA bundle and is embedded in the cluster. `clientCertificate` becomes a reference to `sds/upstream---<group>---<api>.yaml`, whose certificate and key are placeholders with the formats `pem-certificate` and `pem-private-key` (tested with a backend that requires a client certificate).
 
 ## API lifecycle
@@ -464,7 +477,7 @@ Every answer the gateway creates itself has the same form (O-08), as `applicatio
 { "status": 401, "code": "token_invalid", "requestId": "ce6c8e6f-2ae8-44fb-ace2-f54a3fa7f125" }
 ```
 
-`local_reply_config` in both HCMs maps Envoy's `response_code_details` to codes. The table is fixed in `gwr`, so it changes `lds.yaml` only with a new `gwr` version.
+`local_reply_config` in both HCMs maps Envoy's `response_code_details` to codes. The table is fixed in `gwr`, so it changes `lds.yaml` only with a new `gwr` version. The answers:
 
 | Code | Status | Cause |
 | --- | --- | --- |
@@ -483,7 +496,28 @@ Every answer the gateway creates itself has the same form (O-08), as `applicatio
 | code of the policy | as sent | custom policies: the body of the local reply is the code. The codes of the validators are in [spec 010](../010-validators/spec.md) |
 | `gateway_error` | unchanged | everything else Envoy rejects |
 
-All rows are tested, except the `408` of `idle_timeout`. `requestId` is missing if Envoy rejects a request before it has an ID, e.g. for `%2F` in the path. Error bodies from the backend pass through unchanged, except with the policy `gwr-soap-fault`. The format never contains Envoy's details; they are in the access log.
+All rows are tested, except the `408` of `idle_timeout`. `upstream_unavailable` is `502` instead of `503` if the backend violates the protocol. If Envoy rejects a request before it sets an ID, e.g. for `%2F` in the path, without `Host` or because of overload, `requestId` is the client's `x-request-id`, and it is missing if the client sent none (decided, Andreas, 2026-12-26). Error bodies from the backend pass through unchanged, except with the policy `gwr-soap-fault`. The format never contains Envoy's details; they are in the access log.
+
+**The mapping** (decided, Andreas, 2026-12-26). Both HCMs have the same list of mappers. The first that fits decides. Each compares `response.code_details` in a CEL expression (`envoy.access_loggers.extension_filters.cel`) and sets the body to the code; "…" means "starts with".
+
+| Order | Code | `response.code_details` | Status set |
+| --- | --- | --- | --- |
+| 1 | `unknown_host` | `route_not_found` | – |
+| 2 | `policy_unavailable` | `wasm_fail_stream`, `ext_authz_error`, `ext_authz_invalid`, `jwt_authn_access_denied{Jwks_remote_fetch_is_failed}`, `ext_proc_error…` | 503 |
+| 3 | `token_invalid` | `jwt_authn_access_denied…` | 401 |
+| 4 | `access_denied` | `rbac_access_denied_matched_policy…` | – |
+| 5 | `rate_limited` | `local_rate_limited` | – |
+| 6 | `request_too_large` | `request_payload_too_large` | – |
+| 7 | `upstream_unavailable` | `upstream_reset_before_response_started…`, `no_healthy_upstream`, `cluster_not_found` | – |
+| 8 | `upstream_timeout` | `response_timeout`, `upstream_per_try_timeout` | – |
+| 9 | `idle_timeout` | `stream_idle_timeout` | – |
+| 10 | `gateway_overloaded` | `overload` | – |
+| 11 | the body itself | `direct_response`, `ext_authz_denied`, empty, `gwr.…` | – |
+| 12 | `gateway_error` | everything else (expression `true`) | – |
+
+- One `body_format` applies to all: `json_format` with `status: "%RESPONSE_CODE%"`, `code: "%LOCAL_REPLY_BODY%"` and `requestId: "%REQ(x-request-id)%"`, `omit_empty_values: true` and `content_type: application/problem+json`. The strings are those in the source of the pinned Envoy version; they are compared again with every update of Envoy.
+- **When the body is the code.** Only in row 11 the mapper has no body of its own. A custom policy that answers itself therefore sends its code as the body and either no detail or one that starts with `gwr.`. The text of every other local reply is dropped, and the code is `gateway_error`, so Envoy's own texts never appear as `code`.
+- The CEL filter is marked as alpha in Envoy, like `filter_chain` (documented). It evaluates only this fixed table (assessed).
 
 **Optional field `detail`** (proposal). An `ext_proc` policy can add one line that says what is wrong with the request, e.g. `body /amount/currency: enum`. It sends the text as dynamic metadata in the namespace `gatewright`, key `detail`, which the filter must allow with `metadata_options.receiving_namespaces.untyped`; the format reads it with `%DYNAMIC_METADATA(gatewright:detail)%` (tested). With `omit_empty_values: true` a field without a value is left out instead of being `null` (tested). A policy must never put a value from the request into it (S-06).
 
@@ -525,11 +559,20 @@ The gateway itself always answers with JSON, also on routes with WSDL validation
 - Envoy has no access log per route. The HCM therefore has one log entry per distinct list of headers in the group, and a condition on the route metadata `gatewright.log` decides which routes use it (tested). Switching logging on or off changes only the route file; a list of headers that the group does not have yet changes its listener.
 - Requests that never reach a group (unknown host, `410`, malformed requests) are visible in Envoy's statistics only.
 
+## Form of the files
+
+The files are canonical YAML (spec 005) (decided, Andreas, 2026-12-26):
+
+- A resource is written with the field names of the proto files (`filter_chains`, not `filterChains`), its type as `"@type"`, enum values by name and durations as seconds, e.g. `15s`.
+- A field that `gwr` does not set is left out. Every value that this spec states is written, also if it is Envoy's default, e.g. `connect_timeout: 5s` on every cluster, `timeout: 15s` and `use_remote_address: false`. The exception is a field for which Protobuf does not tell unset from zero: `xff_num_trusted_hops` is missing with `trustedProxies: 0`.
+- An xDS file has the single key `resources`, also with an empty list. `version_info`, `type_url` and `nonce` are never written.
+
 ## Names
 
 - Group paths are joined with `--`, parts of a name with `---`: `upstream---sales--orders---orders`. Group segments cannot contain `--` (spec 001) and an API name is always the last part, so two different resources never get the same name.
 - Listener, HCM `stat_prefix` and route configuration of a group all have the name `<group>`, e.g. `sales--orders`. The public ones are called `gwr---ingress`, which no group can be called.
-- Names longer than 200 characters are cut to 187 and extended by `-` and 12 hex characters of the SHA-256 of the full name, because file names are limited to 255 bytes.
+- The virtual host of an API is called `<group>---<api>`, e.g. `sales--orders---orders`, in the route configuration of its group and in `gwr---ingress` (decided, Andreas, 2026-12-26).
+- A name of 200 characters or more is cut to 187 and extended by `-` and the first 12 hex characters of the SHA-256 of the full name, because file names are limited to 255 bytes. The full name includes the prefix, e.g. `upstream---`. This applies to listeners, clusters, route configurations, secrets and virtual hosts. Every shortened name thus has 200 characters and every other one fewer, so no name can equal the shortened one of another resource (decided, Andreas, 2026-12-26).
 
 ## Placeholders
 
@@ -549,7 +592,7 @@ Placeholders follow spec 005. This spec adds where they appear and one extension
 
 - Every slice of spec 002 is rendered on its own, by a function that depends only on the slice's model with the resources it refers to, `Gateway` and `Environment`. Slice *n* is therefore identical to a run with `--now` on that date (spec 005, criterion 11). Then files are compared, and the schedule gets the differences.
 - `render` writes all manifest fields except `revision`. `agent.minVersion` comes from a table of features per agent release, starting with `0.1.0`; if the agent in `Gateway.spec.agent.image` is older, `render` fails with `BUNDLE_AGENT_VERSION`; if it is only older than `gwr` itself, `render` warns with `BUNDLE_AGENT_BEHIND` (both decided, spec 004). `signature.required`, `status` and `promotion` come from the `Environment` (spec 007).
-- The files are written as canonical YAML (spec 005). The same input gives the same bytes.
+- The files are written as canonical YAML (spec 005). The same input gives the same bytes: with every build of one version of `gwr`, on every platform, and for all files, the manifest and the findings. Another version may give other bytes. Neither a file nor a message contains text that the Protobuf library writes, because the library varies it between builds on purpose (decided, Andreas, 2026-12-26).
 
 ## Validation with Envoy
 
@@ -597,11 +640,11 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <
 | --- | --- | --- | --- |
 | `GATEWAY_GROUP_NOT_LISTED` | error | both | selector matches an API of a group that `apis.groups` does not list |
 | `GATEWAY_API_UNSERVED` | warning | `validate` | no gateway selects the API |
-| `API_ROUTE_PATH` | error | `validate` | `path` of a route could never match, see Routes |
+| `API_ROUTE_PATH` | error | both | `path` of a route has a form that could never match or that lets a client avoid the policies of the route, see Routes |
 | `DEF_ADAPTER_UNKNOWN` | error | `validate` | no adapter for `implementation.filter` |
 | `DEF_ADAPTER_SCHEMA` | error | `validate` | `configSchema` does not fit the adapter's configuration |
 | `DEF_NEEDS` | error | `validate` | unknown entry in `needs`, or one the implementation type does not support |
-| `RENDER_ENVOY_VERSION` | error | `render` | Envoy of the gateway older than 1.39, or tag is no version |
+| `RENDER_ENVOY_VERSION` | error | all (spec 011) | Envoy of the gateway older than 1.39.1, or the tag is no version |
 | `RENDER_ORDER` | error | both | order needs a filter split that the adapter does not support |
 | `RENDER_CONFLICT` | error | both | two policies set the same field of a route |
 | `RENDER_CREDENTIAL_TARGET` | error | both | credential in a policy type that must not receive one |
@@ -609,13 +652,14 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <
 | `RENDER_SERVICE_ADDRESS` | error | both | external service without address in the environment |
 | `RENDER_SUBSCRIPTIONS` | error | `render` | more xDS files than `maxSubscriptions` |
 | `RENDER_SERVICE_BUDGET` | error | both | size limit of a route above the byte budget of a local service whose policy reads the body, on a gateway that serves the API (spec 011) |
-| `RENDER_INTERNAL` | error | `render` | self-check failed; a bug in `gwr` |
 
-"both" means that `gwr validate` already reports it, since it needs no rendered files. Where a finding concerns a gateway, `validate` checks every gateway in every environment with each of its bundles, as in spec 011. Findings name the policy entry with file and line, taken from `sources` of the resolved model; the table When a rule runs of spec 011 states the places of the codes `GATEWAY_*`.
+"both" means that `gwr validate` already reports it, since it needs no rendered files. Where a finding concerns a gateway, `validate` checks every gateway in every environment with each of its bundles, as in spec 011. Findings name the policy entry with file and line, taken from `sources` of the resolved model; the table When a rule runs of spec 011 states the places of the codes `GATEWAY_*` and of `RENDER_ENVOY_VERSION`.
+
+`API_ROUTE_PATH` runs like `API_ROUTE_DUPLICATE` (spec 001): once on `group.yaml` and once per environment on the merged result, never per slice, and also for an API after its sunset. It points to the value of `path` in the file that sets it. A route has at most one such finding; the message names the first fault from the left. A `path` that does not start with `/` is `SCHEMA` only. `scope.routes` of an exemption is not checked, because it must name an existing route anyway. `render` reports it too, because Envoy would refuse some of these paths (decided, Andreas, 2026-12-26).
 
 ## Acceptance criteria
 
-1. Rendering the example configuration of spec 001 for `prod` gives the listeners `gwr---ingress`, `billing` and `sales--orders`, one route file each, no ECDS file, and passes `gwr bundle`. Two runs give identical bytes, also if the same resources lie in differently named files and directories.
+1. Rendering the example configuration of spec 001 with the `Gateway` `main` of spec 011 (`selector: {}`, no `groups`) for `prod` gives the listeners `gwr---ingress`, `billing` and `sales--orders`, one route file each, no ECDS file, and passes `gwr bundle`. Two runs give identical bytes, also if the same resources lie in differently named files and directories.
 2. `envoy --mode validate` accepts every `slice-<n>.yaml` of the example. With an adapter that is changed to name a missing cluster, it fails.
 3. Slice *n* of a run equals slice 0 of a run with `--now` on the date of boundary *n*, file by file.
 4. For randomly generated chains, the enabled filters per route equal the resolved request order and, reversed, the response order (property test). A `gwr-cors` policy that would have to be split gives `RENDER_ORDER`.
@@ -635,7 +679,7 @@ gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <
 18. Every finding has at least one test case. `render` passes with networking disabled.
 19. Rendering 50 groups with 100 APIs, 500 contracts and three slices takes less than 5 seconds on a CI runner.
 20. An upload of 50 MB to a route without body policies arrives unchanged. With a size limit of 10 MiB, 5 MB pass and 12 MB get `413 request_too_large`. A body of 48 MB reaches an `ext_proc` policy with `requestBody` and then the backend unchanged, while Envoy's memory grows by less than the body if the backend reads without delay. If the policy rejects, the backend receives nothing, not even the headers. Without a size limit on the route, the policy answers `413` above 1 MiB.
-21. Without `hostHeader` the backend receives the upstream's host as `Host` and the original host in `x-forwarded-host`; with `hostHeader: preserve` it receives the `Host` the client sent.
+21. Without `hostHeader` the backend receives the upstream's host as `Host` and the original host in `x-forwarded-host`; with `hostHeader: preserve` it receives the `Host` the client sent, without a port. A client's own `x-forwarded-host` never reaches the backend.
 22. On a route with `gwr-soap-fault`, these errors arrive as a valid SOAP fault in the version of the request, also for MTOM: `401`, `429` and `503` of the gateway, a violation found by the WSDL validator, and `404` with JSON and `502` with HTML from the backend. Status and fault code follow the table. A SOAP fault of the backend arrives byte by byte. A route without the policy in the same group gets JSON, also with WSDL validation. Adding the policy changes no `lds.yaml`.
 23. For a request that passes three custom policies, the log contains one line per policy with the same `requestId`, `correlationId` and `traceId`, and with group, API, route, policy, version and client. Rejected, reported and unchecked requests give the levels of the table.
 24. If a local service is stopped or a Wasm module crashes, every affected request gives a line `policy_failed` with cause and policy, with `onFailure: deny` and `allow`, also without the policy `gwr.access_log`.
@@ -662,7 +706,8 @@ If the slots prove unsuitable, only the step from adapter output to files change
 | concept | Custom Policy Contract (JSON document, filter state instead of dynamic metadata, no route metadata), delivery and file table without ECDS, `--mode validate`, no `onFailure` for `wasm`, A-02 through `gwr-client-contract`, open decisions 25 and 26 | in this pull request |
 | 001 | pointer to `API_ROUTE_PATH`; the pointer to the values of `needs` and `DEF_NEEDS` is already there | in this pull request |
 | 001 | schemas: `Gateway` and `GatewayOverride` as the eleventh and twelfth kind, both platform kinds (spec 011) | in spec 001 |
-| 001 | schemas: `Environment.spec.services` (V1), `apis.<name>.hostHeader`; the findings above are added to `gwr validate` | with the implementation of this spec |
+| 001 | `apis.<name>.hostHeader` | in spec 001 |
+| 001 | schema: `Environment.spec.services` (V1); the findings above are added to `gwr validate` | with the implementation of this spec |
 | 002 | `client-identity` as filter state; `GATEWAY_*` and `RENDER_*` findings that `validate` reports | in this pull request |
 | 004 | JSON inside a scalar when replacing placeholders; Wasm modules referenced by RDS files | in this pull request |
 | 005 | examples with route files instead of ECDS; extended placeholder rule; two open questions answered | in this pull request |
