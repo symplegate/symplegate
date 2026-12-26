@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 41,
+      "message": "policyBindings.none.selector.gatewright.org/group: group \"biling\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 2
+  }
+}

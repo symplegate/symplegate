@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "LABEL_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 19,
+      "message": "rulesets.guidelines.selector: key \"gatewright.org/zone\" has the prefix gatewright.org/, and no built-in label has this name"
+    },
+    {
+      "code": "LABEL_RESERVED",
+      "severity": "error",
+      "file": "platform/rulesets/guidelines.yaml",
+      "line": 7,
+      "column": 15,
+      "message": "selector: key \"gatewright.org/stage\" has the prefix gatewright.org/, and no built-in label has this name"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

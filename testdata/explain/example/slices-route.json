@@ -1,0 +1,533 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales/orders:orders",
+          "labels": {
+            "exposure": "partner",
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "sales/orders",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "internal-networks",
+            "prod-baseline",
+            "sales:sales-networks"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/webhooks/payment",
+                "methods": [
+                  "POST"
+                ]
+              },
+              "instances": [
+                {
+                  "id": "audit-log",
+                  "definition": "gwr-message-logging@1.1.0",
+                  "directions": [
+                    "response"
+                  ],
+                  "phase": {
+                    "response": "pre-client"
+                  },
+                  "config": {
+                    "includeBody": false,
+                    "includeHeaders": false
+                  },
+                  "capabilities": [],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "environment",
+                      "resource": "prod-baseline",
+                      "file": "platform/policy-bindings/prod-baseline.yaml",
+                      "line": 15
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": "default",
+                    "includeHeaders": 0
+                  }
+                },
+                {
+                  "id": "gwr-contract-rate-limit",
+                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "environment",
+                      "resource": "prod-baseline",
+                      "file": "platform/policy-bindings/prod-baseline.yaml",
+                      "line": 13
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "gwr-hmac-signature",
+                  "definition": "gwr-hmac-signature@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject",
+                    "reads-body"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "orders-webhook",
+                      "file": "platform/exemptions/orders-webhook.yaml",
+                      "line": 13
+                    }
+                  ],
+                  "configSources": {},
+                  "exemption": {
+                    "name": "orders-webhook",
+                    "mode": "replace",
+                    "replaces": "gwr-client-contract",
+                    "expires": "2027-06-30"
+                  }
+                },
+                {
+                  "id": "gwr-ip-allow-list",
+                  "definition": "gwr-ip-allow-list@1.2.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "allow": [
+                      "10.20.0.0/16"
+                    ]
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "internal-networks",
+                      "file": "platform/policy-bindings/internal-networks.yaml",
+                      "line": 9
+                    },
+                    {
+                      "level": "group",
+                      "resource": "sales:sales-networks",
+                      "file": "groups/sales/group.yaml",
+                      "line": 11
+                    }
+                  ],
+                  "configSources": {
+                    "allow": 1
+                  }
+                }
+              ],
+              "request": [
+                "gwr-hmac-signature",
+                "gwr-contract-rate-limit",
+                "gwr-ip-allow-list"
+              ],
+              "response": [
+                "audit-log"
+              ]
+            }
+          ],
+          "contracts": [
+            {
+              "client": "billing:billing-app",
+              "clientId": "billing-app",
+              "plan": "basic",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 10
+              },
+              "credential": {
+                "path": "billing/billing-app"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "prod",
+      "from": "2027-04-01T00:00:00Z",
+      "until": "2027-07-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales/orders:orders",
+          "labels": {
+            "exposure": "partner",
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "sales/orders",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "internal-networks",
+            "prod-baseline",
+            "sales:sales-networks"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/webhooks/payment",
+                "methods": [
+                  "POST"
+                ]
+              },
+              "instances": [
+                {
+                  "id": "audit-log",
+                  "definition": "gwr-message-logging@1.1.0",
+                  "directions": [
+                    "response"
+                  ],
+                  "phase": {
+                    "response": "pre-client"
+                  },
+                  "config": {
+                    "includeBody": false,
+                    "includeHeaders": false
+                  },
+                  "capabilities": [],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "environment",
+                      "resource": "prod-baseline",
+                      "file": "platform/policy-bindings/prod-baseline.yaml",
+                      "line": 15
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": "default",
+                    "includeHeaders": 0
+                  }
+                },
+                {
+                  "id": "gwr-contract-rate-limit",
+                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "environment",
+                      "resource": "prod-baseline",
+                      "file": "platform/policy-bindings/prod-baseline.yaml",
+                      "line": 13
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "gwr-hmac-signature",
+                  "definition": "gwr-hmac-signature@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject",
+                    "reads-body"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "orders-webhook",
+                      "file": "platform/exemptions/orders-webhook.yaml",
+                      "line": 13
+                    }
+                  ],
+                  "configSources": {},
+                  "exemption": {
+                    "name": "orders-webhook",
+                    "mode": "replace",
+                    "replaces": "gwr-client-contract",
+                    "expires": "2027-06-30"
+                  }
+                },
+                {
+                  "id": "gwr-ip-allow-list",
+                  "definition": "gwr-ip-allow-list@1.2.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "allow": [
+                      "10.20.0.0/16"
+                    ]
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "internal-networks",
+                      "file": "platform/policy-bindings/internal-networks.yaml",
+                      "line": 9
+                    },
+                    {
+                      "level": "group",
+                      "resource": "sales:sales-networks",
+                      "file": "groups/sales/group.yaml",
+                      "line": 11
+                    }
+                  ],
+                  "configSources": {
+                    "allow": 1
+                  }
+                }
+              ],
+              "request": [
+                "gwr-hmac-signature",
+                "gwr-contract-rate-limit",
+                "gwr-ip-allow-list"
+              ],
+              "response": [
+                "audit-log"
+              ]
+            }
+          ],
+          "contracts": [
+            {
+              "client": "billing:billing-app",
+              "clientId": "billing-app",
+              "plan": "basic",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 10
+              },
+              "credential": {
+                "path": "billing/billing-app"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "environment": "prod",
+      "from": "2027-07-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales/orders:orders",
+          "labels": {
+            "exposure": "partner",
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "sales/orders",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "internal-networks",
+            "prod-baseline",
+            "sales:sales-networks"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/webhooks/payment",
+                "methods": [
+                  "POST"
+                ]
+              },
+              "instances": [
+                {
+                  "id": "audit-log",
+                  "definition": "gwr-message-logging@1.1.0",
+                  "directions": [
+                    "response"
+                  ],
+                  "phase": {
+                    "response": "pre-client"
+                  },
+                  "config": {
+                    "includeBody": false,
+                    "includeHeaders": false
+                  },
+                  "capabilities": [],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "environment",
+                      "resource": "prod-baseline",
+                      "file": "platform/policy-bindings/prod-baseline.yaml",
+                      "line": 15
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": "default",
+                    "includeHeaders": 0
+                  }
+                },
+                {
+                  "id": "gwr-client-contract",
+                  "definition": "gwr-client-contract@1.3.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {
+                    "idHeader": "x-client-id"
+                  },
+                  "capabilities": [
+                    "can-reject",
+                    "reads-secrets"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "environment",
+                      "resource": "prod-baseline",
+                      "file": "platform/policy-bindings/prod-baseline.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "configSources": {
+                    "idHeader": 0
+                  }
+                },
+                {
+                  "id": "gwr-contract-rate-limit",
+                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "environment",
+                      "resource": "prod-baseline",
+                      "file": "platform/policy-bindings/prod-baseline.yaml",
+                      "line": 13
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "gwr-ip-allow-list",
+                  "definition": "gwr-ip-allow-list@1.2.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "allow": [
+                      "10.20.0.0/16"
+                    ]
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "internal-networks",
+                      "file": "platform/policy-bindings/internal-networks.yaml",
+                      "line": 9
+                    },
+                    {
+                      "level": "group",
+                      "resource": "sales:sales-networks",
+                      "file": "groups/sales/group.yaml",
+                      "line": 11
+                    }
+                  ],
+                  "configSources": {
+                    "allow": 1
+                  }
+                }
+              ],
+              "request": [
+                "gwr-client-contract",
+                "gwr-contract-rate-limit",
+                "gwr-ip-allow-list"
+              ],
+              "response": [
+                "audit-log"
+              ]
+            }
+          ],
+          "contracts": [
+            {
+              "client": "billing:billing-app",
+              "clientId": "billing-app",
+              "plan": "basic",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 10
+              },
+              "credential": {
+                "path": "billing/billing-app"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

@@ -1,0 +1,30 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    own:
+      selector: {}
+      require: [{ ref: filter@1 }]
+      reason: An example
+  exemptions:
+    invoices:
+      ref: filter
+      mode: skip
+      scope:
+        api: billing:invoices
+      expires: 2027-09-30
+      reason: An example
+    below:
+      ref: filter
+      mode: skip
+      scope:
+        api: sales/orders:orders
+      expires: 2027-09-30
+      reason: An example
+  apis:
+    offers:
+      host: offers.example.com
+      upstream: https://offers.internal

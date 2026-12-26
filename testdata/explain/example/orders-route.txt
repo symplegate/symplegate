@@ -1,0 +1,20 @@
+sales/orders:orders in prod from 2027-01-15
+route POST /webhooks/payment
+request
+  auth        gwr-hmac-signature@1.0.0       ← exemption orders-webhook, replaces gwr-client-contract (until 2027-06-30)
+  post-auth   gwr-contract-rate-limit@1.0.0  ← platform binding prod-baseline
+  custom      gwr-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
+response
+  pre-client  audit-log                      ← platform binding prod-baseline (gwr-message-logging@1.1.0)
+changes
+  2027-07-01  auth  gwr-client-contract@1.3.0 replaces gwr-hmac-signature@1.0.0  ← exemption orders-webhook expires
+
+sales/orders:orders in test from 2027-01-15
+route POST /webhooks/payment
+request
+  auth    gwr-client-contract@1.3.0  ← platform binding client-contract
+  custom  gwr-ip-allow-list@1.2.0    ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
+response
+  none
+changes
+  none

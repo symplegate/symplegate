@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_LOCKED",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 9,
+      "column": 38,
+      "message": "require[0].config.per: an API sets a value that is not allowed below it on 4 routes (first: billing:invoices GET,POST /invoices) (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

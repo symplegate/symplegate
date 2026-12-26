@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: empty
+spec:
+  selector: {}
+  require: [{ ref: logs@1 }]
+  reason: An example

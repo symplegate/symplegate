@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: body-log
+spec:
+  ref: logs@1

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "platform/policy-bindings/prod-baseline.yaml",
+      "line": 8,
+      "column": 28,
+      "message": "forbid.capabilities[0]: an API adds the policy logs, which this forbids on 3 routes (first: billing:invoices POST /invoices) (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

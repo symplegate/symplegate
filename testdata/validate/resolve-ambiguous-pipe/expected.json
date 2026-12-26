@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_AMBIGUOUS",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 8,
+      "column": 15,
+      "message": "require[0].policy: an API cannot be told apart from this entry on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

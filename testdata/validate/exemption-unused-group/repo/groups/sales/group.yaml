@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-billing@example.com
+  exemptions:
+    own:
+      ref: jwt-auth
+      mode: skip
+      scope:
+        api: offers
+      expires: 2027-09-30
+      reason: An example
+  apis:
+    offers:
+      host: offers.example.com
+      upstream: https://offers.internal
+      policies:
+        - ref: jwt-auth@1

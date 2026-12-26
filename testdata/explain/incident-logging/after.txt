@@ -1,0 +1,21 @@
+billing:invoices in prod from 2027-01-23
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding prod-baseline  An example
+exemptions
+  none
+route default
+request
+  none
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+groups/billing/group.yaml:12:16: warning RESOLVE_ALLOW_EXPIRED apis.invoices.policies[0].ref: binding prod-baseline forbids the capability logs-body, and exemption invoices-incident-logging, which allowed it, expired at the end of 2027-01-22; the entry is left out on billing:invoices default (in prod)

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 10,
+      "column": 32,
+      "message": "policyBindings.no-filter.forbid.capabilities[0]: binding baseline requires the policy filter, which this forbids on 2 routes (first: sales/orders:orders /orders) from 2027-10-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

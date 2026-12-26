@@ -1,0 +1,6 @@
+sales/orders:orders
+POST
+/webhooks/payment
+--env
+prod
+--slices

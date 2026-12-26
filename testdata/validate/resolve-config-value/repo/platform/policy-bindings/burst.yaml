@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: burst
+spec:
+  selector: {}
+  require:
+    - ref: throttle@1
+      config: { burst: 2 }
+    - ref: fixed@1
+      config: { burst: 2 }
+  reason: An example

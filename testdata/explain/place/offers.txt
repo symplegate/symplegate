@@ -1,0 +1,18 @@
+sales:offers in prod from 2027-01-15
+labels
+  gatewright.org/api      offers
+  gatewright.org/group    sales
+  gatewright.org/version  v1
+bindings
+  platform binding sales-jwt-late  Sales checks JWTs only after the client contract
+exemptions
+  none
+route default
+request
+  none
+response
+  none
+contracts
+  none
+changes
+  none

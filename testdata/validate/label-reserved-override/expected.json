@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "OVERRIDE_STRUCTURE",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 17,
+      "message": "apis.invoices-v2.labels.gatewright.org/zone: does not exist in the Group; an override cannot add it"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

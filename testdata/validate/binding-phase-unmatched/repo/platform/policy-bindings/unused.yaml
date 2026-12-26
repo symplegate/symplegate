@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: unused
+spec:
+  selector: { gatewright.org/api: nothing }
+  place:
+    - { ref: request, phase: nowhere }
+  reason: An example

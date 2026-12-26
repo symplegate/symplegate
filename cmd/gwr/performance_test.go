@@ -32,6 +32,9 @@ func TestPerformance(t *testing.T) {
 	if err := os.CopyFS(filepath.Join(dir, "platform"), os.DirFS(platform)); err != nil {
 		t.Fatal(err)
 	}
+	day := func(n int) string {
+		return time.Date(2027, time.July, 10+n, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	}
 	// 10 groups at the top, each with two subgroups, each of those with
 	// one: 50 groups in three levels, 4 clients and 2 APIs each, 5
 	// contracts per API from clients of other groups.
@@ -63,8 +66,12 @@ func TestPerformance(t *testing.T) {
 			b.WriteString("      routes:\n        - path: /items\n          methods: [GET, POST]\n          policies:\n            - ref: gwr-rate-limit@1\n              config: { requests: 5, per: 1s }\n")
 			for k := range contracts {
 				client := (g + 1 + k) % len(paths)
+				expires := ""
+				if a == 0 && k == 0 { // 50 dates, none within 30 days
+					expires = "  expires: " + day(2*g) + "\n"
+				}
 				write(fmt.Sprintf("groups/%s/contracts/g%02d-c%d.a%d.yaml", path, client, k%clients, a),
-					fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  client: %s:g%02d-c%d\n  api: %s:a%d\n  plan: basic\n", paths[client], client, k%clients, path, a))
+					fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  client: %s:g%02d-c%d\n  api: %s:a%d\n  plan: basic\n%s", paths[client], client, k%clients, path, a, expires))
 			}
 		}
 		if g%5 < 2 {
@@ -76,13 +83,17 @@ func TestPerformance(t *testing.T) {
 	if len(paths) != 50 {
 		t.Fatalf("%d groups, want 50", len(paths))
 	}
-	// A third environment, 10 platform bindings and, above, 20 in groups
+	// A third environment, 10 platform bindings, 5 exemptions and, above, 20
+	// bindings in groups and 50 contracts that expire on different days
 	// (spec 002, criterion 25).
 	write("platform/environments/stage.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Environment\nmetadata: { name: stage }\nspec: { secretStore: { type: env } }\n")
 	write("platform/policy-definitions/networks/1.0.0.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: PolicyDefinition\nmetadata: { name: networks, version: 1.0.0 }\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n"+
 		"    configSchema: { type: object, required: [allow], properties: { allow: { type: array, items: { type: string, x-type: cidr }, x-merge: intersect }, mode: { enum: [report, reject], x-merge: max, default: report } } }\n  implementation: { type: envoy, filter: envoy.filters.http.rbac }\n")
 	for i := range 10 {
 		write(fmt.Sprintf("platform/policy-bindings/b%d.yaml", i), fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: PolicyBinding\nmetadata: { name: b%d }\nspec:\n  selector: { gatewright.org/group: \"Under [t%d, t%d, t%d]\" }\n  require:\n    - ref: networks@1\n      config: { allow: [10.0.0.0/8, 192.168.0.0/16] }\n    - ref: gwr-rate-limit@1\n      config: { requests: %d, per: 1s }\n  reason: An example\n", i, i, (i+1)%10, (i+2)%10, 100+i))
+	}
+	for i := range 5 {
+		write(fmt.Sprintf("platform/exemptions/e%d.yaml", i), fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: Exemption\nmetadata: { name: e%d }\nspec:\n  ref: networks\n  mode: skip\n  scope: { api: t%d/s0:a0 }\n  expires: %s\n  reason: An example\n", i, 2*i, day(20*i+1)))
 	}
 	t.Chdir(dir)
 	var stdout, stderr bytes.Buffer
@@ -92,7 +103,7 @@ func TestPerformance(t *testing.T) {
 	if exit != 0 {
 		t.Fatalf("exit %d, want 0\n%s%s", exit, stdout.String(), stderr.String())
 	}
-	if want := "0 errors, 0 warnings in 619 files\n"; stdout.String() != want {
+	if want := "0 errors, 0 warnings in 624 files\n"; stdout.String() != want {
 		t.Errorf("got %q, want %q", stdout.String(), want)
 	}
 	t.Logf("validated in %v", elapsed)

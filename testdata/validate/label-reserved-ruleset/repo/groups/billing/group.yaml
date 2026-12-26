@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  rulesets:
+    guidelines:
+      description: An example
+      selector: { gatewright.org/zone: a }
+      enforce: warn
+      rules:
+        a-rule: { check: "true", message: An example }
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal

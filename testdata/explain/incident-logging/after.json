@@ -1,0 +1,42 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-23T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "prod-baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [],
+              "request": [],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "RESOLVE_ALLOW_EXPIRED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: binding prod-baseline forbids the capability logs-body, and exemption invoices-incident-logging, which allowed it, expired at the end of 2027-01-22; the entry is left out on billing:invoices default (in prod)"
+    }
+  ]
+}

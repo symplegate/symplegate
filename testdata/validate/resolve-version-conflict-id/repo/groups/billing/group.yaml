@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - ref: headers@1.2.0  # what @1 resolves to
+    reports:
+      host: reports.example.com
+      upstream: https://reports.internal
+      policies:
+        - { ref: headers@1, id: one }
+        - { ref: other@1, id: two }

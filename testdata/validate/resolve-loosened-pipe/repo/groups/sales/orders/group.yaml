@@ -1,0 +1,28 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales/orders
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    limits:
+      selector: {}
+      require:
+        - ref: rate-limit@1
+          config: { requests: 800 }  # more than the 500 of sales
+      reason: An example
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      policies:
+        - ref: rate-limit@1
+          config: { requests: 100 }
+      routes:
+        - path: /orders
+          methods: [POST]
+          policies:
+            - ref: ip-allow-list@1
+              config: { allow: [10.20.1.0/24, 192.168.0.0/16] }
+            - ref: rate-limit@1
+              config: { requests: 5 }

@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: a
+spec:
+  selector: {}
+  require:
+    - { ref: other@1, id: amb }
+    - ref: ver@1
+    - { ref: locked@1, config: { n: 1 } }
+    - ref: gone@1
+  forbid: { definitions: [bad] }
+  reason: An example

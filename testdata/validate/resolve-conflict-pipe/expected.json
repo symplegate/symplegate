@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/a-limits.yaml",
+      "line": 9,
+      "column": 37,
+      "message": "require[0].config.per: binding b-limits sets another value on the same level on 3 routes (first: billing:invoices default) (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/a-limits.yaml",
+      "line": 9,
+      "column": 47,
+      "message": "require[0].config.zone: binding b-limits sets another value on the same level on 3 routes (first: billing:invoices default) (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/a-limits.yaml",
+      "line": 9,
+      "column": 57,
+      "message": "require[0].config.allow: the list of binding b-limits on the same level leaves no element when it is combined with this one and those between them on 3 routes (first: billing:invoices default) (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 1
+  }
+}

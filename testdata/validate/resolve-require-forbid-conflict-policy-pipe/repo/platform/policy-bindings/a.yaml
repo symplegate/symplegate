@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: a
+spec:
+  selector: {}
+  require:
+    - policy: body-log
+  reason: An example

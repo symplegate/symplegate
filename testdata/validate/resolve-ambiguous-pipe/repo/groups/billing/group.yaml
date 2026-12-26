@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policies:
+    audit-log: { ref: message-logging@1 }
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - policy: audit-log  # that of billing
+        - ref: message-logging@1
+    reports:
+      host: reports.example.com
+      upstream: https://reports.internal
+      policies:
+        - ref: message-logging@1

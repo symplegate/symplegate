@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: b-limits
+spec:
+  selector: { gatewright.org/group: billing }
+  require:
+    - ref: gwr-rate-limit@1
+      config: { requests: 50, per: 1s }
+  reason: An example

@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: invoices-incident-logging
+spec:
+  ref: gwr-message-logging
+  binding: prod-baseline
+  scope:
+    api: billing:invoices
+  environments: [prod]
+  mode: allow
+  reason: Analysis of incident INC-4711
+  ticket: INC-4711
+  expires: 2027-01-22

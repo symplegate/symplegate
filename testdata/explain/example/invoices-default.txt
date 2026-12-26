@@ -1,0 +1,22 @@
+billing:invoices in prod from 2027-01-15
+route default
+request
+  auth        gwr-client-contract@1.3.0      ← platform binding prod-baseline
+  auth        gwr-jwt@1.0.0                  ← api
+  post-auth   gwr-contract-rate-limit@1.0.0  ← platform binding prod-baseline
+  custom      gwr-oas-validation@1.1.0       ← api; spec from api.openapi (groups/billing/group.yaml:17)
+response
+  pre-client  audit-log                      ← platform binding prod-baseline (gwr-message-logging@1.1.0)
+changes
+  none
+
+billing:invoices in test from 2027-01-15
+route default
+request
+  auth    gwr-client-contract@1.3.0  ← platform binding client-contract
+  auth    gwr-jwt@1.0.0              ← api
+  custom  gwr-oas-validation@1.1.0   ← api; spec from api.openapi (groups/billing/group.yaml:17)
+response
+  none
+changes
+  none
