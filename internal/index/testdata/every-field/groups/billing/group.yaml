@@ -14,6 +14,7 @@ spec:
       lifecycle: { deprecated: 2027-01-01, sunset: 2027-12-31, successor: billing:invoices-v2, afterSunset: gone }
       host: invoices.example.com
       upstream: https://invoices.internal
+      hostHeader: preserve
       upstreamTls: { clientCertificate: { credential: tls/invoices, version: 1 }, ca: files/ca-certificates/ca.pem }
       labels: { tier: production }
       plans:

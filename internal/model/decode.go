@@ -142,8 +142,9 @@ func api(c cursor) *API {
 				AfterSunset: str(c.field("afterSunset")),
 			}
 		}),
-		Host:     str(c.field("host")),
-		Upstream: str(c.field("upstream")),
+		Host:       str(c.field("host")),
+		Upstream:   str(c.field("upstream")),
+		HostHeader: str(c.field("hostHeader")),
 		UpstreamTLS: object(c.field("upstreamTls"), func(c cursor) *UpstreamTLS {
 			return &UpstreamTLS{
 				ClientCertificate: object(c.field("clientCertificate"), func(c cursor) *ClientCertificate {
