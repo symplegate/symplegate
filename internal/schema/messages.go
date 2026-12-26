@@ -29,7 +29,7 @@ var forms = map[string]string{
 	"policydefinition.json#/$defs/version":                           "a version MAJOR.MINOR.PATCH of digits without leading zeros",
 	"policydefinition.json#/$defs/image":                             "an OCI image reference without digest, such as registry.example.com/team/image:1.0.0",
 	"policydefinition.json#/$defs/digest":                            "sha256: followed by 64 lower-case hexadecimal digits",
-	"policydefinition.json#/$defs/quantity":                          "a Kubernetes quantity greater than 0, such as 500m or 256Mi",
+	"policydefinition.json#/$defs/quantity":                          "a Kubernetes quantity greater than 0 of at most 64 characters, such as 500m or 256Mi",
 	"policydefinition.json#/$defs/implementation/properties/timeout": "a whole number of ms, s, m or h, such as 200ms",
 	"policydefinition.json#/$defs/interface/properties/capabilities/items/properties/when": "config. followed by the name of a property",
 	"gateway.json#/$defs/noDoubleHyphen":                                                   "a name without --",

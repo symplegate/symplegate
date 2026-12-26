@@ -30,7 +30,9 @@ func TestCheckCertificates(t *testing.T) {
 		{"without a line break at the end", strings.TrimSpace(caPEM), CertificatesOK},
 		{"empty", "", CertificatesNone},
 		{"text", "no certificate\n", CertificatesNone},
-		{"only an end", "-----END CERTIFICATE-----\n", CertificatesNone},
+		{"only an end", "-----END CERTIFICATE-----\n", CertificatesBroken},
+		{"a private key whose first line is damaged", caPEM + key[1:], CertificatesBroken},
+		{"a second certificate whose first line is damaged", caPEM + caPEM[1:], CertificatesBroken},
 		{"a private key", key, CertificatesType},
 		{"a private key after a certificate", caPEM + key, CertificatesType},
 		{"a private key before a certificate", key + caPEM, CertificatesType},
@@ -44,7 +46,7 @@ func TestCheckCertificates(t *testing.T) {
 		{"no X.509", "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n", CertificatesInvalid},
 		{"an empty block", "-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----\n", CertificatesInvalid},
 		{"the second no X.509", caPEM + "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n", CertificatesInvalid},
-		{"with header lines", strings.Replace(caPEM, "-----\n", "-----\nPassword: secret\n\n", 1), CertificatesInvalid},
+		{"with header lines", strings.Replace(caPEM, "-----\n", "-----\nPassword: secret\n\n", 1), CertificatesHeaders},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

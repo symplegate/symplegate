@@ -14,7 +14,7 @@
       "file": "platform/gateways/main.yaml",
       "line": 8,
       "column": 143,
-      "message": "agent.ca: \"platform/gateways/files/ca.pem\" is no file of CA certificates: it holds a PEM block that does not end or cannot be read"
+      "message": "agent.ca: \"platform/gateways/files/ca.pem\" is no file of CA certificates: it holds a PEM block that does not start, does not end or cannot be read"
     }
   ],
   "summary": {

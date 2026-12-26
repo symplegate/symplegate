@@ -38,9 +38,10 @@ const (
 // quote nothing of the file.
 var certificateProblems = map[trust.CertificatesProblem]string{
 	trust.CertificatesNone:    "it holds no PEM block",
-	trust.CertificatesBroken:  "it holds a PEM block that does not end or cannot be read",
+	trust.CertificatesBroken:  "it holds a PEM block that does not start, does not end or cannot be read",
 	trust.CertificatesType:    "it holds a PEM block of another type than CERTIFICATE",
 	trust.CertificatesInvalid: "it holds a certificate that cannot be parsed",
+	trust.CertificatesHeaders: "it holds a certificate with header lines",
 }
 
 // sortedGateways returns the gateways by name, as they are.
@@ -275,11 +276,16 @@ func (f *files) gatewayCA(ix *index.Index, _ *index.RuleContext) []finding.Findi
 	if !ok || res.Problem != load.PathOK {
 		return nil
 	}
-	data, ok := f.data(res, ca.Node)
+	p, ok := f.certificates[res.Abs]
 	if !ok {
-		return nil
+		data, ok := f.data(res, ca.Node)
+		if !ok {
+			return nil
+		}
+		p = trust.CheckCertificates(data)
+		f.certificates[res.Abs] = p
 	}
-	if p := trust.CheckCertificates(data); p != trust.CertificatesOK {
+	if p != trust.CertificatesOK {
 		return []finding.Finding{at(codeGatewayCA, ca.Node, units, "%s: %q is no file of CA certificates: %s", ca.Path, res.Written, certificateProblems[p])}
 	}
 	return nil

@@ -18,7 +18,7 @@ func TestGatewayForms(t *testing.T) {
 	const name = "must be a name of lower-case letters, digits and hyphens, at most 63 characters"
 	const host = "must be a lower-case DNS name without port, at most 253 characters"
 	const path = "must be a group path without a leading /: names of lower-case letters, digits and hyphens, joined by /"
-	const quantity = "must be a Kubernetes quantity greater than 0, such as 500m or 256Mi"
+	const quantity = "must be a Kubernetes quantity greater than 0 of at most 64 characters, such as 500m or 256Mi"
 	const poll, refresh = "must be a whole number of ms, s, m or h, from 5s to 24h", "must be a whole number of ms, s, m or h, from 1m to 24h"
 	const drain = "must be a whole number of s, m or h, such as 30s, of at most 24h"
 	const level = "must be one of error, warning, info, debug"
@@ -59,7 +59,7 @@ func TestGatewayForms(t *testing.T) {
 		{"logging: { policies: { *: info } }", []string{"gwr-jwt", "'gwr-jwt@1'"}, []string{"Gwr"}, definition},
 		{"resources: { envoy: { cpu: * } }", []string{"1", "500m", "1.5"}, []string{"'0'", "one", "'-1'"}, quantity},
 		{"resources: { envoy: { cpu: * } }", nil, []string{"0", "-1", "0.0"}, "must be greater than 0"},
-		{"resources: { envoy: { memory: * } }", []string{"256Mi", "1e9"}, []string{"0Mi", "256MB"}, quantity},
+		{"resources: { envoy: { memory: * } }", []string{"256Mi", "1e9", strings.Repeat("0", 61) + "1Gi"}, []string{"0Mi", "256MB", strings.Repeat("0", 62) + "1Gi", strings.Repeat("x", 65)}, quantity},
 		{"resources: { agent: { cpu: * } }", []string{"1"}, []string{"'0'"}, quantity},
 		{"resources: { agent: { memory: * } }", []string{"64Mi"}, []string{"'0'"}, quantity},
 		{"resources: { services: { x: { cpu: * } } }", []string{"1"}, []string{"'0'"}, quantity},

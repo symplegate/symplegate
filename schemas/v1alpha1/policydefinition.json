@@ -183,6 +183,7 @@
     "quantity": {
       "description": "A Kubernetes quantity greater than 0, such as 500m or 256Mi.",
       "type": ["string", "number"],
+      "maxLength": 64,
       "exclusiveMinimum": 0,
       "pattern": "^(?:0*[1-9][0-9]*(?:\\.[0-9]*)?|0*\\.0*[1-9][0-9]*)(?:[KMGTPE]i|[numkMGTPE]|[eE][-+]?[0-9]+)?$"
     }
