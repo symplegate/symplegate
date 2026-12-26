@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: oas
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        mode: { type: string, x-merge: override }
+        document: { type: string, x-type: file, x-from: api.openapi }
+      if: { properties: { mode: { const: strict } }, required: [mode] }
+      then: { required: [document] }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

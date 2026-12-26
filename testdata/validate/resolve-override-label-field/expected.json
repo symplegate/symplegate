@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 9,
+      "column": 27,
+      "message": "apis.orders: policy oas of apis.orders.policies[0] needs openapi on sales:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

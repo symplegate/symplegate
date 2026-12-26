@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: gold
+spec:
+  selector: { tier: gold }
+  require:
+    - ref: burst@1
+  reason: An example

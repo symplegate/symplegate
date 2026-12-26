@@ -200,13 +200,19 @@ func (m *merger) stricter(r *schema.Rules, a, b *Value) bool {
 func (m *merger) intersect(r *schema.Rules, above *Value, kept []*Value) *Value {
 	out, conflict := kept[0], false
 	common := elements(r, out)
+	entries := []*Entry{out.Entry}
 	for _, v := range kept[1:] {
 		both, removed, ok := intersection(common, elements(r, v))
 		if !ok {
-			m.conflict(v, kept[0], "leaves no element when it is combined with the lists before it on the same level, the first one in %s", "the list of %s on the same level leaves no element when it is combined with this one and those between them")
+			p := m.conflict(v, kept[0], "leaves no element when it is combined with the lists before it on the same level, the first one in %s", "the list of %s on the same level leaves no element when it is combined with this one and those between them")
+			p.About = func(g *model.Group) string {
+				return fmt.Sprintf("policy %s: the list that %s sets in %s leaves no element when it is combined with the lists before it on the same level, the first one in %s", m.id, v.Entry.seenIn(g), v.name, kept[0].Entry.seenIn(g))
+			}
+			p.Bindings = bindingsOf(append(slices.Clip(entries), v.Entry)...)
 			conflict = true
 			continue
 		}
+		entries = append(entries, v.Entry)
 		if !removed {
 			continue
 		}
@@ -230,9 +236,9 @@ func (m *merger) intersect(r *schema.Rules, above *Value, kept []*Value) *Value 
 // conflict reports a value that conflicts with the first entry of its level
 // that sets the property. text and other are what it says at each of the two
 // places about the other entry.
-func (m *merger) conflict(v, first *Value, text, other string) {
+func (m *merger) conflict(v, first *Value, text, other string) *Problem {
 	a, b := v.Entry, first.Entry
-	m.add(&Problem{
+	p := &Problem{
 		Code: codeConflict,
 		Places: []Place{
 			a.settingsPlace(v.at(), "%s: "+text, v.Path, b.seenFrom(a)),
@@ -246,7 +252,9 @@ func (m *merger) conflict(v, first *Value, text, other string) {
 			return fmt.Sprintf("policy %s: %s and %s conflict in %s", m.id, x, y, v.name)
 		},
 		Bindings: bindingsOf(a, b),
-	})
+	}
+	m.add(p)
+	return p
 }
 
 // inherited reports a value that a lower level may not set.

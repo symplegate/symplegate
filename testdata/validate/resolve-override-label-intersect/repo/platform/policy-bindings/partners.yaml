@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: partners
+spec:
+  selector: { exposure: partner }
+  require:
+    - ref: ports@1
+      config: { allow: [1, 2] }
+  reason: An example

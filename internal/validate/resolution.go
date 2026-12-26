@@ -135,6 +135,15 @@ type mover struct {
 	// to is where a place moves to, the same for every API that has it: to
 	// the first value of an override that takes part in one of them.
 	to map[seenKey]finding.Position
+	// first holds the first position from an override of a group in a value,
+	// nil if there is none.
+	first map[ownValue]*finding.Position
+}
+
+// ownValue is a value that takes part in a finding at a place in a group.
+type ownValue struct {
+	value *source.Node
+	group string
 }
 
 func placeKey(code finding.Code, pl resolve.Place) seenKey {
@@ -156,7 +165,7 @@ func (m *mover) compare(without []chainProblem) {
 // part comes from the override of the same group, to the first of these
 // values.
 func (m *mover) targets(all []chainProblem) {
-	m.to = map[seenKey]finding.Position{}
+	m.to, m.first = map[seenKey]finding.Position{}, map[ownValue]*finding.Position{}
 	for _, f := range all {
 		for _, pl := range f.places() {
 			k := placeKey(f.Code, pl)
@@ -164,17 +173,31 @@ func (m *mover) targets(all []chainProblem) {
 				continue
 			}
 			for _, n := range slices.Concat(pl.Parts, f.Parts, m.labels(f)) {
-				for _, q := range positions(n) {
-					if u, ok := m.ix.OverrideUnit(q); !ok || u.Group != pl.Group.Path {
-						continue
-					}
-					if to, ok := m.to[k]; !ok || finding.ComparePosition(q, to) < 0 {
-						m.to[k] = q
-					}
+				q := m.overriding(ownValue{n, pl.Group.Path})
+				if q == nil {
+					continue
+				}
+				if to, ok := m.to[k]; !ok || finding.ComparePosition(*q, to) < 0 {
+					m.to[k] = *q
 				}
 			}
 		}
 	}
+}
+
+// overriding returns the first position in a value that the override of the
+// group sets, nil if it sets none.
+func (m *mover) overriding(v ownValue) *finding.Position {
+	first, ok := m.first[v]
+	if !ok {
+		for _, q := range positions(v.value) {
+			if u, ok := m.ix.OverrideUnit(q); ok && u.Group == v.group && (first == nil || finding.ComparePosition(q, *first) < 0) {
+				first = &q
+			}
+		}
+		m.first[v] = first
+	}
+	return first
 }
 
 // labels returns the labels of the API that the selector of a binding in

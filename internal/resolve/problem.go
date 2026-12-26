@@ -34,7 +34,9 @@ type Problem struct {
 	About func(g *model.Group) string
 	// Parts are the values that take part besides those of each place.
 	Parts []*source.Node
-	// Bindings are the bindings that the finding names.
+	// Bindings are the bindings that take part, whose selectors may read a
+	// label of an override: those that the finding names, and those that
+	// contribute an entry to a config or a list with an error.
 	Bindings []*Binding
 	// missing is true for a finding that says that something is missing, which
 	// an incomplete chain does not report, and partial for one that only an

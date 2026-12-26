@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: sales
+  environment: prod
+spec:
+  apis:
+    orders:
+      labels: { exposure: partner }

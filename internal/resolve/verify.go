@@ -100,16 +100,16 @@ func (m *merger) violation(d *definition, c *checked, v schema.Violation, entrie
 	last := entries[len(entries)-1]
 	if v.Missing() {
 		if from := ruleAt(d.rules, v.Location).From(); from != "" {
-			m.fieldMissing(strings.TrimPrefix(from, "api."), last)
+			m.fieldMissing(strings.TrimPrefix(from, "api."), entries)
 			return
 		}
 	}
-	about := m.publicText(c, v, entries)
+	about := m.publicText(c, v, "config", entries)
 	t := last.target()
 	m.add(&Problem{
 		Code: codeConfig,
 		Places: []Place{
-			m.configPlace(d, c, v, last),
+			m.configPlace(d, c, v, entries),
 			last.place(t.Node, "%s: policy %s: %s", t.Path, m.id, about),
 		},
 		About:    func(*model.Group) string { return fmt.Sprintf("policy %s: %s", m.id, about) },
@@ -124,17 +124,18 @@ func (m *merger) violation(d *definition, c *checked, v schema.Violation, entrie
 // allowed at its key; for a map as a whole, also one that lacks a property,
 // to the key of the map in the last entry that holds it; for the config
 // itself and for a map that a default brought in, to the last entry.
-func (m *merger) configPlace(d *definition, c *checked, v schema.Violation, last *Entry) Place {
+func (m *merger) configPlace(d *definition, c *checked, v schema.Violation, entries []*Entry) Place {
 	i := c.at[locationKey(v.Where)]
 	at := c.values[i]
-	w, origin := at.Written, at.Origin
-	var node *source.Node
-	switch {
-	case i == 0 || !v.Key && at.isMap() && origin == FromDefault:
+	if i == 0 || !v.Key && at.isMap() && at.Origin == FromDefault {
+		last := entries[len(entries)-1]
 		// The path of an entry in a group or a binding never starts with spec.
 		path := strings.TrimPrefix(last.settings().Path+".config", "spec.")
-		w, origin = Written{Entry: last, Path: path + strings.TrimPrefix(c.paths[i], base)}, FromEntry
-		node = last.configAt()
+		return last.settingsPlace(last.configAt(), "%s", m.publicText(c, v, path, entries))
+	}
+	w := at.Written
+	var node *source.Node
+	switch {
 	case v.Key && at.Key != nil:
 		node = at.Key
 	case !v.Key && at.isMap() && len(at.holders) > 0:
@@ -144,7 +145,7 @@ func (m *merger) configPlace(d *definition, c *checked, v schema.Violation, last
 		node = w.at()
 	}
 	text := c.rename(v, i, w)
-	switch origin {
+	switch at.Origin {
 	case FromAPI:
 		return Place{Node: node, Text: text, Units: m.group.Units, Group: m.group, Parts: []*source.Node{node}}
 	case FromDefault:
@@ -155,7 +156,9 @@ func (m *merger) configPlace(d *definition, c *checked, v schema.Violation, last
 
 // rename writes the paths in the message of a violation as the resource
 // names them that holds the value i as w: its own path, those of the maps
-// and lists above it, and that of an equal element of the same list.
+// and lists above it, and that of an equal element of the same list. A field
+// of the API and a default hold only what is written in them, so what stands
+// above has the path of the field or the default as well.
 func (c *checked) rename(v schema.Violation, i int, w Written) string {
 	message := v.Message
 	if v.Same != nil {
@@ -168,34 +171,39 @@ func (c *checked) rename(v schema.Violation, i int, w Written) string {
 		message = strings.ReplaceAll(message, c.paths[j], path)
 	}
 	message = strings.ReplaceAll(message, c.paths[i], w.Path)
-	for path := w.Path; i != 0; {
-		if above := c.above[i]; c.values[above].isList() {
+	origin, inside := c.values[i].Origin, true
+	for path := w.Path; i != 0; i = c.above[i] {
+		above := c.values[c.above[i]]
+		inside = inside && (origin == FromEntry || above.Origin == origin && above.Path != "" && strings.HasPrefix(path, above.Path))
+		switch {
+		case !inside:
+		case above.isList():
 			// The element has another place in the list of its entry after an
 			// intersect.
 			path = path[:strings.LastIndexByte(path, '[')]
-		} else {
-			path = strings.TrimSuffix(path, strings.TrimPrefix(c.paths[i], c.paths[above]))
+		default:
+			path = strings.TrimSuffix(path, strings.TrimPrefix(c.paths[i], c.paths[c.above[i]]))
 		}
-		i = c.above[i]
-		message = strings.ReplaceAll(message, c.paths[i], path)
+		message = strings.ReplaceAll(message, c.paths[c.above[i]], path)
 	}
 	return message
 }
 
 // publicText is the message for other resources than the one that holds the
-// value. Masking knows only the paths in the resource that a finding points
-// to, so nothing at or below a credential, of any version of the definition
-// and in the config of any of the entries, is named here.
-func (m *merger) publicText(c *checked, v schema.Violation, entries []*Entry) string {
+// value, with path as the path of the config. Masking knows only the paths
+// in the resource that a finding points to, so nothing at or below a
+// credential, of any version of the definition and in the config of any of
+// the entries, is named here.
+func (m *merger) publicText(c *checked, v schema.Violation, path string, entries []*Entry) string {
 	i := c.at[locationKey(v.Where)]
 	if v.Missing() { // the map that lacks the property, not the field that requires it
 		i = c.at[locationKey(v.Location[:len(v.Location)-1])]
 	}
 	secret := m.secretIn(c.locations[i], entries)
-	text := strings.ReplaceAll(v.Message, base, "config")
+	text := strings.ReplaceAll(v.Message, base, path)
 	for ; ; i = c.above[i] {
 		if at := c.values[i]; at.credential || m.know.Credential(at.Node) || len(c.locations[i]) == secret {
-			text = strings.Replace(c.paths[i], base, "config", 1) + ": does not satisfy the configSchema"
+			text = strings.Replace(c.paths[i], base, path, 1) + ": does not satisfy the configSchema"
 		}
 		if i == 0 {
 			return text
@@ -243,7 +251,8 @@ func (m *merger) secretIn(location []string, entries []*Entry) int {
 
 // fieldMissing reports a property that is required and that x-from takes
 // from a field that the API does not have.
-func (m *merger) fieldMissing(field string, last *Entry) {
+func (m *merger) fieldMissing(field string, entries []*Entry) {
+	last := entries[len(entries)-1]
 	t := last.target()
 	m.add(&Problem{
 		Code: codeConfig,
@@ -251,7 +260,7 @@ func (m *merger) fieldMissing(field string, last *Entry) {
 			apiPlace(m.group, m.api, "policy %s of %s needs %s", m.id, last.seenIn(m.group), field),
 			last.place(t.Node, "%s: policy %s needs %s of the API", t.Path, m.id, field),
 		},
-		Bindings: bindingsOf(last),
+		Bindings: bindingsOf(entries...),
 		missing:  true,
 	})
 }

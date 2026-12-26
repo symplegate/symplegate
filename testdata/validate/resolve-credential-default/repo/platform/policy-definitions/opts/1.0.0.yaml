@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: opts
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        headers: { type: object, additionalProperties: { type: object, properties: { retry: { type: object, default: {}, required: [max] } } } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "API_ROUTE_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 13,
+      "column": 17,
+      "message": "apis.orders.routes[1].path: the same path as apis.orders.routes[0], with an overlapping method"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 8,
+      "column": 7,
+      "message": "require[0].config: per is missing on 6 routes (first: billing:returns GET /x) (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 5
+  }
+}

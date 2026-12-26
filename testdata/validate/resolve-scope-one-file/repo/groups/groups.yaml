@@ -1,0 +1,33 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    own:
+      selector: {}
+      require:
+        - ref: burst@1
+      reason: An example
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    own:
+      selector: {}
+      require:
+        - ref: burst@1
+      reason: An example
+  apis:
+    orders:
+      host: other.example.com
+      upstream: https://orders.internal

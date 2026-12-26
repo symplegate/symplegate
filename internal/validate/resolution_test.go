@@ -15,8 +15,14 @@ import (
 // for which one of its places is; only at the key of an API it is one per
 // API (spec 002, Reporting).
 func TestResolvedByScope(t *testing.T) {
-	place := func(unit string) finding.Finding {
-		return finding.Finding{Code: "RESOLVE_CONFLICT", Position: finding.Position{File: unit, Line: 1, Column: 1}, Message: unit, Units: []finding.Unit{{Kind: finding.UnitGroup, Key: unit, Group: unit, Grouped: true}}}
+	// A place is a unit, with "=" and what it says there if that is not its
+	// name.
+	place := func(text string) finding.Finding {
+		unit, message, ok := strings.Cut(text, "=")
+		if !ok {
+			message = unit
+		}
+		return finding.Finding{Code: "RESOLVE_CONFLICT", Position: finding.Position{File: unit, Line: 1, Column: 1}, Message: message, Units: []finding.Unit{{Kind: finding.UnitGroup, Key: unit, Group: unit, Grouped: true}}}
 	}
 	at := func(env string, api int, places ...string) chainFinding {
 		o := chainFinding{code: "RESOLVE_CONFLICT", severity: finding.Error, ownAPI: true, env: env, chain: chainKey{group: "g", api: fmt.Sprintf("x%d", api), route: resolve.RouteKey{Default: true}}, route: "default"}
@@ -60,6 +66,12 @@ func TestResolvedByScope(t *testing.T) {
 		{"the first route, whatever the order", map[string]string{"a": "prod"},
 			[]chainFinding{at("prod", 3, "a", "x3"), at("prod", 1, "a", "x1"), at("prod", 2, "a", "x2"), at("prod", 1, "a", "x1")},
 			[]string{"a: a on 3 routes (first: g:x1 default) (in prod)"}},
+		{"each API only for its own environments", map[string]string{"x1": "prod", "x2": "test"},
+			[]chainFinding{at("prod", 1, "a", "x1"), at("test", 1, "a", "x1"), at("prod", 2, "a", "x2"), at("test", 2, "a", "x2")},
+			[]string{"x1: x1 on g:x1 default (in prod)", "x2: x2 on g:x2 default (in test)"}},
+		{"another text at a place is another cause", map[string]string{"a": "test", "b": "prod"},
+			[]chainFinding{at("prod", 1, "a=one", "b", "x1"), at("test", 1, "a=two", "b", "x1")},
+			[]string{"a: two on g:x1 default (in test)", "b: b on g:x1 default (in prod)"}},
 		{"nothing in scope", map[string]string{"z": "prod"}, []chainFinding{at("prod", 1, "a", "x1")}, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

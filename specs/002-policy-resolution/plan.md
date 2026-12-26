@@ -42,7 +42,7 @@ testdata/explain/        # golden output of gwr explain
 
 ## Input and output
 
-Resolution runs after the rules of spec 001, on one index per environment (`index.Built.Variants()`), which already holds merged groups, decoded resources, definitions by name and version and named policies. It reads the lists of policy entries of the merged resources directly and looks a named policy up the group tree with `NamedPolicy`. The result is the model of spec.md as Go types, plus findings with an ordered list of places:
+Resolution runs after the rules of spec 001, on one index per environment (`index.Built.Environments`), which already holds merged groups, decoded resources, definitions by name and version and named policies. It reads the lists of policy entries of the merged resources directly and looks a named policy up the group tree with `NamedPolicy`. The result is the model of spec.md as Go types, plus findings with an ordered list of places:
 
 ```go
 type Problem struct {
@@ -50,11 +50,11 @@ type Problem struct {
     Places   []Place                       // in the order of the spec, each with its message; the first one in scope is printed
     About    func(g *model.Group) string   // the message at the key of the API, the last place
     Parts    []*source.Node                // values that take part, for the move to the override
-    Bindings []*Binding                    // the bindings it names, whose selectors may read a label of the override
+    Bindings []*Binding                    // the bindings that take part, whose selectors may read a label of the override
 }
 ```
 
-`internal/validate/resolution.go` turns the problems of every chain into findings: it moves each place to the override, masks its message, groups the problems by code, places and texts, picks the first place in scope, counts the route chains, keeps the earliest slice per environment and adds the suffixes. No code in `internal/resolve` knows the scope. What the rules of spec 001 know of a config, e.g. which file a path names and whether it has a finding, comes in through the interface `resolve.Knowledge`.
+`internal/validate/resolution.go` turns the problems of every chain into findings: it masks the message of each place, moves the place to the override, groups the problems by code, places and texts, picks the first place in scope, counts the route chains, keeps the earliest slice per environment and adds the suffixes. No code in `internal/resolve` knows the scope. What the rules of spec 001 know of a config, e.g. which file a path names and whether it has a finding, comes in through the interface `resolve.Knowledge`.
 
 `gwr render` (spec 003) uses the model directly and reaches the merged API and the definitions through its pointers. `gwr explain --format json` encodes the same structure with a fixed order of keys and masks credentials while encoding.
 
@@ -74,7 +74,7 @@ For each environment and each API in the context, in the order of the spec's ove
 
 `validate` passes over boundaries of contracts only, because no `RESOLVE_*` depends on a contract.
 
-**Moving a finding to the override** needs the result of the same environment without overrides. It is computed only if a problem has a place in the `group.yaml` of a group with an override in this environment, then once for all APIs, because a finding that another API has without the overrides does not move, and a place moves to one value for all APIs.
+**Moving a finding to the override** needs the result of the same environment without overrides. It is computed only if a problem occurs in an API whose group, or a group above it, has an override in this environment, then once for all APIs, because a finding that another API has without the overrides does not move, and a place moves to one value for all APIs.
 
 ## x-merge engine
 
