@@ -17,5 +17,6 @@ spec:
         allowList: { type: string, x-type: file }
       additionalProperties: { type: string, x-type: file }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.gwr_rate_limit
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

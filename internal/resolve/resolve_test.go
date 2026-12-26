@@ -88,7 +88,7 @@ func definitionFile(name, spec string) string {
 		version = "1.0.0"
 	}
 	return "--- platform/definitions/" + name + "-" + version + ".yaml\n" + header + "kind: PolicyDefinition\nmetadata: { name: " + name + ", version: " + version +
-		" }\nspec:\n  implementation: { type: envoy, filter: envoy.filters.http.x }\n  interface:\n    category: traffic\n" + spec
+		" }\nspec:\n  implementation: { type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }\n  interface:\n    category: traffic\n" + spec
 }
 
 func bindingFile(name, spec string) string {

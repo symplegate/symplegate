@@ -273,7 +273,7 @@ func TestExemptionUse(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			definition := func(name, rest string) string {
-				return header + "kind: PolicyDefinition\nmetadata: { name: " + name + ", version: 1.0.0 }\nspec:\n  interface: { category: traffic, directions: [request, response], " + rest + " }\n  implementation: { type: envoy, filter: envoy.filters.http.x }\n"
+				return header + "kind: PolicyDefinition\nmetadata: { name: " + name + ", version: 1.0.0 }\nspec:\n  interface: { category: traffic, directions: [request, response], " + rest + " }\n  implementation: { type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }\n"
 			}
 			files := map[string]string{
 				"platform/a.yaml":    definition("a", "capabilities: [], configSchema: {}"),

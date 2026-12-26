@@ -38,5 +38,6 @@ spec:
         q23: { properties: { a: { $ref: '#/$defs/q24' }, b: { $ref: '#/$defs/q24' } } }
         q24: { type: object }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.example
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

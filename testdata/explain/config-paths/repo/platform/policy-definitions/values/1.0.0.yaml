@@ -22,5 +22,6 @@ spec:
         old: { type: string }
         file: { type: string, x-type: file }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.example
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

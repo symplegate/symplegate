@@ -13,5 +13,6 @@ spec:
       properties:
         key: { type: object, x-type: credential }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.api_key
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

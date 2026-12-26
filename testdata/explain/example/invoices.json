@@ -121,7 +121,8 @@
                     "audiences": [
                       "invoices"
                     ],
-                    "issuer": "https://login.example.com"
+                    "issuer": "https://login.example.com",
+                    "jwksUri": "https://login.example.com/jwks.json"
                   },
                   "capabilities": [
                     "can-reject"
@@ -137,7 +138,8 @@
                   ],
                   "configSources": {
                     "audiences": 0,
-                    "issuer": 0
+                    "issuer": 0,
+                    "jwksUri": "default"
                   }
                 },
                 {
@@ -320,7 +322,8 @@
                     "audiences": [
                       "invoices"
                     ],
-                    "issuer": "https://login.example.com"
+                    "issuer": "https://login.example.com",
+                    "jwksUri": "https://login.example.com/jwks.json"
                   },
                   "capabilities": [
                     "can-reject"
@@ -336,7 +339,8 @@
                   ],
                   "configSources": {
                     "audiences": 0,
-                    "issuer": 0
+                    "issuer": 0,
+                    "jwksUri": "default"
                   }
                 },
                 {
@@ -472,7 +476,8 @@
                     "audiences": [
                       "invoices"
                     ],
-                    "issuer": "https://login.example.com"
+                    "issuer": "https://login.example.com",
+                    "jwksUri": "https://login.example.com/jwks.json"
                   },
                   "capabilities": [
                     "can-reject"
@@ -488,7 +493,8 @@
                   ],
                   "configSources": {
                     "audiences": 0,
-                    "issuer": 0
+                    "issuer": 0,
+                    "jwksUri": "default"
                   }
                 },
                 {
@@ -612,7 +618,8 @@
                     "audiences": [
                       "invoices"
                     ],
-                    "issuer": "https://login.example.com"
+                    "issuer": "https://login.example.com",
+                    "jwksUri": "https://login.example.com/jwks.json"
                   },
                   "capabilities": [
                     "can-reject"
@@ -628,7 +635,8 @@
                   ],
                   "configSources": {
                     "audiences": 0,
-                    "issuer": 0
+                    "issuer": 0,
+                    "jwksUri": "default"
                   }
                 },
                 {

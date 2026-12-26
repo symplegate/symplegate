@@ -310,7 +310,7 @@ func TestChangedDataFiles(t *testing.T) {
 	groups := []string{billing, sales, orders, legacy, contract}
 	h := "apiVersion: gatewright.org/v1alpha1\n"
 	def := func(name, props string) string {
-		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema:\n      type: object\n      additionalProperties: false\n      properties:\n" + props + "  implementation:\n    type: envoy\n    filter: envoy.filters.http." + strings.ReplaceAll(name, "-", "_") + "\n"
+		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema:\n      type: object\n      additionalProperties: false\n      properties:\n" + props + "  implementation:\n    type: wasm\n    image: registry.internal/policy:1.0.0\n    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000\n"
 	}
 	api := func(name, extra string) string {
 		return "    " + name + ":\n      host: " + name + ".example.com\n      upstream: https://" + name + ".internal\n" + extra
@@ -396,7 +396,7 @@ func TestChangedUnreadableDocuments(t *testing.T) {
 	h := "apiVersion: gatewright.org/v1alpha1\n"
 	files := map[string]string{
 		"platform/environments/prod.yaml":                       h + "kind: Environment\nmetadata:\n  name: prod\nspec:\n  secretStore: { type: env }\n",
-		"platform/policy-definitions/gwr-rate-limit/1.0.0.yaml": h + "kind: PolicyDefinition\nmetadata:\n  name: gwr-rate-limit\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: envoy\n    filter: envoy.filters.http.gwr_rate_limit\n",
+		"platform/policy-definitions/gwr-rate-limit/1.0.0.yaml": h + "kind: PolicyDefinition\nmetadata:\n  name: gwr-rate-limit\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: wasm\n    image: registry.internal/policy:1.0.0\n    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000\n",
 		anon:                             h + "kind: Environment\nmetadata: {}\nspec:\n  secretStore: { type: env }\n  trust:\n    signers:\n      - name: ci\n        keyless:\n          issuer: https://token.actions.githubusercontent.com\n          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main\n          trustedRoot: ../files/anon-root.json\n",
 		"platform/files/anon-root.json":  "{}\n",
 		extra:                            h + "kind: Group\nmetadata: {}\nspec:\n  owner: team@example.com\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x.internal\n      openapi: files/spec.json\n",
@@ -702,7 +702,7 @@ func TestChangedDefinitionReferencesWithoutIdentity(t *testing.T) {
 	)
 	h := "apiVersion: gatewright.org/v1alpha1\n"
 	files := map[string]string{
-		def:     h + "kind: PolicyDefinition\nmetadata:\n  name: target\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: envoy\n    filter: envoy.filters.http.target\n",
+		def:     h + "kind: PolicyDefinition\nmetadata:\n  name: target\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: wasm\n    image: registry.internal/policy:1.0.0\n    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000\n",
 		noEnv:   h + "kind: GroupOverride\nmetadata:\n  group: billing\nspec:\n  policies:\n    p: { ref: target@1 }\n",
 		noName:  h + "kind: Group\nmetadata: {}\nspec:\n  policies:\n    p: { ref: target@1 }\n",
 		reports: changedGroup("billing/reports"),
@@ -754,7 +754,7 @@ func TestChangedDefinitionReferencesWithoutIdentity(t *testing.T) {
 func TestChangedDefinitionReferences(t *testing.T) {
 	h := "apiVersion: gatewright.org/v1alpha1\n"
 	def := func(name string) string {
-		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: envoy\n    filter: envoy.filters.http." + strings.ReplaceAll(name, "-", "_") + "\n"
+		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: wasm\n    image: registry.internal/policy:1.0.0\n    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000\n"
 	}
 	group := func(name, body string) string { return changedGroup(name) + body }
 	api := func(name, policies string) string {
@@ -847,7 +847,7 @@ func TestChangedDefinitionReferences(t *testing.T) {
 func TestChangedDefinitionReferencedByPlatform(t *testing.T) {
 	h := "apiVersion: gatewright.org/v1alpha1\n"
 	def := func(name string) string {
-		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: envoy\n    filter: envoy.filters.http." + name + "\n"
+		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: wasm\n    image: registry.internal/policy:1.0.0\n    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000\n"
 	}
 	binding := func(spec string) string {
 		return h + "kind: PolicyBinding\nmetadata:\n  name: x\nspec:\n  reason: r\n  selector: {}\n" + spec

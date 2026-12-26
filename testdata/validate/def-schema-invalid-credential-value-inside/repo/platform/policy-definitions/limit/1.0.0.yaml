@@ -18,5 +18,6 @@ spec:
             - additionalProperties: { type: object, additionalProperties: { type: string, x-type: duration } }
           default: { token: { s3cr3t: .inf }, other: { wait: .inf } }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.example
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

@@ -13,4 +13,4 @@ spec:
     configSchema: { type: object, additionalProperties: false }
   implementation:
     type: envoy
-    filter: envoy.filters.http.local_ratelimit
+    filter: gwr.contract_rate_limit

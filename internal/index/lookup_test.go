@@ -13,7 +13,7 @@ func definition(apiVersion, name, version string) string {
 	return "apiVersion: " + apiVersion + "\nkind: PolicyDefinition\nmetadata: { name: " + name + ", version: \"" + version + `" }
 spec:
   interface: { category: traffic, directions: [request], capabilities: [], configSchema: { type: object } }
-  implementation: { type: envoy, filter: envoy.filters.http.x }
+  implementation: { type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }
 `
 }
 
