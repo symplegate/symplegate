@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/exemptions/e.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: definition \"nope\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

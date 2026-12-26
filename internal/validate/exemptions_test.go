@@ -157,6 +157,12 @@ func TestExemptionEffectFollowsTheRules(t *testing.T) {
 						errs = append(errs, string(f.Code))
 					}
 				}
+				if x.Replacement.Set() && len(errs) == 0 {
+					// The error may lie in the policy or the definition it names.
+					if t, ok := resolve.TargetOf(ix, x.Group, x.Replacement.V); !ok || !ix.InterfaceKnown(t.Definition) {
+						errs = append(errs, "of the replacement's target")
+					}
+				}
 				if x.Effect != (len(errs) == 0) {
 					t.Errorf("%s, variant %q: exemption %s has effect %t, with the errors %v", c.Name(), ix.Env, x.FullName(), x.Effect, errs)
 				}

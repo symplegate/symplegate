@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/guard.yaml",
+      "line": 7,
+      "column": 27,
+      "message": "forbid.definitions[0]: binding baseline requires the policy filter, which this forbids on 2 routes (first: billing:invoices /r) (in prod)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/hmac/1.0.0.yaml",
+      "line": 10,
+      "column": 19,
+      "message": "interface.capabilities: must be a list"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

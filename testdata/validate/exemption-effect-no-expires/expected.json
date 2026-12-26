@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRES_MISSING",
+      "severity": "error",
+      "file": "platform/exemptions/e.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: expires is missing"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

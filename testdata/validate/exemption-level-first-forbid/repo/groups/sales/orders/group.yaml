@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales/orders
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    own:
+      selector: {}
+      forbid: { capabilities: [logs-headers] }
+      reason: An example
+  apis:
+    portal:
+      host: portal.example.com
+      upstream: https://portal.internal
+      policies:
+        - { ref: logs@1, id: one, config: { m: true } }
+        - { ref: logs@1, id: two, config: { n: true } }
