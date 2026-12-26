@@ -113,6 +113,14 @@ func (e *Entry) configAt() *source.Node {
 	return e.settings().Config.Key
 }
 
+// Settings is the config of the entry, that of the named policy for a policy
+// entry.
+func (e *Entry) Settings() model.Value[any] { return e.settings().Config }
+
+// Below reports whether the entry is of a lower level of the cascade than
+// another one.
+func (e *Entry) Below(o *Entry) bool { return e.rank > o.rank }
+
 // sameSettings reports whether two entries have their config from one place.
 func (e *Entry) sameSettings(o *Entry) bool { return e.settings() == o.settings() }
 

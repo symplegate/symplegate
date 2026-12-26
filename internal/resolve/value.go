@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/schema"
@@ -64,9 +65,11 @@ type Value struct {
 	// intersect can change in the merged list.
 	index int
 	// File is the file that a path names, by its absolute path, "" for a
-	// value that is no path. It is not looked up for a default, which no
-	// value is compared with.
+	// value that is no path.
 	File string
+	// Mode is the x-merge of the property, "" without one, set when the
+	// merged config is filled in.
+	Mode string
 	// holders are the entries that hold a map, in the order of the cascade,
 	// each with the map as it writes it.
 	holders []Written
@@ -80,6 +83,21 @@ type Value struct {
 	// at a credential, of any version of the definition.
 	name string
 }
+
+// Merged reports whether a value of a filled in config is a map that was
+// merged property by property, so that each property has a source of its own.
+// Any other value is one, also a list, a credential and an empty map.
+func (v *Value) Merged() bool {
+	return v.isMap() && !v.credential && v.Mode != "override" && len(v.Props) > 0
+}
+
+// Credential reports whether the value is one of a property that its
+// definition marks x-type: credential.
+func (v *Value) Credential() bool { return v.credential }
+
+// Field returns the field of the API that a value from x-from comes from,
+// such as api.openapi.
+func (v *Value) Field() string { return "api" + v.Path[strings.LastIndexByte(v.Path, '.'):] }
 
 func (v *Value) isMap() bool  { return v.Node.Resolved().Kind == source.Mapping }
 func (v *Value) isList() bool { return v.Node.Resolved().Kind == source.Sequence }
@@ -105,6 +123,9 @@ type definition struct {
 	node  *source.Node
 	path  string
 	units []finding.Unit
+	// paths are the strings in the defaults of the configSchema that name a
+	// file, nil before they are looked up.
+	paths map[*source.Node]bool
 }
 
 // configOf checks and reads the config of an entry, once.

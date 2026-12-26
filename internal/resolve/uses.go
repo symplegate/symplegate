@@ -129,7 +129,7 @@ func (c *chains) require(u *Use, covers bool) {
 			u.meets(b)
 			switch {
 			case !covers:
-			case u.removes(e):
+			case u.Removes(e):
 				removed = append(removed, e.own...)
 			case u.from(b):
 				c.notExemptible(u, b)
@@ -137,7 +137,7 @@ func (c *chains) require(u *Use, covers bool) {
 		}
 	}
 	// It removes an entry that is left out because of an error as well.
-	lost := covers && slices.ContainsFunc(c.lost, u.removes)
+	lost := covers && slices.ContainsFunc(c.lost, u.Removes)
 	if len(removed) == 0 && !lost {
 		return
 	}
@@ -170,8 +170,8 @@ func (c *chains) replace(routes []*routeEntries) {
 		}
 		taken := map[string]bool{}
 		for _, r := range routes {
-			others := slices.DeleteFunc(slices.Concat(c.entries, r.entries), x.removes)
-			lost := slices.DeleteFunc(slices.Concat(c.lost, r.lost), x.removes)
+			others := slices.DeleteFunc(slices.Concat(c.entries, r.entries), x.Removes)
+			lost := slices.DeleteFunc(slices.Concat(c.lost, r.lost), x.Removes)
 			is, _ := group(others, lost, nil)
 			for _, i := range is {
 				taken[i.ID] = true
@@ -183,7 +183,7 @@ func (c *chains) replace(routes []*routeEntries) {
 			}
 		}
 		for _, i := range instances {
-			if !slices.ContainsFunc(i.Entries, x.removes) {
+			if !slices.ContainsFunc(i.Entries, x.Removes) {
 				continue
 			}
 			e := *x.replacement
@@ -202,7 +202,7 @@ func (c *chains) replace(routes []*routeEntries) {
 // an entry on a route and is active, or any of them if expired is set.
 func (c *chains) removed(e *Entry, route *model.Route, expired bool) *Exemption {
 	for _, x := range c.removers {
-		if x.removes(e) && x.OnRoute(route) && (expired || x.ActiveAt(c.at)) {
+		if x.Removes(e) && x.OnRoute(route) && (expired || x.ActiveAt(c.at)) {
 			return x
 		}
 	}

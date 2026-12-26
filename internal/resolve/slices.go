@@ -30,8 +30,8 @@ func expiry(v model.Value[string]) (time.Time, bool) {
 	return at, at.Year() <= 9999
 }
 
-// sunset returns the instant from which on an API is gone.
-func sunset(a *model.API) (time.Time, bool) {
+// Sunset returns the instant from which on an API is gone.
+func Sunset(a *model.API) (time.Time, bool) {
 	l := a.Lifecycle.V
 	if l == nil || l.AfterSunset.V != "gone" {
 		return time.Time{}, false
@@ -40,7 +40,7 @@ func sunset(a *model.API) (time.Time, bool) {
 }
 
 // Boundaries returns the boundaries of the environment after a date, in
-// ascending order.
+// ascending order. An API that is not Resolvable forms none.
 func (r *Resolver) Boundaries(after time.Time) []Boundary {
 	byTime := map[time.Time]*Boundary{}
 	at := func(v time.Time, ok bool) *Boundary {
@@ -54,21 +54,23 @@ func (r *Resolver) Boundaries(after time.Time) []Boundary {
 		}
 		return b
 	}
+	resolved := map[*model.API]bool{}
+	for _, g := range r.ix.Groups {
+		for _, a := range g.APIs.V {
+			if Resolvable(r.ix, g, a) {
+				resolved[a] = true
+				at(Sunset(a)).Chains[a] = true
+			}
+		}
+	}
 	for _, x := range r.exemptions {
-		if a := r.api(x.Path, x.API); a != nil && x.Effect && x.In(r.ix.Env) {
+		if a := r.api(x.Path, x.API); resolved[a] && x.Effect && x.In(r.ix.Env) {
 			at(expiry(x.Expires)).Chains[a] = true
 		}
 	}
 	for _, c := range r.ix.Contracts {
-		if a := r.ContractAPI(c); a != nil {
+		if a := r.ContractAPI(c); resolved[a] {
 			at(expiry(c.Expires)).Contracts[a] = true
-		}
-	}
-	for _, g := range r.ix.Groups {
-		for _, a := range g.APIs.V {
-			if a.In(r.ix.Env) {
-				at(sunset(a)).Chains[a] = true
-			}
 		}
 	}
 	out := make([]Boundary, 0, len(byTime))

@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -90,7 +91,7 @@ func (c *chains) prohibited(i *Instance) (out []prohibition, certain bool) {
 // gives returns the entry that gives an instance a capability of its
 // definition, nil if the instance does not have it, and false if that cannot
 // be said, because the config or the property that when names is not known.
-func (c *chains) gives(i *Instance, capability *model.Capability) (*Entry, bool) {
+func (r *Resolver) gives(i *Instance, capability *model.Capability) (*Entry, bool) {
 	by := i.Entries[0]
 	if capability.Directions.Node != nil {
 		only, _ := Strings(capability.Directions)
@@ -105,7 +106,7 @@ func (c *chains) gives(i *Instance, capability *model.Capability) (*Entry, bool)
 	if capability.When.Node == nil {
 		return by, true
 	}
-	if i.Config == nil || WhenFault(c.ix, i.Definition, capability) != "" {
+	if i.Config == nil || WhenFault(r.ix, i.Definition, capability) != "" {
 		return nil, false
 	}
 	v := i.Config.Props[whenProperty(capability)]
@@ -119,6 +120,19 @@ func (c *chains) gives(i *Instance, capability *model.Capability) (*Entry, bool)
 		by = v.Entry
 	}
 	return by, true
+}
+
+// Capabilities returns the effective capabilities of an instance, each once
+// and sorted. One that cannot be checked is not among them.
+func (r *Resolver) Capabilities(i *Instance) []string {
+	var out []string
+	for _, capability := range i.Definition.Interface.V.Capabilities.V {
+		if e, _ := r.gives(i, capability); e != nil {
+			out = append(out, capability.CapabilityName.V)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // whenProperty is the property that the when of a capability names.
@@ -157,19 +171,28 @@ func WhenFault(ix *index.Index, d *model.PolicyDefinition, capability *model.Cap
 // prohibit checks the instances of a route chain against the forbid of the
 // bindings and applies the exemptions with mode allow (spec 002, Exemptions).
 // It returns the instances without what an expired allow no longer permits,
-// and the exemptions that lift a prohibition.
-func (c *chains) prohibit(route *model.Route, instances []*built) (out []*built, lifted []*Exemption, problems []*Problem) {
+// the exemptions that keep each of them, and all that lift a prohibition.
+func (c *chains) prohibit(route *model.Route, instances []*built) (out []*built, allowed map[*Instance][]*Exemption, lifted []*Exemption, problems []*Problem) {
 	if len(c.bans) == 0 && c.bansKnown {
-		return instances, nil, nil
+		return instances, nil, nil, nil
 	}
+	allowed = map[*Instance][]*Exemption{}
 	for _, i := range instances {
 		ps, certain := c.prohibited(&i.Instance)
 		allows := c.allowsOf(route, i)
 		lift := func(certain bool) {
+			var by []*Exemption
 			for _, x := range c.match(allows, ps, certain) {
 				if !slices.Contains(lifted, x) {
 					lifted = append(lifted, x)
 				}
+				if !slices.Contains(by, x) {
+					by = append(by, x)
+				}
+			}
+			if len(by) > 0 {
+				slices.SortFunc(by, func(a, b *Exemption) int { return cmp.Compare(a.order, b.order) })
+				allowed[&i.Instance] = by
 			}
 		}
 		lift(certain)
@@ -202,7 +225,7 @@ func (c *chains) prohibit(route *model.Route, instances []*built) (out []*built,
 		}
 		out = append(out, i)
 	}
-	return out, lifted, problems
+	return out, allowed, lifted, problems
 }
 
 // match notes which prohibitions of an instance the exemptions with mode

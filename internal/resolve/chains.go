@@ -18,6 +18,8 @@ import (
 type API struct {
 	Group *model.Group
 	API   *model.API
+	// Bindings are those that match it, in the order of the cascade.
+	Bindings []*Binding
 	// Chains are its route chains in the order of the resolved model, that of
 	// the default route last.
 	Chains []*Chain
@@ -46,9 +48,23 @@ type Chain struct {
 	// Applied are the exemptions that apply to the chain: those that remove
 	// an entry of it, and those that lift a prohibition of an instance.
 	Applied []*Exemption
+	// Allowed are the exemptions with mode allow that keep an instance, in
+	// the order of the cascade.
+	Allowed map[*Instance][]*Exemption
+	// Dropped are the ids of the instances that the chain lacks because the
+	// drop of the route left out entries of the API, and Skipped those that
+	// it lacks because of an exemption with mode skip. Both are sorted by id.
+	Dropped []string
+	Skipped []Skipped
 	// complete is false if something that could belong to the chain is left
 	// out because of an error (spec 002, Incomplete chains).
 	complete bool
+}
+
+// Skipped is an instance that an exemption with mode skip removed.
+type Skipped struct {
+	ID string
+	By *Exemption
 }
 
 // Name writes a route for messages: its methods and its path, or default.
@@ -152,10 +168,10 @@ func (r *Resolver) API(g *model.Group, a *model.API, at time.Time) *API {
 	}
 	routes = append(routes, &routeEntries{nil, RouteKey{Default: true}, &entryList{complete: true}})
 	c.exempt(routes)
-	if sunset, ok := sunset(a); ok && !at.Before(sunset) {
+	if sunset, ok := Sunset(a); ok && !at.Before(sunset) {
 		return c.gone(routes[len(routes)-1])
 	}
-	out := &API{Group: g, API: a, Uses: c.uses}
+	out := &API{Group: g, API: a, Bindings: c.bindings, Uses: c.uses}
 	for _, route := range routes {
 		out.Chains = append(out.Chains, c.chain(route))
 	}
@@ -170,7 +186,7 @@ func (c *chains) gone(r *routeEntries) *API {
 	chain := c.chain(r)
 	chain.Problems = nil
 	routes := slices.DeleteFunc(c.problems, func(p *Problem) bool { return p.Code != codeRouteNotFound })
-	return &API{Group: c.group, API: c.api, Gone: true, Chains: []*Chain{chain}, Problems: routes}
+	return &API{Group: c.group, API: c.api, Bindings: c.bindings, Gone: true, Chains: []*Chain{chain}, Problems: routes}
 }
 
 // pathComplete reports whether nothing that could belong to a route chain
@@ -276,10 +292,10 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	for _, u := range c.uses {
 		u.Uncertain = u.Uncertain || !out.complete && u.OnRoute(r.route)
 	}
-	entries, lost, problems := c.dropped(r.route, true)
+	entries, lost, dropped, problems := c.dropped(r.route, true)
 	active := func(e *Entry) bool { return c.removed(e, r.route, false) != nil }
 	for _, x := range c.removers {
-		if x.ActiveAt(c.at) && x.OnRoute(r.route) && slices.ContainsFunc(c.requiredEntries, x.removes) {
+		if x.ActiveAt(c.at) && x.OnRoute(r.route) && slices.ContainsFunc(c.requiredEntries, x.Removes) {
 			out.Applied = append(out.Applied, x)
 		}
 	}
@@ -287,7 +303,7 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	// an expired allow leaves of them.
 	var full, before []*Instance
 	if slices.ContainsFunc(c.requiredEntries, active) {
-		all, lost, _ := c.dropped(r.route, false)
+		all, lost, _, _ := c.dropped(r.route, false)
 		instances, _ := group(slices.Concat(all, r.entries), slices.Concat(lost, r.lost), nil)
 		for _, i := range instances {
 			b := c.build(i)
@@ -324,7 +340,7 @@ func (c *chains) chain(r *routeEntries) *Chain {
 		}
 		var lifted []*Exemption
 		var forbidden []*Problem
-		all, lifted, forbidden = c.prohibit(r.route, all)
+		all, out.Allowed, lifted, forbidden = c.prohibit(r.route, all)
 		for _, x := range lifted {
 			if !slices.Contains(out.Applied, x) {
 				out.Applied = append(out.Applied, x)
@@ -345,6 +361,10 @@ func (c *chains) chain(r *routeEntries) *Chain {
 		problems = append(problems, b.problems...)
 		out.Instances = append(out.Instances, &b.Instance)
 	}
+	out.Dropped = slices.DeleteFunc(dropped, func(id string) bool {
+		return slices.ContainsFunc(all, func(b *built) bool { return b.ID == id })
+	})
+	out.Skipped = c.skipped(r.route, full, all)
 	out.Request = ordered(out.Instances, model.Request)
 	out.Response = ordered(out.Instances, model.Response)
 	slices.Reverse(out.Response)
@@ -352,6 +372,36 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	problems = append(problems, c.dependencies(out, before)...)
 	problems = append(problems, c.unenforced(out, before)...)
 	out.Problems = slices.DeleteFunc(problems, func(p *Problem) bool { return !p.in(out.complete) })
+	return out
+}
+
+// skipped returns the instances of a route that exemptions with mode skip
+// removed, given its instances without any exemption, full, and those that it
+// has. One that entries of other levels keep is not among them, and neither is
+// one for which an exemption inserted a replacement.
+func (c *chains) skipped(route *model.Route, full []*Instance, has []*built) []Skipped {
+	var out []Skipped
+	for _, i := range full {
+		if slices.ContainsFunc(has, func(b *built) bool {
+			return slices.ContainsFunc(b.all, func(e *Entry) bool { return slices.Contains(i.all, e) })
+		}) {
+			continue
+		}
+		var by []Skipped
+		replaced := false
+		for _, x := range c.removers {
+			if x.ActiveAt(c.at) && x.OnRoute(route) && slices.ContainsFunc(i.all, x.Removes) {
+				replaced = replaced || x.Mode.V == modeReplace
+				by = append(by, Skipped{i.ID, x})
+			}
+		}
+		if !replaced {
+			out = append(out, by...)
+		}
+	}
+	slices.SortFunc(out, func(a, b Skipped) int {
+		return cmp.Or(cmp.Compare(a.ID, b.ID), cmp.Compare(a.By.order, b.By.order))
+	})
 	return out
 }
 
@@ -375,11 +425,12 @@ func byPhase(a, b *Instance, direction string) int {
 
 // dropped returns the entries of the bindings and the API that stay on a
 // route, and those lost that still count, with the exemptions that are active
-// or without any. It also returns a finding per item of its drop that names
-// an instance a binding contributes to, which has no effect, or none at all
-// (spec 002, Dropping a policy on a route). The findings do not depend on
-// whether an exemption is active.
-func (c *chains) dropped(route *model.Route, exempt bool) (kept, lost []*Entry, problems []*Problem) {
+// or without any. ids are those of the instances for which its drop leaves
+// out entries of the API, sorted. It also returns a finding per item of its
+// drop that names an instance a binding contributes to, which has no effect,
+// or none at all (spec 002, Dropping a policy on a route). The findings do
+// not depend on whether an exemption is active.
+func (c *chains) dropped(route *model.Route, exempt bool) (kept, lost []*Entry, ids []string, problems []*Problem) {
 	gone := map[*Entry]bool{}
 	if exempt {
 		for _, e := range slices.Concat(c.requiredEntries, c.lost) {
@@ -405,6 +456,9 @@ func (c *chains) dropped(route *model.Route, exempt bool) (kept, lost []*Entry, 
 				}
 				for _, e := range i.Entries {
 					gone[e] = true
+					if e.API != nil {
+						ids = append(ids, i.ID)
+					}
 				}
 			}
 			for _, e := range c.lost {
@@ -413,7 +467,8 @@ func (c *chains) dropped(route *model.Route, exempt bool) (kept, lost []*Entry, 
 		}
 	}
 	isGone := func(e *Entry) bool { return gone[e] }
-	return slices.DeleteFunc(slices.Clone(c.entries), isGone), slices.DeleteFunc(slices.Clone(c.lost), isGone), problems
+	slices.Sort(ids)
+	return slices.DeleteFunc(slices.Clone(c.entries), isGone), slices.DeleteFunc(slices.Clone(c.lost), isGone), slices.Compact(ids), problems
 }
 
 func (c *chains) dropUnknown(route *model.Route, item model.Value[string]) *Problem {
