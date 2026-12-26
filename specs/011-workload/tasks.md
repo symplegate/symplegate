@@ -10,15 +10,15 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [ ] Defaults, quantities for CPU
 - [x] `agent.ca` with the file rules of spec 001, `GATEWAY_CA`
 - [x] `bundles` in the `Gateway`: `groups` and `except`, names, repositories; `GatewayOverride` with `bundle`; findings `GATEWAY_BUNDLE_EXCEPT`, `GATEWAY_REPOSITORY_DUPLICATE`
-- [ ] Findings `GATEWAY_BUNDLE_MISSING`, `GATEWAY_BUNDLE_OVERLAP`
+- [x] Findings `GATEWAY_BUNDLE_MISSING`, `GATEWAY_BUNDLE_OVERLAP`
 - [ ] `--bundle` for `render` and `workload render`: scope, merged overrides on standard error
 - [ ] The name of the bundle in the manifest, the push receipt and the agent configuration (specs 004 and 005)
-- [ ] `gwr gateway list` with bundles and hosts
+- [x] `gwr gateway list` with bundles and hosts
 - [x] `logging` with levels, its references
 - [ ] `logging` has no effect on the workload output
 - [x] `policyContainers`; finding `GATEWAY_POLICY_CONTAINER`
 - [x] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`; `gwr validate` checks every gateway in every environment, with each of its bundles
-- [ ] Findings `GATEWAY_SERVICE_MISSING`, `GATEWAY_SOURCE` from the resolved route chains, in every slice
+- [x] Findings `GATEWAY_SERVICE_MISSING`, `GATEWAY_SOURCE` from the resolved route chains, in every slice
 - [x] Scope options, summary line and `gwr explain` for both kinds (specs 001 and 002)
 
 ## Pod
