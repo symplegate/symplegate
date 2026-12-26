@@ -6,7 +6,7 @@
       "file": "platform/gateways/main.prod.yaml",
       "line": 4,
       "column": 25,
-      "message": "envoy.image: Envoy 1.36.2 is too old, at least 1.39.1 is needed (in prod)"
+      "message": "envoy.image: Envoy 1.36.2 is too old, at least 1.40.0 is needed (in prod)"
     }
   ],
   "summary": {

@@ -4,5 +4,5 @@ metadata: { name: g1 }
 spec:
   apis: { selector: {} }
   bundle: { repository: registry.internal/bundles/g1 }
-  envoy: { image: envoyproxy/envoy:v1.39.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+  envoy: { image: envoyproxy/envoy:v1.39.4, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
   agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }
