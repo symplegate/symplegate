@@ -12,6 +12,8 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] Names: joining, shortening, uniqueness; property test
 - [ ] Canonical YAML from proto messages; determinism test
 - [ ] `API_ROUTE_PATH` in `gwr validate`
+- [ ] Until the adapters, `upstreamTls` and the lifecycle are implemented, the renderer returns an error for an API that needs one of them. `gwr render` is added with the last of them
+- [ ] Field `hostHeader` in spec 001: schema, model, override
 
 ## Listeners, routes, clusters
 
@@ -56,7 +58,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 - [ ] `gwr render` with inputs and scope options of spec 001, and `partial`
 - [ ] `--validation-dir` and `--wasm-dir`, no-op module, test values
-- [ ] CI job: `envoy --mode validate` on every golden case
+- [ ] `make envoy-validate` and a CI job: `envoy --mode validate` on every golden case, and on one with a wrong cluster name, which has to fail
 
 ## Acceptance
 
