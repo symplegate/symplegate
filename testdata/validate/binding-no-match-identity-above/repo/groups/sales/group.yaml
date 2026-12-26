@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    all: { selector: { team: a }, forbid: { capabilities: [logs-body] }, reason: An example }
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal

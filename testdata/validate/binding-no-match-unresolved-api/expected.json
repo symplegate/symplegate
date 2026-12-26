@@ -39,11 +39,19 @@
       "line": 8,
       "column": 34,
       "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/support/group.yaml",
+      "line": 14,
+      "column": 23,
+      "message": "apis.tickets.labels.team: must be a string"
     }
   ],
   "summary": {
-    "errors": 3,
+    "errors": 4,
     "warnings": 2,
-    "files": 7
+    "files": 8
   }
 }

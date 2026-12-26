@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "extra/orders.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: environment is missing"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/sales/west/group.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 2,
+    "files": 8
+  }
+}

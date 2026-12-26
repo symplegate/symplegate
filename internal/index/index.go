@@ -60,8 +60,9 @@ type Index struct {
 	// overrides are the groups that have an override in the environment
 	// that the load stage does not leave out, nil for the base.
 	overrides map[string]bool
-	// ungrouped are the groups of the overrides, for any environment, used
-	// or left out, that have no Group among the inputs.
+	// ungrouped are the groups of the overrides, for any environment or
+	// without a readable one, used or left out, that have no Group among the
+	// inputs.
 	ungrouped map[string]bool
 	// configSchemas caches the compiled configSchema of each definition;
 	// every variant shares it, as it shares the definitions.
@@ -189,19 +190,11 @@ func (bl *builder) build() []finding.Finding {
 		slices.SortStableFunc(defs, func(a, b *model.PolicyDefinition) int { return model.CompareVersions(a.Version.V, b.Version.V) })
 	}
 	base.ungrouped = map[string]bool{}
-	for _, os := range bl.overrides {
-		for _, o := range os {
-			if _, st := base.Group(o.ID.GroupPath); st == NotFound {
-				base.ungrouped[o.ID.GroupPath] = true
+	for _, r := range bl.built.Loaded.Resources { // also an override that is left out or states no environment
+		if r.Known && r.Kind == model.KindGroupOverride && r.HasGroup {
+			if _, st := base.Group(r.Group); st == NotFound {
+				base.ungrouped[r.Group] = true
 			}
-		}
-	}
-	for id := range base.targets { // also an override the load stage leaves out
-		if id.Kind != model.KindGroupOverride {
-			continue
-		}
-		if _, st := base.Group(id.GroupPath); st == NotFound {
-			base.ungrouped[id.GroupPath] = true
 		}
 	}
 	bl.built.Base = base

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SOURCE_GROUP",
+      "severity": "error",
+      "file": "groups/billing/partner.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "group partner lies outside --source billing=groups/billing/"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}
