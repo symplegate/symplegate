@@ -156,7 +156,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | MVP (decided, open decision 3) |
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
-| C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--context` with `repository` or `platform`; details in spec 001 | MVP |
+| C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--context` with `repository` or `platform`; details in spec 001. `gateway list` takes only `--env`, and `workload render` none of them (spec 011) | MVP |
 | C-13 | `explain` | show the resolved policy chain of an API or route and where each policy comes from, and which APIs a binding matches; details in spec 002 | MVP |
 | C-14 | `report` | governance report: which API meets which rule, exemptions, lifecycle and affected clients; details in spec 008 | V1 |
 | C-15 | `document import` | copy an API document into the configuration repository and set it at the API, without Git or network access; details in spec 009 (proposal) | V1 |
@@ -417,7 +417,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 | `LabelDefinition` | `platform/label-definitions/` | platform team | optional: allowed values of a label and whether every API must set it (spec 002) |
 | `Ruleset` | `platform/rulesets/` or `rulesets` in `group.yaml` | platform or owning team | proposal: rules for the definition of APIs, checked by `gwr validate` (spec 008) |
 | `Gateway` | `platform/gateways/` | platform team | one gateway: which APIs it serves, images of Envoy and agent, bundle repository, resources (specs 003 and 011) |
-| `GatewayOverride` | `platform/gateways/` | platform team | values of a gateway for one environment (spec 011) |
+| `GatewayOverride` | `platform/gateways/` | platform team | values of a gateway for one environment, one bundle or both (spec 011) |
 
 `Client` always means the registered API consumer, not the sender of a request in Envoy's sense, such as the load balancer. Clients and APIs are entries in `group.yaml`, not separate files.
 
@@ -632,7 +632,7 @@ gwr validate --platform platform/ \
 /teams/finance/billing-gateway/   @acme/billing
 ```
 
-- **`--platform <path>`** names a file or directory, can be repeated, and is the only place from which platform kinds are accepted (`Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `Exemption`, `LabelDefinition`, `Ruleset`, `Gateway`).
+- **`--platform <path>`** names a file or directory, can be repeated, and is the only place from which platform kinds are accepted (`Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `Exemption`, `LabelDefinition`, `Ruleset`, `Gateway`, `GatewayOverride`).
 - **`--source [<group>=]<path>`** names a file or directory with `Group`, `GroupOverride` and `Contract` resources. With `<group>=`, every resource read from it must belong to that group or a group below it: a `Group` by `metadata.name`, a `GroupOverride` by `metadata.group`, a `Contract` by the group of its `api`. The longest matching path decides.
 - **Directories are read recursively.** A YAML file whose first document has the key `apiVersion` is a resource file; every other file is data and is read only when a resource names it.
 - **In C, the team `orders` cannot grant itself access.** A contract for `billing:invoices` in its own directory is refused, where B would accept it:
@@ -1132,6 +1132,7 @@ metadata:
 spec:
   envoy: { image: envoyproxy/envoy:v1.40.2, digest: sha256:... }
   agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:... }   # tag = release version (spec 004)
+  apis: { selector: {} }                                                       # every API, see below
   bundle: { repository: registry.internal/gatewright/bundles/main }
   replicas: 3
   resources:
@@ -1413,7 +1414,7 @@ gatewright/
 - **`internal/`** because there is no public Go API yet.
 - **`schemas/` at the top level:** editors and the non-Go parts reference the files directly, and `gwr schema export` writes the same files. A small package in `schemas/` embeds them, because `go:embed` cannot reach parent directories.
 - **Schemas check structure, rules check meaning:** decided (Andreas, 2026-12-22). The schemas check field names, types, fixed sets of values, required fields and value forms without a code of their own, such as a digest, a URL or a date. Every constraint with a finding code of its own, in any spec, is a rule in `gwr`, so a problem is reported once. Editors therefore see the structure but not those constraints.
-- **Spec 001 writes the schemas of the ten kinds it validates:** decided (Andreas, 2026-12-22). They include the structural `Ruleset` schema and the fields that specs 002, 004, 007, 008 and 009 add, because unknown fields are errors; the rules of those specs stay with them. `promotion` in an `Environment` (spec 005) and the `Gateway` kind are not accepted until their specs add them to spec 001.
+- **Spec 001 writes the schemas of the ten kinds it validates:** decided (Andreas, 2026-12-22). They include the structural `Ruleset` schema and the fields that specs 002, 004, 007, 008 and 009 add, because unknown fields are errors; the rules of those specs stay with them. `promotion` in an `Environment` (spec 005) is not accepted until its spec adds it to spec 001. The kinds `Gateway` and `GatewayOverride` were added with spec 011 (2026-12-26).
 - **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog. A command copies the catalog into a configuration repository, where it is committed (decided, open decision 12).
 - **Separate binaries for CLI and agent:** the agent holds the Vault token and needs neither the renderer nor the Envoy API types, so its image stays small and has fewer dependencies (assessed).
 - **End-to-end tests** run the gateway with the pinned Envoy and repeat everything that specs mark as tested with throwaway configurations, and close the remaining gaps such as `STRICT_DNS`.
@@ -1431,7 +1432,7 @@ gatewright/
 `<name>` is the name of the policy including its prefix, e.g. `wasm/gwr-client-contract/v1.3.0` (see Names of Policies).
 
 - The renderer writes the bundle format version into the manifest, and the agent states which versions it reads. Mixed versions during a rollout are thus detected, not misread. Decided (Andreas, 2026-12-22; spec 004, Upgrades and versions): agents are upgraded first, gateway by gateway and at different times, so they may run different versions but never one older than the central pipeline's `gwr`; the pipeline moves to a new `gwr` once the oldest agent runs that release; the newest agent therefore reads every older bundle; Decided (Andreas, 2026-12-22): the manifest names the lowest agent version it needs (`agent.minVersion`); `gwr render` checks it against the agent of `Gateway.spec.agent` in the environment, so an incompatibility fails in the pull request. An older agent refuses the whole bundle, ignores unknown fields with a warning otherwise, and keeps running with its applied configuration in every case. `formatVersion` stays at 1 unless the manifest structure itself breaks. Optionally, `push --check-agents` also checks the agents that actually run, from their presence records.
-- The Envoy version is pinned in one place and used by `envoy --mode validate` in CI, by the end-to-end tests and as the default in `Gateway`. The Go types of the Envoy API from `go-control-plane` are updated with it. Its `envoy` module has its own tags such as `envoy/v1.32.2` (documented in the release list); whether they follow Envoy releases exactly is assessed only.
+- The Envoy version is pinned in one place and used by `envoy --mode validate` in CI, and by the end-to-end tests. A `Gateway` has no default for it: `envoy.image` and `envoy.digest` are required (spec 011), so an update of `gwr` never changes the Envoy that runs. The Go types of the Envoy API from `go-control-plane` are updated with it. Its `envoy` module has its own tags such as `envoy/v1.32.2` (documented in the release list); whether they follow Envoy releases exactly is assessed only.
 
 ## Specification Outline
 

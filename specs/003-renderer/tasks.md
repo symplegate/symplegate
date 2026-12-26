@@ -5,7 +5,9 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 ## Basics
 
 - [ ] `go-control-plane` as dependency, pinned Envoy version in one place, checked against `RENDER_ENVOY_VERSION`
-- [ ] Kind `Gateway`: schema, platform kind in spec 001, defaults and `GatewayOverride` (group "Gateway" of the tasks of spec 011); findings `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`; exit code 2 for an unknown `--gateway` or `--env`
+- [ ] Kind `Gateway`: schema, platform kind in spec 001, defaults and `GatewayOverride` (group "Gateway" of the tasks of spec 011)
+- [ ] Findings `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`
+- [ ] Exit code 2 for an unknown `--gateway` or `--env`
 - [ ] Names: joining, shortening, uniqueness; property test
 - [ ] Canonical YAML from proto messages; determinism test
 - [ ] `API_ROUTE_PATH` in `gwr validate`

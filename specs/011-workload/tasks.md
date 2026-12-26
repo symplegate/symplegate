@@ -8,12 +8,17 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [ ] `GatewayOverride` with the reference `metadata.gateway`, its merge, `REF_NOT_FOUND`, `OVERRIDE_ENVIRONMENT`, `apis` refused
 - [ ] Defaults, quantities for CPU and memory, versions from image tags
 - [ ] `agent.ca` with the file rules of spec 001, `GATEWAY_CA`
-- [ ] `bundles` in the `Gateway` and `--bundle` for `render` and `workload render`: `groups` and `except`, names, repositories, scope; `GatewayOverride` with `bundle`, merged overrides on standard error; findings `GATEWAY_BUNDLE_MISSING`, `GATEWAY_BUNDLE_OVERLAP`, `GATEWAY_BUNDLE_EXCEPT`, `GATEWAY_REPOSITORY_DUPLICATE`
+- [ ] `bundles` in the `Gateway`: `groups` and `except`, names, repositories; `GatewayOverride` with `bundle`; findings `GATEWAY_BUNDLE_EXCEPT`, `GATEWAY_REPOSITORY_DUPLICATE`
+- [ ] Findings `GATEWAY_BUNDLE_MISSING`, `GATEWAY_BUNDLE_OVERLAP`
+- [ ] `--bundle` for `render` and `workload render`: scope, merged overrides on standard error
 - [ ] The name of the bundle in the manifest, the push receipt and the agent configuration (specs 004 and 005)
 - [ ] `gwr gateway list` with bundles and hosts
-- [ ] `logging` with levels, no effect on the workload output
-- [ ] `policyContainers`; findings `GATEWAY_POLICY_CONTAINER`, `GATEWAY_SERVICE_MISSING`
-- [ ] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`, `GATEWAY_SOURCE`; `gwr validate` checks every gateway in every environment, with each of its bundles
+- [ ] `logging` with levels, its references
+- [ ] `logging` has no effect on the workload output
+- [ ] `policyContainers`; finding `GATEWAY_POLICY_CONTAINER`
+- [ ] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`; `gwr validate` checks every gateway in every environment, with each of its bundles
+- [ ] Findings `GATEWAY_SERVICE_MISSING`, `GATEWAY_SOURCE` from the resolved route chains, in every slice
+- [ ] Scope options, summary line and `gwr explain` for both kinds (specs 001 and 002)
 
 ## Pod
 

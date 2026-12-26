@@ -5,14 +5,14 @@ How `gwr workload render` is built. The spec in [spec.md](spec.md) is authoritat
 ## Packages
 
 ```text
+internal/gateway/      # merged Gateway for one bundle and environment, defaults, quantities, versions, repositories, bundles with their groups and hosts; used by render, workload render and validate
 internal/workload/
-  gateway.go           # merged Gateway for one bundle and environment, defaults, names, bundles with their groups and hosts; used by render, workload render and validate
   services.go          # local services from the definitions: image, port, user, resources, byte budget
   pod.go               # the pod as own types: containers, probes, volumes, security contexts
   bootstrap.go         # Envoy bootstrap from go-control-plane types, overload manager, arguments
   agentconfig.go       # fills the configuration type of the agent
   env.go               # JSON on one line, escaping of "$", size check
-  findings.go          # GATEWAY_* and WORKLOAD_* rules
+  findings.go          # WORKLOAD_* rules; the GATEWAY_* rules are in internal/validate
   format/              # containers.go, helmvalues.go, kustomizepatch.go, kubernetes.go
 cmd/gwr/workload.go    # cobra command "workload" with the subcommand "render"
 cmd/gwr/gateway.go     # cobra command "gateway" with the subcommand "list"
@@ -23,12 +23,12 @@ test/e2e/workload/     # tests with a cluster
 
 Reused:
 
-- `internal/merge` (spec 001) for `Gateway` and `GatewayOverride`, with a switch that allows keys the base does not have.
+- `internal/merge` (spec 001) for `Gateway` and `GatewayOverride`, with a switch that allows keys the base does not have and lists of another length.
 - `internal/agent/config` (spec 004) for `GWR_AGENT_CONFIG`. Command and agent share one Go type, so a renamed field breaks the build and not the gateway. The package must not import anything else of the agent, or `gwr` would link its Vault and registry clients.
 - `internal/render/encode.go` (spec 003) for canonical YAML.
 - Reading images: tag and version come from one function that `render` uses for `RENDER_ENVOY_VERSION` and `BUNDLE_AGENT_VERSION` as well.
 
-If spec 003 is implemented first, `internal/render/gateway.go` already reads some fields of the `Gateway`. It then takes the merged `Gateway` from here.
+`internal/gateway` is a package of its own, so that `validate`, `render` and `workload render` import it without the pod or the types of Envoy.
 
 ## Own types instead of `k8s.io/api`
 
