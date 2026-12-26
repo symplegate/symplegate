@@ -13,6 +13,22 @@ import (
 	"github.com/andreaseri/gatewright/internal/load"
 )
 
+// runRules collects the findings of the rules over the variants as a run
+// without a limited scope reports them: with the environments appended, to
+// a finding and to its other occurrence.
+func runRules(ixs []*index.Index, rules []rule, now time.Time, mask func(finding.Finding) finding.Finding) []finding.Finding {
+	var out []finding.Finding
+	for _, x := range collectRules(ixs, rules, now, mask) {
+		f := x.suffixed()
+		if x.Other != nil {
+			o := seen{Finding: *x.Other, base: x.base, envs: x.envs}.suffixed()
+			f.Other = &o
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
 func TestFindingsOfSeveralVariants(t *testing.T) {
 	var code = finding.Code("TEST_VARIANTS")
 	f := func(line int, message, unit string) finding.Finding {
@@ -49,13 +65,13 @@ func TestFindingsOfSeveralVariants(t *testing.T) {
 		lines = append(lines, fmt.Sprintf("%d %s %v", f.Line, f.Message, f.Units))
 	}
 	want := []string{
-		"1 everywhere [{1 a} {1 b}]",
-		"2 only base [{1 a}]",
-		"3 prod and test (in prod, test, zeta) [{1 a}]",
-		"4 only prod (in prod) [{1 a}]",
-		"5 once, base true [{1 a}]",
-		"6 per environment (in , prod, test, zeta) [{1 a}]",
-		"7 in the empty one (in ) [{1 a}]",
+		"1 everywhere [group a group b]",
+		"2 only base [group a]",
+		"3 prod and test (in prod, test, zeta) [group a]",
+		"4 only prod (in prod) [group a]",
+		"5 once, base true [group a]",
+		"6 per environment (in , prod, test, zeta) [group a]",
+		"7 in the empty one (in ) [group a]",
 	}
 	if !slices.Equal(lines, want) {
 		t.Errorf("got\n%q\nwant\n%q", lines, want)
@@ -107,7 +123,7 @@ func TestContractPlan(t *testing.T) {
 	for _, f := range finding.Sort(runRules(built.Variants(), []rule{{everyVariant, contractPlan}}, time.Time{}, nil)) {
 		got = append(got, fmt.Sprintf("%s:%d:%d %s %s %v", f.File, f.Line, f.Column, f.Code, f.Message, f.Units))
 	}
-	want := []string{`groups/billing/plan.yaml:3:61 CONTRACT_PLAN plan "platinum" does not exist in api invoices [{2 billing:app>billing:invoices}]`}
+	want := []string{`groups/billing/plan.yaml:3:61 CONTRACT_PLAN plan "platinum" does not exist in api invoices [contract billing:app>billing:invoices of billing]`}
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%q\nwant\n%q", got, want)
 	}
@@ -138,15 +154,22 @@ func TestMovedFindings(t *testing.T) {
 	}
 	var got []string
 	for _, f := range finding.Sort(runRules(built.Variants(), []rule{{everyVariant, clientIDDuplicate}, {everyVariant, upstreamTLS}}, time.Time{}, nil)) {
-		got = append(got, fmt.Sprintf("%s:%d:%d %s %s %v", f.File, f.Line, f.Column, f.Code, f.Message, f.Units))
+		line := fmt.Sprintf("%s:%d:%d %s %s %v", f.File, f.Line, f.Column, f.Code, f.Message, f.Units)
+		if o := f.Other; o != nil {
+			line += fmt.Sprintf("; other %s:%d:%d %s %v", o.File, o.Line, o.Column, o.Message, o.Units)
+		}
+		got = append(got, line)
 	}
 	want := []string{
-		// the override value sorts first: the finding points to it
-		"groups/a.prod.yaml:6:24 CLIENT_ID_DUPLICATE clients.batch.clientId: client b:app has the same clientId (in prod) [{1 a} {1 b}]",
+		// the override value sorts first: the finding points to it, belongs
+		// to the override as well, and keeps the later occurrence for the
+		// scope
+		"groups/a.prod.yaml:6:24 CLIENT_ID_DUPLICATE clients.batch.clientId: client b:app has the same clientId (in prod) [group a group a @prod]; " +
+			"other groups/b.yaml:7:5 clients.app: its clientId defaults to the name, and client a:batch has the same clientId (in prod) [group b]",
 		// moved to the override value that takes part
-		"groups/a.prod.yaml:9:25 API_UPSTREAM_TLS apis.secure.upstreamTls: needs an https upstream (in prod) [{1 a}]",
+		"groups/a.prod.yaml:9:25 API_UPSTREAM_TLS apis.secure.upstreamTls: needs an https upstream (in prod) [group a group a @prod]",
 		// on the base too: reported once, where the base finds it
-		"groups/a.yaml:9:63 API_UPSTREAM_TLS apis.plain.upstreamTls: needs an https upstream [{1 a}]",
+		"groups/a.yaml:9:63 API_UPSTREAM_TLS apis.plain.upstreamTls: needs an https upstream [group a]",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%q\nwant\n%q", got, want)

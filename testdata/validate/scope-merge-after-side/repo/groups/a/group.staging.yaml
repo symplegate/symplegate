@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: a
+  environment: staging
+spec:
+  apis:
+    x: { host: hy.example.com }

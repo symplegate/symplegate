@@ -448,3 +448,216 @@ func TestFilesUnlistableIntoADirectoryInput(t *testing.T) {
 		})
 	}
 }
+
+// A resource that -f adds reads the files it names wherever they lie, so
+// one that cannot be read is exit code 2, with the position in the -f
+// input. An unknown --env is found before any named file is read.
+func TestFilesUnreadableNamedByAPipedResource(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	filesRepo(t, map[string]string{
+		"groups/sales/group.yaml":   "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n",
+		"drafts/specs/openapi.yaml": filesOpenAPI,
+	})
+	if err := os.Chmod("drafts/specs/openapi.yaml", 0o000); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, stderr string
+		args         []string
+	}{
+		{name: "standard input", args: []string{"-f", "-"},
+			stderr: "gwr: cannot read the file named at <stdin>:11:16: permission denied\n"},
+		{name: "unknown env first", args: []string{"-f", "-", "--env", "staging"},
+			stderr: `gwr: unknown value "staging" for --env: no Environment of that name is among the inputs` + "\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			args := append([]string{"validate", "--platform", "platform/", "--source", "groups/"}, tt.args...)
+			exit := run(args, strings.NewReader(filesGroup("drafts/specs/openapi.yaml")), &stdout, &stderr)
+			if exit != exitUsage || stdout.Len() > 0 || stderr.String() != tt.stderr {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, %q", exit, stdout.String(), stderr.String(), tt.stderr)
+			}
+		})
+	}
+}
+
+// --base must be a directory that can be read; a FIFO is never opened. The
+// checks of exit code 2 below an input come after --base and before the -f
+// inputs (spec 001, Exit codes).
+func TestScopeBase(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any directory")
+	}
+	filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":         filesGroup("specs/openapi.yaml"),
+		"groups/billing/specs/openapi.yaml": filesOpenAPI,
+		"old/groups/billing/group.yaml":     filesGroup("specs/openapi.yaml"),
+		"locked/groups/locked.yaml":         "a: 1\n",
+	})
+	if err := syscall.Mkfifo("fifo", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir("unreadable", 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod("unreadable", 0o755) })
+	if err := os.Symlink("old", "linked"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod("locked/groups/locked.yaml", 0o000); err != nil {
+		t.Fatal(err)
+	}
+	inputs := []string{"validate", "--platform", "platform/", "--source", "groups/"}
+	for _, tt := range []struct {
+		name   string
+		args   []string
+		exit   int
+		stderr string
+	}{
+		{name: "readable directory", args: []string{"--base", "old"}, exit: exitOK},
+		{name: "link to a directory", args: []string{"--base", "linked"}, exit: exitOK},
+		{name: "FIFO", args: []string{"--base", "fifo"}, exit: exitUsage, stderr: "gwr: --base fifo is not a directory\n"},
+		{name: "unreadable directory", args: []string{"--base", "unreadable"}, exit: exitUsage, stderr: "gwr: cannot read --base unreadable: permission denied\n"},
+		{name: "base before a file below an input", args: []string{"--source", "locked/groups/", "--base", "missing"}, exit: exitUsage, stderr: "gwr: cannot read --base missing: no such file or directory\n"},
+		{name: "file below an input before -f", args: []string{"--source", "locked/groups/", "-f", "missing.yaml"}, exit: exitUsage, stderr: "gwr: cannot read locked/groups/locked.yaml: permission denied\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			exit := run(append(append([]string{}, inputs...), tt.args...), strings.NewReader(""), &stdout, &stderr)
+			if exit != tt.exit || stderr.String() != tt.stderr || (exit == exitUsage) != (stdout.Len() == 0) {
+				t.Errorf("exit %d, stdout %q, stderr %q; want %d, %q", exit, stdout.String(), stderr.String(), tt.exit, tt.stderr)
+			}
+		})
+	}
+}
+
+// An -f file that is a symbolic link resolves the paths of an added
+// resource from the directory of the path as given, as a file input does.
+func TestFilesPipedLink(t *testing.T) {
+	filesRepo(t, map[string]string{
+		"elsewhere/new.yaml":           strings.Replace(filesGroup("specs/openapi.yaml"), "name: billing", "name: alpha", 1),
+		"elsewhere/specs/openapi.yaml": filesOpenAPI,
+	})
+	if err := os.Mkdir("links", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../elsewhere/new.yaml", "links/new.yaml"); err != nil {
+		t.Fatal(err)
+	}
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "-f", "elsewhere/new.yaml"), nil)
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "-f", "links/new.yaml"),
+		[]string{`POLICY_FILE_NOT_FOUND links/new.yaml:11:16 apis.invoices.openapi: "links/specs/openapi.yaml" does not exist`})
+}
+
+// The files an added -f resource names are read on the same terms as any
+// named file: a directory on the path that cannot be listed is exit code
+// 2, and a reference with a leading / or through a dot name is not
+// followed, so the unreadable files they name are never opened.
+func TestFilesPipedOpenOrigin(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	dir := filesRepo(t, map[string]string{
+		"groups/sales/group.yaml":    "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n",
+		"drafts/locked/openapi.yaml": filesOpenAPI,
+		"drafts/specs/.cache/a.yaml": "type: string\n",
+		"drafts/secret/abs.yaml":     "type: string\n",
+		"drafts/new.yaml":            strings.Replace(filesGroup("specs/openapi.yaml"), "name: billing", "name: support", 1),
+	})
+	abs := filepath.Join(dir, "drafts/secret/abs.yaml")
+	if err := os.WriteFile("drafts/specs/openapi.yaml", []byte(filesOpenAPI+"components:\n  schemas:\n    A: { $ref: \""+abs+"\" }\n    D: { $ref: .cache/a.yaml }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"drafts/specs/.cache/a.yaml", "drafts/secret/abs.yaml"} {
+		if err := os.Chmod(p, 0o000); err != nil {
+			t.Fatal(err)
+		}
+	}
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/", "-f", "drafts/new.yaml"), nil)
+
+	if err := os.Chmod("drafts/locked", 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(dir, "drafts/locked"), 0o755) })
+	var stdout, stderr bytes.Buffer
+	exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/", "-f", "-"},
+		strings.NewReader(filesGroup("drafts/locked/openapi.yaml")), &stdout, &stderr)
+	want := "gwr: cannot read the file named at <stdin>:11:16: permission denied\n"
+	if exit != exitUsage || stdout.Len() > 0 || stderr.String() != want {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, %q", exit, stdout.String(), stderr.String(), want)
+	}
+}
+
+// An -f input is a file of its own, also when an input reaches the same
+// file: only its own findings are in scope, so the FILE_UNUSED of the file
+// as the input reaches it is not, and one syntax error is one finding in
+// one file, however -f writes the path (spec 001, -f).
+func TestScopePipedDataFile(t *testing.T) {
+	dir := filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":         filesGroup("specs/openapi.yaml"),
+		"groups/billing/specs/openapi.yaml": filesOpenAPI,
+		"groups/billing/files/unused.yaml":  "type: object\n",
+		"groups/billing/broken.yaml":        "a: [\n",
+	})
+	symlink(t, "groups", "link")
+	abs := filepath.ToSlash(filepath.Join(dir, "groups/billing/files/unused.yaml"))
+	for _, tt := range []struct{ source, piped, written string }{
+		{"groups/", "groups/billing/files/unused.yaml", "groups/billing/files/unused.yaml"},
+		{"groups/", abs, abs},
+		{"groups/", "link/billing/files/unused.yaml", "link/billing/files/unused.yaml"},
+		{"billing=groups/billing/", abs, abs},
+	} {
+		equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", tt.source, "-f", tt.piped), []string{
+			"SCHEMA " + tt.written + ":1:1 apiVersion is missing",
+			"SCHEMA " + tt.written + ":1:1 kind is missing",
+		})
+	}
+	broken := filepath.ToSlash(filepath.Join(dir, "groups/billing/broken.yaml"))
+	for _, piped := range []string{"groups/billing/broken.yaml", broken} {
+		var stdout, stderr bytes.Buffer
+		exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/", "--now", goldenNow, "-f", piped}, strings.NewReader(""), &stdout, &stderr)
+		want := piped + ":2:1: error LOAD_YAML the file is not valid YAML\n1 error, 0 warnings in 1 file\n"
+		if exit != 1 || stdout.String() != want || stderr.Len() > 0 {
+			t.Errorf("-f %s: exit %d, stdout %q, stderr %q; want 1, %q", piped, exit, stdout.String(), stderr.String(), want)
+		}
+	}
+}
+
+// A file input is no -f input: under -f, its file findings stay out of
+// scope like those of any file of the inventory. Where --group also brings
+// the copy an input reads, both copies are reported, each at its own path
+// (spec 001, -f).
+func TestScopePipedFileInputs(t *testing.T) {
+	dir := filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":         filesGroup("specs/openapi.yaml"),
+		"groups/billing/specs/openapi.yaml": filesOpenAPI,
+		"groups/billing/extra.yaml":         "a: [\n",
+		"groups/billing/noname.yaml":        "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata: {}\nspec: {}\n",
+		"drafts/sales.yaml":                 strings.NewReplacer("name: billing", "name: sales", "invoices.example.com", "sales.example.com").Replace(filesGroup("../groups/billing/specs/openapi.yaml")),
+	})
+	equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/billing/group.yaml",
+		"--source", "groups/billing/extra.yaml", "--source", "groups/billing/noname.yaml", "-f", "drafts/sales.yaml"), nil)
+
+	abs := filepath.ToSlash(filepath.Join(dir, "groups/billing/extra.yaml"))
+	for _, tt := range []struct {
+		piped string
+		want  []string
+	}{
+		{"groups/billing/extra.yaml", []string{"LOAD_YAML groups/billing/extra.yaml:2:1 the file is not valid YAML"}},
+		{abs, []string{
+			"LOAD_YAML " + abs + ":2:1 the file is not valid YAML",
+			"LOAD_YAML groups/billing/extra.yaml:2:1 the file is not valid YAML",
+		}},
+	} {
+		got := validateFiles(t, "--platform", "platform/", "--source", "billing=groups/billing/", "--group", "billing", "-f", tt.piped)
+		var loadYAML []string
+		for _, f := range got {
+			if strings.HasPrefix(f, "LOAD_YAML ") {
+				loadYAML = append(loadYAML, f)
+			}
+		}
+		equalFindings(t, loadYAML, tt.want)
+	}
+}

@@ -54,8 +54,9 @@ type Index struct {
 	// targets, by name.
 	leftDefinitions map[string][]string
 	// overridden holds the position of every node of the GroupOverrides
-	// merged into the variant, nil for the base (FromOverride).
-	overridden map[finding.Position]bool
+	// merged into the variant with the unit of its override, nil for the
+	// base (FromOverride, OverrideUnit).
+	overridden map[finding.Position]finding.Unit
 	// configSchemas caches the compiled configSchema of each definition;
 	// every variant shares it, as it shares the definitions.
 	configSchemas map[*model.PolicyDefinition]*compiledConfig
@@ -71,8 +72,6 @@ type Built struct {
 	Loaded *load.Result
 	// Violations are the SCHEMA findings with their locations, per resource.
 	Violations map[*load.Resource][]schema.Violation
-	// Files counts the resource files and -f inputs that were read.
-	Files int
 }
 
 // Variants returns the base and then the environments.
@@ -97,9 +96,20 @@ func Build(inputs []load.Input) (*Built, []finding.Finding, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	b := &Built{Loaded: loaded, Files: loaded.ResourceFiles(), Violations: map[*load.Resource][]schema.Violation{}}
+	return BuildLoaded(loaded, nil)
+}
+
+// BuildLoaded builds the indexes of what the load stage read: the base, and
+// the environments that envs holds, every one if envs is nil (spec 001,
+// --env). A document that a piped one replaces is neither checked nor
+// indexed.
+func BuildLoaded(loaded *load.Result, envs map[string]bool) (*Built, []finding.Finding, error) {
+	b := &Built{Loaded: loaded, Violations: map[*load.Resource][]schema.Violation{}}
 	findings := slices.Clone(loaded.Findings)
 	for _, r := range loaded.Resources {
+		if r.Replaced {
+			continue
+		}
 		vs, err := schema.Check(r)
 		if err != nil {
 			return nil, nil, err
@@ -111,14 +121,16 @@ func Build(inputs []load.Input) (*Built, []finding.Finding, error) {
 			findings = append(findings, v.Finding)
 		}
 	}
-	bl := builder{built: b}
+	bl := builder{built: b, envs: envs}
 	findings = append(findings, bl.build()...)
 	return b, findings, nil
 }
 
 type builder struct {
 	built *Built
-	base  *Index
+	// envs are the environments to build, nil for all.
+	envs map[string]bool
+	base *Index
 	// groups are the active Group resources by path.
 	groups map[string]*load.Resource
 	// overrides are the active GroupOverride resources by environment.
@@ -149,7 +161,7 @@ func (bl *builder) build() []finding.Finding {
 		// A resource whose identity cannot be read states no identity: it is
 		// neither indexed nor merged, and references to it find nothing
 		// (spec 001, Follow-up findings).
-		if !r.Known || !r.HasID {
+		if !r.Known || !r.HasID || r.Replaced {
 			continue
 		}
 		if r.Kind == model.KindEnvironment {
@@ -169,7 +181,9 @@ func (bl *builder) build() []finding.Finding {
 	}
 	bl.built.Base = base
 	for _, env := range slices.Sorted(maps.Keys(base.Environments)) {
-		bl.built.Environments = append(bl.built.Environments, bl.variant(env))
+		if bl.envs == nil || bl.envs[env] {
+			bl.built.Environments = append(bl.built.Environments, bl.variant(env))
+		}
 	}
 	for _, env := range slices.Sorted(maps.Keys(bl.overrides)) {
 		if known[env] {
@@ -240,11 +254,11 @@ func (bl *builder) variant(env string) *Index {
 	ix.Env = env
 	ix.Environment = bl.base.Environments[env]
 	ix.Groups = maps.Clone(bl.base.Groups)
-	ix.overridden = map[finding.Position]bool{}
+	ix.overridden = map[finding.Position]finding.Unit{}
 	for _, o := range bl.overrides[env] {
 		if g, ok := bl.groups[o.ID.GroupPath]; ok { // otherwise GROUP_MISSING, or a Group the load stage left out
 			ix.Groups[o.ID.GroupPath] = bl.merge(g, o)
-			mark(o.Doc.Root.Get("spec"), ix.overridden)
+			mark(o.Doc.Root.Get("spec"), o.Unit(), ix.overridden)
 		}
 	}
 	ix.Contracts = nil

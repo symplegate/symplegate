@@ -295,6 +295,9 @@ func problemText(res load.Resolved, in *load.Input) string {
 	case load.PathAbsolute:
 		return "the path is absolute; a path is relative to the file that names it"
 	case load.PathURL:
+		if in == nil {
+			return "the path is a URL; a path names a file"
+		}
 		return "the path is a URL; a path names a file inside the input"
 	case load.PathBackslash:
 		return `the path holds a backslash; a path separates its segments with "/"`
@@ -346,18 +349,23 @@ func (f *files) unused(ix *index.Index, _ *index.RuleContext) []finding.Finding 
 
 // dropLoadYAML removes the LOAD_YAML findings of the files below a directory
 // that are not valid YAML but used as data files, which are no resource
-// files (spec 001, Files), and returns how many files lost them.
-func (f *files) dropLoadYAML(fs []finding.Finding) ([]finding.Finding, int) {
-	dropped := map[string]bool{}
+// files (spec 001, Files), and returns those files. An -f input written the
+// same keeps its own LOAD_YAML.
+func (f *files) dropLoadYAML(fs []finding.Finding) ([]finding.Finding, map[*load.File]bool) {
+	dropped := map[*load.File]bool{}
+	paths := map[string]bool{}
 	for _, file := range f.loaded.Files {
 		if file.Syntax && f.used[file] {
-			dropped[file.Path] = true
+			dropped[file], paths[file.Path] = true, true
 		}
 	}
-	if len(dropped) == 0 {
-		return fs, 0
+	for _, p := range f.loaded.Piped {
+		delete(paths, p.Path)
+	}
+	if len(paths) == 0 {
+		return fs, dropped
 	}
 	return slices.DeleteFunc(fs, func(x finding.Finding) bool {
-		return x.Code == load.CodeLoadYAML && dropped[x.Position.File]
-	}), len(dropped)
+		return x.Code == load.CodeLoadYAML && paths[x.Position.File]
+	}), dropped
 }

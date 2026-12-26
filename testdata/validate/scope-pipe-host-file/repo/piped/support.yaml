@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: support
+spec:
+  owner: team-support@example.com
+  apis:
+    tickets:
+      upstream: https://tickets.internal
+      host: orders.example.com

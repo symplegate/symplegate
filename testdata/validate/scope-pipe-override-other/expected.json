@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_HOST_DUPLICATE",
+      "severity": "error",
+      "file": "groups/a/group.prod.yaml",
+      "line": 8,
+      "column": 16,
+      "message": "apis.x.host: api b:y has the same host (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

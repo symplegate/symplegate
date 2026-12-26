@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SOURCE_GROUP",
+      "severity": "error",
+      "file": "groups/aaa/billing.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "group billing lies outside --source aaa=groups/aaa/"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

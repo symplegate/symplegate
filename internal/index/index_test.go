@@ -148,12 +148,12 @@ spec:
 		fs = append(fs, fmt.Sprintf("%s:%d:%d %s %s %v", f.File, f.Line, f.Column, f.Code, f.Message, f.Units))
 	}
 	want := []string{
-		"groups/g.prod.yaml:4:34 SCHEMA apis.dev.upstream: must be a string [{1 g}]",
-		"groups/g.test.yaml:4:24 OVERRIDE_STRUCTURE apis.all.docs: does not exist in the Group; an override cannot add it [{1 g}]",
-		"groups/g.yaml:16:17 SCHEMA apis.bad.upstream: must be a string [{1 g}]",
-		"groups/h.staging.yaml:3:36 OVERRIDE_ENVIRONMENT metadata.environment: environment \"staging\" does not exist [{1 h}]",
-		"groups/left.yaml:2:7 SOURCE_KIND an Environment is a platform resource and is read only from --platform [{3 Environment left}]",
-		"groups/staging.yaml:3:36 OVERRIDE_ENVIRONMENT metadata.environment: environment \"staging\" does not exist [{1 g}]",
+		"groups/g.prod.yaml:4:34 SCHEMA apis.dev.upstream: must be a string [group g @prod]",
+		"groups/g.test.yaml:4:24 OVERRIDE_STRUCTURE apis.all.docs: does not exist in the Group; an override cannot add it [group g @test]",
+		"groups/g.yaml:16:17 SCHEMA apis.bad.upstream: must be a string [group g]",
+		"groups/h.staging.yaml:3:36 OVERRIDE_ENVIRONMENT metadata.environment: environment \"staging\" does not exist [group h @staging]",
+		"groups/left.yaml:2:7 SOURCE_KIND an Environment is a platform resource and is read only from --platform [platform Environment left @left]",
+		"groups/staging.yaml:3:36 OVERRIDE_ENVIRONMENT metadata.environment: environment \"staging\" does not exist [group g @staging]",
 	}
 	if !slices.Equal(fs, want) {
 		t.Errorf("findings\n%q\nwant\n%q", fs, want)

@@ -26,9 +26,29 @@ import (
 // its resource and belongs to it, and follows the references of what it
 // reads. The rules look the paths up afterwards.
 
-// fileKey identifies a value that names a file: the file that holds it,
-// which decides where it is resolved from, and its text.
-type fileKey struct{ file, value string }
+// fileKey identifies a value that names a file: where it is resolved from,
+// with the directory as findings write it, which differs between two -f
+// inputs in one directory, and its text. One file can hold documents with
+// different origins, such as
+// an -f input with a piped document that replaces a loaded one and one that
+// is added (spec 001, -f).
+type fileKey struct {
+	dir, written string
+	in           *load.Input
+	value        string
+}
+
+// namedValue is a value that names a file, with where it is resolved from.
+type namedValue struct {
+	n      *source.Node
+	origin load.Origin
+}
+
+// docStart is where a document of the context starts, with its origin.
+type docStart struct {
+	pos    finding.Position
+	origin load.Origin
+}
 
 // files is what the Files stage found.
 type files struct {
@@ -46,6 +66,9 @@ type files struct {
 	// followed the files whose references were followed for an input.
 	content  map[string][]byte
 	followed map[followKey]bool
+	// starts are the documents of the context by file, in order, so that a
+	// value a rule checks is resolved from the origin of its document.
+	starts map[string][]docStart
 	// err is an error that resolving a path met during the rules: a
 	// directory inside an input that cannot be listed, exit code 2.
 	err error
@@ -66,15 +89,24 @@ func collectFiles(b *index.Built) (*files, error) {
 		used:       map[*load.File]bool{},
 		content:    map[string][]byte{},
 		followed:   map[followKey]bool{},
+		starts:     map[string][]docStart{},
 	}
-	var values []*source.Node
+	for _, r := range b.Loaded.Resources {
+		if !r.Left && !r.Replaced && r.Doc != nil && r.Doc.Root != nil {
+			p := finding.Position{File: r.Doc.Root.File, Line: r.Doc.Line, Column: r.Doc.Column}
+			f.starts[p.File] = append(f.starts[p.File], docStart{p, r.Origin()})
+		}
+	}
+	var values []namedValue
+	var cur load.Origin
 	add := func(n *source.Node) {
 		if _, ok := n.Text(); ok {
-			values = append(values, n)
+			values = append(values, namedValue{n, cur})
 		}
 	}
 	docs := walkDocs(b)
 	for _, d := range docs {
+		cur = d.origin
 		namedFields(d.kind, d.root.Get("spec"), add)
 	}
 	credentialPlaces(b, func(n *source.Node, _ string) {
@@ -82,8 +114,10 @@ func collectFiles(b *index.Built) (*files, error) {
 			f.credential[p] = true
 		}
 	})
-	w := &entryWalk{
+	var w *entryWalk
+	w = &entryWalk{
 		config: func(n *source.Node, _ string, schemas []any) {
+			cur = w.cur.origin
 			v, _ := n.Plain()
 			for _, cs := range schemas {
 				for _, loc := range schema.FileMarks(cs, []string{}, v) {
@@ -94,6 +128,7 @@ func collectFiles(b *index.Built) (*files, error) {
 			}
 		},
 		definition: func(spec *source.Node) {
+			cur = w.cur.origin
 			cs := spec.Get("interface").Get("configSchema")
 			if cs == nil {
 				return
@@ -107,17 +142,17 @@ func collectFiles(b *index.Built) (*files, error) {
 		},
 	}
 	w.run(docs)
-	for _, n := range values {
-		if f.credential[pos(n)] {
+	for _, v := range values {
+		if f.credential[pos(v.n)] {
 			continue
 		}
-		res, err := f.resolve(n)
+		res, err := f.resolveFrom(v.n, v.origin)
 		if err != nil {
 			return nil, err
 		}
 		f.use(res)
 		if res.Problem == load.PathOK {
-			if err := f.follow(res, f.origin(n).Input, n, true); err != nil {
+			if err := f.follow(res, v.origin.Input, v.n, true); err != nil {
 				return nil, err
 			}
 		}
@@ -168,11 +203,12 @@ func (f *files) use(res load.Resolved) {
 
 // follow reads the file of a path that is PathOK and follows the references
 // of the document it holds: from its directory, inside in, the input of the
-// resource that names the first document. A reference that leaves the
-// input, belongs to another input or goes through a link still uses its
-// file but is not followed; one that is not valid, leads through a name
-// starting with "." or names no regular file names nothing. root is the
-// value that names the first document; an error names its position.
+// resource that names the first document, or from an open origin if in is
+// nil. A reference that leaves the input, belongs to another input or goes
+// through a link still uses its file but is not followed; one that is not
+// valid, leads through a name starting with "." or names no regular file
+// names nothing. root is the value that names the first document; an error
+// names its position.
 func (f *files) follow(res load.Resolved, in *load.Input, root *source.Node, first bool) error {
 	k := followKey{res.Abs, in}
 	if f.followed[k] {
@@ -227,24 +263,40 @@ func (f *files) data(res load.Resolved, n *source.Node) ([]byte, bool) {
 	return data, true
 }
 
-// origin returns where the value n is resolved from: the directory of its
-// file, inside the file's input.
+// origin returns where a value that a rule checks is resolved from: the
+// origin of the document of the context that holds it. Rules check only the
+// documents of the context.
 func (f *files) origin(n *source.Node) load.Origin {
-	file := f.loaded.File(n.File)
-	if file == nil {
-		panic(fmt.Sprintf("validate: %s is no file of the inventory", n.File))
+	var at *docStart
+	p := pos(n)
+	for i, d := range f.starts[n.File] {
+		if finding.ComparePosition(d.pos, p) <= 0 {
+			at = &f.starts[n.File][i]
+		}
 	}
-	return file.Origin()
+	if at != nil {
+		return at.origin
+	}
+	if file := f.loaded.File(n.File); file != nil {
+		return file.Origin()
+	}
+	panic(fmt.Sprintf("validate: %s:%d:%d lies in no document of the context", n.File, n.Line, n.Column))
 }
 
-// resolve resolves the path that the string n names, each once.
+// resolve resolves the path that the string n of a document of the context
+// names.
 func (f *files) resolve(n *source.Node) (load.Resolved, error) {
+	return f.resolveFrom(n, f.origin(n))
+}
+
+// resolveFrom resolves the path that the string n names from o, each once.
+func (f *files) resolveFrom(n *source.Node, o load.Origin) (load.Resolved, error) {
 	text, _ := n.Text()
-	k := fileKey{n.File, text}
+	k := fileKey{o.Dir, o.Written, o.Input, text}
 	if res, ok := f.resolved[k]; ok {
 		return res, nil
 	}
-	res, err := f.loaded.Resolve(f.origin(n), text)
+	res, err := f.loaded.Resolve(o, text)
 	if err != nil {
 		return res, fmt.Errorf("cannot read the file named at %s: %w", where(n), err)
 	}

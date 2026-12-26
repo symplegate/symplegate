@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: billing
+spec:
+  selector: {}
+  require:
+    - ref: gwr-jwt@1
+  reason: Every API checks tokens

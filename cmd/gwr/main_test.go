@@ -21,7 +21,7 @@ func TestRun(t *testing.T) {
 		{name: "schema export without a directory", args: []string{"schema", "export"}, exit: exitUsage, stderr: "gwr: schema export needs the directory to write to"},
 		{name: "schema export with an empty directory", args: []string{"schema", "export", ""}, exit: exitUsage, stderr: "gwr: schema export needs the directory to write to"},
 		{name: "schema export with two directories", args: []string{"schema", "export", "a", "b"}, exit: exitUsage, stderr: `gwr: unexpected argument "b"`},
-		{name: "unknown flag", args: []string{"validate", "--group", "billing"}, exit: exitUsage, stderr: "gwr: unknown flag: --group"},
+		{name: "unknown flag", args: []string{"validate", "--groups", "billing"}, exit: exitUsage, stderr: "gwr: unknown flag: --groups"},
 		{name: "unknown command", args: []string{"render"}, exit: exitUsage, stderr: `gwr: unknown command "render"`},
 		{name: "misspelled command", args: []string{"valdate"}, exit: exitUsage, stderr: `gwr: unknown command "valdate"`},
 		{name: "unknown subcommand", args: []string{"schema", "bogus"}, exit: exitUsage, stderr: `gwr: unknown command "bogus"`},

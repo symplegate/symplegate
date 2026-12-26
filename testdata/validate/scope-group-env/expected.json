@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "OVERRIDE_STRUCTURE",
+      "severity": "error",
+      "file": "groups/sales/orders/group.test.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "owner: does not exist in the Group; an override cannot add it"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

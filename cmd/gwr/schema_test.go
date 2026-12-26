@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -143,24 +144,14 @@ func TestExportedSchemasAgreeWithTheGoldenCases(t *testing.T) {
 	accepted, rejected := 0, 0
 	for _, gc := range goldenCases(t) {
 		found := schemaFindings(t, gc)
-		root := gc.workDir()
-		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !(strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml")) {
-				return err
-			}
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			rel, _ := filepath.Rel(root, path)
-			rel = filepath.ToSlash(rel)
+		check := func(rel string, data []byte) {
 			docs, problems := source.Parse(rel, data)
 			if len(problems) > 0 || len(docs) == 0 {
-				return nil // LOAD_YAML: never checked against a schema
+				return // LOAD_YAML: never checked against a schema
 			}
 			first := docs[0].Root
-			if (first.Kind != source.Mapping || first.Get("apiVersion") == nil) && len(found[rel]) == 0 {
-				return nil // a data file, as the loader decides by the first document
+			if (first.Kind != source.Mapping || first.Get("apiVersion") == nil) && len(found[rel]) == 0 && rel != "<stdin>" {
+				return // a data file, as the loader decides by the first document
 			}
 			for i, doc := range docs {
 				end := 1 << 30
@@ -199,10 +190,26 @@ func TestExportedSchemasAgreeWithTheGoldenCases(t *testing.T) {
 					rejected++
 				}
 			}
+		}
+		root := gc.workDir()
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !(strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml")) {
+				return err
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(root, path)
+			check(filepath.ToSlash(rel), data)
 			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
+		}
+		if _, piped, _ := unscoped(gc.args(t)); slices.Contains(piped, "-") {
+			stdin, _ := gc.optional(t, "stdin")
+			check("<stdin>", []byte(stdin))
 		}
 	}
 	if accepted == 0 || rejected == 0 {
@@ -238,13 +245,58 @@ type schemaFinding struct {
 	Message string
 }
 
-// schemaFindings returns the SCHEMA findings of a golden case by file.
+// schemaFindings returns the SCHEMA findings of a golden case by file. A
+// case that limits the scope runs twice: without --group, --env and -f, for
+// the files of its repository, and with only its -f inputs, for those, whose
+// findings are all in scope then; standard input is "<stdin>".
 func schemaFindings(t *testing.T, gc goldenCase) map[string][]schemaFinding {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(gc.dir, "expected.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	rest, piped, scoped := unscoped(gc.args(t))
+	if !scoped {
+		return schemaFindingsOf(t, data)
+	}
+	t.Chdir(gc.workDir())
+	runWith := func(extra []string, stdin string) []byte {
+		args := append([]string{"validate"}, defaultInputs(t, gc.workDir(), extra)...)
+		args = append(append(args, "--format", "json", "--now", goldenNow), extra...)
+		var stdout, stderr bytes.Buffer
+		if exit := run(args, strings.NewReader(stdin), &stdout, &stderr); exit == exitUsage {
+			t.Fatalf("%s %q: %s", gc.name, extra, stderr.String())
+		}
+		return stdout.Bytes()
+	}
+	out := schemaFindingsOf(t, runWith(rest, ""))
+	if len(piped) == 0 {
+		return out
+	}
+	extra := slices.Clone(rest)
+	for _, p := range piped {
+		extra = append(extra, "-f", p)
+	}
+	stdin, _ := gc.optional(t, "stdin")
+	inPiped := schemaFindingsOf(t, runWith(extra, stdin))
+	for _, p := range piped {
+		key := "<stdin>"
+		if p != "-" {
+			key = path.Clean(filepath.ToSlash(p))
+		}
+		out[key] = nil
+		for file, fs := range inPiped {
+			if file == key || path.Clean(file) == key {
+				out[key] = append(out[key], fs...)
+			}
+		}
+	}
+	return out
+}
+
+// schemaFindingsOf returns the SCHEMA findings of a JSON report by file.
+func schemaFindingsOf(t *testing.T, data []byte) map[string][]schemaFinding {
+	t.Helper()
 	var report struct {
 		Findings []struct {
 			Code    string `json:"code"`
@@ -263,6 +315,28 @@ func schemaFindings(t *testing.T, gc goldenCase) map[string][]schemaFinding {
 		}
 	}
 	return out
+}
+
+// unscoped drops the options that limit the scope, with their values, and
+// returns the rest, the -f values, and whether there were any such options.
+func unscoped(args []string) (rest, piped []string, scoped bool) {
+	for i := 0; i < len(args); i++ {
+		name, value, inline := strings.Cut(args[i], "=")
+		switch name {
+		case "--group", "--env", "-f", "--file":
+			scoped = true
+			if !inline && i+1 < len(args) {
+				i++
+				value = args[i]
+			}
+			if name == "-f" || name == "--file" {
+				piped = append(piped, value)
+			}
+			continue
+		}
+		rest = append(rest, args[i])
+	}
+	return rest, piped, scoped
 }
 
 // markers are values that must never appear in any output: one for free

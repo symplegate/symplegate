@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -20,6 +22,11 @@ var errFindings = errors.New("findings fail the run")
 type validateFlags struct {
 	platforms []string
 	sources   []string
+	piped     []string
+	groups    []string
+	envs      []string
+	base      string
+	baseSet   bool
 	format    string
 	now       string
 	nowSet    bool
@@ -32,7 +39,7 @@ var runValidation = validate.Run
 func newValidateCommand() *cobra.Command {
 	var fl validateFlags
 	cmd := &cobra.Command{
-		Use:   "validate --platform <path>... [--source [<group-path>=]<path>]...",
+		Use:   "validate --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]... [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--base <dir>]",
 		Short: "Check a configuration against the resource model",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -42,12 +49,17 @@ func newValidateCommand() *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			fl.nowSet = cmd.Flags().Changed("now")
+			fl.baseSet = cmd.Flags().Changed("base")
 			return runValidate(cmd, fl)
 		},
 	}
 	f := cmd.Flags()
 	f.StringArrayVar(&fl.platforms, "platform", nil, "a file or directory with platform resources; repeatable, at least one")
 	f.StringArrayVar(&fl.sources, "source", nil, "a file or directory with groups, overrides and contracts, as [<group-path>=]<path>; repeatable")
+	f.StringArrayVarP(&fl.piped, "file", "f", nil, "a file with resources to check in place of those with the same identity, or - for standard input; repeatable")
+	f.StringArrayVar(&fl.groups, "group", nil, "check the resources of a group, its subgroups and the contracts for their APIs; comma-separated, repeatable")
+	f.StringArrayVar(&fl.envs, "env", nil, "merge and check only this environment; comma-separated, repeatable")
+	f.StringVar(&fl.base, "base", "", "a directory with the state before the change")
 	f.StringVar(&fl.format, "format", "text", "output format: text or json")
 	f.StringVar(&fl.now, "now", "", "validation date as YYYY-MM-DD (default: today in UTC)")
 	f.BoolVar(&fl.strict, "strict", false, "treat warnings as errors for the exit code")
@@ -76,7 +88,29 @@ func runValidate(cmd *cobra.Command, fl validateFlags) error {
 	if err != nil {
 		return err
 	}
-	res, err := runValidation(validate.Options{Inputs: inputs, Now: now})
+	groups, err := splitList("--group", fl.groups, true)
+	if err != nil {
+		return err
+	}
+	envs, err := splitList("--env", fl.envs, false)
+	if err != nil {
+		return err
+	}
+	if err := checkPiped(fl.piped); err != nil {
+		return err
+	}
+	if fl.baseSet && fl.base == "" {
+		return errors.New(`invalid value "" for --base: want a directory`)
+	}
+	res, err := runValidation(validate.Options{
+		Inputs: inputs,
+		Piped:  fl.piped,
+		Stdin:  cmd.InOrStdin(),
+		Groups: groups,
+		Envs:   envs,
+		Base:   fl.base,
+		Now:    now,
+	})
 	if err != nil {
 		return err
 	}
@@ -108,6 +142,50 @@ func parseInputs(platforms, sources []string) ([]load.Input, error) {
 		inputs = append(inputs, in)
 	}
 	return inputs, nil
+}
+
+// splitList splits the values of --group or --env at "," and takes each
+// item as written, without spaces removed or quotes read; a leading "/" of a
+// group is optional, and an item given twice counts once (spec 001, Scope
+// and context, Lists). An empty value or item is invalid, so that an unset
+// variable in a pipeline does not silently change what is checked. nil
+// means the option is not given.
+func splitList(option string, values []string, group bool) ([]string, error) {
+	if values == nil {
+		return nil, nil
+	}
+	out := []string{}
+	for _, v := range values {
+		for _, item := range strings.Split(v, ",") {
+			if group {
+				item = strings.TrimPrefix(item, "/")
+			}
+			if item == "" {
+				return nil, fmt.Errorf("invalid value %q for %s: an item is empty", v, option)
+			}
+			if !slices.Contains(out, item) {
+				out = append(out, item)
+			}
+		}
+	}
+	return out, nil
+}
+
+// checkPiped checks the -f values: none is empty, and standard input is read
+// at most once (spec 001, Scope and context, Combining).
+func checkPiped(values []string) error {
+	stdin := false
+	for _, v := range values {
+		switch {
+		case v == "":
+			return errors.New(`invalid value "" for -f: want a file, or - for standard input`)
+		case v == "-" && stdin:
+			return errors.New("-f - is given twice: standard input can be read only once")
+		case v == "-":
+			stdin = true
+		}
+	}
+	return nil
 }
 
 // validationDate is the value of --now, or the current date in UTC if the

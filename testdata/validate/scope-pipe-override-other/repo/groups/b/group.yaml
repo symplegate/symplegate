@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: b
+spec:
+  owner: team-b@example.com
+  apis:
+    y:
+      host: hy.example.com
+      upstream: https://y.internal

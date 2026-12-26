@@ -1,0 +1,8 @@
+--platform
+platform/
+--source
+aaa=groups/aaa/
+--source
+billing=groups/billing/
+-f
+-

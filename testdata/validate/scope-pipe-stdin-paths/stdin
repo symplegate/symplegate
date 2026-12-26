@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: support
+spec:
+  owner: team-support@example.com
+  apis:
+    found:
+      host: found.example.com
+      upstream: https://found.internal
+      openapi: groups/billing/files/invoices.yaml
+    missing:
+      host: missing.example.com
+      upstream: https://missing.internal
+      openapi: files/invoices.yaml

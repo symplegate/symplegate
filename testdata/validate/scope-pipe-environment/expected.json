@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "TRUST_SIGNER_UNKNOWN",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 13,
+      "column": 27,
+      "message": "trust.verify.bundle.signers[0]: signer \"nobody\" is not in trust.signers"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

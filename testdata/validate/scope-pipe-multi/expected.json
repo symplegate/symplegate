@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_PLAN",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 6,
+      "column": 9,
+      "message": "plan \"platinum\" does not exist in api invoices"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 39,
+      "column": 5,
+      "message": "clients: key \"Worse\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 1
+  }
+}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
@@ -91,11 +92,13 @@ func walkDocs(b *index.Built) []walkDoc {
 }
 
 // walkDoc is a document as entryWalk reads it: its kind and, for a Group
-// or a GroupOverride, its group path.
+// or a GroupOverride, its group path, and where the paths it names are
+// resolved from.
 type walkDoc struct {
-	kind  model.Kind
-	root  *source.Node
-	group groupOf
+	kind   model.Kind
+	root   *source.Node
+	group  groupOf
+	origin load.Origin
 }
 
 // resourceDocs returns the documents of the resource files, also those the
@@ -105,7 +108,7 @@ func resourceDocs(b *index.Built) []walkDoc {
 	var out []walkDoc
 	for _, r := range b.Loaded.Resources {
 		if r.Doc != nil && r.Doc.Root != nil {
-			out = append(out, walkDoc{r.Kind, r.Doc.Root, groupOf{r.Group, r.HasGroup}})
+			out = append(out, walkDoc{r.Kind, r.Doc.Root, groupOf{r.Group, r.HasGroup}, r.Origin()})
 		}
 	}
 	return out
@@ -115,9 +118,10 @@ func resourceDocs(b *index.Built) []walkDoc {
 // for a problem other than syntax, with the group path read from metadata.
 func leftOutDocs(b *index.Built) []walkDoc {
 	var out []walkDoc
-	for _, doc := range b.Loaded.LeftOut {
+	for _, ld := range b.Loaded.LeftOut {
+		doc := ld.Doc
 		k := kindOf(doc.Root)
-		d := walkDoc{kind: k, root: doc.Root}
+		d := walkDoc{kind: k, root: doc.Root, origin: ld.File.Origin()}
 		switch k {
 		case model.KindGroup:
 			d.group.path, d.group.ok = doc.Root.Get("metadata").Get("name").Text()
@@ -153,6 +157,8 @@ type entryWalk struct {
 	collect bool
 	refs    map[string][]string
 	schemas map[string][]any
+	// cur is the document the second pass is in, for the visitors.
+	cur walkDoc
 }
 
 // run walks docs in two passes: the first records the refs of every entry
@@ -166,6 +172,7 @@ func (w *entryWalk) run(docs []walkDoc) {
 			if spec == nil || spec.Kind != source.Mapping {
 				continue
 			}
+			w.cur = d
 			switch d.kind {
 			case model.KindGroup, model.KindGroupOverride:
 				w.group(spec, d.group)

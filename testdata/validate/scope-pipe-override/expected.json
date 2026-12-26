@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 8,
+      "column": 25,
+      "message": "apis.secure.upstreamTls: needs an https upstream (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

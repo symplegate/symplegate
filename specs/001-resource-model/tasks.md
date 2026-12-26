@@ -99,9 +99,9 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Scope
 
-- [ ] Separate scope and context; report findings only for units in scope; a finding about a file in a bound source belongs to the group of the source
-- [ ] `--group` (subtrees, leading `/` optional) and `--env` as comma-separated, repeatable lists; `--base`; unknown `--group` or `--env`, unreadable `--base`: exit code 2
-- [ ] `-f <file>` and `-f -`: multi-document input, replace by identity, named files resolved from the replaced resource's file or, for an added resource, from the `-f` file, findings point to `<stdin>` or the file; unreadable input and `-f -` given twice: exit code 2
+- [x] Separate scope and context; report findings only for units in scope; a finding about a file in a bound source belongs to the group of the source; a finding that involves two resources points to the side in scope, also `LOAD_DUPLICATE` (`scope-group-bound-source`, `scope-group-duplicate`)
+- [x] `--group` (subtrees, leading `/` optional) and `--env` as comma-separated, repeatable lists; `--base`; unknown `--group` or `--env`, unreadable `--base`, an empty value or item: exit code 2, in the order of spec 001, Exit codes; cases for criterion 13 (`scope-group`, `TestScopeGroupHidesOtherGroups`) and 20 (`scope-group-env`, `TestScopeListForms`), `scope-group-contracts`, `scope-group-left-out`, `scope-env`, `scope-env-left-out`; `TestScopeExitCode2`, `TestScopeOrderOfExitCode2`
+- [x] `-f <file>` (long form `--file`) and `-f -`: multi-document input, replace by identity, named files resolved from the replaced resource's file or, for an added resource, from the `-f` file, findings point to `<stdin>` or the file; unreadable input and `-f -` given twice: exit code 2; cases for criterion 15 (`scope-pipe-contract`) and 16 (`scope-pipe-host`, `scope-pipe-host-file`, `scope-pipe-host-group`), the other `scope-pipe-*` and the `scope-merge-*` cases, `TestScopePipedFileTwice`, `TestScopePipedDataFile`, `TestScopePipedFileInputs`, `TestFilesUnreadableNamedByAPipedResource`, `TestFilesPipedOpenOrigin`, `TestFilesPipedLink`; the leak test also reads standard input (`scope-pipe-credential`)
 
 ## Changed files and context
 

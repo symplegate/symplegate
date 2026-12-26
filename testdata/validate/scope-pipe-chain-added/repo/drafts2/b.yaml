@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: support
+spec:
+  owner: team-support@example.com
+  apis:
+    tickets:
+      host: tickets.example.com
+      upstream: https://tickets.internal
+      openapi: specs/x.yaml

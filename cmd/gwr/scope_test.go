@@ -1,0 +1,214 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The cases of spec 001, Scope and context, that a golden case cannot hold:
+// exit code 2, the order of its checks, and runs whose outputs are compared.
+
+const scopeEnv = `apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: %s
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+`
+
+// scopeRepo writes environments test and prod, groups billing and sales and
+// the given files into a new directory and changes into it.
+func scopeRepo(t *testing.T, files map[string]string) {
+	t.Helper()
+	dir := t.TempDir()
+	all := map[string]string{
+		"platform/environments/prod.yaml": strings.Replace(scopeEnv, "%s", "prod", 1),
+		"platform/environments/test.yaml": strings.Replace(scopeEnv, "%s", "test", 1),
+		"groups/billing/group.yaml":       "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: billing\nspec:\n  owner: team-billing@example.com\n",
+		"groups/sales/group.yaml":         "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n",
+	}
+	for name, text := range files {
+		all[name] = text
+	}
+	for name, text := range all {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+}
+
+// Every value of --group, --env, -f and --base that cannot be used is exit
+// code 2, with nothing on stdout and one line on stderr.
+func TestScopeExitCode2(t *testing.T) {
+	scopeRepo(t, map[string]string{
+		// LOAD_YAML leaves these files out, so the names they state are
+		// unknown.
+		"groups/broken/group.yaml":         "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: broken\nspec: [\n",
+		"platform/environments/stage.yaml": strings.Replace(scopeEnv, "%s", "stage", 1) + "  x: &a 1\n",
+		// a Group whose name cannot be read states none
+		"groups/listed/group.yaml": "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: [listed]\nspec:\n  owner: team-listed@example.com\n",
+	})
+	inputs := []string{"validate", "--platform", "platform/", "--source", "groups/"}
+	for _, tt := range []struct {
+		name   string
+		args   []string
+		stderr string
+	}{
+		{name: "empty group", args: []string{"--group", ""}, stderr: `gwr: invalid value "" for --group: an item is empty`},
+		{name: "empty group item", args: []string{"--group", "sales,"}, stderr: `gwr: invalid value "sales," for --group: an item is empty`},
+		{name: "group of only a slash", args: []string{"--group", "/"}, stderr: `gwr: invalid value "/" for --group: an item is empty`},
+		{name: "empty group next to another", args: []string{"--group", "", "--group", "sales"}, stderr: `gwr: invalid value "" for --group: an item is empty`},
+		{name: "empty env", args: []string{"--env", ""}, stderr: `gwr: invalid value "" for --env: an item is empty`},
+		{name: "empty env item", args: []string{"--env", "test,,prod"}, stderr: `gwr: invalid value "test,,prod" for --env: an item is empty`},
+		{name: "empty env next to another", args: []string{"--env", "", "--env", "prod"}, stderr: `gwr: invalid value "" for --env: an item is empty`},
+		{name: "env with a space", args: []string{"--env", "test, prod"}, stderr: `gwr: unknown value " prod" for --env: no Environment of that name is among the inputs`},
+		{name: "env in quotes", args: []string{"--env", `"prod"`}, stderr: `gwr: unknown value "\"prod\"" for --env: no Environment of that name is among the inputs`},
+		{name: "unknown group", args: []string{"--group", "suport"}, stderr: `gwr: unknown value "suport" for --group: no Group of that name is among the inputs`},
+		{name: "unknown subgroup", args: []string{"--group", "sales/orders"}, stderr: `gwr: unknown value "sales/orders" for --group: no Group of that name is among the inputs`},
+		{name: "group of a broken file", args: []string{"--group", "broken"}, stderr: `gwr: unknown value "broken" for --group: no Group of that name is among the inputs`},
+		{name: "group whose name cannot be read", args: []string{"--group", "listed"}, stderr: `gwr: unknown value "listed" for --group: no Group of that name is among the inputs`},
+		{name: "unknown env", args: []string{"--env", "dev"}, stderr: `gwr: unknown value "dev" for --env: no Environment of that name is among the inputs`},
+		{name: "env of a broken file", args: []string{"--env", "stage"}, stderr: `gwr: unknown value "stage" for --env: no Environment of that name is among the inputs`},
+		{name: "env in other letter case", args: []string{"--env", "Prod"}, stderr: `gwr: unknown value "Prod" for --env: no Environment of that name is among the inputs`},
+		{name: "empty -f", args: []string{"-f", ""}, stderr: `gwr: invalid value "" for -f: want a file, or - for standard input`},
+		{name: "empty --file", args: []string{"--file="}, stderr: `gwr: invalid value "" for -f: want a file, or - for standard input`},
+		{name: "standard input twice", args: []string{"-f", "-", "--file", "-"}, stderr: "gwr: -f - is given twice: standard input can be read only once"},
+		{name: "missing -f", args: []string{"-f", "drafts/missing.yaml"}, stderr: "gwr: cannot read -f drafts/missing.yaml: "},
+		{name: "-f of a directory", args: []string{"-f", "groups"}, stderr: "gwr: cannot read -f groups: "},
+		{name: "empty base", args: []string{"--base", ""}, stderr: `gwr: invalid value "" for --base: want a directory`},
+		{name: "missing base", args: []string{"--base", "old"}, stderr: "gwr: cannot read --base old: "},
+		{name: "base of a file", args: []string{"--base", "groups/billing/group.yaml"}, stderr: "gwr: --base groups/billing/group.yaml is not a directory"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			exit := run(append(append([]string{}, inputs...), tt.args...), strings.NewReader(""), &stdout, &stderr)
+			got := stderr.String()
+			if exit != exitUsage || stdout.Len() > 0 || !strings.HasPrefix(got, tt.stderr) || strings.Count(got, "\n") != 1 {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, one line starting with %q", exit, stdout.String(), got, tt.stderr)
+			}
+		})
+	}
+}
+
+// Where several cases of exit code 2 apply, the first in the order of spec
+// 001, Exit codes, is printed: the command line, the inputs, --base, the
+// -f inputs in the order given, unknown --group values, then unknown --env
+// values.
+func TestScopeOrderOfExitCode2(t *testing.T) {
+	scopeRepo(t, nil)
+	for _, tt := range []struct {
+		name   string
+		args   []string
+		stderr string
+	}{
+		{name: "empty item before no platform", args: []string{"--group", "sales,"}, stderr: `gwr: invalid value "sales," for --group`},
+		{name: "standard input twice before no platform", args: []string{"-f", "-", "-f", "-"}, stderr: "gwr: -f - is given twice"},
+		{name: "empty base before an unreadable input", args: []string{"--platform", "missing/", "--base", ""}, stderr: `gwr: invalid value "" for --base`},
+		{name: "empty -f before an unreadable input", args: []string{"--platform", "missing/", "-f", ""}, stderr: `gwr: invalid value "" for -f`},
+		{name: "empty platform before no platform", args: []string{"--platform", "", "--base", "old"}, stderr: `gwr: invalid value "" for --platform`},
+		{name: "no platform before base", args: []string{"--source", "groups/", "--base", "old"}, stderr: "gwr: --platform is required"},
+		{name: "unreadable input before base", args: []string{"--platform", "missing/", "--base", "old"}, stderr: "gwr: cannot read --platform missing/: "},
+		{name: "base before -f", args: []string{"--platform", "platform/", "--base", "old", "-f", "drafts/a.yaml"}, stderr: "gwr: cannot read --base old: "},
+		{name: "-f in the order given", args: []string{"--platform", "platform/", "-f", "drafts/b.yaml", "-f", "drafts/a.yaml"}, stderr: "gwr: cannot read -f drafts/b.yaml: "},
+		{name: "-f before unknown group", args: []string{"--platform", "platform/", "--group", "suport", "-f", "drafts/a.yaml"}, stderr: "gwr: cannot read -f drafts/a.yaml: "},
+		{name: "unknown group before unknown env", args: []string{"--platform", "platform/", "--source", "groups/", "--env", "dev", "--group", "suport"}, stderr: `gwr: unknown value "suport" for --group`},
+		{name: "first unknown group", args: []string{"--platform", "platform/", "--source", "groups/", "--group", "sales,suport", "--group", "biling"}, stderr: `gwr: unknown value "suport" for --group`},
+		{name: "first unknown env", args: []string{"--platform", "platform/", "--source", "groups/", "--env", "prod,stage", "--env", "dev"}, stderr: `gwr: unknown value "stage" for --env`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			exit := run(append([]string{"validate"}, tt.args...), strings.NewReader(""), &stdout, &stderr)
+			got := stderr.String()
+			if exit != exitUsage || stdout.Len() > 0 || !strings.HasPrefix(got, tt.stderr) || strings.Count(got, "\n") != 1 {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, one line starting with %q", exit, stdout.String(), got, tt.stderr)
+			}
+		})
+	}
+}
+
+// caseRepo is the absolute path of the repository of a golden case.
+func caseRepo(t *testing.T, name string) string {
+	t.Helper()
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "validate", name, "repo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// runCase runs gwr validate in a repository of a golden case and returns
+// stdout and the exit code.
+func runCase(t *testing.T, repo string, stdin string, args ...string) (string, int) {
+	t.Helper()
+	t.Chdir(repo)
+	var stdout, stderr bytes.Buffer
+	all := append([]string{"validate", "--platform", "platform/", "--source", "groups/", "--format", "json", "--now", goldenNow}, args...)
+	exit := run(all, strings.NewReader(stdin), &stdout, &stderr)
+	if stderr.Len() > 0 {
+		t.Fatalf("%q: stderr %q", args, stderr.String())
+	}
+	return stdout.String(), exit
+}
+
+// Criterion 13: the error in sales/orders that the golden case scope-group
+// hides with --group billing is there without it.
+func TestScopeGroupHidesOtherGroups(t *testing.T) {
+	got, exit := runCase(t, caseRepo(t, "scope-group"), "")
+	if exit != exitFindings || !strings.Contains(got, `"code": "GROUP_OWNER"`) || !strings.Contains(got, "groups/sales/orders/group.yaml") {
+		t.Errorf("without --group: exit %d, output %s; want the GROUP_OWNER of sales/orders", exit, got)
+	}
+}
+
+// Criterion 20: lists can be given with commas or by repeating the option, a
+// leading / of a group is optional, and an item given twice counts once.
+func TestScopeListForms(t *testing.T) {
+	repo := caseRepo(t, "scope-group-env")
+	want, exit := runCase(t, repo, "", "--group", "sales", "--env", "test,prod")
+	if exit != exitFindings {
+		t.Fatalf("exit %d, want 1", exit)
+	}
+	for _, args := range [][]string{
+		{"--group", "/sales", "--env", "test", "--env", "prod"},
+		{"--group=sales,/sales", "--env", "prod,test,prod"},
+		{"--group", "sales", "--group", "sales", "--env=prod", "--env", "test"},
+	} {
+		if got, _ := runCase(t, repo, "", args...); got != want {
+			t.Errorf("%q: output\n%s\nwant\n%s", args, got, want)
+		}
+	}
+}
+
+// An -f value is cleaned like other paths: written the same, two values are
+// one input, read once. A ".." stays, so drafts/../drafts/contract.yaml is
+// another input, whose document replaces the earlier one with its identity;
+// the earlier file then holds nothing in scope and is not counted.
+func TestScopePipedFileTwice(t *testing.T) {
+	repo := caseRepo(t, "scope-pipe-path-clean")
+	once, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml")
+	twice, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml", "-f", "./drafts//contract.yaml")
+	if once != twice {
+		t.Errorf("twice:\n%s\nwant\n%s", twice, once)
+	}
+	other, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml", "-f", "drafts/../drafts/contract.yaml")
+	if want := strings.ReplaceAll(once, `"drafts/contract.yaml"`, `"drafts/../drafts/contract.yaml"`); other != want {
+		t.Errorf("with ..:\n%s\nwant\n%s", other, want)
+	}
+	// The repeated value is read at the place of the first, so the valid
+	// contract, given after it, replaces it.
+	valid, _ := runCase(t, repo, "", "-f", "drafts/valid.yaml")
+	if got, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml", "-f", "drafts/valid.yaml", "-f", "./drafts/contract.yaml"); got != valid {
+		t.Errorf("repeated after another:\n%s\nwant\n%s", got, valid)
+	}
+}
