@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gateway",
+  "description": "What the workload of a gateway needs, and which APIs it serves (spec 011).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": { "const": "gatewright.org/v1alpha1" },
+    "kind": { "const": "Gateway" },
+    "metadata": {
+      "$ref": "policy.json#/$defs/metadata",
+      "properties": { "name": { "$ref": "#/$defs/noDoubleHyphen" } }
+    },
+    "spec": {
+      "allOf": [{ "$ref": "#/$defs/spec" }, { "$ref": "#/$defs/required" }]
+    }
+  },
+  "$defs": {
+    "spec": {
+      "description": "The structure of Gateway.spec without required fields, shared with GatewayOverride.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "apis": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "selector": { "$ref": "policybinding.json#/$defs/selector" },
+            "groups": { "$ref": "#/$defs/groupPaths" }
+          }
+        },
+        "bundles": {
+          "description": "The names of the bundles and the groups each contains.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/noDoubleHyphen" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "groups": { "$ref": "#/$defs/groupPaths" },
+              "except": { "$ref": "#/$defs/groupPaths" }
+            }
+          }
+        },
+        "policyContainers": {
+          "description": "Names of definitions with a local block; which form is allowed is checked by REF_FORM.",
+          "type": "array",
+          "items": { "$ref": "policy.json#/$defs/definitionRef" }
+        },
+        "logging": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "level": { "$ref": "#/$defs/level" },
+            "policies": {
+              "description": "A level per definition; the keys are definition references of the form name (REF_FORM).",
+              "type": "object",
+              "propertyNames": { "$ref": "policy.json#/$defs/definitionRef" },
+              "additionalProperties": { "$ref": "#/$defs/level" }
+            }
+          }
+        },
+        "listener": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+            "trustedProxies": { "$ref": "#/$defs/count" },
+            "maxConnections": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "bundle": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": { "$ref": "#/$defs/repository" },
+            "allowedSources": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/allowedSource" }
+            }
+          }
+        },
+        "envoy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": { "$ref": "policydefinition.json#/$defs/image" },
+            "digest": { "$ref": "policydefinition.json#/$defs/digest" },
+            "maxSubscriptions": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": { "$ref": "policydefinition.json#/$defs/image" },
+            "digest": { "$ref": "policydefinition.json#/$defs/digest" },
+            "pollInterval": { "$ref": "#/$defs/pollInterval" },
+            "credentialRefreshInterval": { "$ref": "#/$defs/credentialRefreshInterval" },
+            "ca": { "type": "string" }
+          }
+        },
+        "drainTime": { "$ref": "#/$defs/drainTime" },
+        "replicas": { "$ref": "#/$defs/count" },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "envoy": { "$ref": "policydefinition.json#/$defs/resources" },
+            "agent": { "$ref": "policydefinition.json#/$defs/resources" },
+            "services": {
+              "description": "By the name of a local service; which exist is checked by GATEWAY_SERVICE_UNKNOWN.",
+              "type": "object",
+              "additionalProperties": { "$ref": "policydefinition.json#/$defs/resources" }
+            }
+          }
+        },
+        "kubernetes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "serviceAccount": { "$ref": "group.json#/$defs/api/properties/host" },
+            "registrySecret": { "$ref": "group.json#/$defs/api/properties/host" },
+            "credentialsVolume": { "$ref": "#/$defs/volume" },
+            "monitoringNamespaces": {
+              "type": "array",
+              "items": { "$ref": "group.json#/$defs/name" }
+            }
+          }
+        }
+      }
+    },
+    "required": {
+      "description": "The fields a Gateway requires; a GatewayOverride requires none of them.",
+      "required": ["apis", "bundle", "envoy", "agent"],
+      "properties": {
+        "apis": { "required": ["selector"] },
+        "bundles": {
+          "additionalProperties": { "required": ["groups"] }
+        },
+        "bundle": { "required": ["repository"] },
+        "envoy": { "required": ["image", "digest"] },
+        "agent": { "required": ["image", "digest"] }
+      }
+    },
+    "noDoubleHyphen": {
+      "description": "A name without --, which joins the names of a gateway and a bundle; its other characters are checked by LOAD_NAME.",
+      "type": "string",
+      "pattern": "^-?(?:[^-]-?)*$"
+    },
+    "groupPaths": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/groupPath" }
+    },
+    "groupPath": {
+      "description": "The path of a group, without a leading /.",
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?(?:/[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?)*$"
+    },
+    "level": { "enum": ["error", "warning", "info", "debug"] },
+    "count": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+    "positive": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "repository": {
+      "description": "An OCI repository without tag and digest: [host[:port]/]path.",
+      "type": "string",
+      "pattern": "^(?:[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?)*(?::[0-9]+)?/)?[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$"
+    },
+    "allowedSource": {
+      "description": "A repository or only a host with an optional port, each with an optional / at the end.",
+      "type": "string",
+      "pattern": "^(?:[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?)*(?::[0-9]+)?|(?:[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?)*(?::[0-9]+)?/)?[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*)/?$"
+    },
+    "pollInterval": {
+      "description": "At least 5s (spec 004).",
+      "type": "string",
+      "pattern": "^0*(?:(?:[5-9][0-9]{3}|[1-9][0-9]{4,})ms|(?:[5-9]|[1-9][0-9]+)s|[1-9][0-9]*[mh])$"
+    },
+    "credentialRefreshInterval": {
+      "description": "At least 1m (spec 004).",
+      "type": "string",
+      "pattern": "^0*(?:(?:[6-9][0-9]{4}|[1-9][0-9]{5,})ms|(?:[6-9][0-9]|[1-9][0-9]{2,})s|[1-9][0-9]*[mh])$"
+    },
+    "drainTime": {
+      "description": "Whole seconds, because Envoy and Kubernetes take no fractions.",
+      "type": "string",
+      "pattern": "^[0-9]+[smh]$"
+    },
+    "volume": {
+      "description": "One volume source of a kind that the Pod Security Standard restricted allows; what stands below it is passed on unchanged.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "configMap": { "type": "object" },
+        "csi": { "type": "object" },
+        "downwardAPI": { "type": "object" },
+        "emptyDir": { "type": "object" },
+        "ephemeral": { "type": "object" },
+        "persistentVolumeClaim": { "type": "object" },
+        "projected": { "type": "object" },
+        "secret": { "type": "object" }
+      }
+    }
+  }
+}

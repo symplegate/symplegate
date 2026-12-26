@@ -23,9 +23,9 @@ import (
 
 // Index holds the resources of one variant: the base group.yaml files, or
 // their merge with the overrides of one environment. Platform resources and
-// contracts are not merged, so every variant shares them; the contracts of
-// an API that does not exist in the environment are left out of its
-// variant.
+// contracts are not merged, so every variant shares them, except that a
+// Gateway has overrides of its own; the contracts of an API that does not
+// exist in the environment are left out of its variant.
 type Index struct {
 	// Base is true for the base variant. An environment may be named ""
 	// (LOAD_NAME leaves it in), so Env alone does not tell.
@@ -47,6 +47,17 @@ type Index struct {
 	Exemptions       map[string]*model.Exemption
 	LabelDefinitions map[string]*model.LabelDefinition
 	Rulesets         map[string]*model.Ruleset
+	// Gateways by name, as they are, and GatewayOverrides in the order of
+	// their files; every variant shares them.
+	Gateways         map[string]*model.Gateway
+	GatewayOverrides []*load.Resource
+	// GatewayVariants are the gateways of the variant, sorted by name and
+	// bundle: as they are in the base, and in an environment merged with
+	// their overrides, once per bundle.
+	GatewayVariants []*GatewayVariant
+	// Gateway is the one of them that a rule judges, nil for a rule that
+	// does not judge a single gateway (ForGateway).
+	Gateway *GatewayVariant
 	// targets are the identities of the documents the load stage left out
 	// that still count as reference targets.
 	targets map[model.Identity]bool
@@ -54,8 +65,9 @@ type Index struct {
 	// targets, by name.
 	leftDefinitions map[string][]string
 	// overridden holds the position of every node of the GroupOverrides
-	// merged into the variant with the unit of its override, nil for the
-	// base (FromOverride, OverrideUnit).
+	// merged into the variant, and of the GatewayOverrides that name no
+	// bundle, with the unit of its override, nil for the base (FromOverride,
+	// OverrideUnit).
 	overridden map[finding.Position]finding.Unit
 	// overrides are the groups that have an override in the environment
 	// that the load stage does not leave out, nil for the base.
@@ -150,7 +162,9 @@ type builder struct {
 	groups map[string]*load.Resource
 	// overrides are the active GroupOverride resources by environment.
 	overrides map[string][]*load.Resource
-	findings  []finding.Finding
+	// gateways are the active Gateway resources by name.
+	gateways map[string]*load.Resource
+	findings []finding.Finding
 }
 
 func (bl *builder) build() []finding.Finding {
@@ -164,6 +178,7 @@ func (bl *builder) build() []finding.Finding {
 		Exemptions:       map[string]*model.Exemption{},
 		LabelDefinitions: map[string]*model.LabelDefinition{},
 		Rulesets:         map[string]*model.Ruleset{},
+		Gateways:         map[string]*model.Gateway{},
 		targets:          map[model.Identity]bool{},
 		leftDefinitions:  map[string][]string{},
 		brokenInterfaces: map[*model.PolicyDefinition]bool{},
@@ -172,6 +187,7 @@ func (bl *builder) build() []finding.Finding {
 	bl.base = base
 	bl.groups = map[string]*load.Resource{}
 	bl.overrides = map[string][]*load.Resource{}
+	bl.gateways = map[string]*load.Resource{}
 	known := map[string]bool{} // the names of every Environment, also of those left out
 	for _, r := range bl.built.Loaded.Resources {
 		// A resource whose identity cannot be read states no identity: it is
@@ -203,19 +219,29 @@ func (bl *builder) build() []finding.Finding {
 			}
 		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(base.Gateways)) {
+		base.GatewayVariants = append(base.GatewayVariants, &GatewayVariant{Gateway: base.Gateways[name]})
+	}
 	bl.built.Base = base
 	for _, env := range slices.Sorted(maps.Keys(base.Environments)) {
 		if bl.envs == nil || bl.envs[env] {
 			bl.built.Environments = append(bl.built.Environments, bl.variant(env))
 		}
 	}
-	for _, env := range slices.Sorted(maps.Keys(bl.overrides)) {
-		if known[env] {
-			continue
-		}
-		for _, o := range bl.overrides[env] {
+	unknown := func(o *load.Resource) {
+		if !known[o.ID.Environment] {
 			n := o.Doc.Root.Get("metadata").Get("environment")
-			bl.findings = append(bl.findings, at(merge.CodeEnvironment, n, []finding.Unit{o.Unit()}, "metadata.environment: environment %q does not exist", env))
+			bl.findings = append(bl.findings, at(merge.CodeEnvironment, n, []finding.Unit{o.Unit()}, "metadata.environment: environment %q does not exist", o.ID.Environment))
+		}
+	}
+	for _, env := range slices.Sorted(maps.Keys(bl.overrides)) {
+		for _, o := range bl.overrides[env] {
+			unknown(o)
+		}
+	}
+	for _, o := range base.GatewayOverrides {
+		if o.ID.HasEnvironment {
+			unknown(o)
 		}
 	}
 	return bl.findings
@@ -226,6 +252,10 @@ func (bl *builder) add(r *load.Resource) {
 	base := bl.base
 	if r.Kind == model.KindGroupOverride {
 		bl.overrides[r.ID.Environment] = append(bl.overrides[r.ID.Environment], r)
+		return
+	}
+	if r.Kind == model.KindGatewayOverride {
+		base.GatewayOverrides = append(base.GatewayOverrides, r)
 		return
 	}
 	switch x := model.Decode(bl.source(r)).(type) {
@@ -251,6 +281,9 @@ func (bl *builder) add(r *load.Resource) {
 		base.LabelDefinitions[r.ID.Name] = x
 	case *model.Ruleset:
 		base.Rulesets[r.ID.Name] = x
+	case *model.Gateway:
+		base.Gateways[r.ID.Name] = x
+		bl.gateways[r.ID.Name] = r
 	}
 }
 
@@ -297,6 +330,7 @@ func (bl *builder) variant(env string) *Index {
 			mark(o.Doc.Root.Get("spec"), o.Unit(), ix.overridden)
 		}
 	}
+	ix.GatewayVariants = bl.gatewayVariants(env, ix.overridden)
 	ix.Contracts = nil
 	for _, c := range bl.base.Contracts {
 		if a, st := bl.base.API(c.API.V); st == Found && !a.In(env) {

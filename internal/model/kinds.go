@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// APIVersion is the apiVersion of every resource of spec 001.
+// APIVersion is the apiVersion of every resource.
 const APIVersion = "gatewright.org/v1alpha1"
 
 // Kind is the kind of a resource.
@@ -22,6 +22,8 @@ const (
 	KindExemption        Kind = "Exemption"
 	KindLabelDefinition  Kind = "LabelDefinition"
 	KindRuleset          Kind = "Ruleset"
+	KindGateway          Kind = "Gateway"
+	KindGatewayOverride  Kind = "GatewayOverride"
 )
 
 // KindInfo describes one kind.
@@ -61,6 +63,8 @@ var kinds = map[Kind]KindInfo{
 	KindExemption:        {Platform: true, Schema: "exemption.json"},
 	KindLabelDefinition:  {Platform: true, Schema: "labeldefinition.json"},
 	KindRuleset:          {Platform: true, Schema: "ruleset.json", NameKeyedMaps: [][]string{{"rules"}}},
+	KindGateway:          {Platform: true, Schema: "gateway.json", NameKeyedMaps: [][]string{{"bundles"}}},
+	KindGatewayOverride:  {Platform: true, Schema: "gatewayoverride.json"},
 }
 
 // Lookup returns the description of a kind.
@@ -69,7 +73,7 @@ func Lookup(kind string) (KindInfo, bool) {
 	return info, ok
 }
 
-// Kinds returns the kinds of spec 001, sorted by name.
+// Kinds returns the kinds of resources, sorted by name.
 func Kinds() []Kind {
 	out := make([]Kind, 0, len(kinds))
 	for k := range kinds {
@@ -82,7 +86,9 @@ func Kinds() []Kind {
 // Identity is what makes a resource unique (spec 001, Inputs): kind and
 // metadata.name, plus metadata.version for a PolicyDefinition;
 // metadata.group and metadata.environment for a GroupOverride, which has no
-// name of its own; client and api for a Contract.
+// name of its own; client and api for a Contract; metadata.gateway,
+// metadata.environment and metadata.bundle for a GatewayOverride, where a
+// missing environment or bundle counts as a value of its own (spec 011).
 type Identity struct {
 	Kind        Kind
 	Name        string
@@ -91,6 +97,11 @@ type Identity struct {
 	Environment string
 	Client      string
 	API         string
+	Gateway     string
+	Bundle      string
+	// HasEnvironment and HasBundle tell, for a GatewayOverride, a missing
+	// environment or bundle from one named "".
+	HasEnvironment, HasBundle bool
 }
 
 // Group is the group a resource belongs to: the name of a Group, the group
@@ -116,6 +127,15 @@ func (id Identity) String() string {
 		return "Contract " + id.Client + " for " + id.API
 	case KindGroupOverride:
 		return "GroupOverride " + id.GroupPath + " for " + id.Environment
+	case KindGatewayOverride:
+		s := "GatewayOverride " + id.Gateway + " for"
+		if id.HasEnvironment {
+			s += " " + id.Environment
+		}
+		if id.HasBundle {
+			s += " bundle " + id.Bundle
+		}
+		return s
 	case KindPolicyDefinition:
 		return "PolicyDefinition " + id.Name + " " + id.Version
 	}

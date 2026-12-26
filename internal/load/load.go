@@ -70,15 +70,15 @@ func (f *File) YAMLData() bool {
 type Resource struct {
 	File *File
 	Doc  *source.Document
-	// Kind is the value of kind; Known is true if it is a kind of spec 001.
+	// Kind is the value of kind; Known is true if gwr knows it.
 	Kind  model.Kind
 	Info  model.KindInfo
 	Known bool
 	// KindNode is the value of kind.
 	KindNode *source.Node
 	// ID is the identity, if HasID; IDNode is the value that states it:
-	// metadata.name, metadata.group of a GroupOverride, or spec.api of a
-	// Contract.
+	// metadata.name, metadata.group of a GroupOverride, metadata.gateway of a
+	// GatewayOverride, or spec.api of a Contract.
 	ID     model.Identity
 	HasID  bool
 	IDNode *source.Node
@@ -481,8 +481,9 @@ func fileUnit(f *File) finding.Unit {
 
 // Unit is the scope unit of a resource: its group, with the environment of
 // a GroupOverride; its contract, grouped by the group in its api or else by
-// its bound source; its platform identity, with the name of an
-// Environment; or the unit of its file if its identity cannot be read.
+// its bound source; its platform identity, with the name of an Environment
+// or the environment of a GatewayOverride, if it names one; or the unit of
+// its file if its identity cannot be read.
 func (r *Resource) Unit() finding.Unit {
 	if !r.HasID {
 		return fileUnit(r.File)
@@ -504,6 +505,8 @@ func (r *Resource) Unit() finding.Unit {
 		return u
 	case model.KindEnvironment:
 		return finding.Unit{Kind: finding.UnitPlatform, Key: r.ID.String(), Env: r.ID.Name, HasEnv: true}
+	case model.KindGatewayOverride:
+		return finding.Unit{Kind: finding.UnitPlatform, Key: r.ID.String(), Env: r.ID.Environment, HasEnv: r.ID.HasEnvironment}
 	}
 	return finding.Unit{Kind: finding.UnitPlatform, Key: r.ID.String()}
 }
@@ -647,6 +650,23 @@ func identity(kind model.Kind, root *source.Node) (model.Identity, *source.Node,
 		e, oke := meta.Get("environment").Text()
 		id.GroupPath, id.Environment = g, e
 		return id, groupNode, ok && oke
+	case model.KindGatewayOverride:
+		// a missing environment or bundle is a value of its own, but one of
+		// them is needed (spec 011)
+		gatewayNode := meta.Get("gateway")
+		var ok bool
+		id.Gateway, ok = gatewayNode.Text()
+		if n := meta.Get("environment"); n != nil {
+			var okEnv bool
+			id.Environment, okEnv = n.Text()
+			id.HasEnvironment, ok = true, ok && okEnv
+		}
+		if n := meta.Get("bundle"); n != nil {
+			var okBundle bool
+			id.Bundle, okBundle = n.Text()
+			id.HasBundle, ok = true, ok && okBundle
+		}
+		return id, gatewayNode, ok && (id.HasEnvironment || id.HasBundle)
 	}
 	nameNode := meta.Get("name")
 	name, ok := nameNode.Text()
@@ -735,9 +755,9 @@ func (l *loader) checkNames() {
 		}
 		units := []finding.Unit{r.Unit()}
 		meta := r.Doc.Root.Get("metadata")
-		// A Contract and a GroupOverride have no name of their own; a
-		// metadata.name there is SCHEMA only.
-		if n := meta.Get(groupField(r.Kind)); n != nil && r.Kind != model.KindContract {
+		// A Contract, a GroupOverride and a GatewayOverride have no name of
+		// their own; a metadata.name there is SCHEMA only.
+		if n := meta.Get(groupField(r.Kind)); n != nil && r.Kind != model.KindContract && r.Kind != model.KindGatewayOverride {
 			if name, ok := n.Text(); ok {
 				if r.Kind == model.KindGroup || r.Kind == model.KindGroupOverride {
 					for _, seg := range strings.Split(name, "/") {
@@ -750,9 +770,17 @@ func (l *loader) checkNames() {
 				}
 			}
 		}
-		if n := meta.Get("environment"); n != nil && r.Kind == model.KindGroupOverride {
-			if env, ok := n.Text(); ok && !model.ValidName(env) {
-				l.addOf(r, at(CodeLoadName, n, units, "metadata.environment: %q is not a valid name (%s)", env, nameRule))
+		var refers []string // the names of other resources in metadata
+		switch r.Kind {
+		case model.KindGroupOverride:
+			refers = []string{"environment"}
+		case model.KindGatewayOverride:
+			refers = []string{"gateway", "environment", "bundle"}
+		}
+		for _, field := range refers {
+			n := meta.Get(field)
+			if name, ok := n.Text(); ok && !model.ValidName(name) {
+				l.addOf(r, at(CodeLoadName, n, units, "metadata.%s: %q is not a valid name (%s)", field, name, nameRule))
 			}
 		}
 		spec := r.Doc.Root.Get("spec")

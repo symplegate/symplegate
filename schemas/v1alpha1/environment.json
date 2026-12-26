@@ -33,7 +33,12 @@
           "required": ["method", "role"],
           "properties": {
             "method": { "const": "kubernetes" },
-            "role": { "type": "string" }
+            "role": { "type": "string" },
+            "audience": {
+              "description": "The audience of the token the agent logs in with (spec 011).",
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         "pathPrefix": { "type": "string" }

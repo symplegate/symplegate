@@ -1,0 +1,29 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata: { name: main, labels: { tier: production } }
+spec:
+  apis: { selector: { tier: production }, groups: [billing] }
+  bundles:
+    finance: { groups: [billing], except: [billing/reports] }
+  policyContainers: [rate-limit]
+  logging: { level: warning, policies: { rate-limit: debug } }
+  listener: { port: 8080, trustedProxies: 1, maxConnections: 10000 }
+  bundle: { repository: registry.internal/bundles/main, allowedSources: [registry.internal/policies] }
+  envoy: { image: "envoyproxy/envoy:v1.40.2", digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", maxSubscriptions: 60 }
+  agent:
+    image: registry.internal/gateway-agent:0.1.0
+    digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    pollInterval: 30s
+    credentialRefreshInterval: 5m
+    ca: files/ca.pem
+  drainTime: 30s
+  replicas: 2
+  resources:
+    envoy: { cpu: "1", memory: 1Gi }
+    agent: { cpu: 100m, memory: 128Mi }
+    services: { rate-limit: { cpu: 500m, memory: 512Mi } }
+  kubernetes:
+    serviceAccount: gateway
+    registrySecret: registry
+    credentialsVolume: { secret: { secretName: gateway-credentials } }
+    monitoringNamespaces: [monitoring]

@@ -29,9 +29,16 @@ var forms = map[string]string{
 	"policydefinition.json#/$defs/version":                           "a version MAJOR.MINOR.PATCH of digits without leading zeros",
 	"policydefinition.json#/$defs/image":                             "an OCI image reference without digest, such as registry.example.com/team/image:1.0.0",
 	"policydefinition.json#/$defs/digest":                            "sha256: followed by 64 lower-case hexadecimal digits",
-	"policydefinition.json#/$defs/quantity":                          "a Kubernetes quantity, such as 500m or 256Mi",
+	"policydefinition.json#/$defs/quantity":                          "a Kubernetes quantity greater than 0, such as 500m or 256Mi",
 	"policydefinition.json#/$defs/implementation/properties/timeout": "a whole number of ms, s, m or h, such as 200ms",
 	"policydefinition.json#/$defs/interface/properties/capabilities/items/properties/when": "config. followed by the name of a property",
+	"gateway.json#/$defs/noDoubleHyphen":                                                   "a name without --",
+	"gateway.json#/$defs/groupPath":                                                        "a group path without a leading /: names of lower-case letters, digits and hyphens, joined by /",
+	"gateway.json#/$defs/repository":                                                       "an OCI repository without tag and digest, such as registry.example.com/team/bundles",
+	"gateway.json#/$defs/allowedSource":                                                    "an OCI repository without tag and digest, or only a host with an optional port",
+	"gateway.json#/$defs/pollInterval":                                                     "a whole number of ms, s, m or h, of at least 5s",
+	"gateway.json#/$defs/credentialRefreshInterval":                                        "a whole number of ms, s, m or h, of at least 1m",
+	"gateway.json#/$defs/drainTime":                                                        "a whole number of s, m or h, such as 30s",
 }
 
 // formats describes each format the kind schemas and the metaschema of a
@@ -162,6 +169,9 @@ func describe(k jsonschema.ErrorKind, schemaURL string) string {
 		}
 		return fmt.Sprintf("must have at least %d entries", k.Want)
 	case *kind.MaxProperties:
+		if k.Want == 1 {
+			return "must have only one entry"
+		}
 		return fmt.Sprintf("must have at most %d entries", k.Want)
 	case *kind.Minimum:
 		return "must be at least " + number(k.Want)
@@ -443,18 +453,25 @@ func (ks *kindSchemas) falseReason(schemaURL string) string {
 	if !ok {
 		return "not allowed here"
 	}
-	parent := fragment
-	if i := strings.LastIndex(parent, "/properties/"); i >= 0 {
+	// the closest branch around the field, also around an object that holds it
+	for parent := fragment; ; {
+		i := strings.LastIndex(parent, "/properties/")
+		if i < 0 {
+			break
+		}
 		parent = parent[:i]
+		if c, ok := ks.thenCondition(base + file + "#" + parent); ok {
+			return "not allowed with " + c.phrase()
+		}
+		if i := strings.LastIndex(parent, "/dependentSchemas/"); i >= 0 && !strings.Contains(parent[i+len("/dependentSchemas/"):], "/") {
+			return "not allowed with " + parent[i+len("/dependentSchemas/"):]
+		}
 	}
-	if c, ok := ks.thenCondition(base + file + "#" + parent); ok {
-		return "not allowed with " + c.phrase()
-	}
-	if i := strings.LastIndex(parent, "/dependentSchemas/"); i >= 0 {
-		return "not allowed with " + parent[i+len("/dependentSchemas/"):]
-	}
-	if file == "groupoverride.json" {
+	switch file {
+	case "groupoverride.json":
 		return "not allowed in a GroupOverride"
+	case "gatewayoverride.json":
+		return "not allowed in a GatewayOverride"
 	}
 	return "not allowed here"
 }
