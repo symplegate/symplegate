@@ -70,9 +70,50 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 
 ## Acceptance
 
-- [ ] Test repository with all examples of this spec, golden `explain` output per route and environment
-- [ ] One golden test case per rule; the codes of both specs are exactly the defined ones
-- [ ] Determinism test
-- [ ] Performance: 3 environments, groups three levels deep, 10 platform and 20 group bindings, 5 exemptions and 50 contracts with different expiry dates on the spec 001 benchmark repository, under 2 seconds
-- [ ] Every acceptance criterion names its test
-- [ ] Set status in `spec.md` to "implemented"
+- [x] Test repository with all examples of this spec, golden `explain` output per route and environment
+- [x] One golden test case per rule; the codes of both specs are exactly the defined ones
+- [x] Determinism test
+- [x] Performance: 3 environments, groups three levels deep, 10 platform and 20 group bindings, 5 exemptions and 50 contracts with different expiry dates on the spec 001 benchmark repository, under 2 seconds
+- [x] Every acceptance criterion names its test
+- [x] Set status in `spec.md` to "implemented"
+
+## Acceptance criteria and their tests
+
+Golden cases are those of `testdata/validate/`, run by `TestGolden`, and after "explain" those of `testdata/explain/` with their run, run by `TestExplainGolden`; the other names are Go tests or CI jobs.
+
+| Criterion | Tests |
+| --- | --- |
+| 1 | `policy-examples`; explain `example/invoices`, `orders`, `invoices-route`, `invoices-default`, `orders-route`, `orders-default`; CI job `smoke` |
+| 2 | `TestEveryDefinedCodeHasACase`, `TestSpecCodesAreDefined`; `resolve-allow-expired`, `resolve-allow-expired-group` |
+| 3 | explain `example/route`; `resolve-loosened` |
+| 4 | explain `limits/levels`; `resolve-loosened`, `resolve-locked` |
+| 5 | explain `limits/bindings`; `resolve-conflict` |
+| 6 | `resolve-forbidden` |
+| 7 | `resolve-require-forbid-conflict`; `TestProhibitions` |
+| 8 | `TestMatches`, `TestParse`; explain `example/binding` |
+| 9 | `label-value`, `selector-value`, `resolve-requirement-unmet` |
+| 10 | explain `override-group/group-binding-above`, `example/orders`, `example/invoices` |
+| 11 | explain `findings-policies/api`; `TestNamedPolicyLookup` |
+| 12 | explain `example/invoices`; `policy-phase-outside-binding` |
+| 13 | `TestOrder` |
+| 14 | explain `example/orders`, `example/slices-route`; `policy-examples-expired` |
+| 15 | `exemption-not-exemptible`, `exemption-level`, `exemption-scope` |
+| 16 | `TestInstances`, `TestOrder`; explain `config/api`; `resolve-locked` |
+| 17 | explain `place/orders`, `place/invoices`, `place/offers`; `resolve-conflict-phase`, `policy-phase-outside-binding` |
+| 18 | `incident-logging`, `incident-logging-expired`; explain `incident-logging/before`, `incident-logging/after`; `exemption-not-exemptible-allow` |
+| 19 | `resolve-dependency-replaced` |
+| 20 | `resolve-slice-forbid-capability`, `resolve-slice-pipe-capability` |
+| 21 | explain `contracts/api`, `contracts/one-env`, `changes/slices`; `TestContracts` |
+| 22 | explain `example/binding`, `binding-own/group` |
+| 23 | `TestExplainGolden` (runs every case twice), explain `example/slices` and the other runs with `--slices` |
+| 24 | CI jobs `test-offline` and `smoke`; `TestWithoutGit`; `make guard-imports` |
+| 25 | `TestPerformance` |
+| 26 | explain `example/slices`, `example/slices-route`, `example/slices-later`, `example/slices-second-contract`, `gone/slices`; `TestSlices` |
+| 27 | `resolve-slice-config` |
+| 28 | explain `instances/all`; `resolve-drop-environments`, `resolve-drop-unknown`, `resolve-requirement-unmet`, `resolve-slice-drop` |
+| 29 | `resolve-dependency`, `def-fact-unprovided` |
+| 30 | `policy-name-reserved` |
+| 31 | `policy-config-cidr`, `policy-config-duration`, `plan-rate-limit-duration`, `def-schema-invalid-duration` |
+| 32 | `resolve-loosened-reference`, explain `merge-reference/tighter`; `def-merge` |
+| 33 | `resolve-scope-group`, `resolve-label-override-all` |
+| 34 | `resolve-incomplete-selector`; explain `left-out/elsewhere` |
