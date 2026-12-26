@@ -25,16 +25,40 @@
       "message": "apis.invoices.policies[4].id: apis.invoices.policies[2] has the same id"
     },
     {
+      "code": "RESOLVE_AMBIGUOUS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 20,
+      "message": "apis.invoices.routes[0].policies[0].ref: could belong to several instances of its definition, see apis.invoices.policies[0]; an id solves this on billing:invoices /invoices (in prod)"
+    },
+    {
+      "code": "RESOLVE_AMBIGUOUS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 27,
+      "column": 20,
+      "message": "apis.invoices.routes[1].policies[0].ref: could belong to several instances of its definition, see apis.invoices.policies[0]; an id solves this on billing:invoices /reports (in prod)"
+    },
+    {
       "code": "POLICY_DUPLICATE_IN_CHAIN",
       "severity": "warning",
       "file": "groups/billing/group.yaml",
       "line": 29,
       "column": 20,
       "message": "apis.invoices.routes[1].policies[1].ref: definition \"rate-limit\" is also in apis.invoices.routes[1].policies[0], and neither has an id"
+    },
+    {
+      "code": "RESOLVE_AMBIGUOUS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 29,
+      "column": 20,
+      "message": "apis.invoices.routes[1].policies[1].ref: could belong to several instances of its definition, see apis.invoices.policies[0]; an id solves this on billing:invoices /reports (in prod)"
     }
   ],
   "summary": {
-    "errors": 0,
+    "errors": 3,
     "warnings": 4,
     "files": 3
   }

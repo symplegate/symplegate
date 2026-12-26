@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 8,
+      "column": 7,
+      "message": "require[0].config: per is missing on 5 routes (first: sales:orders /bb) (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

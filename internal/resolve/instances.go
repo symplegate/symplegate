@@ -1,0 +1,331 @@
+package resolve
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strconv"
+
+	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/source"
+)
+
+// Instance is a policy of a route chain, built from the entries that
+// contribute to it (spec 002, Building instances).
+type Instance struct {
+	ID         string
+	Definition *model.PolicyDefinition
+	// Entries are in the order of the cascade, without those left out by
+	// RESOLVE_VERSION_CONFLICT.
+	Entries []*Entry
+	// Directions are the directions it runs in, request first, and Phases
+	// its phase in each.
+	Directions []string
+	Phases     map[string]string
+	// Config is the merged config, filled in, nil if it is unknown because
+	// of an error.
+	Config *Value
+	// ambiguous is set after RESOLVE_AMBIGUOUS, conflict after
+	// RESOLVE_VERSION_CONFLICT: its config is not checked as a whole.
+	ambiguous, conflict bool
+	// phaseFault is set if one of its phases has an error, so that its place
+	// in the order is not certain.
+	phaseFault bool
+}
+
+// Required reports whether a binding contributes to the instance.
+func (i *Instance) Required() bool { return i.firstRequired() != nil }
+
+func (i *Instance) firstRequired() *Entry {
+	for _, e := range i.Entries {
+		if e.Binding != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+// instanceKey says which entries form one instance: ref entries without id
+// by the name of their definition, those with an id by the id, and policy
+// entries by the named policy they use.
+type instanceKey struct {
+	kind, name string
+	policy     *model.Entry
+}
+
+func (e *Entry) plain() bool { return e.Target.Policy == nil && e.Entry.ID.Node == nil }
+
+func keyOf(e *Entry) instanceKey {
+	switch {
+	case e.Target.Policy != nil:
+		return instanceKey{"policy", e.Entry.Policy.V, e.Target.Policy}
+	case e.Entry.ID.Node != nil:
+		return instanceKey{"id", e.ID, nil}
+	}
+	return instanceKey{"ref", e.Definition.ID.Name, nil}
+}
+
+// group forms the instances of a route chain from its entries, which are in
+// the order of the cascade, and gives them their ids. It returns them in the
+// order of their first entries, and one RESOLVE_AMBIGUOUS per entry that
+// could belong to two instances and per instance whose id another one has.
+func group(entries []*Entry) ([]*Instance, []*Problem) {
+	var out []*Instance
+	var problems []*Problem
+	byKey := map[instanceKey]*Instance{}
+	add := func(e *Entry) *Instance {
+		i := &Instance{ID: e.ID, Entries: []*Entry{e}}
+		out = append(out, i)
+		return i
+	}
+	// split holds the definitions that the first list with one has several
+	// times: each of these entries has an instance of its own.
+	split := map[string]bool{}
+	for _, e := range entries {
+		k := keyOf(e)
+		i := byKey[k]
+		switch {
+		case i == nil:
+			byKey[k] = add(e)
+		case !e.plain():
+			i.Entries = append(i.Entries, e)
+		case i.Entries[0].sameList(e):
+			split[k.name] = true
+			add(e)
+		case split[k.name] || slices.ContainsFunc(i.Entries, e.sameList):
+			problems = append(problems, ambiguous(e, i.Entries[0], false))
+			add(e).ambiguous = true
+		default:
+			i.Entries = append(i.Entries, e)
+		}
+	}
+	taken := map[string]*Instance{}
+	var again []*Instance
+	for _, i := range out {
+		if i.ambiguous {
+			again = append(again, i)
+			continue
+		}
+		if first := taken[i.ID]; first != nil {
+			problems = append(problems, ambiguous(i.Entries[0], first.Entries[0], true))
+			i.ambiguous = true
+			again = append(again, i)
+			continue
+		}
+		taken[i.ID] = i
+	}
+	for _, i := range again {
+		i.ID = free(unnumbered(i.ID), taken)
+		taken[i.ID] = i
+	}
+	return out, problems
+}
+
+// free returns an id with the next free suffix.
+func free(name string, taken map[string]*Instance) string {
+	for n := 2; ; n++ {
+		if id := name + "#" + strconv.Itoa(n); taken[id] == nil {
+			return id
+		}
+	}
+}
+
+// ambiguous reports the entry e because of the earlier entry other: it could
+// belong to the instance of that entry or to another one of its definition,
+// or sameID, it gives its instance the id that the instance of that entry
+// has.
+func ambiguous(e, other *Entry, sameID bool) *Problem {
+	a, b := e.naming(), other.naming()
+	text := func(see string) string {
+		if sameID {
+			return "gives its instance the same id as " + see + "; another name or id solves this"
+		}
+		return "could belong to several instances of its definition, see " + see + "; an id solves this"
+	}
+	return &Problem{
+		Code:     codeAmbiguous,
+		Severity: finding.Error,
+		Places: []Place{
+			e.place(a.Node, "%s: %s", a.Path, text(other.seenFrom(e))),
+			other.place(b.Node, "%s: %s cannot be told apart from this entry", b.Path, e.seenFrom(other)),
+		},
+		About: func(g *model.Group) string {
+			a, b := e.seenIn(g), other.seenIn(g)
+			if a == b {
+				return fmt.Sprintf("policy %s: two entries of %s cannot be told apart", unnumbered(e.ID), a)
+			}
+			return fmt.Sprintf("policy %s: %s cannot be told apart from %s", unnumbered(e.ID), a, b)
+		},
+		Bindings: bindingsOf(e, other),
+	}
+}
+
+// versions leaves out the entries of an instance that resolve to another
+// definition or version than its first one, each a RESOLVE_VERSION_CONFLICT.
+func (i *Instance) versions() []*Problem {
+	first := i.Entries[0]
+	i.Definition = first.Definition
+	var out []*Problem
+	var kept []*Entry
+	for _, e := range i.Entries {
+		if e.Definition == first.Definition {
+			kept = append(kept, e)
+			continue
+		}
+		i.conflict = true
+		a, b := e.target(), first.target()
+		of, is := versionOf(e.Definition), versionOf(first.Definition)
+		out = append(out, &Problem{
+			Code:     codeVersionConflict,
+			Severity: finding.Error,
+			Places: []Place{
+				e.place(a.Node, "%s: resolves to %s, but %s to %s", a.Path, of, first.seenFrom(e), is),
+				first.place(b.Node, "%s: resolves to %s, but %s to %s", b.Path, is, e.seenFrom(first), of),
+			},
+			About: func(g *model.Group) string {
+				a, b := e.seenIn(g), first.seenIn(g)
+				if a == b {
+					return fmt.Sprintf("policy %s: two entries of %s resolve to %s and %s", i.ID, a, is, of)
+				}
+				return fmt.Sprintf("policy %s: %s resolves to %s, but %s to %s", i.ID, a, of, b, is)
+			},
+			Bindings: bindingsOf(e, first),
+		})
+	}
+	i.Entries = kept
+	return out
+}
+
+func versionOf(d *model.PolicyDefinition) string { return d.ID.Name + "@" + d.ID.Version }
+
+// phases sets the directions of an instance and its phase in each (spec 002,
+// Building instances, steps 5 and 6): the one that the platform bindings of
+// the chain set, through phase in require or a matching place, or else the
+// defaultPhase of the definition. Every phase that differs from the first
+// one in the order of the cascade is a RESOLVE_CONFLICT.
+func (i *Instance) phases(places []*placed) []*Problem {
+	for _, d := range []string{model.Request, model.Response} {
+		if slices.ContainsFunc(i.Entries, func(e *Entry) bool { return slices.Contains(e.own, d) }) {
+			i.Directions = append(i.Directions, d)
+		}
+	}
+	type setting struct {
+		b      *Binding
+		phases map[string]phaseAt
+	}
+	var all []setting // of each binding, require before place, in the order of the lists
+	for _, e := range i.Entries {
+		i.phaseFault = i.phaseFault || e.phaseFault
+		if e.phases != nil {
+			all = append(all, setting{e.Binding, e.phases})
+		}
+	}
+	for _, p := range places {
+		if p.matches(i.Definition) {
+			i.phaseFault = i.phaseFault || p.fault
+			all = append(all, setting{p.binding, p.phases})
+		}
+	}
+	slices.SortStableFunc(all, func(a, b setting) int {
+		_, x := a.b.level()
+		_, y := b.b.level()
+		return cmp.Or(cmp.Compare(x, y), cmp.Compare(a.b.Name, b.b.Name))
+	})
+	i.Phases = map[string]string{}
+	var out []*Problem
+	type pair struct {
+		phase *source.Node
+		first *Binding
+	}
+	reported := map[pair]bool{}
+	for _, d := range i.Directions {
+		var first *phaseAt
+		var by *Binding
+		for _, s := range all {
+			p, ok := s.phases[d]
+			switch {
+			case !ok:
+			case first == nil:
+				first, by = &p, s.b
+			case p.name != first.name:
+				i.phaseFault = true
+				if at := (pair{p.node, by}); !reported[at] {
+					reported[at] = true
+					out = append(out, i.phaseConflict(p, *first, s.b, by))
+				}
+			}
+		}
+		if first != nil {
+			i.Phases[d] = first.name
+			continue
+		}
+		phase, ok := defaultPhase(i.Definition, d)
+		i.Phases[d] = phase
+		i.phaseFault = i.phaseFault || !ok
+	}
+	return out
+}
+
+// phaseConflict reports the phase p of the binding a, which differs from
+// the first one, of the binding b.
+func (i *Instance) phaseConflict(p, first phaseAt, a, b *Binding) *Problem {
+	see := func(from, to *Binding, path string) string {
+		if from == to {
+			return path
+		}
+		return "binding " + to.FullName()
+	}
+	name := i.Definition.ID.Name
+	return &Problem{
+		Code:     codeConflict,
+		Severity: finding.Error,
+		Places: []Place{
+			{Node: p.node, Text: fmt.Sprintf("%s: policy %s has another phase in %s", p.path, name, see(a, b, first.path)), Units: a.Units, Parts: []*source.Node{p.node}},
+			{Node: first.node, Text: fmt.Sprintf("%s: policy %s has another phase in %s", first.path, name, see(b, a, p.path)), Units: b.Units, Parts: []*source.Node{first.node}},
+		},
+		About: func(*model.Group) string {
+			if a == b {
+				return fmt.Sprintf("policy %s: binding %s sets different phases", name, a.FullName())
+			}
+			return fmt.Sprintf("policy %s: binding %s and binding %s set different phases", name, b.FullName(), a.FullName())
+		},
+		Bindings: []*Binding{a, b},
+	}
+}
+
+// placed is an item of the place of a platform binding.
+type placed struct {
+	binding *Binding
+	ref     model.DefinitionRef
+	phases  map[string]phaseAt
+	fault   bool
+}
+
+func (p *placed) matches(d *model.PolicyDefinition) bool {
+	return d.ID.Name == p.ref.Name && (p.ref.Form == model.FormName || p.ref.Matches(d.ID.Version))
+}
+
+// places reads the place of a platform binding, false if one of its items is
+// left out because of an error.
+func (r *Resolver) places(b *Binding) ([]*placed, bool) {
+	if b.Group != nil {
+		return nil, true
+	}
+	var out []*placed
+	complete := true
+	for _, p := range b.Place.V {
+		ref, ok := reference(p.Ref, nameOrMajor)
+		if !ok {
+			complete = false
+			continue
+		}
+		if known, _ := r.ix.MatchingDefinitions(ref); len(known) == 0 {
+			complete = false
+			continue
+		}
+		phases, faults := placePhases(r.ix, p)
+		out = append(out, &placed{b, ref, phases, len(faults) > 0})
+	}
+	return out, complete
+}

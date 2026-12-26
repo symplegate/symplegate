@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: early
+spec:
+  selector: {}
+  place:
+    - ref: waf
+      phase: auth
+  reason: An example

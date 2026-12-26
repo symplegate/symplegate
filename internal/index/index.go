@@ -64,6 +64,11 @@ type Index struct {
 	// without a readable one, used or left out, that have no Group among the
 	// inputs.
 	ungrouped map[string]bool
+	// brokenInterfaces are the definitions with a SCHEMA finding in their
+	// interface outside the configSchema.
+	brokenInterfaces map[*model.PolicyDefinition]bool
+	// unmerged is true for the result of Unmerged.
+	unmerged bool
 	// configSchemas caches the compiled configSchema of each definition;
 	// every variant shares it, as it shares the definitions.
 	configSchemas map[*model.PolicyDefinition]*compiledConfig
@@ -161,6 +166,7 @@ func (bl *builder) build() []finding.Finding {
 		Rulesets:         map[string]*model.Ruleset{},
 		targets:          map[model.Identity]bool{},
 		leftDefinitions:  map[string][]string{},
+		brokenInterfaces: map[*model.PolicyDefinition]bool{},
 		configSchemas:    map[*model.PolicyDefinition]*compiledConfig{},
 	}
 	bl.base = base
@@ -232,6 +238,9 @@ func (bl *builder) add(r *load.Resource) {
 		base.Environments[r.ID.Name] = x
 	case *model.PolicyDefinition:
 		base.Definitions[r.ID.Name] = append(base.Definitions[r.ID.Name], x)
+		if slices.ContainsFunc(bl.built.Violations[r], inInterface) {
+			base.brokenInterfaces[x] = true
+		}
 	case *model.Policy:
 		base.Policies[r.ID.Name] = x
 	case *model.PolicyBinding:
@@ -243,6 +252,13 @@ func (bl *builder) add(r *load.Resource) {
 	case *model.Ruleset:
 		base.Rulesets[r.ID.Name] = x
 	}
+}
+
+// inInterface reports whether a SCHEMA finding of a PolicyDefinition lies in
+// its interface, but not in the configSchema.
+func inInterface(v schema.Violation) bool {
+	l := v.Location
+	return len(l) >= 2 && l[0] == "spec" && l[1] == "interface" && (len(l) == 2 || l[2] != "configSchema")
 }
 
 func (bl *builder) source(r *load.Resource) model.Source {

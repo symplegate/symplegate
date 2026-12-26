@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 11,
+      "column": 25,
+      "message": "apis.orders.policies[0].ref: policy hmac: config: region is required with user on sales:orders default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 11,
+      "column": 25,
+      "message": "apis.orders.policies[0].ref: policy hmac: config: token is required with user on sales:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 1
+  }
+}

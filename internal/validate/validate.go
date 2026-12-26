@@ -186,6 +186,7 @@ func Run(o Options) (Result, error) {
 	}
 	ctx := index.RuleContext{Now: o.Now, Platform: o.Platform}
 	found = append(found, collectRules(built.Variants(), append(slices.Clone(rules), files.rules()...), ctx, masked)...)
+	resolved := resolution(built, files, unreadBindings(loaded, dropped), masked)
 	if files.err != nil {
 		return Result{}, files.err
 	}
@@ -202,7 +203,7 @@ func Run(o Options) (Result, error) {
 		}
 		s.selectChanged(lines, dir, built, files)
 	}
-	res := Result{Findings: finding.Sort(s.report(found)), Files: s.files(loaded, dropped)}
+	res := Result{Findings: finding.Sort(append(s.report(found), s.resolved(resolved)...)), Files: s.files(loaded, dropped)}
 	for _, f := range loaded.Piped {
 		res.Piped = append(res.Piped, f.Path)
 	}

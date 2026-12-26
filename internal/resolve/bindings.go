@@ -3,6 +3,7 @@ package resolve
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
@@ -12,6 +13,9 @@ import (
 // Binding is a binding with its selector read.
 type Binding struct {
 	*model.Binding
+	// Name is the name of the PolicyBinding, or the key of the binding in
+	// its group.
+	Name string
 	// Group is the group the binding is written in, nil on the platform.
 	Group *model.Group
 	Units []finding.Unit
@@ -26,8 +30,8 @@ type Binding struct {
 // name, then those of the groups by path and name.
 func Bindings(ix *index.Index) []*Binding {
 	var out []*Binding
-	add := func(g *model.Group, units []finding.Unit, spec *model.Binding) {
-		b := &Binding{Binding: spec, Group: g, Units: units}
+	add := func(g *model.Group, name string, units []finding.Unit, spec *model.Binding) {
+		b := &Binding{Binding: spec, Name: name, Group: g, Units: units}
 		if !b.LeftOut() {
 			b.Expressions, b.Problems = ReadSelector(ix, spec.Selector)
 		}
@@ -35,7 +39,7 @@ func Bindings(ix *index.Index) []*Binding {
 	}
 	for _, name := range slices.Sorted(maps.Keys(ix.PolicyBindings)) {
 		b := ix.PolicyBindings[name]
-		add(nil, b.Units, b.Spec)
+		add(nil, name, b.Units, b.Spec)
 	}
 	for _, path := range slices.Sorted(maps.Keys(ix.Groups)) {
 		g := ix.Groups[path]
@@ -43,10 +47,36 @@ func Bindings(ix *index.Index) []*Binding {
 			continue
 		}
 		for _, name := range slices.Sorted(maps.Keys(g.PolicyBindings.V)) {
-			add(g, g.Units, g.PolicyBindings.V[name])
+			add(g, name, g.Units, g.PolicyBindings.V[name])
 		}
 	}
 	return out
+}
+
+// FullName names the binding in messages and in the resolved model: a
+// binding of a group with the path of the group.
+func (b *Binding) FullName() string {
+	if b.Group == nil {
+		return b.Name
+	}
+	return b.Group.Path + ":" + b.Name
+}
+
+// level returns the level of the entries that the binding requires and its
+// rank in the cascade: within the platform or a group, a binding without
+// environments ranks above one with (spec 002, Cascade).
+func (b *Binding) level() (Level, int) {
+	limited := 0
+	if b.Environments.Node != nil {
+		limited = 1
+	}
+	switch {
+	case b.Group != nil:
+		return LevelGroup, rankGroup + 2*strings.Count(b.Group.Path, "/") + limited
+	case limited == 1:
+		return LevelEnvironment, rankPlatform + limited
+	}
+	return LevelPlatform, rankPlatform
 }
 
 // LeftOut reports whether a finding on the binding or its selector leaves

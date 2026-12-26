@@ -1,6 +1,14 @@
 {
   "findings": [
     {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 10,
+      "column": 27,
+      "message": "apis.invoices.policies[0].config: requests is missing on billing:invoices default (in prod)"
+    },
+    {
       "code": "POLICY_CONFIG",
       "severity": "error",
       "file": "groups/billing/group.prod.yaml",
@@ -15,10 +23,18 @@
       "line": 12,
       "column": 42,
       "message": "apis.invoices.policies[0].config.per: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 39,
+      "message": "apis.invoices.policies[1].config: requests is missing on billing:invoices default (in test)"
     }
   ],
   "summary": {
-    "errors": 2,
+    "errors": 4,
     "warnings": 0,
     "files": 5
   }

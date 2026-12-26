@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-billing@example.com
+  policies:
+    early: { ref: throttle@1 }
+    late: { ref: burst@1 }
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      policies:
+        - policy: early

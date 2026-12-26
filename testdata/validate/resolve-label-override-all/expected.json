@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/b-all.yaml",
+      "line": 9,
+      "column": 36,
+      "message": "require[0].config.per: sets another value than binding a-partner on the same level on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

@@ -67,11 +67,22 @@ func TestPerformance(t *testing.T) {
 					fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  client: %s:g%02d-c%d\n  api: %s:a%d\n  plan: basic\n", paths[client], client, k%clients, path, a))
 			}
 		}
+		if g%5 < 2 {
+			fmt.Fprintf(&b, "  policyBindings:\n    limits:\n      selector: {}\n      require:\n        - ref: networks@1\n          config: { allow: [10.%d.0.0/16], mode: reject }\n        - ref: gwr-rate-limit@1\n          config: { requests: %d }\n      reason: An example\n", g/5, 50-g%5)
+		}
 		write("groups/"+path+"/group.yaml", b.String())
 		write("groups/"+path+"/group.prod.yaml", fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: %s\n  environment: prod\nspec:\n  apis:\n    a0:\n      upstream: https://a0-g%02d.prod.internal\n", path, g))
 	}
 	if len(paths) != 50 {
 		t.Fatalf("%d groups, want 50", len(paths))
+	}
+	// A third environment, 10 platform bindings and, above, 20 in groups
+	// (spec 002, criterion 25).
+	write("platform/environments/stage.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Environment\nmetadata: { name: stage }\nspec: { secretStore: { type: env } }\n")
+	write("platform/policy-definitions/networks/1.0.0.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: PolicyDefinition\nmetadata: { name: networks, version: 1.0.0 }\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n"+
+		"    configSchema: { type: object, required: [allow], properties: { allow: { type: array, items: { type: string, x-type: cidr }, x-merge: intersect }, mode: { enum: [report, reject], x-merge: max, default: report } } }\n  implementation: { type: envoy, filter: envoy.filters.http.rbac }\n")
+	for i := range 10 {
+		write(fmt.Sprintf("platform/policy-bindings/b%d.yaml", i), fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: PolicyBinding\nmetadata: { name: b%d }\nspec:\n  selector: { gatewright.org/group: \"Under [t%d, t%d, t%d]\" }\n  require:\n    - ref: networks@1\n      config: { allow: [10.0.0.0/8, 192.168.0.0/16] }\n    - ref: gwr-rate-limit@1\n      config: { requests: %d, per: 1s }\n  reason: An example\n", i, i, (i+1)%10, (i+2)%10, 100+i))
 	}
 	t.Chdir(dir)
 	var stdout, stderr bytes.Buffer
@@ -81,7 +92,7 @@ func TestPerformance(t *testing.T) {
 	if exit != 0 {
 		t.Fatalf("exit %d, want 0\n%s%s", exit, stdout.String(), stderr.String())
 	}
-	if want := "0 errors, 0 warnings in 605 files\n"; stdout.String() != want {
+	if want := "0 errors, 0 warnings in 617 files\n"; stdout.String() != want {
 		t.Errorf("got %q, want %q", stdout.String(), want)
 	}
 	t.Logf("validated in %v", elapsed)

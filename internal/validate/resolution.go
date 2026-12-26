@@ -1,0 +1,311 @@
+package validate
+
+import (
+	"cmp"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/andreaseri/gatewright/internal/source"
+)
+
+// The findings of resolution (spec 002, Reporting). They do not go through
+// the collector of the rules: a finding has an ordered list of places, and
+// which one it points to, how many route chains it names and which
+// environments depends on the scope.
+
+// knowledge tells resolution what the Files stage knows of a config.
+type knowledge struct{ files *files }
+
+func (k knowledge) File(n *source.Node) (string, bool) {
+	res, ok := k.files.lookup(n)
+	return res.Abs, !ok || res.Problem == load.PathOK
+}
+
+func (k knowledge) Credential(n *source.Node) bool { return k.files.credential[pos(n)] }
+
+// chainFinding is a finding of resolution in one route chain of one
+// environment.
+type chainFinding struct {
+	code     finding.Code
+	severity finding.Severity
+	// places are the places of the finding, the key of the API last.
+	places []finding.Finding
+	// ownAPI is true if the last place is the key of the API.
+	ownAPI bool
+	env    string
+	chain  chainKey
+	// route is the name of the route in this environment.
+	route string
+}
+
+// chainKey identifies a route chain in every environment.
+type chainKey struct {
+	group, api string
+	route      resolve.RouteKey
+}
+
+// compareChains orders route chains as the resolved model does.
+func compareChains(a, b chainKey) int {
+	return cmp.Or(cmp.Compare(a.group, b.group), cmp.Compare(a.api, b.api), a.route.Compare(b.route))
+}
+
+// resolution resolves every API in every environment that is checked and
+// returns what it finds, masked, with every place already moved to the
+// override that causes it. unread says where a resource may be that cannot
+// be read.
+func resolution(b *index.Built, files *files, unread []resolve.Region, masked func(finding.Finding) finding.Finding) []chainFinding {
+	know, cache := knowledge{files}, resolve.NewCache()
+	var out []chainFinding
+	for _, ix := range b.Environments {
+		found := problems(ix, resolve.New(ix, know, cache, unread))
+		m := mover{ix: ix, base: b.Base}
+		if slices.ContainsFunc(found, func(f chainProblem) bool { return overridden(ix, f.group.Path) }) {
+			unmerged := ix.Unmerged(b.Base)
+			m.compare(problems(unmerged, resolve.New(unmerged, know, cache, unread)))
+			m.targets(found)
+		}
+		for _, f := range found {
+			out = append(out, m.finding(f, masked))
+		}
+	}
+	return out
+}
+
+// chainProblem is a problem in a route chain of an API.
+type chainProblem struct {
+	*resolve.Problem
+	group *model.Group
+	api   *model.API
+	chain *resolve.Chain
+}
+
+// problems resolves every API of a variant that can be resolved, in the
+// order of the resolved model.
+func problems(ix *index.Index, r *resolve.Resolver) []chainProblem {
+	var out []chainProblem
+	for _, g := range sortedGroups(ix) {
+		for _, a := range apis(ix, g) {
+			if !resolve.Resolvable(ix, g, a) {
+				continue
+			}
+			for _, c := range r.API(g, a).Chains {
+				for _, p := range c.Problems {
+					out = append(out, chainProblem{p, g, a, c})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// places returns the places of a problem, the key of the API last.
+func (f chainProblem) places() []resolve.Place {
+	places := slices.Clone(f.Places)
+	if last, ok := f.At(f.group, f.api); ok {
+		places = append(places, last)
+	}
+	return places
+}
+
+// overridden reports whether an override is merged into a group or into one
+// above it.
+func overridden(ix *index.Index, path string) bool {
+	for p, ok := path, true; ok; p, ok = model.ParentGroup(p) {
+		if ix.Overridden(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// mover moves the places of findings to the overrides that cause them
+// (spec 002, Overrides).
+type mover struct {
+	ix, base *index.Index
+	// before holds the places of the findings that the environment has
+	// without any override.
+	before map[seenKey]bool
+	// to is where a place moves to, the same for every API that has it: to
+	// the first value of an override that takes part in one of them.
+	to map[seenKey]finding.Position
+}
+
+func placeKey(code finding.Code, pl resolve.Place) seenKey {
+	return seenKey{code, pos(pl.Node), pl.Text}
+}
+
+// compare takes the findings of the environment without the overrides.
+func (m *mover) compare(without []chainProblem) {
+	m.before = map[seenKey]bool{}
+	for _, f := range without {
+		for _, pl := range f.places() {
+			m.before[placeKey(f.Code, pl)] = true
+		}
+	}
+}
+
+// targets decides where the places of the findings move to that occur only
+// after merging: if one lies in group.yaml and one of the values that take
+// part comes from the override of the same group, to the first of these
+// values.
+func (m *mover) targets(all []chainProblem) {
+	m.to = map[seenKey]finding.Position{}
+	for _, f := range all {
+		for _, pl := range f.places() {
+			k := placeKey(f.Code, pl)
+			if m.before[k] || pl.Group == nil || m.ix.FromOverride(pos(pl.Node)) {
+				continue
+			}
+			for _, n := range slices.Concat(pl.Parts, f.Parts, m.labels(f)) {
+				for _, q := range positions(n) {
+					if u, ok := m.ix.OverrideUnit(q); !ok || u.Group != pl.Group.Path {
+						continue
+					}
+					if to, ok := m.to[k]; !ok || finding.ComparePosition(q, to) < 0 {
+						m.to[k] = q
+					}
+				}
+			}
+		}
+	}
+}
+
+// labels returns the labels of the API that the selector of a binding in
+// the problem reads and that the binding would not match with the values of
+// group.yaml.
+func (m *mover) labels(f chainProblem) []*source.Node {
+	var out []*source.Node
+	before := resolve.Labels(f.group.Path, m.base.Groups[f.group.Path].APIs.V[f.api.Name])
+	for _, b := range f.Bindings {
+		for key, e := range b.Expressions {
+			if (resolve.Selector{key: e}).Matches(before) {
+				continue
+			}
+			if v, ok := f.api.Labels.V[key]; ok && v.Node != nil {
+				out = append(out, v.Node)
+			}
+		}
+	}
+	return out
+}
+
+func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Finding) chainFinding {
+	o := chainFinding{
+		code: f.Code, severity: f.Severity, env: m.ix.Env, ownAPI: f.About != nil,
+		chain: chainKey{f.group.Path, f.api.Name, f.chain.Key}, route: f.chain.Name(),
+	}
+	for _, pl := range f.places() {
+		x := masked(finding.Finding{Code: f.Code, Severity: f.Severity, Position: pos(pl.Node), Message: pl.Text, Units: pl.Units})
+		if to, ok := m.to[placeKey(f.Code, pl)]; ok {
+			x.Position = to
+		}
+		o.places = append(o.places, withOverrideUnits(x, m.ix))
+	}
+	return o
+}
+
+// reported is a finding of resolution at the place chosen for it.
+type reported struct {
+	finding.Finding
+	envs []string
+	// chains holds the name of the route of each route chain.
+	chains map[chainKey]string
+}
+
+// resolved returns the findings of resolution in scope as they are reported
+// (spec 002, Reporting): each cause once, at its first place that is in
+// scope for an environment it occurs in, with the environments for which one
+// of its places is, and the route chains that have it there. At the key of
+// an API it is one finding per API.
+func (s *scope) resolved(all []chainFinding) []finding.Finding {
+	var causes [][]chainFinding
+	byCause := map[string]int{}
+	for _, o := range all {
+		fixed := o.places
+		if o.ownAPI {
+			fixed = fixed[:len(fixed)-1]
+		}
+		var k strings.Builder
+		fmt.Fprintf(&k, "%s", o.code)
+		for _, f := range fixed {
+			fmt.Fprintf(&k, "\x00%s:%d:%d\x00%s", f.File, f.Line, f.Column, f.Message)
+		}
+		n, ok := byCause[k.String()]
+		if !ok {
+			n = len(causes)
+			byCause[k.String()] = n
+			causes = append(causes, nil)
+		}
+		causes[n] = append(causes[n], o)
+	}
+	var out []*reported
+	byKey := map[seenKey]*reported{}
+	add := func(f finding.Finding, o chainFinding) {
+		k := keyOf(f)
+		r, ok := byKey[k]
+		if !ok {
+			r = &reported{Finding: f, chains: map[chainKey]string{}}
+			byKey[k] = r
+			out = append(out, r)
+		}
+		if !slices.Contains(r.envs, o.env) {
+			r.envs = append(r.envs, o.env)
+		}
+		if _, ok := r.chains[o.chain]; !ok {
+			r.chains[o.chain] = o.route
+		}
+	}
+	for _, cause := range causes {
+		// The environments for which one of the places is in scope.
+		counts := map[string]bool{}
+		first := -1
+		for _, o := range cause {
+			for n, f := range o.places {
+				if !s.inEnv(f.Units, o.env) {
+					continue
+				}
+				counts[o.env] = true
+				if (n < len(o.places)-1 || !o.ownAPI) && (first < 0 || n < first) {
+					first = n
+				}
+			}
+		}
+		for _, o := range cause {
+			switch last := len(o.places) - 1; {
+			case !counts[o.env]:
+			case first >= 0:
+				add(o.places[first], o)
+			case s.inEnv(o.places[last].Units, o.env):
+				add(o.places[last], o)
+			}
+		}
+	}
+	fs := make([]finding.Finding, 0, len(out))
+	for _, r := range out {
+		fs = append(fs, r.suffixed())
+	}
+	return fs
+}
+
+// suffixed is the finding with its route chains and environments.
+func (r *reported) suffixed() finding.Finding {
+	f := r.Finding
+	f.Units, f.Parts, f.Other = nil, nil, nil
+	first := slices.MinFunc(slices.Collect(maps.Keys(r.chains)), compareChains)
+	route := first.group + ":" + first.api + " " + r.chains[first]
+	if len(r.chains) == 1 {
+		f.Message += " on " + route
+	} else {
+		f.Message += fmt.Sprintf(" on %d routes (first: %s)", len(r.chains), route)
+	}
+	slices.Sort(r.envs)
+	f.Message += " (in " + strings.Join(r.envs, ", ") + ")"
+	return f
+}

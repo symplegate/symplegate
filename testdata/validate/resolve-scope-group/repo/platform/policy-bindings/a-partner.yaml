@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: a-partner
+spec:
+  selector: { exposure: partner, gatewright.org/group: 'NotIn [sales/x]', team: DoesNotExist }
+  require:
+    - ref: rate-limit@1
+      config: { requests: 100, per: 1s }
+  reason: An example

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DROP_UNKNOWN",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 17,
+      "message": "apis.invoices.routes[0].drop[0]: neither the API nor a binding has the policy \"jwt-auth\" on billing:invoices GET /health (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

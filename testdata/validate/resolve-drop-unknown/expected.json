@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DROP_UNKNOWN",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 18,
+      "message": "apis.invoices.routes[0].drop[0]: neither the API nor a binding has the policy \"waf\" on billing:invoices GET /health (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

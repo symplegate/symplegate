@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DROP_REQUIRED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 18,
+      "message": "apis.invoices.routes[0].drop[0]: binding baseline requires the policy \"jwt-auth\"; leaving it out needs an exemption on billing:invoices GET /health (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

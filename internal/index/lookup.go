@@ -72,9 +72,44 @@ func (ix *Index) EnvironmentNames() []string {
 
 // OverrideLeftOut reports whether the load stage leaves out every
 // GroupOverride of a group for the environment of the variant, always false
-// for the base.
+// for the base and for the result of Unmerged.
 func (ix *Index) OverrideLeftOut(group string) bool {
-	return !ix.Base && !ix.overrides[group] && ix.targets[model.Identity{Kind: model.KindGroupOverride, GroupPath: group, Environment: ix.Env}]
+	return !ix.Base && !ix.unmerged && !ix.overrides[group] && ix.targets[model.Identity{Kind: model.KindGroupOverride, GroupPath: group, Environment: ix.Env}]
+}
+
+// Overridden reports whether a GroupOverride of a group is merged into the
+// variant.
+func (ix *Index) Overridden(group string) bool {
+	_, ok := ix.Groups[group]
+	return ok && ix.overrides[group]
+}
+
+// Unmerged returns the variant of an environment with every group.yaml as
+// it is: what holds in the environment without any override of it (spec
+// 002, Overrides). base is the index of the base variant.
+func (ix *Index) Unmerged(base *Index) *Index {
+	out := *ix
+	out.Groups = base.Groups
+	out.overridden, out.overrides, out.unmerged = nil, nil, true
+	return &out
+}
+
+// InterfaceKnown reports whether the interface of a definition is known: no
+// SCHEMA finding lies in it outside the configSchema (spec 002, What is
+// left out).
+func (ix *Index) InterfaceKnown(d *model.PolicyDefinition) bool {
+	return d.Interface.Set() && !ix.brokenInterfaces[d]
+}
+
+// BindingLeftOut reports whether the load stage leaves out every
+// PolicyBinding of a name, so that it is not known what it requires.
+func (ix *Index) BindingLeftOut() bool {
+	for id := range ix.targets {
+		if id.Kind == model.KindPolicyBinding && ix.PolicyBindings[id.Name] == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // LostGroups returns the groups that have a document among the inputs but

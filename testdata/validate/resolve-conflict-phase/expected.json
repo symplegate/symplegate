@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/late.yaml",
+      "line": 9,
+      "column": 14,
+      "message": "place[0].phase: policy jwt-auth has another phase in binding early on sales:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

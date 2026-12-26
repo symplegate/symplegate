@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 31,
+      "message": "apis.invoices.policies[0].config.requests: must be less than or equal to the value that binding baseline sets on 2 routes (first: billing:invoices /) (in prod)"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/policy-bindings/broken.yaml",
+      "line": 6,
+      "column": 25,
+      "message": "selector.exposure: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

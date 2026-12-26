@@ -76,11 +76,11 @@ func oneOfCategories(ix *index.Index, b *resolve.Binding) []finding.Finding {
 	}
 	var out []finding.Finding
 	for _, e := range b.Require.V {
-		if e.Unknown || !e.Category.Set() || !e.OneOf.Set() || !wellFormed(e) {
+		if e.Unknown || !e.Category.Set() || !e.OneOf.Set() || !resolve.WellFormed(index.Require, e) {
 			continue
 		}
 		for _, item := range e.OneOf.V {
-			d := resolved(ix, item)
+			d := resolve.Definition(ix, item)
 			if d == nil || !d.Interface.Set() || !d.Interface.V.Category.Set() {
 				continue
 			}
@@ -92,143 +92,13 @@ func oneOfCategories(ix *index.Index, b *resolve.Binding) []finding.Finding {
 	return out
 }
 
-// wellFormed reports whether an entry of require has no POLICY_ENTRY_FORM.
-func wellFormed(e *model.Entry) bool {
-	return len(entryForm(index.EntryList{Place: index.Require}, e)) == 0
-}
-
-// bindingPhases reports each phase in require and place that does not exist
-// for a direction it applies to, and each direction of the map form that no
-// definition has.
+// bindingPhases reports the faults in the phases of a platform binding.
 func bindingPhases(ix *index.Index, b *resolve.Binding) []finding.Finding {
 	var out []finding.Finding
-	if b.Require.Set() {
-		for _, e := range b.Require.V {
-			if e.Unknown || !wellFormed(e) {
-				continue
-			}
-			target, definition, known := targetDirections(ix, e)
-			if len(target) > 0 {
-				target = narrowed(target, e.Directions)
-			} else {
-				target, _ = names(e.Directions)
-			}
-			out = append(out, phaseProblems(e.Phase, target, definition, known, b.Units)...)
-		}
-	}
-	if b.Place.Set() {
-		for _, p := range b.Place.V {
-			if p.Unknown {
-				continue
-			}
-			directions, known := placedDirections(ix, p)
-			out = append(out, phaseProblems(p.Phase, directions, directions, known, b.Units)...)
-		}
+	for _, f := range resolve.PhaseFaults(ix, b) {
+		out = append(out, at(codeBindingPhase, f.Node, b.Units, "%s", f.Text))
 	}
 	return out
-}
-
-// phaseProblems checks one phase: a string must be a phase of each of the
-// directions the entry has, and a key of a map one of the directions the
-// definition has, with a phase of this direction. Nothing is said of the
-// directions of a definition if not all of them are known.
-func phaseProblems(phase model.Value[any], entry, definition []string, known bool, units []finding.Unit) []finding.Finding {
-	if !phase.Set() {
-		return nil
-	}
-	if name, ok := phase.V.(string); ok {
-		wrong := slices.ContainsFunc(entry, func(d string) bool { return !model.PhaseExists(d, name) })
-		switch {
-		case !wrong:
-			return nil
-		case len(entry) > 1:
-			return []finding.Finding{at(codeBindingPhase, phase.Node, units, "%s: must exist in both directions, as custom does; another phase is set per direction, with the keys request and response", phase.Path)}
-		}
-		return []finding.Finding{at(codeBindingPhase, phase.Node, units, "%s: %s", phase.Path, phaseOf(entry[0]))}
-	}
-	var out []finding.Finding
-	for i := 0; i+1 < len(phase.Node.Content); i += 2 {
-		k, v := phase.Node.Content[i], phase.Node.Content[i+1]
-		path := phase.Path + "." + k.Value
-		switch {
-		case known && !slices.Contains(definition, k.Value):
-			out = append(out, at(codeBindingPhase, k, units, "%s: the definition has no direction %s", path, k.Value))
-		case !model.PhaseExists(k.Value, v.Value):
-			out = append(out, at(codeBindingPhase, v, units, "%s: %s", path, phaseOf(k.Value)))
-		}
-	}
-	return out
-}
-
-func phaseOf(direction string) string {
-	return "must be a " + direction + " phase: " + strings.Join(model.Phases(direction), ", ")
-}
-
-// targetDirections returns the directions that an entry of a platform
-// binding has without directions of its own, those of its definition or
-// named policy, and those of the definition; false if the latter are not
-// known. The named policy may state directions all the same.
-func targetDirections(ix *index.Index, e *model.Entry) (target, definition []string, known bool) {
-	if e.Ref.Set() {
-		ds, ok := directionsOf(resolved(ix, e.Ref))
-		return ds, ds, ok
-	}
-	if !e.Policy.Set() {
-		return nil, nil, false
-	}
-	if _, _, ok := model.ParseReference(e.Policy.V); ok {
-		return nil, nil, false
-	}
-	p, _, st := ix.NamedPolicy("", false, e.Policy.V)
-	if st != index.Found || p.Directions.Unknown {
-		return nil, nil, false
-	}
-	ds, ok := directionsOf(resolved(ix, p.Ref))
-	if !ok {
-		target, _ = names(p.Directions)
-		return target, nil, false
-	}
-	return narrowed(ds, p.Directions), ds, true
-}
-
-// narrowed returns the directions that own names, or all of them if it
-// names none. One that is not among them is ignored (POLICY_DIRECTION).
-func narrowed(all []string, own model.Value[[]model.Value[string]]) []string {
-	var out []string
-	for _, d := range own.V {
-		if slices.Contains(all, d.V) {
-			out = append(out, d.V)
-		}
-	}
-	if len(out) == 0 {
-		return all
-	}
-	return out
-}
-
-// placedDirections returns the directions of all versions of the definition
-// an item of place moves, false if one of them is not known.
-func placedDirections(ix *index.Index, p *model.Place) ([]string, bool) {
-	if !p.Ref.Set() {
-		return nil, false
-	}
-	r, ok := model.ParseDefinitionRef(p.Ref.V)
-	if !ok || r.Prefixed || !slices.Contains(nameOrMajor.allowed, r.Form) {
-		return nil, false
-	}
-	ds, known := ix.MatchingDefinitions(r)
-	known = known && len(ds) > 0 // otherwise the reference has a finding
-	var out []string
-	for _, d := range ds {
-		of, ok := directionsOf(d)
-		known = known && ok
-		for _, x := range of {
-			if !slices.Contains(out, x) {
-				out = append(out, x)
-			}
-		}
-	}
-	return out, known
 }
 
 // bindingNoMatch warns about a binding that matches no API in any of its
@@ -258,7 +128,7 @@ func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Findi
 		}
 		envs, known := all, !unnamed
 		if bd.Environments.Node != nil {
-			envs, known = names(bd.Environments)
+			envs, known = resolve.Strings(bd.Environments)
 		}
 		var checked []*index.Index
 		for _, env := range envs {
@@ -269,7 +139,7 @@ func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Findi
 			}
 			checked = append(checked, ix)
 		}
-		if slices.ContainsFunc(unread, func(r region) bool { return r.touches(bd) }) || unresolvedInReach(b.Base, b.Base, bd) ||
+		if slices.ContainsFunc(unread, func(r resolve.Region) bool { return r.Touches(bd) }) || unresolvedInReach(b.Base, b.Base, bd) ||
 			slices.ContainsFunc(checked, func(ix *index.Index) bool { return unresolvedInReach(b.Base, ix, bd) }) {
 			continue
 		}
@@ -304,7 +174,7 @@ func matchesAny(ix *index.Index, b *resolve.Binding) bool {
 // binding cannot be resolved in the variant. An API that does not exist in
 // its environment, which is decided on the base, does not count.
 func unresolvedInReach(base, ix *index.Index, b *resolve.Binding) bool {
-	if slices.ContainsFunc(ix.LostGroups(), func(p string) bool { return region{group: p}.touches(b) }) {
+	if slices.ContainsFunc(ix.LostGroups(), func(p string) bool { return resolve.Region{Group: p}.Touches(b) }) {
 		return true
 	}
 	for path, g := range ix.Groups {
@@ -349,35 +219,22 @@ func unknownGroup(ix *index.Index, b *resolve.Binding) (finding.Finding, bool) {
 	return warning(codeBindingNoMatch, v.Node, b.Units, "%s: groups %s do not exist", v.Path, strings.Join(missing, ", ")), true
 }
 
-// region is a part of the group tree about which something is not known: a
-// group with the groups below it, or every group.
-type region struct {
-	group string
-	all   bool
-}
-
-// touches reports whether the region holds a group in the reach of a
-// binding, or one above it.
-func (r region) touches(b *resolve.Binding) bool {
-	return r.all || b.Reaches(r.group) || model.Within(b.Group.Path, r.group)
-}
-
 // unreadGroups returns where a Group or a GroupOverride may be that cannot
 // be read: in a file that LOAD_YAML leaves out, and in a document without a
 // readable kind or identity (spec 002, Findings in explain). The files in
 // dropped are data files without a LOAD_YAML.
-func unreadGroups(loaded *load.Result, dropped map[*load.File]bool) []region {
-	var out []region
-	add := func(f *load.File) {
+func unreadGroups(loaded *load.Result, dropped map[*load.File]bool) []resolve.Region {
+	var out []resolve.Region
+	add := func(f *load.File, env string) {
 		if f.Input != nil && f.Input.Group != "" {
-			out = append(out, region{group: f.Input.Group})
+			out = append(out, resolve.Region{Group: f.Input.Group, Env: env})
 			return
 		}
-		out = append(out, region{all: true})
+		out = append(out, resolve.Region{All: true, Env: env})
 	}
 	for _, f := range append(slices.Clone(loaded.Files), loaded.Piped...) {
 		if f.Unparsable && !dropped[f] {
-			add(f)
+			add(f, "")
 		}
 	}
 	for _, r := range loaded.Resources {
@@ -386,11 +243,30 @@ func unreadGroups(loaded *load.Result, dropped map[*load.File]bool) []region {
 		case r.Known && r.HasGroup:
 			// A group outside the group of its source cannot be there.
 			if in := r.File.Input; in == nil || in.Group == "" || model.Within(r.Group, in.Group) {
-				out = append(out, region{group: r.Group})
+				out = append(out, resolve.Region{Group: r.Group})
 			}
 		default:
-			add(r.File)
+			env := ""
+			if r.Known && r.Kind == model.KindGroupOverride {
+				if _, n, ok := r.Doc.Root.At([]string{"metadata", "environment"}); ok {
+					env, _ = n.Text()
+				}
+			}
+			add(r.File, env)
 		}
+	}
+	return out
+}
+
+// unreadBindings returns where a resource may be that cannot be read and
+// that could add something to a route chain: a Group or a GroupOverride,
+// and a PolicyBinding whose name cannot be read, which no source can hold.
+func unreadBindings(loaded *load.Result, dropped map[*load.File]bool) []resolve.Region {
+	out := unreadGroups(loaded, dropped)
+	if slices.ContainsFunc(loaded.Resources, func(r *load.Resource) bool {
+		return !r.Replaced && r.Known && !r.HasID && r.Kind == model.KindPolicyBinding && (r.File.Input == nil || r.File.Input.Platform)
+	}) {
+		out = append(out, resolve.Region{All: true})
 	}
 	return out
 }

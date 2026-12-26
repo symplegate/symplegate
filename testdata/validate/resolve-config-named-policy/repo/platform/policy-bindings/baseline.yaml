@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: { gatewright.org/group: billing }
+  require:
+    - policy: limits
+  reason: An example

@@ -1,0 +1,361 @@
+package resolve
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/source"
+)
+
+// API is an API as resolved in one environment.
+type API struct {
+	Group *model.Group
+	API   *model.API
+	// Chains are its route chains in the order of the resolved model, that of
+	// the default route last.
+	Chains []*Chain
+}
+
+// Chain is the route chain of one route.
+type Chain struct {
+	// Route is the declared route, nil for the default route.
+	Route *model.Route
+	Key   RouteKey
+	// Instances are in the order of their first entries, Request and
+	// Response those of each direction in the order they run.
+	Instances         []*Instance
+	Request, Response []*Instance
+	Problems          []*Problem
+}
+
+// Name writes a route for messages: its methods and its path, or default.
+func (c *Chain) Name() string {
+	if c.Route == nil {
+		return "default"
+	}
+	var methods []string
+	for _, m := range c.Route.Methods.V {
+		methods = append(methods, m.V)
+	}
+	if len(methods) == 0 {
+		return c.Route.RoutePath.V
+	}
+	return strings.Join(methods, ",") + " " + c.Route.RoutePath.V
+}
+
+// RouteKey identifies a route of an API, in every environment: by its path
+// and the set of its methods (spec 002, Building instances).
+type RouteKey struct {
+	Default bool
+	Path    string
+	// Methods are sorted and joined.
+	Methods string
+	// Number tells equal routes apart, in the order in which they are
+	// written (API_ROUTE_DUPLICATE).
+	Number int
+}
+
+// Compare orders routes as the resolved model does: a longer path first,
+// then by path, with methods before without, and by the methods; the default
+// route comes last.
+func (k RouteKey) Compare(o RouteKey) int {
+	without := func(b bool) int {
+		if b {
+			return 1
+		}
+		return 0
+	}
+	return cmp.Or(
+		cmp.Compare(without(k.Default), without(o.Default)),
+		cmp.Compare(len(o.Path), len(k.Path)),
+		cmp.Compare(k.Path, o.Path),
+		cmp.Compare(without(k.Methods == ""), without(o.Methods == "")),
+		cmp.Compare(k.Methods, o.Methods),
+		cmp.Compare(k.Number, o.Number),
+	)
+}
+
+// routeKeys returns the keys of declared routes.
+func routeKeys(routes []*model.Route) []RouteKey {
+	out := make([]RouteKey, 0, len(routes))
+	count := map[RouteKey]int{}
+	for _, r := range routes {
+		methods, _ := Strings(r.Methods)
+		slices.Sort(methods)
+		k := RouteKey{Path: r.RoutePath.V, Methods: strings.Join(slices.Compact(methods), ",")}
+		count[k]++
+		k.Number = count[k]
+		out = append(out, k)
+	}
+	return out
+}
+
+// Resolvable reports whether an API is resolved in the environment of the
+// variant: it exists there, and neither it nor a group on its path is left
+// out because of an error (spec 002, APIs that are not resolved).
+func Resolvable(ix *index.Index, g *model.Group, a *model.API) bool {
+	return !a.Unknown && a.In(ix.Env) && GroupResolved(ix, g.Path)
+}
+
+// API resolves an API that is Resolvable.
+func (r *Resolver) API(g *model.Group, a *model.API) *API {
+	out := &API{Group: g, API: a}
+	var required []*Entry
+	var places []*placed
+	complete := r.pathComplete(g)
+	labels := Labels(g.Path, a)
+	for _, b := range r.bindings {
+		if !b.Reaches(g.Path) {
+			continue
+		}
+		applies, certain := b.in(r.ix)
+		switch {
+		case b.LeftOut():
+			complete = complete && !applies && certain
+			continue
+		case !b.Expressions.Matches(labels):
+			continue
+		case !applies:
+			complete = complete && certain
+			continue
+		}
+		l := r.required(b)
+		ps, ok := r.places(b)
+		complete = complete && l.complete && ok
+		required = append(required, l.entries...)
+		places = append(places, ps...)
+	}
+	own := r.read(index.APIPolicies, a.Policies, Entry{Level: LevelAPI, Group: g, API: a, Units: g.Units, rank: rankAPI})
+	complete = complete && own.complete
+	entries := slices.Concat(required, own.entries)
+	slices.SortStableFunc(entries, compareEntries)
+	c := &chains{Resolver: r, group: g, api: a, places: places, built: map[string]*built{}}
+	routes := slices.DeleteFunc(slices.Clone(a.Routes.V), func(route *model.Route) bool { return route.Unknown })
+	for i, k := range routeKeys(routes) {
+		chain := c.chain(routes[i], entries, complete)
+		chain.Key = k
+		out.Chains = append(out.Chains, chain)
+	}
+	last := c.chain(nil, entries, complete)
+	last.Key.Default = true
+	out.Chains = append(out.Chains, last)
+	slices.SortFunc(out.Chains, func(a, b *Chain) int { return a.Key.Compare(b.Key) })
+	return out
+}
+
+// pathComplete reports whether nothing that could belong to a route chain
+// of a group is left out as a whole: a PolicyBinding, a map of the group or
+// of one above it, or a file or document that cannot be read.
+func (r *Resolver) pathComplete(g *model.Group) bool {
+	if r.ix.BindingLeftOut() || slices.ContainsFunc(r.regions, func(x Region) bool { return x.holds(g.Path, r.ix.Env) }) {
+		return false
+	}
+	for p, ok := g.Path, true; ok; p, ok = model.ParentGroup(p) {
+		if on := r.ix.Groups[p]; on.PolicyBindings.Unknown || on.Policies.Unknown || on.Exemptions.Unknown {
+			return false
+		}
+	}
+	return true
+}
+
+// in reports whether the binding applies in the environment of the variant,
+// and whether that is certain: it is not if the environment is not among
+// its environments, but one of them is not known.
+func (b *Binding) in(ix *index.Index) (applies, certain bool) {
+	if b.Unknown {
+		return false, false
+	}
+	if b.Environments.Node == nil {
+		return true, true
+	}
+	certain = true
+	for _, e := range b.Environments.V {
+		if e.V == ix.Env {
+			return true, true
+		}
+		if ix.EnvironmentNamed(e.V) == index.NotFound {
+			certain = false
+		}
+	}
+	return false, certain
+}
+
+// chains builds the route chains of one API. Most of its routes have the
+// same instances, so each is built once per list of entries.
+type chains struct {
+	*Resolver
+	group  *model.Group
+	api    *model.API
+	places []*placed
+	built  map[string]*built
+}
+
+type built struct {
+	Instance
+	problems []*Problem
+}
+
+// chain builds the route chain of a route, nil for the default route, from
+// the entries of the bindings and the API and those of the route.
+func (c *chains) chain(route *model.Route, entries []*Entry, complete bool) *Chain {
+	out := &Chain{Route: route}
+	if route != nil {
+		var problems []*Problem
+		entries, problems = c.dropped(route, entries)
+		l := c.read(index.RoutePolicies, route.Policies, Entry{Level: LevelRoute, Group: c.group, API: c.api, Units: c.group.Units, rank: rankRoute})
+		complete = complete && l.complete
+		entries = slices.Concat(entries, l.entries)
+		out.Problems = slices.DeleteFunc(problems, func(p *Problem) bool { return !p.in(complete) })
+	}
+	instances, problems := group(entries)
+	out.Problems = append(out.Problems, problems...)
+	for _, i := range instances {
+		b := c.build(i)
+		for _, p := range b.problems {
+			if p.in(complete) {
+				out.Problems = append(out.Problems, p)
+			}
+		}
+		out.Instances = append(out.Instances, &b.Instance)
+	}
+	out.Request = ordered(out.Instances, model.Request)
+	out.Response = ordered(out.Instances, model.Response)
+	slices.Reverse(out.Response)
+	slices.SortStableFunc(out.Response, func(a, b *Instance) int { return byPhase(a, b, model.Response) })
+	return out
+}
+
+// ordered returns the instances that run in a direction by their phase and,
+// within it, in the order of their first entries.
+func ordered(instances []*Instance, direction string) []*Instance {
+	var out []*Instance
+	for _, i := range instances {
+		if slices.Contains(i.Directions, direction) {
+			out = append(out, i)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b *Instance) int { return byPhase(a, b, direction) })
+	return out
+}
+
+func byPhase(a, b *Instance, direction string) int {
+	order := model.Phases(direction)
+	return slices.Index(order, a.Phases[direction]) - slices.Index(order, b.Phases[direction])
+}
+
+// dropped returns the entries without those of the API that a route drops,
+// with a finding per item of drop that names an instance a binding
+// contributes to, which has no effect, or none at all (spec 002, Dropping a
+// policy on a route).
+func (c *chains) dropped(route *model.Route, entries []*Entry) ([]*Entry, []*Problem) {
+	if len(route.Drop.V) == 0 {
+		return entries, nil
+	}
+	byID := map[string]*Instance{}
+	instances, _ := group(entries)
+	for _, i := range instances {
+		byID[i.ID] = i
+	}
+	gone := map[*Entry]bool{}
+	var problems []*Problem
+	for _, item := range route.Drop.V {
+		i, ok := byID[item.V]
+		switch {
+		case !ok:
+			problems = append(problems, c.dropUnknown(route, item))
+		case i.Required():
+			problems = append(problems, c.dropRequired(item, i.firstRequired()))
+		default:
+			for _, e := range i.Entries {
+				gone[e] = true
+			}
+		}
+	}
+	kept := slices.DeleteFunc(slices.Clone(entries), func(e *Entry) bool { return gone[e] })
+	return kept, problems
+}
+
+func (c *chains) dropUnknown(route *model.Route, item model.Value[string]) *Problem {
+	parts := []*source.Node{item.Node}
+	for _, v := range []model.Value[[]*model.Entry]{c.api.Policies, route.Policies} {
+		if v.Node != nil {
+			parts = append(parts, v.Node)
+		}
+	}
+	return &Problem{
+		Code:     codeDropUnknown,
+		Severity: finding.Error,
+		Places:   []Place{{Node: item.Node, Text: fmt.Sprintf("%s: neither the API nor a binding has the policy %q", item.Path, item.V), Units: c.group.Units, Group: c.group}},
+		About: func(*model.Group) string {
+			return fmt.Sprintf("a route drops the policy %q, which neither the API nor a binding has", item.V)
+		},
+		Parts:   parts,
+		missing: true,
+	}
+}
+
+func (c *chains) dropRequired(item model.Value[string], e *Entry) *Problem {
+	t := e.target()
+	return &Problem{
+		Code:     codeDropRequired,
+		Severity: finding.Error,
+		Places: []Place{
+			{
+				Node:  item.Node,
+				Text:  fmt.Sprintf("%s: %s requires the policy %q; leaving it out needs an exemption", item.Path, e.seenIn(c.group), item.V),
+				Units: c.group.Units, Group: c.group, Parts: []*source.Node{item.Node},
+			},
+			e.place(t.Node, "%s: a route drops the required policy %s", t.Path, item.V),
+		},
+		About: func(g *model.Group) string {
+			return fmt.Sprintf("a route drops the policy %s, which %s requires", item.V, e.seenIn(g))
+		},
+		Bindings: bindingsOf(e),
+	}
+}
+
+// build completes an instance: version, directions, phases and config.
+func (c *chains) build(i *Instance) *built {
+	var key strings.Builder
+	fmt.Fprintf(&key, "%s %t", i.ID, i.ambiguous)
+	for _, e := range i.Entries {
+		key.WriteString(" " + strconv.Itoa(e.seq))
+	}
+	if b, ok := c.built[key.String()]; ok {
+		return b
+	}
+	b := &built{Instance: *i}
+	b.problems = append(b.problems, b.versions()...)
+	b.problems = append(b.problems, b.phases(c.places)...)
+	config, problems := c.config(&b.Instance)
+	b.Config, b.problems = config, append(b.problems, problems...)
+	c.built[key.String()] = b
+	return b
+}
+
+// config merges the config of an instance, nil if one of its entries has an
+// error in its config.
+func (c *chains) config(i *Instance) (*Value, []*Problem) {
+	d := c.definition(i.Definition)
+	for _, e := range i.Entries {
+		if !c.configOf(e).known {
+			return nil, nil
+		}
+	}
+	m := &merger{Resolver: c.Resolver, id: i.ID, group: c.group, api: c.api}
+	v := m.merge(d.rules, i.Entries)
+	if v == nil {
+		v = &Value{Origin: FromDefault, Written: Written{Node: &source.Node{Kind: source.Mapping}}, Props: map[string]*Value{}, name: "config"}
+	}
+	v = m.fill(d, d.rules, v, nil, nil)
+	if !i.ambiguous && !i.conflict {
+		m.verify(d, v, i.Entries)
+	}
+	return v, m.problems
+}

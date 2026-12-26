@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 13,
+      "column": 48,
+      "message": "apis.orders.policies[0].config.limit: must be less than or equal to the value that binding baseline sets on sales:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

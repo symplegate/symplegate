@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: a
+spec:
+  selector: { gatewright.org/group: billing }
+  require:
+    - ref: hmac@1
+      config: { auth: { zx81q: 1 } }
+  reason: An example

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_VERSION_CONFLICT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 16,
+      "message": "apis.reports.policies[0].ref: resolves to headers@2.0.0, but binding baseline to headers@1.2.0 on billing:reports default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: b-rules
+spec:
+  selector: {}
+  require:
+    - ref: balance@1
+      config: { rules: [{ port: 7 }, { port: 1, weight: 2 }, { port: 1 }] }
+  reason: An example

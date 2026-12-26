@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: hmac
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        user: { type: object, x-type: credential }
+        token: { type: string }
+        region: { type: string }
+      dependentRequired: { user: [token, region] }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

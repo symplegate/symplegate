@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 20,
+      "message": "apis.invoices.policies[0].config.log: level is missing on billing:invoices default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-definitions/headers/1.0.0.yaml",
+      "line": 14,
+      "column": 42,
+      "message": "interface.configSchema.properties.limit.default: must be an integer on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

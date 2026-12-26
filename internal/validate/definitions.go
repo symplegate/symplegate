@@ -8,6 +8,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
@@ -85,7 +86,7 @@ func definitionFacts(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 		if d.Interface.V.Provides.Node == nil && !d.Interface.V.Provides.Unknown {
 			continue
 		}
-		facts, ok := names(d.Interface.V.Provides)
+		facts, ok := resolve.Strings(d.Interface.V.Provides)
 		if !ok {
 			return nil
 		}
@@ -124,7 +125,7 @@ func definitionPhase(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 			if !p.v.Set() {
 				continue
 			}
-			if ds, ok := names(in.Directions); ok && !slices.Contains(ds, p.direction) {
+			if ds, ok := resolve.Strings(in.Directions); ok && !slices.Contains(ds, p.direction) {
 				out = append(out, at(codeDefPhase, p.v.Key, d.Units, "%s: the definition has no direction %s", p.v.Path, p.direction))
 				continue
 			}

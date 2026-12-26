@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: { gatewright.org/group: billing }
+  require:
+    - ref: hmac@1
+      config: { auth: { token: { credential: shared/a }, zx81q: 1 } }
+  reason: An example

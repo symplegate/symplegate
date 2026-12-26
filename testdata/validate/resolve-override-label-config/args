@@ -1,0 +1,8 @@
+--platform
+platform/
+--source
+groups/
+--now
+2027-06-01
+-f
+groups/sales/group.prod.yaml
