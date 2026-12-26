@@ -329,7 +329,7 @@ Rules for every adapter:
   - a `type` that allows a type the adapter does not accept, at its value;
   - `x-type: credential` or `x-type: file` where the adapter has no such mark, at its value. No built-in adapter has one.
 
-  Limits, `enum`, `pattern`, `patternProperties`, an open `additionalProperties` and names that occur only in `anyOf`, `oneOf`, `if` or `not` are not compared; the check of the merged configuration finds what they let through (spec 002, `RESOLVE_CONFIG`). The rule applies to `type: envoy` and runs once per version, used or not, without environments. It is left out for a definition with `DEF_ADAPTER_UNKNOWN`, `DEF_SCHEMA_INVALID` or `DEF_MERGE` and for a `configSchema` that is unknown because of a `SCHEMA` finding.
+  Limits, `enum`, `pattern`, `patternProperties`, an open `additionalProperties` and names that occur only in `anyOf`, `oneOf`, `if` or `not` are not compared; the check of the merged configuration finds what they let through (spec 002, `RESOLVE_CONFIG`). The comparison applies to `type: envoy` and is left out for a definition with `DEF_ADAPTER_UNKNOWN`, `DEF_SCHEMA_INVALID` or `DEF_MERGE` and for a `configSchema` that is unknown because of a `SCHEMA` finding; its directions are checked also then, except with `DEF_ADAPTER_UNKNOWN`. The rule runs once per version, used or not, without environments.
 - **Whatever the schema of an adapter accepts can be rendered, and Envoy accepts it.** An adapter therefore reports no findings of its own. A message that violates the rules of Envoy's API is a bug in `gwr` (see Self-check) (decided, Andreas, 2026-12-27).
 - **Directions** (decided, Andreas, 2026-12-27). What an adapter can do:
 
