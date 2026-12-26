@@ -213,6 +213,12 @@
                           "expression": "true"
               "merge_slashes": true
               "normalize_path": true
+              "original_ip_detection_extensions":
+                - "name": "envoy.http.original_ip_detection.custom_header"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.http.original_ip_detection.custom_header.v3.CustomHeaderConfig"
+                    "allow_extension_to_set_address_as_trusted": true
+                    "header_name": "x-envoy-external-address"
               "path_with_escaped_slashes_action": "REJECT_REQUEST"
               "rds":
                 "config_source":
@@ -225,7 +231,6 @@
               "stream_idle_timeout": "300s"
               "strip_any_host_port": true
               "use_remote_address": false
-              "xff_num_trusted_hops": 1
     "internal_listener": {}
     "name": "a"
   - "@type": "type.googleapis.com/envoy.config.listener.v3.Listener"
@@ -442,6 +447,12 @@
                           "expression": "true"
               "merge_slashes": true
               "normalize_path": true
+              "original_ip_detection_extensions":
+                - "name": "envoy.http.original_ip_detection.custom_header"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.http.original_ip_detection.custom_header.v3.CustomHeaderConfig"
+                    "allow_extension_to_set_address_as_trusted": true
+                    "header_name": "x-envoy-external-address"
               "path_with_escaped_slashes_action": "REJECT_REQUEST"
               "rds":
                 "config_source":
@@ -454,7 +465,6 @@
               "stream_idle_timeout": "300s"
               "strip_any_host_port": true
               "use_remote_address": false
-              "xff_num_trusted_hops": 1
     "internal_listener": {}
     "name": "a--b"
   - "@type": "type.googleapis.com/envoy.config.listener.v3.Listener"
@@ -671,6 +681,12 @@
                           "expression": "true"
               "merge_slashes": true
               "normalize_path": true
+              "original_ip_detection_extensions":
+                - "name": "envoy.http.original_ip_detection.custom_header"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.http.original_ip_detection.custom_header.v3.CustomHeaderConfig"
+                    "allow_extension_to_set_address_as_trusted": true
+                    "header_name": "x-envoy-external-address"
               "path_with_escaped_slashes_action": "REJECT_REQUEST"
               "rds":
                 "config_source":
@@ -683,7 +699,6 @@
               "stream_idle_timeout": "300s"
               "strip_any_host_port": true
               "use_remote_address": false
-              "xff_num_trusted_hops": 1
     "internal_listener": {}
     "name": "a-b"
   - "@type": "type.googleapis.com/envoy.config.listener.v3.Listener"
@@ -900,6 +915,12 @@
                           "expression": "true"
               "merge_slashes": true
               "normalize_path": true
+              "original_ip_detection_extensions":
+                - "name": "envoy.http.original_ip_detection.custom_header"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.http.original_ip_detection.custom_header.v3.CustomHeaderConfig"
+                    "allow_extension_to_set_address_as_trusted": true
+                    "header_name": "x-envoy-external-address"
               "path_with_escaped_slashes_action": "REJECT_REQUEST"
               "rds":
                 "config_source":
@@ -912,7 +933,6 @@
               "stream_idle_timeout": "300s"
               "strip_any_host_port": true
               "use_remote_address": false
-              "xff_num_trusted_hops": 1
     "internal_listener": {}
     "name": "b"
   - "@type": "type.googleapis.com/envoy.config.listener.v3.Listener"
