@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 33,
+      "message": "apis.selector.exposure: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 45,
+      "message": "apis.selector.tier: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 54,
+      "message": "apis.selector.team: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 59,
+      "message": "apis.selector: key \"gatewright.org/Group\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 88,
+      "message": "apis.selector: key \"Region\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 6
+  }
+}

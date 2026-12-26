@@ -27,9 +27,7 @@ func Services(ix *index.Index, g *model.Gateway) []string {
 	}
 	names := map[string]bool{}
 	for _, item := range g.PolicyContainers.V {
-		if item.Set() {
-			names[item.V] = true
-		}
+		names[item.V] = true
 	}
 	services := map[string]bool{}
 	for name, versions := range ix.Definitions {
@@ -81,10 +79,9 @@ func LocalUnknown(d *model.PolicyDefinition) bool {
 // so the result is never too large.
 func MinimumEnvoyMemory(ix *index.Index, g *model.Gateway) int64 {
 	sum := int64(envoyMemory)
+	stated := statedMemory(ix)
 	for _, s := range Services(ix, g) {
-		if m, ok := memory(ix, g, s); ok {
-			sum = add(sum, m/4)
-		}
+		sum = add(sum, stated.of(g, s)/4)
 	}
 	return sum
 }
@@ -96,40 +93,54 @@ func add(a, b int64) int64 {
 	return a + b
 }
 
-// memory returns the memory of a local service in bytes: that of the
-// gateway, else the largest that a definition with the service states, else
-// the default. It returns false if a finding leaves it open.
-func memory(ix *index.Index, g *model.Gateway, name string) (int64, bool) {
-	services := g.Resources.V.Services
-	own := services.V[name]
-	switch {
-	case g.Resources.Unknown, services.Unknown, own.Unknown:
-		return 0, false
-	case own.Node != nil && own.V.Memory.Unknown:
-		return 0, false
-	case own.Node != nil && own.V.Memory.Node != nil:
-		return Bytes(own.V.Memory.V)
-	}
-	largest := int64(0)
+// definitionMemory is what the definitions say about the memory of their
+// local services.
+type definitionMemory struct {
+	// stated holds the memory of every definition with a service.
+	stated map[string][]model.Value[any]
+	// all is true if every service of every definition is known.
+	all bool
+}
+
+func statedMemory(ix *index.Index) definitionMemory {
+	out := definitionMemory{stated: map[string][]model.Value[any]{}}
 	for _, versions := range ix.Definitions {
 		for _, d := range versions {
-			if s, ok := service(d); !ok || s != name {
-				continue
-			}
-			r := d.Implementation.V.Local.V.Resources
-			switch {
-			case r.Unknown || r.V.Memory.Unknown:
-				return 0, false
-			case r.V.Memory.Node != nil:
-				m, _ := Bytes(r.V.Memory.V)
-				largest = max(largest, m)
+			if s, ok := service(d); ok {
+				r := d.Implementation.V.Local.V.Resources
+				m := r.V.Memory
+				m.Unknown = m.Unknown || r.Unknown
+				out.stated[s] = append(out.stated[s], m)
 			}
 		}
 	}
-	if largest > 0 {
-		return largest, true
+	_, out.all = AllServices(ix)
+	return out
+}
+
+// of returns the memory of a local service in bytes: that of the gateway,
+// else the largest that a definition with the service states, else the
+// default. It is 0 if a finding leaves it open.
+func (d definitionMemory) of(g *model.Gateway, name string) int64 {
+	services := g.Resources.V.Services
+	own := services.V[name]
+	switch {
+	case g.Resources.Unknown || services.Unknown || own.Unknown || own.V != nil && own.V.Memory.Unknown:
+		return 0
+	case own.V != nil && own.V.Memory.Node != nil:
+		m, _ := Bytes(own.V.Memory.V)
+		return m
 	}
-	// A definition that is not known might state less than the default.
-	_, all := AllServices(ix)
-	return serviceMemory, all
+	largest := int64(0)
+	for _, stated := range d.stated[name] {
+		if stated.Unknown {
+			return 0
+		}
+		m, _ := Bytes(stated.V)
+		largest = max(largest, m)
+	}
+	if largest == 0 && d.all { // one that is not known might state less than the default
+		return serviceMemory
+	}
+	return largest
 }

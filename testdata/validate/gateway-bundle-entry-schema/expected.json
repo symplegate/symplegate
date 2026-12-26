@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 10,
+      "column": 25,
+      "message": "bundles.finance.groups[0]: must be a group path without a leading /: names of lower-case letters, digits and hyphens, joined by /"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/edge.yaml",
+      "line": 9,
+      "column": 39,
+      "message": "resources.services.gwr-oas-1: must be a map"
+    },
+    {
+      "code": "GATEWAY_SERVICE_UNKNOWN",
+      "severity": "error",
+      "file": "platform/gateways/edge.yaml",
+      "line": 9,
+      "column": 42,
+      "message": "resources.services: \"gwr-oas-2\" is the service of no definition with a local block"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 45,
+      "message": "resources.services.gwr-oas-1: must be a map"
+    },
+    {
+      "code": "GATEWAY_SERVICE_UNKNOWN",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 48,
+      "message": "resources.services: \"gwr-oas-2\" is the service of no definition with a local block (in prod)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 36,
+      "message": "logging.policies.gwr-jwtt: must be one of error, warning, info, debug"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 42,
+      "message": "logging.policies: key \"Gwr\" must be a definition reference name, name@MAJOR or name@MAJOR.MINOR.PATCH: a name of lower-case letters, digits and hyphens, at most 63 characters, and a version without leading zeros"
+    }
+  ],
+  "summary": {
+    "errors": 6,
+    "warnings": 0,
+    "files": 9
+  }
+}

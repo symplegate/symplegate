@@ -6,7 +6,7 @@
       "file": "platform/gateways/main.prod.yaml",
       "line": 5,
       "column": 26,
-      "message": "agent.pollInterval: must be a whole number of ms, s, m or h, of at least 5s"
+      "message": "agent.pollInterval: must be a whole number of ms, s, m or h, from 5s to 24h"
     },
     {
       "code": "SCHEMA",
@@ -14,7 +14,7 @@
       "file": "platform/gateways/main.test.yaml",
       "line": 5,
       "column": 26,
-      "message": "agent.pollInterval: must be a whole number of ms, s, m or h, of at least 5s"
+      "message": "agent.pollInterval: must be a whole number of ms, s, m or h, from 5s to 24h"
     },
     {
       "code": "SCHEMA",
@@ -22,7 +22,7 @@
       "file": "platform/gateways/main.test.yaml",
       "line": 5,
       "column": 61,
-      "message": "agent.credentialRefreshInterval: must be a whole number of ms, s, m or h, of at least 1m"
+      "message": "agent.credentialRefreshInterval: must be a whole number of ms, s, m or h, from 1m to 24h"
     }
   ],
   "summary": {

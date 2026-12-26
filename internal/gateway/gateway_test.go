@@ -32,7 +32,7 @@ func TestBytes(t *testing.T) {
 			t.Errorf("Bytes(%v) = %d, %t, want %d", tt.v, got, ok, tt.want)
 		}
 	}
-	for _, v := range []any{"", ".", "0", "0Mi", "0e5", "-1", "1Kb", "1e", "1ee3", "1e1.5", "Mi", "none", "1 Gi", int64(0), int64(-1), -0.5, math.NaN(), math.Inf(1), nil, true} {
+	for _, v := range []any{"", ".", "0", "0Mi", "0e5", "-1", "1Kb", "1x5", "1e", "1ee3", "1e1.5", "Mi", "none", "1 Gi", int64(0), int64(-1), -0.5, math.NaN(), math.Inf(1), nil, true} {
 		if got, ok := Bytes(v); ok {
 			t.Errorf("Bytes(%v) = %d", v, got)
 		}

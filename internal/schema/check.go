@@ -186,6 +186,7 @@ func (c *checker) report(ks *kindSchemas, value any, top *jsonschema.ValidationE
 	// order, and only the first of several errors of a value is reported.
 	slices.SortStableFunc(leaves, func(a, b *jsonschema.ValidationError) int { return strings.Compare(a.SchemaURL, b.SchemaURL) })
 	var badAt, falseAt, outAt, typeAt, errAt [][]string
+	extra := map[string]int{} // the number of unknown fields in a map
 	for _, b := range bad {
 		badAt = append(badAt, b.Location)
 	}
@@ -199,6 +200,7 @@ func (c *checker) report(ks *kindSchemas, value any, top *jsonschema.ValidationE
 			falseAt = append(falseAt, loc)
 		case *kind.AdditionalProperties:
 			if !atOrBelow(loc, badAt) {
+				extra[fmt.Sprintf("%q", loc)] = len(k.Properties)
 				for _, p := range k.Properties {
 					outAt = append(outAt, child(loc, p))
 				}
@@ -226,6 +228,9 @@ func (c *checker) report(ks *kindSchemas, value any, top *jsonschema.ValidationE
 			continue
 		case below(loc, typeAt), !isType && !isFalse && atOrBelow(loc, typeAt):
 			continue
+		}
+		if k, ok := e.ErrorKind.(*kind.MaxProperties); ok && k.Got-extra[fmt.Sprintf("%q", loc)] <= k.Want {
+			continue // only the unknown fields are too many
 		}
 		_, isUnique := e.ErrorKind.(*kind.UniqueItems)
 		if isFalse || isUnique || !aboutMembers(e.ErrorKind) {

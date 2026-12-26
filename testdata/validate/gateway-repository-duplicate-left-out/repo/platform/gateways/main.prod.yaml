@@ -1,0 +1,4 @@
+apiVersion: gatewright.org/v2
+kind: GatewayOverride
+metadata: { gateway: main, environment: prod }
+spec: { bundle: { repository: registry.internal/c } }

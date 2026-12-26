@@ -36,9 +36,9 @@ var forms = map[string]string{
 	"gateway.json#/$defs/groupPath":                                                        "a group path without a leading /: names of lower-case letters, digits and hyphens, joined by /",
 	"gateway.json#/$defs/repository":                                                       "an OCI repository without tag and digest, such as registry.example.com/team/bundles",
 	"gateway.json#/$defs/allowedSource":                                                    "an OCI repository without tag and digest, or only a host with an optional port",
-	"gateway.json#/$defs/pollInterval":                                                     "a whole number of ms, s, m or h, of at least 5s",
-	"gateway.json#/$defs/credentialRefreshInterval":                                        "a whole number of ms, s, m or h, of at least 1m",
-	"gateway.json#/$defs/drainTime":                                                        "a whole number of s, m or h, such as 30s",
+	"gateway.json#/$defs/pollInterval":                                                     "a whole number of ms, s, m or h, from 5s to 24h",
+	"gateway.json#/$defs/credentialRefreshInterval":                                        "a whole number of ms, s, m or h, from 1m to 24h",
+	"gateway.json#/$defs/drainTime":                                                        "a whole number of s, m or h, such as 30s, of at most 24h",
 }
 
 // formats describes each format the kind schemas and the metaschema of a

@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata: { name: main }
+spec:
+  apis: { selector: {} }
+  bundle: { repository: registry.internal/bundles/main }
+  envoy: { image: envoyproxy/envoy:v1.40.2, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }
+  agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }
+  resources: { envoy: { memory: 400Mi } }
+  policyContainers: [gwr-oas-validation]

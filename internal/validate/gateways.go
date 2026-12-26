@@ -81,9 +81,6 @@ func gatewayGroups(ix *index.Index, ctx *index.RuleContext) []finding.Finding {
 	for _, g := range sortedGateways(ix) {
 		// check reports the items without a group and returns the others.
 		check := func(items model.Value[[]model.Value[string]]) (found []model.Value[string]) {
-			if !items.Set() {
-				return nil
-			}
 			for _, v := range items.V {
 				if !v.Set() {
 					continue
@@ -127,19 +124,17 @@ func gatewayDefinitions(ix *index.Index, ctx *index.RuleContext) []finding.Findi
 	g := ix.Gateway
 	r := refs{ix: ix, ctx: ctx, units: g.Units}
 	var out []finding.Finding
-	if g.PolicyContainers.Set() {
-		for _, v := range g.PolicyContainers.V {
-			fs := r.definition(v, nameOnly)
-			out = append(out, fs...)
-			if v.Set() && len(fs) == 0 && noLocal(ix, v.V) {
-				out = append(out, at(codeGatewayPolicyContainer, v.Node, g.Units, "%s: definition %q has no local block, so no container runs it", v.Path, v.V))
-			}
+	for _, v := range g.PolicyContainers.V {
+		fs := r.definition(v, nameOnly)
+		out = append(out, fs...)
+		if v.Set() && len(fs) == 0 && noLocal(ix, v.V) {
+			out = append(out, at(codeGatewayPolicyContainer, v.Node, g.Units, "%s: definition %q has no local block, so no container runs it", v.Path, v.V))
 		}
 	}
 	policies := g.Logging.V.Policies
 	for _, name := range slices.Sorted(maps.Keys(policies.V)) {
 		v := policies.V[name]
-		out = append(out, r.definition(model.Value[string]{V: name, Node: v.Key, Path: policies.Path, Unknown: v.Unknown || policies.Unknown}, nameOnly)...)
+		out = append(out, r.definition(model.Value[string]{V: name, Node: v.Key, Path: policies.Path, Unknown: v.Unknown}, nameOnly)...)
 	}
 	return out
 }
@@ -188,7 +183,7 @@ func gatewayPort(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 
 // gatewayServiceUnknown checks that every key of resources.services is the
 // service of a definition with a local block. It is skipped while one that is
-// not known might be meant.
+// not known might be meant, and for a key whose value has a SCHEMA finding.
 func gatewayServiceUnknown(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	services := ix.Gateway.Resources.V.Services
 	known, all := gateway.AllServices(ix)
@@ -197,8 +192,8 @@ func gatewayServiceUnknown(ix *index.Index, _ *index.RuleContext) []finding.Find
 	}
 	var out []finding.Finding
 	for _, name := range slices.Sorted(maps.Keys(services.V)) {
-		if !known[name] {
-			out = append(out, at(codeGatewayServiceUnknown, services.V[name].Key, ix.Gateway.Units, "%s: %q is the service of no definition with a local block", services.Path, name))
+		if v := services.V[name]; !v.Unknown && !known[name] {
+			out = append(out, at(codeGatewayServiceUnknown, v.Key, ix.Gateway.Units, "%s: %q is the service of no definition with a local block", services.Path, name))
 		}
 	}
 	return out
@@ -210,9 +205,6 @@ func gatewayServiceUnknown(ix *index.Index, _ *index.RuleContext) []finding.Find
 func gatewayEnvoyMemory(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	g := ix.Gateway
 	m := g.Resources.V.Envoy.V.Memory
-	if !m.Set() {
-		return nil
-	}
 	n, ok := gateway.Bytes(m.V)
 	if !ok || n >= gateway.MinimumEnvoyMemory(ix, g.Gateway) {
 		return nil
