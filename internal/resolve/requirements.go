@@ -185,18 +185,18 @@ func (c *chains) dependencies(chain *Chain, before []*Instance) []*Problem {
 // finding for all of them.
 func (c *chains) dependency(chain *Chain, i *Instance, fact string, later *Instance, before []*Instance) *Problem {
 	e := i.Entries[0]
-	why, at := "but no policy of the request provides it", ""
-	if later != nil {
+	why := "but no policy of the request provides it"
+	switch {
+	case later != nil && e.API != nil:
 		why = "but only the later policy " + later.ID + " provides it"
-	}
-	if at = why; later != nil && e.API == nil {
-		at = "but only a later policy provides it"
+	case later != nil: // another one in each API, and so another finding
+		why = "but only a later policy provides it"
 	}
 	t := e.target()
 	p := &Problem{
 		Code:     codeDependency,
 		Severity: finding.Error,
-		Places:   []Place{e.place(t.Node, "%s: the policy %s needs the fact %s, %s", t.Path, i.ID, fact, at)},
+		Places:   []Place{e.place(t.Node, "%s: the policy %s needs the fact %s, %s", t.Path, i.ID, fact, why)},
 		About: func(g *model.Group) string {
 			return fmt.Sprintf("policy %s, which %s adds, needs the fact %s, %s", i.ID, e.seenIn(g), fact, why)
 		},

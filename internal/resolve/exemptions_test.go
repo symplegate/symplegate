@@ -504,7 +504,7 @@ func TestRequirements(t *testing.T) {
 		{"a fact", base + theAPI("", "      policies: [{ ref: need@1 }]\n"), nil},
 		{"a missing fact", theAPI("", "      policies: [{ ref: need@1 }]\n"),
 			[]string{"RESOLVE_DEPENDENCY | group apis.x.policies[0].ref | policy need, which apis.x.policies[0] adds, needs the fact who, but no policy of the request provides it"}},
-		{"a fact that comes later, for a binding", bindingFile("late", "  require: [{ ref: need@1 }]\n  place: [{ ref: a, phase: pre-upstream }]\n") + theAPI("", "      policies: [{ ref: a@1, id: mine }]\n"), []string{"RESOLVE_DEPENDENCY | late require[0].ref | policy need, which binding late adds, needs the fact who, but only the later policy mine provides it"}},
+		{"a fact that comes later, for a binding", bindingFile("late", "  require: [{ ref: need@1 }]\n  place: [{ ref: a, phase: pre-upstream }]\n") + theAPI("", "      policies: [{ ref: a@1, id: mine }]\n"), []string{"RESOLVE_DEPENDENCY | late require[0].ref | policy need, which binding late adds, needs the fact who, but only a later policy provides it"}},
 		{"a fact that comes later", bindingFile("late", "  place: [{ ref: a, phase: pre-upstream }]\n") + theAPI("", "      policies: [{ ref: need@1 }, { ref: a@1 }]\n"),
 			[]string{"RESOLVE_DEPENDENCY | group apis.x.policies[0].ref | policy need, which apis.x.policies[0] adds, needs the fact who, but only the later policy a provides it"}},
 		{"a fact that a replacement does not provide", base + exemptionFile("e", exempt("replace a", "replacement: { ref: b@1 }")) + theAPI("", "      policies: [{ ref: need@1 }]\n"),
