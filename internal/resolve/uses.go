@@ -133,7 +133,9 @@ func (c *chains) require(u *Use, covers bool) {
 			}
 		}
 	}
-	if len(removed) == 0 {
+	// It removes an entry that is left out because of an error as well.
+	lost := covers && slices.ContainsFunc(c.lost, u.removes)
+	if len(removed) == 0 && !lost {
 		return
 	}
 	u.Matched = true
@@ -158,7 +160,7 @@ func (c *chains) require(u *Use, covers bool) {
 // as well.
 func (c *chains) replace(routes []*routeEntries) {
 	given := map[string]bool{}
-	instances, _ := group(c.requiredEntries, nil, nil)
+	instances, _ := group(c.requiredEntries, c.lost, nil)
 	for _, x := range c.removers {
 		if x.Mode.V != modeReplace {
 			continue
@@ -166,13 +168,14 @@ func (c *chains) replace(routes []*routeEntries) {
 		taken := map[string]bool{}
 		for _, r := range routes {
 			others := slices.DeleteFunc(slices.Concat(c.entries, r.entries), x.removes)
-			is, _ := group(others, nil, nil)
+			lost := slices.DeleteFunc(slices.Concat(c.lost, r.lost), x.removes)
+			is, _ := group(others, lost, nil)
 			for _, i := range is {
 				taken[i.ID] = true
 			}
 			// An entry that joins an instance here may form one with its own id
 			// once another exemption removes the first entry.
-			for _, e := range others {
+			for _, e := range slices.Concat(others, lost) {
 				taken[e.ID] = true
 			}
 		}

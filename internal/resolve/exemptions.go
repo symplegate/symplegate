@@ -204,7 +204,7 @@ func (b *Binding) exemptible() bool { return !b.Exemptible.Set() || b.Exemptible
 // removes reports whether the exemption, with mode skip or replace, removes
 // an entry from the chains it covers.
 func (x *Exemption) removes(e *Entry) bool {
-	return x.Mode.V != modeAllow && e.Binding != nil && e.Definition.ID.Name == x.Ref.V && x.from(e.Binding) && e.Binding.exemptible()
+	return x.Mode.V != modeAllow && e.Binding != nil && e.definition() == x.Ref.V && x.from(e.Binding) && e.Binding.exemptible()
 }
 
 // place is a place in the resource that holds the exemption.

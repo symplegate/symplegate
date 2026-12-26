@@ -70,20 +70,26 @@ func keyOf(e *Entry) instanceKey {
 	case e.Entry.ID.Node != nil:
 		return instanceKey{"id", e.ID, nil}
 	}
-	return instanceKey{"ref", e.Definition.ID.Name, nil}
+	return instanceKey{"ref", e.definition(), nil}
 }
 
-// group forms the instances of a route chain from its entries, which are in
-// the order of the cascade, and gives them their ids. It returns them in the
-// order of their first entries, and one RESOLVE_AMBIGUOUS per entry that
-// could belong to two instances and per instance whose id another one has.
-// An entry that is left out because of an error counts for whether its list
-// has a definition several times, unless the list is that of the API and
-// dropped has its id.
+// group forms the instances of a route chain from its entries and gives them
+// their ids. It returns them in the order of their first entries, and one
+// RESOLVE_AMBIGUOUS per entry that could belong to two instances and per
+// instance whose id another one has.
+//
+// The entries lost take part as if they had no error, so that solving it
+// does not change which instance another entry belongs to, nor its id. No
+// instance holds one in the end, and none gets a finding.
 //
 // reserved are ids that replacements have, which no instance gets as its next
 // free id.
-func group(entries []*Entry, dropped []string, reserved map[string]bool) ([]*Instance, []*Problem) {
+func group(entries, lost []*Entry, reserved map[string]bool) ([]*Instance, []*Problem) {
+	all := entries
+	if len(lost) > 0 {
+		all = slices.Concat(entries, lost)
+		slices.SortStableFunc(all, compareEntries)
+	}
 	var out []*Instance
 	var problems []*Problem
 	byKey := map[instanceKey]*Instance{}
@@ -95,41 +101,44 @@ func group(entries []*Entry, dropped []string, reserved map[string]bool) ([]*Ins
 	// split holds the definitions that the first list with one has several
 	// times: each of these entries has an instance of its own.
 	split := map[string]bool{}
-	// twin reports whether a list has another entry like e that is left out,
-	// before e or anywhere.
-	twin := func(e *Entry, before bool) bool {
-		return slices.ContainsFunc(e.lost, func(l lostEntry) bool {
-			return (!before || l.pos < e.pos) && (e.Level != LevelAPI || !slices.Contains(dropped, l.id))
-		})
-	}
-	for _, e := range entries {
+	for _, e := range all {
 		k := keyOf(e)
 		i := byKey[k]
 		switch {
 		case i == nil:
 			byKey[k] = add(e)
-			split[k.name] = split[k.name] || twin(e, false)
 		case !e.plain():
 			i.Entries = append(i.Entries, e)
 		case i.Entries[0].sameList(e):
 			split[k.name] = true
 			add(e)
-		case split[k.name] || slices.ContainsFunc(i.Entries, e.sameList) || twin(e, true):
-			problems = append(problems, ambiguous(e, i.Entries[0], false))
+		case split[k.name] || slices.ContainsFunc(i.Entries, e.sameList):
+			if e.lost == "" {
+				problems = append(problems, ambiguous(e, beside(i.Entries[0], entries), false))
+			}
 			add(e).ambiguous = true
 		default:
 			i.Entries = append(i.Entries, e)
 		}
 	}
+	isLost := func(e *Entry) bool { return e.lost != "" }
+	kept := func(i *Instance) *Entry {
+		return i.Entries[slices.IndexFunc(i.Entries, func(e *Entry) bool { return !isLost(e) })]
+	}
 	taken := map[string]*Instance{}
+	left := map[string]bool{} // the ids of those that only lost entries form
 	var again []*Instance
 	for _, i := range out {
 		if i.ambiguous {
 			again = append(again, i)
 			continue
 		}
+		if !slices.ContainsFunc(i.Entries, func(e *Entry) bool { return !isLost(e) }) {
+			left[i.ID] = true
+			continue
+		}
 		if first := taken[i.ID]; first != nil {
-			problems = append(problems, ambiguous(i.Entries[0], first.Entries[0], true))
+			problems = append(problems, ambiguous(kept(i), kept(first), true))
 			i.ambiguous = true
 			again = append(again, i)
 			continue
@@ -137,10 +146,28 @@ func group(entries []*Entry, dropped []string, reserved map[string]bool) ([]*Ins
 		taken[i.ID] = i
 	}
 	for _, i := range again {
-		i.ID = free(unnumbered(i.ID), func(id string) bool { return taken[id] != nil || reserved[id] })
+		i.ID = free(unnumbered(i.ID), func(id string) bool { return taken[id] != nil || left[id] || reserved[id] })
 		taken[i.ID] = i
 	}
+	if len(lost) > 0 {
+		for _, i := range out {
+			i.Entries = slices.DeleteFunc(i.Entries, isLost)
+		}
+		out = slices.DeleteFunc(out, func(i *Instance) bool { return len(i.Entries) == 0 })
+		slices.SortStableFunc(out, func(a, b *Instance) int { return compareEntries(a.Entries[0], b.Entries[0]) })
+	}
 	return out, problems
+}
+
+// beside returns, for an entry that is lost, the first one of its definition
+// in the same list that is not, or the entry itself.
+func beside(e *Entry, entries []*Entry) *Entry {
+	if e.lost != "" {
+		if n := slices.IndexFunc(entries, func(o *Entry) bool { return o.plain() && o.sameList(e) && o.definition() == e.lost }); n >= 0 {
+			return entries[n]
+		}
+	}
+	return e
 }
 
 // free returns an id with the next free suffix.

@@ -120,7 +120,7 @@ func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Findi
 		}
 		checked, known := envs.of(bd.Environments)
 		hidden := func(r resolve.Region) bool {
-			return (r.Env == "" || slices.ContainsFunc(checked, func(ix *index.Index) bool { return ix.Env == r.Env })) && r.Touches(bd)
+			return (!r.OneEnv || slices.ContainsFunc(checked, func(ix *index.Index) bool { return ix.Env == r.Env })) && r.Touches(bd)
 		}
 		if slices.ContainsFunc(unread, hidden) || unresolvedInReach(b.Base, b.Base, bd) ||
 			slices.ContainsFunc(checked, func(ix *index.Index) bool { return unresolvedInReach(b.Base, ix, bd) }) {
@@ -258,16 +258,17 @@ func unknownGroup(ix *index.Index, b *resolve.Binding) (finding.Finding, bool) {
 // dropped are data files without a LOAD_YAML.
 func unreadGroups(loaded *load.Result, dropped map[*load.File]bool) []resolve.Region {
 	var out []resolve.Region
-	add := func(f *load.File, env string) {
+	add := func(f *load.File, r resolve.Region) {
 		if f.Input != nil && f.Input.Group != "" {
-			out = append(out, resolve.Region{Group: f.Input.Group, Env: env})
-			return
+			r.Group = f.Input.Group
+		} else {
+			r.All = true
 		}
-		out = append(out, resolve.Region{All: true, Env: env})
+		out = append(out, r)
 	}
 	for _, f := range append(slices.Clone(loaded.Files), loaded.Piped...) {
 		if f.Unparsable && !dropped[f] {
-			add(f, "")
+			add(f, resolve.Region{})
 		}
 	}
 	for _, r := range loaded.Resources {
@@ -279,13 +280,13 @@ func unreadGroups(loaded *load.Result, dropped map[*load.File]bool) []resolve.Re
 				out = append(out, resolve.Region{Group: r.Group})
 			}
 		default:
-			env := ""
+			var in resolve.Region
 			if r.Known && r.Kind == model.KindGroupOverride {
 				if _, n, ok := r.Doc.Root.At([]string{"metadata", "environment"}); ok {
-					env, _ = n.Text()
+					in.Env, in.OneEnv = n.Text()
 				}
 			}
-			add(r.File, env)
+			add(r.File, in)
 		}
 	}
 	return out

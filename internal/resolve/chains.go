@@ -133,6 +133,7 @@ func (r *Resolver) API(g *model.Group, a *model.API) *API {
 	own := r.read(index.APIPolicies, a.Policies, Entry{Level: LevelAPI, Group: g, API: a, Units: g.Units, rank: rankAPI})
 	c.complete = c.complete && own.complete
 	c.entries = slices.Concat(c.requiredEntries, own.entries)
+	c.lost = append(c.lost, own.lost...)
 	declared := slices.DeleteFunc(slices.Clone(a.Routes.V), func(route *model.Route) bool { return route.Unknown })
 	var routes []*routeEntries
 	for i, k := range routeKeys(declared) {
@@ -196,12 +197,13 @@ type chains struct {
 	api   *model.API
 	// bindings are those that match the API, in the order of the cascade.
 	// requiredEntries are what they require, entries also what the API sets,
-	// in this order, places what they move, needs their requirements by
+	// in this order, and lost those of them that are left out because of an
+	// error. places are what the bindings move, needs their requirements by
 	// category and bans what they forbid; bansKnown is false if an item of
 	// that is left out because of an error.
 	bindings        []*Binding
 	requiredEntries []*Entry
-	entries         []*Entry
+	entries, lost   []*Entry
 	places          []*placed
 	needs           []*requirement
 	bans            []*ban
@@ -233,6 +235,7 @@ func (c *chains) add(b *Binding) {
 	bans, bansKnown := c.Resolver.bans(b)
 	c.bindings = append(c.bindings, b)
 	c.requiredEntries = append(c.requiredEntries, l.entries...)
+	c.lost = append(c.lost, l.lost...)
 	c.places = append(c.places, places...)
 	c.needs = append(c.needs, c.requirements(b)...)
 	c.bans = append(c.bans, bans...)
@@ -251,14 +254,14 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	for _, u := range c.uses {
 		u.Uncertain = u.Uncertain || !out.complete && u.OnRoute(r.route)
 	}
-	entries, unknown, problems := c.dropped(r.route, true)
+	entries, lost, problems := c.dropped(r.route, true)
 	active := func(e *Entry) bool { return c.removed(e, r.route, false) != nil }
 	// The instances without any exemption, if one removes an entry, and what
 	// an expired allow leaves of them.
 	var full, before []*Instance
 	if slices.ContainsFunc(c.requiredEntries, active) {
-		all, _, _ := c.dropped(r.route, false)
-		instances, _ := group(slices.Concat(all, r.entries), unknown, nil)
+		all, lost, _ := c.dropped(r.route, false)
+		instances, _ := group(slices.Concat(all, r.entries), slices.Concat(lost, r.lost), nil)
 		for _, i := range instances {
 			b := c.build(i)
 			full = append(full, &b.Instance)
@@ -274,7 +277,7 @@ func (c *chains) chain(r *routeEntries) *Chain {
 			replacements[p.entry.ID], reserved[p.entry.ID] = p, true
 		}
 	}
-	instances, ambiguous := group(slices.Concat(entries, r.entries), unknown, reserved)
+	instances, ambiguous := group(slices.Concat(entries, r.entries), slices.Concat(lost, r.lost), reserved)
 	for id, p := range replacements {
 		of := func(is []*Instance) *Instance {
 			return is[slices.IndexFunc(is, func(i *Instance) bool { return i.Entries[0] == p.first })]
@@ -326,47 +329,46 @@ func byPhase(a, b *Instance, direction string) int {
 }
 
 // dropped returns the entries of the bindings and the API that stay on a
-// route, with the exemptions that are active or without any, and with a
-// finding per item of its drop that names an instance a binding contributes
-// to, which has no effect, or none at all (spec 002, Dropping a policy on a
-// route). It also returns the ids of the latter: the entry that one names may
-// be left out because of an error. The findings do not depend on whether an
-// exemption is active.
-func (c *chains) dropped(route *model.Route, exempt bool) ([]*Entry, []string, []*Problem) {
+// route, and those lost that still count, with the exemptions that are active
+// or without any. It also returns a finding per item of its drop that names
+// an instance a binding contributes to, which has no effect, or none at all
+// (spec 002, Dropping a policy on a route). The findings do not depend on
+// whether an exemption is active.
+func (c *chains) dropped(route *model.Route, exempt bool) (kept, lost []*Entry, problems []*Problem) {
 	gone := map[*Entry]bool{}
 	if exempt {
-		for _, e := range c.requiredEntries {
+		for _, e := range slices.Concat(c.requiredEntries, c.lost) {
 			gone[e] = c.removed(e, route, false) != nil
 		}
 	}
-	var unknown []string
-	var problems []*Problem
 	if route != nil && len(route.Drop.V) > 0 {
 		byID := map[string]*Instance{}
-		instances, _ := group(c.entries, nil, nil)
+		instances, _ := group(c.entries, c.lost, nil)
 		for _, i := range instances {
 			byID[i.ID] = i
 		}
 		for _, item := range route.Drop.V {
-			i, ok := byID[item.V]
-			if !ok {
-				unknown = append(unknown, item.V)
+			if i, ok := byID[item.V]; !ok {
 				problems = append(problems, c.dropUnknown(route, item))
-				continue
+			} else {
+				stays := func(e *Entry) bool { return e.Binding != nil && !gone[e] }
+				if n := slices.IndexFunc(i.Entries, func(e *Entry) bool { return e.Binding != nil && c.removed(e, route, true) == nil }); n >= 0 {
+					problems = append(problems, c.dropRequired(item, i.Entries[n]))
+				}
+				if slices.ContainsFunc(i.Entries, stays) {
+					continue
+				}
+				for _, e := range i.Entries {
+					gone[e] = true
+				}
 			}
-			stays := func(e *Entry) bool { return e.Binding != nil && !gone[e] }
-			if n := slices.IndexFunc(i.Entries, func(e *Entry) bool { return e.Binding != nil && c.removed(e, route, true) == nil }); n >= 0 {
-				problems = append(problems, c.dropRequired(item, i.Entries[n]))
-			}
-			if slices.ContainsFunc(i.Entries, stays) {
-				continue
-			}
-			for _, e := range i.Entries {
-				gone[e] = true
+			for _, e := range c.lost {
+				gone[e] = gone[e] || e.Level == LevelAPI && e.ID == item.V
 			}
 		}
 	}
-	return slices.DeleteFunc(slices.Clone(c.entries), func(e *Entry) bool { return gone[e] }), unknown, problems
+	isGone := func(e *Entry) bool { return gone[e] }
+	return slices.DeleteFunc(slices.Clone(c.entries), isGone), slices.DeleteFunc(slices.Clone(c.lost), isGone), problems
 }
 
 func (c *chains) dropUnknown(route *model.Route, item model.Value[string]) *Problem {
