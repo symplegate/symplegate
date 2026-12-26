@@ -20,6 +20,14 @@
     {
       "code": "SCHEMA",
       "severity": "error",
+      "file": "groups/prdo.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: group is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
       "file": "groups/sales/orders/override.yaml",
       "line": 3,
       "column": 1,
@@ -32,6 +40,14 @@
       "line": 6,
       "column": 21,
       "message": "apis.orders.host: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/test.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: group is missing"
     },
     {
       "code": "SCHEMA",

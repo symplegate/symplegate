@@ -112,6 +112,9 @@
                         "key": {
                           "credential": "own/key"
                         }
+                      },
+                      {
+                        "key": "<credential>"
                       }
                     ],
                     "more": "<credential>",

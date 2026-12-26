@@ -20,4 +20,4 @@ spec:
           id: bare
           config: {}
         - ref: marked@1
-          config: { old: zx81q, both: { zx81q-b: { c: 2 } }, same: { a: { zx81q: 1 } }, list: [{ key: zx81q, other: 1 }, { key: { credential: own/key } }], more: { credential: a, zx81q: 1 } }
+          config: { old: zx81q, both: { zx81q-b: { c: 2 } }, same: { a: { zx81q: 1 } }, list: [{ key: zx81q, other: 1 }, { key: { credential: own/key } }, { key: { credential: 3 } }], more: { credential: a, zx81q: 1 } }

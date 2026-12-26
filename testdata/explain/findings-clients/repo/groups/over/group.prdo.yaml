@@ -5,3 +5,5 @@ metadata:
   environment: prdo
 spec:
   owner: 3
+  clients:
+    app: { clientId: 3 }

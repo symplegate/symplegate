@@ -12,6 +12,10 @@ spec:
         gold: { rateLimit: { requests: 1, per: 1s } }
       policies:
         - ref: several@1
+        - ref: several@2
+          id: two
+        - ref: mixed@1
+        - ref: other-major@3
         - ref: exact@1.0.0
         - ref: form@1
         - ref: bare

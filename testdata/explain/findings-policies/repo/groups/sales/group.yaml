@@ -8,3 +8,4 @@ spec:
     above: { ref: of-parent@1, config: { b: 1 } }
     own: { ref: of-nothing@1, config: { b: 1 } }
     bare-own: { ref: bare-group }
+    broken-own: { ref: broken-group@1 }

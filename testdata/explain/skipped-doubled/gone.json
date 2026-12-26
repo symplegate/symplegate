@@ -1,0 +1,105 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-06-10T00:00:00Z",
+      "until": "2027-07-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "gone": true,
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 13
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "late#2",
+                  "definition": "late@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "ident",
+                      "file": "platform/exemptions/ident.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "configSources": {},
+                  "exemption": {
+                    "name": "ident",
+                    "mode": "replace",
+                    "replaces": "ident",
+                    "expires": "2027-06-30"
+                  }
+                }
+              ],
+              "request": [
+                "late#2",
+                "filter"
+              ],
+              "response": [],
+              "skipped": [
+                {
+                  "id": "filter#2",
+                  "exemption": "filter",
+                  "expires": "2027-06-30"
+                },
+                {
+                  "id": "late",
+                  "exemption": "late",
+                  "expires": "2027-06-30"
+                }
+              ]
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

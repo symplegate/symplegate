@@ -39,7 +39,29 @@
                       "level": "api",
                       "resource": "billing:invoices",
                       "file": "groups/billing/group.yaml",
-                      "line": 15
+                      "line": 19
+                    }
+                  ]
+                },
+                {
+                  "id": "mixed",
+                  "definition": "mixed@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 17
                     }
                   ]
                 },
@@ -92,11 +114,35 @@
                       "line": 14
                     }
                   ]
+                },
+                {
+                  "id": "two",
+                  "definition": "several@2.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 15
+                    }
+                  ]
                 }
               ],
               "request": [
                 "replaces-b",
                 "several",
+                "two",
+                "mixed",
                 "exact"
               ],
               "response": []
@@ -109,20 +155,28 @@
   ],
   "findings": [
     {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 16,
+      "message": "apis.invoices.policies[3].ref: definition \"other-major\" has no version that matches other-major@3"
+    },
+    {
       "code": "REF_FORM",
       "severity": "error",
       "file": "groups/billing/group.yaml",
-      "line": 17,
+      "line": 21,
       "column": 16,
-      "message": "apis.invoices.policies[3].ref: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH"
+      "message": "apis.invoices.policies[6].ref: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH"
     },
     {
       "code": "REF_CROSS_GROUP",
       "severity": "error",
       "file": "groups/billing/group.yaml",
-      "line": 18,
+      "line": 22,
       "column": 16,
-      "message": "apis.invoices.policies[4].ref: a reference across groups (<group-path>:<name>) is not allowed here"
+      "message": "apis.invoices.policies[7].ref: a reference across groups (<group-path>:<name>) is not allowed here"
     },
     {
       "code": "REF_FORM",
@@ -183,6 +237,14 @@
     {
       "code": "DEF_SCHEMA_INVALID",
       "severity": "error",
+      "file": "platform/policy-definitions/mixed/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
       "file": "platform/policy-definitions/of-any/1.0.0.yaml",
       "line": 12,
       "column": 13,
@@ -224,6 +286,14 @@
       "code": "DEF_SCHEMA_INVALID",
       "severity": "error",
       "file": "platform/policy-definitions/several/1.1.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/several/2.0.0.yaml",
       "line": 12,
       "column": 13,
       "message": "interface.configSchema.type: must be a type name or a list of type names"

@@ -10,7 +10,7 @@ spec:
     capabilities: [can-reject]
     configSchema:
       type: object
-      properties: { spec: { type: string, x-type: file, x-from: api.openapi } }
+      properties: { spec: { type: string, x-type: file, x-from: api.openapi }, doc: { type: object, default: {}, properties: { url: { type: string, x-type: file, x-from: api.openapi } } } }
   implementation:
     type: envoy
     filter: envoy.filters.http.example

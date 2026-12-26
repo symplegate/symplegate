@@ -9,7 +9,7 @@ spec:
     directions: [request]
     capabilities: [can-reject]
     configSchema:
-      properties: { spec: { x-type: credential } }
+      properties: { spec: { x-type: credential }, doc: { x-type: credential } }
   implementation:
     type: envoy
     filter: envoy.filters.http.example

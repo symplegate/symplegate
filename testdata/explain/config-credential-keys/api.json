@@ -30,6 +30,7 @@
                     "request": "custom"
                   },
                   "config": {
+                    "doc": "<credential>",
                     "spec": "<credential>"
                   },
                   "capabilities": [
@@ -45,6 +46,7 @@
                     }
                   ],
                   "configSources": {
+                    "doc": "default",
                     "spec": "api.openapi"
                   },
                   "apiFields": {
@@ -221,6 +223,7 @@
                     "request": "custom"
                   },
                   "config": {
+                    "doc": "<credential>",
                     "spec": "<credential>"
                   },
                   "capabilities": [
@@ -236,6 +239,7 @@
                     }
                   ],
                   "configSources": {
+                    "doc": "default",
                     "spec": "api.openapi"
                   },
                   "apiFields": {
@@ -412,6 +416,7 @@
                     "request": "custom"
                   },
                   "config": {
+                    "doc": "<credential>",
                     "spec": "<credential>"
                   },
                   "capabilities": [
@@ -427,6 +432,7 @@
                     }
                   ],
                   "configSources": {
+                    "doc": "default",
                     "spec": "api.openapi"
                   },
                   "apiFields": {

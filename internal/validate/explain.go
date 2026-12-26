@@ -277,10 +277,9 @@ func (k explainKnowledge) Credentials(definition string, config any) [][]string 
 // Path returns the path of a file from the working directory. A value that
 // is no relative path is returned as it is written.
 func (k explainKnowledge) Path(n *source.Node) string {
-	v, _ := n.Text()
-	res, ok := k.files.lookup(n)
-	if !ok || v == "" || strings.HasPrefix(v, "/") || strings.Contains(v, "://") || strings.Contains(v, `\`) {
-		return v
+	if res, ok := k.files.lookup(n); ok && res.Written != "" {
+		return res.Written
 	}
-	return res.Written
+	v, _ := n.Text()
+	return v
 }

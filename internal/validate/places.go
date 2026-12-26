@@ -36,15 +36,12 @@ type indexedDoc struct {
 	at    map[finding.Position][]string // filled in when it is first needed
 }
 
-// newPlaceIndex indexes the documents that no piped one replaces, and the
-// files that LOAD_YAML leaves out. masked is what the run did with each
+// newPlaceIndex indexes the documents and the files that LOAD_YAML leaves
+// out. masked is what the run did with each
 // finding.
 func newPlaceIndex(b *index.Built, dropped map[*load.File]bool, masked func(finding.Finding) finding.Finding) *placeIndex {
 	p := &placeIndex{docs: map[string][]*indexedDoc{}, files: map[string][]*load.File{}, schema: map[seenKey][]place{}}
 	for _, r := range b.Loaded.Resources {
-		if r.Replaced {
-			continue
-		}
 		p.docs[r.File.Path] = append(p.docs[r.File.Path], &indexedDoc{start: finding.Position{File: r.File.Path, Line: r.Doc.Line, Column: r.Doc.Column}, res: r})
 	}
 	for _, docs := range p.docs {

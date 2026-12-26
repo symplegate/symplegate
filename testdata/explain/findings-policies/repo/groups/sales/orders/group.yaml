@@ -16,4 +16,6 @@ spec:
         - policy: own
         - policy: bare
         - policy: bare-own
+        - policy: broken
+        - policy: broken-own
         - policy: nowhere

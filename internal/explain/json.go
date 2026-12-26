@@ -210,10 +210,8 @@ func (a *API) instance(e *Environment, api *resolve.API, c *resolve.Chain, i *re
 		cfg := a.config(i)
 		out.Config, out.ConfigSources = cfg.print(), cfg.sources()
 		for _, f := range cfg.fields() {
-			if out.APIFields == nil {
-				out.APIFields = map[string]jsonField{}
-			}
-			out.APIFields[f.Field()] = jsonField{f.Node.File, f.Node.Line}
+			// An API has only one of the two fields.
+			out.APIFields = map[string]jsonField{f.Field(): {f.Node.File, f.Node.Line}}
 		}
 	}
 	if r := i.Replaces(); r != nil {

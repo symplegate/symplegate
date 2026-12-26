@@ -67,16 +67,13 @@ func holdsGroup(f *load.File, within func(bound string) bool) bool {
 func holdsPlatform(f *load.File) bool { return f.Input == nil || f.Input.Platform }
 
 // leavesOut reports whether a finding of the load stage or of the schema
-// stage leaves out the whole document it lies in.
+// stage leaves out the whole document it lies in, whose kind is known.
 func leavesOut(p place, code finding.Code) bool {
-	if !p.res.Left {
-		return false
-	}
 	switch code {
 	case load.CodeSourceKind, load.CodeSourceGroup, load.CodeLoadDuplicate:
 		return true
 	}
-	return code == schema.CodeSchema && len(p.at) > 0 && (p.at[0] == "apiVersion" || p.at[0] == "kind")
+	return code == schema.CodeSchema && has(p.at, "apiVersion")
 }
 
 // field returns a value of a document as it is written, given the keys that
@@ -117,7 +114,7 @@ type apiConcerns struct {
 	explained
 	group, api string
 	// routes holds the indexes of the shown routes for each list of routes
-	// that is used, by its position; nil if all are shown.
+	// that is used, by its position; empty if every route is shown.
 	routes map[finding.Position]map[int]bool
 	// clients are the clients of the contracts of the API, by group.
 	clients map[string]map[string]bool
@@ -138,27 +135,23 @@ type apiConcerns struct {
 // route is shown.
 func newAPIConcerns(e explained, a *analysis, group, api string, chosen func(*model.API) *model.Route) *apiConcerns {
 	c := &apiConcerns{
-		explained: e, group: group, api: api, clients: map[string]map[string]bool{},
+		explained: e, group: group, api: api, routes: map[finding.Position]map[int]bool{}, clients: map[string]map[string]bool{},
 		bindings: map[memberKey]bool{}, policies: map[memberKey]bool{},
 		definitions: map[string]map[string]bool{}, versions: map[string][]string{},
 	}
-	if chosen != nil {
-		c.routes = map[finding.Position]map[int]bool{}
-	}
 	for _, r := range e.built.Loaded.Resources {
-		if r.Replaced || !r.Known || !r.HasID {
+		if r.Replaced || !r.HasID {
 			continue
 		}
 		switch r.Kind {
 		case model.KindContract:
 			if c.contract(r) {
 				client, _ := field(r, "spec", "client").Text()
-				if g, name, ok := model.ParseReference(client); ok {
-					if c.clients[g] == nil {
-						c.clients[g] = map[string]bool{}
-					}
-					c.clients[g][name] = true
+				g, name, _ := model.ParseReference(client)
+				if c.clients[g] == nil {
+					c.clients[g] = map[string]bool{}
 				}
+				c.clients[g][name] = true
 			}
 		case model.KindPolicyDefinition:
 			c.versions[r.ID.Name] = append(c.versions[r.ID.Name], r.ID.Version)
@@ -189,17 +182,15 @@ func (c *apiConcerns) show(a *model.API, route *model.Route) []*model.Route {
 	if a.Routes.Node == nil {
 		return nil
 	}
-	list := pos(a.Routes.Node)
-	if c.routes[list] == nil {
-		c.routes[list] = map[int]bool{}
-	}
 	var out []*model.Route
+	shown := map[int]bool{} // the same in every environment that uses the list
 	for i, r := range a.Routes.V {
 		if r.Unknown || r == route {
-			c.routes[list][i] = true
+			shown[i] = true
 			out = append(out, r)
 		}
 	}
+	c.routes[pos(a.Routes.Node)] = shown
 	return out
 }
 
@@ -209,9 +200,7 @@ func (c *apiConcerns) show(a *model.API, route *model.Route) []*model.Route {
 func (c *apiConcerns) collect(ix *index.Index, r *resolve.Resolver, g *model.Group, a *model.API, routes []*model.Route) {
 	entry := func(from *model.Group, e *model.Entry) {
 		c.define(e.Ref.V, false)
-		if e.Policy.Set() {
-			c.policy(ix, from, e.Policy.V)
-		}
+		c.policy(ix, from, e.Policy.V)
 	}
 	entries := func(from *model.Group, all []*model.Entry) {
 		for _, e := range all {
@@ -271,7 +260,7 @@ func (c *apiConcerns) define(ref string, bare bool) {
 func (c *apiConcerns) version(name string, matches func(string) bool) {
 	best := ""
 	for _, v := range c.versions[name] {
-		if matches != nil && model.ValidVersion(v) && matches(v) && (best == "" || model.CompareVersions(v, best) > 0) {
+		if matches != nil && model.ValidVersion(v) && matches(v) && model.CompareVersions(v, best) > 0 {
 			best = v
 		}
 	}
@@ -393,10 +382,8 @@ func (c *apiConcerns) inGroup(r *load.Resource, at []string, x seen) bool {
 		return c.policies[memberKey{group: r.Group, name: name}]
 	case "policyBindings":
 		return c.bindings[memberKey{group: r.Group, name: name}]
-	case "exemptions":
-		return c.exemption(r, at[:3]...)
 	}
-	return true
+	return c.exemption(r, at[:3]...)
 }
 
 // inRoutes reports whether a place in the API lies outside the routes that
@@ -404,7 +391,7 @@ func (c *apiConcerns) inGroup(r *load.Resource, at []string, x seen) bool {
 // them is shown. Of a document that is not used, every route is, because it
 // is not known which one the request would use.
 func (c *apiConcerns) inRoutes(r *load.Resource, at []string, x seen) bool {
-	if c.routes == nil || len(at) < 2 || at[0] != "routes" {
+	if len(at) < 2 || at[0] != "routes" {
 		return true
 	}
 	list := pos(field(r, "spec", "apis", c.api, "routes"))
@@ -534,7 +521,7 @@ func (c *bindingConcerns) counts(p place, x seen) bool {
 		if r.Kind == model.KindGroupOverride && !c.maybe(r.ID.Environment) {
 			return false
 		}
-		if !c.binding.platform && r.Group == c.binding.group {
+		if r.Group == c.binding.group {
 			if own := []string{"spec", "policyBindings", c.binding.name}; has(p.at, own...) {
 				return inBinding(p.at[len(own):])
 			}
@@ -552,16 +539,10 @@ func (c *bindingConcerns) reaches(group string) bool {
 // inPart reports whether a place in a group lies in a part whose errors
 // leave the labels and environments of the APIs alone.
 func inPart(at []string) bool {
-	if len(at) < 3 || at[0] != "spec" {
-		return false
+	if len(at) < 3 || at[1] != "apis" {
+		return len(at) >= 3
 	}
-	switch at[1] {
-	case "clients", "policies", "policyBindings", "exemptions", "rulesets":
-		return true
-	case "apis":
-		return len(at) >= 5 && slices.Contains([]string{"plans", "routes", "policies"}, at[3])
-	}
-	return false
+	return len(at) >= 5 && slices.Contains([]string{"plans", "routes", "policies"}, at[3])
 }
 
 // above reports whether a finding in a group above that of the binding, or
@@ -569,26 +550,18 @@ func inPart(at []string) bool {
 // binding unresolved.
 func (c *bindingConcerns) above(p place, code finding.Code) bool {
 	group := p.res.Group
-	if c.binding.platform || group == c.binding.group || !model.Within(c.binding.group, group) {
+	if !model.Within(c.binding.group, group) {
 		return false
 	}
-	if p.res.Kind == model.KindGroup {
-		g, st := c.built.Base.Group(group)
-		return code == load.CodeGroupMissing || leavesOut(p, code) && st != index.Found || holdsAPIs(p.at) && st == index.Found && g.APIs.Unknown
+	if code == load.CodeGroupMissing || slices.Equal(p.at, []string{"spec"}) || slices.Equal(p.at, []string{"spec", "apis"}) {
+		return true
 	}
-	return slices.ContainsFunc(c.variants(), func(ix *index.Index) bool {
-		if ix.Env != p.res.ID.Environment {
-			return false
-		}
-		g := ix.Groups[group]
-		return leavesOut(p, code) && ix.OverrideLeftOut(group) || holdsAPIs(p.at) && g != nil && g.APIs.Unknown
-	})
-}
-
-// holdsAPIs reports whether a location in a group is that of its APIs or of
-// what holds them.
-func holdsAPIs(at []string) bool {
-	return slices.Equal(at, []string{"spec"}) || slices.Equal(at, []string{"spec", "apis"})
+	if p.res.Kind == model.KindGroup {
+		_, st := c.built.Base.Group(group)
+		return leavesOut(p, code) && st != index.Found
+	}
+	ix := variant(c.built, p.res.ID.Environment)
+	return leavesOut(p, code) && ix != nil && ix.OverrideLeftOut(group)
 }
 
 // within reports whether the subtree of a group holds a group in the reach

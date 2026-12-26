@@ -16,6 +16,8 @@ func TestExplainExitCode2(t *testing.T) {
 	t.Chdir(repo)
 	inputs := []string{"--platform", "platform", "--source", "groups"}
 	const api, env = "billing:invoices", "--env=prod"
+	// A Group with lists where maps belong, whose items have no name.
+	const lists = "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata: { name: lists }\nspec: { apis: [{}], policyBindings: [{}] }\n"
 	tests := []struct {
 		name   string
 		args   []string // without the inputs if they hold --platform
@@ -60,6 +62,9 @@ func TestExplainExitCode2(t *testing.T) {
 		{"unknown group", []string{"nobody:invoices", env}, `unknown API "nobody:invoices": no Group "nobody" among the inputs lists it`},
 		{"unknown API", []string{"billing:orders", env}, `unknown API "billing:orders": no Group "billing" among the inputs lists it`},
 		{"name split at the first colon", []string{"billing:invoices:v2", env}, `unknown API "billing:invoices:v2": no Group "billing"`},
+		{"API in a list", []string{"lists:0", env, "-f-"}, `unknown API "lists:0": no Group "lists"`},
+		{"binding in a list", []string{"--binding=lists:0", "-f-"}, `unknown value "lists:0" for --binding: no Group "lists"`},
+		{"environment with a leading slash", []string{api, "--env=/prod"}, `unknown value "/prod" for --env`},
 		{"environment that only an override and an exemption name", []string{api, "--env=prod,dev"}, `unknown value "dev" for --env`},
 		{"platform binding of a group", []string{"--binding=sales-networks"}, `unknown value "sales-networks" for --binding: no PolicyBinding of that name is among the inputs`},
 		{"group binding of the platform", []string{"--binding=sales:prod-baseline"}, `unknown value "sales:prod-baseline" for --binding: no Group "sales" among the inputs lists it`},
@@ -91,7 +96,7 @@ func TestExplainExitCode2(t *testing.T) {
 				args = append(args, inputs...)
 			}
 			var stdout, stderr bytes.Buffer
-			exit := run(args, strings.NewReader(""), &stdout, &stderr)
+			exit := run(args, strings.NewReader(lists), &stdout, &stderr)
 			got := stderr.String()
 			if exit != exitUsage || stdout.Len() > 0 || !strings.HasPrefix(got, "gwr: "+tt.stderr) || strings.Count(got, "\n") != 1 {
 				t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, one line starting with %q", exit, stdout.String(), got, "gwr: "+tt.stderr)

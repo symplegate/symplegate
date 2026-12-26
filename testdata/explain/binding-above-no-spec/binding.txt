@@ -1,0 +1,6 @@
+group binding a/b:own: An example
+prod: not resolved, see findings
+test: not resolved, see findings
+
+findings
+groups/a/group.yaml:1:1: error SCHEMA spec is missing

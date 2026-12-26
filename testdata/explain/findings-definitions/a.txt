@@ -3,6 +3,8 @@ route /a
 request
   custom  filter@1.0.0   ← platform binding baseline
   custom  several@1.1.0  ← api
+  custom  two            ← api (several@2.0.0)
+  custom  mixed@1.0.0    ← api
   custom  exact@1.0.0    ← api
 response
   none
@@ -10,8 +12,9 @@ changes
   none
 
 findings
-groups/billing/group.yaml:17:16: error REF_FORM apis.invoices.policies[3].ref: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH
-groups/billing/group.yaml:18:16: error REF_CROSS_GROUP apis.invoices.policies[4].ref: a reference across groups (<group-path>:<name>) is not allowed here
+groups/billing/group.yaml:18:16: error REF_VERSION apis.invoices.policies[3].ref: definition "other-major" has no version that matches other-major@3
+groups/billing/group.yaml:21:16: error REF_FORM apis.invoices.policies[6].ref: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH
+groups/billing/group.yaml:22:16: error REF_CROSS_GROUP apis.invoices.policies[7].ref: a reference across groups (<group-path>:<name>) is not allowed here
 platform/policy-bindings/baseline.yaml:9:36: error REF_FORM require[1].oneOf[0]: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH
 platform/policy-definitions/exact/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/form/1.0.yaml:5:12: error SCHEMA metadata.version: must be a string
@@ -19,8 +22,10 @@ platform/policy-definitions/form/2.x.yaml:5:12: error SCHEMA metadata.version: m
 platform/policy-definitions/form/2.x.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/gwr-rate-limit/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/left-out/1.2.0.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+platform/policy-definitions/mixed/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/of-any/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/of-any/2.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/placed/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/placed/2.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/several/1.1.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/several/2.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names

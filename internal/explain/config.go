@@ -123,7 +123,7 @@ func (c *config) sources() any { return c.sourcesOf(c.Value, nil) }
 
 func (c *config) sourcesOf(v *resolve.Value, loc []string) any {
 	if secret := c.secret(v, loc); (secret || !v.Merged() && len(loc) > 0) && !empty(v, loc) {
-		return c.source(v, secret)
+		return c.source(v)
 	}
 	out := make(map[string]any, len(v.Props))
 	for name, p := range v.Props {
@@ -132,36 +132,14 @@ func (c *config) sourcesOf(v *resolve.Value, loc []string) any {
 	return out
 }
 
-func (c *config) source(v *resolve.Value, secret bool) any {
-	if e := c.setter(v, secret); e != nil {
-		return slices.Index(c.entries, e)
+func (c *config) source(v *resolve.Value) any {
+	if v.Entry != nil {
+		return slices.Index(c.entries, v.Entry)
 	}
 	if v.Origin == resolve.FromAPI {
 		return v.Field()
 	}
 	return "default"
-}
-
-// setter returns the entry that last changed a value that counts as one, nil
-// if none set it: for a credential the last one that changed anything in it.
-func (c *config) setter(v *resolve.Value, secret bool) *resolve.Entry {
-	last := v.Entry
-	if secret {
-		for _, x := range slices.Concat(values(v.Props), v.Items) {
-			if e := c.setter(x, true); e != nil && slices.Index(c.entries, e) > slices.Index(c.entries, last) {
-				last = e
-			}
-		}
-	}
-	return last
-}
-
-func values(props map[string]*resolve.Value) []*resolve.Value {
-	out := make([]*resolve.Value, 0, len(props))
-	for _, p := range props {
-		out = append(out, p)
-	}
-	return out
 }
 
 // field is a value that x-from takes from a field of the API.
@@ -228,8 +206,7 @@ func (c *config) changes() []change {
 			}
 			return
 		}
-		last := c.setter(v, secret)
-		if last == nil {
+		if v.Entry == nil {
 			return
 		}
 		first := c.entries[slices.IndexFunc(c.entries, func(e *resolve.Entry) bool {
@@ -240,7 +217,7 @@ func (c *config) changes() []change {
 			_, _, ok := s.Node.Resolved().At(loc)
 			return ok
 		})]
-		if last.Below(first) {
+		if v.Entry.Below(first) {
 			out = append(out, change{loc, first, secret || v.Mode == "override"})
 		}
 	}

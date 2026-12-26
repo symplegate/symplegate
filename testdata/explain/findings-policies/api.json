@@ -43,6 +43,50 @@
                   ]
                 },
                 {
+                  "id": "broken",
+                  "definition": "broken-platform@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "sales/orders:orders",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 19
+                    }
+                  ]
+                },
+                {
+                  "id": "broken-own",
+                  "definition": "broken-group@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "sales/orders:orders",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 20
+                    }
+                  ]
+                },
+                {
                   "id": "own",
                   "definition": "of-own@1.0.0",
                   "directions": [
@@ -90,7 +134,9 @@
               "request": [
                 "shared",
                 "above",
-                "own"
+                "own",
+                "broken",
+                "broken-own"
               ],
               "response": []
             }
@@ -129,9 +175,9 @@
       "code": "REF_NOT_FOUND",
       "severity": "error",
       "file": "groups/sales/orders/group.yaml",
-      "line": 19,
+      "line": 21,
       "column": 19,
-      "message": "apis.orders.policies[4].policy: policy \"nowhere\" does not exist in group sales/orders, the groups above it or on the platform"
+      "message": "apis.orders.policies[6].policy: policy \"nowhere\" does not exist in group sales/orders, the groups above it or on the platform"
     },
     {
       "code": "REF_FORM",
@@ -148,6 +194,22 @@
       "line": 7,
       "column": 13,
       "message": "config.b: unknown field"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/broken-group/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/broken-platform/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
     }
   ]
 }
