@@ -130,13 +130,13 @@ status:                          # V1, optional
 | `bundle.repository` | one of the two | one repository per gateway, or per named bundle (spec 005) |
 | `bundle.layout` | one of the two | directory with an OCI image layout instead of a registry, for `gwr run` (C-05), tests and operation without a registry (R-12) |
 | `bundle.tag` | no | default: the value of `environment` |
-| `bundle.pollInterval` | no | default `30s`, minimum `5s`; see Load on registry and secret store |
+| `bundle.pollInterval` | no | default `30s`, from `5s` to `24h`; see Load on registry and secret store |
 | `registry.authFile` | no | registry credentials in Docker config format, mounted from a Kubernetes Secret (decided); without it the agent pulls anonymously. Workload identity of cloud registries comes later |
 | `registry.allowedSources` | yes | repositories, each with everything below it (spec 011, Agent configuration, Sources); the bundle repository and every artifact in the manifest must match one |
 | `caBundle` | no | PEM with CA certificates for the registry and the secret store, in addition to the public ones; `gwr workload render` embeds the file `Gateway.spec.agent.ca` (decided, Andreas, 2026-12-23; spec 011) |
 | `trust` | no | copy of `Environment.spec.trust` (spec 007), reduced to the classes the agent verifies (`bundle`, `wasm`) and their signers, with the trusted roots of keyless signers embedded by `gwr workload render` (spec 011); without it, or for a class not listed under `verify`, nothing is verified (decided) |
 | `secretStore` | yes | copy of `Environment.spec.secretStore` (spec 001), passed through by the workload |
-| `credentials.refreshInterval` | no | default `15m`, minimum `1m`; see Load on registry and secret store |
+| `credentials.refreshInterval` | no | default `15m`, from `1m` to `24h`; see Load on registry and secret store |
 | `confirmTimeout` | no | default `30s`, per stage |
 | `status.repository` | no | V1, optional; without it the agent writes no status records, see Status records |
 | `status.presenceInterval` | no | V1, with status records: default `10m`; how often the agent renews its presence record, see Status records |
