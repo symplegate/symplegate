@@ -11,11 +11,11 @@ Work through in order, after the tasks of spec 001. Tick off each task when its 
 
 Spec 001 has already written the JSON Schemas of all kinds this spec uses, with their fields.
 
-- [ ] Compare the schemas of `LabelDefinition`, `Policy`, `PolicyBinding`, `Exemption` and `PolicyDefinition`, and `drop` on declared routes, with this spec; close gaps; the `id` of an entry has the name pattern (spec 001 first)
-- [ ] Finding `DEF_FACT_UNPROVIDED`
-- [ ] `internal/catalog` with the names of the standard policies; finding `POLICY_NAME_RESERVED` for definitions, named policies and `id`
-- [ ] Check values of `x-type: duration` and `x-type: cidr` in configs, plans, contract overrides and in the definition itself (spec 001 only accepts the keywords)
-- [ ] Merge view of a `configSchema`: find `x-merge`, `x-type`, `x-from`, `type`, `enum` and `default` of a property through `$ref` and `allOf`; finding `DEF_MERGE` for a keyword that merging does not find, for contradictions and for unsupported types
+- [x] Compare the schemas of `LabelDefinition`, `Policy`, `PolicyBinding`, `Exemption` and `PolicyDefinition`, and `drop` on declared routes, with this spec; close gaps; the `id` of an entry has the name pattern (spec 001 first)
+- [x] Finding `DEF_FACT_UNPROVIDED`
+- [x] `internal/catalog` with the names of the standard policies; finding `POLICY_NAME_RESERVED` for definitions, named policies and `id`
+- [x] Check values of `x-type: duration` and `x-type: cidr` in configs, plans, contract overrides and in the definition itself (spec 001 only accepts the keywords)
+- [x] Merge view of a `configSchema`: find `x-merge`, `x-type`, `x-from`, `type`, `enum` and `default` of a property through `$ref` and `allOf`; finding `DEF_MERGE` for a keyword that merging does not find, for contradictions and for unsupported types
 
 ## Labels, selectors and bindings
 

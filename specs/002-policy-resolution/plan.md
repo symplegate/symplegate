@@ -9,6 +9,7 @@ Builds on the packages of [spec 001](../001-resource-model/plan.md).
 ```text
 internal/selector/       # parse and match label selectors; also used by Gateway selection
 internal/catalog/        # names of the standard policies, for POLICY_NAME_RESERVED
+internal/version/        # how messages name this build of gwr
 internal/schema/         # spec 001; adds the merge view of a configSchema: which keywords apply to which property
 internal/resolve/
   resolve.go             # entry point, one model per environment and slice
@@ -72,7 +73,7 @@ For each environment and each API in the context, in the order of the spec's ove
 
 ## x-merge engine
 
-- The merge view follows `properties`, `additionalProperties`, `$ref`, `allOf` and `items` from the root and records, per set of subschemas that apply to the same property, `x-merge`, `x-type`, `x-from`, `type`, `enum` and `default` with their nodes. A set that was visited before is not followed again, because a schema may refer to itself. A second walk over all other keywords marks what is reached in another way. `DEF_MERGE` is checked on both.
+- The merge view (`internal/schema/merge.go`) is a set of subschemas per value: `apply` starts at the root and adds what `$ref` and `allOf` lead to, `property`, `others` and `items` step to a named property, a free key and the elements of a list, and `stated` reads a keyword of the set, false if its statements contradict each other. `DEF_MERGE` walks all sets once, because a schema may refer to itself, and walks all keywords once more for what a path reaches in another way.
 - `x-type: duration` and `x-type: cidr` become assertions in the vocabulary of the extensions, so that `POLICY_CONFIG`, `PLAN_RATE_LIMIT` and `CONTRACT_OVERRIDE` report their violations without code of their own; `default`, `const`, `enum` and `examples` are checked in the pre-check of the `configSchema`. `net/netip.ParsePrefix` accepts bits behind the length (documented), so the result is compared with its `Masked()`.
 - Numbers are compared as `big.Rat` from the text in YAML, durations as `time.Duration`, enums by index, booleans false before true, files by the named file.
 - Subsets: equality of content for plain items; for `x-type: cidr`, containment of `net/netip.Prefix` (`outer.Bits() <= inner.Bits() && outer.Contains(inner.Addr())`).

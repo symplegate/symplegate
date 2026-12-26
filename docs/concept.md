@@ -337,7 +337,7 @@ Envoy rates the security posture of its Wasm extension as unknown and recommends
 
 Decided (Andreas, 2026-12-23, open decision 29). The standard definitions are copied into the configuration repository of the platform (C-17) and stand there next to the platform's own definitions. Without a rule, a later release could bring a policy whose name the platform already uses.
 
-- **`gwr-` marks what Gatewright ships.** Every standard policy has this prefix, e.g. `gwr-jwt`. It is reserved: own policies of an organization must not use it. `gwr validate` checks this (proposal, `POLICY_NAME_RESERVED` in [spec 002](../specs/002-policy-resolution/spec.md)). For everything else own names stay free, e.g. `geo-block` or `audit-log`.
+- **`gwr-` marks what Gatewright ships.** Every standard policy has this prefix, e.g. `gwr-jwt`. It is reserved: own policies of an organization must not use it. `gwr validate` checks this (`POLICY_NAME_RESERVED` in [spec 002](../specs/002-policy-resolution/spec.md)). For everything else own names stay free, e.g. `geo-block` or `audit-log`.
 - **The name says what a policy does, not how it is built**, so it contains no `wasm`, `ext-proc` or `envoy`. The implementation can then change without a change in any API definition.
 - **Lower case with hyphens**, at most 63 characters, as for every name (spec 001).
 - **No version in the name.** The version stands behind the `@`. Only the name of a local service contains the version of its image, because two releases run side by side during an update (spec 010).
