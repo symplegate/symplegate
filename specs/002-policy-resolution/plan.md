@@ -31,8 +31,7 @@ internal/resolve/
   prohibitions.go        # effective capabilities, forbid, allow
   requirements.go        # requirements by category, dependencies, client-identity for plans
   contracts.go           # contracts per API, effective rate limit
-  slices.go              # boundaries
-  model.go               # types of the resolved model
+  slices.go              # boundaries, sunset, the resolved model of each slice
 internal/explain/        # text and JSON output of gwr explain
 internal/validate/       # spec 001; adds the rules that run without resolution and the reporting of RESOLVE_*
 cmd/gwr/explain.go       # cobra command
@@ -50,13 +49,13 @@ Resolution runs after the rules of spec 001, on one index per environment (`inde
 type Problem struct {
     Code     finding.Code
     Places   []Place                       // in the order of the spec, each with its message; the first one in scope is printed
-    About    func(g *model.Group) string   // the message at the key of the API, the last place
+    About    func(g *model.Group) string   // the message at the key of the API, the last place, and at the expires of an exemption
     Parts    []*source.Node                // values that take part, for the move to the override
     Bindings []*Binding                    // the bindings that take part, whose selectors may read a label of the override
 }
 ```
 
-`internal/validate/resolution.go` turns the problems of every chain into findings: it masks the message of each place, moves the place to the override, groups the problems by code, places and texts, picks the first place in scope, counts the route chains, keeps the earliest slice per environment and adds the suffixes. No code in `internal/resolve` knows the scope. What the rules of spec 001 know of a config, e.g. which file a path names and whether it has a finding, comes in through the interface `resolve.Knowledge`.
+`internal/validate/resolution.go` turns the problems of every chain into findings: it masks the message of each place, moves the place to the override, groups the problems by code, places and texts, picks the first place in scope, counts the route chains, keeps the earliest slice per environment and adds the suffixes. A chain names the exemptions that apply to it (`Chain.Applied`); those that end at the boundary at which a finding first occurs are the last places it may point to. No code in `internal/resolve` knows the scope. What the rules of spec 001 know of a config, e.g. which file a path names and whether it has a finding, comes in through the interface `resolve.Knowledge`.
 
 With the chains of an API, resolution returns what each of its exemptions meets (`resolve.Use`). `internal/validate/exemptions.go` judges `EXEMPTION_LEVEL` and `EXEMPTION_UNUSED` from these over all environments of an exemption.
 
@@ -74,9 +73,9 @@ For each environment and each API in the context, in the order of the spec's ove
 6. **Prohibitions:** effective capabilities, `forbid`, `allow`. If an expired `allow` leaves out entries, build the instance again from the rest and check it again.
 7. **Order and checks:** sort key `(phase, level, name, position)` per direction, reversed within each response phase; then `oneOf` and dependencies.
 8. **Contracts:** filter by environment and slice start, compute the effective rate limit.
-9. **Slices:** collect the boundaries of the environment. For every boundary, resolve again only the APIs that an expiring exemption or a sunset names, and filter the contracts again for those that an expiring contract names; all other APIs share the previous result.
+9. **Slices:** collect the boundaries of the environment. For every boundary, resolve again only the APIs that an expiring exemption or a sunset names, and filter the contracts again for those that an expiring contract names; all other APIs share the previous result (`Resolver.Slices`).
 
-`validate` passes over boundaries of contracts only, because no `RESOLVE_*` depends on a contract.
+`validate` goes from slice to slice API by API (`Resolver.Next`), so it passes over boundaries of contracts, because no `RESOLVE_*` depends on a contract. It checks the effective rate limits once per environment, whatever the date.
 
 **Moving a finding to the override** needs the result of the same environment without overrides. It is computed only if a problem occurs in an API whose group, or a group above it, has an override in this environment, then once for all APIs, because a finding that another API has without the overrides does not move, and a place moves to one value for all APIs.
 
@@ -100,5 +99,5 @@ For each environment and each API in the context, in the order of the spec's ove
 - **Property test:** the names of files and the order in which they are read never change the result. Renaming the bindings of a level without changing their order by name changes only the names in the output. Their order by name does count, because the spec sorts the entries of a level by it.
 - **Fuzzing:** `FuzzParse` for the selector grammar.
 - **Determinism:** resolve the valid examples twice and compare the JSON byte for byte.
-- **Slices:** table tests for expiry instants and boundaries (same day, past dates, no `expires`, year 9999). A consistency test resolves every boundary from scratch with `--now` set to its date and compares it with the incrementally computed slice.
+- **Slices:** table tests for expiry instants and boundaries (same day, past dates, no `expires`, year 9999). A consistency test resolves random repositories from scratch at the date of every boundary and compares the result with the incrementally computed slice.
 - **Performance:** the test of spec 001, extended as criterion 25 states; `validate` stays under 2 seconds.

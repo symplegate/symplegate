@@ -51,14 +51,14 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 
 ## Contracts and time slices
 
-- [ ] Contracts per API and environment: filter by environment and slice start, status, credential reference
-- [ ] Effective rate limit from plan, overrides and defaults; `CONTRACT_OVERRIDE` for the result (spec 001 first)
-- [ ] Expiry instants (`expires` plus one day, midnight UTC) and boundaries per environment
-- [ ] Slices: one model per boundary, re-resolving only the APIs named by expiring contracts and exemptions
-- [ ] Sunset with `afterSunset: gone` as a boundary, `gone: true` in the model
-- [ ] `gwr validate`: resolve every slice per environment, report findings of later slices with "from <date>"
-- [ ] `--changed-files` and `summary` for bindings, exemptions and definitions (spec 001 first)
-- [ ] Consistency test: every incrementally computed slice equals a full resolution at its date
+- [x] Contracts per API and environment: filter by environment and slice start, status, credential reference
+- [x] Effective rate limit from plan, overrides and defaults; `CONTRACT_OVERRIDE` for the result (spec 001 first)
+- [x] Expiry instants (`expires` plus one day, midnight UTC) and boundaries per environment
+- [x] Slices: one model per boundary, re-resolving only the APIs that an expiring exemption or a sunset names, and filtering the contracts of those that an expiring contract names
+- [x] Sunset with `afterSunset: gone` as a boundary, `gone: true` in the model
+- [x] `gwr validate`: resolve every slice per environment, report findings of later slices with "from <date>"
+- [x] `--changed-files` and `summary` for bindings, exemptions and definitions (spec 001 first)
+- [x] Consistency test: every incrementally computed slice equals a full resolution at its date
 
 ## Command
 
