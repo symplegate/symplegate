@@ -1,0 +1,61 @@
+package render
+
+import (
+	"errors"
+
+	bootstrap "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
+	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
+	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
+	listener "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
+	route "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
+	internal "github.com/envoyproxy/go-control-plane/envoy/extensions/bootstrap/internal_listener/v3"
+	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/andreaseri/gatewright/internal/canonical"
+)
+
+// Bootstrap returns a bootstrap that holds the whole state, as canonical
+// YAML: envoy --mode validate does not read the files that a listener refers
+// to (spec 003, Validation with Envoy).
+func (s *State) Bootstrap() ([]byte, error) {
+	b := &builder{}
+	static := &bootstrap.Bootstrap_StaticResources{}
+	for _, r := range s.Files[clustersFile] {
+		static.Clusters = append(static.Clusters, r.(*cluster.Cluster))
+	}
+	for _, r := range s.Files[listenersFile] {
+		l := proto.Clone(r).(*listener.Listener)
+		for _, chain := range l.FilterChains {
+			for _, f := range chain.Filters {
+				m := &hcm.HttpConnectionManager{}
+				if err := f.GetTypedConfig().UnmarshalTo(m); err != nil {
+					return nil, errors.New("internal error: listener " + l.Name + " holds a filter that is no connection manager")
+				}
+				for _, routes := range s.Files[routesFile(m.GetRds().GetRouteConfigName())] {
+					m.RouteSpecifier = &hcm.HttpConnectionManager_RouteConfig{RouteConfig: routes.(*route.RouteConfiguration)}
+				}
+				if m.GetRouteConfig() == nil {
+					return nil, errors.New("internal error: listener " + l.Name + " has no routes")
+				}
+				f.ConfigType = &listener.Filter_TypedConfig{TypedConfig: b.pack(listenersFile, l.Name, m)}
+			}
+		}
+		static.Listeners = append(static.Listeners, l)
+	}
+	out := &bootstrap.Bootstrap{
+		StaticResources: static,
+		BootstrapExtensions: []*core.TypedExtensionConfig{{
+			Name:        "envoy.bootstrap.internal_listener",
+			TypedConfig: b.pack("bootstrap", "envoy.bootstrap.internal_listener", &internal.InternalListener{}),
+		}},
+	}
+	if b.err != nil {
+		return nil, b.err
+	}
+	t, err := tree(out)
+	if err != nil {
+		return nil, errors.New("internal error: the bootstrap for the check cannot be written")
+	}
+	return canonical.YAML(t)
+}

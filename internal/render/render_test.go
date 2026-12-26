@@ -1,0 +1,106 @@
+package render
+
+import (
+	"strings"
+	"testing"
+
+	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
+	listener "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
+	router "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/router/v3"
+
+	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/andreaseri/gatewright/internal/source"
+)
+
+func value[T any](v T) model.Value[T] { return model.Value[T]{V: v, Node: &source.Node{}} }
+
+// api returns an API of the group g with one default route.
+func api(change func(*resolve.API)) *resolve.API {
+	a := &resolve.API{
+		Group:  &model.Group{Path: "g"},
+		API:    &model.API{Host: value("a.example.com"), Upstream: value("http://a.internal")},
+		Chains: []*resolve.Chain{{Key: resolve.RouteKey{Default: true}}},
+	}
+	a.API.Name = "a"
+	change(a)
+	return a
+}
+
+// Slice returns an error for what no code renders yet, so that nothing is
+// left out silently.
+func TestSliceRefuses(t *testing.T) {
+	for want, change := range map[string]func(*resolve.API){
+		"": func(*resolve.API) {},
+		"api g:a cannot be rendered yet: it is after its sunset": func(a *resolve.API) { a.Gone, a.Chains = true, nil },
+		"api g:a cannot be rendered yet: it has a lifecycle":     func(a *resolve.API) { a.API.Lifecycle = value(&model.Lifecycle{}) },
+		"api g:a cannot be rendered yet: it has upstreamTls":     func(a *resolve.API) { a.API.UpstreamTLS = value(&model.UpstreamTLS{}) },
+		"api g:a cannot be rendered yet: route default has the policy gwr-jwt": func(a *resolve.API) {
+			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-jwt"}}
+		},
+	} {
+		gateway := &model.Gateway{Listener: value(&model.Listener{})}
+		s, err := Slice(Model{Gateway: gateway, APIs: []*resolve.API{api(change)}})
+		if got := errorText(err); got != want || (s == nil) != (want != "") {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
+func errorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
+// What only a bug can cause stops the run instead of reaching a file.
+func TestBuilderErrors(t *testing.T) {
+	good := func(name string) *cluster.Cluster { return newCluster(name, socket("10.0.0.1", 80)) }
+	for want, build := range map[string]func(*builder){
+		"": func(b *builder) {
+			b.add(clustersFile, good("a"))
+			b.add(clustersFile, good("a"))
+			b.add(clustersFile, good("b"))
+		},
+		"internal error: envoy/cds.yaml: resource a occurs twice with different content": func(b *builder) {
+			b.add(clustersFile, good("a"))
+			b.add(clustersFile, newCluster("a", socket("10.0.0.2", 80)))
+			b.add(clustersFile, newCluster("a", socket("10.0.0.3", 80)))
+		},
+		"internal error: envoy/cds.yaml: resource a breaks a rule of Envoy's API at LoadAssignment.Endpoints[0].LbEndpoints[0].Endpoint.Address.SocketAddress.PortValue": func(b *builder) {
+			b.add(clustersFile, newCluster("a", socket("10.0.0.1", 65536)))
+		},
+		"internal error: envoy/lds.yaml: resource l breaks a rule of Envoy's API at Router.StrictCheckHeaders[0]": func(b *builder) {
+			b.pack(listenersFile, "l", &router.Router{StrictCheckHeaders: []string{"x"}})
+		},
+		"internal error: envoy/lds.yaml: resource l holds a Address that cannot be written": func(b *builder) {
+			b.pack(listenersFile, "l", socket("\xff", 80))
+		},
+	} {
+		b := &builder{State: State{Files: map[string][]Resource{}}}
+		build(b)
+		if got := errorText(b.err); got != want {
+			t.Errorf("got  %q\nwant %q", got, want)
+		}
+		if want == "" && len(b.Files[clustersFile]) != 2 {
+			t.Errorf("%d clusters, want 2", len(b.Files[clustersFile]))
+		}
+	}
+}
+
+func TestEncodeErrors(t *testing.T) {
+	s := &State{Files: map[string][]Resource{clustersFile: {&cluster.Cluster{Name: "\xff"}}}}
+	if _, err := s.Encode(); err == nil || !strings.HasPrefix(err.Error(), "internal error: envoy/cds.yaml: resource ") {
+		t.Errorf("Encode: %v", err)
+	}
+	s = &State{Files: map[string][]Resource{listenersFile: {&listener.Listener{Name: "l", FilterChains: []*listener.FilterChain{{Filters: []*listener.Filter{{Name: "x"}}}}}}}}
+	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: listener l holds a filter that is no connection manager" {
+		t.Errorf("Bootstrap with another filter: %v", err)
+	}
+	b := &builder{}
+	s = &State{Files: map[string][]Resource{listenersFile: {b.publicListener(8080, 1)}}}
+	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: listener gwr---ingress has no routes" {
+		t.Errorf("Bootstrap without the routes: %v", err)
+	}
+}
