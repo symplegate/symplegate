@@ -142,8 +142,13 @@ func (e *Entry) Name() string {
 }
 
 // seenFrom names the entry in the message of a finding at another entry: by
-// its path in the same resource, otherwise by its resource.
+// its path in the same resource, otherwise by its resource. At an entry of a
+// binding, an API is not named, so several with the same cause are one
+// finding.
 func (e *Entry) seenFrom(o *Entry) string {
+	if o.Binding != nil && e.Binding == nil && e.Exemption == nil {
+		return "an API"
+	}
 	if e.sameResource(o) {
 		return e.Path
 	}
