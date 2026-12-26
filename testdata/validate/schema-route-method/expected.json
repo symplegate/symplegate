@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 21,
+      "message": "apis.invoices.routes[0].methods[0]: must be an HTTP method that Envoy accepts, in upper case"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 31,
+      "message": "apis.invoices.routes[0].methods[1]: must be an HTTP method that Envoy accepts, in upper case"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 37,
+      "message": "apis.invoices.routes[0].methods[2]: must be an HTTP method that Envoy accepts, in upper case"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 46,
+      "message": "apis.invoices.routes[0].methods[3]: must be an HTTP method that Envoy accepts, in upper case"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 53,
+      "message": "apis.invoices.routes[0].methods[4]: must be an HTTP method that Envoy accepts, in upper case"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 5
+  }
+}

@@ -7,6 +7,13 @@
           - "long.example.com"
         "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb--ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc-9c0e1784951c"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":

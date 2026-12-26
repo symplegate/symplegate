@@ -42,6 +42,8 @@ func (b *builder) publicListener(port, proxies uint32) *listener.Listener {
 		MaxConcurrentStreams:        wrapperspb.UInt32(100),
 		InitialStreamWindowSize:     wrapperspb.UInt32(64 << 10),
 		InitialConnectionWindowSize: wrapperspb.UInt32(1 << 20),
+		// One malformed request must not end those of other clients.
+		OverrideStreamErrorOnInvalidHttpMessage: wrapperspb.Bool(true),
 	}
 	l := b.listener(ingressName, m)
 	l.Address = socket("0.0.0.0", port)
@@ -60,6 +62,10 @@ func (b *builder) groupListener(name string) *listener.Listener {
 		TypedConfig: b.pack(listenersFile, name, &customheader.CustomHeaderConfig{HeaderName: "x-envoy-external-address", AllowExtensionToSetAddressAsTrusted: true}),
 	}}
 	m.StreamIdleTimeout = seconds(300)
+	// The public listener adds a few headers and alone decides whether a
+	// request is too large.
+	m.CommonHttpProtocolOptions = &core.HttpProtocolOptions{MaxHeadersCount: wrapperspb.UInt32(110)}
+	m.MaxRequestHeadersKb = wrapperspb.UInt32(64)
 	var slots []*hcm.HttpFilter
 	for i := range slotCount {
 		slots = append(slots, b.filter(name, fmt.Sprintf("slot-%02d", i+1), &filterchain.FilterChainConfig{}))

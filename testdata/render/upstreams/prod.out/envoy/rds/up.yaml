@@ -7,6 +7,13 @@
           - "default-port.example.com"
         "name": "up---default-port"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -23,6 +30,13 @@
           - "ipv4.example.com"
         "name": "up---ipv4"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -36,9 +50,39 @@
               "host_rewrite_literal": "10.20.0.5:9000"
               "timeout": "15s"
       - "domains":
+          - "ipv4-mapped.example.com"
+        "name": "up---ipv4-mapped"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:ipv4-mapped"
+            "name": "up:ipv4-mapped default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---ipv4-mapped"
+              "host_rewrite_literal": "10.20.0.6:8443"
+              "timeout": "15s"
+      - "domains":
           - "ipv4-tls.example.com"
         "name": "up---ipv4-tls"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -55,6 +99,13 @@
           - "ipv6-tls.example.com"
         "name": "up---ipv6-tls"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -75,6 +126,13 @@
           - "localhost.example.com"
         "name": "up---localhost"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -88,9 +146,39 @@
               "host_rewrite_literal": "localhost"
               "timeout": "15s"
       - "domains":
+          - "long.example.com"
+        "name": "up---long"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:long"
+            "name": "up:long default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---long"
+              "host_rewrite_literal": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.long:8443"
+              "timeout": "15s"
+      - "domains":
           - "other-default.example.com"
         "name": "up---other-default"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -107,6 +195,13 @@
           - "path.example.com"
         "name": "up---path"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -127,6 +222,13 @@
           - "path-escape.example.com"
         "name": "up---path-escape"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -147,6 +249,13 @@
           - "path-slashes.example.com"
         "name": "up---path-slashes"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -167,6 +276,13 @@
           - "upper.example.com"
         "name": "up---upper"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":

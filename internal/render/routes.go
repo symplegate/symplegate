@@ -21,12 +21,23 @@ func groupRoutes(name string, apis []*resolve.API) *route.RouteConfiguration {
 		// route.
 		IgnorePathParametersInPathMatching: true,
 		VirtualHosts: virtualHosts(apis, func(a *resolve.API) []*route.Route {
-			var out []*route.Route
+			out := []*route.Route{emptySegment()}
 			for _, c := range a.Chains {
 				out = append(out, apiRoute(a, c))
 			}
 			return out
 		}),
+	}
+}
+
+// emptySegment refuses a path with a segment that holds only path parameters:
+// many backends read /;x/admin as /admin, but Envoy compares it as //admin.
+func emptySegment() *route.Route {
+	return &route.Route{
+		Match: &route.RouteMatch{PathSpecifier: &route.RouteMatch_SafeRegex{SafeRegex: &matcher.RegexMatcher{Regex: ".*//.*"}}},
+		Action: &route.Route_DirectResponse{DirectResponse: &route.DirectResponseAction{
+			Status: 400, Body: &core.DataSource{Specifier: &core.DataSource_InlineString{InlineString: "gateway_error"}},
+		}},
 	}
 }
 

@@ -7,6 +7,13 @@
           - "cart.example.com"
         "name": "shop---cart"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -25,6 +32,13 @@
           - "items.example.com"
         "name": "shop---items"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":

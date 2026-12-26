@@ -7,6 +7,13 @@
           - "c3.example.com"
         "name": "a---b"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":
@@ -23,6 +30,13 @@
           - "c2.example.com"
         "name": "a---b-c"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":

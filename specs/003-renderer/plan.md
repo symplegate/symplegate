@@ -114,7 +114,7 @@ Slices are rendered in parallel. An API whose resolved model is the same object 
 
 ## Testing
 
-- **Golden tests:** `testdata/render/<case>/repo/`, and per run `<run>.args` with gateway, environment, bundle and date, `<run>.out/` with the rendered directory and `<run>.check.yaml` with the self-contained bootstrap. A file too many or too few fails, and so does a repository for which `gwr validate` reports an error. `GWR_UPDATE_GOLDEN=1` writes them. Until `gwr render` exists, the test calls the packages directly.
+- **Golden tests:** `testdata/render/<case>/repo/`, and per run `<run>.args` with gateway, environment, bundle and date (`--now`, 2027-06-01 without it), `<run>.out/` with the rendered directory and `<run>.check.yaml` with the self-contained bootstrap. A file too many or too few fails, and so does a repository for which `gwr validate` reports an error. `GWR_UPDATE_GOLDEN=1` writes them. Until `gwr render` exists, the test calls the packages directly.
 - **Adapter tests:** table tests per adapter against golden filter configurations.
 - **Property tests:** generated chains with `drop`, exemptions and split instances; the self-check must hold, and no slot is used twice on a route. Names: generated group paths and API names never collide.
 - **Escaping:** fuzz test with values that contain `%`, regular expression characters, quotes and line breaks.

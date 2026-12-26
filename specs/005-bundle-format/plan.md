@@ -31,7 +31,7 @@ Assessed, to be confirmed before implementation:
 
 ## Canonical encoding
 
-- Envoy resources: proto → `protojson` → generic value → YAML with sorted keys via `go.yaml.in/yaml/v4`, the library of spec 001. The detour removes the deliberate instability of `protojson` output.
+- Envoy resources: proto → `protojson` → generic value → canonical YAML with `internal/canonical` (plan of spec 003). The detour removes the deliberate instability of `protojson` output.
 - `bundle.json`: marshal the struct, decode into a generic map and marshal again; `encoding/json` writes map keys sorted. No indentation.
 - Tar: entries sorted by path, `ModTime` zero, `Uid`/`Gid` 0, mode 0644/0755, a fixed tar format. Gzip with empty `Name` and zero `ModTime`.
 

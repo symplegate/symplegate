@@ -29,9 +29,6 @@ const renderRoot = "../../testdata/render"
 
 var updateGolden = os.Getenv("GWR_UPDATE_GOLDEN") != ""
 
-// goldenNow is the date of all cases.
-var goldenNow = time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
-
 // noPolicies is the knowledge of files and credentials for repositories
 // without a policy: nothing asks for it.
 type noPolicies struct{}
@@ -90,12 +87,17 @@ func slice(t *testing.T, stem string) *render.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var name, env, bundle string
+	var name, env, bundle, date string
 	flags := pflag.NewFlagSet(stem, pflag.ContinueOnError)
 	flags.StringVar(&name, "gateway", "", "")
 	flags.StringVar(&env, "env", "", "")
 	flags.StringVar(&bundle, "bundle", "", "")
+	flags.StringVar(&date, "now", "2027-06-01", "")
 	if err := flags.Parse(strings.Fields(string(text))); err != nil {
+		t.Fatal(err)
+	}
+	now, err := time.Parse(time.DateOnly, date)
+	if err != nil {
 		t.Fatal(err)
 	}
 	repo := filepath.Join(filepath.Dir(stem), "repo")
@@ -108,7 +110,7 @@ func slice(t *testing.T, stem string) *render.State {
 		t.Fatal(err)
 	}
 	inputs := []load.Input{platform, groups}
-	result, err := validate.Run(validate.Options{Inputs: inputs, Now: goldenNow})
+	result, err := validate.Run(validate.Options{Inputs: inputs, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +134,7 @@ func slice(t *testing.T, stem string) *render.State {
 		if (b == nil) != (bundle == "") {
 			t.Fatalf("no bundle %q", bundle)
 		}
-		first := resolve.New(ix, noPolicies{}, resolve.NewCache(), nil).Slices(goldenNow, gateway.APIs(ix, g, b)...)[0]
+		first := resolve.New(ix, noPolicies{}, resolve.NewCache(), nil).Slices(now, gateway.APIs(ix, g, b)...)[0]
 		s, err := render.Slice(render.Model{Gateway: g, APIs: first.APIs})
 		if err != nil {
 			t.Fatal(err)

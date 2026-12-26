@@ -46,6 +46,31 @@
   - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
     "connect_timeout": "5s"
     "load_assignment":
+      "cluster_name": "upstream---up---ipv4-mapped"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "10.20.0.6"
+                    "port_value": 8443
+    "name": "upstream---up---ipv4-mapped"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "10.20.0.6"
+                "san_type": "IP_ADDRESS"
+            "trusted_ca":
+              "filename": "/etc/ssl/certs/ca-certificates.crt"
+    "type": "STATIC"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "load_assignment":
       "cluster_name": "upstream---up---ipv4-tls"
       "endpoints":
         - "lb_endpoints":
@@ -106,6 +131,33 @@
                     "address": "localhost"
                     "port_value": 80
     "name": "upstream---up---localhost"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---up---long"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.long"
+                    "port_value": 8443
+    "name": "upstream---up---long"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.long"
+                "san_type": "DNS"
+            "trusted_ca":
+              "filename": "/etc/ssl/certs/ca-certificates.crt"
+        "sni": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.long"
     "type": "STRICT_DNS"
   - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
     "connect_timeout": "5s"

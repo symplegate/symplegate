@@ -398,6 +398,8 @@ admin:
 bootstrap_extensions:
   - name: envoy.bootstrap.internal_listener                   # spec 003
     typed_config: { "@type": type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener }
+layered_runtime:
+  layers: [{ name: gwr, static_layer: { re2.max_program_size.error_level: 1000 } }]
 dynamic_resources:
   lds_config: { resource_api_version: V3, path_config_source: { path: /etc/envoy/generated/lds.yaml } }
   cds_config: { resource_api_version: V3, path_config_source: { path: /etc/envoy/generated/cds.yaml } }
@@ -422,6 +424,7 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 - Envoy collects access log lines and writes them after 64 KiB or 10 s by default (documented). With 1 s a line is visible soon, and fewer lines are lost if the container is killed (decided, Andreas, 2026-12-27).
 - The bootstrap reaches the agent as `GWR_ENVOY_BOOTSTRAP` (decided), written as JSON on one line, which is valid YAML. Envoy reads it only at startup, so every change is a rollout.
 - It is built from the types of `go-control-plane` and checked like the files of spec 003.
+- Envoy refuses a regular expression whose compiled size is over 100, and with it the whole route file. The expression for the `methods` of a route (spec 003) can be larger, so `layered_runtime` raises the limit to 1000 (tested) (decided, Andreas, 2026-12-27).
 - Hot restart is off, because a pod replaces Envoy with a new container.
 - **Log.** The arguments leave Envoy's log level at `info`, its default. The log lines of Wasm policies go through Envoy's log on standard error, and a higher level would drop them (spec 003). The level of these policies is `logging` in the `Gateway`, not an argument.
 - There are no statistics sinks. The monitoring system reads Envoy's metrics through the agent, see Metrics.

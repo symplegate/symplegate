@@ -7,6 +7,13 @@
           - "b.example.com"
         "name": "b---beta"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "headers":
                 - "name": ":method"
@@ -132,6 +139,13 @@
           - "z.example.com"
         "name": "b---zeta"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":

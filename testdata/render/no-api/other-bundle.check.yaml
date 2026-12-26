@@ -2,6 +2,11 @@
   - "name": "envoy.bootstrap.internal_listener"
     "typed_config":
       "@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"
+"layered_runtime":
+  "layers":
+    - "name": "gwr"
+      "static_layer":
+        "re2.max_program_size.error_level": 1000
 "static_resources":
   "clusters":
     - "circuit_breakers":
@@ -49,6 +54,7 @@
                   "initial_connection_window_size": 1048576
                   "initial_stream_window_size": 65536
                   "max_concurrent_streams": 100
+                  "override_stream_error_on_invalid_http_message": true
                 "http_filters":
                   - "name": "envoy.filters.http.router"
                     "typed_config":
@@ -191,6 +197,8 @@
             - "name": "envoy.filters.network.http_connection_manager"
               "typed_config":
                 "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+                "common_http_protocol_options":
+                  "max_headers_count": 110
                 "http_filters":
                   - "name": "slot-01"
                     "typed_config":
@@ -397,6 +405,7 @@
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
                             "expression": "true"
+                "max_request_headers_kb": 64
                 "merge_slashes": true
                 "normalize_path": true
                 "original_ip_detection_extensions":
@@ -414,6 +423,13 @@
                         - "returns.example.com"
                       "name": "sales---returns"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
