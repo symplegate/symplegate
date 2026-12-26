@@ -62,11 +62,11 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 
 ## Command
 
-- [ ] `gwr explain <group-path>:<api> [<method> <path>]`: route selection, `--env`, `--slices`, exit codes, findings
-- [ ] Text output with `labels`, `bindings`, `exemptions`, chains, `contracts` and `changes`
-- [ ] JSON output with a fixed order of keys
-- [ ] `gwr explain --binding`: matched APIs per environment
-- [ ] Mask values of `x-type: credential` properties in all outputs
+- [x] `gwr explain <group-path>:<api> [<method> <path>]`: route selection, `--env`, `--slices`, exit codes, findings
+- [x] Text output with `labels`, `bindings`, `exemptions`, chains, `contracts` and `changes`
+- [x] JSON output with a fixed order of keys
+- [x] `gwr explain --binding`: matched APIs per environment
+- [x] Mask values of `x-type: credential` properties in all outputs
 
 ## Acceptance
 
