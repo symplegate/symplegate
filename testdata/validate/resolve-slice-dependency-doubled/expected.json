@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DEPENDENCY",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.invoices: policy quota#2, which binding baseline adds, needs the fact client-identity, but no policy of the request provides it on billing:invoices default from 2027-07-01 (in prod)"
+    },
+    {
+      "code": "RESOLVE_DEPENDENCY",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.invoices: policy quota, which binding baseline adds, needs the fact client-identity, but only a later policy provides it on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 1
+  }
+}

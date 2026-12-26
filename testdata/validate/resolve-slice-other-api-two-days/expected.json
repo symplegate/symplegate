@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.portal: policy filter: binding b forbids the policy filter, which binding a adds on sales/orders:portal default (in prod)"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/filter.yaml",
+      "line": 11,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/exemptions/filter.yaml",
+      "line": 11,
+      "column": 12,
+      "message": "expires: after this date, policy filter: binding b forbids the policy filter, which binding a adds on sales/orders:portal default from 2027-07-01 (in test)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 3
+  }
+}

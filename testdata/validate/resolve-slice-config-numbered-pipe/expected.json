@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/audit.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/exemptions/audit.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: after this date, policy audit: config.mode: must have at most 3 characters on billing:invoices default from 2027-07-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 1
+  }
+}

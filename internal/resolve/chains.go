@@ -475,7 +475,7 @@ func (c *chains) build(i *Instance) *built {
 	config, problems := c.config(&b.Instance)
 	b.Config, b.problems = config, append(b.problems, problems...)
 	for _, p := range b.problems {
-		p.Policy = unnumbered(i.ID)
+		p.Policy = i.ID
 	}
 	c.built[key.String()] = b
 	return b

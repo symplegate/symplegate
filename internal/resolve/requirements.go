@@ -199,7 +199,7 @@ func (c *chains) dependency(chain *Chain, i *Instance, fact string, later *Insta
 	p := &Problem{
 		Code:     codeDependency,
 		Severity: finding.Error,
-		Policy:   unnumbered(i.ID),
+		Policy:   i.ID,
 		Lacks:    fact,
 		Places:   []Place{e.place(t.Node, "%s: the policy %s needs the fact %s, %s", t.Path, i.ID, fact, why)},
 		About: func(g *model.Group) string {

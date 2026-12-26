@@ -166,7 +166,7 @@ func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProbl
 					since[k] = f.from
 				} else if day != f.from {
 					if f.Lacks != "" && f.Policy == "" {
-						return // a requirement: the same resources have it already
+						return // a requirement: only the place moves
 					}
 					f.known, f.ended = true, nil
 				}
@@ -435,36 +435,35 @@ func (s *scope) resolved(all []chainFinding) []finding.Finding {
 		}
 		r.in = append(r.in, o)
 	}
-	for _, cause := range byFirstDay(causes) {
-		// The environments for which one of the places is in scope.
-		counts := map[string]bool{}
-		first := -1
-		apis := map[seenKey]bool{} // the keys of APIs among them
-		for _, o := range cause {
-			for n, f := range o.places {
-				if !s.inEnv(f.Units, o.env) {
-					continue
-				}
-				counts[o.env] = true
-				switch {
-				case o.ownAPI && n == len(o.places)-1:
-					apis[keyOf(f)] = true
-				case first < 0 || n < first:
-					first = n
+	for _, cause := range causes {
+		atAPI := s.keysInScope(cause)
+		for _, cause := range byFirstDay(cause) {
+			// The environments for which one of the places is in scope.
+			counts := map[string]bool{}
+			first := -1
+			for _, o := range cause {
+				for n, f := range o.places {
+					if !s.inEnv(f.Units, o.env) {
+						continue
+					}
+					counts[o.env] = true
+					if (!o.ownAPI || n < len(o.places)-1) && (first < 0 || n < first) {
+						first = n
+					}
 				}
 			}
-		}
-		for _, o := range cause {
-			ended := slices.IndexFunc(o.ended, func(f finding.Finding) bool { return s.inEnv(f.Units, o.env) })
-			switch last := len(o.places) - 1; {
-			case !counts[o.env] && ended < 0:
-			case first >= 0:
-				add(o.places[first], o)
-			case o.known:
-			case s.inEnv(o.places[last].Units, o.env), ended >= 0 && apis[keyOf(o.places[last])]:
-				add(o.places[last], o)
-			case ended >= 0:
-				add(o.ended[ended], o)
+			for _, o := range cause {
+				ended := slices.IndexFunc(o.ended, func(f finding.Finding) bool { return s.inEnv(f.Units, o.env) })
+				switch last := len(o.places) - 1; {
+				case !counts[o.env] && ended < 0:
+				case first >= 0:
+					add(o.places[first], o)
+				case o.known:
+				case s.inEnv(o.places[last].Units, o.env), ended >= 0 && atAPI(o):
+					add(o.places[last], o)
+				case ended >= 0:
+					add(o.ended[ended], o)
+				}
 			}
 		}
 	}
@@ -475,15 +474,40 @@ func (s *scope) resolved(all []chainFinding) []finding.Finding {
 	return fs
 }
 
-// byFirstDay splits each cause by the day on which an environment has it
-// first.
-func byFirstDay(causes [][]chainFinding) [][]chainFinding {
-	var out [][]chainFinding
-	for _, cause := range causes {
-		first := firstByEnv(cause)
-		for _, day := range slices.Compact(slices.Sorted(maps.Values(first))) {
-			out = append(out, slices.DeleteFunc(slices.Clone(cause), func(o chainFinding) bool { return first[o.env] != day }))
+// keysInScope returns whether the finding at the key of the API is reported
+// there for an environment: the API is in scope for one that has the finding
+// from the same day on. Other APIs with the same cause do not count.
+func (s *scope) keysInScope(cause []chainFinding) func(chainFinding) bool {
+	key := func(o chainFinding) seenKey { return keyOf(o.places[len(o.places)-1]) }
+	byAPI := map[seenKey][]chainFinding{}
+	for _, o := range cause {
+		if o.ownAPI {
+			byAPI[key(o)] = append(byAPI[key(o)], o)
 		}
+	}
+	type onDay struct {
+		seenKey
+		day string
+	}
+	in := map[onDay]bool{}
+	days := map[seenKey]map[string]string{}
+	for k, all := range byAPI {
+		days[k] = firstByEnv(all)
+		for _, o := range all {
+			if s.inEnv(o.places[len(o.places)-1].Units, o.env) {
+				in[onDay{k, days[k][o.env]}] = true
+			}
+		}
+	}
+	return func(o chainFinding) bool { return o.ownAPI && in[onDay{key(o), days[key(o)][o.env]}] }
+}
+
+// byFirstDay splits a cause by the day on which an environment has it first.
+func byFirstDay(cause []chainFinding) [][]chainFinding {
+	var out [][]chainFinding
+	first := firstByEnv(cause)
+	for _, day := range slices.Compact(slices.Sorted(maps.Values(first))) {
+		out = append(out, slices.DeleteFunc(slices.Clone(cause), func(o chainFinding) bool { return first[o.env] != day }))
 	}
 	return out
 }
