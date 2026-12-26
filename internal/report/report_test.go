@@ -86,6 +86,19 @@ func TestSummaryCountsNoInfoAndUsesTheSingular(t *testing.T) {
 	}
 }
 
+// A finding is one line, whatever the names in it hold.
+func TestWriteTextKeepsAFindingOnOneLine(t *testing.T) {
+	fs := []finding.Finding{{Code: "SCHEMA", Severity: finding.Error, Position: finding.Position{File: "a\n\xff.yaml", Line: 1, Column: 1}, Message: "x\r\ny\t\x1b[31m\u0085\u2028 ü \\n: unknown field"}}
+	var b bytes.Buffer
+	if err := WriteText(&b, fs, NewSummary(fs, []string{"a"}, &Scope{Files: []string{"a\n\xff.yaml"}, AllEnvironments: true})); err != nil {
+		t.Fatal(err)
+	}
+	want := `a\n` + "\xff" + `.yaml:1:1: error SCHEMA x\r\ny\t\x1b[31m\u0085\u2028 ü \n: unknown field` + "\n1 error, 0 warnings in 1 file (scope: files a" + `\n` + "\xff.yaml; environments: all)\n"
+	if b.String() != want {
+		t.Errorf("got\n%q\nwant\n%q", b.String(), want)
+	}
+}
+
 // encoding/json escapes <, > and & by default, which would print <stdin> as
 // \u003cstdin\u003e; WriteJSON turns that off.
 func TestJSONEscaping(t *testing.T) {

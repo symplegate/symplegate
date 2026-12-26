@@ -14,7 +14,7 @@
       "file": "groups/billing/group.prod.yaml",
       "line": 10,
       "column": 9,
-      "message": "apis.invoices: binding auth requires one of ident@1.0.0 for the category authentication on billing:invoices default (in prod)"
+      "message": "apis.invoices: binding auth requires one of ident@1 for the category authentication on billing:invoices default (in prod)"
     },
     {
       "code": "RESOLVE_FORBIDDEN",

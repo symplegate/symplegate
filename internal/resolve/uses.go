@@ -23,8 +23,8 @@ var (
 // environments of the exemption, so it is for the caller to report them.
 type Use struct {
 	*Exemption
-	// Matched is true if the exemption, still active, covers a requirement
-	// or a prohibition.
+	// Matched is true if the exemption covers a requirement or, while it is
+	// active, a prohibition.
 	Matched bool
 	// Own is true if a binding of the level of the exemption requires or
 	// forbids the policy; Other is the first binding of another level that
@@ -85,12 +85,19 @@ func (c *chains) exempt(routes []*routeEntries) {
 		if x.Path != c.group.Path || x.API != c.api.Name || x.Outside() || !x.In(c.ix.Env) {
 			continue
 		}
-		u := &Use{Exemption: x, Uncertain: !c.complete || !known, notExemptible: map[*Binding]bool{}}
+		u := &Use{Exemption: x, Uncertain: !c.complete, notExemptible: map[*Binding]bool{}}
 		for _, s := range x.Scope.V.Routes.V {
-			if known && !wildcard(s) && !onRoute(func(r *model.Route) bool { return r != nil && sameRoute(s, r) }) {
+			switch {
+			case wildcard(s) || onRoute(func(r *model.Route) bool { return r != nil && sameRoute(s, r) }):
+			case known:
 				u.Reported = true
 				c.report(routeNotFound(x, s, c.group, c.api))
+			default: // it may name a route that is left out
+				u.Uncertain = true
 			}
+		}
+		if !known && x.Mode.V == modeAllow && len(x.Scope.V.Routes.V) == 0 {
+			u.Uncertain = true
 		}
 		if !x.Effect {
 			continue

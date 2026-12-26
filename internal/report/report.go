@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 )
@@ -47,7 +50,7 @@ func NewSummary(fs []finding.Finding, files []string, scope *Scope) Summary {
 // WriteText writes one line per finding and the summary line.
 func WriteText(w io.Writer, fs []finding.Finding, s Summary) error {
 	for _, f := range fs {
-		if _, err := fmt.Fprintf(w, "%s:%d:%d: %s %s %s\n", f.File, f.Line, f.Column, f.Severity, f.Code, f.Message); err != nil {
+		if _, err := fmt.Fprintln(w, oneLine(fmt.Sprintf("%s:%d:%d: %s %s %s", f.File, f.Line, f.Column, f.Severity, f.Code, f.Message))); err != nil {
 			return err
 		}
 	}
@@ -56,8 +59,24 @@ func WriteText(w io.Writer, fs []finding.Finding, s Summary) error {
 	if s.Scope != nil {
 		line += " " + s.Scope.text()
 	}
-	_, err := fmt.Fprintln(w, line)
+	_, err := fmt.Fprintln(w, oneLine(line))
 	return err
+}
+
+// oneLine writes control characters and line separators as escapes, so that
+// a name with a line break in it stays on its line.
+func oneLine(s string) string {
+	var b strings.Builder
+	for len(s) > 0 {
+		r, n := utf8.DecodeRuneInString(s) // a byte that is no UTF-8 stays as it is
+		if unicode.In(r, unicode.Cc, unicode.Zl, unicode.Zp) {
+			b.WriteString(strings.Trim(strconv.QuoteRuneToASCII(r), "'"))
+		} else {
+			b.WriteString(s[:n])
+		}
+		s = s[n:]
+	}
+	return b.String()
 }
 
 // text is the parenthesis of the summary line: (scope: <scope>;

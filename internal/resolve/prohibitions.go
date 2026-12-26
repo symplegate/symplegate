@@ -38,8 +38,8 @@ func (r *Resolver) bans(b *Binding) ([]*ban, bool) {
 	for _, item := range b.Forbid.V.Definitions.V {
 		ref, ok := reference(item, nameOrMajor)
 		if ok {
-			_, st := r.ix.Definition(ref)
-			ok = st == index.Found
+			known, _ := r.ix.MatchingDefinitions(ref)
+			ok = len(known) > 0
 		}
 		if !ok {
 			complete = false
@@ -166,19 +166,7 @@ func (c *chains) prohibit(route *model.Route, instances []*built) ([]*built, []*
 	for _, i := range instances {
 		ps, certain := c.prohibited(&i.Instance)
 		allows := c.allowsOf(route, i)
-		for _, u := range allows {
-			u.Uncertain = u.Uncertain || !certain
-			for _, p := range ps {
-				u.meets(p.binding)
-				switch {
-				case !u.from(p.binding):
-				case !p.binding.exemptible():
-					c.notExemptible(u, p.binding)
-				default:
-					u.Matched = u.Matched || u.ActiveAt(c.at)
-				}
-			}
-		}
+		c.match(allows, ps, certain)
 		var over bool // an allow of the instance has expired
 		reported := map[prohibition]bool{}
 		for _, p := range ps {
@@ -198,7 +186,8 @@ func (c *chains) prohibit(route *model.Route, instances []*built) ([]*built, []*
 			if i = c.withoutOwn(i); i == nil {
 				continue
 			}
-			ps, _ = c.prohibited(&i.Instance)
+			ps, certain = c.prohibited(&i.Instance)
+			c.match(allows, ps, certain)
 			for _, p := range ps {
 				if active, _ := c.allowed(allows, p.binding); !active && !reported[p] {
 					problems = append(problems, c.forbidden(i.ID, p))
@@ -208,6 +197,24 @@ func (c *chains) prohibit(route *model.Route, instances []*built) ([]*built, []*
 		out = append(out, i)
 	}
 	return out, problems
+}
+
+// match notes which prohibitions of an instance the exemptions with mode
+// allow meet; certain is false if there may be more of them.
+func (c *chains) match(allows []*Use, ps []prohibition, certain bool) {
+	for _, u := range allows {
+		u.Uncertain = u.Uncertain || !certain
+		for _, p := range ps {
+			u.meets(p.binding)
+			switch {
+			case !u.from(p.binding):
+			case !p.binding.exemptible():
+				c.notExemptible(u, p.binding)
+			default:
+				u.Matched = u.Matched || u.ActiveAt(c.at)
+			}
+		}
+	}
 }
 
 // permitted returns the instances of a route chain without what an expired
@@ -315,7 +322,7 @@ func allowExpired(p prohibition, x *Exemption) *Problem {
 	return &Problem{
 		Code:     codeAllowExpired,
 		Severity: finding.Warning,
-		Places: []Place{p.entry.place(t.Node, "%s: binding %s forbids %s, and exemption %s, which allowed it, expired at the end of %s; the policy is left out",
+		Places: []Place{p.entry.place(t.Node, "%s: binding %s forbids %s, and exemption %s, which allowed it, expired at the end of %s; the entry is left out",
 			t.Path, p.binding.FullName(), p.what(), x.FullName(), x.Expires.V)},
 		Bindings: []*Binding{p.binding},
 	}

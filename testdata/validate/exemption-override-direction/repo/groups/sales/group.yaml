@@ -1,0 +1,26 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-billing@example.com
+  policies:
+    std: { ref: both@1 }
+  policyBindings:
+    all:
+      selector: {}
+      require: [{ ref: both@1 }]
+      reason: An example
+  exemptions:
+    orders:
+      ref: both
+      mode: replace
+      scope:
+        api: orders
+      replacement: { policy: std }
+      expires: 2027-09-30
+      reason: An example
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal

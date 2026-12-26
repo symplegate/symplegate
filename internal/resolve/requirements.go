@@ -19,7 +19,9 @@ const clientIdentity = "client-identity"
 type requirement struct {
 	binding  *Binding
 	category model.Value[string]
-	oneOf    []*model.PolicyDefinition
+	oneOf    []model.DefinitionRef
+	// names lists the items of oneOf.
+	names string
 }
 
 // requirements reads the requirements by category of a binding, without
@@ -31,27 +33,37 @@ func (r *Resolver) requirements(b *Binding) []*requirement {
 			continue
 		}
 		q := &requirement{binding: b, category: e.Category}
+		var names []string
 		for _, item := range e.OneOf.V {
 			d := Definition(r.ix, item)
 			if d == nil || !d.Interface.Set() || d.Interface.V.Category.V != e.Category.V {
 				q = nil
 				break
 			}
-			q.oneOf = append(q.oneOf, d)
+			ref, _ := reference(item, versioned)
+			q.oneOf = append(q.oneOf, ref)
+			if !slices.Contains(names, item.V) {
+				names = append(names, item.V)
+			}
 		}
 		if q != nil {
+			q.names = strings.Join(names, ", ")
 			out = append(out, q)
 		}
 	}
 	return out
 }
 
-// met reports whether an instance meets the requirement. One that logs a
-// client in or decides what it may do must run on the request.
+// met reports whether an instance meets the requirement: its definition is
+// of the category and one of the references matches it.
 func (q *requirement) met(i *Instance) bool {
-	if !slices.Contains(q.oneOf, i.Definition) {
-		return false
-	}
+	return i.Definition.Interface.V.Category.V == q.category.V && q.runs(i) &&
+		slices.ContainsFunc(q.oneOf, func(r model.DefinitionRef) bool { return matches(r, i.Definition) })
+}
+
+// runs reports whether an instance runs where the category needs it: one
+// that logs a client in or decides what it may do on the request.
+func (q *requirement) runs(i *Instance) bool {
 	switch q.category.V {
 	case "authentication", "authorization":
 		return slices.Contains(i.Directions, model.Request)
@@ -61,22 +73,15 @@ func (q *requirement) met(i *Instance) bool {
 
 // metBy reports whether a replacement meets the requirement in place of the
 // instance it replaced: only for a binding of the level of its exemption or
-// of a lower one that allows exemptions.
-func (q *requirement) metBy(x *Exemption, before *Instance) bool {
-	b := q.binding
-	lower := b.Group != nil && (x.Group == nil || b.Group.Path != x.Group.Path && model.Within(b.Group.Path, x.Group.Path))
-	return (lower || x.from(b)) && b.exemptible() && q.met(before)
-}
-
-// names lists the definitions that meet the requirement.
-func (q *requirement) names() string {
-	var out []string
-	for _, d := range q.oneOf {
-		if name := versionOf(d); !slices.Contains(out, name) {
-			out = append(out, name)
-		}
+// of a lower one that allows exemptions, and only if it runs where the
+// category needs it.
+func (q *requirement) metBy(i *Instance) bool {
+	if i.replaces == nil {
+		return false
 	}
-	return strings.Join(out, ", ")
+	b, x := q.binding, i.Entries[0].Exemption
+	lower := b.Group != nil && (x.Group == nil || b.Group.Path != x.Group.Path && model.Within(b.Group.Path, x.Group.Path))
+	return (lower || x.from(b)) && b.exemptible() && q.runs(i) && q.met(i.replaces)
 }
 
 // unmet reports the requirements that a route chain does not meet: at the
@@ -88,7 +93,7 @@ func (c *chains) unmet(chains []*Chain) {
 		atAPI := false
 		for _, chain := range chains {
 			if chain.complete && !slices.ContainsFunc(chain.Instances, func(i *Instance) bool {
-				return q.met(i) || i.replaces != nil && q.metBy(i.Entries[0].Exemption, i.replaces)
+				return q.met(i) || q.metBy(i)
 			}) {
 				lacking = append(lacking, chain)
 				atAPI = atAPI || chain.Route == nil
@@ -101,7 +106,7 @@ func (c *chains) unmet(chains []*Chain) {
 }
 
 func (c *chains) requirementUnmet(q *requirement, route *model.Route, atAPI bool) *Problem {
-	text := fmt.Sprintf("binding %s requires one of %s for the category %s", q.binding.FullName(), q.names(), q.category.V)
+	text := fmt.Sprintf("binding %s requires one of %s for the category %s", q.binding.FullName(), q.names, q.category.V)
 	p := &Problem{Code: codeRequirementUnmet, Severity: finding.Error, Parts: c.policies(route), Bindings: []*Binding{q.binding}}
 	second := Place{
 		Node: q.category.Node, Text: q.category.Path + ": an API has none of the policies in oneOf",
@@ -167,23 +172,34 @@ func (c *chains) dependencies(chain *Chain, before []*Instance) []*Problem {
 			if slices.Contains(needs[:n], fact) || slices.ContainsFunc(earlier, provides) {
 				continue
 			}
-			why := "but no policy of the request provides it"
+			var after *Instance
 			if n := slices.IndexFunc(later, provides); n >= 0 {
-				why = "but only the later policy " + later[n].ID + " provides it"
+				after = later[n]
 			}
-			out = append(out, c.dependency(chain, i, fact, why, before))
+			out = append(out, c.dependency(chain, i, fact, after, before))
 		}
 	}
 	return out
 }
 
-func (c *chains) dependency(chain *Chain, i *Instance, fact, why string, before []*Instance) *Problem {
+// dependency reports a fact that no earlier instance provides; later is a
+// later one that does, nil if there is none. Only an entry of the API names
+// it: its id may be of the API, and a binding or an exemption has the same
+// finding for all of them.
+func (c *chains) dependency(chain *Chain, i *Instance, fact string, later *Instance, before []*Instance) *Problem {
 	e := i.Entries[0]
+	why, at := "but no policy of the request provides it", ""
+	if later != nil {
+		why = "but only the later policy " + later.ID + " provides it"
+	}
+	if at = why; later != nil && e.API == nil {
+		at = "but only a later policy provides it"
+	}
 	t := e.target()
 	p := &Problem{
 		Code:     codeDependency,
 		Severity: finding.Error,
-		Places:   []Place{e.place(t.Node, "%s: the policy %s needs the fact %s, %s", t.Path, i.ID, fact, why)},
+		Places:   []Place{e.place(t.Node, "%s: the policy %s needs the fact %s, %s", t.Path, i.ID, fact, at)},
 		About: func(g *model.Group) string {
 			return fmt.Sprintf("policy %s, which %s adds, needs the fact %s, %s", i.ID, e.seenIn(g), fact, why)
 		},
@@ -196,7 +212,9 @@ func (c *chains) dependency(chain *Chain, i *Instance, fact, why string, before 
 		}
 		gone := slices.IndexFunc(before, func(o *Instance) bool {
 			return o.provides(fact) && slices.ContainsFunc(o.Entries, x.removes) &&
-				!slices.ContainsFunc(chain.Instances, func(n *Instance) bool { return n.ID == o.ID && n.replaces == nil })
+				!slices.ContainsFunc(chain.Instances, func(n *Instance) bool {
+					return n.provides(fact) && slices.ContainsFunc(n.Entries, func(e *Entry) bool { return slices.Contains(o.Entries, e) })
+				})
 		})
 		if gone < 0 {
 			continue

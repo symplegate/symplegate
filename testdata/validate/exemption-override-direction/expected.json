@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_DIRECTION",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 8,
+      "column": 17,
+      "message": "exemptions.orders.replacement.policy: the replacement does not run on the response, as the policy it replaces does (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

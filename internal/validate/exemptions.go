@@ -23,8 +23,9 @@ var (
 	codeExemptionExpiring       = finding.Define("EXEMPTION_EXPIRING")
 )
 
-// The codes of the rules on exemptions that need no route chain (spec 002,
-// Exemptions); internal/resolve reports the others.
+// The codes of spec 002, Exemptions, that are judged here: the first one
+// needs no route chain, the others are judged over all environments of an
+// exemption. internal/resolve reports the rest.
 var (
 	codeExemptionScope  = finding.Define("EXEMPTION_SCOPE")
 	codeExemptionLevel  = finding.Define("EXEMPTION_LEVEL")

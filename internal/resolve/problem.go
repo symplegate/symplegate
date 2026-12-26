@@ -39,7 +39,7 @@ type Problem struct {
 	// After them comes the key of each API in whose route chains it occurs.
 	Places []Place
 	// About is what the finding says at the key of an API of a group, nil
-	// if it does not point there.
+	// if it does not point there or if Places holds the key already.
 	About func(g *model.Group) string
 	// Parts are the values that take part besides those of each place.
 	Parts []*source.Node
