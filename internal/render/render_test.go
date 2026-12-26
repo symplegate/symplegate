@@ -1,12 +1,18 @@
 package render
 
 import (
+	"bytes"
+	"errors"
 	"strings"
 	"testing"
 
 	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
+	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	listener "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	router "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/router/v3"
+	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
+	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -66,7 +72,7 @@ func TestBuilderErrors(t *testing.T) {
 		"internal error: envoy/cds.yaml: resource a occurs twice with different content": func(b *builder) {
 			b.add(clustersFile, good("a"))
 			b.add(clustersFile, newCluster("a", socket("10.0.0.2", 80)))
-			b.add(clustersFile, newCluster("a", socket("10.0.0.3", 80)))
+			b.add(clustersFile, newCluster("b", socket("10.0.0.3", 65536)))
 		},
 		"internal error: envoy/cds.yaml: resource a breaks a rule of Envoy's API at LoadAssignment.Endpoints[0].LbEndpoints[0].Endpoint.Address.SocketAddress.PortValue": func(b *builder) {
 			b.add(clustersFile, newCluster("a", socket("10.0.0.1", 65536)))
@@ -89,6 +95,47 @@ func TestBuilderErrors(t *testing.T) {
 	}
 }
 
+// Slice returns the first error of the builder and no files.
+func TestSliceReturnsErrors(t *testing.T) {
+	gateway := &model.Gateway{Listener: value(&model.Listener{Port: value(int64(65536))})}
+	s, err := Slice(Model{Gateway: gateway})
+	if want := "internal error: envoy/lds.yaml: resource gwr---ingress breaks a rule of Envoy's API at Address.SocketAddress.PortValue"; s != nil || errorText(err) != want {
+		t.Errorf("got %v, %v, want %q", s, err, want)
+	}
+}
+
+// The same message always gives the same bytes, also one with a map.
+func TestPackIsDeterministic(t *testing.T) {
+	labels := map[string]*structpb.Value{}
+	for i := range 20 {
+		labels[strings.Repeat("k", i+1)] = structpb.NewNumberValue(float64(i))
+	}
+	b := &builder{}
+	first := b.pack(clustersFile, "a", &core.Metadata{FilterMetadata: map[string]*structpb.Struct{"x": {Fields: labels}}})
+	for range 20 {
+		if next := b.pack(clustersFile, "a", &core.Metadata{FilterMetadata: map[string]*structpb.Struct{"x": {Fields: labels}}}); !bytes.Equal(first.Value, next.Value) {
+			t.Fatal("two packed messages differ")
+		}
+	}
+}
+
+func TestFieldOf(t *testing.T) {
+	// The cause of a wrong host name is an error without a field.
+	err := (&fieldError{field: "A", cause: &fieldError{field: "B", cause: errors.New("text")}})
+	if got := fieldOf(err); got != "A.B" {
+		t.Errorf("fieldOf: %q", got)
+	}
+}
+
+type fieldError struct {
+	field string
+	cause error
+}
+
+func (e *fieldError) Error() string { return e.field }
+func (e *fieldError) Field() string { return e.field }
+func (e *fieldError) Cause() error  { return e.cause }
+
 func TestEncodeErrors(t *testing.T) {
 	s := &State{Files: map[string][]Resource{clustersFile: {&cluster.Cluster{Name: "\xff"}}}}
 	if _, err := s.Encode(); err == nil || !strings.HasPrefix(err.Error(), "internal error: envoy/cds.yaml: resource ") {
@@ -102,5 +149,16 @@ func TestEncodeErrors(t *testing.T) {
 	s = &State{Files: map[string][]Resource{listenersFile: {b.publicListener(8080, 1)}}}
 	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: listener gwr---ingress has no routes" {
 		t.Errorf("Bootstrap without the routes: %v", err)
+	}
+	manager, err := anypb.New(&hcm.HttpConnectionManager{RouteSpecifier: &hcm.HttpConnectionManager_Rds{Rds: &hcm.Rds{RouteConfigName: "l"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s = &State{Files: map[string][]Resource{
+		listenersFile:   {&listener.Listener{Name: "l", FilterChains: []*listener.FilterChain{{Filters: []*listener.Filter{{Name: "x", ConfigType: &listener.Filter_TypedConfig{TypedConfig: manager}}}}}}},
+		routesFile("l"): {groupRoutes("l", nil)},
+	}}
+	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: envoy/lds.yaml: resource l breaks a rule of Envoy's API at HttpConnectionManager.StatPrefix" {
+		t.Errorf("Bootstrap with a manager that breaks a rule: %v", err)
 	}
 }

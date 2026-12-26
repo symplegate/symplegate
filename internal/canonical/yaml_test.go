@@ -29,8 +29,8 @@ func TestYAML(t *testing.T) {
 		{"list at the top", []any{m{"a": m{"b": "c"}}}, "- \"a\":\n    \"b\": \"c\"\n"},
 		{"words that YAML reads in other ways", []any{"on", "y", "no", "null", "~", "1e3", "0x1f", "017", "", "- a", "a: b", "#"},
 			"- \"on\"\n- \"y\"\n- \"no\"\n- \"null\"\n- \"~\"\n- \"1e3\"\n- \"0x1f\"\n- \"017\"\n- \"\"\n- \"- a\"\n- \"a: b\"\n- \"#\"\n"},
-		{"characters", []any{`a"b\c`, "a\nb", "\t\r\x00\x7f", "\u0085\u00a0\u2028\ufeff", "ü\U0001F600", "\U000E0001"},
-			"- \"a\\\"b\\\\c\"\n- \"a\\nb\"\n- \"\\u0009\\u000D\\u0000\\u007F\"\n- \"\\u0085\\u00A0\\u2028\\uFEFF\"\n- \"ü\U0001F600\"\n- \"\\U000E0001\"\n"},
+		{"characters", []any{`a"b\c`, "a\nb", "\t\r\x00\x7f", "\u0085\u00a0\u2028\ufeff", "ü\U0001F600", "\U000E0001", "\uffff"},
+			"- \"a\\\"b\\\\c\"\n- \"a\\nb\"\n- \"\\u0009\\u000D\\u0000\\u007F\"\n- \"\\u0085\\u00A0\\u2028\\uFEFF\"\n- \"ü\U0001F600\"\n- \"\\U000E0001\"\n- \"\\uFFFF\"\n"},
 		{"key with characters", m{"a: \n#": "b"}, "\"a: \\n#\": \"b\"\n"},
 	} {
 		got, err := YAML(c.tree)
