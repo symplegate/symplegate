@@ -41,7 +41,7 @@ var formats = map[string]string{
 	"uri":           "a URI",
 	"uri-reference": "a URI reference",
 	formDuration:    "a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
-	formCIDR:        "an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
+	formCIDR:        "an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104",
 }
 
 // metaForms describes the patterns of the metaschema of draft 2020-12 that

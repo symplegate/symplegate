@@ -109,16 +109,20 @@ func TestCompileConfig(t *testing.T) {
 			"101 " + d + ".examples[0]: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
 		}},
 		{"durations and networks", `{properties: {a: {x-type: duration, default: 5s, const: 0s, enum: [5s, five, 7], examples: [1h30m, 1h]}, b: {x-type: cidr, default: 10.1.2.3/8, enum: [10.0.0.0/8, foo]}}}`, []string{
-			"133 " + d + ".properties.b.default: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
-			"164 " + d + ".properties.b.enum[1]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
+			"133 " + d + ".properties.b.default: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104",
+			"164 " + d + ".properties.b.enum[1]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104",
 			"72 " + d + ".properties.a.enum[1]: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
 			"93 " + d + ".properties.a.examples[0]: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
 		}},
 		{"durations and networks inside a value", `{$defs: {d: {x-type: duration}}, default: {a: x1, b: [x2, 5s], c: {k: x3}, d: x4, e: [x5, x6]}, properties: {a: {$ref: "#/$defs/d"}, b: {items: {allOf: [{$ref: "#/$defs/d"}]}}, c: {additionalProperties: {x-type: cidr}}, d: {anyOf: [{x-type: cidr}]}, e: {prefixItems: [true], items: {x-type: cidr}}}}`, []string{
 			"47 " + d + ".default.a: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
 			"55 " + d + ".default.b[0]: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
-			"71 " + d + ".default.c.k: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
-			"91 " + d + ".default.e[1]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
+			"71 " + d + ".default.c.k: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104",
+			"91 " + d + ".default.e[1]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104",
+		}},
+		{"one finding per string", `{properties: {a: {x-type: duration, allOf: [{x-type: cidr}], default: foo}, b: {x-type: credential, allOf: [{x-type: duration}], default: foo}}}`, []string{
+			"71 " + d + ".properties.a.default: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
+			"139 " + d + ".properties.b.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
 		}},
 		{"durations inside lists", `{items: {items: {additionalProperties: {x-type: duration}}}, enum: [[], [[{k: 5s}, {k: x}]]]}`, []string{
 			"88 " + d + ".enum[1][0][1].k: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
@@ -135,7 +139,7 @@ func TestCompileConfig(t *testing.T) {
 		}},
 		{"durations and networks in a schema that applies to nothing", `{$defs: {u: {x-type: duration, default: x}}, not: {x-type: cidr, const: y}}`, []string{
 			"41 " + d + ".$defs.u.default: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
-			"73 " + d + ".not.const: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
+			"73 " + d + ".not.const: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104",
 		}},
 		{"a value of another type is no duration or network", `{x-type: duration, default: 5, properties: {a: {x-type: cidr, default: [x]}}}`, nil},
 		{"type name", `{type: strin}`, []string{"8 " + d + ".type: must be a type name or a list of type names"}},
@@ -270,11 +274,11 @@ func TestCheckConfig(t *testing.T) {
 		{"patternProperties keeps additionalProperties away", `{patternProperties: {"^p": {}}, additionalProperties: {x-type: credential}}`, `{p1: zx81q}`, nil},
 		{"durations", `{properties: {a: {x-type: duration}, b: {x-type: duration}, c: {x-type: duration}, d: {x-type: duration, pattern: "^1"}}}`, `{a: 5s, b: five minutes, c: 5, d: 2d}`, []string{"12 " + p + ".b: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h", "35 " + p + ".d: does not have the required form"}},
 		{"networks", `{properties: {a: {items: {type: string, x-type: cidr}}}}`, `{a: [10.0.0.0/99, foo, 10.1.2.3/8, 10.1.2.3, "2001:db8::/32", 10]}`, []string{
-			"19 " + p + ".a[1]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
-			"24 " + p + ".a[2]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
-			"36 " + p + ".a[3]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
+			"19 " + p + ".a[1]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104",
+			"24 " + p + ".a[2]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104",
+			"36 " + p + ".a[3]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104",
 			"63 " + p + ".a[5]: must be a string",
-			"6 " + p + ".a[0]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
+			"6 " + p + ".a[0]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104",
 		}},
 		{"durations and networks apply like pattern", `{properties: {a: {anyOf: [{x-type: duration}, {x-type: cidr}]}, b: {not: {x-type: duration}}, c: {if: {x-type: cidr}, then: {const: x}}, d: {anyOf: [{x-type: duration}, {x-type: cidr}]}}}`, `{a: 10.0.0.0/8, b: 5s, c: 10.0.0.0/8, d: foo}`, []string{
 			"20 " + p + ".b: has a form that the configSchema rules out", "27 " + p + ".c: must be x", "42 " + p + ".d: matches none of the forms that the configSchema allows here",

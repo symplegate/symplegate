@@ -50,7 +50,7 @@ const (
 	noList   = "intersect needs type: array"
 	noWhole  = "applies to the configSchema as a whole, which is no property"
 	noItems  = "has no effect below items, because a list is merged as a whole"
-	noNames  = "has no effect below additionalProperties, where no property is named"
+	noNames  = "has no effect below additionalProperties, where the keys are free"
 	noBelow  = "has no effect below a property with x-merge: override, which is merged as a whole"
 	noSecret = "has no effect below a property with x-type: credential, which is merged as a whole"
 )
@@ -74,10 +74,10 @@ func TestMergeProblems(t *testing.T) {
 
 		// Supported types.
 		{"ordered types", `{properties: {a: {type: integer, x-merge: min}, b: {type: number, x-merge: max}, c: {type: boolean, x-merge: max}, d: {type: string, x-type: duration, x-merge: min}, e: {type: [integer, number], x-merge: min}, f: {type: [boolean], x-merge: min}, g: {type: [string], x-type: duration, x-merge: min}}}`, nil},
-		{"ordered enums", `{properties: {a: {enum: [report, reject], x-merge: max}, b: {type: string, enum: [1s, 1m], x-merge: min}, c: {enum: [1, 2.5], x-merge: min}, d: {enum: [false, true], x-merge: max}, e: {type: [string, "null"], enum: [a, b], x-merge: max}, f: {type: string, x-type: file, enum: [a, b], x-merge: max}}}`, nil},
+		{"ordered enums", `{properties: {a: {enum: [report, reject], x-merge: max}, b: {type: string, enum: [1s, 1m], x-merge: min}, c: {enum: [1, 2.5], x-merge: min}, d: {enum: [false, true], x-merge: max}, e: {type: [string, "null"], enum: [a, b], x-merge: max}, f: {type: string, x-type: file, enum: [a, b], x-merge: max}, g: {enum: [], x-merge: min}}}`, nil},
 		{"list", `{properties: {a: {type: array, x-merge: intersect}, b: {type: [array], x-merge: intersect}}}`, nil},
 		{"override takes any type", `{properties: {a: {x-merge: override}, b: {type: object, x-merge: override}, c: {type: string, x-merge: override}, d: {enum: [1, a], x-merge: override}, e: {x-type: credential, x-merge: override}}}`, nil},
-		{"min without an order", `{properties: {a: {x-merge:  min}, b: {type: string, x-merge:  max}, c: {type: [integer, "null"], x-merge:  min}, d: {enum: [1, a], x-merge:  min}, e: {enum: [a, null], x-merge:  min}, f: {type: string, x-type: cidr, x-merge:  min}, g: {type: array, x-merge:  max}, h: {type: object, x-merge:  min}, i: {const: 1, x-merge:  min}, j: {x-type: duration, x-merge:  min}, k: {type: [string, integer], x-type: duration, x-merge:  min}, l: {type: "null", x-merge:  min}}}`, []string{
+		{"min without an order", `{properties: {a: {x-merge:  min}, b: {type: string, x-merge:  max}, c: {type: [integer, "null"], x-merge:  min}, d: {enum: [1, a], x-merge:  min}, e: {enum: [a, null], x-merge:  min}, f: {type: string, x-type: cidr, x-merge:  min}, g: {type: array, x-merge:  max}, h: {type: object, x-merge:  min}, i: {const: 1, x-merge:  min}, j: {x-type: duration, x-merge:  min}, k: {type: [string, integer], x-type: duration, x-merge:  min}, l: {type: "null", x-merge:  min}, m: {enum: [1, true], x-merge:  min}, n: {type: [boolean, integer], x-merge:  min}, o: {enum: [null], x-merge:  min}}}`, []string{
 			"s.properties.a.x-merge: min" + noOrder,
 			"s.properties.b.x-merge: max" + noOrder,
 			"s.properties.c.x-merge: min" + noOrder,
@@ -90,16 +90,24 @@ func TestMergeProblems(t *testing.T) {
 			"s.properties.j.x-merge: min" + noOrder,
 			"s.properties.k.x-merge: min" + noOrder,
 			"s.properties.l.x-merge: min" + noOrder,
+			"s.properties.m.x-merge: min" + noOrder,
+			"s.properties.n.x-merge: min" + noOrder,
+			"s.properties.o.x-merge: min" + noOrder,
 		}},
 		{"intersect without a list", `{properties: {a: {x-merge:  intersect}, b: {type: string, x-merge:  intersect}, c: {type: [array, "null"], x-merge:  intersect}, d: {type: object, x-merge:  intersect}}}`, []string{
 			"s.properties.a.x-merge: " + noList, "s.properties.b.x-merge: " + noList, "s.properties.c.x-merge: " + noList, "s.properties.d.x-merge: " + noList,
 		}},
-		{"credential", `{properties: {a: {x-type: credential, type: integer, x-merge:  min}}}`, []string{"s.properties.a.x-merge: a property with x-type: credential allows only override"}},
+		{"credential", `{properties: {a: {x-type: credential, type: integer, x-merge:  min}, b: {x-type: credential, type: array, x-merge:  intersect}}}`, []string{
+			"s.properties.a.x-merge: a property with x-type: credential allows only override", "s.properties.b.x-merge: a property with x-type: credential allows only override",
+		}},
 
 		// Reached through $ref and allOf.
 		{"through $ref", `{$defs: {n: {type: integer, x-merge: min}}, properties: {a: {$ref: "#/$defs/n"}, b: {allOf: [{$ref: "#/$defs/n"}, {maximum: 5}]}}}`, nil},
 		{"type and x-merge in different subschemas", `{$defs: {tight: {x-merge: min}}, allOf: [{properties: {a: {type: integer}}}], properties: {a: {$ref: "#/$defs/tight"}}}`, nil},
-		{"through an anchor", `{$defs: {n: {$anchor: x, type: integer, x-merge: min}}, properties: {a: {$ref: "#x"}}}`, nil},
+		{"through an anchor", `{$defs: {n: {$anchor: x, type: string, x-merge:  min}}, properties: {a: {$ref: "#x"}}}`, []string{"s.$defs.n.x-merge: min" + noOrder}},
+		{"a property that only another subschema names", `{properties: {a: {type: integer, x-merge: min}}, allOf: [{properties: {b: {type: string, x-merge:  min}}}]}`, []string{"s.allOf[0].properties.b.x-merge: min" + noOrder}},
+		{"the type through $dynamicRef does not count", `{$defs: {n: {$dynamicAnchor: x, type: integer}}, properties: {a: {$dynamicRef: "#x", x-merge:  min}}}`, []string{"s.properties.a.x-merge: min" + noOrder}},
+		{"every x-merge without an order", `{properties: {a: {type: string, x-merge:  min, allOf: [{x-merge:  min}]}}}`, []string{"s.properties.a.x-merge: min" + noOrder, "s.properties.a.allOf[0].x-merge: min" + noOrder}},
 		{"one keyword for several properties", `{$defs: {tight: {x-merge:  min}}, properties: {a: {$ref: "#/$defs/tight"}, b: {$ref: "#/$defs/tight", type: integer}, c: {$ref: "#/$defs/tight"}}}`, []string{"s.$defs.tight.x-merge: min" + noOrder}},
 		{"free keys", `{properties: {a: {type: object, additionalProperties: {type: integer, x-merge: min}}}, additionalProperties: {type: string, x-merge:  max}}`, []string{"s.additionalProperties.x-merge: max" + noOrder}},
 		{"recursion", `{properties: {a: {type: integer, x-merge: min}, next: {$ref: "#"}}}`, nil},
@@ -127,6 +135,9 @@ func TestMergeProblems(t *testing.T) {
 		{"everything further down", `{anyOf: [{properties: {a: {type: integer, x-merge:  min}, b: {$ref: "#/$defs/n"}, c: {x-type: file, x-from:  api.openapi}}}], $defs: {n: {type: integer, x-merge:  min}}}`, []string{
 			through("anyOf[0].properties.a.x-merge", "anyOf"), through("anyOf[0].properties.c.x-from", "anyOf"), through("$defs.n.x-merge", "anyOf"),
 		}},
+		{"further down through every keyword that is followed", `{properties: {a: {anyOf: [{items: {type: integer, x-merge:  min}}]}, b: {anyOf: [{allOf: [{type: integer, x-merge:  min}]}]}, c: {anyOf: [{additionalProperties: {type: integer, x-merge:  min}}]}}}`, []string{
+			through("properties.a.anyOf[0].items.x-merge", "anyOf"), through("properties.b.anyOf[0].allOf[0].x-merge", "anyOf"), through("properties.c.anyOf[0].additionalProperties.x-merge", "anyOf"),
+		}},
 		{"also reached in an allowed way", `{$defs: {n: {type: integer, x-merge:  min}}, properties: {a: {$ref: "#/$defs/n"}}, then: {properties: {b: {$ref: "#/$defs/n"}}}}`, []string{through("$defs.n.x-merge", "then")}},
 
 		// Below a whole value, and at the root.
@@ -143,6 +154,8 @@ func TestMergeProblems(t *testing.T) {
 		{"below a credential", `{properties: {a: {x-type: credential, x-merge: override, properties: {credential: {x-merge:  override}, b: {x-type: file, x-from:  api.wsdl}}}}}`, []string{
 			"s.properties.a.properties.credential.x-merge: " + noBelow, "s.properties.a.properties.b.x-from: " + noSecret,
 		}},
+		{"below a credential without x-merge", `{properties: {a: {x-type: credential, properties: {b: {type: integer, x-merge:  min}}}}}`, []string{"s.properties.a.properties.b.x-merge: " + noSecret}},
+		{"one schema at a property and below override", `{$defs: {n: {properties: {x: {type: integer, x-merge:  min}}}}, properties: {a: {$ref: "#/$defs/n"}, b: {x-merge: override, $ref: "#/$defs/n"}}}`, []string{"s.$defs.n.properties.x.x-merge: " + noBelow}},
 		{"at the root", `{x-merge:  override, allOf: [{x-merge:  min}, {$ref: "#/$defs/r"}], $defs: {r: {x-merge:  max, x-type: file, x-from:  api.wsdl}}}`, []string{
 			"s.x-merge: " + noWhole, "s.allOf[0].x-merge: " + noWhole, "s.$defs.r.x-merge: " + noWhole, "s.$defs.r.x-from: " + noWhole,
 		}},
@@ -168,6 +181,7 @@ func TestMergeProblems(t *testing.T) {
 		{"elements of a list", `{properties: {a: {items: {type: string}, allOf: [{items: {type:  integer}}]}}}`, []string{differs("properties.a.allOf[0].items.type", "properties.a.items.type")}},
 		{"additionalProperties next to properties elsewhere", `{properties: {a: {type: integer}}, allOf: [{additionalProperties: {type:  string}}]}`, []string{differs("allOf[0].additionalProperties.type", "properties.a.type")}},
 		{"a pattern takes a name from additionalProperties", `{properties: {a: {type: integer}}, allOf: [{patternProperties: {"^a": {}}, additionalProperties: {type: string}}]}`, nil},
+		{"a pattern matches a part of a name", `{properties: {abc: {type: integer}}, allOf: [{patternProperties: {"b": {}}, additionalProperties: {type: string}}]}`, nil},
 		{"a name that only a pattern matches is locked", `{allOf: [{patternProperties: {"^x": {}}, additionalProperties: {type: string}}, {additionalProperties: {type:  integer}}, {additionalProperties: {type: string}}]}`, []string{differs("allOf[1].additionalProperties.type", "allOf[0].additionalProperties.type")}},
 		{"elements that prefixItems describes elsewhere", `{properties: {a: {allOf: [{prefixItems: [{}], items: {default: 1}}, {items: {default:  2}}, {items: {default:  1}}]}}}`, []string{
 			differs("properties.a.allOf[1].items.default", "properties.a.allOf[0].items.default"), differs("properties.a.allOf[2].items.default", "properties.a.allOf[1].items.default"),
@@ -184,6 +198,8 @@ func TestMergeProblems(t *testing.T) {
 		{"one schema at a property and below additionalProperties", `{$defs: {doc: {properties: {file: {x-type: file, x-from:  api.openapi}}}}, properties: {a: {$ref: "#/$defs/doc"}, b: {additionalProperties: {$ref: "#/$defs/doc"}}}}`, []string{"s.$defs.doc.properties.file.x-from: " + noNames}},
 
 		// One finding per keyword, for the first problem.
+		{"place before contradiction", `{properties: {a: {type: array, items: {type: integer, x-merge:  min, allOf: [{x-merge:  max}]}}}}`, []string{"s.properties.a.items.x-merge: " + noItems, "s.properties.a.items.allOf[0].x-merge: " + noItems}},
+		{"place before type, whichever property comes first", `{$defs: {t: {x-merge:  min}}, properties: {a: {type: string, $ref: "#/$defs/t"}, b: {type: array, items: {type: integer, $ref: "#/$defs/t"}}}}`, []string{"s.$defs.t.x-merge: " + noItems}},
 		{"place before contradiction before type", `{properties: {a: {type: string, x-merge:  min, allOf: [{x-merge:  max}]}, b: {items: {type: string, x-merge:  min}}}}`, []string{
 			"s.properties.a.x-merge: min" + noOrder, differs("properties.a.allOf[0].x-merge", "properties.a.x-merge"), "s.properties.b.items.x-merge: " + noItems,
 		}},
@@ -233,12 +249,11 @@ func TestMergeProblemsBound(t *testing.T) {
 // Every keyword of draft 2020-12 with subschemas, and every reference, is
 // either followed by merging or not.
 func TestMergeKnowsEverySchemaKeyword(t *testing.T) {
-	followed := []string{"$ref", "additionalProperties", "allOf", "items", "properties"}
 	for _, k := range slices.Concat(schemaKeywords, schemaMapKeywords, schemaListKeyword, refKeywords) {
 		if k == "$defs" {
 			continue
 		}
-		if slices.Contains(followed, k) == slices.Contains(unfollowedKeywords, k) {
+		if slices.Contains(followedKeywords, k) == slices.Contains(unfollowedKeywords, k) {
 			t.Errorf("%s: want it either in the walk or in unfollowedKeywords", k)
 		}
 	}

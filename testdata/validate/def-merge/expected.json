@@ -62,7 +62,7 @@
       "file": "platform/policy-definitions/check/1.0.0.yaml",
       "line": 37,
       "column": 71,
-      "message": "interface.configSchema.properties.documents.additionalProperties.x-from: has no effect below additionalProperties, where no property is named"
+      "message": "interface.configSchema.properties.documents.additionalProperties.x-from: has no effect below additionalProperties, where the keys are free"
     },
     {
       "code": "DEF_MERGE",

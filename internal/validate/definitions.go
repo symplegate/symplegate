@@ -49,8 +49,8 @@ func definitionSchema(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 }
 
 // definitionMerge reports every x-merge and x-from of a configSchema that
-// has no effect, contradicts another one or does not fit the type
-// (DEF_MERGE). It is skipped if the configSchema is unknown or invalid.
+// has no effect or does not fit the type, and every keyword that merging
+// reads and that contradicts another one (DEF_MERGE). It is skipped if the configSchema is unknown or invalid.
 func definitionMerge(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	var out []finding.Finding
 	for _, d := range definitions(ix) {

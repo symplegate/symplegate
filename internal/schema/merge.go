@@ -308,6 +308,10 @@ func scalarKind(v any) string {
 // mergeKeywords are the keywords that merging reads.
 var mergeKeywords = []string{"x-merge", "x-type", "x-from", "type", "enum", "default"}
 
+// followedKeywords are the keywords with subschemas, and $ref, that merging
+// follows.
+var followedKeywords = []string{"$ref", "additionalProperties", "allOf", "items", "properties"}
+
 // unfollowedKeywords are the keywords with subschemas, and $dynamicRef,
 // that merging does not follow, because what they lead to applies to a
 // value only under a condition, only to some names or elements, or to no
@@ -344,9 +348,9 @@ func (m *mergeView) next(s map[string]any, loc []string, keyword string) [][]str
 	return [][]string{child(loc, keyword)}
 }
 
-// MergeProblems checks the x-merge and x-from of the configSchema, which n,
-// key and path name as in CompileConfig (spec 002, DEF_MERGE): one finding
-// per keyword at fault, at its value, or at its key if the value is a map.
+// MergeProblems checks the keywords of the configSchema that merging reads,
+// which n, key and path name as in CompileConfig (spec 002, DEF_MERGE): one
+// finding per keyword at fault, at its value, or at its key if the value is a map.
 // Its message names the first of its problems in the order place,
 // contradiction, type. A configSchema that applies more than maxApplied sets
 // of subschemas to its values is one finding at key, because their number can
@@ -432,7 +436,7 @@ func (c *mergeCheck) unfollowed() {
 				}
 			}
 		}
-		for _, keyword := range []string{"$ref", "additionalProperties", "allOf", "items", "properties"} {
+		for _, keyword := range followedKeywords {
 			for _, next := range c.view.next(s, at.loc, keyword) {
 				queue = append(queue, step{next, at.through})
 			}
@@ -488,7 +492,7 @@ func (c *mergeCheck) follow(a applied, root bool, in whole) {
 	for _, name := range c.view.names(a) {
 		c.follow(c.view.property(a, name), false, in)
 	}
-	c.follow(c.view.others(a), false, in.below(whole{from: "has no effect below additionalProperties, where no property is named"}))
+	c.follow(c.view.others(a), false, in.below(whole{from: "has no effect below additionalProperties, where the keys are free"}))
 	const why = "has no effect below items, because a list is merged as a whole"
 	in = in.below(whole{why, why})
 	c.follow(c.view.items(a), false, in)

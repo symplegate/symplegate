@@ -17,8 +17,8 @@ import (
 // does, wherever draft 2020-12 applies the subschema that holds them, and
 // ignore every other value.
 
-// The names under which a violation is reported, keys of formats. They hold
-// a space, so no format of a configSchema has such a name.
+// The names under which a violation is reported, keys of formats. A format of
+// a configSchema is not asserted, so one with such a name is never reported.
 const (
 	formDuration = "x-type duration"
 	formCIDR     = "x-type cidr"
