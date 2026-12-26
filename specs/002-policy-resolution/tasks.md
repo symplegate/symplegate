@@ -1,77 +1,78 @@
 # 002 Tasks
 
-Work through in order, after the tasks of spec 001. Tick off each task when its tests pass.
+Work through in order, after the tasks of spec 001. Tick off each task when its tests pass. Each section from "Definitions" on is one pull request. The changes in other specs that the table in [spec.md](spec.md) lists are made in the pull request that needs them, before the code.
 
-## Schemas
+## Spec
+
+- [x] Settle the open points of the draft in `spec.md`; status "approved"
+- [x] Traceability example in `docs/concept.md`
+
+## Definitions
 
 Spec 001 has already written the JSON Schemas of all kinds this spec uses, with their fields.
 
-- [ ] Compare the schemas of `LabelDefinition`, `Policy`, `PolicyBinding`, `Exemption` and `PolicyDefinition`, and `drop` on declared routes, with this spec; close gaps in the same change (spec 001 built the structural schemas of these kinds and checks the fields it reads; this line compares them with this spec)
+- [ ] Compare the schemas of `LabelDefinition`, `Policy`, `PolicyBinding`, `Exemption` and `PolicyDefinition`, and `drop` on declared routes, with this spec; close gaps; the `id` of an entry has the name pattern (spec 001 first)
 - [ ] Finding `DEF_FACT_UNPROVIDED`
 - [ ] `internal/catalog` with the names of the standard policies; finding `POLICY_NAME_RESERVED` for definitions, named policies and `id`
 - [ ] Check values of `x-type: duration` and `x-type: cidr` in configs, plans, contract overrides and in the definition itself (spec 001 only accepts the keywords)
-- [ ] Find `x-merge`, `x-type`, `x-from`, `type`, `enum` and `default` of a property through `$ref` and `allOf`; `DEF_MERGE` for a keyword that merging does not find and for contradictions
+- [ ] Merge view of a `configSchema`: find `x-merge`, `x-type`, `x-from`, `type`, `enum` and `default` of a property through `$ref` and `allOf`; finding `DEF_MERGE` for a keyword that merging does not find, for contradictions and for unsupported types
 
-## Labels and selectors
+## Labels, selectors and bindings
 
 - [ ] `internal/selector`: parse the short form `<value>`, `In`, `NotIn`, `Exists`, `DoesNotExist`, `Under`; match against a label map; fuzz test
-- [ ] Effective labels per API and environment, built-in labels
-- [ ] Findings `LABEL_VALUE`, `LABEL_RESERVED`, `LABEL_MISSING`, `SELECTOR_SYNTAX`, `SELECTOR_VALUE`
-
-## Bindings and instances
-
+- [ ] Effective labels per API and environment, built-in labels including `gatewright.org/version`
+- [ ] Findings `LABEL_VALUE`, `LABEL_RESERVED`, `LABEL_MISSING`, `SELECTOR_SYNTAX`, `SELECTOR_VALUE`, also for the selector of a `Ruleset`
 - [ ] Match platform bindings and the bindings of every group on the API's group path per environment
-- [ ] Route chains for declared routes and the default route
-- [ ] Collect entries with level and order, group into instances by `ref`, `id` and `policy`; look up named policies up the group tree
-- [ ] Versions, directions and phases per instance, incl. `place`
-- [ ] `drop` on routes; findings `RESOLVE_DROP_REQUIRED`, `RESOLVE_DROP_UNKNOWN`
-- [ ] Findings `BINDING_EMPTY`, `BINDING_PHASE`, `BINDING_ONEOF_CATEGORY`, `BINDING_NO_MATCH`, `RESOLVE_AMBIGUOUS`, `RESOLVE_VERSION_CONFLICT`
+- [ ] `environments: []` is none in a binding, an exemption and a contract (spec 001 first)
+- [ ] Findings `BINDING_EMPTY`, `BINDING_PHASE`, `BINDING_ONEOF_CATEGORY`, `BINDING_NO_MATCH`
 
-## Configuration
+## Instances
 
-- [ ] x-merge engine with comparators for numbers, durations, enums, booleans, subsets and CIDRs
-- [ ] Provenance per property
-- [ ] Completeness against the full `configSchema` with defaults
-- [ ] Findings `DEF_MERGE` (unsupported type), `RESOLVE_LOCKED`, `RESOLVE_LOOSENED`, `RESOLVE_CONFLICT`, `RESOLVE_CONFIG`
+- [ ] Route chains for declared routes and the default route; collect entries in the order of the cascade; look up named policies up the group tree
+- [ ] Group into instances by `ref`, `id` and `policy`; ids with suffixes; versions, directions and phases per instance, incl. `place`
+- [ ] Left-out entries and bindings, unknown configuration, incomplete chains, APIs that are not resolved
+- [ ] x-merge engine with comparators for numbers, durations, enums, booleans, files, subsets and networks; provenance per property
+- [ ] Fill in `x-from` and defaults; completeness against the full `configSchema`
+- [ ] `drop` on routes
+- [ ] Order per direction, response reversed within a phase
+- [ ] Reporting: places of a finding, grouping, suffixes for route chains and environments, move to the override, scope (spec 001 first)
+- [ ] Findings `RESOLVE_AMBIGUOUS`, `RESOLVE_VERSION_CONFLICT`, `RESOLVE_LOCKED`, `RESOLVE_LOOSENED`, `RESOLVE_CONFLICT`, `RESOLVE_CONFIG`, `RESOLVE_DROP_REQUIRED`, `RESOLVE_DROP_UNKNOWN`
+- [ ] x-merge table tests and the property test on files and their order
 
-## Exemptions
+## Exemptions and checks
 
 - [ ] Active exemptions per environment and instant, matching by API, route, definition and level
-- [ ] `skip` and `replace`, position of the replacement, `oneOf` satisfied by a replacement
-- [ ] `allow` for prohibitions; leave out instances of expired `allow` exemptions with `RESOLVE_ALLOW_EXPIRED`
-- [ ] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`
+- [ ] `skip` and `replace`, position and id of the replacement, `oneOf` satisfied by a replacement
+- [ ] Effective capabilities with `when` and `directions`; `forbid` by capability and definition
+- [ ] `allow` for prohibitions; leave out entries after an expired `allow`
+- [ ] Category requirements and dependencies
+- [ ] Definition `gwr-client-contract` and binding `client-contract` in the example repository and in every test repository with plans or contracts (spec 001 first)
+- [ ] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`, `RESOLVE_FORBIDDEN`, `RESOLVE_REQUIRE_FORBID_CONFLICT`, `RESOLVE_ALLOW_EXPIRED`, `RESOLVE_REQUIREMENT_UNMET`, `RESOLVE_DEPENDENCY`, `RESOLVE_CONTRACTS_UNENFORCED`
 
-## Checks and order
+## Contracts and time slices
 
-- [ ] Effective capabilities with `when` and `directions`
-- [ ] `forbid` by capability and definition; findings `RESOLVE_FORBIDDEN`, `RESOLVE_REQUIRE_FORBID_CONFLICT`
-- [ ] Category requirements; finding `RESOLVE_REQUIREMENT_UNMET`
-- [ ] Order per direction, response reversed within a phase
-- [ ] Dependencies; findings `RESOLVE_DEPENDENCY`, `RESOLVE_CONTRACTS_UNENFORCED`
-
-## Contracts
-
-- [ ] Contracts per API and environment: filter by environment and slice start, status, plan with overrides, credential reference
-
-## Time slices
-
+- [ ] Contracts per API and environment: filter by environment and slice start, status, credential reference
+- [ ] Effective rate limit from plan, overrides and defaults; `CONTRACT_OVERRIDE` for the result (spec 001 first)
 - [ ] Expiry instants (`expires` plus one day, midnight UTC) and boundaries per environment
 - [ ] Slices: one model per boundary, re-resolving only the APIs named by expiring contracts and exemptions
-- [ ] Sunset with `afterSunset: gone` as a boundary, `gone: true` in the model (V1, with P-12)
+- [ ] Sunset with `afterSunset: gone` as a boundary, `gone: true` in the model
+- [ ] `gwr validate`: resolve every slice per environment, report findings of later slices with "from <date>"
+- [ ] `--changed-files` and `summary` for bindings, exemptions and definitions (spec 001 first)
 - [ ] Consistency test: every incrementally computed slice equals a full resolution at its date
 
-## Commands
+## Command
 
-- [ ] `gwr validate`: resolve every slice per environment, report findings of later slices with "from <date>", deduplicate findings
-- [ ] `gwr explain <group-path>:<api> [<method> <path>]`: route selection, comma-separated `--env`, text and JSON output, `changes` section, `--slices`, exit codes
+- [ ] `gwr explain <group-path>:<api> [<method> <path>]`: route selection, `--env`, `--slices`, exit codes, findings
+- [ ] Text output with `labels`, `bindings`, `exemptions`, chains, `contracts` and `changes`
+- [ ] JSON output with a fixed order of keys
 - [ ] `gwr explain --binding`: matched APIs per environment
 - [ ] Mask values of `x-type: credential` properties in all outputs
 
 ## Acceptance
 
-- [ ] Test repository `valid-examples` with all examples of this spec, golden `explain` output per route and environment
-- [ ] One golden test case per rule
-- [ ] x-merge table tests and same-level permutation test
+- [ ] Test repository with all examples of this spec, golden `explain` output per route and environment
+- [ ] One golden test case per rule; the codes of both specs are exactly the defined ones
 - [ ] Determinism test
-- [ ] Benchmark: 3 environments, groups three levels deep, 10 platform and 20 group bindings, 5 exemptions and 50 contracts with different expiry dates on the spec 001 benchmark repository, under 2 seconds
+- [ ] Performance: 3 environments, groups three levels deep, 10 platform and 20 group bindings, 5 exemptions and 50 contracts with different expiry dates on the spec 001 benchmark repository, under 2 seconds
+- [ ] Every acceptance criterion names its test
 - [ ] Set status in `spec.md` to "implemented"
