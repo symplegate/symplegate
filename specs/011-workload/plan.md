@@ -26,7 +26,7 @@ Reused:
 
 - `internal/merge` (spec 001) for `Gateway` and `GatewayOverride`, with a switch that allows keys the base does not have and lists of another length.
 - `internal/agent/config` (spec 004) for `GWR_AGENT_CONFIG`. Command and agent share one Go type, so a renamed field breaks the build and not the gateway. The package must not import anything else of the agent, or `gwr` would link its Vault and registry clients.
-- `internal/render/encode.go` (spec 003) for canonical YAML.
+- `internal/canonical` (spec 003) for canonical YAML.
 - Reading images: tag and version come from one function that `render` uses for `RENDER_ENVOY_VERSION` and `BUNDLE_AGENT_VERSION` as well.
 
 `internal/gateway` is a package of its own, so that `validate`, `render` and `workload render` import it without the pod or the types of Envoy.

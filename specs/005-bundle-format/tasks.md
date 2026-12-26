@@ -7,7 +7,7 @@ Work through in order. Tick off each task when its tests pass.
 - [ ] Manifest types, canonical JSON, `formatVersion` 1
 - [ ] Path rules and complete, sorted file list with SHA-256
 - [ ] Validator data with all referenced files under a path with digest (spec 009)
-- [ ] Canonical YAML writer for Envoy resources, as `DiscoveryResponse` without `version_info`
+- [x] Canonical YAML writer for Envoy resources, as `DiscoveryResponse` without `version_info` (`internal/canonical` and `internal/render/encode.go`, with spec 003)
 - [ ] Name rule `a-z`, `0-9`, `-` for resources and files; finding `BUNDLE_NAME`
 - [ ] Placeholder syntax and `credentials` entries; check that placeholders are whole scalars
 - [ ] `referenceTime` and `schedule`: differences between the slices of spec 002 under `schedule/<n>/`, finding `BUNDLE_SCHEDULE`
