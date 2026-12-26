@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/billing-app.invoices.yaml",
+      "line": 7,
+      "column": 21,
+      "message": "overrides.per: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

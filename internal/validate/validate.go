@@ -83,8 +83,8 @@ type rule struct {
 	check check
 }
 
-// rules are the rule groups of spec 001, added milestone by milestone. The
-// references of contracts and platform resources are checked once, because
+// rules are the rule groups of specs 001 and 002, added milestone by
+// milestone. The references of contracts and platform resources are checked once, because
 // neither changes per variant.
 var rules = []rule{
 	{once, contractReferences},
@@ -110,6 +110,7 @@ var rules = []rule{
 	{once, definitionWhen},
 	{once, definitionPhase},
 	{once, serviceImageConflict},
+	{once, definitionMerge},
 	{once, platformEntries},
 	{everyVariant, groupEntries},
 	{once, platformExemptions},

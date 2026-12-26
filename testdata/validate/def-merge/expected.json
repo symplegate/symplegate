@@ -1,0 +1,81 @@
+{
+  "findings": [
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 17,
+      "column": 40,
+      "message": "interface.configSchema.properties.text.x-merge: min needs values with an order: type integer, number or boolean, type string with x-type: duration, or an enum of only strings, only numbers or only booleans"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 18,
+      "column": 41,
+      "message": "interface.configSchema.properties.words.x-merge: intersect needs type: array"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 22,
+      "column": 65,
+      "message": "interface.configSchema.properties.either.anyOf[0].x-merge: reached through anyOf, which merging does not follow"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 23,
+      "column": 70,
+      "message": "interface.configSchema.properties.twice.allOf[1].x-merge: contradicts interface.configSchema.properties.twice.allOf[0].x-merge, which applies to the same value"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 24,
+      "column": 83,
+      "message": "interface.configSchema.properties.list.items.x-merge: has no effect below items, because a list is merged as a whole"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 29,
+      "column": 46,
+      "message": "interface.configSchema.properties.whole.properties.inner.x-merge: has no effect below a property with x-merge: override, which is merged as a whole"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 34,
+      "column": 15,
+      "message": "interface.configSchema.properties.report.allOf[0].default: contradicts interface.configSchema.properties.report.default, which applies to the same value"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 37,
+      "column": 71,
+      "message": "interface.configSchema.properties.documents.additionalProperties.x-from: has no effect below additionalProperties, where no property is named"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.1.0.yaml",
+      "line": 13,
+      "column": 16,
+      "message": "interface.configSchema.x-merge: applies to the configSchema as a whole, which is no property"
+    }
+  ],
+  "summary": {
+    "errors": 9,
+    "warnings": 0,
+    "files": 4
+  }
+}

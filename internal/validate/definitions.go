@@ -12,11 +12,13 @@ import (
 )
 
 // The codes of the rules on definitions (spec 001, Policies and
-// definitions). They run once, because definitions are platform resources.
+// definitions; spec 002, Bindings and definitions). They run once, because
+// definitions are platform resources.
 var (
 	codeDefWhen                 = finding.Define("DEF_WHEN")
 	codeDefPhase                = finding.Define("DEF_PHASE")
 	codeDefServiceImageConflict = finding.Define("DEF_SERVICE_IMAGE_CONFLICT")
+	codeDefMerge                = finding.Define("DEF_MERGE")
 )
 
 // definitions returns every active definition by name and version.
@@ -39,6 +41,27 @@ func definitionSchema(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 			panic(err) // the embedded vocabulary is broken; its tests rule that out
 		}
 		for _, p := range problems {
+			out = append(out, p.Finding)
+		}
+	}
+	return out
+}
+
+// definitionMerge reports every x-merge and x-from of a configSchema that
+// has no effect, contradicts another one or does not fit the type
+// (DEF_MERGE). It is skipped if the configSchema is unknown or invalid.
+func definitionMerge(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	var out []finding.Finding
+	for _, d := range definitions(ix) {
+		cs, _, err := ix.ConfigSchema(d)
+		if err != nil {
+			panic(err) // the embedded vocabulary is broken; its tests rule that out
+		}
+		if cs == nil {
+			continue
+		}
+		f := d.Interface.V.ConfigSchema
+		for _, p := range cs.MergeProblems(f.Node, f.Key, f.Path, d.Units, codeDefMerge) {
 			out = append(out, p.Finding)
 		}
 	}

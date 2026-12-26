@@ -34,12 +34,14 @@ var forms = map[string]string{
 }
 
 // formats describes each format the kind schemas and the metaschema of a
-// configSchema assert.
+// configSchema assert, and the forms that x-type demands of a string.
 var formats = map[string]string{
 	"date":          "a date in the form YYYY-MM-DD that exists in the calendar",
 	"regex":         "a regular expression in the syntax of Go's regexp package (RE2)",
 	"uri":           "a URI",
 	"uri-reference": "a URI reference",
+	formDuration:    "a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
+	formCIDR:        "an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
 }
 
 // metaForms describes the patterns of the metaschema of draft 2020-12 that

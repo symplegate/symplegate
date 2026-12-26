@@ -1,0 +1,40 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: check
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      $defs:
+        tight: { type: integer, x-merge: min }
+        unused: { anyOf: [{ x-merge: min }] }
+      properties:
+        text: { type: string, x-merge: min }
+        words: { type: string, x-merge: intersect }
+        level: { type: string, enum: [report, reject], x-merge: max }
+        referenced: { $ref: "#/$defs/tight" }
+        combined: { allOf: [{ $ref: "#/$defs/tight" }, { maximum: 100 }] }
+        either: { type: integer, anyOf: [{ minimum: 1, x-merge: min }, { const: 0 }] }
+        twice: { type: integer, allOf: [{ x-merge: min }, { x-merge: max }] }
+        list: { type: array, x-merge: intersect, items: { type: integer, x-merge: min } }
+        whole:
+          type: object
+          x-merge: override
+          properties:
+            inner: { type: integer, x-merge: min }
+        report:
+          type: object
+          default: { a: 1 }
+          allOf:
+            - default: { a: 2 }
+        documents:
+          type: object
+          additionalProperties: { type: string, x-type: file, x-from: api.openapi }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

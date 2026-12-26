@@ -54,8 +54,8 @@ const extensionsSchema = `{
   }
 }`
 
-// vocabularySchema is the schema of the extension vocabulary, which carries
-// the extensions into the compiled schema. It refers to the meta-data,
+// vocabularySchema is the schema of the extension vocabulary, with which the
+// compiled schema checks durations and networks. It refers to the meta-data,
 // format-annotation and content vocabularies, because an active vocabulary
 // otherwise narrows the compiler's own metaschema check; that check is
 // narrower still, which the full check of metaSchema makes up for.
@@ -78,12 +78,6 @@ const metaSchema = `{
     {"$ref": "https://gwr.invalid/meta/extensions"}
   ]
 }`
-
-// extensionValues carries the values of the extensions of one subschema
-// into the compiled schema.
-type extensionValues struct{ values map[string]any }
-
-func (extensionValues) Validate(*jsonschema.ValidatorContext, any) {}
 
 // meta holds the compiled metaschema and extension vocabulary.
 type meta struct {
@@ -117,16 +111,13 @@ var configMeta = sync.OnceValues(func() (*meta, error) {
 		URL:    vocabularyURL,
 		Schema: vs,
 		Compile: func(_ *jsonschema.CompilerContext, obj map[string]any) (jsonschema.SchemaExt, error) {
-			values := map[string]any{}
-			for _, k := range []string{"x-merge", "x-type", "x-from"} {
-				if v, ok := obj[k]; ok {
-					values[k] = v
-				}
+			// Of the extensions, only these two restrict a value (spec 002,
+			// Durations and networks); gwr reads the others from the
+			// configSchema as written.
+			if name, _ := obj["x-type"].(string); valueForms[name].valid != nil {
+				return valueForm(name), nil
 			}
-			if len(values) == 0 {
-				return nil, nil
-			}
-			return extensionValues{values}, nil
+			return nil, nil
 		},
 	}}, nil
 })
@@ -248,7 +239,8 @@ type prechecker struct {
 // do, and what the library would report only one at a time: a key that is
 // no keyword, a $schema other than draft 2020-12, an $id, x-from without
 // x-type: file, a credential or file mark where it marks no value, a
-// literal as the default or an allowed value of a credential property, two
+// literal as the default or an allowed value of a credential property, a
+// string of another form than x-type: duration or x-type: cidr demands, two
 // anchors of the same name, a reference that does not begin with # or names
 // no schema or anchor in the configSchema, and a cycle of references that
 // never descends into the value.
@@ -268,6 +260,7 @@ func (c *checker) precheck(value any) *prechecker {
 	}
 	declarations := map[string][]declaration{}
 	credentials := indexMarks(value).marked()
+	view := newMergeView(value)
 	for _, o := range objects {
 		for _, k := range slices.Sorted(maps.Keys(o.m)) {
 			l := child(o.loc, k)
@@ -300,6 +293,8 @@ func (c *checker) precheck(value any) *prechecker {
 		}
 		if credentials[locKey(o.loc)] {
 			p.credentialValues(o)
+		} else {
+			p.stringForms(view, o)
 		}
 		for _, k := range []string{"$anchor", "$dynamicAnchor"} {
 			name, ok := o.m[k].(string)
@@ -406,15 +401,34 @@ func (p *prechecker) credentialValues(o schemaAt) {
 			p.add(l, p.value(l), "%s: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential", p.path(l))
 		}
 	}
+	eachValue(o, check)
+}
+
+// stringForms reports every string in a default, const, or item of enum or
+// examples that has another form than x-type: duration or x-type: cidr
+// demands. The value is checked as one of the schema that holds it, and only
+// against the marks that merging finds (spec 002, Durations and networks).
+func (p *prechecker) stringForms(view *mergeView, o schemaAt) {
+	a := view.apply(o.loc)
+	eachValue(o, func(l []string, v any) {
+		view.badValues(a, v, l, func(loc []string, form string) {
+			p.add(loc, p.value(loc), "%s: must be %s", p.path(loc), formats[form])
+		})
+	})
+}
+
+// eachValue calls f with every value that a schema names, a default, a
+// const, or an item of enum or examples, and its location.
+func eachValue(o schemaAt, f func(loc []string, v any)) {
 	for _, k := range []string{"default", "const"} {
 		if v, ok := o.m[k]; ok {
-			check(child(o.loc, k), v)
+			f(child(o.loc, k), v)
 		}
 	}
 	for _, k := range []string{"enum", "examples"} {
 		if l, ok := o.m[k].([]any); ok {
 			for i, v := range l {
-				check(child(child(o.loc, k), strconv.Itoa(i)), v)
+				f(child(child(o.loc, k), strconv.Itoa(i)), v)
 			}
 		}
 	}

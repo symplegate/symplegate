@@ -1,0 +1,230 @@
+package schema
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/andreaseri/gatewright/internal/finding"
+)
+
+// mergeProblems compiles a configSchema and returns its DEF_MERGE findings
+// as "column path: problem", sorted by position.
+func mergeProblems(t *testing.T, text string) []string {
+	t.Helper()
+	cs, invalid := compileConfig(t, text)
+	if cs == nil {
+		t.Fatalf("%q: DEF_SCHEMA_INVALID: %v", text, invalid)
+	}
+	n := configNode(t, text)
+	vs := cs.MergeProblems(n, n, "s", nil, finding.Code("DEF_MERGE"))
+	slices.SortFunc(vs, func(a, b Violation) int { return finding.ComparePosition(a.Position, b.Position) })
+	var out []string
+	for _, v := range vs {
+		if v.Severity != finding.Error || v.Code != "DEF_MERGE" {
+			t.Errorf("%q: %s %s", text, v.Severity, v.Code)
+		}
+		out = append(out, v.Message)
+		if want := markedColumns(text); !slices.Contains(want, v.Column) {
+			t.Errorf("%q: %s is at column %d, want one of %v", text, v.Message, v.Column, want)
+		}
+	}
+	return out
+}
+
+// markedColumns returns the columns of a schema that follow two spaces.
+func markedColumns(text string) []int {
+	var out []int
+	for i := 1; i < len(text); i++ {
+		if text[i-1] == ' ' && i > 1 && text[i-2] == ' ' {
+			out = append(out, i+1)
+		}
+	}
+	return out
+}
+
+const (
+	noOrder  = " needs values with an order: type integer, number or boolean, type string with x-type: duration, or an enum of only strings, only numbers or only booleans"
+	noList   = "intersect needs type: array"
+	noWhole  = "applies to the configSchema as a whole, which is no property"
+	noItems  = "has no effect below items, because a list is merged as a whole"
+	noNames  = "has no effect below additionalProperties, where no property is named"
+	noBelow  = "has no effect below a property with x-merge: override, which is merged as a whole"
+	noSecret = "has no effect below a property with x-type: credential, which is merged as a whole"
+)
+
+// TestMergeProblems covers DEF_MERGE clause by clause (spec 002, Where the
+// keywords are found, Supported types). Two spaces before a value or a key
+// mark where a finding points.
+func TestMergeProblems(t *testing.T) {
+	through := func(path, keyword string) string {
+		return "s." + path + ": reached through " + keyword + ", which merging does not follow"
+	}
+	differs := func(path, first string) string {
+		return "s." + path + ": contradicts s." + first + ", which applies to the same value"
+	}
+	for _, c := range []struct {
+		name, schema string
+		want         []string
+	}{
+		{"no schema of a property", `{}`, nil},
+		{"boolean", `true`, nil},
+
+		// Supported types.
+		{"ordered types", `{properties: {a: {type: integer, x-merge: min}, b: {type: number, x-merge: max}, c: {type: boolean, x-merge: max}, d: {type: string, x-type: duration, x-merge: min}, e: {type: [integer, number], x-merge: min}, f: {type: [boolean], x-merge: min}, g: {type: [string], x-type: duration, x-merge: min}}}`, nil},
+		{"ordered enums", `{properties: {a: {enum: [report, reject], x-merge: max}, b: {type: string, enum: [1s, 1m], x-merge: min}, c: {enum: [1, 2.5], x-merge: min}, d: {enum: [false, true], x-merge: max}, e: {type: [string, "null"], enum: [a, b], x-merge: max}, f: {type: string, x-type: file, enum: [a, b], x-merge: max}}}`, nil},
+		{"list", `{properties: {a: {type: array, x-merge: intersect}, b: {type: [array], x-merge: intersect}}}`, nil},
+		{"override takes any type", `{properties: {a: {x-merge: override}, b: {type: object, x-merge: override}, c: {type: string, x-merge: override}, d: {enum: [1, a], x-merge: override}, e: {x-type: credential, x-merge: override}}}`, nil},
+		{"min without an order", `{properties: {a: {x-merge:  min}, b: {type: string, x-merge:  max}, c: {type: [integer, "null"], x-merge:  min}, d: {enum: [1, a], x-merge:  min}, e: {enum: [a, null], x-merge:  min}, f: {type: string, x-type: cidr, x-merge:  min}, g: {type: array, x-merge:  max}, h: {type: object, x-merge:  min}, i: {const: 1, x-merge:  min}, j: {x-type: duration, x-merge:  min}, k: {type: [string, integer], x-type: duration, x-merge:  min}, l: {type: "null", x-merge:  min}}}`, []string{
+			"s.properties.a.x-merge: min" + noOrder,
+			"s.properties.b.x-merge: max" + noOrder,
+			"s.properties.c.x-merge: min" + noOrder,
+			"s.properties.d.x-merge: min" + noOrder,
+			"s.properties.e.x-merge: min" + noOrder,
+			"s.properties.f.x-merge: min" + noOrder,
+			"s.properties.g.x-merge: max" + noOrder,
+			"s.properties.h.x-merge: min" + noOrder,
+			"s.properties.i.x-merge: min" + noOrder,
+			"s.properties.j.x-merge: min" + noOrder,
+			"s.properties.k.x-merge: min" + noOrder,
+			"s.properties.l.x-merge: min" + noOrder,
+		}},
+		{"intersect without a list", `{properties: {a: {x-merge:  intersect}, b: {type: string, x-merge:  intersect}, c: {type: [array, "null"], x-merge:  intersect}, d: {type: object, x-merge:  intersect}}}`, []string{
+			"s.properties.a.x-merge: " + noList, "s.properties.b.x-merge: " + noList, "s.properties.c.x-merge: " + noList, "s.properties.d.x-merge: " + noList,
+		}},
+		{"credential", `{properties: {a: {x-type: credential, type: integer, x-merge:  min}}}`, []string{"s.properties.a.x-merge: a property with x-type: credential allows only override"}},
+
+		// Reached through $ref and allOf.
+		{"through $ref", `{$defs: {n: {type: integer, x-merge: min}}, properties: {a: {$ref: "#/$defs/n"}, b: {allOf: [{$ref: "#/$defs/n"}, {maximum: 5}]}}}`, nil},
+		{"type and x-merge in different subschemas", `{$defs: {tight: {x-merge: min}}, allOf: [{properties: {a: {type: integer}}}], properties: {a: {$ref: "#/$defs/tight"}}}`, nil},
+		{"through an anchor", `{$defs: {n: {$anchor: x, type: integer, x-merge: min}}, properties: {a: {$ref: "#x"}}}`, nil},
+		{"one keyword for several properties", `{$defs: {tight: {x-merge:  min}}, properties: {a: {$ref: "#/$defs/tight"}, b: {$ref: "#/$defs/tight", type: integer}, c: {$ref: "#/$defs/tight"}}}`, []string{"s.$defs.tight.x-merge: min" + noOrder}},
+		{"free keys", `{properties: {a: {type: object, additionalProperties: {type: integer, x-merge: min}}}, additionalProperties: {type: string, x-merge:  max}}`, []string{"s.additionalProperties.x-merge: max" + noOrder}},
+		{"recursion", `{properties: {a: {type: integer, x-merge: min}, next: {$ref: "#"}}}`, nil},
+		{"recursion through a property that is wrong", `{$defs: {n: {type: object, properties: {v: {type: string, x-merge:  min}, next: {$ref: "#/$defs/n"}}}}, properties: {a: {$ref: "#/$defs/n"}}}`, []string{"s.$defs.n.properties.v.x-merge: min" + noOrder}},
+		{"unused $defs", `{$defs: {a: {x-merge: min}, b: {anyOf: [{x-merge: min}]}, c: {properties: {d: {x-type: file, x-from: api.wsdl}}}}}`, nil},
+
+		// Reached in another way.
+		{"other keywords", `{patternProperties: {"^x": {x-merge:  min}}, properties: {a: {prefixItems: [{x-merge:  min}], contains: {x-merge:  min}, unevaluatedItems: {x-merge:  min}}, b: {propertyNames: {x-merge:  min}, dependentSchemas: {c: {x-merge:  min}}, unevaluatedProperties: {x-merge:  min}, contentSchema: {x-merge:  min}, not: {x-merge:  min}, if: {x-merge:  min}, then: {x-merge:  min}, else: {x-merge:  min}, anyOf: [{x-merge:  min}], oneOf: [true, {x-merge:  min}]}}}`, []string{
+			through("patternProperties.^x.x-merge", "patternProperties"),
+			through("properties.a.prefixItems[0].x-merge", "prefixItems"),
+			through("properties.a.contains.x-merge", "contains"),
+			through("properties.a.unevaluatedItems.x-merge", "unevaluatedItems"),
+			through("properties.b.propertyNames.x-merge", "propertyNames"),
+			through("properties.b.dependentSchemas.c.x-merge", "dependentSchemas"),
+			through("properties.b.unevaluatedProperties.x-merge", "unevaluatedProperties"),
+			through("properties.b.contentSchema.x-merge", "contentSchema"),
+			through("properties.b.not.x-merge", "not"),
+			through("properties.b.if.x-merge", "if"),
+			through("properties.b.then.x-merge", "then"),
+			through("properties.b.else.x-merge", "else"),
+			through("properties.b.anyOf[0].x-merge", "anyOf"),
+			through("properties.b.oneOf[1].x-merge", "oneOf"),
+		}},
+		{"$dynamicRef", `{$defs: {n: {$dynamicAnchor: x, type: integer, x-merge:  min}}, properties: {a: {$dynamicRef: "#x"}}}`, []string{through("$defs.n.x-merge", "$dynamicRef")}},
+		{"everything further down", `{anyOf: [{properties: {a: {type: integer, x-merge:  min}, b: {$ref: "#/$defs/n"}, c: {x-type: file, x-from:  api.openapi}}}], $defs: {n: {type: integer, x-merge:  min}}}`, []string{
+			through("anyOf[0].properties.a.x-merge", "anyOf"), through("anyOf[0].properties.c.x-from", "anyOf"), through("$defs.n.x-merge", "anyOf"),
+		}},
+		{"also reached in an allowed way", `{$defs: {n: {type: integer, x-merge:  min}}, properties: {a: {$ref: "#/$defs/n"}}, then: {properties: {b: {$ref: "#/$defs/n"}}}}`, []string{through("$defs.n.x-merge", "then")}},
+
+		// Below a whole value, and at the root.
+		{"below items", `{properties: {a: {type: array, x-merge: intersect, items: {type: integer, x-merge:  min}}, b: {items: {properties: {c: {x-merge:  override}, d: {x-type: file, x-from:  api.wsdl}}}}}}`, []string{
+			"s.properties.a.items.x-merge: " + noItems, "s.properties.b.items.properties.c.x-merge: " + noItems, "s.properties.b.items.properties.d.x-from: " + noItems,
+		}},
+		{"x-from below additionalProperties", `{properties: {a: {additionalProperties: {x-type: file, x-from:  api.wsdl}}, b: {additionalProperties: {properties: {c: {x-type: file, x-from:  api.wsdl, x-merge: override}}}}}}`, []string{
+			"s.properties.a.additionalProperties.x-from: " + noNames, "s.properties.b.additionalProperties.properties.c.x-from: " + noNames,
+		}},
+		{"below override", `{properties: {a: {x-merge: override, properties: {b: {type: integer, x-merge:  min}, c: {x-type: file, x-from: api.wsdl}, d: {additionalProperties: {x-merge:  override}}}}}}`, []string{
+			"s.properties.a.properties.b.x-merge: " + noBelow, "s.properties.a.properties.d.additionalProperties.x-merge: " + noBelow,
+		}},
+		{"below override in another subschema", `{properties: {a: {allOf: [{x-merge: override}, {properties: {b: {type: integer, x-merge:  min}}}]}}}`, []string{"s.properties.a.allOf[1].properties.b.x-merge: " + noBelow}},
+		{"below a credential", `{properties: {a: {x-type: credential, x-merge: override, properties: {credential: {x-merge:  override}, b: {x-type: file, x-from:  api.wsdl}}}}}`, []string{
+			"s.properties.a.properties.credential.x-merge: " + noBelow, "s.properties.a.properties.b.x-from: " + noSecret,
+		}},
+		{"at the root", `{x-merge:  override, allOf: [{x-merge:  min}, {$ref: "#/$defs/r"}], $defs: {r: {x-merge:  max, x-type: file, x-from:  api.wsdl}}}`, []string{
+			"s.x-merge: " + noWhole, "s.allOf[0].x-merge: " + noWhole, "s.$defs.r.x-merge: " + noWhole, "s.$defs.r.x-from: " + noWhole,
+		}},
+		{"override at the root is no whole value", `{x-merge:  override, properties: {a: {type: integer, x-merge: min}}}`, []string{"s.x-merge: " + noWhole}},
+		{"the root also as a property", `{x-merge:  override, properties: {a: {$ref: "#"}}}`, []string{"s.x-merge: " + noWhole}},
+
+		// Contradictions.
+		{"two branches", `{properties: {a: {type: integer, allOf: [{x-merge: min}, {x-merge:  max}]}}}`, []string{differs("properties.a.allOf[1].x-merge", "properties.a.allOf[0].x-merge")}},
+		{"each statement that differs from the first in the file", `{properties: {a: {default: 1, allOf: [{$ref: "#/$defs/z"}, {default:  2}, {default: 1.0}, {default:  3}]}}, $defs: {z: {default:  4}}}`, []string{
+			differs("properties.a.allOf[1].default", "properties.a.default"),
+			differs("properties.a.allOf[3].default", "properties.a.default"),
+			differs("$defs.z.default", "properties.a.default"),
+		}},
+		{"the first in the file is behind a reference", `{$defs: {z: {default: 4}}, properties: {a: {default:  1, $ref: "#/$defs/z"}}}`, []string{differs("properties.a.default", "$defs.z.default")}},
+		{"equal statements", `{properties: {a: {type: integer, enum: [1, 2], default: 1, x-merge: min, allOf: [{type: [integer], enum: [1.0, 2.0], default: 1.0, x-merge: min}]}, b: {type: [string, "null"], allOf: [{type: ["null", string]}]}}}`, nil},
+		{"type and enum", `{properties: {a: {type: integer, enum: [1, 2], allOf: [{type:  number}, {enum:  [2, 1]}]}}}`, []string{
+			differs("properties.a.allOf[0].type", "properties.a.type"), differs("properties.a.allOf[1].enum", "properties.a.enum"),
+		}},
+		{"x-type and x-from", `{properties: {a: {x-type: file, x-from: api.openapi, allOf: [{x-type:  duration}, {x-type: file, x-from:  api.wsdl}]}}}`, []string{
+			differs("properties.a.allOf[0].x-type", "properties.a.x-type"), differs("properties.a.allOf[1].x-from", "properties.a.x-from"),
+		}},
+		{"a map is reported at its key", `{properties: {a: {default: {b: 1}, allOf: [{  default: {b: 2}}]}}}`, []string{differs("properties.a.allOf[0].default", "properties.a.default")}},
+		{"elements of a list", `{properties: {a: {items: {type: string}, allOf: [{items: {type:  integer}}]}}}`, []string{differs("properties.a.allOf[0].items.type", "properties.a.items.type")}},
+		{"additionalProperties next to properties elsewhere", `{properties: {a: {type: integer}}, allOf: [{additionalProperties: {type:  string}}]}`, []string{differs("allOf[0].additionalProperties.type", "properties.a.type")}},
+		{"a pattern takes a name from additionalProperties", `{properties: {a: {type: integer}}, allOf: [{patternProperties: {"^a": {}}, additionalProperties: {type: string}}]}`, nil},
+		{"the root is no property", `{type: object, allOf: [{type: [object, "null"]}]}`, nil},
+		{"the type is open", `{properties: {a: {type: string, x-merge: min, allOf: [{type:  integer}]}}}`, []string{differs("properties.a.allOf[0].type", "properties.a.type")}},
+		{"contradictory override makes no whole value", `{properties: {a: {allOf: [{x-merge: override}, {x-merge:  min}], type: integer, properties: {b: {type: integer, x-merge: min}}}}}`, []string{differs("properties.a.allOf[1].x-merge", "properties.a.allOf[0].x-merge")}},
+
+		// One finding per keyword, for the first problem.
+		{"place before contradiction before type", `{properties: {a: {type: string, x-merge:  min, allOf: [{x-merge:  max}]}, b: {items: {type: string, x-merge:  min}}}}`, []string{
+			"s.properties.a.x-merge: min" + noOrder, differs("properties.a.allOf[0].x-merge", "properties.a.x-merge"), "s.properties.b.items.x-merge: " + noItems,
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := mergeProblems(t, c.schema)
+			if !slices.Equal(got, c.want) {
+				t.Errorf("%s\ngot  %q\nwant %q", c.schema, got, c.want)
+			}
+			if marks := markedColumns(c.schema); len(marks) != len(got) {
+				t.Errorf("%s\n%d marks, %d findings", c.schema, len(marks), len(got))
+			}
+		})
+	}
+}
+
+// Every keyword of draft 2020-12 with subschemas, and every reference, is
+// either followed by merging or not.
+func TestMergeKnowsEverySchemaKeyword(t *testing.T) {
+	followed := []string{"$ref", "additionalProperties", "allOf", "items", "properties"}
+	for _, k := range slices.Concat(schemaKeywords, schemaMapKeywords, schemaListKeyword, refKeywords) {
+		if k == "$defs" {
+			continue
+		}
+		if slices.Contains(followed, k) == slices.Contains(unfollowedKeywords, k) {
+			t.Errorf("%s: want it either in the walk or in unfollowedKeywords", k)
+		}
+	}
+}
+
+func TestParseDuration(t *testing.T) {
+	for s, want := range map[string]string{
+		"5s": "5s", "0s": "0s", "0h": "0s", "010ms": "10ms", "90m": "1h30m0s", "2562047h": "2562047h0m0s",
+		"000000000000000000000000000000001s": "1s",
+	} {
+		if d, ok := ParseDuration(s); !ok || d.String() != want {
+			t.Errorf("%q: %v, %t, want %s", s, d, ok, want)
+		}
+	}
+	for _, s := range []string{"", "5", "s", "-5s", "+5s", "1.5s", "1h30m", "5 s", " 5s", "5s ", "5s\n", "5S", "5us", "5ns", "5d", "2562048h", "9223372036855ms", "99999999999999999999h", "five minutes"} {
+		if d, ok := ParseDuration(s); ok {
+			t.Errorf("%q: %v, want no duration", s, d)
+		}
+	}
+}
+
+func TestParseCIDR(t *testing.T) {
+	for _, s := range []string{"10.0.0.0/8", "10.1.2.3/32", "0.0.0.0/0", "2001:db8::/32", "2001:DB8::/32", "2001:0db8:0:0:0:0:0:0/32", "::/0", "::1/128"} {
+		if _, ok := ParseCIDR(s); !ok {
+			t.Errorf("%q: want a network", s)
+		}
+	}
+	for _, s := range []string{"", "foo", "10.0.0.0", "10.1.2.3", "10.0.0.0/99", "10.0.0.0/33", "10.1.2.3/8", "10.0.0.0/08", "10.0.0.0/+8", "10.0.0/8", "010.0.0.0/8", "10.0.0.0/8 ", "10.0.0.0/255.0.0.0", "2001:db8::/129", "2001:db8::1/32", "fe80::%eth0/10", "::ffff:10.0.0.0/104", "::ffff:0:0/96", "/8", "10.0.0.0/"} {
+		if p, ok := ParseCIDR(s); ok {
+			t.Errorf("%q: %v, want no network", s, p)
+		}
+	}
+}
