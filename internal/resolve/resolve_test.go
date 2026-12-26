@@ -816,7 +816,7 @@ func TestPhases(t *testing.T) {
 			if s := strings.Join(got, ", "); s != tt.want {
 				t.Errorf("got %s, want %s", s, tt.want)
 			}
-			if c.Instances[0].phaseFault != tt.fault {
+			if i := c.Instances[0]; (i.phaseFault || i.phaseConflict) != tt.fault {
 				t.Errorf("phaseFault is %t", !tt.fault)
 			}
 			same(t, "problems", problems, tt.problems)

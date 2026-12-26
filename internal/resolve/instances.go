@@ -28,9 +28,10 @@ type Instance struct {
 	// ambiguous is set after RESOLVE_AMBIGUOUS, conflict after
 	// RESOLVE_VERSION_CONFLICT: its config is not checked as a whole.
 	ambiguous, conflict bool
-	// phaseFault is set if one of its phases has an error, so that its place
-	// in the order is not certain.
-	phaseFault bool
+	// phaseFault is set if one of its phases has an error, and phaseConflict
+	// after a RESOLVE_CONFLICT about them, so that its place in the order is
+	// not certain.
+	phaseFault, phaseConflict bool
 	// replaces is the instance that this one replaces, as it is without any
 	// exemption, nil for one that is no replacement; permitted is what an
 	// expired allow leaves of it.
@@ -164,6 +165,7 @@ func ambiguous(e, other *Entry, sameID bool) *Problem {
 		return "could belong to several instances of its definition, see " + see + "; an id solves this"
 	}
 	return &Problem{
+		entry:    e,
 		Code:     codeAmbiguous,
 		Severity: finding.Error,
 		Places: []Place{
@@ -226,7 +228,8 @@ func versionOf(d *model.PolicyDefinition) string { return d.ID.Name + "@" + d.ID
 // one in the order of the cascade is a RESOLVE_CONFLICT.
 //
 // A replacement has the phases of the instance it replaces in the directions
-// of that one, whatever else sets them.
+// of that one, whatever else sets them. They are certain also if bindings set
+// different ones for that instance: it has the first, and no finding.
 func (i *Instance) phases(places []*placed) []*Problem {
 	i.Phases = map[string]string{}
 	var open []string // the directions whose phase is not that of the instance replaced
@@ -279,10 +282,10 @@ func (i *Instance) phases(places []*placed) []*Problem {
 			case first == nil:
 				first, by = &p, s.b
 			case p.name != first.name:
-				i.phaseFault = true
+				i.phaseConflict = true
 				if at := (pair{p.node, by}); !reported[at] {
 					reported[at] = true
-					out = append(out, i.phaseConflict(p, *first, s.b, by))
+					out = append(out, i.differingPhase(p, *first, s.b, by))
 				}
 			}
 		}
@@ -297,9 +300,9 @@ func (i *Instance) phases(places []*placed) []*Problem {
 	return out
 }
 
-// phaseConflict reports the phase p of the binding a, which differs from
+// differingPhase reports the phase p of the binding a, which differs from
 // the first one, of the binding b.
-func (i *Instance) phaseConflict(p, first phaseAt, a, b *Binding) *Problem {
+func (i *Instance) differingPhase(p, first phaseAt, a, b *Binding) *Problem {
 	see := func(from, to *Binding, path string) string {
 		if from == to {
 			return path

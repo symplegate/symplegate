@@ -243,6 +243,10 @@ func TestExemptionUse(t *testing.T) {
 			[]string{"EXEMPTION_LEVEL exemptions.e.ref: no binding of the group requires the policy, but binding b does; an exemption from it belongs on the platform"}},
 		{"of an API that is not resolved", nil, platform, "mode: skip, ref: a", "nope: 1", nil, nil},
 
+		{"required in one environment by a group below, in another by the platform", map[string]binding{"b": {platform, "environments: [test], " + require}, "c": {orders, "environments: [prod], " + require}}, sales, "mode: skip, ref: a", "", nil,
+			[]string{"EXEMPTION_LEVEL exemptions.e.ref: no binding of the group requires the policy, but binding b does; an exemption from it belongs on the platform"}},
+		{"of an API outside the group, with a binding", map[string]binding{"c": {orders, require}}, orders, "mode: skip, ref: a, binding: c, scope: { api: 'sales:x' }", "", nil,
+			[]string{"EXEMPTION_SCOPE exemptions.e.scope.api: API sales:x is not in the subtree of group sales/orders"}},
 		{"allow, forbidden by the platform", map[string]binding{"b": {platform, forbid}}, orders, "mode: allow, ref: logs", logs, nil,
 			[]string{"EXEMPTION_LEVEL exemptions.e.ref: no binding of the group forbids the policy, but binding b does; an exemption from it belongs on the platform"}},
 		{"allow, forbidden by the group as well", map[string]binding{"b": {platform, forbid}, "c": {orders, forbid}}, orders, "mode: allow, ref: logs", logs, nil, nil},

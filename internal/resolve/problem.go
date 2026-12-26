@@ -51,6 +51,9 @@ type Problem struct {
 	// an incomplete chain does not report, and partial for one that only an
 	// incomplete chain reports, instead of such a finding.
 	missing, partial bool
+	// entry is the one that a RESOLVE_AMBIGUOUS reports, nil for others. The
+	// finding is dropped with it if an expired allow leaves it out.
+	entry *Entry
 }
 
 // in reports whether a route chain reports the problem.

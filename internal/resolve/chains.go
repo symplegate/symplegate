@@ -275,7 +275,6 @@ func (c *chains) chain(r *routeEntries) *Chain {
 		}
 	}
 	instances, ambiguous := group(slices.Concat(entries, r.entries), unknown, reserved)
-	problems = append(problems, ambiguous...)
 	for id, p := range replacements {
 		of := func(is []*Instance) *Instance {
 			return is[slices.IndexFunc(is, func(i *Instance) bool { return i.Entries[0] == p.first })]
@@ -289,6 +288,11 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	}
 	all, forbidden := c.prohibit(r.route, all)
 	problems = append(problems, forbidden...)
+	for _, p := range ambiguous {
+		if slices.ContainsFunc(all, func(b *built) bool { return slices.Contains(b.all, p.entry) }) {
+			problems = append(problems, p) // or an expired allow leaves the entry out
+		}
+	}
 	for _, b := range all {
 		problems = append(problems, b.problems...)
 		out.Instances = append(out.Instances, &b.Instance)
