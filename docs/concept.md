@@ -865,10 +865,17 @@ In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `di
 `gwr explain` shows what finally applies to a route and where it comes from. The same output belongs in every pull request that changes policies, together with the number of APIs a selector matches.
 
 ```text
-$ gwr explain sales/orders:orders POST /webhooks/payment --env prod
-auth       gwr-hmac-signature@1       ← exemption orders-webhook (until 2027-06-30)
-post-auth  gwr-contract-rate-limit@1  ← platform: prod-baseline
-custom     gwr-ip-allow-list@1        ← group sales, 10.20.0.0/16 (narrowed)
+$ gwr explain sales/orders:orders POST /webhooks/payment --env prod --now 2027-01-15
+sales/orders:orders in prod from 2027-01-15
+route POST /webhooks/payment
+request
+  auth        gwr-hmac-signature@1.0.0       ← exemption orders-webhook, replaces gwr-client-contract (until 2027-06-30)
+  post-auth   gwr-contract-rate-limit@1.0.0  ← platform binding prod-baseline
+  custom      gwr-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
+response
+  pre-client  audit-log                      ← platform binding prod-baseline (gwr-message-logging@1.1.0)
+changes
+  2027-07-01  auth  gwr-client-contract@1.3.0 replaces gwr-hmac-signature@1.0.0  ← exemption orders-webhook expires
 ```
 
 ## Governing API Definitions
