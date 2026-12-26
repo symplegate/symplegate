@@ -27,20 +27,16 @@ type secrets struct {
 	// marked holds the keys of the places in a default, const or item that a
 	// mark names itself, also those below another one.
 	marked map[string]bool
-	// certain are those that lie at a marked property wherever the default,
-	// const or item that holds them applies, so that they must be a
-	// reference; none lies below another.
-	certain [][]string
 	// tooMany is set if the subschemas combine in more ways than maxSteps
 	// allows. Every default, const and item counts as a credential value
-	// then, and none is certain.
+	// then.
 	tooMany bool
 }
 
 // maxSteps bounds the search for credential values, whose cost can grow
 // exponentially with the length of a configSchema. A list of 400
 // alternatives that refer back to all of them in three properties each and
-// have an example each takes a fifth of it, and two thirds as if and then.
+// have an example each takes a tenth of it, and a quarter as if and then.
 const maxSteps = 8_000_000
 
 // secrets returns the credential values that a configSchema as written
@@ -71,12 +67,12 @@ func (x *markIndex) search() secrets {
 		eachAnyValue(nodes[i].schemaAt, func([]string, any) { found = true })
 		return found
 	})
-	short, _ := shortened(nodes, func(i int) bool { return toMark[i] || toValue[i] })
-	partners := x.together(short, func(i, j int) bool { return toMark[i] && toValue[j] || toMark[j] && toValue[i] })
+	short, end := shortened(nodes, func(i int) bool { return toMark[i] || toValue[i] })
+	partners := x.together(short, end, func(i, j int) bool { return toMark[i] && toValue[j] || toMark[j] && toValue[i] })
 	whole := reached(edges, func(i int) bool {
 		return slices.ContainsFunc(partners[i], func(j int) bool { return nodes[j].marked() })
 	})
-	out := secrets{marked: map[string]bool{}, certain: x.certain()}
+	out := secrets{marked: map[string]bool{}}
 	x.possible(nodes, toMark, whole, partners, &out)
 	if x.steps <= x.limit {
 		return out
@@ -115,9 +111,13 @@ func shortened(nodes []*node, matters func(i int) bool) ([]*node, []int) {
 			continue
 		}
 		next := slices.DeleteFunc(n.next(), func(j int) bool { return !matters(j) })
-		slices.Sort(next)
-		if next = slices.Compact(next); len(next) == 1 && slices.Contains(n.applied, next[0]) {
-			only[i] = next[0]
+		applied := slices.DeleteFunc(slices.Clone(n.applied), func(j int) bool { return !matters(j) })
+		if len(next) > len(applied) {
+			continue // a reference can lead to one of its own properties or items
+		}
+		slices.Sort(applied)
+		if applied = slices.Compact(applied); len(applied) == 1 {
+			only[i] = applied[0]
 		}
 	}
 	end := make([]int, len(nodes))
@@ -364,7 +364,10 @@ func (w *setWalk) walk(set int, v any, loc []string, visit func(loc []string, fi
 	walk(set, v, loc, true)
 }
 
-// certain returns the values that must be references. The subschemas that
+// certain returns the values that must be references, because they lie at a
+// marked property wherever the default, const or item that holds them
+// applies, none below another. It returns true instead if the subschemas
+// combine in more ways than maxSteps allows. The subschemas that
 // always apply to one value are those that merging finds (spec 002), with
 // the patternProperties that match a name that one of them states. They are
 // followed from the root and from every subschema that is not reached from
@@ -375,8 +378,12 @@ func (w *setWalk) walk(set int, v any, loc []string, visit func(loc []string, fi
 // count as reached, because it can apply elsewhere without the false. A
 // subschema in a keyword of the wrong form does not count, because the
 // keyword has a finding.
-func (x *markIndex) certain() [][]string {
+func (x *markIndex) certain() ([][]string, bool) {
 	nodes := x.nodes(false)
+	if !slices.ContainsFunc(nodes, (*node).marked) {
+		return nil, false
+	}
+	x.limit = x.steps + maxSteps
 	_, back := edges(nodes)
 	toMark := reached(back, func(i int) bool { return nodes[i].marked() })
 	inConfig := make([]*node, len(nodes))
@@ -420,13 +427,23 @@ func (x *markIndex) certain() [][]string {
 	const none, never = -1, -2
 	var all []*together
 	tried, seen, from := map[[2]int]bool{}, map[string]int{}, map[string]int{}
-	// follow returns the place in all of what applies with the heads, none,
-	// or never if false rules it out, which does not matter for a start.
+	// follow returns the place in all of what applies with the heads, none if
+	// they lead to no mark, or never if false rules it out, which does not
+	// matter for a start.
 	var follow func(heads [][]string, start bool) int
 	follow = func(heads [][]string, start bool) int {
+		x.steps += len(heads)
 		var short applied
+		var ids []int
 		for _, h := range heads {
-			short = append(short, view.detour(h))
+			h = x.detour(view, h)
+			short = append(short, h)
+			if i, ok := index[locKey(h)]; ok && toMark[i] {
+				ids = append(ids, i)
+			}
+		}
+		if len(ids) == 0 {
+			return none
 		}
 		key := short.key()
 		if id, ok := from[key]; ok && (id != never || !start) {
@@ -458,12 +475,6 @@ func (x *markIndex) certain() [][]string {
 			return id
 		}
 		t := all[id]
-		var ids []int
-		for _, h := range short {
-			if i, ok := index[locKey(h)]; ok {
-				ids = append(ids, i)
-			}
-		}
 		set := w.set(ids)
 		for _, loc := range a {
 			i, ok := index[locKey(loc)]
@@ -497,12 +508,14 @@ func (x *markIndex) certain() [][]string {
 				t.next = append(t.next, to)
 			}
 		}
-		for _, name := range view.names(a) {
-			next(append(view.stating(a, name), view.matching(a, name)...))
+		names, steps := view.byName(a)
+		x.steps += steps
+		for _, name := range slices.Sorted(maps.Keys(names)) {
+			next(names[name])
 		}
 		next(view.holding(a, "additionalProperties"))
-		next(view.holding(a, "items"))
-		for i := range view.prefixed(a) {
+		for _, i := range view.lengths(a) {
+			x.steps += 25 * len(a)
 			next(view.behind(a, i))
 		}
 		return id
@@ -542,9 +555,12 @@ func (x *markIndex) certain() [][]string {
 	}
 	start([]string{})
 	for i, n := range nodes {
-		if !reached[i] {
+		if !reached[i] && toMark[i] {
 			start(n.loc)
 		}
+	}
+	if x.steps > x.limit {
+		return nil, true
 	}
 	var out [][]string
 	for i, n := range nodes {
@@ -558,7 +574,37 @@ func (x *markIndex) certain() [][]string {
 			}
 		}
 	}
-	return out
+	return out, false
+}
+
+// detour returns the subschema that the one at loc only refers to, through
+// any number of others, or loc if it says anything else that applies. A
+// reference to an anchor declared twice leads to more than one.
+func (x *markIndex) detour(view *mergeView, loc []string) []string {
+	for seen := map[string]bool{}; !seen[locKey(loc)]; {
+		seen[locKey(loc)] = true
+		s := view.at(loc)
+		for k := range s {
+			if k != "$ref" && k != "allOf" && k != "type" && k != "title" && k != "description" && k != "$comment" {
+				return loc
+			}
+		}
+		text, isRef := s["$ref"].(string)
+		only := listed(s, loc, "allOf")
+		switch _, more := s["allOf"]; {
+		case isRef && !more:
+			target, problem := resolveRef(text, view.positions, view.anchors)
+			if problem != "" || len(x.targets(text)) != 1 {
+				return loc
+			}
+			loc = target
+		case !isRef && len(only) == 1:
+			loc = only[0]
+		default:
+			return loc
+		}
+	}
+	return loc
 }
 
 // CredentialValues returns the locations in a configSchema of the
@@ -642,16 +688,17 @@ func (n *node) property(name string) []int {
 // nodes returns the subschemas of a configSchema that are maps: those at
 // the places for subschemas and those that a reference leads to, and every
 // map in the value of a key that is not allowed, since it may be meant as
-// one. The same holds for a keyword of the wrong form, such as items with a
-// list, if wrong is true. A map in another value, such as a default, is
-// data.
+// one. The same holds for a map or a list where none is allowed, such as a
+// list under items or a map under type, if wrong is true; otherwise a keyword
+// of the wrong form is left out. A map in another value, such as a default,
+// is data.
 func (x *markIndex) nodes(wrong bool) []*node {
 	var out []*node
 	id := map[string]int{}
 	whole := map[string]bool{} // walked with every map in them
 	var walk func(v any, loc []string, all bool)
 	walk = func(v any, loc []string, all bool) {
-		if l, ok := v.([]any); ok && all {
+		if l, ok := v.([]any); ok && (all || wrong) {
 			for i, item := range l {
 				walk(item, child(loc, strconv.Itoa(i)), true)
 			}
@@ -661,6 +708,10 @@ func (x *markIndex) nodes(wrong bool) []*node {
 			return
 		}
 		at := locKey(loc)
+		if !wrong {
+			m = maps.Clone(m)
+			maps.DeleteFunc(m, wrongForm)
+		}
 		if _, seen := id[at]; whole[at] || seen && !all {
 			return
 		} else if !seen {
@@ -685,6 +736,8 @@ func (x *markIndex) nodes(wrong bool) []*node {
 				for i, item := range l {
 					walk(item, child(next, strconv.Itoa(i)), false)
 				}
+			case wrong && !slices.Contains([]string{"default", "const", "enum", "examples"}, k):
+				walk(m[k], next, true)
 			}
 		}
 		for _, k := range refKeywords {
@@ -695,18 +748,24 @@ func (x *markIndex) nodes(wrong bool) []*node {
 		}
 	}
 	walk(x.raw, []string{}, false)
-	at := func(locs ...[]string) []int {
+	// at returns the subschemas at the locations. A list in the place of
+	// one, such as items of older drafts, states each of its elements.
+	var at func(locs ...[]string) []int
+	at = func(locs ...[]string) []int {
 		var to []int
 		for _, loc := range locs {
 			if i, ok := id[locKey(loc)]; ok {
 				to = append(to, i)
+			} else if l, ok := valueAt(x.raw, loc).([]any); ok && wrong {
+				for i := range l {
+					to = append(to, at(child(loc, strconv.Itoa(i)))...)
+				}
 			}
 		}
 		return to
 	}
 	for _, n := range out {
-		// A list, such as items of older drafts, states each of its elements.
-		key := func(k string) []int { return at(append(listed(n.m, n.loc, k), child(n.loc, k))...) }
+		key := func(k string) []int { return at(child(n.loc, k)) }
 		n.applied, n.conditions = at(x.applied(n.loc, n.m)...), slices.Concat(key("if"), key("not"))
 		n.named = map[string][]int{}
 		props, _ := n.m["properties"].(map[string]any)
@@ -722,26 +781,30 @@ func (x *markIndex) nodes(wrong bool) []*node {
 			n.prefix = append(n.prefix, at(l))
 		}
 		n.items = key("items")
-		n.any = slices.Concat(key("contains"), key("unevaluatedItems"), at(child(n.loc, "prefixItems")))
+		n.any = slices.Concat(key("contains"), key("unevaluatedItems"))
+		if _, ok := n.m["prefixItems"].(map[string]any); ok { // meant for every element
+			n.any = append(n.any, key("prefixItems")...)
+		}
 		n.about = [][]int{key("propertyNames"), key("contentSchema")}
 	}
 	return out
 }
 
-// wrongForm reports whether a keyword for a subschema has a list, or one for
-// a map or a list of them something else. Both are DEF_SCHEMA_INVALID.
+// wrongForm reports whether a keyword for a subschema or for a map of them
+// has a list, or one for a list of them a map. Both are DEF_SCHEMA_INVALID.
 func wrongForm(k string, v any) bool {
 	_, isMap := v.(map[string]any)
 	_, isList := v.([]any)
-	return isList && !slices.Contains(schemaListKeyword, k) && (slices.Contains(schemaKeywords, k) || slices.Contains(schemaMapKeywords, k)) ||
+	return isList && (slices.Contains(schemaKeywords, k) || slices.Contains(schemaMapKeywords, k)) ||
 		isMap && slices.Contains(schemaListKeyword, k)
 }
 
 // together returns for each subschema those that can apply to the same
 // value, itself included. It relates pairs, starting with each subschema
 // and itself, and leaves out those that do not matter, so that its cost
-// does not grow with the number of ways in which they combine.
-func (x *markIndex) together(nodes []*node, matter func(i, j int) bool) [][]int {
+// does not grow with the number of ways in which they combine. A detour is
+// left out as well, because its end stands for it, see shortened.
+func (x *markIndex) together(nodes []*node, end []int, matter func(i, j int) bool) [][]int {
 	type pair struct{ a, b int32 }
 	seen := map[pair]bool{}
 	var queue []pair
@@ -764,7 +827,9 @@ func (x *markIndex) together(nodes []*node, matter func(i, j int) bool) [][]int 
 		}
 	}
 	for i := range nodes {
-		add(i, i)
+		if end[i] == i {
+			add(i, i)
+		}
 	}
 	for len(queue) > 0 && x.steps <= x.limit {
 		p := queue[0]

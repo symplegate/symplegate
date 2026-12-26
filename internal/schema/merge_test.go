@@ -328,6 +328,21 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		fmt.Fprintf(&chain, `, q%d: {properties: {token: {x-type: credential}, u%d: {default: x}}, allOf: [{$ref: "#/$defs/q%d"}]}`, i, i, i+1)
 	}
 	chain.WriteString("}}")
+	// Versions of which each adds to the one before, and the oldest one has a
+	// name that is no longer allowed.
+	versions := func(second string) string {
+		var out strings.Builder
+		out.WriteString(`{$ref: "#/$defs/v400", $defs: {s: {type: string}, v0: {properties: {old: false, key: {x-type: credential}`)
+		for i := range 1500 {
+			fmt.Fprintf(&out, `, p%d: {$ref: "#/$defs/s"}`, i)
+		}
+		fmt.Fprintf(&out, "}}, v1: {allOf: [{$ref: \"#/$defs/v0\"}], %s}", second)
+		for i := 2; i <= 400; i++ {
+			fmt.Fprintf(&out, `, v%d: {allOf: [{$ref: "#/$defs/v%d"}]}`, i, i-1)
+		}
+		out.WriteString("}}")
+		return out.String()
+	}
 	const tooMany = "s: combines its subschemas in too many ways to find the credential values in it"
 	for name, text := range map[string]string{
 		"credentials in many places": secrets.String(),
@@ -338,7 +353,11 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		"many references":            forms(`{$ref: "#/$defs/e"}`, `{$ref: "#/$defs/q%[1]d"}`),
 		"many nullable references":   forms(`{anyOf: [{$ref: "#/$defs/e"}, {type: "null"}]}`, `{$ref: "#/$defs/q%[1]d"}`),
 		"many conditions":            forms(`{$ref: "#/$defs/e"}`, `{if: {properties: {op: {const: op%d}}}, then: {$ref: "#/$defs/q%d"}}`),
+		"many nullable conditions":   forms(`{anyOf: [{$ref: "#/$defs/e"}, {type: "null"}]}`, `{if: {properties: {op: {const: op%d}}}, then: {$ref: "#/$defs/q%d"}}`),
+		"many described conditions":  forms(`{description: the next step, allOf: [{$ref: "#/$defs/e"}]}`, `{if: {properties: {op: {const: op%d}}}, then: {$ref: "#/$defs/q%d"}}`),
 		"a long chain":               chain.String(),
+		"many versions":              versions("description: x"),
+		"a name in two versions":     versions("properties: {old: {x-type: credential}}"),
 		"an enum of many properties": `{$defs: {e: {enum: [` + strings.Join(enum, ", ") + `]}}, properties: {key: {x-type: credential}, ` + shared.String() + `}}`,
 	} {
 		n := configNode(t, text)

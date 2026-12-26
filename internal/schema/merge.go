@@ -116,28 +116,6 @@ func (m *mergeView) closure(locs ...[]string) (out applied, ruledOut bool) {
 	return out, ruledOut
 }
 
-// detour returns the subschema that the one at loc only refers to, through
-// any number of others, or loc if it says anything else that applies.
-func (m *mergeView) detour(loc []string) []string {
-	for seen := map[string]bool{}; !seen[locKey(loc)]; {
-		seen[locKey(loc)] = true
-		s := m.at(loc)
-		text, ok := s["$ref"].(string)
-		for k := range s {
-			ok = ok && (k == "$ref" || k == "type" || k == "title" || k == "description" || k == "$comment")
-		}
-		if !ok {
-			break
-		}
-		target, problem := resolveRef(text, m.positions, m.anchors)
-		if problem != "" {
-			break
-		}
-		loc = target
-	}
-	return loc
-}
-
 // listed returns the locations of the items of the list under a keyword.
 func listed(s map[string]any, loc []string, keyword string) [][]string {
 	l, _ := s[keyword].([]any)
@@ -220,6 +198,36 @@ func (m *mergeView) names(a applied) []string {
 	return slices.Sorted(maps.Keys(set))
 }
 
+// byName returns for each property that a names the subschemas that stating
+// and matching return for it, and the steps this took. Most subschemas
+// state only a few of the names, so it does not ask each for every name.
+func (m *mergeView) byName(a applied) (map[string][][]string, int) {
+	out, steps := map[string][][]string{}, 0
+	for _, loc := range a {
+		props, _ := m.at(loc)["properties"].(map[string]any)
+		steps += len(props)
+		for name := range props {
+			out[name] = append(out[name], child(child(loc, "properties"), name))
+		}
+	}
+	for _, loc := range a {
+		s := m.at(loc)
+		props, _ := s["properties"].(map[string]any)
+		_, additional := s["additionalProperties"]
+		if _, patterns := s["patternProperties"]; !additional && !patterns {
+			continue
+		}
+		steps += 25 * len(out)
+		for name := range out {
+			if _, ok := props[name]; !ok {
+				out[name] = append(out[name], m.stating(applied{loc}, name)...)
+			}
+			out[name] = append(out[name], m.matching(applied{loc}, name)...)
+		}
+	}
+	return out, steps
+}
+
 // others returns what applies to a property that a does not name and no
 // pattern next to an additionalProperties matches.
 func (m *mergeView) others(a applied) applied { return m.below(a, "additionalProperties") }
@@ -253,6 +261,18 @@ func (m *mergeView) prefixed(a applied) int {
 		n = max(n, len(prefix))
 	}
 	return n
+}
+
+// lengths returns the positions in a list from which the items of another
+// one of a apply: those behind a prefixItems, or 0 without one, sorted.
+func (m *mergeView) lengths(a applied) []int {
+	var out []int
+	for _, loc := range a {
+		prefix, _ := m.at(loc)["prefixItems"].([]any)
+		out = append(out, len(prefix))
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // item returns what applies to the element i of a list. items applies to

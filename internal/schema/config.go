@@ -401,10 +401,15 @@ func (c *checker) precheck(value any) *prechecker {
 // anything below a key that is not allowed. One finding at the key says that
 // the credential values cannot be found.
 func (p *prechecker) credentialValues(value any, secrets secrets) {
-	if secrets.tooMany {
+	var certain [][]string
+	tooMany := secrets.tooMany
+	if !tooMany {
+		certain, tooMany = p.index.certain()
+	}
+	if tooMany {
 		p.add([]string{}, p.start, "%s: combines its subschemas in too many ways to find the credential values in it", p.base)
 	}
-	for _, l := range secrets.certain {
+	for _, l := range certain {
 		reference := isCredential(valueAt(value, l))
 		for n := range l {
 			reference = reference || secrets.marked[locKey(l[:n])] && isCredential(valueAt(value, l[:n]))
@@ -953,8 +958,16 @@ func (x *markIndex) find(at []string, v any, mark string) [][]string {
 	var walk func(at []string, v any, loc []string)
 	walk = func(at []string, v any, loc []string) {
 		x.steps++
-		s, ok := valueAt(x.raw, at).(map[string]any)
-		if !ok {
+		var s map[string]any
+		switch here := valueAt(x.raw, at).(type) {
+		case map[string]any:
+			s = here
+		case []any: // the wrong form, each of its elements counts
+			for i := range here {
+				walk(child(at, strconv.Itoa(i)), v, loc)
+			}
+			return
+		default:
 			return
 		}
 		key := locKey(at) + "\x00" + locKey(loc)
@@ -998,7 +1011,11 @@ func (x *markIndex) find(at []string, v any, mark string) [][]string {
 			}
 		case []any:
 			prefix, _ := s["prefixItems"].([]any)
+			_, each := s["prefixItems"].(map[string]any) // meant for every element
 			for i, item := range inst {
+				if each {
+					walk(child(at, "prefixItems"), item, child(loc, strconv.Itoa(i)))
+				}
 				if i < len(prefix) {
 					walk(child(child(at, "prefixItems"), strconv.Itoa(i)), item, child(loc, strconv.Itoa(i)))
 				} else {
