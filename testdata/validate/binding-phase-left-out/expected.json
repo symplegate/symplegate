@@ -1,0 +1,121 @@
+{
+  "findings": [
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/place.yaml",
+      "line": 9,
+      "column": 30,
+      "message": "place[1].phase: must be a request phase: pre-auth, auth, post-auth, custom, pre-upstream"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/place.yaml",
+      "line": 10,
+      "column": 14,
+      "message": "place[2].ref: definition \"unknown\" does not exist"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/place.yaml",
+      "line": 11,
+      "column": 14,
+      "message": "place[3].ref: must be name or name@MAJOR"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 9,
+      "column": 43,
+      "message": "require[1].phase: must be a request phase: pre-auth, auth, post-auth, custom, pre-upstream"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 11,
+      "column": 14,
+      "message": "require[3].ref: definition \"unknown\" does not exist"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 12,
+      "column": 14,
+      "message": "require[4].ref: definition \"unknown\" does not exist"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 12,
+      "column": 62,
+      "message": "require[4].phase: must be a request phase: pre-auth, auth, post-auth, custom, pre-upstream"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 13,
+      "column": 14,
+      "message": "require[5].ref: definition \"unknown\" does not exist"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 13,
+      "column": 50,
+      "message": "require[5].phase.request: must be a request phase: pre-auth, auth, post-auth, custom, pre-upstream"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 14,
+      "column": 37,
+      "message": "require[6]: policy is not allowed with ref"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 14,
+      "column": 37,
+      "message": "require[6].policy: policy \"named\" does not exist on the platform"
+    },
+    {
+      "code": "POLICY_DIRECTION",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 15,
+      "column": 49,
+      "message": "require[7].directions[0]: not a direction of definition request@1.0.0"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/broken/1.0.0.yaml",
+      "line": 9,
+      "column": 18,
+      "message": "interface.directions[0]: must be one of request, response"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/request/1.1.0.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ],
+  "summary": {
+    "errors": 14,
+    "warnings": 0,
+    "files": 7
+  }
+}

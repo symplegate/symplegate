@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: require
+spec:
+  selector: {}
+  require:
+    - { ref: request@1, phase: authn }
+    - { ref: request@1, id: a, phase: pre-client }
+    - { ref: response@1, phase: auth }
+    - { ref: both@1, phase: auth }
+    - { ref: both@1, id: b, phase: nowhere }
+    - { ref: both@1, id: c, phase: custom }
+    - { ref: both@1, id: d, directions: [request], phase: auth }
+    - { ref: both@1, id: e, directions: [], phase: auth }
+    - { ref: both@1, id: f, phase: { request: pre-upstream, response: pre-client } }
+    - { ref: both@1, id: g, phase: { request: pre-client, response: pre-upstream } }
+    - { ref: request@1, id: h, phase: { response: pre-client } }
+    - { ref: both@1, id: i, directions: [request], phase: { response: pre-client } }
+    - { policy: named, phase: auth }
+  reason: An example

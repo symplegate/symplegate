@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "BINDING_EMPTY",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "policyBindings.lists: needs at least one of require and forbid"
+    },
+    {
+      "code": "BINDING_EMPTY",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "policyBindings.nothing: needs at least one of require and forbid"
+    },
+    {
+      "code": "BINDING_EMPTY",
+      "severity": "error",
+      "file": "platform/policy-bindings/lists.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: needs at least one of require, forbid and place"
+    },
+    {
+      "code": "BINDING_EMPTY",
+      "severity": "error",
+      "file": "platform/policy-bindings/map.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: needs at least one of require, forbid and place"
+    },
+    {
+      "code": "BINDING_EMPTY",
+      "severity": "error",
+      "file": "platform/policy-bindings/nothing.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: needs at least one of require, forbid and place"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 6
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GROUP_MISSING",
+      "severity": "error",
+      "file": "groups/billing/orders/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "the Group billing above billing/orders is not among the inputs"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 4
+  }
+}

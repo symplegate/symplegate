@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/all.yaml",
+      "line": 8,
+      "column": 60,
+      "message": "require[0].oneOf[2]: definition \"unknown\" does not exist"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/all.yaml",
+      "line": 8,
+      "column": 71,
+      "message": "require[0].oneOf[3]: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/all.yaml",
+      "line": 9,
+      "column": 58,
+      "message": "require[1]: phase is not allowed with category"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "platform/policy-bindings/unused.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "selector: matches no API in any environment of the binding"
+    },
+    {
+      "code": "BINDING_ONEOF_CATEGORY",
+      "severity": "error",
+      "file": "platform/policy-bindings/unused.yaml",
+      "line": 8,
+      "column": 49,
+      "message": "require[0].oneOf[0]: definition headers@1.0.0 has the category traffic, not authentication"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/broken/1.0.0.yaml",
+      "line": 8,
+      "column": 15,
+      "message": "interface.category: must be one of authentication, authorization, validation, traffic, transformation, logging"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/jwt/1.1.0.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ],
+  "summary": {
+    "errors": 6,
+    "warnings": 1,
+    "files": 8
+  }
+}

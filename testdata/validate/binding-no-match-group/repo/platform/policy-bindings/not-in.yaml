@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: not-in
+spec:
+  selector: { gatewright.org/group: "NotIn [saels]" }
+  forbid: { capabilities: [logs-body] }
+  reason: An example

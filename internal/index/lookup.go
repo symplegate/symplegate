@@ -1,6 +1,7 @@
 package index
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/andreaseri/gatewright/internal/finding"
@@ -52,6 +53,41 @@ func (ix *Index) EnvironmentNamed(name string) Status {
 		return Unknown
 	}
 	return NotFound
+}
+
+// EnvironmentNames returns the name of every Environment among the inputs,
+// sorted, also of one the load stage leaves out.
+func (ix *Index) EnvironmentNames() []string {
+	names := map[string]bool{}
+	for name := range ix.Environments {
+		names[name] = true
+	}
+	for id := range ix.targets {
+		if id.Kind == model.KindEnvironment {
+			names[id.Name] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(names))
+}
+
+// OverrideLeftOut reports whether the load stage leaves out every
+// GroupOverride of a group for the environment of the variant, always false
+// for the base.
+func (ix *Index) OverrideLeftOut(group string) bool {
+	return !ix.Base && !ix.overrides[group] && ix.targets[model.Identity{Kind: model.KindGroupOverride, GroupPath: group, Environment: ix.Env}]
+}
+
+// LostGroups returns the groups that have a document among the inputs but
+// no usable Group, sorted: those whose every Group the load stage leaves
+// out, and those that only a GroupOverride names (GROUP_MISSING).
+func (ix *Index) LostGroups() []string {
+	lost := maps.Clone(ix.ungrouped)
+	for id := range ix.targets {
+		if _, active := ix.Groups[id.Name]; id.Kind == model.KindGroup && !active {
+			lost[id.Name] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(lost))
 }
 
 // Client looks up a client in a group: unknown if the group's clients are.
@@ -112,6 +148,29 @@ func (ix *Index) DefinitionLeftOut() bool {
 		}
 	}
 	return false
+}
+
+// MatchingDefinitions returns every active definition that a reference
+// without prefix matches, by version; all is false if more may match: one
+// that the load stage leaves out, or one of the name whose version has
+// another form.
+func (ix *Index) MatchingDefinitions(r model.DefinitionRef) (ds []*model.PolicyDefinition, all bool) {
+	all = true
+	var versions []string
+	for _, d := range ix.Definitions[r.Name] {
+		versions = append(versions, d.ID.Version)
+		if r.Matches(d.ID.Version) {
+			ds = append(ds, d)
+		} else if !model.ValidVersion(d.ID.Version) {
+			all = false
+		}
+	}
+	for _, v := range ix.leftDefinitions[r.Name] {
+		if !slices.Contains(versions, v) && (r.Matches(v) || !model.ValidVersion(v)) {
+			all = false
+		}
+	}
+	return ds, all
 }
 
 // HighestDefinition looks up the definition of a name with the highest

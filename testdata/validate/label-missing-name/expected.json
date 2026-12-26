@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "platform/label-definitions/exposure.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: \"Exposure\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "platform/label-definitions/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: \"gatewright.org/group\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 5
+  }
+}

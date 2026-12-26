@@ -1,0 +1,89 @@
+{
+  "findings": [
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 25,
+      "message": "policyBindings.all.selector.team: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 57,
+      "message": "policyBindings.all.selector.gatewright.org/group: must be a group path, In [<path>, ...], NotIn [<path>, ...], Under [<path>, ...], Exists or DoesNotExist"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 25,
+      "message": "rulesets.guidelines.selector.team: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/policy-bindings/block.yaml",
+      "line": 7,
+      "column": 11,
+      "message": "selector.team: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/policy-bindings/open.yaml",
+      "line": 6,
+      "column": 25,
+      "message": "selector.exposure: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/policy-bindings/open.yaml",
+      "line": 6,
+      "column": 50,
+      "message": "selector.team: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/policy-bindings/under.yaml",
+      "line": 6,
+      "column": 21,
+      "message": "selector.team: Under is allowed only for gatewright.org/group"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/policy-bindings/under.yaml",
+      "line": 6,
+      "column": 60,
+      "message": "selector.gatewright.org/group: must be a group path, In [<path>, ...], NotIn [<path>, ...], Under [<path>, ...], Exists or DoesNotExist"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/policy-bindings/under.yaml",
+      "line": 6,
+      "column": 98,
+      "message": "selector.gatewright.org/api: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/rulesets/guidelines.yaml",
+      "line": 7,
+      "column": 21,
+      "message": "selector.team: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    }
+  ],
+  "summary": {
+    "errors": 10,
+    "warnings": 0,
+    "files": 8
+  }
+}

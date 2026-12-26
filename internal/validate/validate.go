@@ -90,6 +90,11 @@ var rules = []rule{
 	{once, contractReferences},
 	{once, platformReferences},
 	{everyVariant, groupReferences},
+	{everyVariant, labels},
+	{once, platformSelectors},
+	{everyVariant, groupSelectors},
+	{once, platformBindings},
+	{everyVariant, groupBindings},
 	{everyVariant, groupOwner},
 	{everyVariant, clientIDDuplicate},
 	{everyVariant, credentialVersion},
@@ -183,6 +188,11 @@ func Run(o Options) (Result, error) {
 	found = append(found, collectRules(built.Variants(), append(slices.Clone(rules), files.rules()...), ctx, masked)...)
 	if files.err != nil {
 		return Result{}, files.err
+	}
+	if !o.Platform {
+		for _, f := range bindingNoMatch(built, dropped) {
+			found = append(found, seen{Finding: masked(f), base: true})
+		}
 	}
 	s := newScope(o, loaded)
 	if o.HasChanged {

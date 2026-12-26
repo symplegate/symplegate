@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "platform/policy-bindings/in.yaml",
+      "line": 7,
+      "column": 27,
+      "message": "selector.gatewright.org/group: group \"saels\" does not exist"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/short.yaml",
+      "line": 6,
+      "column": 18,
+      "message": "environments[0]: environment \"unknown\" does not exist"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "platform/policy-bindings/short.yaml",
+      "line": 7,
+      "column": 37,
+      "message": "selector.gatewright.org/group: group \"billing/orders\" does not exist"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "platform/policy-bindings/under.yaml",
+      "line": 6,
+      "column": 37,
+      "message": "selector.gatewright.org/group: groups \"saels\", \"oders\" do not exist"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 3,
+    "files": 6
+  }
+}

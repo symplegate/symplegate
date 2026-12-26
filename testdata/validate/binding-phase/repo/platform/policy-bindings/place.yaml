@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: place
+spec:
+  selector: {}
+  place:
+    - { ref: request, phase: post-auth }
+    - { ref: request@1, phase: pre-client }
+    - { ref: changing, phase: auth }
+    - { ref: changing@1, phase: auth }
+    - { ref: changing, phase: { response: pre-client } }
+    - { ref: changing@1, phase: { response: pre-client } }
+  reason: An example

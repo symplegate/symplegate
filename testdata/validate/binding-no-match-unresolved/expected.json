@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 23,
+      "message": "apis.invoices.labels.team: must be a string"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "platform/policy-bindings/test.yaml",
+      "line": 7,
+      "column": 37,
+      "message": "selector.gatewright.org/group: group \"saels\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 2,
+    "files": 8
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/key.yaml",
+      "line": 6,
+      "column": 15,
+      "message": "selector: key \"Team\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/list.yaml",
+      "line": 6,
+      "column": 21,
+      "message": "selector.team: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/number.yaml",
+      "line": 6,
+      "column": 21,
+      "message": "selector.tier: must be a string"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 5
+  }
+}

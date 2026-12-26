@@ -57,6 +57,12 @@ type Index struct {
 	// merged into the variant with the unit of its override, nil for the
 	// base (FromOverride, OverrideUnit).
 	overridden map[finding.Position]finding.Unit
+	// overrides are the groups that have an override in the environment
+	// that the load stage does not leave out, nil for the base.
+	overrides map[string]bool
+	// ungrouped are the groups of the overrides, for any environment, that
+	// have no Group among the inputs (GROUP_MISSING).
+	ungrouped map[string]bool
 	// configSchemas caches the compiled configSchema of each definition;
 	// every variant shares it, as it shares the definitions.
 	configSchemas map[*model.PolicyDefinition]*compiledConfig
@@ -182,6 +188,14 @@ func (bl *builder) build() []finding.Finding {
 	for _, defs := range base.Definitions {
 		slices.SortStableFunc(defs, func(a, b *model.PolicyDefinition) int { return model.CompareVersions(a.Version.V, b.Version.V) })
 	}
+	base.ungrouped = map[string]bool{}
+	for _, os := range bl.overrides {
+		for _, o := range os {
+			if _, st := base.Group(o.ID.GroupPath); st == NotFound {
+				base.ungrouped[o.ID.GroupPath] = true
+			}
+		}
+	}
 	bl.built.Base = base
 	for _, env := range slices.Sorted(maps.Keys(base.Environments)) {
 		if bl.envs == nil || bl.envs[env] {
@@ -258,7 +272,9 @@ func (bl *builder) variant(env string) *Index {
 	ix.Environment = bl.base.Environments[env]
 	ix.Groups = maps.Clone(bl.base.Groups)
 	ix.overridden = map[finding.Position]finding.Unit{}
+	ix.overrides = map[string]bool{}
 	for _, o := range bl.overrides[env] {
+		ix.overrides[o.ID.GroupPath] = true
 		if g, ok := bl.groups[o.ID.GroupPath]; ok { // otherwise GROUP_MISSING, or a Group the load stage left out
 			ix.Groups[o.ID.GroupPath] = bl.merge(g, o)
 			mark(o.Doc.Root.Get("spec"), o.Unit(), ix.overridden)

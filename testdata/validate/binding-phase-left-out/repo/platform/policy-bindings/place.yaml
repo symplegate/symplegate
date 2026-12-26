@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: place
+spec:
+  selector: {}
+  place:
+    - { ref: request, phase: { response: pre-client } }
+    - { ref: request, phase: pre-client }
+    - { ref: unknown, phase: nowhere }
+    - { ref: request@1.0.0, phase: nowhere }
+  reason: An example

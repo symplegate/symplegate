@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: lists
+spec:
+  selector: { data-class: "NotIn [internal, a, b]", tier: "In [gold]", free: "In [a]" }
+  forbid: { capabilities: [logs-body] }
+  reason: An example

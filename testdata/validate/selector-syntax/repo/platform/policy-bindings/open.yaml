@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: open
+spec:
+  selector: { exposure: "NotIn [internal", team: "In []", pci: Exists }
+  forbid: { capabilities: [logs-body] }
+  reason: An example

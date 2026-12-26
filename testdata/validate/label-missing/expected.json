@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "LABEL_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 7,
+      "message": "apis.empty.labels: label \"data-class\" is required"
+    },
+    {
+      "code": "LABEL_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 7,
+      "message": "apis.empty.labels: label \"exposure\" is required"
+    },
+    {
+      "code": "LABEL_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 5,
+      "message": "apis.none: label \"data-class\" is required"
+    },
+    {
+      "code": "LABEL_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 5,
+      "message": "apis.none: label \"exposure\" is required"
+    },
+    {
+      "code": "LABEL_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 7,
+      "message": "apis.partly.labels: label \"data-class\" is required"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 7
+  }
+}

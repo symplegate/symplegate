@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: map
+spec:
+  selector: {}
+  forbid: {}
+  reason: An example

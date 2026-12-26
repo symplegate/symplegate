@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "LABEL_VALUE",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 29,
+      "message": "apis.reports.labels.data-class: must be a value of the LabelDefinition: confidential, internal (in prod)"
+    },
+    {
+      "code": "LABEL_VALUE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 29,
+      "message": "apis.invoices.labels.data-class: must be a value of the LabelDefinition: confidential, internal"
+    },
+    {
+      "code": "LABEL_VALUE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 15,
+      "message": "apis.reports.labels.tier: must be a value of the LabelDefinition: none"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 7
+  }
+}

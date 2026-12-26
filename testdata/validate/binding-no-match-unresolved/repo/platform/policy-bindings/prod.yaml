@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: prod
+spec:
+  environments: [prod]
+  selector: { team: a }
+  forbid: { capabilities: [logs-body] }
+  reason: An example
