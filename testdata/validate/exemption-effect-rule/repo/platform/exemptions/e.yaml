@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: e
+spec:
+  ref: filter
+  rule: API_HOST
+  mode: skip
+  scope:
+    api: billing:invoices
+  expires: 2027-09-30
+  reason: An example

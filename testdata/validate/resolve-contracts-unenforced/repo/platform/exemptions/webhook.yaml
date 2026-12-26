@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: webhook
+spec:
+  ref: ident
+  mode: skip
+  scope:
+    api: billing:orders
+    routes:
+      - { path: /webhooks }
+  expires: 2027-09-30
+  reason: An example

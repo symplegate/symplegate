@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFLICT",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 9,
+      "column": 22,
+      "message": "require[0].config.per: sets another value than binding baseline on the same level on 2 routes (first: billing:invoices default) (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

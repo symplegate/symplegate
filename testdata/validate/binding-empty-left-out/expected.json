@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_PHASE_OUTSIDE_BINDING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 28,
+      "message": "policyBindings.place.place: allowed only in a platform PolicyBinding"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/entry.yaml",
+      "line": 7,
+      "column": 35,
+      "message": "require[0].id: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/item.yaml",
+      "line": 7,
+      "column": 28,
+      "message": "forbid.capabilities[0]: must be one of reads-body, modifies-headers, modifies-body, logs-metadata, logs-headers, logs-body, reads-secrets, calls-external, can-reject"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/list.yaml",
+      "line": 7,
+      "column": 27,
+      "message": "forbid.capabilities: must be a list"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/reference.yaml",
+      "line": 7,
+      "column": 27,
+      "message": "forbid.definitions[0]: definition \"unknown\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 7
+  }
+}

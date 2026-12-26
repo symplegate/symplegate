@@ -32,11 +32,11 @@ var (
 )
 
 // contractReferences checks the client and the API of every contract.
-func contractReferences(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+func contractReferences(ix *index.Index, ctx *index.RuleContext) []finding.Finding {
 	var out []finding.Finding
 	for _, c := range ix.Contracts {
-		out = append(out, groupMember(ix, c.Client, c.Units, "client", index.Client)...)
-		out = append(out, groupMember(ix, c.API, c.Units, "api", index.APIIn)...)
+		out = append(out, groupMember(ix, ctx, c.Client, c.Units, "client", index.Client)...)
+		out = append(out, groupMember(ix, ctx, c.API, c.Units, "api", index.APIIn)...)
 	}
 	return out
 }
@@ -44,7 +44,7 @@ func contractReferences(ix *index.Index, _ *index.RuleContext) []finding.Finding
 // groupMember checks a reference <group-path>:<name> to a client or an API
 // in a group: REF_FORM if it has another form, REF_NOT_FOUND if the group
 // or the name in it does not exist.
-func groupMember(ix *index.Index, v model.Value[string], units []finding.Unit, what string, lookup func(*model.Group, string) index.Status) []finding.Finding {
+func groupMember(ix *index.Index, ctx *index.RuleContext, v model.Value[string], units []finding.Unit, what string, lookup func(*model.Group, string) index.Status) []finding.Finding {
 	if !v.Set() {
 		return nil
 	}
@@ -52,15 +52,21 @@ func groupMember(ix *index.Index, v model.Value[string], units []finding.Unit, w
 	if !ok {
 		return []finding.Finding{at(codeRefForm, v.Node, units, "%s: must have the form <group-path>:<name>", v.Path)}
 	}
-	return member(ix, v, units, what, path, name, lookup)
+	return member(ix, ctx, v, units, what, path, name, lookup)
 }
 
-func member(ix *index.Index, v model.Value[string], units []finding.Unit, what, path, name string, lookup func(*model.Group, string) index.Status) []finding.Finding {
+// member checks that a group exists and holds a name. With --context
+// platform, a group that is not loaded is SCOPE_UNCHECKED instead, and the
+// checks that depend on the reference are skipped (spec 001, --context
+// platform).
+func member(ix *index.Index, ctx *index.RuleContext, v model.Value[string], units []finding.Unit, what, path, name string, lookup func(*model.Group, string) index.Status) []finding.Finding {
 	g, st := ix.Group(path)
-	switch st {
-	case index.NotFound:
+	switch {
+	case st == index.NotFound && ctx != nil && ctx.Platform:
+		return []finding.Finding{info(codeScopeUnchecked, v.Node, units, "%s: group %q is not loaded, so %s %q is not checked", v.Path, path, what, name)}
+	case st == index.NotFound:
 		return []finding.Finding{at(codeRefNotFound, v.Node, units, "%s: group %q does not exist", v.Path, path)}
-	case index.Unknown:
+	case st == index.Unknown:
 		return nil
 	}
 	if lookup(g, name) == index.NotFound {
@@ -72,10 +78,10 @@ func member(ix *index.Index, v model.Value[string], units []finding.Unit, what, 
 // groupReferences checks the references of every group: the policy entries
 // of its APIs that exist in the variant and of their routes, its named
 // policies, bindings, exemptions and rulesets.
-func groupReferences(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+func groupReferences(ix *index.Index, ctx *index.RuleContext) []finding.Finding {
 	var out []finding.Finding
 	for _, g := range sortedGroups(ix) {
-		r := refs{ix: ix, units: g.Units, group: g}
+		r := refs{ix: ix, ctx: ctx, units: g.Units, group: g}
 		for _, a := range apis(ix, g) {
 			out = append(out, r.entries(a.Policies)...)
 			if !a.Routes.Set() {
@@ -107,24 +113,24 @@ func groupReferences(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 
 // platformReferences checks the references of the platform's Policy,
 // PolicyBinding, Exemption and Ruleset resources.
-func platformReferences(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+func platformReferences(ix *index.Index, ctx *index.RuleContext) []finding.Finding {
 	var out []finding.Finding
 	for _, name := range slices.Sorted(maps.Keys(ix.Policies)) {
 		p := ix.Policies[name]
-		out = append(out, refs{ix: ix, units: p.Units}.entry(p.Spec)...)
+		out = append(out, refs{ix: ix, ctx: ctx, units: p.Units}.entry(p.Spec)...)
 	}
 	for _, name := range slices.Sorted(maps.Keys(ix.PolicyBindings)) {
 		b := ix.PolicyBindings[name]
-		out = append(out, refs{ix: ix, units: b.Units}.binding(b.Spec)...)
+		out = append(out, refs{ix: ix, ctx: ctx, units: b.Units}.binding(b.Spec)...)
 	}
 	for _, name := range slices.Sorted(maps.Keys(ix.Exemptions)) {
 		e := ix.Exemptions[name]
-		out = append(out, refs{ix: ix, units: e.Units}.exemption(e.Spec)...)
+		out = append(out, refs{ix: ix, ctx: ctx, units: e.Units}.exemption(e.Spec)...)
 	}
 	for _, name := range slices.Sorted(maps.Keys(ix.Rulesets)) {
 		rs := ix.Rulesets[name]
 		if !rs.Spec.Unknown {
-			out = append(out, refs{ix: ix, units: rs.Units}.environments(rs.Spec.Environments)...)
+			out = append(out, refs{ix: ix, ctx: ctx, units: rs.Units}.environments(rs.Spec.Environments)...)
 		}
 	}
 	return out
@@ -134,6 +140,7 @@ func platformReferences(ix *index.Index, _ *index.RuleContext) []finding.Finding
 // platform if group is nil.
 type refs struct {
 	ix    *index.Index
+	ctx   *index.RuleContext
 	units []finding.Unit
 	group *model.Group
 }
@@ -283,7 +290,7 @@ func (r refs) scopeAPI(v model.Value[string]) []finding.Finding {
 		return nil
 	}
 	if r.group == nil {
-		return groupMember(r.ix, v, r.units, "api", index.APIIn)
+		return groupMember(r.ix, r.ctx, v, r.units, "api", index.APIIn)
 	}
 	if !strings.Contains(v.V, ":") {
 		if index.APIIn(r.group, v.V) == index.NotFound {
@@ -298,7 +305,7 @@ func (r refs) scopeAPI(v model.Value[string]) []finding.Finding {
 	case !model.Within(path, r.group.Path):
 		return nil
 	}
-	return member(r.ix, v, r.units, "api", path, name, index.APIIn)
+	return member(r.ix, r.ctx, v, r.units, "api", path, name, index.APIIn)
 }
 
 // environments checks the environments of a binding, an exemption or a

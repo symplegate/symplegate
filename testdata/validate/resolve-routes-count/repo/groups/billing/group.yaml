@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    returns:
+      host: returns.example.com
+      upstream: https://returns.internal
+      routes:
+        - path: /x
+          methods: [GET]
+        - path: /x
+          methods: [POST]

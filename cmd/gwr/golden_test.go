@@ -36,6 +36,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -246,7 +247,7 @@ func TestGolden(t *testing.T) {
 }
 
 // Every code that gwr defines has a case whose report contains that code
-// and no other (spec 001, acceptance criterion 2).
+// and no other (acceptance criterion 2 of specs 001 and 002).
 func TestEveryDefinedCodeHasACase(t *testing.T) {
 	covered := map[finding.Code]bool{}
 	for _, c := range goldenCases(t) {
@@ -269,6 +270,46 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 	for _, code := range finding.Defined() {
 		if !covered[code] {
 			t.Errorf("%s has no case whose expected.json contains only that code", code)
+		}
+	}
+}
+
+// The tables of codes in specs 001 and 002 and the codes gwr defines are
+// the same set, so a code that a spec names but no rule reports, or one that
+// gwr reports but no spec lists, fails (acceptance criterion 2 of both).
+func TestSpecCodesAreDefined(t *testing.T) {
+	row := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| (error|warning|info) \\|")
+	inSpec := map[finding.Code]string{}
+	for _, spec := range []struct {
+		dir   string
+		codes int
+	}{{"001-resource-model", 56}, {"002-policy-resolution", 32}} {
+		data, err := os.ReadFile("../../specs/" + spec.dir + "/spec.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := row.FindAllStringSubmatch(string(data), -1)
+		if len(rows) != spec.codes {
+			t.Errorf("%s lists %d codes, want %d", spec.dir, len(rows), spec.codes)
+		}
+		for _, m := range rows {
+			code := finding.Code(m[1])
+			if other, ok := inSpec[code]; ok {
+				t.Errorf("%s is listed in %s and in %s", code, other, spec.dir)
+			}
+			inSpec[code] = spec.dir
+		}
+	}
+	defined := map[finding.Code]bool{}
+	for _, code := range finding.Defined() {
+		defined[code] = true
+		if inSpec[code] == "" {
+			t.Errorf("%s is defined but listed in no spec", code)
+		}
+	}
+	for code, spec := range inSpec {
+		if !defined[code] {
+			t.Errorf("%s of %s is not defined", code, spec)
 		}
 	}
 }

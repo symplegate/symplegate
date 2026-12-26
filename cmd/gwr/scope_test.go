@@ -90,6 +90,15 @@ func TestScopeExitCode2(t *testing.T) {
 		{name: "empty base", args: []string{"--base", ""}, stderr: `gwr: invalid value "" for --base: want a directory`},
 		{name: "missing base", args: []string{"--base", "old"}, stderr: "gwr: cannot read --base old: "},
 		{name: "base of a file", args: []string{"--base", "groups/billing/group.yaml"}, stderr: "gwr: --base groups/billing/group.yaml is not a directory"},
+		{name: "empty changed files", args: []string{"--changed-files", ""}, stderr: `gwr: invalid value "" for --changed-files: want a file, or - for standard input`},
+		{name: "changed files twice", args: []string{"--changed-files", "a.txt", "--changed-files", "a.txt"}, stderr: "gwr: --changed-files is given twice: name all changed paths in one list"},
+		{name: "standard input for -f and changed files", args: []string{"-f", "-", "--changed-files", "-"}, stderr: "gwr: --changed-files - and -f - are both given: standard input can be read only once"},
+		{name: "standard input for changed files and -f", args: []string{"--changed-files", "-", "-f", "-"}, stderr: "gwr: --changed-files - and -f - are both given: standard input can be read only once"},
+		{name: "missing changed files", args: []string{"--changed-files", "missing.txt"}, stderr: "gwr: cannot read --changed-files missing.txt: "},
+		{name: "changed files of a directory", args: []string{"--changed-files", "groups"}, stderr: "gwr: cannot read --changed-files groups: "},
+		{name: "unknown context", args: []string{"--context", "group"}, stderr: `gwr: invalid value "group" for --context: want repository or platform`},
+		{name: "empty context", args: []string{"--context", ""}, stderr: `gwr: invalid value "" for --context: want repository or platform`},
+		{name: "context in other letter case", args: []string{"--context", "Platform"}, stderr: `gwr: invalid value "Platform" for --context: want repository or platform`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
@@ -126,6 +135,15 @@ func TestScopeOrderOfExitCode2(t *testing.T) {
 		{name: "unknown group before unknown env", args: []string{"--platform", "platform/", "--source", "groups/", "--env", "dev", "--group", "suport"}, stderr: `gwr: unknown value "suport" for --group`},
 		{name: "first unknown group", args: []string{"--platform", "platform/", "--source", "groups/", "--group", "sales,suport", "--group", "biling"}, stderr: `gwr: unknown value "suport" for --group`},
 		{name: "first unknown env", args: []string{"--platform", "platform/", "--source", "groups/", "--env", "prod,stage", "--env", "dev"}, stderr: `gwr: unknown value "stage" for --env`},
+		{name: "-f before changed files", args: []string{"--changed-files", "", "-f", ""}, stderr: `gwr: invalid value "" for -f`},
+		{name: "changed files before context", args: []string{"--context", "x", "--changed-files", ""}, stderr: `gwr: invalid value "" for --changed-files`},
+		{name: "context before base", args: []string{"--base", "", "--context", "x"}, stderr: `gwr: invalid value "x" for --context`},
+		{name: "changed files before no platform", args: []string{"--changed-files", "a.txt", "--changed-files", "b.txt"}, stderr: "gwr: --changed-files is given twice"},
+		{name: "standard input twice counts at changed files", args: []string{"--context", "x", "--changed-files", "-", "-f", "-"}, stderr: "gwr: --changed-files - and -f - are both given"},
+		{name: "env before standard input at changed files", args: []string{"--env", "", "-f", "-", "--changed-files", "-"}, stderr: `gwr: invalid value "" for --env`},
+		{name: "base before changed files", args: []string{"--platform", "platform/", "--base", "old", "--changed-files", "missing.txt"}, stderr: "gwr: cannot read --base old: "},
+		{name: "-f input before changed files", args: []string{"--platform", "platform/", "--changed-files", "missing.txt", "-f", "drafts/a.yaml"}, stderr: "gwr: cannot read -f drafts/a.yaml: "},
+		{name: "changed files before unknown group", args: []string{"--platform", "platform/", "--source", "groups/", "--group", "suport", "--changed-files", "missing.txt"}, stderr: "gwr: cannot read --changed-files missing.txt: "},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
@@ -152,9 +170,15 @@ func caseRepo(t *testing.T, name string) string {
 // stdout and the exit code.
 func runCase(t *testing.T, repo string, stdin string, args ...string) (string, int) {
 	t.Helper()
+	return runCaseIn(t, "json", repo, stdin, args...)
+}
+
+// runCaseIn is runCase with the output format.
+func runCaseIn(t *testing.T, format, repo string, stdin string, args ...string) (string, int) {
+	t.Helper()
 	t.Chdir(repo)
 	var stdout, stderr bytes.Buffer
-	all := append([]string{"validate", "--platform", "platform/", "--source", "groups/", "--format", "json", "--now", goldenNow}, args...)
+	all := append([]string{"validate", "--platform", "platform/", "--source", "groups/", "--format", format, "--now", goldenNow}, args...)
 	exit := run(all, strings.NewReader(stdin), &stdout, &stderr)
 	if stderr.Len() > 0 {
 		t.Fatalf("%q: stderr %q", args, stderr.String())
@@ -172,21 +196,29 @@ func TestScopeGroupHidesOtherGroups(t *testing.T) {
 }
 
 // Criterion 20: lists can be given with commas or by repeating the option, a
-// leading / of a group is optional, and an item given twice counts once.
+// leading / of a group is optional, and an item given twice counts once, in
+// the findings and in the scope of the text summary. Selecting every
+// environment with --env reads "environments: all".
 func TestScopeListForms(t *testing.T) {
 	repo := caseRepo(t, "scope-group-env")
-	want, exit := runCase(t, repo, "", "--group", "sales", "--env", "test,prod")
-	if exit != exitFindings {
-		t.Fatalf("exit %d, want 1", exit)
-	}
-	for _, args := range [][]string{
-		{"--group", "/sales", "--env", "test", "--env", "prod"},
-		{"--group=sales,/sales", "--env", "prod,test,prod"},
-		{"--group", "sales", "--group", "sales", "--env=prod", "--env", "test"},
-	} {
-		if got, _ := runCase(t, repo, "", args...); got != want {
-			t.Errorf("%q: output\n%s\nwant\n%s", args, got, want)
+	for _, format := range []string{"json", "text"} {
+		want, exit := runCaseIn(t, format, repo, "", "--group", "sales", "--env", "test,prod")
+		if exit != exitFindings {
+			t.Fatalf("exit %d, want 1", exit)
 		}
+		for _, args := range [][]string{
+			{"--group", "/sales", "--env", "test", "--env", "prod"},
+			{"--group=sales,/sales", "--env", "prod,test,prod"},
+			{"--group", "sales", "--group", "sales", "--env=prod", "--env", "test"},
+		} {
+			if got, _ := runCaseIn(t, format, repo, "", args...); got != want {
+				t.Errorf("%s %q: output\n%s\nwant\n%s", format, args, got, want)
+			}
+		}
+	}
+	got, _ := runCaseIn(t, "text", repo, "", "--group", "sales", "--env", "dev,test,prod")
+	if want := "(scope: groups sales; environments: all)\n"; !strings.HasSuffix(got, want) {
+		t.Errorf("every environment: output\n%s\nwant it to end with %q", got, want)
 	}
 }
 
@@ -196,11 +228,18 @@ func TestScopeListForms(t *testing.T) {
 // the earlier file then holds nothing in scope and is not counted.
 func TestScopePipedFileTwice(t *testing.T) {
 	repo := caseRepo(t, "scope-pipe-path-clean")
-	once, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml")
-	twice, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml", "-f", "./drafts//contract.yaml")
-	if once != twice {
-		t.Errorf("twice:\n%s\nwant\n%s", twice, once)
+	for _, format := range []string{"json", "text"} {
+		once, _ := runCaseIn(t, format, repo, "", "-f", "drafts/contract.yaml")
+		for _, args := range [][]string{
+			{"-f", "drafts/contract.yaml", "-f", "./drafts//contract.yaml"},
+			{"-f", "./drafts//contract.yaml", "-f", "drafts/contract.yaml"},
+		} {
+			if twice, _ := runCaseIn(t, format, repo, "", args...); twice != once {
+				t.Errorf("%s %q:\n%s\nwant\n%s", format, args, twice, once)
+			}
+		}
 	}
+	once, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml")
 	other, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml", "-f", "drafts/../drafts/contract.yaml")
 	if want := strings.ReplaceAll(once, `"drafts/contract.yaml"`, `"drafts/../drafts/contract.yaml"`); other != want {
 		t.Errorf("with ..:\n%s\nwant\n%s", other, want)
@@ -210,5 +249,86 @@ func TestScopePipedFileTwice(t *testing.T) {
 	valid, _ := runCase(t, repo, "", "-f", "drafts/valid.yaml")
 	if got, _ := runCase(t, repo, "", "-f", "drafts/contract.yaml", "-f", "drafts/valid.yaml", "-f", "./drafts/contract.yaml"); got != valid {
 		t.Errorf("repeated after another:\n%s\nwant\n%s", got, valid)
+	}
+}
+
+// Criterion 14 of spec 001 without --strict: the command of the criterion
+// exits with code 0 and reports what the golden case context-platform
+// reports with --strict.
+func TestContextPlatformWithoutStrict(t *testing.T) {
+	t.Chdir(caseRepo(t, "context-platform"))
+	want, err := os.ReadFile("../expected.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	exit := run([]string{"validate", "--context", "platform", "--platform", "platform/", "--source", "groups/billing/", "--format", "json", "--now", goldenNow}, strings.NewReader(""), &stdout, &stderr)
+	if exit != exitOK || stdout.String() != string(want) || stderr.Len() > 0 {
+		t.Errorf("exit %d, stderr %q, stdout\n%s\nwant 0, nothing, expected.json of context-platform", exit, stderr.String(), stdout.String())
+	}
+}
+
+// The scope of the text summary lists the -f inputs in the order given, each
+// once at its first place, and the environments checked for them: for a
+// PolicyBinding and an Exemption those they name, and none for a resource
+// that no finding of an environment points to (spec 001, Output).
+func TestScopeSummaryOfPipedInputs(t *testing.T) {
+	h := "apiVersion: gatewright.org/v1alpha1\n"
+	piped := func(kind, spec string) string {
+		return h + "kind: " + kind + "\nmetadata:\n  name: piped\nspec:\n  reason: r\n" + spec
+	}
+	binding := func(environments string) string {
+		return piped("PolicyBinding", "  selector: {}\n  forbid: { capabilities: [logs-body] }\n"+environments)
+	}
+	exemption := func(fields string) string {
+		return piped("Exemption", "  scope: { api: billing:invoices }\n  expires: 2027-06-30\n"+fields)
+	}
+	stdin := map[string]string{
+		"a LabelDefinition":                          h + "kind: LabelDefinition\nmetadata:\n  name: tier\nspec:\n  description: Service tier\n  values: [gold, silver]\n",
+		"a PolicyBinding for prod":                   binding("  environments: [prod]\n"),
+		"a PolicyBinding for prod and none":          binding("  environments: [prod, nowhere]\n"),
+		"a PolicyBinding for prod, with --env":       binding("  environments: [prod]\n"),
+		"a PolicyBinding for nothing":                binding("  environments: []\n"),
+		"an Exemption for test":                      exemption("  ref: gwr-jwt\n  mode: skip\n  environments: [test]\n"),
+		"an Exemption from a rule":                   exemption("  rule: style:paths\n"),
+		"an Exemption from a rule and from a policy": exemption("  rule: style:paths\n  ref: gwr-jwt\n  mode: skip\n"),
+	}
+	for _, tt := range []struct {
+		name, repo string
+		args       []string
+		want       string
+	}{
+		{"order given, first place", "scope-pipe-written-dir", []string{"-f", "drafts/a.yaml", "-f", "../repo/drafts/b.yaml", "-f", "drafts/a.yaml"},
+			"(scope: files drafts/a.yaml, ../repo/drafts/b.yaml; environments: all)\n"},
+		{"order given, reversed", "scope-pipe-written-dir", []string{"-f", "../repo/drafts/b.yaml", "-f", "drafts/a.yaml"},
+			"(scope: files ../repo/drafts/b.yaml, drafts/a.yaml; environments: all)\n"},
+		{"a PolicyDefinition", "valid-examples", []string{"-f", "platform/policy-definitions/gwr-jwt/1.0.0.yaml"},
+			"(scope: files platform/policy-definitions/gwr-jwt/1.0.0.yaml; environments: all)\n"},
+		{"an Environment", "valid-examples", []string{"-f", "platform/environments/prod.yaml"},
+			"(scope: files platform/environments/prod.yaml; environments: none)\n"},
+		{"a Policy", "changed-definition", []string{"-f", "platform/policies/strict-jwt.yaml"},
+			"(scope: files platform/policies/strict-jwt.yaml; environments: all)\n"},
+		{"a PolicyBinding", "scope-group-contracts", []string{"-f", "platform/policy-bindings/all.yaml"},
+			"(scope: files platform/policy-bindings/all.yaml; environments: all)\n"},
+		{"an Exemption", "exemption-replacement", []string{"-f", "platform/exemptions/swap.yaml"},
+			"(scope: files platform/exemptions/swap.yaml; environments: all)\n"},
+		{"a Ruleset", "file-references", []string{"-f", "platform/rulesets/api-style.yaml"},
+			"(scope: files platform/rulesets/api-style.yaml; environments: none)\n"},
+		{"a LabelDefinition", "valid-examples", []string{"-f", "-"},
+			"(scope: files <stdin>; environments: none)\n"},
+		{"a PolicyBinding for prod", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: prod)\n"},
+		{"a PolicyBinding for prod and none", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: prod)\n"},
+		{"a PolicyBinding for prod, with --env", "valid-examples", []string{"-f", "-", "--env", "test"}, "(scope: files <stdin>; environments: none)\n"},
+		{"a PolicyBinding for nothing", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: none)\n"},
+		{"an Exemption for test", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: test)\n"},
+		{"an Exemption from a rule", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: none)\n"},
+		{"an Exemption from a rule and from a policy", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: none)\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, _ := runCaseIn(t, "text", caseRepo(t, tt.repo), stdin[tt.name], tt.args...)
+			if !strings.HasSuffix(got, tt.want) {
+				t.Errorf("%q: output\n%s\nwant it to end with %q", tt.args, got, tt.want)
+			}
+		})
 	}
 }

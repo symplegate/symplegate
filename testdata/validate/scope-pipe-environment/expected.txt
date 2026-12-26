@@ -1,0 +1,2 @@
+<stdin>:13:27: error TRUST_SIGNER_UNKNOWN trust.verify.bundle.signers[0]: signer "nobody" is not in trust.signers
+1 error, 0 warnings in 1 file (scope: files <stdin>; environments: none)

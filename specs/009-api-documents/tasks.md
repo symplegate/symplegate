@@ -7,7 +7,7 @@ Work through in order, after the tasks of specs 001, 002 and 008. Tick off each 
 - [x] Adopt the change in spec 004 (see "Changes in other specs")
 - [ ] Version and stage from `info.version` or the version directory, which must match for OpenAPI; finding `DOCUMENT_VERSION`
 - [ ] `api.document.stage` in CEL, built-in label `gatewright.org/stage`
-- [ ] Field `environments` of an API; findings `API_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT`
+- [ ] Field `environments` of an API; findings `API_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT` (spec 001 built the field and both findings)
 
 ## Rules
 
@@ -18,7 +18,7 @@ Work through in order, after the tasks of specs 001, 002 and 008. Tick off each 
 
 ## Files
 
-- [ ] All files a document references, for OpenAPI, WSDL and XSD
+- [ ] All files a document references, for OpenAPI, WSDL and XSD (spec 001 follows them for `FILE_UNUSED`, through `$ref`, `import`, `include` and `extends`; using them in the bundle is left)
 - [ ] Bundle path with digest in `gwr render`
 
 ## Import

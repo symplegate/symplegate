@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policies:
+    wide: { ref: both@1, directions: [] }
+    narrow: { ref: one@1, directions: [] }
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { policy: wide, directions: [response] }
+        - { policy: narrow, directions: [response] }

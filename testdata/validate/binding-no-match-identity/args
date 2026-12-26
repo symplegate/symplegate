@@ -1,0 +1,10 @@
+--platform
+platform/
+--source
+billing=groups/billing/
+--source
+ops=groups/ops/
+--source
+partner=groups/partner/
+--source
+sales=groups/sales/

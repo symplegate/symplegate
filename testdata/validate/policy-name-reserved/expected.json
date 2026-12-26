@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "policies: key \"gwr-audit\" has the prefix gwr-, which is reserved for standard policies"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 39,
+      "message": "apis.invoices.policies[1].id: \"gwr-headers\" has the prefix gwr-, which is reserved for standard policies"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "platform/policies/gwr-audit.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: \"gwr-audit\" has the prefix gwr-, which is reserved for standard policies"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "platform/policies/gwr-jwt.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: \"gwr-jwt\" has the prefix gwr-, which is reserved for standard policies"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-geo-block/1.0.0.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: \"gwr-geo-block\" has the prefix gwr-, which is reserved for standard policies, and this version of gwr knows none of this name"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-geo-block/1.1.0.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: \"gwr-geo-block\" has the prefix gwr-, which is reserved for standard policies, and this version of gwr knows none of this name"
+    }
+  ],
+  "summary": {
+    "errors": 6,
+    "warnings": 0,
+    "files": 12
+  }
+}

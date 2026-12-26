@@ -159,10 +159,15 @@ func TestExportedSchemasAgreeWithTheGoldenCases(t *testing.T) {
 					end = docs[i+1].Line
 				}
 				var msgs []string
+				leftOut := false
 				for _, f := range found[rel] {
 					if f.Line >= doc.Line && f.Line < end {
+						leftOut = leftOut || f.Source
 						msgs = append(msgs, f.Message)
 					}
+				}
+				if leftOut {
+					continue // SOURCE_KIND, SOURCE_GROUP: never checked against a schema
 				}
 				var kind string
 				if doc.Root.Kind == source.Mapping {
@@ -243,9 +248,12 @@ func TestExportedDatesWithoutFormatAssertion(t *testing.T) {
 type schemaFinding struct {
 	Line    int
 	Message string
+	// Source is set for a SOURCE_KIND or SOURCE_GROUP.
+	Source bool
 }
 
-// schemaFindings returns the SCHEMA findings of a golden case by file. A
+// schemaFindings returns the SCHEMA, SOURCE_KIND and SOURCE_GROUP findings of a
+// golden case by file. A
 // case that limits the scope runs twice: without --group, --env and -f, for
 // the files of its repository, and with only its -f inputs, for those, whose
 // findings are all in scope then; standard input is "<stdin>".
@@ -310,8 +318,8 @@ func schemaFindingsOf(t *testing.T, data []byte) map[string][]schemaFinding {
 	}
 	out := map[string][]schemaFinding{}
 	for _, f := range report.Findings {
-		if f.Code == "SCHEMA" {
-			out[f.File] = append(out[f.File], schemaFinding{f.Line, f.Message})
+		if source := strings.HasPrefix(f.Code, "SOURCE_"); source || f.Code == "SCHEMA" {
+			out[f.File] = append(out[f.File], schemaFinding{f.Line, f.Message, source})
 		}
 	}
 	return out
@@ -323,7 +331,7 @@ func unscoped(args []string) (rest, piped []string, scoped bool) {
 	for i := 0; i < len(args); i++ {
 		name, value, inline := strings.Cut(args[i], "=")
 		switch name {
-		case "--group", "--env", "-f", "--file":
+		case "--group", "--env", "-f", "--file", "--changed-files":
 			scoped = true
 			if !inline && i+1 < len(args) {
 				i++
@@ -396,7 +404,7 @@ func TestSchemaFindingsNeverQuoteValues(t *testing.T) {
 		write(d.file, d.doc)
 	}
 	args := []string{"validate", "--platform", filepath.Join(dir, "platform"), "--source", filepath.Join(dir, "groups"), "--now", goldenNow, "--format"}
-	for _, format := range []string{"text", "json"} {
+	for _, format := range []string{"text", "json", "junit"} {
 		var stdout, stderr bytes.Buffer
 		exit := run(append(args, format), strings.NewReader(""), &stdout, &stderr)
 		if exit != exitFindings {

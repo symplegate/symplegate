@@ -1,0 +1,5 @@
+groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
+groups/sales/group.yaml:6:10: error GROUP_OWNER owner: must be a single e-mail address without display name
+groups/sales/orders/contracts/billing/billing-app.orders.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api orders
+groups/sales/orders/group.yaml:6:10: error GROUP_OWNER owner: must be a single e-mail address without display name
+4 errors, 0 warnings in 4 files (scope: changed files; environments: none)

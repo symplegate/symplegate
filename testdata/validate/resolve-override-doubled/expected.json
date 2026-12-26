@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.prod2.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "GroupOverride billing for prod is already defined at groups/billing/group.prod.yaml:4:10"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 28,
+      "message": "policies.std.config: k is missing on billing:invoices default (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

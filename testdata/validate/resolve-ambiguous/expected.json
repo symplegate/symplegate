@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_AMBIGUOUS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 19,
+      "message": "apis.invoices.policies[0].policy: gives its instance the same id as binding baseline; another name or id solves this on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

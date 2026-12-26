@@ -1,0 +1,113 @@
+{
+  "findings": [
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/place.yaml",
+      "line": 9,
+      "column": 32,
+      "message": "place[1].phase: must be a request phase: pre-auth, auth, post-auth, custom, pre-upstream"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/place.yaml",
+      "line": 10,
+      "column": 31,
+      "message": "place[2].phase: must exist in both directions, as custom does; another phase is set per direction, with the keys request and response"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/place.yaml",
+      "line": 13,
+      "column": 35,
+      "message": "place[5].phase.response: the definition has no direction response"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 8,
+      "column": 32,
+      "message": "require[0].phase: must be a request phase: pre-auth, auth, post-auth, custom, pre-upstream"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 9,
+      "column": 39,
+      "message": "require[1].phase: must be a request phase: pre-auth, auth, post-auth, custom, pre-upstream"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 10,
+      "column": 33,
+      "message": "require[2].phase: must be a response phase: post-upstream, custom, pre-client"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 11,
+      "column": 29,
+      "message": "require[3].phase: must exist in both directions, as custom does; another phase is set per direction, with the keys request and response"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 12,
+      "column": 36,
+      "message": "require[4].phase: must exist in both directions, as custom does; another phase is set per direction, with the keys request and response"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 15,
+      "column": 52,
+      "message": "require[7].phase: must exist in both directions, as custom does; another phase is set per direction, with the keys request and response"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 17,
+      "column": 47,
+      "message": "require[9].phase.request: must be a request phase: pre-auth, auth, post-auth, custom, pre-upstream"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 17,
+      "column": 69,
+      "message": "require[9].phase.response: must be a response phase: post-upstream, custom, pre-client"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 18,
+      "column": 41,
+      "message": "require[10].phase.response: the definition has no direction response"
+    },
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/require.yaml",
+      "line": 20,
+      "column": 31,
+      "message": "require[12].phase: must be a response phase: post-upstream, custom, pre-client"
+    }
+  ],
+  "summary": {
+    "errors": 13,
+    "warnings": 0,
+    "files": 11
+  }
+}

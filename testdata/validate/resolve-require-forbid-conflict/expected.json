@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 10,
+      "column": 32,
+      "message": "policyBindings.no-bodies.forbid.capabilities[0]: binding audit requires the policy logs, which this forbids on 2 routes (first: sales:offers default) (in prod, test)"
+    },
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/prod-baseline.yaml",
+      "line": 8,
+      "column": 28,
+      "message": "forbid.capabilities[0]: binding audit requires the policy logs, which this forbids on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

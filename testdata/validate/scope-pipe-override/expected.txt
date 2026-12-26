@@ -1,0 +1,2 @@
+<stdin>:8:25: error API_UPSTREAM_TLS apis.secure.upstreamTls: needs an https upstream (in prod)
+1 error, 0 warnings in 1 file (scope: files <stdin>; environments: prod)

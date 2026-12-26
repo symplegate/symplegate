@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 10,
+      "column": 33,
+      "message": "apis.invoices.policies[0].id: \"gwr-jwt\" has the prefix gwr-, which is reserved for standard policies (in prod)"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 11,
+      "column": 33,
+      "message": "apis.invoices.policies[1].id: \"gwr-plain\" has the prefix gwr-, which is reserved for standard policies (in prod)"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 39,
+      "message": "policyBindings.all.require[0].id: \"gwr-group\" has the prefix gwr-, which is reserved for standard policies"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 42,
+      "message": "exemptions.invoices.replacement.id: \"gwr-group-instead\" has the prefix gwr-, which is reserved for standard policies"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 25,
+      "column": 33,
+      "message": "apis.invoices.policies[0].id: \"gwr-jwt\" has the prefix gwr-, which is reserved for standard policies"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 29,
+      "column": 44,
+      "message": "apis.invoices.routes[0].policies[0].id: \"gwr-route\" has the prefix gwr-, which is reserved for standard policies"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "platform/exemptions/invoices.yaml",
+      "line": 9,
+      "column": 38,
+      "message": "replacement.id: \"gwr-instead\" has the prefix gwr-, which is reserved for standard policies"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "platform/policy-bindings/all.yaml",
+      "line": 8,
+      "column": 29,
+      "message": "require[0].id: \"gwr-headers\" has the prefix gwr-, which is reserved for standard policies"
+    }
+  ],
+  "summary": {
+    "errors": 8,
+    "warnings": 0,
+    "files": 8
+  }
+}

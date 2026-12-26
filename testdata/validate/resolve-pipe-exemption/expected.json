@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DEPENDENCY",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 10,
+      "column": 3,
+      "message": "replacement: the policy quota needs the fact client-identity, which the policy ident provides without this exemption on billing:invoices default (in prod)"
+    },
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 10,
+      "column": 23,
+      "message": "replacement.ref: binding baseline forbids the policy hmac on billing:invoices default (in prod)"
+    },
+    {
+      "code": "RESOLVE_DEPENDENCY",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 19,
+      "column": 8,
+      "message": "ref: the policy quota needs the fact client-identity, which the policy ident provides without this exemption on billing:reports default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 1
+  }
+}

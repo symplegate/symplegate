@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: web
+spec:
+  selector: {}
+  require:
+    - ref: ports@1
+      config: { allow: [3] }
+  reason: An example

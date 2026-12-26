@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_LEVEL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 12,
+      "message": "exemptions.bodies.ref: no binding of the group forbids the policy, but binding baseline does; an exemption from it belongs on the platform"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

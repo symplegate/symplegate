@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_ALLOW_EXPIRED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: binding prod-baseline forbids the capability logs-body, and exemption incident, which allowed it, expired at the end of 2027-01-22; the entry is left out on 2 routes (first: billing:invoices /invoices) (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 1
+  }
+}

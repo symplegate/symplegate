@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 15,
+      "column": 24,
+      "message": "interface.configSchema.properties.other.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/unknown/1.0.0.yaml",
+      "line": 11,
+      "column": 19,
+      "message": "interface.configSchema: must be true or false or a map"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

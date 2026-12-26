@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/broken.yaml",
+      "line": 2,
+      "column": 1,
+      "message": "the file is not valid YAML"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

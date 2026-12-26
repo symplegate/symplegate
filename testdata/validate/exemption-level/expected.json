@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_LEVEL",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 14,
+      "column": 12,
+      "message": "exemptions.filter.ref: no binding of the group requires the policy, but binding baseline does; an exemption from it belongs on the platform"
+    },
+    {
+      "code": "EXEMPTION_LEVEL",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 21,
+      "column": 12,
+      "message": "exemptions.jwt.ref: no binding of the group requires the policy, but binding sales:auth does; an exemption from it belongs in group sales"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 8
+  }
+}

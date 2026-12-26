@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 35,
+      "message": "policies.std.config: burst is required with this per on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

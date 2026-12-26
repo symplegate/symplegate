@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/exemptions/e.yaml",
+      "line": 8,
+      "column": 3,
+      "message": "nope: unknown field"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

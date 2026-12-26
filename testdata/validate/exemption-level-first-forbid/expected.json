@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_LEVEL",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 9,
+      "column": 12,
+      "message": "exemptions.e.ref: no binding of the group forbids the policy, but binding baseline does; an exemption from it belongs on the platform"
+    },
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 17,
+      "column": 18,
+      "message": "apis.portal.policies[0].ref: binding sales/orders:own forbids the capability logs-headers on sales/orders:portal default (in prod)"
+    },
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 18,
+      "column": 18,
+      "message": "apis.portal.policies[1].ref: binding baseline forbids the capability logs-body on sales/orders:portal default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 5
+  }
+}

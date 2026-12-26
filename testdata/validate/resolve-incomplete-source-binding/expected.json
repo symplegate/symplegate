@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SOURCE_KIND",
+      "severity": "error",
+      "file": "groups/billing/binding.yaml",
+      "line": 2,
+      "column": 7,
+      "message": "a PolicyBinding is a platform resource and is read only from --platform"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 9,
+      "column": 7,
+      "message": "require[0].config: per is missing on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 5
+  }
+}

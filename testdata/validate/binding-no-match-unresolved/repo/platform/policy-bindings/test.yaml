@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: test
+spec:
+  environments: [test]
+  selector: { gatewright.org/group: saels }
+  forbid: { capabilities: [logs-body] }
+  reason: An example

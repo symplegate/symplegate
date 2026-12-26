@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: stage
+spec:
+  selector: { gatewright.org/stage: "In [", gatewright.org/zone: a, team: a }
+  forbid: { capabilities: [logs-body] }
+  reason: An example

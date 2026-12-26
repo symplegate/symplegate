@@ -32,6 +32,14 @@ type DefinitionRef struct {
 
 var majorPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
 
+// RefName returns the definition name a reference names: without a
+// <group-path>: prefix, which is REF_CROSS_GROUP, and without its version,
+// also if the reference is malformed.
+func RefName(ref string) string {
+	name, _, _ := strings.Cut(ref, "@")
+	return name[strings.LastIndex(name, ":")+1:]
+}
+
 // ParseDefinitionRef parses a definition reference: an optional
 // <group-path>: prefix, a name and an optional @MAJOR or
 // @MAJOR.MINOR.PATCH. It reports false for any other value, which the

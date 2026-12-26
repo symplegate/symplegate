@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_ROUTE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 21,
+      "message": "exemptions.e.scope.routes[0].path: the API has no route /r (in prod)"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: definition \"nope\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

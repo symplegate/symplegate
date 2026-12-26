@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: unused
+spec:
+  environments: []
+  selector: {}
+  require: [{ category: authentication, oneOf: [headers@1] }]
+  reason: An example

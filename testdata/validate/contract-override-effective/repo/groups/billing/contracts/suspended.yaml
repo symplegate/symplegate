@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: billing:b
+  api: billing:reports
+  plan: gold
+  suspended: true
+  reason: r
+  overrides: { per: 1h }

@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "DEF_FACT_UNPROVIDED",
+      "severity": "warning",
+      "file": "platform/policy-definitions/geo-block/1.0.0.yaml",
+      "line": 11,
+      "column": 29,
+      "message": "interface.requires[1]: no definition provides the fact \"geo-countyr\""
+    },
+    {
+      "code": "DEF_FACT_UNPROVIDED",
+      "severity": "warning",
+      "file": "platform/policy-definitions/geo-block/1.0.0.yaml",
+      "line": 11,
+      "column": 42,
+      "message": "interface.requires[2]: no definition provides the fact \"geo-countyr\""
+    },
+    {
+      "code": "DEF_FACT_UNPROVIDED",
+      "severity": "warning",
+      "file": "platform/policy-definitions/geo-block/1.1.0.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "interface.requires[0]: no definition provides the fact \"geo-countyr\""
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 3,
+    "files": 7
+  }
+}

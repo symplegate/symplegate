@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  environments: [prod]
+  selector: {}
+  require: [{ ref: filter@1 }]
+  forbid: { capabilities: [logs-body] }
+  reason: An example

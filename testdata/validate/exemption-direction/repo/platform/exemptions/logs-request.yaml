@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: logs-request
+spec:
+  ref: logs
+  mode: replace
+  scope:
+    api: billing:orders
+  replacement: { ref: logs@1, directions: [response] }
+  expires: 2027-09-30
+  reason: An example

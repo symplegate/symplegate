@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "SELECTOR_VALUE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 31,
+      "message": "policyBindings.all.selector.data-class: may name only values of the LabelDefinition: confidential, internal"
+    },
+    {
+      "code": "SELECTOR_VALUE",
+      "severity": "error",
+      "file": "platform/policy-bindings/lists.yaml",
+      "line": 6,
+      "column": 27,
+      "message": "selector.data-class: may name only values of the LabelDefinition: confidential, internal"
+    },
+    {
+      "code": "SELECTOR_VALUE",
+      "severity": "error",
+      "file": "platform/policy-bindings/lists.yaml",
+      "line": 6,
+      "column": 59,
+      "message": "selector.tier: may name only values of the LabelDefinition: none"
+    },
+    {
+      "code": "SELECTOR_VALUE",
+      "severity": "error",
+      "file": "platform/policy-bindings/short.yaml",
+      "line": 6,
+      "column": 27,
+      "message": "selector.data-class: may name only values of the LabelDefinition: confidential, internal"
+    },
+    {
+      "code": "SELECTOR_VALUE",
+      "severity": "error",
+      "file": "platform/rulesets/guidelines.yaml",
+      "line": 7,
+      "column": 27,
+      "message": "selector.data-class: may name only values of the LabelDefinition: confidential, internal"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 10
+  }
+}

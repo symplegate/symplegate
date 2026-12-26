@@ -1,6 +1,14 @@
 {
   "findings": [
     {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 11,
+      "message": "apis.invoices.policies[0].config: matches none of the forms that the configSchema allows here on billing:invoices default (in prod, test)"
+    },
+    {
       "code": "PLAN_RATE_LIMIT",
       "severity": "error",
       "file": "groups/billing/group.yaml",
@@ -10,8 +18,8 @@
     }
   ],
   "summary": {
-    "errors": 1,
+    "errors": 2,
     "warnings": 0,
-    "files": 7
+    "files": 9
   }
 }

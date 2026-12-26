@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: labelled
+spec:
+  selector: { exposure: Exists }
+  require:
+    - ref: throttle@1
+  reason: An example

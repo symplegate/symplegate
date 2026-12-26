@@ -1,0 +1,30 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: networks
+  version: 1.0.0
+spec:
+  interface:
+    category: authorization
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      $defs:
+        network: { type: string, x-type: cidr }
+      properties:
+        allow:
+          type: array
+          items: { $ref: "#/$defs/network" }
+          default: [10.0.0.0/8, 10.1.2.3/8]
+        deny:
+          allOf: [{ $ref: "#/$defs/network" }]
+          enum: [10.0.0.0/8, 10.0.0.0]
+          examples: [foo]
+        single: { x-type: cidr, const: 10.1.2.3 }
+        either:  # marks below anyOf are not applied to a default
+          anyOf: [{ x-type: cidr }, { x-type: duration }]
+          default: foo
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

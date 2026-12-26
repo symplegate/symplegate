@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: geo-lookup
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    provides: [geo_country]
+    configSchema:
+      type: object
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

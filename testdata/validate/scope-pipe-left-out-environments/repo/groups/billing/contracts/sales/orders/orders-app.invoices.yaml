@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: sales/orders:orders-app
+  api: billing:invoices
+  plan: gold
+  environments: [test, prod]     # optional, default: all
+  expires: 2027-12-31            # optional
+  suspended: false               # optional, default false
+  reason: Create invoices for orders   # optional; required with suspended: true
+  overrides: { requests: 250 }   # optional

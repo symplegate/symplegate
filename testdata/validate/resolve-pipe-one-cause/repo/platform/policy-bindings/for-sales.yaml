@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: for-sales
+spec:
+  selector: { gatewright.org/group: sales }
+  require:
+    - ref: burst@1
+  reason: An example

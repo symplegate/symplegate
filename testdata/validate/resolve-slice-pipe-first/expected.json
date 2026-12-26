@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/a.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/exemptions/a.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: after this date, policy needy: config: n is missing on billing:invoices default from 2027-07-01 (in prod)"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/b.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 2,
+    "files": 2
+  }
+}

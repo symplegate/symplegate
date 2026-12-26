@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
+      "line": 17,
+      "column": 57,
+      "message": "interface.configSchema.properties.per.default: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/networks/1.0.0.yaml",
+      "line": 19,
+      "column": 33,
+      "message": "interface.configSchema.properties.allow.default[1]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/networks/1.0.0.yaml",
+      "line": 22,
+      "column": 30,
+      "message": "interface.configSchema.properties.deny.enum[1]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/networks/1.0.0.yaml",
+      "line": 23,
+      "column": 22,
+      "message": "interface.configSchema.properties.deny.examples[0]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/networks/1.0.0.yaml",
+      "line": 24,
+      "column": 40,
+      "message": "interface.configSchema.properties.single.const: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32; an IPv4 network is not written in the form ::ffff:10.0.0.0/104"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 6
+  }
+}

@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: response
+spec:
+  ref: unknown@1
+  directions: [response]

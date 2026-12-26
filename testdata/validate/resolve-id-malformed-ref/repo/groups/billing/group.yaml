@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: 'headers@1:0' }
+        - { ref: headers@1, config: { n: 1 } }
+      routes:
+        - path: /a
+          drop: ['headers#2']
+          policies: [{ ref: headers@1, config: { n: 2 } }]

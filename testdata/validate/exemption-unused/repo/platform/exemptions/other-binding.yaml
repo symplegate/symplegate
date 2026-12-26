@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: other-binding
+spec:
+  ref: filter
+  mode: skip
+  binding: empty
+  scope:
+    api: billing:invoices
+  expires: 2027-09-30
+  reason: An example

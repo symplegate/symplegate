@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DEPENDENCY",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 7,
+      "column": 20,
+      "message": "require[0].ref: the policy need needs the fact who, but only a later policy provides it on 2 routes (first: billing:invoices default) (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

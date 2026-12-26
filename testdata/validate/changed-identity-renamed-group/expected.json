@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SOURCE_GROUP",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "group invoicing lies outside --source billing=groups/billing/"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

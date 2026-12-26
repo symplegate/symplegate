@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "BINDING_ONEOF_CATEGORY",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 53,
+      "message": "policyBindings.all.require[0].oneOf[0]: definition headers@1.0.0 has the category traffic, not authentication"
+    },
+    {
+      "code": "BINDING_ONEOF_CATEGORY",
+      "severity": "error",
+      "file": "platform/policy-bindings/all.yaml",
+      "line": 9,
+      "column": 26,
+      "message": "require[0].oneOf[1]: definition jwt@1.1.0 has the category traffic, not authentication"
+    },
+    {
+      "code": "BINDING_ONEOF_CATEGORY",
+      "severity": "error",
+      "file": "platform/policy-bindings/all.yaml",
+      "line": 9,
+      "column": 33,
+      "message": "require[0].oneOf[2]: definition headers@1.0.0 has the category traffic, not authentication"
+    },
+    {
+      "code": "BINDING_ONEOF_CATEGORY",
+      "severity": "error",
+      "file": "platform/policy-bindings/all.yaml",
+      "line": 9,
+      "column": 44,
+      "message": "require[0].oneOf[3]: definition headers@1.0.0 has the category traffic, not authentication"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 7
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFLICT",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 10,
+      "column": 13,
+      "message": "apis.orders: policy ports: the list that binding zone sets in config.allow leaves no element when it is combined with the lists before it on the same level, the first one in binding all on sales:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

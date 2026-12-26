@@ -7,6 +7,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/source"
 	"github.com/andreaseri/gatewright/internal/trust"
 )
@@ -79,8 +80,8 @@ func signerChecks(t *model.Trust, units []finding.Unit) []finding.Finding {
 		pk, kl := s.PublicKey, s.Keyless
 		switch {
 		case pk.Node != nil && kl.Node != nil:
-			f := later(field{"publicKey", pk.Key, pk.Node}, field{"keyless", kl.Key, kl.Node})
-			out = append(out, at(codeTrustSignerInvalid, f.at(), units, "%s: has both publicKey and keyless; a signer has one of them", s.Path))
+			f := resolve.Later(resolve.Field{Name: "publicKey", Key: pk.Key, Value: pk.Node}, resolve.Field{Name: "keyless", Key: kl.Key, Value: kl.Node})
+			out = append(out, at(codeTrustSignerInvalid, f.At(), units, "%s: has both publicKey and keyless; a signer has one of them", s.Path))
 		case pk.Node == nil && kl.Node == nil:
 			out = append(out, at(codeTrustSignerInvalid, s.Node.Content[0], units, "%s: needs publicKey or keyless", s.Path))
 		}
@@ -111,8 +112,8 @@ func keylessChecks(kl model.Value[*model.Keyless], units []finding.Unit) []findi
 	sub, re := k.Subject, k.SubjectRegexp
 	switch {
 	case sub.Node != nil && re.Node != nil:
-		f := later(field{"subject", sub.Key, sub.Node}, field{"subjectRegexp", re.Key, re.Node})
-		out = append(out, at(codeTrustSignerInvalid, f.at(), units, "%s: has both subject and subjectRegexp; a keyless signer has one of them", kl.Path))
+		f := resolve.Later(resolve.Field{Name: "subject", Key: sub.Key, Value: sub.Node}, resolve.Field{Name: "subjectRegexp", Key: re.Key, Value: re.Node})
+		out = append(out, at(codeTrustSignerInvalid, f.At(), units, "%s: has both subject and subjectRegexp; a keyless signer has one of them", kl.Path))
 	case sub.Node == nil && re.Node == nil:
 		out = append(out, at(codeTrustSignerInvalid, kl.Key, units, "%s: needs subject or subjectRegexp", kl.Path))
 	}

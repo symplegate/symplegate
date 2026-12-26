@@ -1,0 +1,36 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: c
+spec:
+  ref: filter
+  mode: skip
+  scope:
+    api: billing:invoices
+  expires: 2027-07-31
+  reason: An example
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: b
+spec:
+  ref: needy
+  mode: skip
+  binding: baseline
+  scope:
+    api: billing:invoices
+  expires: 2027-06-30
+  reason: An example
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: a
+spec:
+  ref: needy
+  mode: skip
+  scope:
+    api: billing:invoices
+  expires: 2027-06-30
+  reason: An example

@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: {}
+  require: [{ policy: std, phase: { response: pre-client } }]
+  reason: An example

@@ -26,7 +26,7 @@ func TestCredentialValuesNeverAppear(t *testing.T) {
 		cases++
 		t.Run(c.name, func(t *testing.T) {
 			t.Chdir(c.workDir())
-			for _, format := range []string{"text", "json"} {
+			for _, format := range []string{"text", "json", "junit"} {
 				got, _ := c.run(t, format)
 				if strings.Contains(got, leakMarker) {
 					t.Errorf("%s output contains a credential value:\n%s", format, got)

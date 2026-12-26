@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: prod-only
+spec:
+  ref: logs
+  mode: skip
+  scope:
+    api: billing:invoices
+  environments: [prod]
+  expires: 2027-09-30
+  reason: An example

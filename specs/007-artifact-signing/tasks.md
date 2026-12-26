@@ -4,9 +4,9 @@ Work through in order. Tick off each task when its tests pass. Tasks that depend
 
 ## Trust configuration
 
-- [ ] Types for `Environment.spec.trust` in `internal/trust`, JSON Schema extension of `Environment`
-- [ ] Load `platform/files/trusted-roots/*.json` as trusted roots; count them as used for `FILE_UNUSED`
-- [ ] Findings `TRUST_SIGNER_INVALID`, `TRUST_SIGNER_UNKNOWN`, `TRUST_SIGNERS_MISSING`, `TRUST_ROOT_MISSING`, `TRUST_SIGNER_UNUSED`
+- [ ] Types for `Environment.spec.trust` in `internal/trust`, JSON Schema extension of `Environment` (spec 001 built both: the types as `model.Trust` and `model.Signer` in `internal/model`, the schema in `schemas/v1alpha1/environment.json`, and the key, regexp and trusted-root checks in `internal/trust`; left for this spec: moving the types if `internal/trust` needs them)
+- [ ] Load `platform/files/trusted-roots/*.json` as trusted roots; count them as used for `FILE_UNUSED` (spec 001 resolves `keyless.trustedRoot` as a named file, checks it with `TRUST_ROOT_MISSING` and counts it as used; loading the roots for verification is left)
+- [ ] Findings `TRUST_SIGNER_INVALID`, `TRUST_SIGNER_UNKNOWN`, `TRUST_SIGNERS_MISSING`, `TRUST_ROOT_MISSING`, `TRUST_SIGNER_UNUSED` (spec 001 built all five in `gwr validate`)
 
 ## Sign and verify
 

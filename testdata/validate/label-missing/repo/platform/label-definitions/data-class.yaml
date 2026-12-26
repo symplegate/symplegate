@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: LabelDefinition
+metadata:
+  name: data-class
+spec:
+  description: An example
+  required: true

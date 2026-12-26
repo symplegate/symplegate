@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 4,
+      "column": 11,
+      "message": "client: group \"sales/orders\" is not loaded, so client \"orders-app\" is not checked"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 8,
+      "column": 23,
+      "message": "apis.invoices.host: api billing:invoices is not compared with the hosts of the groups that are not loaded (in prod)"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 5,
+      "message": "clients.billing-app: client billing:billing-app is not compared with the clients of the groups that are not loaded"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 17,
+      "message": "clients.billing-batch.clientId: client billing:billing-batch is not compared with the clients of the groups that are not loaded"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 13,
+      "message": "apis.invoices.host: api billing:invoices is not compared with the hosts of the groups that are not loaded"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "files": 10
+  }
+}

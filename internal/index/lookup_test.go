@@ -1,6 +1,7 @@
 package index
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/andreaseri/gatewright/internal/finding"
@@ -118,6 +119,36 @@ func TestDefinitionLookup(t *testing.T) {
 		}
 		if got != c.want || version != c.version {
 			t.Errorf("HighestDefinition(%q) = %s, %d; want %s, %d", c.name, version, got, c.version, c.want)
+		}
+	}
+	// Every version that place moves (spec 002, Checking phases): not all are
+	// known if one that matches is left out, or if one has another form.
+	for _, c := range []struct {
+		ref  string
+		want string
+		all  bool
+	}{
+		{"jwt", "[1.0.0 1.2.0 2.0.0]", false},
+		{"jwt@1", "[1.0.0 1.2.0]", false},
+		{"jwt@2", "[2.0.0]", true}, // the left-out ones have another major version
+		{"jwt@4", "[]", true},
+		{"cors", "[]", true},
+		{"left", "[]", false},
+		{"oas", "[1.0]", true}, // the bare name matches a version of any form
+		{"oas@1", "[]", false},
+		{"mix@1", "[1.0.0]", false}, // 2.0 is active
+		{"lo@1", "[1.0.0]", false},  // 2.0 is left out
+		{"two", "[1.0.0 1.3.0]", true},
+		{"dup", "[1.0.0]", true}, // a copy has no effect
+	} {
+		r, _ := model.ParseDefinitionRef(c.ref)
+		ds, all := b.Base.MatchingDefinitions(r)
+		versions := []string{}
+		for _, d := range ds {
+			versions = append(versions, d.ID.Version)
+		}
+		if got := fmt.Sprint(versions); got != c.want || all != c.all {
+			t.Errorf("MatchingDefinitions(%q) = %s, %t; want %s, %t", c.ref, got, all, c.want, c.all)
 		}
 	}
 }

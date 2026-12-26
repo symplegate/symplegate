@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/upload.yaml",
+      "line": 12,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "platform/exemptions/upload.yaml",
+      "line": 12,
+      "column": 12,
+      "message": "expires: after this date, policy rate-limit: API billing:invoices sets config.requests to a value that is not allowed below binding limits on billing:invoices /upload from 2027-07-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 1
+  }
+}

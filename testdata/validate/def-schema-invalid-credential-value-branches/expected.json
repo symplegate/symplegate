@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/login/1.0.0.yaml",
+      "line": 14,
+      "column": 94,
+      "message": "interface.configSchema.$defs.base.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/login/1.0.0.yaml",
+      "line": 21,
+      "column": 33,
+      "message": "interface.configSchema.properties.login.allOf[0].default.token: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/login/1.0.0.yaml",
+      "line": 26,
+      "column": 20,
+      "message": "interface.configSchema.properties.token.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 3
+  }
+}

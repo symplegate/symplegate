@@ -4,126 +4,100 @@ How policy resolution and `gwr explain` are built. The spec in [spec.md](spec.md
 
 ## Module layout
 
-Follows the repository layout in [docs/concept.md](../../docs/concept.md), section "Components and Repository Structure", and builds on the packages of [spec 001](../001-resource-model/plan.md).
+Builds on the packages of [spec 001](../001-resource-model/plan.md).
 
 ```text
 internal/selector/       # parse and match label selectors; also used by Gateway selection
-internal/resolve/
-  resolve.go             # entry point: Resolve(index, env, now, opts) ([]Model, []Finding), one model per slice
-  labels.go              # effective labels, label rules
-  bindings.go            # binding selection per API and environment
-  instances.go           # collect entries per route chain, group, versions, directions, phases
-  xmerge.go              # x-merge engine on configuration values
-  order.go               # chain order per direction
-  checks.go              # forbid, oneOf, dependencies, completeness
-  exemptions.go          # matching and applying exemptions
-  contracts.go           # contracts per API
-  model.go               # resolved model types and JSON encoding
 internal/catalog/        # names of the standard policies, for POLICY_NAME_RESERVED
+internal/version/        # how messages name this build of gwr
+internal/schema/         # spec 001; adds the merge view of a configSchema: which keywords apply to which property
+internal/resolve/
+  labels.go              # effective labels
+  selectors.go           # selectors against the label definitions, with their problems
+  bindings.go            # bindings with their selector, reach and environments
+  targets.go             # what an entry refers to
+  form.go                # POLICY_ENTRY_FORM, for the rules and for what is left out
+  phases.go              # phase of require and place, per direction
+  incomplete.go          # groups whose APIs cannot be resolved, places of unreadable resources
+  entries.go             # entries of a list with their place in the cascade
+  chains.go              # entry point per API: route chains, drop, order per direction
+  instances.go           # group, versions, ids, directions, phases
+  value.go               # configuration values with their source, comparison
+  merge.go               # x-merge engine, filling in
+  verify.go              # full configSchema
+  problem.go             # a finding with its places, before scope and suffixes
+  exemptions.go          # exemptions with what they cover and whether an error leaves them without effect
+  uses.go                # what the exemptions of an API remove, allow and insert, and the findings about them
+  prohibitions.go        # effective capabilities, forbid, allow
+  requirements.go        # requirements by category, dependencies, client-identity for plans
+  contracts.go           # contracts per API, effective rate limit
+  slices.go              # boundaries, sunset, the resolved model of each slice
 internal/explain/        # text and JSON output of gwr explain
+internal/validate/       # spec 001; adds the rules that run without resolution and the reporting of RESOLVE_*
 cmd/gwr/explain.go       # cobra command
-testdata/resolve/        # one directory per test case
+testdata/validate/       # golden cases of both specs, one directory per case
+testdata/explain/        # golden output of gwr explain
 ```
+
+`internal/resolve` imports `index`, `model`, `schema`, `selector`, `source` and `finding`, never `validate`, so that `explain` and `render` can call it without the rules.
 
 ## Input and output
 
-Resolution runs after the rules of spec 001, on the index per environment (spec 001 plan, step 5). The index already holds merged groups, decoded resources, definitions by name and version, and named policies by group path and name. The JSON Schemas of all kinds used here, `LabelDefinition` included, exist since spec 001. Resolution adds a lookup from each group to its ancestors.
+Resolution runs after the rules of spec 001, on one index per environment (`index.Built.Environments`), which already holds merged groups, decoded resources, definitions by name and version and named policies. It reads the lists of policy entries of the merged resources directly and looks a named policy up the group tree with `NamedPolicy`. The result is the model of spec.md as Go types, plus findings with an ordered list of places:
 
 ```go
-type Model struct {
-    Environment string
-    From        time.Time         // start of the slice: reference date or boundary, midnight UTC
-    Until       *time.Time        // next boundary; nil for the last slice
-    APIs        []API
-}
-
-type API struct {
-    Ref       Ref               // group path and name
-    API       *model.API        // merged entry: host, upstream, hostHeader, upstreamTls, lifecycle; not in the JSON output
-    Gone      bool              // after the sunset with afterSunset: gone; Routes then holds only the default route
-    Labels    map[string]string
-    Bindings  []Ref
-    Routes    []RouteChain      // most specific first, default route last
-    Contracts []Contract
-}
-
-type RouteChain struct {
-    Route     *model.Route      // nil for the default route
-    Instances []Instance        // sorted by ID
-    Request   []string          // instance IDs in execution order
-    Response  []string
-    Dropped   []string          // ids the route leaves out with drop
-}
-
-type Instance struct {
-    ID            string
-    Definition    *model.PolicyDefinition
-    Directions    []Direction
-    Phase         map[Direction]Phase
-    Config        map[string]any
-    Capabilities  []string
-    Provides      []string
-    Sources       []Source
-    ConfigSources map[string]int // JSON pointer -> index in Sources
-    Exemption     *AppliedExemption
-}
-
-type Source struct {
-    Level    Level              // platform, environment, group (with depth and environment flag), api, route
-    Resource Ref
-    Order    int                // position for sorting within a level
-    Node     *yaml.Node         // file, line and column
+type Problem struct {
+    Code     finding.Code
+    Places   []Place                       // in the order of the spec, each with its message; the first one in scope is printed
+    About    func(g *model.Group) string   // the message at the key of the API, the last place, and at the expires of an exemption
+    Parts    []*source.Node                // values that take part, for the move to the override
+    Bindings []*Binding                    // the bindings that take part, whose selectors may read a label of the override
 }
 ```
 
-`gwr render` (spec 003) consumes `Model` directly and reaches the merged API and the definitions through its pointers. `gwr explain --format json` encodes the same structure; the encoder writes keys in a fixed order so the output is stable.
+`internal/validate/resolution.go` turns the problems of every chain into findings: it masks the message of each place, moves the place to the override, groups the problems by code, places and texts, picks the first place in scope, counts the route chains, keeps the earliest slice per environment and adds the suffixes. A chain names the exemptions that apply to it (`Chain.Applied`); those that end at the boundary at which a finding first occurs are the last places it may point to. No code in `internal/resolve` knows the scope. What the rules of spec 001 know of a config, e.g. which file a path names and whether it has a finding, comes in through the interface `resolve.Knowledge`.
+
+With the chains of an API, resolution returns what each of its exemptions meets (`resolve.Use`). `internal/validate/exemptions.go` judges `EXEMPTION_LEVEL` and `EXEMPTION_UNUSED` from these over all environments of an exemption.
+
+`gwr render` (spec 003) uses the model directly and reaches the merged API and the definitions through its pointers. `gwr explain --format json` encodes the same structure with a fixed order of keys and masks credentials while encoding.
 
 ## Algorithm
 
-For each environment and each API in the context:
+For each environment and each API in the context, in the order of the spec's overview:
 
-1. **Labels:** merge the API's labels with the built-in labels; check labels that have a `LabelDefinition`.
-2. **Bindings:** match every platform binding and every binding of each group on the API's group path whose `environments` include the environment. Selectors are parsed once per binding. `Under` compares path segments, not string prefixes.
-3. **Route chains:** one per declared route plus the default route.
-4. **Collect and group:** skip the API's entries for ids in the route's `drop`; turn every entry into a `Source`, group by `ref:<definition>`, `id:<id>` or `policy:<name>`, check definitions and versions, compute directions and phases (`require[].phase`, `place`, `defaultPhase`).
-5. **Merge:** sort the sources of an instance by level rank and order, then fold them with `xmerge.Merge(schema, inherited, value, sameLevel)`. Same-level values are combined first, then applied to the inherited value.
-6. **Exemptions:** apply active `skip` and `replace` exemptions; remember which instances were removed by which exemption for `RESOLVE_CONTRACTS_UNENFORCED` and for the `oneOf` rule. Record active `allow` exemptions for step 7, and leave out instances covered by expired ones.
-7. **Checks:** `RESOLVE_DROP_REQUIRED` and `RESOLVE_DROP_UNKNOWN` for dropped ids, completeness against the full `configSchema` with defaults, effective capabilities, `forbid`, `oneOf`, dependencies.
-8. **Order:** compute the sort key `(phase, level, order)` per direction; reverse the key within each response phase.
-9. **Contracts:** filter by environment and slice start, apply plan and overrides.
-10. **Slices:** collect the expiry instants after the reference date of all contracts and exemptions of the environment (`expires` plus one day, midnight UTC), add the sunset of every API with `afterSunset: gone`, deduplicate and sort them. For every boundary, copy the previous model and re-resolve only the APIs that an expiring contract or exemption names in `api` or `scope.api` and those whose sunset has passed; all other APIs cannot change.
+1. **Labels:** the API's labels plus the built-in labels.
+2. **Bindings:** match every platform binding and every binding of each group on the group path whose `environments` include the environment. Selectors are parsed once per binding. `Under` compares path segments, not string prefixes. A binding that is left out marks the APIs in its reach as incomplete.
+3. **Entries:** one route chain per declared route plus the default route. Every entry gets its place in the cascade as a sort key (level, resource name, list position), and its id is given here, before `drop` and exemptions.
+4. **Exemptions:** match `skip` and `replace` once per API, against the entries of its bindings without any exemption, then remove per route what they cover. The instances without any exemption are built as well for a chain in which one removes something: for the position of a replacement, for `oneOf`, for `RESOLVE_CONTRACTS_UNENFORCED` and for the second place of `RESOLVE_DEPENDENCY`. The ids of replacements are given here too, over all routes and with expired exemptions, so that they stay the same on every route and in every slice. Then a route's `drop` leaves out what it names; its findings are judged as if every exemption were active.
+5. **Instances:** group, versions, directions, phases; fold the configuration level by level: compare each value of a level with the inherited one, then combine the values of the level; fill in `x-from` and defaults; check the full schema; insert replacements.
+6. **Prohibitions:** effective capabilities, `forbid`, `allow`. If an expired `allow` leaves out entries, build the instance again from the rest and check it again.
+7. **Order and checks:** sort key `(phase, level, name, position)` per direction, reversed within each response phase; then `oneOf` and dependencies.
+8. **Contracts:** filter by environment and slice start, compute the effective rate limit.
+9. **Slices:** collect the boundaries of the environment. For every boundary, resolve again only the APIs that an expiring exemption or a sunset names, and filter the contracts again for those that an expiring contract names; all other APIs share the previous result (`Resolver.Slices`).
 
-`Resolve` returns `[]Model`, one per slice. `validate` resolves all slices and keeps findings of later slices that are not in an earlier one, with the suffix "from <date>" of the first slice in which they occur; findings about expiry itself are taken only from slice 0. `render` passes all slices to the renderer.
+`validate` goes from slice to slice API by API (`Resolver.Next`), so it passes over boundaries of contracts, because no `RESOLVE_*` depends on a contract. It checks the effective rate limits once per environment, whatever the date.
 
-Entries with findings from spec 001 are dropped in step 4. An API whose `group.yaml`, or that of a group above it, cannot be decoded is skipped.
+**Moving a finding to the override** needs the result of the same environment without overrides. It is computed only if a problem occurs in an API whose group, or a group above it, has an override in this environment, then once for all APIs, because a finding that another API has without the overrides does not move, and a place moves to one value for all APIs.
 
 ## x-merge engine
 
-- At compile time of a `configSchema` (spec 001 plan), follow `properties`, `additionalProperties`, `$ref`, `allOf` and `items` from the root and record per set of subschemas that apply to the same property: `x-merge`, `x-type`, `x-from`, `type`, `enum`, `default`. A set that was visited before is not followed again, because a schema may refer to itself. `DEF_MERGE` is checked here.
-- `x-type: duration` and `x-type: cidr` become assertions in the vocabulary of the extensions, so that `POLICY_CONFIG`, `PLAN_RATE_LIMIT` and `CONTRACT_OVERRIDE` report their violations without code of their own; `default`, `const`, `enum` and `examples` are checked in the pre-check of the `configSchema`. `net/netip.ParsePrefix` accepts bits behind the length (documented), so compare the result with its `Masked()`.
-- `Merge` walks the inherited and the new value together. Objects without `x-merge` recurse; everything else is compared by the comparator of its type.
-- Comparators: numbers as `float64` from YAML; durations parsed to `time.Duration`; enums by index; booleans false before true.
-- Subsets: equality by canonical JSON for plain items; for `x-type: cidr`, `net/netip.Prefix` containment (`outer.Bits() <= inner.Bits() && outer.Contains(inner.Addr())`).
-- The engine returns the merged value and, per JSON pointer, the source index that set it.
-- Same-level combination is commutative by construction (min, max, intersection, equality), so the order of bindings within a level never changes the result.
-
-## Findings
-
-- Findings carry the `yaml.Node` of the entry or field and are created with the same type as in spec 001.
-- Deduplication by code and node position; the report counts affected route chains and keeps the first in sort order for the message.
-- Messages name fields by JSON pointer converted to a dotted path, never by value.
+- The merge view (`internal/schema/merge.go`) is a set of subschemas per value: `apply` starts at the root and adds what `$ref` and `allOf` lead to, `property`, `others` and `items` step to a named property, a free key and the elements of a list, and `stated` reads a keyword of the set, false if its statements contradict each other. `DEF_MERGE` walks all sets once, because a schema may refer to itself, and walks all keywords once more for what a path reaches in another way.
+- `x-type: duration` and `x-type: cidr` become assertions in the vocabulary of the extensions, so that `POLICY_CONFIG`, `PLAN_RATE_LIMIT` and `CONTRACT_OVERRIDE` report their violations without code of their own; `default`, `const`, `enum` and `examples` are checked in the pre-check of the `configSchema`. Which of these values are credential values follows from the pairs of subschemas that can apply to one value (`internal/schema/secrets.go`), because the mark may stand in another subschema than the value. `net/netip.ParsePrefix` accepts bits behind the length (documented), so the result is compared with its `Masked()`.
+- Filling in follows a `default` into the maps it brings. `DEF_MERGE` counts these steps for every property and bounds them, so merging needs no bound of its own.
+- Numbers are compared as `big.Rat` from the text in YAML, durations as `time.Duration`, enums by index, booleans false before true, files by the named file.
+- Subsets: equality of content for plain items; for `x-type: cidr`, containment of `net/netip.Prefix` (`outer.Bits() <= inner.Bits() && outer.Contains(inner.Addr())`).
+- Values stay nodes until the end, so every finding has a position and every value its source.
 
 ## Reserved names
 
-`internal/catalog` holds the names from the table "Standard policies" of the concept as a Go list. Once `catalog/policy-definitions/` exists, a test compares both: every directory there has the prefix `gwr-` and is on the list. The list may contain more names, because a name is never removed. The definitions themselves are not embedded.
+`internal/catalog` holds the names from the table "Standard policies" of the concept as a Go list; a test compares it with the table. Once `catalog/policy-definitions/` exists, a test compares both: every directory there has the prefix `gwr-` and is on the list. The list may contain more names, because a name is never removed. The definitions themselves are not embedded.
 
 ## Testing
 
-- **Golden tests:** `testdata/resolve/<case>/repo/` plus `expected.json` (findings) and, where useful, `explain/<api>.<env>.txt` and `.json`. Run with `--now 2027-01-15`. `go test ./... -update` rewrites golden files.
-- **One case per rule** plus `valid-examples`, which extends the repository of spec 001 with the examples of this spec.
+- **Golden tests:** the harness of spec 001 with cases in `testdata/validate/`; its meta test then requires a case for every code of this spec as well. `gwr explain` has its own cases in `testdata/explain/<case>/` with `repo/`, `args` and `expected.txt` or `expected.json`. Update with `GWR_UPDATE_GOLDEN=1`.
 - **x-merge table tests:** every type and mode, lower and same level, valid and violating values.
-- **Property test:** same-level merging gives the same result for every permutation of bindings.
-- **Fuzzing:** `FuzzSelectorParse` for the selector grammar.
+- **Property test:** the names of files and the order in which they are read never change the result. Renaming the bindings of a level without changing their order by name changes only the names in the output. Their order by name does count, because the spec sorts the entries of a level by it.
+- **Fuzzing:** `FuzzParse` for the selector grammar.
 - **Determinism:** resolve the valid examples twice and compare the JSON byte for byte.
-- **Slices:** table tests for expiry instants and boundaries (same day, past dates, no `expires`). A consistency test resolves every boundary from scratch with `--now` set to its date and compares it with the incrementally computed slice.
-- **Benchmark:** the spec 001 benchmark repository extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings, 5 exemptions and 50 contracts with different expiry dates; `validate` stays under 2 seconds.
+- **Slices:** table tests for expiry instants and boundaries (same day, past dates, no `expires`, year 9999). A consistency test resolves random repositories from scratch at the date of every boundary and compares the result with the incrementally computed slice.
+- **Performance:** the test of spec 001, extended as criterion 25 states; `validate` stays under 2 seconds.

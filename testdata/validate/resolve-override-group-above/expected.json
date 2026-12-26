@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 8,
+      "column": 17,
+      "message": "policies.std.config: per is missing on sales/orders:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

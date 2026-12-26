@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      policies: [{ ref: 'headers@1:0', config: { opts: { zx81q: null } } }]

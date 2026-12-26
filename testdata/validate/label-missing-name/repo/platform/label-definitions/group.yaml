@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: LabelDefinition
+metadata:
+  name: gatewright.org/group
+spec:
+  description: An example
+  values: [sales]
+  required: true

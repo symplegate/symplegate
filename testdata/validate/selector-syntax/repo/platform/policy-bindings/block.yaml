@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: block
+spec:
+  selector: 
+    team: |
+      payments
+  forbid: { capabilities: [logs-body] }
+  reason: An example

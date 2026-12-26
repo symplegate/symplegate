@@ -172,7 +172,7 @@ func fakeRun(t *testing.T, f func(validate.Options) (validate.Result, error)) {
 
 func returning(fs ...finding.Finding) func(validate.Options) (validate.Result, error) {
 	return func(validate.Options) (validate.Result, error) {
-		return validate.Result{Findings: fs, Files: 1}, nil
+		return validate.Result{Findings: fs, Files: []string{"x.yaml"}}, nil
 	}
 }
 
@@ -190,6 +190,7 @@ func TestValidateExitCodesWithFindings(t *testing.T) {
 		{name: "error", findings: []finding.Finding{errorFinding}, exit: exitFindings},
 		{name: "warning", findings: []finding.Finding{warning}, exit: exitOK},
 		{name: "warning with --strict", findings: []finding.Finding{warning}, strict: true, exit: exitFindings},
+		{name: "info", findings: []finding.Finding{info}, exit: exitOK},
 		{name: "info with --strict", findings: []finding.Finding{info}, strict: true, exit: exitOK},
 	}
 	for _, tt := range tests {

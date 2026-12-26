@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_LEVEL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 12,
+      "message": "exemptions.mine.ref: no binding of the group forbids the policy, but binding a-capability does; an exemption from it belongs on the platform"
+    },
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: binding b-definition forbids the policy logs on billing:invoices default (in prod)"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/skip.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 8,
+      "column": 14,
+      "message": "require[0].ref: binding a-capability forbids the capability logs-body on billing:invoices default from 2027-07-01 (in prod)"
+    },
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 8,
+      "column": 14,
+      "message": "require[0].ref: binding b-definition forbids the policy logs on billing:invoices default from 2027-07-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 1,
+    "files": 8
+  }
+}

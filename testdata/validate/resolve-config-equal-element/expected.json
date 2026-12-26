@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/a-rules.yaml",
+      "line": 9,
+      "column": 53,
+      "message": "require[0].config.rules[2]: the same as require[0].config.rules[1] on sales:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policies:
+    std: { ref: hmac@1 }
+  exemptions:
+    e:
+      ref: filter
+      mode: replace
+      scope:
+        api: invoices
+      replacement: { policy: std }
+      expires: 2027-09-30
+      reason: An example
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      environments: [test]

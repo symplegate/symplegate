@@ -4,6 +4,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
 )
 
@@ -14,7 +15,7 @@ var (
 
 // rateLimitName is the standard policy that plans and contract overrides
 // are checked against (spec 001, Plans and contracts).
-const rateLimitName = "gwr-rate-limit"
+const rateLimitName = resolve.RateLimitName
 
 // rateLimitSchema returns the configSchema of the gwr-rate-limit definition
 // with the highest version and the definition, or nil if the checks against
@@ -51,24 +52,29 @@ func planRateLimit(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 				if p.Unknown || !p.RateLimit.Set() {
 					continue
 				}
-				rl := p.RateLimit
-				vs, err := cs.CheckConfig(rl.Node, rl.Key, rl.Path, g.Units, schema.ConfigCheck{Config: codePlanRateLimit, Credential: codePolicyCredential, Required: true})
-				if err != nil {
-					panic(err)
-				}
-				for _, v := range vs {
+				for _, v := range planViolations(cs, p, g.Units) {
 					f := v.Finding
 					loc := v.Location
 					if v.At != nil { // the field that makes it required takes part
 						loc = v.At
 					}
-					f.Parts = configParts(rl.Node, loc)
+					f.Parts = configParts(p.RateLimit.Node, loc)
 					out = append(out, f)
 				}
 			}
 		}
 	}
 	return out
+}
+
+// planViolations checks the rateLimit of a plan against the configSchema.
+func planViolations(cs *schema.ConfigSchema, p *model.Plan, units []finding.Unit) []schema.Violation {
+	rl := p.RateLimit
+	vs, err := cs.CheckConfig(rl.Node, rl.Key, rl.Path, units, schema.ConfigCheck{Config: codePlanRateLimit, Credential: codePolicyCredential, Required: true})
+	if err != nil {
+		panic(err)
+	}
+	return vs
 }
 
 // planNoDefinition reports, once per API at the key plans, an API with

@@ -337,7 +337,7 @@ Envoy rates the security posture of its Wasm extension as unknown and recommends
 
 Decided (Andreas, 2026-12-23, open decision 29). The standard definitions are copied into the configuration repository of the platform (C-17) and stand there next to the platform's own definitions. Without a rule, a later release could bring a policy whose name the platform already uses.
 
-- **`gwr-` marks what Gatewright ships.** Every standard policy has this prefix, e.g. `gwr-jwt`. It is reserved: own policies of an organization must not use it. `gwr validate` checks this (proposal, `POLICY_NAME_RESERVED` in [spec 002](../specs/002-policy-resolution/spec.md)). For everything else own names stay free, e.g. `geo-block` or `audit-log`.
+- **`gwr-` marks what Gatewright ships.** Every standard policy has this prefix, e.g. `gwr-jwt`. It is reserved: own policies of an organization must not use it. `gwr validate` checks this (`POLICY_NAME_RESERVED` in [spec 002](../specs/002-policy-resolution/spec.md)). For everything else own names stay free, e.g. `geo-block` or `audit-log`.
 - **The name says what a policy does, not how it is built**, so it contains no `wasm`, `ext-proc` or `envoy`. The implementation can then change without a change in any API definition.
 - **Lower case with hyphens**, at most 63 characters, as for every name (spec 001).
 - **No version in the name.** The version stands behind the `@`. Only the name of a local service contains the version of its image, because two releases run side by side during an update (spec 010).
@@ -680,7 +680,7 @@ Not pursued: D, because every new contract and override also changes a list in `
 - **Checks on data files.** `FILE_LOCATION` no longer checks the purpose of a directory, only that a named file lies inside the input of its resource. `FILE_UNUSED` covers only YAML files below a directory input (spec 001).
 - **Fewer suppressed findings.** Without the path, `gwr` cannot tell what an unreadable file was meant to define, so findings that only follow from the missing resource are reported as well (spec 001, Follow-up findings).
 - **Finer approval inside a group.** A separate owner for `contracts/` works today because a contract can lie nowhere else. Inside a source, any file may hold one.
-- **Deleted files without a base.** `--changed-files` cannot tell what a deleted path was. With `--base` it reads the file there; without, it selects everything the path's source may define.
+- **Deleted files and changed identities.** `--changed-files` cannot tell what a deleted path was or what identity a changed file had; spec 001 does not read the file in `--base`. A deleted path selects everything the path's source may define, and a changed file selects by what it holds now, so a run without `--changed-files` reports the resources that reference an identity renamed in place.
 - **The same look of every configuration repository,** unless teams follow a recommended layout voluntarily.
 
 **What is gained.**
@@ -865,10 +865,17 @@ In Envoy, `skip` is implemented per route via `typed_per_filter_config` with `di
 `gwr explain` shows what finally applies to a route and where it comes from. The same output belongs in every pull request that changes policies, together with the number of APIs a selector matches.
 
 ```text
-$ gwr explain sales/orders:orders POST /webhooks/payment --env prod
-auth       gwr-hmac-signature@1       ← exemption orders-webhook (until 2027-06-30)
-post-auth  gwr-contract-rate-limit@1  ← platform: prod-baseline
-custom     gwr-ip-allow-list@1        ← group sales, 10.20.0.0/16 (narrowed)
+$ gwr explain sales/orders:orders POST /webhooks/payment --env prod --now 2027-01-15
+sales/orders:orders in prod from 2027-01-15
+route POST /webhooks/payment
+request
+  auth        gwr-hmac-signature@1.0.0       ← exemption orders-webhook, replaces gwr-client-contract (until 2027-06-30)
+  post-auth   gwr-contract-rate-limit@1.0.0  ← platform binding prod-baseline
+  custom      gwr-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
+response
+  pre-client  audit-log                      ← platform binding prod-baseline (gwr-message-logging@1.1.0)
+changes
+  2027-07-01  auth  gwr-client-contract@1.3.0 replaces gwr-hmac-signature@1.0.0  ← exemption orders-webhook expires
 ```
 
 ## Governing API Definitions

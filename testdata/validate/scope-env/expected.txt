@@ -1,0 +1,5 @@
+groups/billing/group.prdo.yaml:5:16: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
+groups/billing/group.prod.yaml:8:27: error API_UPSTREAM_TLS apis.prodonly.upstreamTls: needs an https upstream (in prod)
+groups/billing/group.prod.yaml:9:23: error API_UPSTREAM_TLS apis.both.upstreamTls: needs an https upstream (in prod)
+groups/billing/group.yaml:11:7: error API_UPSTREAM_TLS apis.base.upstreamTls: needs an https upstream
+4 errors, 0 warnings in 4 files (scope: all; environments: prod)

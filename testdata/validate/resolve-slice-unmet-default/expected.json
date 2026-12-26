@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIREMENT_UNMET",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.invoices: binding baseline requires one of ident@2 for the category authentication on billing:invoices default from 2027-07-01 (in prod)"
+    },
+    {
+      "code": "RESOLVE_REQUIREMENT_UNMET",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 11,
+      "message": "apis.invoices.routes[0]: binding baseline requires one of ident@2 for the category authentication on billing:invoices /old (in prod)"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/ident.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 6
+  }
+}

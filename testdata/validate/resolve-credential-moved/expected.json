@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_LOCKED",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 9,
+      "column": 23,
+      "message": "policyBindings.own.require[0].config.opts.<key>: must not change the value that binding baseline sets on sales:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

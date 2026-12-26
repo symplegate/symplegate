@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: all
+spec:
+  selector: {}
+  require:
+    - { ref: headers@1, id: gwr-headers }
+  reason: An example

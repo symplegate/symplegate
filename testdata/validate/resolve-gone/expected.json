@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DROP_UNKNOWN",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 25,
+      "column": 18,
+      "message": "apis.later.routes[0].drop[0]: neither the API nor a binding has the policy \"nothing\" on billing:later /later (in prod)"
+    },
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "platform/exemptions/later.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: the exemption matches nothing in any of its environments"
+    },
+    {
+      "code": "EXEMPTION_ROUTE_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/exemptions/level.yaml",
+      "line": 11,
+      "column": 17,
+      "message": "scope.routes[0].path: the API has no route /none (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 9
+  }
+}

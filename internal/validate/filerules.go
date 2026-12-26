@@ -9,6 +9,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
 	"github.com/andreaseri/gatewright/internal/trust"
@@ -122,10 +123,10 @@ func (f *files) entryFiles(ix *index.Index, lists []index.EntryList) []finding.F
 			continue
 		}
 		for _, e := range l.Entries {
-			if !e.Config.Set() || len(entryForm(l, e)) > 0 {
+			if !e.Config.Set() || !resolve.WellFormed(l.Place, e) {
 				continue
 			}
-			d := resolved(ix, e.Ref)
+			d := resolve.Definition(ix, e.Ref)
 			if d == nil {
 				continue
 			}

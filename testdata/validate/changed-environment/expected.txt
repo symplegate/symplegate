@@ -1,0 +1,9 @@
+groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
+groups/billing/group.test.yaml:8:22: error API_UPSTREAM_TLS apis.tls.upstreamTls: needs an https upstream (in test)
+groups/billing/group.yaml:7:10: error GROUP_OWNER owner: must be a single e-mail address without display name
+groups/billing/reports/group.yaml:6:10: error GROUP_OWNER owner: must be a single e-mail address without display name
+groups/sales/group.yaml:6:10: error GROUP_OWNER owner: must be a single e-mail address without display name
+groups/sales/orders/contracts/billing/billing-app.orders.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api orders
+groups/sales/orders/group.test.yaml:8:25: error API_UPSTREAM_TLS apis.orders.upstreamTls: needs an https upstream (in test)
+groups/sales/orders/group.yaml:6:10: error GROUP_OWNER owner: must be a single e-mail address without display name
+8 errors, 0 warnings in 9 files (scope: changed files; environments: test)

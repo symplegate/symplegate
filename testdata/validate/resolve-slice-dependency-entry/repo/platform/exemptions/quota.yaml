@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: quota
+spec:
+  ref: quota
+  mode: skip
+  scope:
+    api: billing:invoices
+  expires: 2027-06-30
+  reason: An example

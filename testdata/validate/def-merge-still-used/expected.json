@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 43,
+      "message": "apis.invoices.policies[0].config.text: must be a string"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/check/1.0.0.yaml",
+      "line": 14,
+      "column": 40,
+      "message": "interface.configSchema.properties.text.x-merge: min needs values with an order: type integer, number or boolean, type string with x-type: duration, or an enum of only strings, only numbers or only booleans"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

@@ -7,10 +7,18 @@
       "line": 13,
       "column": 31,
       "message": "apis.invoices.policies[0].config.requests: must be at least 1"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 11,
+      "message": "apis.invoices.policies[1].config: requests is missing on billing:invoices default (in prod)"
     }
   ],
   "summary": {
-    "errors": 1,
+    "errors": 2,
     "warnings": 0,
     "files": 3
   }

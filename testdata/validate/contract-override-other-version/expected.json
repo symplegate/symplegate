@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/a.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "overrides: with plan gold, rateLimit.auth: does not satisfy the configSchema (in prod)"
+    },
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/a.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "overrides: with plan gold, rateLimit.list[0]: does not satisfy the configSchema (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

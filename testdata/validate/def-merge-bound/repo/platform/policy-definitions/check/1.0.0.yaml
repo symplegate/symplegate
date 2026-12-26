@@ -1,0 +1,42 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: check
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties: { root: { $ref: '#/$defs/q0' } }
+      $defs:
+        q0: { properties: { a: { allOf: [{ $ref: '#/$defs/q0' }, { $ref: '#/$defs/q1' }] }, b: { $ref: '#/$defs/q0' } } }
+        q1: { properties: { a: { $ref: '#/$defs/q2' }, b: { $ref: '#/$defs/q2' } } }
+        q2: { properties: { a: { $ref: '#/$defs/q3' }, b: { $ref: '#/$defs/q3' } } }
+        q3: { properties: { a: { $ref: '#/$defs/q4' }, b: { $ref: '#/$defs/q4' } } }
+        q4: { properties: { a: { $ref: '#/$defs/q5' }, b: { $ref: '#/$defs/q5' } } }
+        q5: { properties: { a: { $ref: '#/$defs/q6' }, b: { $ref: '#/$defs/q6' } } }
+        q6: { properties: { a: { $ref: '#/$defs/q7' }, b: { $ref: '#/$defs/q7' } } }
+        q7: { properties: { a: { $ref: '#/$defs/q8' }, b: { $ref: '#/$defs/q8' } } }
+        q8: { properties: { a: { $ref: '#/$defs/q9' }, b: { $ref: '#/$defs/q9' } } }
+        q9: { properties: { a: { $ref: '#/$defs/q10' }, b: { $ref: '#/$defs/q10' } } }
+        q10: { properties: { a: { $ref: '#/$defs/q11' }, b: { $ref: '#/$defs/q11' } } }
+        q11: { properties: { a: { $ref: '#/$defs/q12' }, b: { $ref: '#/$defs/q12' } } }
+        q12: { properties: { a: { $ref: '#/$defs/q13' }, b: { $ref: '#/$defs/q13' } } }
+        q13: { properties: { a: { $ref: '#/$defs/q14' }, b: { $ref: '#/$defs/q14' } } }
+        q14: { properties: { a: { $ref: '#/$defs/q15' }, b: { $ref: '#/$defs/q15' } } }
+        q15: { properties: { a: { $ref: '#/$defs/q16' }, b: { $ref: '#/$defs/q16' } } }
+        q16: { properties: { a: { $ref: '#/$defs/q17' }, b: { $ref: '#/$defs/q17' } } }
+        q17: { properties: { a: { $ref: '#/$defs/q18' }, b: { $ref: '#/$defs/q18' } } }
+        q18: { properties: { a: { $ref: '#/$defs/q19' }, b: { $ref: '#/$defs/q19' } } }
+        q19: { properties: { a: { $ref: '#/$defs/q20' }, b: { $ref: '#/$defs/q20' } } }
+        q20: { properties: { a: { $ref: '#/$defs/q21' }, b: { $ref: '#/$defs/q21' } } }
+        q21: { properties: { a: { $ref: '#/$defs/q22' }, b: { $ref: '#/$defs/q22' } } }
+        q22: { properties: { a: { $ref: '#/$defs/q23' }, b: { $ref: '#/$defs/q23' } } }
+        q23: { properties: { a: { $ref: '#/$defs/q24' }, b: { $ref: '#/$defs/q24' } } }
+        q24: { type: object }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

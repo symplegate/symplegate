@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: balance
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        rules:
+          type: array
+          x-merge: intersect
+          uniqueItems: true
+          items: { type: object, properties: { port: { type: integer }, weight: { default: 2 } } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

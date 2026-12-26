@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    all:
+      selector: { team: Payments, gatewright.org/group: "" }
+      forbid: { capabilities: [logs-body] }
+      reason: An example
+  rulesets:
+    guidelines:
+      description: An example
+      selector: { team: "a,b" }
+      enforce: warn
+      rules:
+        a-rule: { check: "true", message: An example }
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal

@@ -57,6 +57,18 @@ type Index struct {
 	// merged into the variant with the unit of its override, nil for the
 	// base (FromOverride, OverrideUnit).
 	overridden map[finding.Position]finding.Unit
+	// overrides are the groups that have an override in the environment
+	// that the load stage does not leave out, nil for the base.
+	overrides map[string]bool
+	// ungrouped are the groups of the overrides, for any environment or
+	// without a readable one, used or left out, that have no Group among the
+	// inputs.
+	ungrouped map[string]bool
+	// brokenInterfaces are the definitions with a SCHEMA finding in their
+	// interface outside the configSchema.
+	brokenInterfaces map[*model.PolicyDefinition]bool
+	// unmerged is true for the result of Unmerged.
+	unmerged bool
 	// configSchemas caches the compiled configSchema of each definition;
 	// every variant shares it, as it shares the definitions.
 	configSchemas map[*model.PolicyDefinition]*compiledConfig
@@ -85,6 +97,9 @@ type RuleContext struct {
 	Now time.Time
 	// Environment is the environment of the variant, empty for the base.
 	Environment string
+	// Platform is true with --context platform: a reference into a group
+	// that is not loaded is SCOPE_UNCHECKED, not REF_NOT_FOUND.
+	Platform bool
 }
 
 // Build reads the inputs, checks every resource against the schema of its
@@ -151,6 +166,7 @@ func (bl *builder) build() []finding.Finding {
 		Rulesets:         map[string]*model.Ruleset{},
 		targets:          map[model.Identity]bool{},
 		leftDefinitions:  map[string][]string{},
+		brokenInterfaces: map[*model.PolicyDefinition]bool{},
 		configSchemas:    map[*model.PolicyDefinition]*compiledConfig{},
 	}
 	bl.base = base
@@ -178,6 +194,14 @@ func (bl *builder) build() []finding.Finding {
 	}
 	for _, defs := range base.Definitions {
 		slices.SortStableFunc(defs, func(a, b *model.PolicyDefinition) int { return model.CompareVersions(a.Version.V, b.Version.V) })
+	}
+	base.ungrouped = map[string]bool{}
+	for _, r := range bl.built.Loaded.Resources { // also an override that is left out or states no environment
+		if r.Known && r.Kind == model.KindGroupOverride && r.HasGroup {
+			if _, st := base.Group(r.Group); st == NotFound {
+				base.ungrouped[r.Group] = true
+			}
+		}
 	}
 	bl.built.Base = base
 	for _, env := range slices.Sorted(maps.Keys(base.Environments)) {
@@ -214,6 +238,9 @@ func (bl *builder) add(r *load.Resource) {
 		base.Environments[r.ID.Name] = x
 	case *model.PolicyDefinition:
 		base.Definitions[r.ID.Name] = append(base.Definitions[r.ID.Name], x)
+		if slices.ContainsFunc(bl.built.Violations[r], inInterface) {
+			base.brokenInterfaces[x] = true
+		}
 	case *model.Policy:
 		base.Policies[r.ID.Name] = x
 	case *model.PolicyBinding:
@@ -225,6 +252,13 @@ func (bl *builder) add(r *load.Resource) {
 	case *model.Ruleset:
 		base.Rulesets[r.ID.Name] = x
 	}
+}
+
+// inInterface reports whether a SCHEMA finding of a PolicyDefinition lies in
+// its interface, but not in the configSchema.
+func inInterface(v schema.Violation) bool {
+	l := v.Location
+	return len(l) >= 2 && l[0] == "spec" && l[1] == "interface" && (len(l) == 2 || l[2] != "configSchema")
 }
 
 func (bl *builder) source(r *load.Resource) model.Source {
@@ -255,7 +289,9 @@ func (bl *builder) variant(env string) *Index {
 	ix.Environment = bl.base.Environments[env]
 	ix.Groups = maps.Clone(bl.base.Groups)
 	ix.overridden = map[finding.Position]finding.Unit{}
+	ix.overrides = map[string]bool{}
 	for _, o := range bl.overrides[env] {
+		ix.overrides[o.ID.GroupPath] = true
 		if g, ok := bl.groups[o.ID.GroupPath]; ok { // otherwise GROUP_MISSING, or a Group the load stage left out
 			ix.Groups[o.ID.GroupPath] = bl.merge(g, o)
 			mark(o.Doc.Root.Get("spec"), o.Unit(), ix.overridden)

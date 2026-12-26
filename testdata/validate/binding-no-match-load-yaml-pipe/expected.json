@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "drafts/group.yaml",
+      "line": 2,
+      "column": 1,
+      "message": "duplicate key; the first is at line 1, column 1"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

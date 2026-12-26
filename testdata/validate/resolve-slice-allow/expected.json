@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIREMENT_UNMET",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.invoices: binding baseline requires one of logs@1 for the category traffic on billing:invoices default from 2027-07-01 (in prod)"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/invoices.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "platform/exemptions/reports-replace.yaml",
+      "line": 10,
+      "column": 23,
+      "message": "replacement.ref: binding baseline forbids the policy hmac on billing:reports default from 2027-08-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 9
+  }
+}

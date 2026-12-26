@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    complete:
+      host: complete.example.com
+      upstream: https://complete.internal
+      labels: { data-class: x, exposure: internal }
+    empty:
+      host: empty.example.com
+      upstream: https://empty.internal
+      labels: {}
+    none:
+      host: none.example.com
+      upstream: https://none.internal
+    partly:
+      host: partly.example.com
+      upstream: https://partly.internal
+      labels: { exposure: internal }

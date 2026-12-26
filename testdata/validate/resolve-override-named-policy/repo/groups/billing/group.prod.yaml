@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      labels: { exposure: partner }
+  policies:
+    std:
+      config: { per: 1h }

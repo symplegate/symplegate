@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: LabelDefinition
+metadata:
+  name: pci
+spec:
+  description: An example
+  values: ['true']
+  required: 'yes'

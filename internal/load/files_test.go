@@ -91,6 +91,12 @@ func TestResolve(t *testing.T) {
 		{name: "file inputs share their directory", from: audit, value: "shared.json", want: PathOK, written: "teams/shared.json"},
 		{name: "another file input's file", from: billing, value: "audit.yaml", want: PathOwner, written: "teams/audit.yaml", used: "teams/audit.yaml", extra: "--source audit=teams/audit.yaml"},
 		{name: "outside a file input", from: billing, value: "../groups/sales/specs/quotes.yaml", want: PathOutside, written: "groups/sales/specs/quotes.yaml", used: "groups/sales/specs/quotes.yaml"},
+		// A text that ends in "/", "." or ".." names no file, so it uses
+		// none, also with a location problem.
+		{name: "outside with a trailing slash uses nothing", from: sales, value: "../../platform/files/root.json/", want: PathOutside, written: "platform/files/root.json"},
+		{name: "link with a trailing slash uses nothing", from: sales, value: "specs/link/a.json/", want: PathLink, written: "groups/sales/specs/link/a.json", extra: "groups/sales/specs/link"},
+		{name: "nested input with a trailing slash uses nothing", from: sales, value: "orders/x.json/", want: PathOwner, written: "groups/sales/orders/x.json", extra: "--source sales/orders=groups/sales/orders/"},
+		{name: "absolute with a trailing slash uses nothing", from: sales, value: "/etc/hosts/", want: PathAbsolute, written: "/etc/hosts"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

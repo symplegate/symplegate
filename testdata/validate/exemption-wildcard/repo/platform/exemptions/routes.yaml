@@ -10,6 +10,5 @@ spec:
     api: billing:invoices
     routes:
       - path: /invoices/*
-      - { path: /invoices, methods: ["*"] }
   reason: Load test
   expires: 2027-09-30

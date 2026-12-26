@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 12,
+      "message": "exemptions.own-test.ref: the exemption matches nothing in any of its environments"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/exemptions/stage.yaml",
+      "line": 10,
+      "column": 24,
+      "message": "environments[1]: environment \"stage\" does not exist"
+    },
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "platform/exemptions/test-only.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: the exemption matches nothing in any of its environments"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 2,
+    "files": 9
+  }
+}

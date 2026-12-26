@@ -6,6 +6,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
 )
@@ -56,13 +57,16 @@ func entryLists(ix *index.Index, lists []index.EntryList) []finding.Finding {
 		}
 		var formed []*model.Entry
 		for _, e := range l.Entries {
-			form := entryForm(l, e)
-			out = append(out, form...)
+			form := resolve.EntryForm(l.Place, e)
+			for _, f := range form {
+				out = append(out, at(codePolicyEntryForm, f.Node, l.Units, "%s", f.Text))
+			}
 			out = append(out, phaseOutside(l, e)...)
 			if len(form) > 0 {
 				continue
 			}
 			formed = append(formed, e)
+			out = append(out, reservedID(l, e)...)
 			out = append(out, entryDirections(ix, l, e)...)
 			out = append(out, entryConfig(ix, l, e, false)...)
 		}
@@ -71,111 +75,6 @@ func entryLists(ix *index.Index, lists []index.EntryList) []finding.Finding {
 		}
 	}
 	return out
-}
-
-// field is a field of an entry that is set, for POLICY_ENTRY_FORM.
-type field struct {
-	name       string
-	key, value *source.Node
-}
-
-// at returns where a finding about the field points: its value, or its key
-// if the value is a map.
-func (f field) at() *source.Node {
-	if f.value.Kind == source.Mapping {
-		return f.key
-	}
-	return f.value
-}
-
-// later returns the field written after the other.
-func later(a, b field) field {
-	if finding.ComparePosition(pos(a.key), pos(b.key)) > 0 {
-		return a
-	}
-	return b
-}
-
-// notAllowed says for each form which fields it does not take: config and
-// id only with ref, oneOf only with category, and nothing but oneOf with
-// category.
-var notAllowed = map[string][]string{
-	"ref":      {"oneOf"},
-	"policy":   {"config", "id", "oneOf"},
-	"category": {"config", "id", "directions", "phase"},
-}
-
-// entryForm checks that an entry has exactly one of ref, policy and
-// category, and only the fields of that form. An entry with none gets one
-// finding at its start; with two or three, one finding per form field after
-// the first, and nothing else; with one, one finding per field its form
-// does not take, and for category one if oneOf is missing or empty.
-func entryForm(l index.EntryList, e *model.Entry) []finding.Finding {
-	fields := map[string]field{}
-	set := func(name string, key, value *source.Node) {
-		if value != nil {
-			fields[name] = field{name, key, value}
-		}
-	}
-	set("ref", e.Ref.Key, e.Ref.Node)
-	set("policy", e.Policy.Key, e.Policy.Node)
-	set("category", e.Category.Key, e.Category.Node)
-	set("config", e.Config.Key, e.Config.Node)
-	set("id", e.ID.Key, e.ID.Node)
-	set("directions", e.Directions.Key, e.Directions.Node)
-	set("phase", e.Phase.Key, e.Phase.Node)
-	set("oneOf", e.OneOf.Key, e.OneOf.Node)
-	var forms []field
-	for _, name := range []string{"ref", "policy", "category"} {
-		if f, ok := fields[name]; ok {
-			forms = append(forms, f)
-		}
-	}
-	slices.SortFunc(forms, func(a, b field) int { return finding.ComparePosition(pos(a.key), pos(b.key)) })
-	switch len(forms) {
-	case 0:
-		needs := "ref or policy"
-		if l.Place == index.Require {
-			needs = "ref, policy or category"
-		}
-		return []finding.Finding{at(codePolicyEntryForm, entryStart(e), l.Units, "%s: needs %s", e.Path, needs)}
-	case 1:
-	default:
-		var out []finding.Finding
-		for _, f := range forms[1:] {
-			out = append(out, at(codePolicyEntryForm, f.at(), l.Units, "%s: %s is not allowed with %s", e.Path, f.name, forms[0].name))
-		}
-		return out
-	}
-	form := forms[0]
-	var out []finding.Finding
-	for _, name := range notAllowed[form.name] {
-		if f, ok := fields[name]; ok {
-			out = append(out, at(codePolicyEntryForm, later(form, f).at(), l.Units, "%s: %s is not allowed with %s", e.Path, name, form.name))
-		}
-	}
-	if form.name == "category" {
-		switch {
-		case e.OneOf.Node == nil:
-			out = append(out, at(codePolicyEntryForm, form.value, l.Units, "%s: oneOf is required with category", e.Path))
-		case e.OneOf.Set() && len(e.OneOf.V) == 0:
-			out = append(out, at(codePolicyEntryForm, e.OneOf.Node, l.Units, "%s: must list at least one definition, as oneOf is required with category", e.OneOf.Path))
-		}
-	}
-	return out
-}
-
-// entryStart is where a finding about an entry as a whole points: the key
-// of an entry in a map, such as replacement, or the first key of a list
-// item, or the item itself if it is empty.
-func entryStart(e *model.Entry) *source.Node {
-	switch {
-	case e.Key != nil:
-		return e.Key
-	case e.Node.Kind == source.Mapping && len(e.Node.Content) > 0:
-		return e.Node.Content[0]
-	}
-	return e.Node
 }
 
 // phaseOutside reports a phase outside a platform PolicyBinding, at its
@@ -187,49 +86,6 @@ func phaseOutside(l index.EntryList, e *model.Entry) []finding.Finding {
 	return []finding.Finding{at(codePolicyPhaseOutside, e.Phase.Key, l.Units, "%s: allowed only in a platform PolicyBinding", e.Phase.Path)}
 }
 
-// resolved returns the definition a reference in an entry resolves to, or
-// nil if it has a finding of its own or its target is unknown, so that the
-// checks that depend on it are skipped.
-func resolved(ix *index.Index, v model.Value[string]) *model.PolicyDefinition {
-	if !v.Set() {
-		return nil
-	}
-	r, ok := model.ParseDefinitionRef(v.V)
-	if !ok || r.Prefixed || !slices.Contains(versioned.allowed, r.Form) {
-		return nil
-	}
-	d, st := ix.Definition(r)
-	if st != index.Found {
-		return nil
-	}
-	return d
-}
-
-// directionsOf returns the directions of a definition, false if they are
-// not known.
-func directionsOf(d *model.PolicyDefinition) ([]string, bool) {
-	if d == nil || !d.Interface.Set() {
-		return nil, false
-	}
-	return names(d.Interface.V.Directions)
-}
-
-// names returns the values of a list of strings, false if it or one of its
-// items is not known.
-func names(v model.Value[[]model.Value[string]]) ([]string, bool) {
-	if !v.Set() {
-		return nil, false
-	}
-	out := make([]string, 0, len(v.V))
-	for _, item := range v.V {
-		if !item.Set() {
-			return nil, false
-		}
-		out = append(out, item.V)
-	}
-	return out, true
-}
-
 // entryDirections checks that each direction of an entry is one of the
 // definition's directions, or for a policy entry one of the named
 // policy's: its own if it lists them, else its definition's. Each direction
@@ -238,57 +94,33 @@ func entryDirections(ix *index.Index, l index.EntryList, e *model.Entry) []findi
 	if !e.Directions.Set() {
 		return nil
 	}
-	var target []string
+	target, p, g, ok := resolve.Allowed(ix, l.Group, e)
+	if !ok {
+		return nil
+	}
 	var what string
 	var parts []finding.Position
 	switch {
-	case e.Ref.Set():
-		d := resolved(ix, e.Ref)
-		ds, ok := directionsOf(d)
-		if !ok {
-			return nil
-		}
-		target, what = ds, "definition "+d.ID.Name+"@"+d.ID.Version
+	case p == nil:
+		d := resolve.Definition(ix, e.Ref)
+		what = "definition " + d.ID.Name + "@" + d.ID.Version
 		if l.Place == index.NamedPolicy && l.Group != nil {
 			parts = []finding.Position{pos(e.Ref.Node)}
 		}
-	case e.Policy.Set():
-		if _, _, ok := model.ParseReference(e.Policy.V); ok {
-			return nil
-		}
-		from := ""
-		if l.Group != nil {
-			from = l.Group.Path
-		}
-		p, g, st := ix.NamedPolicy(from, l.Group != nil, e.Policy.V)
-		if st != index.Found {
-			return nil
-		}
-		var ok bool
-		if p.Directions.Node != nil {
-			target, ok = names(p.Directions)
-		} else {
-			target, ok = directionsOf(resolved(ix, p.Ref))
-		}
-		if !ok {
-			return nil
-		}
+	case g == nil:
 		what = "policy " + quote(e.Policy.V) + " on the platform"
-		if g != nil {
-			what = "policy " + quote(e.Policy.V) + " in group " + g.Path
-			if l.Group != nil && g.Path == l.Group.Path {
-				// The named policy is part of the same group, so an
-				// override may change it while the entry stays in
-				// group.yaml (spec 001, Overrides).
-				part := p.Ref.Node
-				if p.Directions.Node != nil {
-					part = p.Directions.Node
-				}
-				parts = []finding.Position{pos(part)}
-			}
-		}
 	default:
-		return nil
+		what = "policy " + quote(e.Policy.V) + " in group " + g.Path
+		if l.Group != nil && g.Path == l.Group.Path {
+			// The named policy is part of the same group, so an override may
+			// change it while the entry stays in group.yaml (spec 001,
+			// Overrides).
+			part := p.Ref.Node
+			if len(p.Directions.V) > 0 {
+				part = p.Directions.Node
+			}
+			parts = []finding.Position{pos(part)}
+		}
 	}
 	var out []finding.Finding
 	for _, item := range e.Directions.V {
@@ -311,7 +143,7 @@ func entryConfig(ix *index.Index, l index.EntryList, e *model.Entry, credentials
 	if !e.Config.Set() {
 		return nil
 	}
-	d := resolved(ix, e.Ref)
+	d := resolve.Definition(ix, e.Ref)
 	if d == nil {
 		return nil
 	}

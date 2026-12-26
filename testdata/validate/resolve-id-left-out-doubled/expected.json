@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 18,
+      "message": "apis.invoices.policies[0].ref: definition \"headers\" has no version that matches headers@9"
+    },
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 18,
+      "message": "apis.invoices.policies[1].ref: definition \"headers\" is also in apis.invoices.policies[0], and neither has an id"
+    },
+    {
+      "code": "RESOLVE_AMBIGUOUS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 18,
+      "message": "apis.invoices.policies[1].ref: could belong to several instances of its definition, see binding baseline; an id solves this on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 4
+  }
+}

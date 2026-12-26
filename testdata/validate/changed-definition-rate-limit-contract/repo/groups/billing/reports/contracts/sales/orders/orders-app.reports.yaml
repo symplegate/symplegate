@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: sales/orders:orders-app
+  api: billing/reports:reports
+  overrides: { requests: many }

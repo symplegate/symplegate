@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: test
+spec:
+  apis:
+    tls: { upstream: http://tls-test.internal }

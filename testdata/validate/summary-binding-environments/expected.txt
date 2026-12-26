@@ -1,0 +1,2 @@
+platform/policy-bindings/baseline.yaml:6:17: error SCHEMA environments: must be a list
+1 error, 0 warnings in 1 file (scope: files platform/policy-bindings/baseline.yaml; environments: all)

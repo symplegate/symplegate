@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: old
+spec:
+  ref: logs
+  mode: allow
+  binding: no-logs
+  scope:
+    api: sales:orders
+  expires: 2027-05-31
+  reason: An example

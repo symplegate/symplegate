@@ -1,0 +1,51 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    exact:
+      host: exact.example.com
+      upstream: https://exact.internal
+      policies:
+        - { ref: headers@9 }
+        - { ref: headers@1, config: { n: 1 } }
+      routes:
+        - path: /a
+          drop: ['headers#2']
+          policies:
+            - { ref: headers@1, config: { n: 2 } }
+    form:
+      host: form.example.com
+      upstream: https://form.internal
+      policies:
+        - { ref: headers@1, oneOf: [headers@1] }
+        - { ref: headers@1, config: { n: 1 } }
+      routes:
+        - path: /a
+          drop: ['headers#2']
+          policies:
+            - { ref: headers@1, config: { n: 2 } }
+    policy:
+      host: policy.example.com
+      upstream: https://policy.internal
+      policies:
+        - { ref: headers@1, policy: std }
+        - { ref: headers@1, config: { n: 1 } }
+      routes:
+        - path: /a
+          drop: ['headers#2']
+          policies:
+            - { ref: headers@1, config: { n: 2 } }
+    version:
+      host: version.example.com
+      upstream: https://version.internal
+      policies:
+        - { ref: headers@1.0 }
+        - { ref: headers@1, config: { n: 1 } }
+      routes:
+        - path: /a
+          drop: ['headers#2']
+          policies:
+            - { ref: headers@1, config: { n: 2 } }

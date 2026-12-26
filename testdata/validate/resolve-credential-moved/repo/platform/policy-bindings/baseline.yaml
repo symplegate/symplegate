@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: {}
+  require:
+    - ref: opts@1
+      config: { opts: { zx81q: 1 } }
+  reason: An example

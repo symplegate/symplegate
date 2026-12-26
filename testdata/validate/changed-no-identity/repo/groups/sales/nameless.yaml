@@ -1,0 +1,5 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: {}
+spec:
+  owner: x@example.com

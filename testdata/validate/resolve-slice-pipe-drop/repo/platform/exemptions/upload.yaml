@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: upload
+spec:
+  ref: rate-limit
+  mode: skip
+  scope:
+    api: billing:invoices
+    routes:
+      - { path: /upload }
+  expires: 2027-06-30
+  reason: An example

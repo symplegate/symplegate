@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: Sales
+spec:
+  owner: team-sales@example.com

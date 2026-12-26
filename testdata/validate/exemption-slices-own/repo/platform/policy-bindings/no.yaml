@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: no
+spec:
+  selector: {}
+  forbid: { definitions: [filter] }
+  reason: An example

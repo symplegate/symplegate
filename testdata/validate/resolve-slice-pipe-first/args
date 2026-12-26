@@ -1,0 +1,8 @@
+--platform
+platform/
+--source
+groups/
+-f
+platform/exemptions/a.yaml
+-f
+platform/exemptions/b.yaml

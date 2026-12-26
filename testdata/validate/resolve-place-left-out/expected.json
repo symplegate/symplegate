@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 7,
+      "column": 49,
+      "message": "place[1].ref: must be name or name@MAJOR"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

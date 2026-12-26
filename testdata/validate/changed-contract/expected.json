@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_PLAN",
+      "severity": "error",
+      "file": "groups/sales/orders/contracts/billing/billing-app.orders.yaml",
+      "line": 6,
+      "column": 9,
+      "message": "plan \"platinum\" does not exist in api orders"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

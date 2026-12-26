@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: invoices
+spec:
+  ref: headers
+  scope: { api: "billing:invoices" }
+  mode: replace
+  replacement: { ref: headers@1, id: in_stead }
+  reason: An example
+  expires: 2027-10-01

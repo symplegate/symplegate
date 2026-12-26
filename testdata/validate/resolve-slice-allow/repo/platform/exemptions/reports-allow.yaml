@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: reports-allow
+spec:
+  ref: hmac
+  mode: allow
+  scope:
+    api: billing:reports
+  expires: 2027-07-31
+  reason: An example

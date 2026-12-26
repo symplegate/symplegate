@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/exemptions/second.yaml",
+      "line": 11,
+      "column": 12,
+      "message": "expires: after this date, policy second: config.mode: must have at most 3 characters on billing:invoices default from 2027-08-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

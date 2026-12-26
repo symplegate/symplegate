@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/Sales/group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "metadata.group: segment \"Sales\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/Sales/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: segment \"Sales\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 5,
+      "message": "policies: key \"Audit_Log\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 5,
+      "message": "policyBindings: key \"Base_Line\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 5,
+      "message": "exemptions: key \"Slow_Test\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 30,
+      "column": 5,
+      "message": "rulesets: key \"Api_Style\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 35,
+      "column": 9,
+      "message": "rulesets.Api_Style.rules: key \"Https_Upstream\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "platform/rulesets/style.yaml",
+      "line": 10,
+      "column": 5,
+      "message": "rules: key \"Bad_Rule\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ],
+  "summary": {
+    "errors": 8,
+    "warnings": 0,
+    "files": 6
+  }
+}

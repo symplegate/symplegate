@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: auth
+spec:
+  selector: {}
+  require:
+    - { category: authentication, oneOf: [jwt-auth@1] }
+  reason: An example

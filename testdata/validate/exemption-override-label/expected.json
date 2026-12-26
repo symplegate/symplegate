@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_NOT_EXEMPTIBLE",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 9,
+      "column": 27,
+      "message": "exemptions.orders.ref: binding sales:partners allows no exemption (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

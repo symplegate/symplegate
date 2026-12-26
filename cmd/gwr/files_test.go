@@ -5,8 +5,10 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -444,9 +446,508 @@ func TestFilesUnlistableIntoADirectoryInput(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { os.Chmod("x/locked", 0o755) })
-			equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=x/a.yaml", "--source", "sales=x/locked/sales/"), want)
+			inputs := []string{"--platform", "platform/", "--source", "billing=x/a.yaml", "--source", "sales=x/locked/sales/"}
+			equalFindings(t, validateFiles(t, inputs...), want)
+			if named {
+				// The line for the used file passes x/locked, the
+				// directory of billing, by its stored name on the way to
+				// sales, and selects billing (spec 001, --changed-files,
+				// Matching).
+				wantFiles(t, "x/locked/sales/q.yaml", changedRun(t, "x/locked/sales/q.yaml\n", inputs...), []string{"x/a.yaml"})
+			}
 		})
 	}
+}
+
+// Below a directory that cannot be listed, a segment leads into another
+// input only in the letter case the file system stores, so a repository
+// gives the same result on file systems that ignore case and on those that
+// do not: the path stays in its own input, where the directory is exit
+// code 2, or outside it, where the file of the other input is not used.
+func TestFilesUnlistableLetterCase(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	sales := "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n"
+	lock := func(t *testing.T, dir string) {
+		if err := os.Chmod(dir, 0o311); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(dir, 0o755) })
+	}
+	for _, named := range []bool{true, false} {
+		t.Run(map[bool]string{true: "named", false: "referred to"}[named]+" next to a file input", func(t *testing.T) {
+			files := map[string]string{"x/locked/sales/group.yaml": sales, "x/locked/sales/q.yaml": filesOpenAPI}
+			want := "gwr: cannot read the file named at x/a.yaml:11:16: permission denied\n"
+			if named {
+				files["x/a.yaml"] = filesGroup("locked/Sales/q.yaml")
+			} else {
+				files["x/a.yaml"] = filesGroup("spec.yaml")
+				files["x/spec.yaml"] = filesOpenAPI + "components:\n  schemas:\n    Q: { $ref: locked/Sales/q.yaml }\n"
+				want = "gwr: cannot read a file that the file named at x/a.yaml:11:16 refers to: permission denied\n"
+			}
+			filesRepo(t, files)
+			if _, err := os.Stat("x/locked/Sales/q.yaml"); err != nil {
+				t.Skip("the file system compares letter case")
+			}
+			lock(t, "x/locked")
+			var stdout, stderr bytes.Buffer
+			exit := run([]string{"validate", "--platform", "platform/", "--source", "billing=x/a.yaml", "--source", "sales=x/locked/sales/"}, strings.NewReader(""), &stdout, &stderr)
+			if exit != exitUsage || stdout.Len() > 0 || stderr.String() != want {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 2, nothing, %q", exit, stdout.String(), stderr.String(), want)
+			}
+		})
+	}
+	// The name of a link at the end of the path is its own, not that of its
+	// target; the link's name holds no letter, so this needs no file system
+	// that ignores case.
+	t.Run("outside the input, through a link", func(t *testing.T) {
+		filesRepo(t, map[string]string{
+			"groups/billing/group.yaml": filesGroup("../../locked/1/files/x.yaml"),
+			"locked/sales/group.yaml":   sales,
+			"locked/sales/files/x.yaml": filesOpenAPI,
+		})
+		symlink(t, "sales", "locked/1")
+		lock(t, "locked")
+		equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=locked/sales/"), []string{
+			`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "locked/1/files/x.yaml" lies outside --source billing=groups/billing/`,
+		})
+	})
+	for _, spelling := range []string{"sales", "Sales"} {
+		t.Run("outside the input, written "+spelling, func(t *testing.T) {
+			filesRepo(t, map[string]string{
+				"groups/billing/group.yaml": filesGroup("../../locked/" + spelling + "/files/x.yaml"),
+				"locked/sales/group.yaml":   sales,
+				"locked/sales/files/x.yaml": filesOpenAPI,
+			})
+			if _, err := os.Stat("locked/" + spelling + "/files/x.yaml"); err != nil {
+				t.Skip("the file system compares letter case")
+			}
+			lock(t, "locked")
+			want := []string{`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "locked/` + spelling + `/files/x.yaml" lies outside --source billing=groups/billing/`}
+			if spelling == "Sales" {
+				want = append(want, "FILE_UNUSED locked/sales/files/x.yaml:1:1 no resource names this file, and no document it names refers to it")
+			}
+			equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=locked/sales/"), want)
+		})
+	}
+}
+
+// A path through a symbolic link is FILE_LOCATION and is not listed past the
+// link, so a directory there that cannot be listed is no exit code 2, for a
+// named value and for a reference of a used document.
+func TestFilesLinkToAnUnlistableDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	for _, mode := range []os.FileMode{0o311, 0o000} {
+		for _, tt := range []struct {
+			name, openapi string
+			want          []string
+		}{
+			{name: "named", openapi: "specs/locked/x.json", want: []string{
+				`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/specs/locked/x.json" goes through the symbolic link "groups/billing/specs/locked"`,
+			}},
+			{name: "referred to", openapi: "specs/openapi.json"},
+		} {
+			t.Run(tt.name+" "+mode.String(), func(t *testing.T) {
+				filesRepo(t, map[string]string{
+					"groups/billing/group.yaml":         filesGroup(tt.openapi),
+					"groups/billing/specs/openapi.json": `{"openapi": "3.1.0", "components": {"schemas": {"T": {"$ref": "locked/x.json"}}}}`,
+					"shared/real/x.json":                `{"openapi": "3.1.0"}`,
+				})
+				symlink(t, "../../../shared/real", "groups/billing/specs/locked")
+				if err := os.Chmod("shared/real", mode); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { os.Chmod("shared/real", 0o755) })
+				equalFindings(t, validateFiles(t, "--platform", "platform/", "--source", "groups/"), tt.want)
+			})
+		}
+	}
+}
+
+// A value or a reference that goes through a link below its input into the
+// directory of an input still uses the file its text names when a directory
+// on the way after the link can be searched but not listed (spec 001, Files,
+// A wrong path still uses its file), also through a second link in that
+// directory into a subdirectory of an input, and next to a file input whose
+// directory is the one that cannot be listed: the mistake is one
+// FILE_LOCATION or none, without FILE_UNUSED, and a --changed-files line for
+// the file selects the group that names it, shown by its GROUP_OWNER. A
+// value that ends in "/", or a link whose target is written in another
+// letter case, names no file (Links and dot names), so the file is unused
+// and its line selects only itself, on every file system.
+func TestFilesLinkIntoAnUnlistableInput(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any directory")
+	}
+	group := func(name string) string {
+		return "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: " + name + "\nspec:\n  owner: team-" + name + "@example.com\n"
+	}
+	owner := `GROUP_OWNER groups/billing/group.yaml:6:10 owner: must be a single e-mail address without display name`
+	unused := `FILE_UNUSED locked/sales/files/x.yaml:1:1 no resource names this file, and no document it names refers to it`
+	through := func(p string) string {
+		return `FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/` + p + `" goes through the symbolic link "groups/billing/lk"`
+	}
+	mid := [][2]string{{"locked/mid", "sales/files"}}
+	for _, tt := range []struct {
+		// openapi is the value; with ref, it is files/spec.yaml, which
+		// refers to ref. links are links in locked, lk the target of
+		// groups/billing/lk, and o adds a file input in locked.
+		name, openapi, ref, file, lk string
+		links                        [][2]string
+		listable, o                  bool
+		want                         []string
+	}{
+		{name: "named", openapi: "lk/sales/files/x.yaml", file: "locked/sales/files/x.yaml",
+			want: []string{owner, through("lk/sales/files/x.yaml")}},
+		{name: "referred to", ref: "../lk/sales/files/x.yaml", file: "locked/sales/files/x.yaml",
+			want: []string{owner}},
+		{name: "named through a second link into another input", openapi: "lk/mid/x.yaml", file: "locked/sales/files/x.yaml",
+			links: mid, want: []string{owner, through("lk/mid/x.yaml")}},
+		{name: "named through a second link into its own input", openapi: "lk/back/x.yaml", file: "groups/billing/files/x.yaml",
+			links: [][2]string{{"locked/back", "../groups/billing/files"}}, want: []string{owner, through("lk/back/x.yaml")}},
+		{name: "referred to through a second link", ref: "../lk/mid/x.yaml", file: "locked/sales/files/x.yaml",
+			links: mid, want: []string{owner}},
+		{name: "named next to a file input in the unlistable directory", openapi: "lk/mid/x.yaml", file: "locked/sales/files/x.yaml",
+			links: mid, o: true, want: []string{owner, through("lk/mid/x.yaml")}},
+		{name: "named through a second link in another letter case", openapi: "lk/MID/x.yaml", file: "locked/sales/files/x.yaml",
+			links: mid, want: []string{owner, through("lk/MID/x.yaml"), unused}},
+		{name: "named with a trailing slash", openapi: "lk/mid/x.yaml/", file: "locked/sales/files/x.yaml",
+			links: mid, want: []string{owner, through("lk/mid/x.yaml"), unused}},
+		{name: "named through a link whose target is in another letter case", openapi: "lk/mid/x.yaml", file: "locked/sales/files/x.yaml",
+			links: [][2]string{{"locked/mid", "SALES/files"}}, want: []string{owner, through("lk/mid/x.yaml"), unused}},
+		{name: "named through a link to a link in another letter case", openapi: "lk/mid/x.yaml", file: "locked/sales/files/x.yaml",
+			links: [][2]string{{"locked/mid", "M2"}, {"locked/m2", "sales/files"}}, want: []string{owner, through("lk/mid/x.yaml"), unused}},
+		{name: "named through a listable link whose target is in another letter case", openapi: "lk/sales/files/x.yaml", file: "locked/sales/files/x.yaml",
+			lk: "../../LOCKED", listable: true, want: []string{owner, through("lk/sales/files/x.yaml"), unused}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			openapi := tt.openapi
+			files := map[string]string{
+				"locked/sales/group.yaml": group("sales"),
+				tt.file:                   filesOpenAPI,
+			}
+			if tt.ref != "" {
+				openapi = "files/spec.yaml"
+				files["groups/billing/files/spec.yaml"] = "openapi: 3.1.0\ninfo: { title: Invoices, version: 1.0.0 }\npaths: {}\ncomponents:\n  schemas:\n    T: { $ref: " + tt.ref + " }\n"
+			}
+			if tt.o {
+				files["locked/o.yaml"] = group("o")
+			}
+			files["groups/billing/group.yaml"] = strings.Replace(filesGroup(openapi), "owner: team-billing@example.com", "owner: Team <team-billing@example.com>", 1)
+			filesRepo(t, files)
+			lk := tt.lk
+			if lk == "" {
+				lk = "../../locked"
+			}
+			symlink(t, lk, "groups/billing/lk")
+			for _, l := range tt.links {
+				symlink(t, l[1], l[0])
+			}
+			if !tt.listable {
+				if err := os.Chmod("locked", 0o311); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { os.Chmod("locked", 0o755) })
+			}
+			inputs := []string{"--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=locked/sales/"}
+			if tt.o {
+				inputs = append(inputs, "--source", "o=locked/o.yaml")
+			}
+			equalFindings(t, validateFiles(t, inputs...), tt.want)
+			selects := []string{"groups/billing/group.yaml"}
+			if slices.Contains(tt.want, unused) {
+				selects = []string{tt.file}
+			}
+			wantFiles(t, tt.file, changedRun(t, tt.file+"\n", inputs...), selects)
+		})
+	}
+}
+
+// An input may be written in another letter case on a file system that
+// ignores case. A value that leaves it for an outer input still uses the
+// file its text names there, in the letter case the value writes (spec 001,
+// Files, A wrong path still uses its file, and Nested inputs), and the
+// line for that file selects the group.
+func TestFilesInputInAnotherLetterCaseUsesAnOuterFile(t *testing.T) {
+	for _, tt := range []struct {
+		name, value string
+		want        []string
+	}{
+		{name: "same letter case", value: "../specs/x.yaml", want: []string{
+			`FILE_LOCATION groups/Teams/billing/group.yaml:11:16 apis.invoices.openapi: "groups/Teams/specs/x.yaml" lies outside --source billing=groups/Teams/billing/`,
+		}},
+		{name: "another letter case", value: "../Specs/x.yaml", want: []string{
+			`FILE_LOCATION groups/Teams/billing/group.yaml:11:16 apis.invoices.openapi: "groups/Teams/Specs/x.yaml" lies outside --source billing=groups/Teams/billing/`,
+			`FILE_UNUSED groups/teams/specs/x.yaml:1:1 no resource names this file, and no document it names refers to it`,
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			filesRepo(t, map[string]string{
+				"groups/teams/billing/group.yaml": strings.Replace(filesGroup(tt.value), "owner: team-billing@example.com", "owner: Team <team-billing@example.com>", 1),
+				"groups/teams/specs/x.yaml":       filesOpenAPI,
+			})
+			if _, err := os.Stat("groups/Teams/billing/group.yaml"); err != nil {
+				t.Skip("the file system compares letter case")
+			}
+			inputs := []string{"--platform", "platform/", "--source", "groups/", "--source", "billing=groups/Teams/billing/"}
+			owner := `GROUP_OWNER groups/Teams/billing/group.yaml:6:10 owner: must be a single e-mail address without display name`
+			equalFindings(t, validateFiles(t, inputs...), append([]string{owner}, tt.want...))
+			selects := []string{"groups/Teams/billing/group.yaml"}
+			if len(tt.want) > 1 {
+				selects = []string{"groups/teams/specs/x.yaml"}
+			}
+			wantFiles(t, "groups/teams/specs/x.yaml", changedRun(t, "groups/teams/specs/x.yaml\n", inputs...), selects)
+		})
+	}
+}
+
+// The letter case of a link's target counts only below where a path
+// starts; what a link names is still what the operating system resolves
+// (spec 001, Files, Links and dot names). A target that the system cannot
+// resolve names nothing, so gwr never opens it: no exit code 2. A cycle
+// ends. A link in the path of an input itself is followed as the system
+// resolves it, also in another letter case. An absolute target is
+// compared like a relative one.
+func TestFilesLinkTargets(t *testing.T) {
+	draft := func(openapi string) string {
+		return strings.NewReplacer("name: billing", "name: draft", "invoices.example.com", "draft.example.com").Replace(filesGroup(openapi))
+	}
+	run := func(t *testing.T, stdin string, args ...string) (string, int) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		exit := run(append([]string{"validate", "--now", goldenNow}, args...), strings.NewReader(stdin), &stdout, &stderr)
+		if stderr.Len() > 0 {
+			t.Fatalf("exit %d, stderr %q", exit, stderr.String())
+		}
+		return stdout.String(), exit
+	}
+	t.Run("-f value through a target that is no directory", func(t *testing.T) {
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("files/a.yaml"), "groups/billing/files/a.yaml": filesOpenAPI, "drafts/x.yaml": filesOpenAPI, "drafts/b.yaml": draft("lk")})
+		for _, target := range []string{"x.yaml/", "x.yaml/.", "x.yaml/../x.yaml"} {
+			os.Remove("drafts/lk")
+			symlink(t, target, "drafts/lk")
+			got, exit := run(t, "", "--platform", "platform/", "--source", "groups/", "-f", "drafts/b.yaml")
+			if want := "drafts/b.yaml:11:16: error POLICY_FILE_NOT_FOUND apis.invoices.openapi: \"drafts/lk\" does not exist\n"; exit != exitFindings || !strings.HasPrefix(got, want) {
+				t.Errorf("%s: exit %d, output\n%s\nwant 1 and %q", target, exit, got, want)
+			}
+		}
+	})
+	t.Run("-f reference through a target that is no directory", func(t *testing.T) {
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("files/a.yaml"), "groups/billing/files/a.yaml": filesOpenAPI, "drafts/x.yaml": filesOpenAPI, "drafts/b.yaml": draft("spec.yaml"), "drafts/spec.yaml": filesOpenAPI + "components:\n  schemas:\n    T: { $ref: lk }\n"})
+		symlink(t, "x.yaml/", "drafts/lk")
+		if got, exit := run(t, "", "--platform", "platform/", "--source", "groups/", "-f", "drafts/b.yaml"); exit != exitOK {
+			t.Errorf("exit %d, output\n%s\nwant 0", exit, got)
+		}
+	})
+	t.Run("value through a target that is no directory", func(t *testing.T) {
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("files/lk/x.yaml"), "groups/billing/files/f.txt": "", "groups/billing/files/x.yaml": filesOpenAPI})
+		symlink(t, "f.txt/..", "groups/billing/files/lk")
+		equalFindings(t, validateFiles(t), []string{
+			`FILE_UNUSED groups/billing/files/x.yaml:1:1 no resource names this file, and no document it names refers to it`,
+			`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/files/lk/x.yaml" goes through the symbolic link "groups/billing/files/lk"`,
+		})
+	})
+	// chain links <prefix>0 to <prefix>n-1 in dir in a row, the last to
+	// target. 41 links are more than macOS (32) and Linux (40) follow, and
+	// fewer than filepath.EvalSymlinks does.
+	chain := func(t *testing.T, dir, prefix string, n int, target string) {
+		t.Helper()
+		for i := 0; i < n; i++ {
+			next := fmt.Sprintf("%s%d", prefix, i+1)
+			if i == n-1 {
+				next = target
+			}
+			symlink(t, next, filepath.Join(dir, fmt.Sprintf("%s%d", prefix, i)))
+		}
+	}
+	t.Run("-f value through more links than the system follows", func(t *testing.T) {
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("files/a.yaml"), "groups/billing/files/a.yaml": filesOpenAPI, "drafts/x.yaml": filesOpenAPI, "drafts/b.yaml": draft("c0")})
+		chain(t, "drafts", "c", 41, "x.yaml")
+		got, exit := run(t, "", "--platform", "platform/", "--source", "groups/", "-f", "drafts/b.yaml")
+		if want := "drafts/b.yaml:11:16: error POLICY_FILE_NOT_FOUND apis.invoices.openapi: \"drafts/c0\" does not exist\n"; exit != exitFindings || !strings.HasPrefix(got, want) {
+			t.Errorf("exit %d, output\n%s\nwant 1 and %q", exit, got, want)
+		}
+	})
+	t.Run("value into another input through more links than the system follows", func(t *testing.T) {
+		sales := strings.NewReplacer("name: billing", "name: sales", "invoices.example.com", "sales.example.com").Replace(filesGroup("../c0/files/x.yaml"))
+		filesRepo(t, map[string]string{"x/billing/group.yaml": filesGroup("files/a.yaml"), "x/billing/files/a.yaml": filesOpenAPI, "x/billing/files/x.yaml": filesOpenAPI, "x/sales/group.yaml": sales})
+		chain(t, "x", "c", 41, "billing")
+		inputs := []string{"--platform", "platform/", "--source", "billing=x/billing/", "--source", "sales=x/sales/"}
+		equalFindings(t, validateFiles(t, inputs...), []string{
+			`FILE_UNUSED x/billing/files/x.yaml:1:1 no resource names this file, and no document it names refers to it`,
+			`FILE_LOCATION x/sales/group.yaml:11:16 apis.invoices.openapi: "x/c0/files/x.yaml" lies outside --source sales=x/sales/`,
+		})
+	})
+	t.Run("value into another input through links above and below its directory", func(t *testing.T) {
+		sales := strings.NewReplacer("name: billing", "name: sales", "invoices.example.com", "sales.example.com").Replace(filesGroup("../c0/files/l0"))
+		filesRepo(t, map[string]string{"x/billing/group.yaml": filesGroup("files/a.yaml"), "x/billing/files/a.yaml": filesOpenAPI, "x/billing/files/x.yaml": filesOpenAPI, "x/sales/group.yaml": sales})
+		chain(t, "x", "c", 21, "billing")
+		chain(t, "x/billing/files", "l", 20, "x.yaml")
+		inputs := []string{"--platform", "platform/", "--source", "billing=x/billing/", "--source", "sales=x/sales/"}
+		equalFindings(t, validateFiles(t, inputs...), []string{
+			`FILE_UNUSED x/billing/files/x.yaml:1:1 no resource names this file, and no document it names refers to it`,
+			`FILE_LOCATION x/sales/group.yaml:11:16 apis.invoices.openapi: "x/c0/files/l0" lies outside --source sales=x/sales/`,
+		})
+		wantFiles(t, "x/billing/files/x.yaml", changedRun(t, "x/billing/files/x.yaml\n", inputs...), []string{"x/billing/files/x.yaml"})
+	})
+	t.Run("-f value back into its own linked directory", func(t *testing.T) {
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("files/a.yaml"), "groups/billing/files/a.yaml": filesOpenAPI, "drafts/x.yaml": filesOpenAPI,
+			"drafts/b1.yaml": draft("x.yaml"), "drafts/b2.yaml": draft("../dlnk/x.yaml"), "drafts/sub/b3.yaml": draft("../../dlnk/x.yaml")})
+		symlink(t, "Drafts", "dlnk")
+		if _, err := os.Stat("dlnk/x.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		for _, f := range []string{"dlnk/b1.yaml", "dlnk/b2.yaml", "dlnk/sub/b3.yaml"} {
+			if got, exit := run(t, "", "--platform", "platform/", "--source", "groups/", "-f", f); exit != exitOK {
+				t.Errorf("-f %s: exit %d, output\n%s\nwant 0", f, exit, got)
+			}
+		}
+	})
+	t.Run("lines through links the system does not resolve", func(t *testing.T) {
+		owner := func(s string) string {
+			return strings.Replace(s, "owner: team-billing@example.com", "owner: Team <team-billing@example.com>", 1)
+		}
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": owner(filesGroup("files/a.yaml")), "groups/billing/files/a.yaml": filesOpenAPI, "lnk/.keep": "", "a/.keep": "", "d/.keep": "", "ok/.keep": ""})
+		chain(t, "lnk", "c", 41, "../groups/billing")
+		chain(t, "a", "c", 21, "../d")
+		chain(t, "d", "b", 20, "../groups/billing")
+		chain(t, "ok", "c", 29, "../groups/billing")
+		wantFiles(t, "ok/c0/group.yaml", changedRun(t, "ok/c0/group.yaml\n"), []string{"groups/billing/group.yaml"})
+		lines := []string{"lnk/c0/group.yaml", "a/c0/b0/group.yaml"}
+		if err := os.Symlink("", "e"); err == nil {
+			lines = append(lines, "e/groups/billing/group.yaml")
+		}
+		for _, l := range lines {
+			wantFiles(t, l, changedRun(t, l+"\n"), nil)
+		}
+	})
+	t.Run("lines through an input's link in another letter case", func(t *testing.T) {
+		group := func(name, openapi string) string {
+			return strings.NewReplacer("name: billing", "name: "+name, "invoices.example.com", name+".example.com", "owner: team-billing@example.com", "owner: Team <team-"+name+"@example.com>").Replace(filesGroup(openapi))
+		}
+		filesRepo(t, map[string]string{"teams/billing/group.yaml": group("billing", "files/x.yaml"), "teams/billing/files/x.yaml": filesOpenAPI, "teams/billing/files/y.yaml": filesOpenAPI, "teams/sales/group.yaml": group("sales", "files/a.yaml"), "teams/sales/files/a.yaml": filesOpenAPI})
+		symlink(t, "teams/Billing", "lnk")
+		if _, err := os.Stat("lnk/group.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		// Links that no input runs through, to the input's link or through
+		// it, lead where it does.
+		os.Mkdir("docs", 0o755)
+		symlink(t, "../lnk", "docs/b")
+		symlink(t, "../lnk/files/x.yaml", "docs/api.yaml")
+		symlink(t, "lnk/files", "shared")
+		inputs := []string{"--platform", "platform/", "--source", "teams/", "--source", "billing=lnk/"}
+		billing := []string{"lnk/files/y.yaml", "lnk/group.yaml"}
+		for _, tt := range []struct {
+			line string
+			want []string
+		}{
+			{"lnk/group.yaml", billing},
+			{"lnk/files/x.yaml", billing},
+			{"lnk/files/y.yaml", []string{"lnk/files/y.yaml"}},
+			{"lnk/files/gone.yaml", billing},
+			{"docs/b/group.yaml", billing},
+			{"docs/api.yaml", billing},
+			{"shared/x.yaml", billing},
+			{"shared/y.yaml", []string{"lnk/files/y.yaml"}},
+		} {
+			wantFiles(t, tt.line, changedRun(t, tt.line+"\n", inputs...), tt.want)
+		}
+	})
+	t.Run("line through a link whose target names an input's link in another letter case", func(t *testing.T) {
+		group := func(name string) string {
+			return strings.NewReplacer("name: billing", "name: "+name, "invoices.example.com", name+".example.com", "owner: team-billing@example.com", "owner: Team <team@example.com>").Replace(filesGroup("files/a.yaml"))
+		}
+		filesRepo(t, map[string]string{"teams/billing/group.yaml": group("billing"), "teams/billing/files/a.yaml": filesOpenAPI, "teams/sales/group.yaml": group("sales"), "teams/sales/files/a.yaml": filesOpenAPI, "docs/.keep": ""})
+		symlink(t, "billing", "teams/current")
+		symlink(t, "../teams/Current", "docs/cur")
+		if _, err := os.Stat("docs/cur/group.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		inputs := []string{"--platform", "platform/", "--source", "teams/", "--source", "billing=teams/current/"}
+		for _, l := range []string{"docs/cur/group.yaml", "docs/cur"} {
+			target := strings.Replace(l, "docs/cur", "teams/Current", 1)
+			wantFiles(t, l, changedRun(t, l+"\n", inputs...), changedRun(t, target+"\n", inputs...))
+		}
+		if got := changedRun(t, "docs/cur/group.yaml\n", inputs...); !slices.Contains(got, "teams/sales/group.yaml") {
+			t.Errorf("docs/cur/group.yaml selects %q, want every group, as a path that does not exist below teams/", got)
+		}
+	})
+	t.Run("lines through a link outside the inputs' paths, target in another letter case", func(t *testing.T) {
+		group := func(name, openapi string) string {
+			return strings.NewReplacer("name: billing", "name: "+name, "invoices.example.com", strings.ReplaceAll(name, "/", "-")+".example.com", "owner: team-billing@example.com", "owner: Team <team@example.com>").Replace(filesGroup(openapi))
+		}
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": group("billing", "files/a.yaml"), "groups/billing/files/a.yaml": filesOpenAPI,
+			"groups/sales/group.yaml": group("sales", "files/openapi.yaml"), "groups/sales/files/openapi.yaml": filesOpenAPI,
+			"groups/sales/orders/group.yaml": group("sales/orders", "files/a.yaml"), "groups/sales/orders/files/a.yaml": filesOpenAPI, "docs/.keep": ""})
+		symlink(t, "../groups/sales/files/Openapi.yaml", "docs/api.yaml")
+		symlink(t, "groups/sales/Files", "sales-files")
+		symlink(t, "groups/Sales", "S2")
+		if _, err := os.Stat("docs/api.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		inputs := []string{"--platform", "platform/", "--source", "groups/", "--source", "sales=groups/sales/"}
+		for _, tt := range [][2]string{
+			{"docs/api.yaml", "groups/sales/files/Openapi.yaml"},
+			{"sales-files/openapi.yaml", "groups/sales/Files/openapi.yaml"},
+			{"S2/gone.yaml", "groups/Sales/gone.yaml"},
+		} {
+			wantFiles(t, tt[0], changedRun(t, tt[0]+"\n", inputs...), changedRun(t, tt[1]+"\n", inputs...))
+		}
+		if got := changedRun(t, "docs/api.yaml\n", inputs...); !slices.Contains(got, "groups/sales/orders/group.yaml") {
+			t.Errorf("docs/api.yaml selects %q, want sales with its subgroup, as a path that does not exist below the bound source", got)
+		}
+	})
+	t.Run("cycle", func(t *testing.T) {
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("c0/x.yaml")})
+		symlink(t, "c1", "groups/billing/c0")
+		symlink(t, "c0", "groups/billing/c1")
+		equalFindings(t, validateFiles(t), []string{
+			`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/c0/x.yaml" goes through the symbolic link "groups/billing/c0"`,
+		})
+	})
+	t.Run("absolute target", func(t *testing.T) {
+		dir := filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("abs/x.yaml"), "groups/billing/files/x.yaml": filesOpenAPI})
+		symlink(t, filepath.Join(dir, "groups", "billing", "files"), "groups/billing/abs")
+		equalFindings(t, validateFiles(t), []string{
+			`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/abs/x.yaml" goes through the symbolic link "groups/billing/abs"`,
+		})
+		wantFiles(t, "groups/billing/files/x.yaml", changedRun(t, "groups/billing/files/x.yaml\n"), []string{"groups/billing/group.yaml"})
+	})
+	t.Run("line through a link outside the inputs' paths with an absolute target", func(t *testing.T) {
+		owner := strings.Replace(filesGroup("files/a.yaml"), "owner: team-billing@example.com", "owner: Team <team-billing@example.com>", 1)
+		dir := filesRepo(t, map[string]string{"groups/billing/group.yaml": owner, "groups/billing/files/a.yaml": filesOpenAPI})
+		symlink(t, filepath.Join(dir, "groups", "billing"), "cur")
+		for _, l := range []string{"cur/group.yaml", "cur/files/a.yaml", "cur"} {
+			wantFiles(t, l, changedRun(t, l+"\n"), []string{"groups/billing/group.yaml"})
+		}
+	})
+	t.Run("input path through a link in another letter case", func(t *testing.T) {
+		sales := strings.NewReplacer("name: billing", "name: sales", "invoices.example.com", "sales.example.com", "owner: team-billing@example.com", "owner: Team <team-sales@example.com>").Replace(filesGroup("../../lnk/files/x.yaml"))
+		filesRepo(t, map[string]string{
+			"teams/billing/group.yaml":   filesGroup("files/a.yaml"),
+			"teams/billing/files/a.yaml": filesOpenAPI,
+			"teams/billing/files/x.yaml": filesOpenAPI,
+			"groups/sales/group.yaml":    sales,
+			"drafts/b.yaml":              draft("../lnk/files/x.yaml"),
+		})
+		symlink(t, "Teams/billing", "lnk")
+		if _, err := os.Stat("lnk/group.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		inputs := []string{"--platform", "platform/", "--source", "billing=lnk/", "--source", "sales=groups/sales/"}
+		equalFindings(t, validateFiles(t, inputs...), []string{
+			`GROUP_OWNER groups/sales/group.yaml:6:10 owner: must be a single e-mail address without display name`,
+			`FILE_LOCATION groups/sales/group.yaml:11:16 apis.invoices.openapi: "lnk/files/x.yaml" lies outside --source sales=groups/sales/`,
+		})
+		wantFiles(t, "lnk/files/x.yaml", changedRun(t, "lnk/files/x.yaml\n", inputs...), []string{"groups/sales/group.yaml"})
+		if got, exit := run(t, "", append(inputs, "-f", "drafts/b.yaml")...); exit != exitOK {
+			t.Errorf("-f through the link: exit %d, output\n%s\nwant 0", exit, got)
+		}
+	})
 }
 
 // A resource that -f adds reads the files it names wherever they lie, so
@@ -618,7 +1119,7 @@ func TestScopePipedDataFile(t *testing.T) {
 	for _, piped := range []string{"groups/billing/broken.yaml", broken} {
 		var stdout, stderr bytes.Buffer
 		exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/", "--now", goldenNow, "-f", piped}, strings.NewReader(""), &stdout, &stderr)
-		want := piped + ":2:1: error LOAD_YAML the file is not valid YAML\n1 error, 0 warnings in 1 file\n"
+		want := piped + ":2:1: error LOAD_YAML the file is not valid YAML\n1 error, 0 warnings in 1 file (scope: files " + piped + "; environments: none)\n"
 		if exit != 1 || stdout.String() != want || stderr.Len() > 0 {
 			t.Errorf("-f %s: exit %d, stdout %q, stderr %q; want 1, %q", piped, exit, stdout.String(), stderr.String(), want)
 		}

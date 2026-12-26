@@ -1,6 +1,9 @@
 package index
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/source"
@@ -52,6 +55,76 @@ func (ix *Index) EnvironmentNamed(name string) Status {
 	return NotFound
 }
 
+// EnvironmentNames returns the name of every Environment among the inputs,
+// sorted, also of one the load stage leaves out.
+func (ix *Index) EnvironmentNames() []string {
+	names := map[string]bool{}
+	for name := range ix.Environments {
+		names[name] = true
+	}
+	for id := range ix.targets {
+		if id.Kind == model.KindEnvironment {
+			names[id.Name] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(names))
+}
+
+// OverrideLeftOut reports whether the load stage leaves out every
+// GroupOverride of a group for the environment of the variant, always false
+// for the base and for the result of Unmerged.
+func (ix *Index) OverrideLeftOut(group string) bool {
+	return !ix.Base && !ix.unmerged && !ix.overrides[group] && ix.targets[model.Identity{Kind: model.KindGroupOverride, GroupPath: group, Environment: ix.Env}]
+}
+
+// Overridden reports whether a GroupOverride of a group is merged into the
+// variant.
+func (ix *Index) Overridden(group string) bool {
+	_, ok := ix.Groups[group]
+	return ok && ix.overrides[group]
+}
+
+// Unmerged returns the variant of an environment with every group.yaml as
+// it is: what holds in the environment without any override of it (spec
+// 002, Overrides). base is the index of the base variant.
+func (ix *Index) Unmerged(base *Index) *Index {
+	out := *ix
+	out.Groups = base.Groups
+	out.overridden, out.overrides, out.unmerged = nil, nil, true
+	return &out
+}
+
+// InterfaceKnown reports whether the interface of a definition is known: no
+// SCHEMA finding lies in it outside the configSchema (spec 002, What is
+// left out).
+func (ix *Index) InterfaceKnown(d *model.PolicyDefinition) bool {
+	return d.Interface.Set() && !ix.brokenInterfaces[d]
+}
+
+// BindingLeftOut reports whether the load stage leaves out every
+// PolicyBinding of a name, so that it is not known what it requires.
+func (ix *Index) BindingLeftOut() bool {
+	for id := range ix.targets {
+		if id.Kind == model.KindPolicyBinding && ix.PolicyBindings[id.Name] == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// LostGroups returns the groups that have a document among the inputs but
+// no usable Group, sorted: those whose every Group the load stage leaves
+// out, and those that only a GroupOverride names, used or left out.
+func (ix *Index) LostGroups() []string {
+	lost := maps.Clone(ix.ungrouped)
+	for id := range ix.targets {
+		if _, active := ix.Groups[id.Name]; id.Kind == model.KindGroup && !active {
+			lost[id.Name] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(lost))
+}
+
 // Client looks up a client in a group: unknown if the group's clients are.
 // A client with a SCHEMA finding still exists.
 func Client(g *model.Group, name string) Status {
@@ -95,6 +168,44 @@ func (ix *Index) Definition(r model.DefinitionRef) (*model.PolicyDefinition, Sta
 		return active[len(active)-1], Found
 	}
 	return ix.matching(r.Name, r.Matches)
+}
+
+// DefinitionLeftOut reports whether the load stage leaves out every
+// document of a PolicyDefinition whose identity can be read, so that
+// nothing is known of it. A copy left out next to an active one, with the
+// same name and version, does not count (spec 002, What is left out).
+func (ix *Index) DefinitionLeftOut() bool {
+	for name, versions := range ix.leftDefinitions {
+		for _, v := range versions {
+			if !slices.ContainsFunc(ix.Definitions[name], func(d *model.PolicyDefinition) bool { return d.ID.Version == v }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// MatchingDefinitions returns every active definition that a reference
+// without prefix matches, by version; all is false if more may match: one
+// that the load stage leaves out, or one of the name whose version has
+// another form.
+func (ix *Index) MatchingDefinitions(r model.DefinitionRef) (ds []*model.PolicyDefinition, all bool) {
+	all = true
+	var versions []string
+	for _, d := range ix.Definitions[r.Name] {
+		versions = append(versions, d.ID.Version)
+		if r.Matches(d.ID.Version) {
+			ds = append(ds, d)
+		} else if !model.ValidVersion(d.ID.Version) {
+			all = false
+		}
+	}
+	for _, v := range ix.leftDefinitions[r.Name] {
+		if !slices.Contains(versions, v) && (r.Matches(v) || !model.ValidVersion(v)) {
+			all = false
+		}
+	}
+	return ds, all
 }
 
 // HighestDefinition looks up the definition of a name with the highest

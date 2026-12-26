@@ -1,0 +1,3 @@
+groups/billing/group.yaml:14:16: warning POLICY_DUPLICATE_IN_CHAIN apis.invoices.policies[1].ref: definition "rate-limit" is also in apis.invoices.policies[0], and neither has an id
+groups/billing/group.yaml:14:16: error REF_CROSS_GROUP apis.invoices.policies[1].ref: a reference across groups (<group-path>:<name>) is not allowed here
+1 error, 1 warning in 3 files

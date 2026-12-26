@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: all
+spec:
+  selector: {}
+  require:
+    - { category: authentication, oneOf: [jwt@1, broken@1, unknown@1, headers] }
+    - { category: validation, oneOf: [headers@1], phase: custom }
+  reason: An example

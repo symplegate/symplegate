@@ -93,28 +93,23 @@ func (m *merger) merge(base, over *source.Node, location []string, path string) 
 		return m.mapping(base, over, location, path)
 	case source.Sequence:
 		if len(over.Content) != len(base.Content) {
-			m.problem(over, "%s: has %s and the Group %s; an override keeps the length of a list", path, items(len(over.Content)), items(len(base.Content)))
+			m.problem(over, "%s: has %s and the Group %s; an override keeps the length of a list", path, count(len(over.Content)), count(len(base.Content)))
 			return base
 		}
 		if isRoutes(location) {
 			return m.routes(base, over, location, path)
 		}
-		return m.items(base, over, location)
+		return items(over)
 	}
 	return over
 }
 
 // items returns the list of the override, of the same length as that of
-// the group; an item that a SCHEMA finding leaves out of either document
-// stays the item of the group.
-func (m *merger) items(base, over *source.Node, location []string) *source.Node {
-	out := &source.Node{Kind: over.Kind, Tag: over.Tag, File: over.File, Line: over.Line, Column: over.Column, Content: slices.Clone(over.Content)}
-	for i := range out.Content {
-		if l := child(location, strconv.Itoa(i)); m.o.BaseUnknown(l) || m.o.OverrideUnknown(l) {
-			out.Content[i] = base.Content[i]
-		}
-	}
-	return out
+// the group. An item that a SCHEMA finding leaves out of either document
+// stays unknown at its location, and the item of the group does not take
+// its place, so that no other item of the override changes its meaning.
+func items(over *source.Node) *source.Node {
+	return &source.Node{Kind: over.Kind, Tag: over.Tag, File: over.File, Line: over.Line, Column: over.Column, Content: slices.Clone(over.Content)}
 }
 
 func (m *merger) mapping(base, over *source.Node, location []string, path string) *source.Node {
@@ -143,7 +138,7 @@ func (m *merger) mapping(base, over *source.Node, location []string, path string
 // the override replace those of the group, but each keeps the drop of the
 // route at its position in the group.
 func (m *merger) routes(base, over *source.Node, location []string, path string) *source.Node {
-	out := m.items(base, over, location)
+	out := items(over)
 	for i, item := range over.Content {
 		l := child(location, strconv.Itoa(i))
 		if m.o.OverrideUnknown(l) || m.o.BaseUnknown(l) || item.Kind != source.Mapping || base.Content[i].Kind != source.Mapping {
@@ -212,7 +207,7 @@ func mayAdd(location []string) bool {
 	return false
 }
 
-func items(n int) string {
+func count(n int) string {
 	if n == 1 {
 		return "1 item"
 	}

@@ -1,11 +1,16 @@
-// Package report writes findings in the output formats of spec 001: text and
-// JSON. It receives findings that are already sorted.
+// Package report writes findings in the output formats of spec 001: text,
+// JSON and JUnit. It receives findings that are already sorted.
 package report
 
 import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 )
@@ -14,26 +19,99 @@ import (
 type Summary struct {
 	Errors   int
 	Warnings int
-	// Files counts the resource files and -f inputs in scope.
-	Files int
+	// Files are the paths of the resource files and -f inputs in scope,
+	// sorted; summary.files counts them.
+	Files []string
+	// Scope is the parenthesis of the text summary, nil when neither
+	// --group, -f, --changed-files nor --env is given.
+	Scope *Scope
+}
+
+// Scope describes what a run checked (spec 001, Output).
+type Scope struct {
+	// Groups are the --group values without a leading "/", Files the -f
+	// inputs as findings write them, in the order given; Changed is true
+	// with --changed-files.
+	Groups  []string
+	Files   []string
+	Changed bool
+	// Environments are the environments checked for at least one unit in
+	// scope, sorted; AllEnvironments is true if that is every Environment.
+	Environments    []string
+	AllEnvironments bool
 }
 
 // NewSummary counts the findings; info findings are not counted.
-func NewSummary(fs []finding.Finding, files int) Summary {
+func NewSummary(fs []finding.Finding, files []string, scope *Scope) Summary {
 	c := finding.Count(fs)
-	return Summary{Errors: c.Errors, Warnings: c.Warnings, Files: files}
+	return Summary{Errors: c.Errors, Warnings: c.Warnings, Files: files, Scope: scope}
 }
 
 // WriteText writes one line per finding and the summary line.
 func WriteText(w io.Writer, fs []finding.Finding, s Summary) error {
 	for _, f := range fs {
-		if _, err := fmt.Fprintf(w, "%s:%d:%d: %s %s %s\n", f.File, f.Line, f.Column, f.Severity, f.Code, f.Message); err != nil {
+		if _, err := fmt.Fprintln(w, oneLine(fmt.Sprintf("%s:%d:%d: %s %s %s", f.File, f.Line, f.Column, f.Severity, f.Code, f.Message))); err != nil {
 			return err
 		}
 	}
-	_, err := fmt.Fprintf(w, "%s, %s in %s\n",
-		count(s.Errors, "error"), count(s.Warnings, "warning"), count(s.Files, "file"))
+	line := fmt.Sprintf("%s, %s in %s",
+		count(s.Errors, "error"), count(s.Warnings, "warning"), count(len(s.Files), "file"))
+	if s.Scope != nil {
+		line += " " + s.Scope.text()
+	}
+	_, err := fmt.Fprintln(w, oneLine(line))
 	return err
+}
+
+// oneLine writes control characters and line separators as escapes, so that
+// a name with a line break in it stays on its line.
+func oneLine(s string) string {
+	var b strings.Builder
+	for len(s) > 0 {
+		r, n := utf8.DecodeRuneInString(s) // a byte that is no UTF-8 stays as it is
+		if unicode.In(r, unicode.Cc, unicode.Zl, unicode.Zp) {
+			b.WriteString(strings.Trim(strconv.QuoteRuneToASCII(r), "'"))
+		} else {
+			b.WriteString(s[:n])
+		}
+		s = s[n:]
+	}
+	return b.String()
+}
+
+// text is the parenthesis of the summary line: (scope: <scope>;
+// environments: <environments>).
+func (s *Scope) text() string {
+	var parts []string
+	if len(s.Groups) > 0 {
+		groups := slices.Clone(s.Groups)
+		slices.Sort(groups)
+		parts = append(parts, "groups "+strings.Join(slices.Compact(groups), ", "))
+	}
+	if len(s.Files) > 0 {
+		var files []string
+		for _, f := range s.Files {
+			if !slices.Contains(files, f) {
+				files = append(files, f)
+			}
+		}
+		parts = append(parts, "files "+strings.Join(files, ", "))
+	}
+	if s.Changed {
+		parts = append(parts, "changed files")
+	}
+	scope := "all"
+	if len(parts) > 0 {
+		scope = strings.Join(parts, ", ")
+	}
+	envs := "none"
+	switch {
+	case s.AllEnvironments:
+		envs = "all"
+	case len(s.Environments) > 0:
+		envs = strings.Join(s.Environments, ", ")
+	}
+	return "(scope: " + scope + "; environments: " + envs + ")"
 }
 
 func count(n int, noun string) string {
@@ -69,7 +147,7 @@ type jsonReport struct {
 func WriteJSON(w io.Writer, fs []finding.Finding, s Summary) error {
 	r := jsonReport{
 		Findings: make([]jsonFinding, 0, len(fs)),
-		Summary:  jsonSummary(s),
+		Summary:  jsonSummary{Errors: s.Errors, Warnings: s.Warnings, Files: len(s.Files)},
 	}
 	for _, f := range fs {
 		r.Findings = append(r.Findings, jsonFinding{

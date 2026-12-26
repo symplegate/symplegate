@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/b-limits.yaml",
+      "line": 9,
+      "column": 36,
+      "message": "require[0].config.per: sets another value than binding a-limits on the same level on 3 routes (first: billing:invoices default) (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  labels: {}
+spec:
+  selector: {}
+  require:
+    - ref: rate-limit@1
+  reason: An example

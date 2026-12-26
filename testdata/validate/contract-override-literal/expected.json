@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/key.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "overrides: with plan gold, rateLimit: burst is required with this per (in prod)"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/contracts/key.yaml",
+      "line": 7,
+      "column": 32,
+      "message": "overrides.token: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/plan.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "overrides: with plan gold, rateLimit: burst is required with this per (in prod)"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 21,
+      "column": 50,
+      "message": "apis.invoices.plans.gold.rateLimit.token: must be a reference { credential: <path> } to the secret store"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 7
+  }
+}

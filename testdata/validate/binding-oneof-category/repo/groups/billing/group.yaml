@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    all:
+      selector: {}
+      require: [{ category: authentication, oneOf: [headers@1] }]
+      reason: An example
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies: [{ ref: headers@1 }]

@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: require
+spec:
+  selector: {}
+  require:
+    - { ref: request@1, phase: pre-client }  # 1.1.0 is left out
+    - { ref: request@1.0.0, id: a, phase: pre-client }
+    - { ref: broken@1, phase: nowhere }
+    - { ref: unknown@1, phase: nowhere }
+    - { ref: unknown@1, id: b, directions: [request], phase: nowhere }
+    - { ref: unknown@1, id: c, phase: { request: nowhere } }
+    - { ref: request@1.0.0, policy: named, phase: nowhere }
+    - { ref: request@1.0.0, id: d, directions: [response], phase: auth }
+    - { policy: response, phase: auth }
+    - { policy: response, directions: [request], phase: auth }
+  reason: An example

@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "LABEL_VALUE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 55,
+      "message": "apis.invoices.labels.pci: must be a value of the LabelDefinition: true"
+    },
+    {
+      "code": "LABEL_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 5,
+      "message": "apis.orders: label \"data-class\" is required"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 38,
+      "message": "apis.reports.labels.tier: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/label-definitions/data-class.yaml",
+      "line": 7,
+      "column": 26,
+      "message": "values[1]: must be a name of lower-case letters, digits and hyphens, at most 63 characters"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/label-definitions/pci.yaml",
+      "line": 8,
+      "column": 13,
+      "message": "required: must be true or false"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/label-definitions/tier.yaml",
+      "line": 7,
+      "column": 11,
+      "message": "values: must be a list"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/label-definitions/zone.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 6
+  }
+}

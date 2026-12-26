@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: short
+spec:
+  environments: [unknown]
+  selector: { gatewright.org/group: billing/orders }
+  forbid: { capabilities: [logs-body] }
+  reason: An example

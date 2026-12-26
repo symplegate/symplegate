@@ -1,0 +1,24 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: invoices
+spec:
+  ref: ident
+  mode: replace
+  scope:
+    api: billing:invoices
+  replacement: { ref: hmac@1 }
+  expires: 2027-09-30
+  reason: An example
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: reports
+spec:
+  ref: ident
+  mode: skip
+  scope:
+    api: billing:reports
+  expires: 2027-09-30
+  reason: An example

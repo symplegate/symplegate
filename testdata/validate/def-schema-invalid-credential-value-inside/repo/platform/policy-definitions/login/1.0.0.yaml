@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: login
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        auth:
+          type: object
+          additionalProperties: { type: object, additionalProperties: { type: string, x-type: duration } }
+          properties: { file: { x-type: file } }
+          allOf: [{ properties: { token: { x-type: credential, additionalProperties: { x-type: file } } } }]
+          default: { token: { s3cr3t: hunter2 }, other: { wait: long } }
+          examples: [{ token: { credential: kv/app } }]
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

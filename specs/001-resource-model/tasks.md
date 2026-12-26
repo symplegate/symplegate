@@ -40,7 +40,7 @@ Work through in order, one pull request per section. Tick off each task when its
 - [x] Findings `GROUP_MISSING`, `GROUP_SEGMENT`, `GROUP_DEPTH`
 - [x] Scope units on every finding: the group, the contract, the platform resource by kind and identity, or the file
 - [x] A file below an input that cannot be read: exit code 2
-- [x] Count the resource files for `summary.files`; `valid-examples` then reports 11 files
+- [x] Count the resource files for `summary.files`; `valid-examples` then reports 11 files, and 13 with the two that spec 002 adds
 - [x] Cases for criterion 1: the resources of `valid-examples` in another arrangement, and read with one source per group
 
 ## Schema
@@ -105,16 +105,17 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Changed files and context
 
-- [ ] `--changed-files`: read changed paths from a file or standard input and look each up in the inventory; map a resource file by the kinds of its resources, a data file by the resources that name it, and a path that does not exist by its input; one test per row of the table; unreadable input and `-f -` with `--changed-files -`: exit code 2
-- [ ] `--context platform`; finding `SCOPE_UNCHECKED` with severity `info`; an invalid `--context` value: exit code 2
+- [x] `--changed-files`: read changed paths from a file or standard input and look each up in the inventory; map a resource file by the kinds of its resources, a data file by the resources that name it, and a path that does not exist by its input; one test per row of the table; unreadable input and `-f -` with `--changed-files -`: exit code 2 (rows: `changed-marked-all` (the line `.`), `changed-identity-renamed` and `changed-identity-renamed-group` (a change of identity in place), `changed-group`, `changed-override`, `changed-contract`, `changed-environment`, `changed-definition`, `changed-definition-rate-limit`, `changed-platform-resource`, `changed-data-used`, `changed-data-through-document`, `changed-data-unused`, `changed-deleted-bound`, `changed-deleted-unbound`, `changed-deleted-platform`, `changed-load-yaml-bound`, `changed-load-yaml-unbound`, `changed-load-yaml-platform`, `changed-no-identity`, `changed-no-identity-unbound`, `changed-no-identity-platform`, `changed-nothing`; what the rows select and environments per unit: `changed-definition-rate-limit-contract`, `changed-definition-rate-limit-context`, `changed-override-unknown-env`, `changed-override-unknown-env-other`, `changed-override-left-out-env`, `changed-data-unused-bound`, `changed-several`, `changed-several-rows`, `changed-several-resources`, `changed-env-per-unit`, `changed-env-per-unit-side`, `changed-env-narrow`, `changed-env-suffix`, `TestContractEnvironments`, `TestChangedDefinitionReferences`, `TestChangedDataFiles`, `TestChangedUnreadableDocuments`, `TestChangedNamedAcrossInputs`, `TestChangedDefinitionReferencesWithoutIdentity`; reading the list: `TestParse`, `TestParseErrors`, `TestChangedLineForms`, `TestChangedInputsOfAPath`, `TestChangedLinks`, `TestChangedLetterCase`, `TestChangedSpellings`, `TestChangedDotFileInput`, `TestChangedUnlistable`, `TestChangedPiped`; exit code 2 and its order: `TestScopeExitCode2`, `TestScopeOrderOfExitCode2`, `TestChangedListExitCode2`, `TestChangedOrderOfExitCode2`)
+- [x] `--context platform`; finding `SCOPE_UNCHECKED` with severity `info`; an invalid `--context` value: exit code 2 (`context-platform`, `context-platform-changed`, `TestContextPlatform`, `TestScopeExitCode2`)
 
 ## Report and acceptance
 
-- [ ] JUnit writer and `--format junit`, added to the leak test; scope and environments in the text summary
-- [ ] The meta test also fails when one of the 56 codes of `spec.md` is not defined
-- [ ] Performance test (50 groups, 200 clients, 100 APIs, 500 contracts) under 2 seconds
-- [ ] Run without Git, outside a Git repository
-- [ ] Every acceptance criterion names its test; set status in `spec.md` to "implemented"
+- [x] JUnit writer and `--format junit`, added to the leak tests; scope and environments in the text summary (`TestWriteJUnit`, `TestWriteJUnitEscapesEveryValue`, `TestScopeInTheSummary`, `scope-summary-no-environment`, `scope-summary-left-out-environment`, `scope-pipe-left-out-environments`, `TestScopeSummaryOfPipedInputs`, `expected.txt` of `scope-pipe-written-dir`, `expected.xml` in `valid-examples`, `contract-plan`, `contract-expired`, `context-platform`, `load-yaml-syntax`, `scope-pipe-contract`, `policy-credential-literal-masked`; `expected.txt` in the scope cases)
+- [x] The meta test also fails when one of the 56 codes of `spec.md` is not defined (`TestSpecCodesAreDefined`)
+- [x] Cases for clauses that had no case holding only their code (`load-name-entry-keys`, `policy-duplicate-in-chain-lists`, `override-structure-key-name`), for criterion 28 in files and directories named freely (`names-arranged`), and the scope checks of criteria 14, 17 and 20 (`TestContextPlatformWithoutStrict`; an unrelated contract in `changed-override` and `changed-deleted-bound`; an override for prod in `scope-group-env`)
+- [x] Performance test (50 groups, 200 clients, 100 APIs, 500 contracts) under 2 seconds (`TestPerformance`)
+- [x] Run without Git, outside a Git repository (`TestWithoutGit`, CI job `smoke`)
+- [x] Every acceptance criterion names its test; set status in `spec.md` to "implemented" (see the table below)
 
 ## Acceptance criteria by section
 
@@ -133,3 +134,39 @@ Work through in order, one pull request per section. Tick off each task when its
 | 14, 17 | Changed files and context |
 | 26, 27 | Files |
 | 7 (JUnit), 12, 19, 28 | Report and acceptance |
+
+## Acceptance criteria and their tests
+
+Golden cases are those of `testdata/validate/`, run by `TestGolden`; the other names are Go tests or CI jobs.
+
+| Criterion | Tests |
+| --- | --- |
+| 1 | `valid-examples`, `valid-examples-arranged`, `valid-examples-per-group`; CI job `smoke` |
+| 2 | `TestEveryDefinedCodeHasACase`, `TestSpecCodesAreDefined`; a clause whose finding always comes with another (decided in criterion 2): `policy-duplicate-in-chain-prefix`; clauses a repository cannot hold: `TestFilesSymbolicLink` and the other table tests in `cmd/gwr/files_test.go`, `changed_test.go` and `internal/load` |
+| 3 | `contract-plan`, `contract-expired-still-checked` |
+| 4 | `source-group-contract`, `source-group-group`, `source-group-unbound`, `source-kind` |
+| 5 | `override-structure-key` |
+| 6 | `plan-rate-limit-override` |
+| 7 | `policy-credential-literal`, `policy-credential-literal-masked` (with `expected.xml`); `TestCredentialValuesNeverAppear` in text, JSON and JUnit |
+| 8 | `contract-expired`, `contract-expired-strict`; `TestValidateExitCodesWithFindings` |
+| 9 | CI job `test-offline` (sandbox without network, and the traced sockets of the tests of `cmd/gwr`); `make guard-imports` for linux, darwin and windows on amd64 and arm64, and for the binary of `make build` (imports, cgo, code that is not Go and Go files only a cgo build compiles, direct system calls, and the socket functions each binary links) |
+| 10 | `def-service-image-conflict`, `def-service-image-conflict-schema`, `schema-local-digest` |
+| 11 | `TestExportedSchemasAgreeWithTheGoldenCases`, `TestExportedDatesWithoutFormatAssertion`, `TestSchemaExportWritesTheFiles` |
+| 12 | `TestPerformance` |
+| 13 | `scope-group`, `TestScopeGroupHidesOtherGroups` |
+| 14 | `context-platform` (with `--strict`), `TestContextPlatformWithoutStrict`, `TestContextPlatform` |
+| 15 | `scope-pipe-contract` |
+| 16 | `scope-pipe-host`, `scope-pipe-host-file`, `scope-pipe-host-group` |
+| 17 | `changed-override`, `changed-deleted-bound` (each with a contract that references neither group) |
+| 18 | `TestValidateExitCode2`, `TestScopeOrderOfExitCode2` |
+| 19 | `TestWithoutGit`; CI job `smoke`; `make guard-imports` for linux, darwin and windows on amd64 and arm64, and for the binary of `make build` (no `os/exec`, no direct system call, and no function each binary links starts a program); the traced programs of `test-offline` |
+| 20 | `scope-group-env`, `TestScopeListForms` (findings and text summary) |
+| 21 | `group-owner-missing`, `valid-examples` |
+| 22 | `group-depth`, `group-segment`, `group-named-files`, `group-missing` |
+| 23 | `ref-form-contract-client` |
+| 24 | `trust-signer-unknown`, `valid-examples` |
+| 25 | `load-duplicate`, `TestTheFirstDuplicateIsUsed` |
+| 26 | `file-location`, `file-override-directory`, `TestResolve` |
+| 27 | `file-unused` |
+| 28 | `names-arranged`, `valid-examples-arranged`, `valid-examples-per-group`, `group-named-files`, `changed-several-resources` |
+| 29 | `schema-override-name`, `schema-override-name-and-group`, `group-missing-override` |

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DROP_REQUIRED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 18,
+      "message": "apis.invoices.routes[0].drop[0]: binding baseline requires the policy \"jwt-auth\"; leaving it out needs an exemption on billing:invoices GET /health (in prod)"
+    },
+    {
+      "code": "RESOLVE_DROP_UNKNOWN",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 18,
+      "message": "apis.invoices.routes[0].drop[0]: neither the API nor a binding has the policy \"jwt-auth\" on billing:invoices GET /health (in test)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 5
+  }
+}

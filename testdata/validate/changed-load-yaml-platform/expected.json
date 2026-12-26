@@ -1,0 +1,105 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_PLAN",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales/orders/orders-app.invoices.yaml",
+      "line": 6,
+      "column": 9,
+      "message": "plan \"platinum\" does not exist in api invoices"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 12,
+      "column": 22,
+      "message": "apis.tls.upstreamTls: needs an https upstream (in prod)"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.test.yaml",
+      "line": 8,
+      "column": 22,
+      "message": "apis.tls.upstreamTls: needs an https upstream (in test)"
+    },
+    {
+      "code": "GROUP_OWNER",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 7,
+      "column": 10,
+      "message": "owner: must be a single e-mail address without display name"
+    },
+    {
+      "code": "GROUP_OWNER",
+      "severity": "error",
+      "file": "groups/billing/reports/group.yaml",
+      "line": 6,
+      "column": 10,
+      "message": "owner: must be a single e-mail address without display name"
+    },
+    {
+      "code": "GROUP_OWNER",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 6,
+      "column": 10,
+      "message": "owner: must be a single e-mail address without display name"
+    },
+    {
+      "code": "CONTRACT_PLAN",
+      "severity": "error",
+      "file": "groups/sales/orders/contracts/billing/billing-app.orders.yaml",
+      "line": 6,
+      "column": 9,
+      "message": "plan \"platinum\" does not exist in api orders"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/sales/orders/group.prod.yaml",
+      "line": 8,
+      "column": 25,
+      "message": "apis.orders.upstreamTls: needs an https upstream (in prod)"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/sales/orders/group.test.yaml",
+      "line": 8,
+      "column": 25,
+      "message": "apis.orders.upstreamTls: needs an https upstream (in test)"
+    },
+    {
+      "code": "GROUP_OWNER",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 6,
+      "column": 10,
+      "message": "owner: must be a single e-mail address without display name"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/policies/broken.yaml",
+      "line": 2,
+      "column": 1,
+      "message": "the file is not valid YAML"
+    },
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "platform/policies/strict-jwt.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: definition \"gwr-jwt\" has no version that matches gwr-jwt@9"
+    }
+  ],
+  "summary": {
+    "errors": 12,
+    "warnings": 0,
+    "files": 20
+  }
+}

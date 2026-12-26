@@ -8,15 +8,19 @@ import (
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
 // The codes of the rules on definitions (spec 001, Policies and
-// definitions). They run once, because definitions are platform resources.
+// definitions; spec 002, Bindings and definitions). They run once, because
+// definitions are platform resources.
 var (
 	codeDefWhen                 = finding.Define("DEF_WHEN")
 	codeDefPhase                = finding.Define("DEF_PHASE")
 	codeDefServiceImageConflict = finding.Define("DEF_SERVICE_IMAGE_CONFLICT")
+	codeDefMerge                = finding.Define("DEF_MERGE")
+	codeDefFactUnprovided       = finding.Define("DEF_FACT_UNPROVIDED")
 )
 
 // definitions returns every active definition by name and version.
@@ -45,6 +49,65 @@ func definitionSchema(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	return out
 }
 
+// definitionMerge reports every x-merge and x-from of a configSchema that
+// has no effect or does not fit the type, and every keyword that merging
+// reads and that contradicts another one (DEF_MERGE). It is skipped if the configSchema is unknown or invalid.
+func definitionMerge(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	var out []finding.Finding
+	for _, d := range definitions(ix) {
+		cs, _, err := ix.ConfigSchema(d)
+		if err != nil {
+			panic(err) // the embedded vocabulary is broken; its tests rule that out
+		}
+		if cs == nil {
+			continue
+		}
+		f := d.Interface.V.ConfigSchema
+		for _, p := range cs.MergeProblems(f.Node, f.Key, f.Path, d.Units, codeDefMerge) {
+			out = append(out, p.Finding)
+		}
+	}
+	return out
+}
+
+// definitionFacts warns about every fact a definition requires that no
+// version of any definition provides (DEF_FACT_UNPROVIDED). It is skipped
+// while the facts of a definition are not known, because it may be the one
+// that provides them.
+func definitionFacts(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	if ix.DefinitionLeftOut() {
+		return nil
+	}
+	provided := map[string]bool{}
+	for _, d := range definitions(ix) {
+		if !d.Interface.Set() {
+			return nil
+		}
+		if d.Interface.V.Provides.Node == nil && !d.Interface.V.Provides.Unknown {
+			continue
+		}
+		facts, ok := resolve.Strings(d.Interface.V.Provides)
+		if !ok {
+			return nil
+		}
+		for _, fact := range facts {
+			provided[fact] = true
+		}
+	}
+	var out []finding.Finding
+	for _, d := range definitions(ix) {
+		if !d.Interface.V.Requires.Set() {
+			continue
+		}
+		for _, fact := range d.Interface.V.Requires.V {
+			if fact.Set() && !provided[fact.V] {
+				out = append(out, warning(codeDefFactUnprovided, fact.Node, d.Units, "%s: no definition provides the fact %q", fact.Path, fact.V))
+			}
+		}
+	}
+	return out
+}
+
 // definitionPhase checks the defaultPhase of every definition: a phase that
 // does not exist for its direction, or a direction the definition does not
 // list (DEF_PHASE).
@@ -62,7 +125,7 @@ func definitionPhase(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 			if !p.v.Set() {
 				continue
 			}
-			if ds, ok := names(in.Directions); ok && !slices.Contains(ds, p.direction) {
+			if ds, ok := resolve.Strings(in.Directions); ok && !slices.Contains(ds, p.direction) {
 				out = append(out, at(codeDefPhase, p.v.Key, d.Units, "%s: the definition has no direction %s", p.v.Path, p.direction))
 				continue
 			}
@@ -84,46 +147,16 @@ func definitionWhen(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 		if !d.Interface.Set() || !d.Interface.V.Capabilities.Set() {
 			continue
 		}
-		cs, _, err := ix.ConfigSchema(d)
-		if err != nil {
-			panic(err) // the embedded vocabulary is broken; its tests rule that out
-		}
-		if cs == nil {
-			continue
-		}
-		value, _ := d.Interface.V.ConfigSchema.Node.Plain()
-		properties, _ := mapAt(value, "properties")
 		for _, c := range d.Interface.V.Capabilities.V {
 			if c.Unknown || !c.When.Set() {
 				continue
 			}
-			name := strings.TrimPrefix(c.When.V, "config.")
-			p, present := properties[name]
-			schema, _ := p.(map[string]any)
-			switch {
-			case !present:
-				out = append(out, at(codeDefWhen, c.When.Node, d.Units, "%s: the configSchema has no property %q", c.When.Path, name))
-			case !boolean(schema["type"]):
-				out = append(out, at(codeDefWhen, c.When.Node, d.Units, "%s: property %q of the configSchema is not boolean", c.When.Path, name))
+			if fault := resolve.WhenFault(ix, d, c); fault != "" {
+				out = append(out, at(codeDefWhen, c.When.Node, d.Units, "%s: %s", c.When.Path, fault))
 			}
 		}
 	}
 	return out
-}
-
-// mapAt returns the map under key in a map, false if there is none.
-func mapAt(v any, key string) (map[string]any, bool) {
-	m, _ := v.(map[string]any)
-	out, ok := m[key].(map[string]any)
-	return out, ok
-}
-
-// boolean reports whether a type is boolean or [boolean].
-func boolean(t any) bool {
-	if l, ok := t.([]any); ok && len(l) == 1 {
-		t = l[0]
-	}
-	return t == "boolean"
 }
 
 // serviceImageConflict compares the definitions that use the same service,

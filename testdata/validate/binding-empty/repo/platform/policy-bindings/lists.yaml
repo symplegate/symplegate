@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: lists
+spec:
+  selector: {}
+  require: []
+  forbid: { capabilities: [], definitions: [] }
+  place: []
+  reason: An example

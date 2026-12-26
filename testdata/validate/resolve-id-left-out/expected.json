@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 18,
+      "message": "apis.exact.policies[0].ref: definition \"headers\" has no version that matches headers@9"
+    },
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 18,
+      "message": "apis.exact.policies[1].ref: definition \"headers\" is also in apis.exact.policies[0], and neither has an id"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 29,
+      "message": "apis.form.policies[0].oneOf: unknown field"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 34,
+      "column": 37,
+      "message": "apis.policy.policies[0]: policy is not allowed with ref"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 34,
+      "column": 37,
+      "message": "apis.policy.policies[0].policy: policy \"std\" does not exist in group billing or on the platform"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 45,
+      "column": 18,
+      "message": "apis.version.policies[0].ref: must be a definition reference name, name@MAJOR or name@MAJOR.MINOR.PATCH: a name of lower-case letters, digits and hyphens, at most 63 characters, and a version without leading zeros"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 1,
+    "files": 3
+  }
+}

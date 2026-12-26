@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  labels: { team: a }
+spec:
+  ref: unknown@1

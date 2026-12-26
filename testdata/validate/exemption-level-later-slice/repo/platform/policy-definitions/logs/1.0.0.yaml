@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: logs
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [logs-headers, { name: logs-body, when: config.includeBody }]
+    configSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        includeBody: { type: boolean, default: false, x-merge: override }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

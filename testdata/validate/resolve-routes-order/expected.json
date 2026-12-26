@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/late.yaml",
+      "line": 9,
+      "column": 14,
+      "message": "place[0].phase: policy waf has another phase in binding early on 2 routes (first: sales:orders /x) (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 8
+  }
+}

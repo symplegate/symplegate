@@ -1,0 +1,27 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  exemptions:
+    level:
+      ref: logs
+      mode: allow
+      scope:
+        api: invoices
+      expires: 2027-09-30
+      reason: An example
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      policies:
+        - ref: jwt@1  # no such definition
+        - ref: quota@1
+        - ref: logs@1
+          config: { includeBody: true }
+      routes:
+        - path: /invoices
+          drop: [ident]

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 13,
+      "message": "apis.invoices.host: api billing:invoices is not compared with the hosts of the groups that are not loaded"
+    },
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 23,
+      "message": "apis.invoices.policies[0].config.requests: must be less than or equal to the value that binding baseline sets on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

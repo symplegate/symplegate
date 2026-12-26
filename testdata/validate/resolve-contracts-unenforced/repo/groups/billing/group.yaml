@@ -1,0 +1,38 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      routes:
+        - path: /invoices
+          policies: [{ ref: ident@1 }]
+        - path: /reports
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      labels: { exposure: partner }
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      routes:
+        - path: /webhooks
+    own:
+      host: own.example.com
+      upstream: https://own.internal
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      policies:
+        - ref: ident@1
+      routes:
+        - path: /health
+          drop: [ident]
+    open:
+      host: open.example.com
+      upstream: https://open.internal
+    empty:
+      host: empty.example.com
+      upstream: https://empty.internal
+      plans: {}

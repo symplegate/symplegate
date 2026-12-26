@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_LEVEL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 12,
+      "message": "exemptions.bodies.ref: no binding of the group forbids the policy, but binding baseline does; an exemption from it belongs on the platform"
+    },
+    {
+      "code": "EXEMPTION_NOT_EXEMPTIBLE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 12,
+      "message": "exemptions.bodies.ref: binding billing:no-bodies allows no exemption (in prod)"
+    },
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "platform/exemptions/filter.yaml",
+      "line": 10,
+      "column": 23,
+      "message": "replacement.ref: binding billing:no-bodies forbids the capability logs-body on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 7
+  }
+}

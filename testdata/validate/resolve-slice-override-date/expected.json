@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIREMENT_UNMET",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 10,
+      "column": 9,
+      "message": "apis.invoices: binding baseline requires one of logs@1 for the category traffic on billing:invoices default (in prod)"
+    },
+    {
+      "code": "RESOLVE_REQUIREMENT_UNMET",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.invoices: binding baseline requires one of logs@1 for the category traffic on billing:invoices default from 2027-07-01 (in test)"
+    },
+    {
+      "code": "RESOLVE_REQUIREMENT_UNMET",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 5,
+      "message": "apis.reports: binding baseline requires one of logs@1 for the category traffic on billing:reports default from 2027-07-01 (in prod, test)"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/invoices.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/reports.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 2,
+    "files": 9
+  }
+}

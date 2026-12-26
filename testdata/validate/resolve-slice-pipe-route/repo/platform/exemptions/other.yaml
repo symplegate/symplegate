@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: other
+spec:
+  ref: filter
+  mode: skip
+  scope:
+    api: billing:invoices
+    routes:
+      - { path: /b }
+  expires: 2027-07-31
+  reason: An example

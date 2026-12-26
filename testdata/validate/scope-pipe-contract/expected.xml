@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="gwr validate" tests="1" failures="1">
+  <testcase name="&lt;stdin&gt;" classname="gwr validate">
+    <failure type="CONTRACT_PLAN" message="6:9: plan &#34;platinum&#34; does not exist in api invoices"/>
+  </testcase>
+</testsuite>

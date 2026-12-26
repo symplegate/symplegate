@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 12,
+      "column": 31,
+      "message": "policyBindings.limits.require[0].config.requests: must be less than or equal to the value that binding sales:limits sets on 2 routes (first: sales/orders:orders POST /orders) (in prod)"
+    },
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 26,
+      "column": 47,
+      "message": "apis.orders.routes[0].policies[0].config.allow[1]: must be in the list that binding sales:limits sets on sales/orders:orders POST /orders (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

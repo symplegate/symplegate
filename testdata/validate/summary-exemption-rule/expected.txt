@@ -1,0 +1,2 @@
+platform/exemptions/a.yaml:7:12: warning EXEMPTION_EXPIRING expires: the exemption expires at the end of 2027-06-30, in 29 days
+0 errors, 1 warning in 1 file (scope: files platform/exemptions/a.yaml; environments: none)

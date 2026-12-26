@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_LEVEL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 12,
+      "message": "exemptions.own.ref: no binding of the group forbids the policy, but binding no-bodies does; an exemption from it belongs on the platform"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/skip.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "platform/exemptions/too-early.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: the exemption matches nothing in any of its environments"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/too-early.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-15, in 14 days"
+    },
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/no-bodies.yaml",
+      "line": 7,
+      "column": 28,
+      "message": "forbid.capabilities[0]: binding baseline requires the policy logs, which this forbids on billing:invoices default from 2027-08-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 3,
+    "files": 9
+  }
+}

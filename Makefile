@@ -25,10 +25,11 @@ lint: go-version
 # gwr must not reach the network or start programs, such as git (spec 001).
 # The guard covers every package; narrow it to the packages behind validate
 # once a later command, such as push, needs the network.
+# gwr validate opens no socket and starts no program: for linux, darwin and
+# windows on amd64 and arm64, and as make build builds it here (spec 001,
+# criteria 9 and 19).
 guard-imports: go-version
-	@deps="$$(go list -deps ./...)" || exit 1; \
-	bad="$$(printf '%s\n' "$$deps" | grep -x -E 'net/http|crypto/tls|os/exec' || true)"; \
-	if [ -n "$$bad" ]; then echo "gwr depends on:"; echo "$$bad"; exit 1; fi
+	@sh scripts/guard-imports.sh
 
 # Rewrites the expected files of the golden tests in testdata/validate.
 golden-update: go-version

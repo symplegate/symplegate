@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1
+kind: LabelDefinition
+metadata:
+  name: zone
+spec:
+  description: An example
+  values: [a]

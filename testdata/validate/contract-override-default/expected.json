@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/both.yaml",
+      "line": 8,
+      "column": 3,
+      "message": "overrides: with plan gold, rateLimit: burst is required with this per (in prod, test)"
+    },
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/empty.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "overrides: with plan gold, rateLimit: burst is required with this per (in prod, test)"
+    },
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/key.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "overrides: with plan gold, rateLimit: burst is required with this per (in prod, test)"
+    },
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/none.yaml",
+      "line": 6,
+      "column": 9,
+      "message": "plan: with the defaults of the configSchema, rateLimit: burst is required with this per (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 11
+  }
+}

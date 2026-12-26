@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: too-early
+spec:
+  ref: logs
+  mode: allow
+  scope:
+    api: billing:invoices
+  expires: 2027-06-15
+  reason: An example

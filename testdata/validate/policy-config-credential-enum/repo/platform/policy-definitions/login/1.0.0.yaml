@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: login
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      $defs:
+        mode: { enum: [hunter2, none] }
+      properties:
+        token: { anyOf: [{ x-type: credential }, { $ref: "#/$defs/mode" }] }
+        mode: { $ref: "#/$defs/mode" }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

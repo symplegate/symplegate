@@ -15,3 +15,9 @@ func dirID(info fs.FileInfo, abs string) any {
 	}
 	return realPath(abs)
 }
+
+// linkID identifies a symbolic link itself, not its target, from the
+// information that Lstat gives.
+func linkID(info fs.FileInfo, abs string) any {
+	return dirID(info, abs)
+}

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 12,
+      "column": 16,
+      "message": "apis.orders.policies[0].ref: policy opts: config.opts: does not satisfy the configSchema on sales:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

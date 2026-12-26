@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: missing-label
+spec:
+  selector: { exposure: "NotIn [partner]" }
+  forbid: { capabilities: [logs-body] }
+  reason: An example

@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: sales
+  environment: test
+spec:
+  apis:
+    shop:
+      upstream: https://shop.test.internal

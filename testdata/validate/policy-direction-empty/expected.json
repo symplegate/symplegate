@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_DIRECTION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 42,
+      "message": "apis.invoices.policies[1].directions[0]: not a direction of policy \"narrow\" in group billing"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

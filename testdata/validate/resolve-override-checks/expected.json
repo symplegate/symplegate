@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 10,
+      "column": 9,
+      "message": "apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices default (in prod)"
+    },
+    {
+      "code": "RESOLVE_REQUIREMENT_UNMET",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 10,
+      "column": 9,
+      "message": "apis.invoices: binding auth requires one of ident@1 for the category authentication on billing:invoices default (in prod)"
+    },
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "apis.invoices.policies[1].ref: binding baseline forbids the capability logs-body on billing:invoices default (in prod)"
+    },
+    {
+      "code": "RESOLVE_DEPENDENCY",
+      "severity": "error",
+      "file": "platform/policy-bindings/quota.yaml",
+      "line": 7,
+      "column": 20,
+      "message": "require[0].ref: the policy quota needs the fact client-identity, but no policy of the request provides it on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 1,
+    "files": 13
+  }
+}

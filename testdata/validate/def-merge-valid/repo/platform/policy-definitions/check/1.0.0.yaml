@@ -1,0 +1,36 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: check
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      $defs:
+        tight: { x-merge: min }
+        node:
+          type: object
+          properties:
+            depth: { type: integer, $ref: "#/$defs/tight" }
+            next: { $ref: "#/$defs/node" }
+      allOf:
+        - properties:
+            requests: { type: integer }
+      properties:
+        requests: { $ref: "#/$defs/tight" }
+        per: { type: string, x-type: duration, x-merge: min }
+        strict: { type: boolean, x-merge: max }
+        allow: { type: array, items: { type: string, x-type: cidr }, x-merge: intersect }
+        tree: { $ref: "#/$defs/node" }
+        document: { type: string, x-type: file, x-from: api.openapi }
+        secret: { x-type: credential, x-merge: override }
+        labels: { type: object, additionalProperties: { type: string, x-merge: override } }
+      patternProperties:
+        "^x-": { type: string }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

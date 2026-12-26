@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: b-definition
+spec:
+  selector: {}
+  forbid: { definitions: [logs] }
+  reason: An example

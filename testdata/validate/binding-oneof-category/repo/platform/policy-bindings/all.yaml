@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: all
+spec:
+  selector: {}
+  require:
+    - category: authentication
+      oneOf: [jwt@1.0.0, jwt@1, headers@1, headers@1.0.0]
+    - { category: traffic, oneOf: [headers@1, jwt@1] }
+  reason: An example

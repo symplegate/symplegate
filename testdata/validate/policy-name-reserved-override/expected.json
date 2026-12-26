@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "policies: key \"gwr-audit\" has the prefix gwr-, which is reserved for standard policies"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

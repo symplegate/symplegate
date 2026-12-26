@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/policies/a.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "config: n is missing on billing:invoices default (in prod)"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "platform/policies/b.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Policy std is already defined at platform/policies/a.yaml:4:9"
+    },
+    {
+      "code": "BINDING_ONEOF_CATEGORY",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 7,
+      "column": 66,
+      "message": "require[1].oneOf[0]: definition filter@1.0.0 has the category traffic, not authentication"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 5
+  }
+}

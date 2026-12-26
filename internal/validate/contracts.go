@@ -1,8 +1,12 @@
 package validate
 
 import (
+	"slices"
+
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
 )
@@ -102,28 +106,71 @@ func contractOverride(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	}
 	var out []finding.Finding
 	for _, c := range ix.Contracts {
-		n := c.Overrides.Node
-		if !c.Overrides.Set() || n.Kind != source.Mapping {
+		out = append(out, overrideFindings(cs, d, c)...)
+	}
+	return out
+}
+
+// overrideFindings checks the overrides of a contract, each key on its own.
+func overrideFindings(cs *schema.ConfigSchema, d *model.PolicyDefinition, c *model.Contract) []finding.Finding {
+	n := c.Overrides.Node
+	if !c.Overrides.Set() || n.Kind != source.Mapping {
+		return nil
+	}
+	var out []finding.Finding
+	marks := cs.Credentials(c.Overrides.V)
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k, v := n.Content[i], n.Content[i+1]
+		path := c.Overrides.Path + "." + k.Value
+		if _, bad := v.Plain(); len(bad) > 0 && len(bad[0].Location) == 0 {
+			continue // SCHEMA reports the value, and the field is left out
+		}
+		if !cs.Declared(k.Value) {
+			out = append(out, at(codeContractOverride, k, c.Units, "%s: not declared under properties of the configSchema of %s %s", path, rateLimitName, d.ID.Version))
 			continue
 		}
-		marks := cs.Credentials(c.Overrides.V)
-		for i := 0; i+1 < len(n.Content); i += 2 {
-			k, v := n.Content[i], n.Content[i+1]
-			path := c.Overrides.Path + "." + k.Value
-			if _, bad := v.Plain(); len(bad) > 0 && len(bad[0].Location) == 0 {
-				continue // SCHEMA reports the value, and the field is left out
+		vs, err := cs.CheckProperty(k.Value, v, k, path, c.Units, schema.ConfigCheck{Config: codeContractOverride, Credential: codePolicyCredential, Required: true}, marks)
+		if err != nil {
+			panic(err) // the configSchema compiled as a whole, so its properties compile too
+		}
+		for _, x := range vs {
+			out = append(out, x.Finding)
+		}
+	}
+	return out
+}
+
+// effectiveLimits checks the effective rate limit of every contract against
+// the whole configSchema in one environment, for what neither the plan nor a
+// key of the overrides shows on its own (spec 002, Effective rate limit).
+// Without overrides only a default can cause it.
+func effectiveLimits(ix *index.Index, r *resolve.Resolver, masked func(finding.Finding) finding.Finding) []seen {
+	cs, d := rateLimitSchema(ix)
+	if cs == nil {
+		return nil
+	}
+	of := func(code finding.Code) func(finding.Finding) bool {
+		return func(f finding.Finding) bool { return f.Code == code }
+	}
+	var out []seen
+	for _, c := range ix.Contracts {
+		a := r.ContractAPI(c)
+		if a == nil || slices.ContainsFunc(overrideFindings(cs, d, c), of(codeContractOverride)) {
+			continue
+		}
+		if path, _, _ := model.ParseReference(c.API.V); ix.OverrideLeftOut(path) {
+			continue // the rateLimit of the plan in this environment is not known
+		}
+		l := r.Limit(c, a)
+		if l == nil || slices.ContainsFunc(planViolations(cs, a.Plans.V[c.Plan.V], nil), func(v schema.Violation) bool { return v.Code == codePlanRateLimit }) {
+			continue
+		}
+		for _, text := range r.Violations(l) {
+			f := at(codeContractOverride, c.Plan.Node, c.Units, "%s: with the defaults of the configSchema, %s", c.Plan.Path, text)
+			if k := c.Overrides.Key; k != nil {
+				f = at(codeContractOverride, k, c.Units, "%s: with plan %s, %s", c.Overrides.Path, c.Plan.V, text)
 			}
-			if !cs.Declared(k.Value) {
-				out = append(out, at(codeContractOverride, k, c.Units, "%s: not declared under properties of the configSchema of %s %s", path, rateLimitName, d.ID.Version))
-				continue
-			}
-			vs, err := cs.CheckProperty(k.Value, v, k, path, c.Units, schema.ConfigCheck{Config: codeContractOverride, Credential: codePolicyCredential, Required: true}, marks)
-			if err != nil {
-				panic(err) // the configSchema compiled as a whole, so its properties compile too
-			}
-			for _, x := range vs {
-				out = append(out, x.Finding)
-			}
+			out = append(out, seen{Finding: masked(f), envs: []string{ix.Env}})
 		}
 	}
 	return out

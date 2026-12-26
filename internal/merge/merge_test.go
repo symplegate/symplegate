@@ -94,6 +94,7 @@ func TestMergeProblems(t *testing.T) {
 	}{
 		{"same values", "  apis:\n    inv:\n      environments: [test, prod]\n      lifecycle: { deprecated: 2027-01-01 }\n      routes:\n        - path: /c\n          drop: [limit]\n        - path: /d\n", nil},
 		{"new client", "  clients:\n    c: {}\n", []string{"o.yaml:3:5 clients.c: does not exist in the Group; an override cannot add it"}},
+		{"new field of a client", "  clients:\n    a: { clientId: x }\n", []string{"o.yaml:3:10 clients.a.clientId: does not exist in the Group; an override cannot add it"}},
 		{"new field", "  apis:\n    inv:\n      docs: https://docs\n", []string{"o.yaml:4:7 apis.inv.docs: does not exist in the Group; an override cannot add it"}},
 		{"credential", "  clients:\n    a:\n      credential: { path: y, version: 2 }\n    b:\n      credential: { version: 3 }\n", nil},
 		{"length", "  apis:\n    inv:\n      routes:\n        - path: /a\n          drop: [limit]\n", []string{"o.yaml:5:9 apis.inv.routes: has 1 item and the Group 2 items; an override keeps the length of a list"}},
@@ -166,6 +167,32 @@ func TestMergeLeavesOutWhatBreaksARule(t *testing.T) {
 	}
 }
 
+// The drop of a route is left out without its neighbours, wherever it stands
+// among them, also if the route of the group has none.
+func TestMergeLeavesOutOnlyTheDrop(t *testing.T) {
+	m, ps := Merge(spec(t, "g.yaml", base), spec(t, "o.yaml", `spec:
+  apis:
+    inv:
+      routes:
+        - { path: /x, methods: [GET], drop: [], policies: [] }
+        - { path: /y, drop: [limit] }
+`), Options{})
+	if len(ps) != 2 {
+		t.Fatalf("problems: %v", problems(ps))
+	}
+	var got []string
+	for _, r := range m.Get("apis").Get("inv").Get("routes").Content {
+		var keys []string
+		for i := 0; i < len(r.Content); i += 2 {
+			keys = append(keys, r.Content[i].Value)
+		}
+		got = append(got, strings.Join(keys, " "))
+	}
+	if want := "path methods policies drop, path"; strings.Join(got, ", ") != want {
+		t.Errorf("the routes have %s, want %s", strings.Join(got, ", "), want)
+	}
+}
+
 // under returns a function that reports the locations at or below the
 // given ones, written with ".".
 func under(prefixes ...string) func([]string) bool {
@@ -213,29 +240,25 @@ func TestMergeSkipsUnknownParts(t *testing.T) {
 			name:               "a route of the override",
 			override:           "  apis:\n    inv:\n      routes:\n        - { path: /x, methods: [get], drop: [] }\n        - path: /y\n",
 			overUnknown:        []string{"spec.apis.inv.routes.0"},
-			keptFromTheGroup:   []string{"apis.inv.routes.0.path", "apis.inv.routes.0.drop"},
-			mergedFromOverride: []string{"apis.inv.routes.1.path"},
+			mergedFromOverride: []string{"apis.inv.routes.0.path", "apis.inv.routes.1.path"},
 		},
 		{
 			name:               "a route of the group",
 			override:           "  apis:\n    inv:\n      routes:\n        - path: /x\n        - path: /y\n",
 			baseUnknown:        []string{"spec.apis.inv.routes.0"},
-			keptFromTheGroup:   []string{"apis.inv.routes.0.path"},
-			mergedFromOverride: []string{"apis.inv.routes.1.path"},
+			mergedFromOverride: []string{"apis.inv.routes.0.path", "apis.inv.routes.1.path"},
 		},
 		{
 			name:               "a policy entry of the override",
 			override:           "  apis:\n    inv:\n      policies:\n        - { ref: jwt@1, confg: {} }\n",
 			overUnknown:        []string{"spec.apis.inv.policies.0"},
-			keptFromTheGroup:   []string{"apis.inv.policies.0.ref"},
-			mergedFromOverride: []string{"apis.inv.policies"},
+			mergedFromOverride: []string{"apis.inv.policies", "apis.inv.policies.0.ref"},
 		},
 		{
 			name:               "a policy entry of the group",
 			override:           "  apis:\n    inv:\n      policies:\n        - { ref: jwt@1 }\n",
 			baseUnknown:        []string{"spec.apis.inv.policies.0"},
-			keptFromTheGroup:   []string{"apis.inv.policies.0", "apis.inv.policies.0.ref"},
-			mergedFromOverride: []string{"apis.inv.policies"},
+			mergedFromOverride: []string{"apis.inv.policies", "apis.inv.policies.0", "apis.inv.policies.0.ref"},
 		},
 		{
 			// the route replaces the group's route as a whole

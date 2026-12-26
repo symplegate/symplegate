@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: all
+spec:
+  selector: { tier: gold }
+  require: [{ ref: headers@1 }]
+  reason: An example

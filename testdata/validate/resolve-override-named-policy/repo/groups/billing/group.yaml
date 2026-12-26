@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policies:
+    std:
+      ref: burst@1
+      config: { requests: 5, per: 1m }
+  policyBindings:
+    all:
+      selector: { exposure: Exists }
+      require:
+        - policy: std
+      reason: An example
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      labels: { exposure: internal }

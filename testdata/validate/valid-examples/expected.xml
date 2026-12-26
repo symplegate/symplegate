@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="gwr validate" tests="13" failures="0">
+  <testcase name="groups/billing/contracts/sales/orders/orders-app.invoices.yaml" classname="gwr validate"/>
+  <testcase name="groups/billing/group.prod.yaml" classname="gwr validate"/>
+  <testcase name="groups/billing/group.yaml" classname="gwr validate"/>
+  <testcase name="groups/sales/group.yaml" classname="gwr validate"/>
+  <testcase name="groups/sales/orders/contracts/billing/billing-app.orders.yaml" classname="gwr validate"/>
+  <testcase name="groups/sales/orders/group.yaml" classname="gwr validate"/>
+  <testcase name="platform/environments/prod.yaml" classname="gwr validate"/>
+  <testcase name="platform/environments/test.yaml" classname="gwr validate"/>
+  <testcase name="platform/policy-bindings/client-contract.yaml" classname="gwr validate"/>
+  <testcase name="platform/policy-definitions/gwr-client-contract/1.3.0.yaml" classname="gwr validate"/>
+  <testcase name="platform/policy-definitions/gwr-jwt/1.0.0.yaml" classname="gwr validate"/>
+  <testcase name="platform/policy-definitions/gwr-oas-validation/1.1.0.yaml" classname="gwr validate"/>
+  <testcase name="platform/policy-definitions/gwr-rate-limit/1.0.0.yaml" classname="gwr validate"/>
+</testsuite>

@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: std
+spec:
+  ref: needy@1

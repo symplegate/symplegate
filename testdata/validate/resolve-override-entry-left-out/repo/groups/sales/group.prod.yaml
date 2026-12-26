@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: sales
+  environment: prod
+spec:
+  apis:
+    orders:
+      policies:
+        - ref: throttle@1
+          limits: 5  # no such field
+        - ref: rate-limit@1
+          config: { requests: 50 }

@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: reports
+spec:
+  ref: logs
+  mode: allow
+  scope:
+    api: billing:reports
+  expires: 2027-06-30
+  reason: An example

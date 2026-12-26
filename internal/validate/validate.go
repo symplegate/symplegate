@@ -4,12 +4,16 @@
 package validate
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"os"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/andreaseri/gatewright/internal/changed"
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
@@ -29,6 +33,12 @@ type Options struct {
 	// --group; Envs are the --env values, nil without --env. Both are split
 	// at "," and hold no empty item.
 	Groups, Envs []string
+	// Changed is the --changed-files value, "-" for standard input, if
+	// HasChanged.
+	Changed    string
+	HasChanged bool
+	// Platform is true with --context platform.
+	Platform bool
 	// Base is the --base directory, "" without --base.
 	Base string
 	// Now is the validation date, at midnight UTC.
@@ -39,8 +49,17 @@ type Options struct {
 type Result struct {
 	// Findings are sorted, without duplicates.
 	Findings []finding.Finding
-	// Files counts the resource files and -f inputs in scope.
-	Files int
+	// Files are the paths of the resource files and -f inputs in scope,
+	// sorted.
+	Files []string
+	// Piped are the paths of the -f inputs as findings write them, in the
+	// order given.
+	Piped []string
+	// Environments are the environments checked for at least one unit in
+	// scope, sorted; AllEnvironments is true if that is every Environment
+	// that the load stage does not leave out (spec 001, Output).
+	Environments    []string
+	AllEnvironments bool
 }
 
 // check checks one index and reports its findings.
@@ -64,13 +83,18 @@ type rule struct {
 	check check
 }
 
-// rules are the rule groups of spec 001, added milestone by milestone. The
-// references of contracts and platform resources are checked once, because
+// rules are the rule groups of specs 001 and 002, added milestone by
+// milestone. The references of contracts and platform resources are checked once, because
 // neither changes per variant.
 var rules = []rule{
 	{once, contractReferences},
 	{once, platformReferences},
 	{everyVariant, groupReferences},
+	{everyVariant, labels},
+	{once, platformSelectors},
+	{everyVariant, groupSelectors},
+	{once, platformBindings},
+	{everyVariant, groupBindings},
 	{everyVariant, groupOwner},
 	{everyVariant, clientIDDuplicate},
 	{everyVariant, credentialVersion},
@@ -91,11 +115,17 @@ var rules = []rule{
 	{once, definitionWhen},
 	{once, definitionPhase},
 	{once, serviceImageConflict},
+	{once, definitionMerge},
+	{once, definitionFacts},
+	{once, reservedPlatformNames},
+	{everyVariant, reservedPolicyNames},
 	{once, platformEntries},
 	{everyVariant, groupEntries},
 	{once, platformExemptions},
 	{everyVariant, groupExemptions},
+	{everyVariant, exemptionScope},
 	{once, trustRules},
+	{everyVariant, scopeUnchecked},
 }
 
 // Run validates the configuration. An error means the run could not be done at
@@ -113,6 +143,12 @@ func Run(o Options) (Result, error) {
 	loaded, err := load.LoadWith(o.Inputs, o.Piped, o.Stdin)
 	if err != nil {
 		return Result{}, err
+	}
+	var lines []changed.Line
+	if o.HasChanged {
+		if lines, err = readChanged(o.Changed, o.Stdin); err != nil {
+			return Result{}, err
+		}
 	}
 	if err := checkSelection(o, loaded); err != nil {
 		return Result{}, err
@@ -149,12 +185,62 @@ func Run(o Options) (Result, error) {
 	for _, f := range fs {
 		found = append(found, seen{Finding: f, base: true})
 	}
-	found = append(found, collectRules(built.Variants(), append(slices.Clone(rules), files.rules()...), o.Now, masked)...)
+	ctx := index.RuleContext{Now: o.Now, Platform: o.Platform}
+	found = append(found, collectRules(built.Variants(), append(slices.Clone(rules), files.rules()...), ctx, masked)...)
+	resolved := resolveAll(built, files, unreadBindings(loaded, dropped), o.Now, masked)
 	if files.err != nil {
 		return Result{}, files.err
 	}
+	together := exemptionUse(built, resolved, o.Now)
+	if !o.Platform {
+		together = append(together, bindingNoMatch(built, dropped)...)
+	}
+	for _, f := range together {
+		found = append(found, seen{Finding: masked(f), base: true})
+	}
+	found = append(found, resolved.limits...)
 	s := newScope(o, loaded)
-	return Result{Findings: finding.Sort(s.report(found)), Files: s.files(loaded, dropped)}, nil
+	if o.HasChanged {
+		dir, err := os.Getwd()
+		if err != nil {
+			return Result{}, fmt.Errorf("cannot read the working directory: %w", err)
+		}
+		s.selectChanged(lines, dir, built, files)
+	}
+	res := Result{Findings: finding.Sort(append(s.report(found), s.resolved(resolved.findings)...)), Files: s.files(loaded, dropped)}
+	for _, f := range loaded.Piped {
+		res.Piped = append(res.Piped, f.Path)
+	}
+	res.Environments, res.AllEnvironments = s.checkedEnvironments(built)
+	return res, nil
+}
+
+// readChanged reads the --changed-files input, from stdin for "-" (spec
+// 001, Exit codes, step 5): a directory cannot be read, and a FIFO is read
+// like a file. The error names the input and the reason the operating
+// system gives, or the line whose content is not a path.
+func readChanged(v string, stdin io.Reader) ([]changed.Line, error) {
+	var data []byte
+	var err error
+	if v == "-" {
+		if stdin != nil {
+			data, err = io.ReadAll(stdin)
+		}
+	} else {
+		data, err = os.ReadFile(v)
+	}
+	if err != nil {
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return nil, fmt.Errorf("cannot read --changed-files %s: %w", v, err)
+	}
+	lines, err := changed.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read --changed-files %s: %w", v, err)
+	}
+	return lines, nil
 }
 
 // checkSelection reports an unknown --group value, then an unknown --env
@@ -184,15 +270,16 @@ func checkSelection(o Options, loaded *load.Result) error {
 // finding that involves two resources keeps the first occurrence as Other,
 // for the scope to choose between them; the scope appends the environments
 // once it has chosen, because two findings can become the same only then.
-func collectRules(ixs []*index.Index, rules []rule, now time.Time, mask func(finding.Finding) finding.Finding) []seen {
+func collectRules(ixs []*index.Index, rules []rule, base index.RuleContext, mask func(finding.Finding) finding.Finding) []seen {
 	c := collector{mask: mask}
 	for _, ix := range ixs {
-		ctx := &index.RuleContext{Now: now, Environment: ix.Env}
+		ctx := base
+		ctx.Environment = ix.Env
 		for _, r := range rules {
 			if (r.on == once && !ix.Base) || (r.on == perEnvironment && ix.Base) {
 				continue
 			}
-			for _, f := range r.check(ix, ctx) {
+			for _, f := range r.check(ix, &ctx) {
 				c.add(f, ix)
 			}
 		}

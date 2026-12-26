@@ -2,6 +2,7 @@ package schema
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -104,6 +105,12 @@ func TestDefaultFiles(t *testing.T) {
 	}
 	if s := fmt.Sprint(got); s != `[[properties o default f] [properties rules default]]` {
 		t.Errorf("DefaultFiles = %s", s)
+	}
+	broken, _ := configNode(t, `{properties: {a: [{x-type: file, default: a.yaml}], b: {items: [{x-type: file, default: b.yaml}], default: [c.yaml]}, c: {allOf: {x-type: file, default: d.yaml}}, d: [{x-type: credential}, {x-type: file, default: e.yaml}]}, definitions: {f: {x-type: file, default: f.yaml}}}`).Plain()
+	marks := DefaultFileMarks(broken)
+	slices.SortFunc(marks, slices.Compare)
+	if s := fmt.Sprint(marks); s != `[[definitions f default] [properties a 0 default] [properties b default 0] [properties b items 0 default] [properties c allOf default]]` {
+		t.Errorf("DefaultFileMarks of a schema that is not valid = %s", s)
 	}
 	raw, _ := configNode(t, schema).Plain()
 	if s := fmt.Sprint(DefaultFileMarks(raw)); s != `[[properties a default] [properties o default f] [properties rules default]]` {
