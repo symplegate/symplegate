@@ -104,7 +104,10 @@ func (c *chains) unmet(chains []*Chain) {
 
 func (c *chains) requirementUnmet(q *requirement, route *model.Route, atAPI bool) *Problem {
 	text := fmt.Sprintf("binding %s requires one of %s for the category %s", q.binding.FullName(), q.names, q.category.V)
-	p := &Problem{Code: codeRequirementUnmet, Severity: finding.Error, Parts: c.policies(route), Bindings: []*Binding{q.binding}}
+	p := &Problem{
+		Code: codeRequirementUnmet, Severity: finding.Error, Parts: c.policies(route), Bindings: []*Binding{q.binding},
+		Lacks: fmt.Sprintf("%s:%d:%d", q.category.Node.File, q.category.Node.Line, q.category.Node.Column),
+	}
 	second := Place{
 		Node: q.category.Node, Text: q.category.Path + ": an API has none of the policies in oneOf",
 		Units: q.binding.Units, Group: q.binding.Group, Parts: []*source.Node{q.category.Node},
@@ -196,6 +199,8 @@ func (c *chains) dependency(chain *Chain, i *Instance, fact string, later *Insta
 	p := &Problem{
 		Code:     codeDependency,
 		Severity: finding.Error,
+		Policy:   unnumbered(i.ID),
+		Lacks:    fact,
 		Places:   []Place{e.place(t.Node, "%s: the policy %s needs the fact %s, %s", t.Path, i.ID, fact, why)},
 		About: func(g *model.Group) string {
 			return fmt.Sprintf("policy %s, which %s adds, needs the fact %s, %s", i.ID, e.seenIn(g), fact, why)

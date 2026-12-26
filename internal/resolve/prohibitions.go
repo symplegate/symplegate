@@ -290,6 +290,7 @@ func (c *chains) forbidden(id string, p prohibition) *Problem {
 	out := &Problem{
 		Code:     codeForbidden,
 		Severity: finding.Error,
+		Policy:   unnumbered(id),
 		About: func(g *model.Group) string {
 			return fmt.Sprintf("policy %s: %s forbids %s, which %s adds", id, of, p.what(), e.seenIn(g))
 		},

@@ -46,6 +46,11 @@ type Problem struct {
 	// after its places, because one of them is there or because it only has
 	// its own.
 	Placed bool
+	// Policy is the id, without its number, of the instance that the finding
+	// is about, "" if it is about none. Lacks is what a finding says is
+	// missing, a requirement or a fact: it tells the finding apart from others
+	// in every slice, wherever it points. It is "" for others.
+	Policy, Lacks string
 	// Parts are the values that take part besides those of each place.
 	Parts []*source.Node
 	// Bindings are the bindings that take part, whose selectors may read a

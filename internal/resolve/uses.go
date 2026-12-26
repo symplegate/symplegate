@@ -40,16 +40,19 @@ type Use struct {
 }
 
 // Foreign returns the first binding of another level that requires or forbids
-// the policy of an exemption, given its uses in all its environments, or nil
-// if there is none or if a binding of its own level does (EXEMPTION_LEVEL).
-func Foreign(uses []*Use) *Binding {
+// the policy of an exemption while no binding of its own level does
+// (EXEMPTION_LEVEL), given its uses in all its environments in each slice, or
+// nil if there is none.
+func Foreign(all [][]*Use) *Binding {
 	var first *Binding
-	for _, u := range uses {
-		if u.Own {
-			return nil
+	for _, uses := range all {
+		if slices.ContainsFunc(uses, func(u *Use) bool { return u.Own }) {
+			continue
 		}
-		if u.Other != nil && (first == nil || compareBindings(u.Other, first) < 0) {
-			first = u.Other
+		for _, u := range uses {
+			if u.Other != nil && (first == nil || compareBindings(u.Other, first) < 0) {
+				first = u.Other
+			}
 		}
 	}
 	return first
@@ -63,24 +66,6 @@ func (u *Use) meets(b *Binding) {
 	case u.Other == nil || compareBindings(b, u.Other) < 0:
 		u.Other = b
 	}
-}
-
-// Together joins the uses that the exemptions of an API have in two slices.
-func Together(a, b []*Use) []*Use {
-	out := make([]*Use, 0, len(a))
-	for _, u := range a {
-		if n := slices.IndexFunc(b, func(o *Use) bool { return o.Exemption == u.Exemption }); n >= 0 {
-			o, x := b[n], *u
-			x.Matched, x.Own = u.Matched || o.Matched, u.Own || o.Own
-			x.Reported, x.Uncertain = u.Reported || o.Reported, u.Uncertain || o.Uncertain
-			if o.Other != nil {
-				x.meets(o.Other)
-			}
-			u = &x
-		}
-		out = append(out, u)
-	}
-	return out
 }
 
 // replaced is an instance that an exemption replaces: first is the first

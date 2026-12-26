@@ -69,9 +69,9 @@ func exemptionScope(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 }
 
 // exemptionUse judges each exemption over all its environments together:
-// whether only bindings of other levels require or forbid its policy
-// (EXEMPTION_LEVEL), and whether an active one matches nothing
-// (EXEMPTION_UNUSED). It says nothing if one of the environments is not
+// whether only bindings of other levels require or forbid its policy in one
+// of the slices (EXEMPTION_LEVEL), and whether an active one matches nothing
+// in any (EXEMPTION_UNUSED). It says nothing if one of the environments is not
 // checked, or if something that it could match is not known.
 func exemptionUse(b *index.Built, resolved *resolution, now time.Time) []finding.Finding {
 	envs := environmentsOf(b)
@@ -93,7 +93,9 @@ func oneExemptionUse(base *index.Index, x *resolve.Exemption, checked []*index.I
 	if st != index.Found || index.APIIn(g, x.API) != index.Found {
 		return nil
 	}
-	var uses []*resolve.Use
+	var uses [][]datedUse // by environment
+	var days []string
+	idle := x.ActiveAt(now)
 	for _, ix := range checked {
 		k := useKey{pos(x.Ref.Node), ix.Env}
 		if resolved.noEffect[k] {
@@ -102,13 +104,20 @@ func oneExemptionUse(base *index.Index, x *resolve.Exemption, checked []*index.I
 		if !g.APIs.V[x.API].In(ix.Env) {
 			continue
 		}
-		u := resolved.uses[k]
-		if u == nil || u.Uncertain { // nil: the API is not resolved
+		in := resolved.uses[k]
+		if len(in) == 0 { // the API is not resolved
 			return nil
 		}
-		uses = append(uses, u)
+		for _, u := range in {
+			if u.Uncertain {
+				return nil
+			}
+			idle = idle && !u.Matched && !u.Reported
+			days = append(days, u.from)
+		}
+		uses = append(uses, in)
 	}
-	if b := resolve.Foreign(uses); b != nil && x.Group != nil {
+	if b := resolve.Foreign(bySliceOf(uses, days)); b != nil && x.Group != nil {
 		does, where := "requires", "on the platform"
 		if x.Mode.V == "allow" {
 			does = "forbids"
@@ -118,10 +127,31 @@ func oneExemptionUse(base *index.Index, x *resolve.Exemption, checked []*index.I
 		}
 		return []finding.Finding{at(codeExemptionLevel, x.Ref.Node, x.Units, "%s: no binding of the group %s the policy, but binding %s does; an exemption from it belongs %s", x.Ref.Path, does, b.FullName(), where)}
 	}
-	if !x.ActiveAt(now) || slices.ContainsFunc(uses, func(u *resolve.Use) bool { return u.Matched || u.Reported }) {
+	if !idle {
 		return nil
 	}
 	return []finding.Finding{warning(codeExemptionUnused, x.Ref.Node, x.Units, "%s: the exemption matches nothing in any of its environments", x.Ref.Path)}
+}
+
+// bySliceOf returns, for each day on which a slice begins in one of the
+// environments, the uses of an exemption on this day in all of them. The uses
+// of an environment are in the order of its slices, from the validation date
+// on.
+func bySliceOf(uses [][]datedUse, days []string) [][]*resolve.Use {
+	slices.Sort(days)
+	var out [][]*resolve.Use
+	for _, day := range slices.Compact(days) {
+		var on []*resolve.Use
+		for _, in := range uses {
+			n := len(in) - 1
+			for in[n].from > day {
+				n--
+			}
+			on = append(on, in[n].Use)
+		}
+		out = append(out, on)
+	}
+	return out
 }
 
 // exemptionChecks checks one exemption. A SCHEMA finding anywhere in it

@@ -64,10 +64,17 @@ type resolution struct {
 	findings []chainFinding
 	// uses are what each exemption meets, and noEffect the exemptions that an
 	// error leaves without effect.
-	uses     map[useKey]*resolve.Use
+	uses     map[useKey][]datedUse
 	noEffect map[useKey]bool
 	// limits are the findings about the effective rate limits of contracts.
 	limits []seen
+}
+
+// datedUse is what an exemption meets in the slice that begins at from, ""
+// for the validation date.
+type datedUse struct {
+	from string
+	*resolve.Use
 }
 
 // useKey is an exemption, by the position of its ref, in an environment.
@@ -87,7 +94,7 @@ func compareChains(a, b chainKey) int {
 // cannot be read.
 func resolveAll(b *index.Built, files *files, unread []resolve.Region, now time.Time, masked func(finding.Finding) finding.Finding) *resolution {
 	know, cache := knowledge{files}, resolve.NewCache()
-	out := &resolution{uses: map[useKey]*resolve.Use{}, noEffect: map[useKey]bool{}}
+	out := &resolution{uses: map[useKey][]datedUse{}, noEffect: map[useKey]bool{}}
 	for _, ix := range b.Environments {
 		r := resolve.New(ix, know, cache, unread)
 		for _, x := range r.Exemptions() {
@@ -97,7 +104,8 @@ func resolveAll(b *index.Built, files *files, unread []resolve.Region, now time.
 		}
 		found, uses := problems(ix, r, now)
 		for _, u := range uses {
-			out.uses[useKey{pos(u.Ref.Node), ix.Env}] = u
+			k := useKey{pos(u.Ref.Node), ix.Env}
+			out.uses[k] = append(out.uses[k], u)
 		}
 		out.limits = append(out.limits, effectiveLimits(ix, r, masked)...)
 		m := mover{ix: ix, base: b.Base}
@@ -126,19 +134,18 @@ type chainProblem struct {
 	// before.
 	from  string
 	ended []*resolve.Exemption
-	// known is set if the chain has the finding at its first place in an
-	// earlier slice as well, there with another further place. It does not
-	// begin with this slice then.
+	// known is set if the chain has the finding in an earlier slice as well,
+	// there with another place. It does not begin with this slice then.
 	known bool
 }
 
 // problems resolves every API of a variant that can be resolved, in the
 // order of the resolved model, at the validation date and at every later
 // date on which its route chains may change (spec 002, Validation of all
-// slices). It also returns what exemptions meet in one of these slices.
-func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProblem, []*resolve.Use) {
+// slices). It also returns what exemptions meet in each of these slices.
+func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProblem, []datedUse) {
 	var out []chainProblem
-	var uses []*resolve.Use
+	var uses []datedUse
 	boundaries := r.Boundaries(now)
 	for _, g := range sortedGroups(ix) {
 		for _, a := range apis(ix, g) {
@@ -147,20 +154,28 @@ func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProbl
 			}
 			api := r.API(g, a, now)
 			found := map[string]bool{}
-			since := map[string]string{} // the first day of a finding at its first place
+			since := map[string]string{} // the first day of a finding, whatever its places
 			add := func(f chainProblem) {
 				k := f.cause(f.Places)
 				if found[k] {
 					return
 				}
 				found[k] = true
-				k = f.cause(f.places()[:1])
+				k = f.subject()
 				if day, ok := since[k]; !ok {
 					since[k] = f.from
 				} else if day != f.from {
+					if f.Lacks != "" && f.Policy == "" {
+						return // a requirement: the same resources have it already
+					}
 					f.known, f.ended = true, nil
 				}
 				out = append(out, f)
+			}
+			meets := func(a *resolve.API, from string) {
+				for _, u := range a.Uses {
+					uses = append(uses, datedUse{from, u})
+				}
 			}
 			for _, p := range api.Problems {
 				add(chainProblem{Problem: p, group: g, api: a})
@@ -170,7 +185,7 @@ func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProbl
 					add(chainProblem{Problem: p, group: g, api: a, chain: c})
 				}
 			}
-			met := api.Uses
+			meets(api, "")
 			for _, b := range boundaries {
 				next := r.Next(api, b)
 				if next == api {
@@ -183,20 +198,20 @@ func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProbl
 						return !ok || !end.Equal(b.At)
 					})
 				}
+				from := b.At.Format(time.DateOnly)
 				api = next
-				met = resolve.Together(met, api.Uses)
+				meets(api, from)
 				for _, p := range api.Problems {
 					add(chainProblem{Problem: p, group: g, api: a})
 				}
 				for _, c := range api.Chains {
 					for _, p := range c.Problems {
 						if p.Later() {
-							add(chainProblem{Problem: p, group: g, api: a, chain: c, from: b.At.Format(time.DateOnly), ended: before[c.Key]})
+							add(chainProblem{Problem: p, group: g, api: a, chain: c, from: from, ended: before[c.Key]})
 						}
 					}
 				}
 			}
-			uses = append(uses, met...)
 		}
 	}
 	return out, uses
@@ -214,6 +229,17 @@ func (f chainProblem) cause(places []resolve.Place) string {
 		fmt.Fprintf(&k, "\x00%v\x00%s", pos(pl.Node), pl.Text)
 	}
 	return k.String()
+}
+
+// subject tells apart what the findings of an API are about, whatever its
+// slices: by the route chain, the code, the policy, and the first place or
+// what is missing. The further places may differ by slice.
+func (f chainProblem) subject() string {
+	places := f.places()[:1]
+	if f.Lacks != "" {
+		places = nil
+	}
+	return f.cause(places) + "\x00" + f.Policy + "\x00" + f.Lacks
 }
 
 // places returns the places of a problem, the key of the API last.
@@ -371,11 +397,11 @@ type reported struct {
 }
 
 // resolved returns the findings of resolution in scope as they are reported
-// (spec 002, Reporting): each cause once, at its first place that is in
-// scope for an environment it occurs in, with the environments for which one
-// of its places is, and the route chains that have it there. At the key of
-// an API it is one finding per API. One that only occurs once an exemption
-// has ended belongs to the exemption as well.
+// (spec 002, Reporting): each cause once for the environments that have it
+// from one day on, at its first place that is in scope for one of them, with
+// the environments for which one of its places is, and the route chains that
+// have it there. At the key of an API it is one finding per API. One that
+// only occurs once an exemption has ended belongs to the exemption as well.
 func (s *scope) resolved(all []chainFinding) []finding.Finding {
 	var causes [][]chainFinding
 	byCause := map[string]int{}
@@ -409,7 +435,7 @@ func (s *scope) resolved(all []chainFinding) []finding.Finding {
 		}
 		r.in = append(r.in, o)
 	}
-	for _, cause := range causes {
+	for _, cause := range byFirstDay(causes) {
 		// The environments for which one of the places is in scope.
 		counts := map[string]bool{}
 		first := -1
@@ -449,16 +475,35 @@ func (s *scope) resolved(all []chainFinding) []finding.Finding {
 	return fs
 }
 
-// bySlice returns the finding as it is reported: once per slice in which it
-// occurs first in an environment, because a later slice of the same
-// environment does not count.
-func (r *reported) bySlice() []finding.Finding {
-	first := map[string]string{} // by environment
-	for _, o := range r.in {
+// byFirstDay splits each cause by the day on which an environment has it
+// first.
+func byFirstDay(causes [][]chainFinding) [][]chainFinding {
+	var out [][]chainFinding
+	for _, cause := range causes {
+		first := firstByEnv(cause)
+		for _, day := range slices.Compact(slices.Sorted(maps.Values(first))) {
+			out = append(out, slices.DeleteFunc(slices.Clone(cause), func(o chainFinding) bool { return first[o.env] != day }))
+		}
+	}
+	return out
+}
+
+// firstByEnv returns the first day of the findings in each environment.
+func firstByEnv(all []chainFinding) map[string]string {
+	first := map[string]string{}
+	for _, o := range all {
 		if from, ok := first[o.env]; !ok || o.from < from {
 			first[o.env] = o.from
 		}
 	}
+	return first
+}
+
+// bySlice returns the finding as it is reported: once per slice in which it
+// occurs first in an environment, because a later slice of the same
+// environment does not count.
+func (r *reported) bySlice() []finding.Finding {
+	first := firstByEnv(r.in)
 	var out []finding.Finding
 	for _, from := range slices.Compact(slices.Sorted(maps.Values(first))) {
 		var envs []string
