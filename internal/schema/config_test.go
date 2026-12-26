@@ -204,6 +204,23 @@ func TestCompileConfig(t *testing.T) {
 		{"elements that only prefixItems marks", `{properties: {l: {prefixItems: [{x-type: credential}], allOf: [{items: {default: none}}]}}}`, nil},
 		{"elements behind the prefixItems", `{properties: {l: {prefixItems: [{}], items: {default: none}, allOf: [{prefixItems: [{}, {}], items: {x-type: credential}}]}}}`, []string{"55 " + d + ".properties.l.items.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"}},
 		{"a literal that a false schema rules out", `{properties: {a: {default: zx81q}}, allOf: [{properties: {a: {x-type: credential}}}, {properties: {a: false}}]}`, nil},
+		{"a literal at a mark next to false", `{$defs: {never: false}, properties: {a: {x-type: credential, default: zx81q, allOf: [false]}, b: {x-type: credential, default: zx81q, $ref: "#/$defs/never"}, c: {allOf: [false], properties: {t: {x-type: credential}}, default: {t: zx81q}}}}`, []string{
+			"128 " + d + ".properties.b.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
+			"231 " + d + ".properties.c.default.t: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
+			"71 " + d + ".properties.a.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
+		}},
+		{"a literal under a pattern that is not valid", `{patternProperties: {"(?=tok)": {x-type: credential}}, default: {mode: strict}}`, []string{"22 " + d + ".patternProperties: key \"(?=tok)\" must be a regular expression in the syntax of Go's regexp package (RE2)"}},
+		{"a literal for the further names next to a pattern that is not valid", `{patternProperties: {"(?=tok)": {}}, additionalProperties: {x-type: credential}, default: {mode: strict}}`, []string{"22 " + d + ".patternProperties: key \"(?=tok)\" must be a regular expression in the syntax of Go's regexp package (RE2)"}},
+		{"a literal under a valid pattern next to one that is not", `{patternProperties: {"(?=x)": {}, "^tok": {x-type: credential}}, default: {mode: strict, token: strict}}`, []string{
+			"22 " + d + ".patternProperties: key \"(?=x)\" must be a regular expression in the syntax of Go's regexp package (RE2)",
+			"97 " + d + ".default.token: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
+		}},
+		{"an anchor inside an example declares nothing", `{$defs: {s: {$anchor: s, type: string}}, properties: {p: {examples: [{$anchor: s, x-type: credential}]}, q: {$ref: "#s", default: hello}}}`, nil},
+		{"a literal in a keyword of the wrong form", `{properties: {a: {allOf: {x-type: credential, default: zx81q}}, b: {x-type: credential, examples: zx81q}, c: {items: [{x-type: credential}], default: [zx81q]}}}`, []string{
+			"118 " + d + ".properties.c.items: must be true or false or a map",
+			"26 " + d + ".properties.a.allOf: must be a list",
+			"99 " + d + ".properties.b.examples: must be a list",
+		}},
 		{"properties with the names of keywords", `{properties: {then: {x-type: credential}, default: {type: string, x-type: duration, default: 5 seconds}}}`, []string{"94 " + d + ".properties.default.default: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h"}},
 		{"literal const", `{x-type: credential, const: zx81q}`, []string{"29 " + d + ".const: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"}},
 		{"credential values of a property marked through $ref and allOf", `{$defs: {s: {x-type: credential}}, properties: {a: {$ref: "#/$defs/s", default: zx81q}, b: {anyOf: [{x-type: credential}], examples: [zx81q]}}}`, []string{
@@ -369,6 +386,9 @@ func TestCredentialsInInvalidSchemas(t *testing.T) {
 		{"a reference into a key that is not allowed", `{definitions: {k: {x-type: credential}}, properties: {a: {$ref: "#/definitions/k"}}}`, `{a: 1}`, [][]string{{"a"}}},
 		{"an anchor below a key that is not allowed", `{definitions: {k: {$anchor: k, x-type: credential}}, properties: {a: {$ref: "#k"}}}`, `{a: 1}`, [][]string{{"a"}}},
 		{"an anchor declared twice, the first marks", `{$defs: {z: {$anchor: s, x-type: credential}, a: {$anchor: s}}, properties: {k: {$ref: "#s"}}}`, `{k: 1}`, [][]string{{"k"}}},
+		{"an anchor in an example next to the declared one", `{$defs: {a: {$anchor: s}, z: {examples: [{$anchor: s, x-type: credential}]}}, properties: {k: {$ref: "#s"}}}`, `{k: 1}`, nil},
+		{"an anchor only in an example", `{$defs: {z: {examples: [{$anchor: s, x-type: credential}]}}, properties: {k: {$ref: "#s"}}}`, `{k: 1}`, [][]string{{"k"}}},
+		{"an anchor in a property with the name of a keyword", `{properties: {default: {$anchor: s, x-type: credential}, k: {$ref: "#s"}}}`, `{k: 1}`, [][]string{{"k"}}},
 		{"an anchor declared twice, the later marks", `{$defs: {a: {$anchor: s}, z: {$anchor: s, x-type: credential}}, properties: {k: {$ref: "#s"}}}`, `{k: 1}`, [][]string{{"k"}}},
 	} {
 		schema, _ := configNode(t, c.schema).Plain()
@@ -433,6 +453,11 @@ func TestCredentialValues(t *testing.T) {
 		{"a mark for other names", `{properties: {p: {default: 1}, "a.b": {default: 2}}, patternProperties: {"^x": {x-type: credential}}, additionalProperties: {x-type: credential}}`, `[]`},
 		{"a mark for the further names of a branch", `{properties: {p: {default: 1}}, allOf: [{properties: {q: {}}, additionalProperties: {x-type: credential}}]}`, `[[properties p default]]`},
 		{"elements", `{prefixItems: [{default: 1}, {default: 2}], items: {default: 3}, allOf: [{prefixItems: [{}], items: {x-type: credential}}]}`, `[[items default] [prefixItems 1 default]]`},
+		{"items as a list", `{items: [{x-type: credential}, {}], default: [1, 2], allOf: [{items: {default: 3}}]}`, `[[allOf 0 items default] [default 0] [default 1]]`},
+		{"properties as a list", `{properties: [{p: {x-type: credential, default: 1}}]}`, `[[properties 0 p default]]`},
+		{"prefixItems and allOf as a map", `{prefixItems: {x-type: credential}, default: [1], allOf: {properties: {t: {x-type: credential}}}, examples: [{t: 1}]}`, `[[default 0] [examples 0 t]]`},
+		{"enum and examples that are no list", `{x-type: credential, enum: 1, examples: {k: 2}}`, `[[enum] [examples]]`},
+		{"behind a detour", `{properties: {p: {default: 1}}, additionalProperties: {allOf: [{x-type: credential, default: {a: {b: 1}}}]}}`, `[[additionalProperties allOf 0 default]]`},
 		{"below a key that is not allowed", `{definitions: {k: {x-type: credential, default: {s: 1}}}}`, `[[definitions k default]]`},
 	} {
 		schema, _ := configNode(t, c.schema).Plain()

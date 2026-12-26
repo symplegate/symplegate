@@ -451,6 +451,19 @@ func eachValue(o schemaAt, f func(loc []string, v any)) {
 	}
 }
 
+// eachAnyValue calls f as eachValue does, and with an enum or examples that
+// is no list as one value.
+func eachAnyValue(o schemaAt, f func(loc []string, v any)) {
+	eachValue(o, f)
+	for _, k := range []string{"enum", "examples"} {
+		if v, ok := o.m[k]; ok {
+			if _, ok := v.([]any); !ok {
+				f(child(o.loc, k), v)
+			}
+		}
+	}
+}
+
 func position(n *source.Node) finding.Position {
 	return finding.Position{File: n.File, Line: n.Line, Column: n.Column}
 }
@@ -1022,7 +1035,8 @@ func outermost(locs [][]string) [][]string {
 // depth counts as a subschema, also in the value of a key that is not
 // allowed, and a reference to an anchor declared more than once leads to
 // every declaration, so that marks are found too often rather than too
-// rarely, also in a configSchema with DEF_SCHEMA_INVALID.
+// rarely, also in a configSchema with DEF_SCHEMA_INVALID. An anchor in a
+// value, such as an example, is one only if nothing else declares it.
 type markIndex struct {
 	raw       any
 	positions map[string]bool
@@ -1036,28 +1050,43 @@ type markIndex struct {
 
 func indexMarks(schema any) *markIndex {
 	x := &markIndex{raw: schema, positions: map[string]bool{}, patterns: map[string]*regexp.Regexp{}, anchors: map[string][][]string{}}
-	var walk func(v any, loc []string)
-	walk = func(v any, loc []string) {
+	values := map[string]bool{}
+	walkSchema(schema, []string{}, "", func(v any, loc []string, _ string) {
+		for _, k := range []string{"default", "const", "enum", "examples"} {
+			values[locKey(child(loc, k))] = true
+		}
+	})
+	inValue := map[string][][]string{} // the anchors in a value such as an example
+	var walk func(v any, loc []string, anchors map[string][][]string)
+	walk = func(v any, loc []string, anchors map[string][][]string) {
+		if values[locKey(loc)] {
+			anchors = inValue
+		}
 		switch s := v.(type) {
 		case bool:
 			x.positions[locKey(loc)] = true
 		case map[string]any:
 			x.positions[locKey(loc)] = true
 			for _, k := range []string{"$anchor", "$dynamicAnchor"} {
-				if name, ok := s[k].(string); ok && !slices.ContainsFunc(x.anchors[name], func(l []string) bool { return slices.Equal(l, loc) }) {
-					x.anchors[name] = append(x.anchors[name], loc)
+				if name, ok := s[k].(string); ok && !slices.ContainsFunc(anchors[name], func(l []string) bool { return slices.Equal(l, loc) }) {
+					anchors[name] = append(anchors[name], loc)
 				}
 			}
 			for _, k := range slices.Sorted(maps.Keys(s)) {
-				walk(s[k], child(loc, k))
+				walk(s[k], child(loc, k), anchors)
 			}
 		case []any:
 			for i, item := range s {
-				walk(item, child(loc, strconv.Itoa(i)))
+				walk(item, child(loc, strconv.Itoa(i)), anchors)
 			}
 		}
 	}
-	walk(schema, []string{})
+	walk(schema, []string{}, x.anchors)
+	for name, locs := range inValue {
+		if len(x.anchors[name]) == 0 {
+			x.anchors[name] = locs
+		}
+	}
 	return x
 }
 
@@ -1090,10 +1119,13 @@ func (x *markIndex) applied(at []string, s map[string]any) [][]string {
 		}
 	}
 	for _, k := range []string{"allOf", "anyOf", "oneOf"} {
-		if l, ok := s[k].([]any); ok {
+		switch l := s[k].(type) {
+		case []any:
 			for i := range l {
 				next = append(next, child(child(at, k), strconv.Itoa(i)))
 			}
+		case map[string]any: // meant as the only one
+			next = append(next, child(at, k))
 		}
 	}
 	for _, k := range []string{"then", "else"} {

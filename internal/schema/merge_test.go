@@ -304,6 +304,30 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		fmt.Fprintf(&alternatives, `{properties: {op: {const: op%d}, a: {$ref: "#/$defs/e"}, b: {$ref: "#/$defs/e"}, c: {$ref: "#/$defs/e"}, token: {x-type: credential}}, examples: [{op: op%d, a: {op: op1, b: {op: op2, token: {credential: x}}}, d: 1, e: 2, f: 3}]}, `, i, i)
 		fmt.Fprintf(&shared, `p%d: {$ref: "#/$defs/e"}, `, i)
 	}
+	// The same as references, each with names of its own, with a property that
+	// may be null, and as if and then.
+	forms := func(property, item string) string {
+		var refs, defs strings.Builder
+		for i := range 400 {
+			fmt.Fprintf(&refs, item+", ", i, i)
+			fmt.Fprintf(&defs, `, q%d: {properties: {op: {const: op%d}, a: %s, b: %s, c: %s, token: {x-type: credential}`, i, i, property, property, property)
+			for j := range 8 {
+				fmt.Fprintf(&defs, ", x%d_%d: {type: string}", i, j)
+			}
+			fmt.Fprintf(&defs, "}, examples: [{op: op%d, a: {op: op1}", i)
+			for j := range 8 {
+				fmt.Fprintf(&defs, ", x%d_%d: x", i, j)
+			}
+			defs.WriteString("}]}")
+		}
+		return `{$ref: "#/$defs/e", $defs: {e: {allOf: [` + refs.String() + `]}` + defs.String() + `}}`
+	}
+	var chain strings.Builder
+	chain.WriteString(`{$ref: "#/$defs/q0", $defs: {q500: {}`)
+	for i := range 500 {
+		fmt.Fprintf(&chain, `, q%d: {properties: {token: {x-type: credential}, u%d: {default: x}}, allOf: [{$ref: "#/$defs/q%d"}]}`, i, i, i+1)
+	}
+	chain.WriteString("}}")
 	const tooMany = "s: combines its subschemas in too many ways to find the credential values in it"
 	for name, text := range map[string]string{
 		"credentials in many places": secrets.String(),
@@ -311,6 +335,10 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		"a long enum of credentials": `{properties: {code: {x-type: credential, enum: [{credential: ` + strings.Join(enum, "}, {credential: ") + `}]}}}`,
 		"many ways to combine":       ways.String(),
 		"many alternatives":          `{$ref: "#/$defs/e", $defs: {e: {oneOf: [` + alternatives.String() + `]}}}`,
+		"many references":            forms(`{$ref: "#/$defs/e"}`, `{$ref: "#/$defs/q%[1]d"}`),
+		"many nullable references":   forms(`{anyOf: [{$ref: "#/$defs/e"}, {type: "null"}]}`, `{$ref: "#/$defs/q%[1]d"}`),
+		"many conditions":            forms(`{$ref: "#/$defs/e"}`, `{if: {properties: {op: {const: op%d}}}, then: {$ref: "#/$defs/q%d"}}`),
+		"a long chain":               chain.String(),
 		"an enum of many properties": `{$defs: {e: {enum: [` + strings.Join(enum, ", ") + `]}}, properties: {key: {x-type: credential}, ` + shared.String() + `}}`,
 	} {
 		n := configNode(t, text)

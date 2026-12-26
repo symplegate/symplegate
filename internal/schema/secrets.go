@@ -40,7 +40,7 @@ type secrets struct {
 // maxSteps bounds the search for credential values, whose cost can grow
 // exponentially with the length of a configSchema. A list of 400
 // alternatives that refer back to all of them in three properties each and
-// have an example each takes about half of it.
+// have an example each takes a fifth of it, and two thirds as if and then.
 const maxSteps = 8_000_000
 
 // secrets returns the credential values that a configSchema as written
@@ -58,43 +58,114 @@ func (x *markIndex) secrets() secrets {
 }
 
 func (x *markIndex) search() secrets {
-	nodes := x.nodes()
+	nodes := x.nodes(true)
 	if !slices.ContainsFunc(nodes, (*node).marked) {
 		return secrets{}
 	}
 	x.limit = x.steps + maxSteps
-	edges, back := make([][]int, len(nodes)), make([][]int, len(nodes))
-	for i, n := range nodes {
-		edges[i] = n.next()
-		for _, j := range edges[i] {
-			back[j] = append(back[j], i)
-		}
-	}
+	edges, back := edges(nodes)
 	// Only the subschemas from which a mark can be reached matter to those
 	// from which a value can be reached.
 	toMark := reached(back, func(i int) bool { return nodes[i].marked() })
 	toValue := reached(back, func(i int) (found bool) {
-		eachValue(nodes[i].schemaAt, func([]string, any) { found = true })
+		eachAnyValue(nodes[i].schemaAt, func([]string, any) { found = true })
 		return found
 	})
-	partners := x.together(nodes, func(i, j int) bool { return toMark[i] && toValue[j] || toMark[j] && toValue[i] })
+	short, _ := shortened(nodes, func(i int) bool { return toMark[i] || toValue[i] })
+	partners := x.together(short, func(i, j int) bool { return toMark[i] && toValue[j] || toMark[j] && toValue[i] })
 	whole := reached(edges, func(i int) bool {
 		return slices.ContainsFunc(partners[i], func(j int) bool { return nodes[j].marked() })
 	})
-	out := secrets{marked: map[string]bool{}, certain: x.certain(nodes, toMark)}
+	out := secrets{marked: map[string]bool{}, certain: x.certain()}
 	x.possible(nodes, toMark, whole, partners, &out)
 	if x.steps <= x.limit {
 		return out
 	}
 	out = secrets{tooMany: true}
 	for _, n := range nodes {
-		eachValue(n.schemaAt, func(l []string, _ any) { out.values = append(out.values, l) })
+		eachAnyValue(n.schemaAt, func(l []string, _ any) { out.values = append(out.values, l) })
 	}
 	return out
 }
 
-// possible adds to out the values that may be credentials, and what marks name in
-// them. A subschema that can apply to the same value as a marked one, its
+// edges returns what each node leads to, and what leads to it.
+func edges(nodes []*node) (to, from [][]int) {
+	to, from = make([][]int, len(nodes)), make([][]int, len(nodes))
+	for i, n := range nodes {
+		to[i] = n.next()
+		for _, j := range to[i] {
+			from[j] = append(from[j], i)
+		}
+	}
+	return to, from
+}
+
+// shortened returns the nodes without what leads to none that matters, and
+// with a detour through a subschema that only refers to one other, such as
+// { $ref: … }, cut short, and the end of this detour for each node, which is
+// the node itself for most. Many alternatives that refer back to all of
+// them meet in a few subschemas then.
+func shortened(nodes []*node, matters func(i int) bool) ([]*node, []int) {
+	only := make([]int, len(nodes)) // the only one that a node leads to, or -1
+	for i, n := range nodes {
+		only[i] = -1
+		eachAnyValue(n.schemaAt, func([]string, any) { only[i] = i })
+		if n.marked() || only[i] == i {
+			only[i] = -1
+			continue
+		}
+		next := slices.DeleteFunc(n.next(), func(j int) bool { return !matters(j) })
+		slices.Sort(next)
+		if next = slices.Compact(next); len(next) == 1 && slices.Contains(n.applied, next[0]) {
+			only[i] = next[0]
+		}
+	}
+	end := make([]int, len(nodes))
+	for i := range nodes {
+		end[i] = i
+		seen := map[int]bool{}
+		for only[end[i]] >= 0 && !seen[end[i]] { // references can lead back
+			seen[end[i]] = true
+			end[i] = only[end[i]]
+		}
+	}
+	list := func(ids []int) []int {
+		var out []int
+		for _, i := range ids {
+			if matters(i) {
+				if i = end[i]; !slices.Contains(out, i) {
+					out = append(out, i)
+				}
+			}
+		}
+		return out
+	}
+	lists := func(ls [][]int) [][]int {
+		out := make([][]int, len(ls))
+		for i, l := range ls {
+			out[i] = list(l)
+		}
+		return out
+	}
+	out := make([]*node, len(nodes))
+	for i, n := range nodes {
+		c := *n
+		c.applied, c.conditions, c.additional, c.unevaluated = list(n.applied), list(n.conditions), list(n.additional), list(n.unevaluated)
+		c.prefix, c.items, c.any, c.about = lists(n.prefix), list(n.items), list(n.any), lists(n.about)
+		c.named, c.patterns = make(map[string][]int, len(n.named)), slices.Clone(n.patterns)
+		for name, to := range n.named {
+			c.named[name] = list(to)
+		}
+		for j := range c.patterns {
+			c.patterns[j].to = list(c.patterns[j].to)
+		}
+		out[i] = &c
+	}
+	return out, end
+}
+
+// possible adds to out the values that may be credentials, and what marks
+// name in them. A subschema that can apply to the same value as a marked one, its
 // partner, names credential values, and so does every one that describes a
 // value inside of that value: these are whole. In any other, they are the
 // parts at which a subschema is marked that can apply to the same part.
@@ -102,7 +173,7 @@ func (x *markIndex) possible(nodes []*node, toMark, whole []bool, partners [][]i
 	w := newSetWalk(x, nodes, toMark)
 	for i, n := range nodes {
 		start := -1
-		eachValue(n.schemaAt, func(l []string, v any) {
+		eachAnyValue(n.schemaAt, func(l []string, v any) {
 			if start < 0 {
 				start = w.set(partners[i])
 			}
@@ -127,23 +198,33 @@ type setWalk struct {
 	*markIndex
 	nodes  []*node
 	toMark []bool // the subschemas from which a mark can be reached
+	end    []int  // where a detour ends, see shortened
 	sets   []nodeSet
 	ids    map[string]int
+	from   map[string]int // the number of the set for the ids given to set
 	next   map[setStep]int
 }
 
 func newSetWalk(x *markIndex, nodes []*node, toMark []bool) *setWalk {
-	return &setWalk{markIndex: x, nodes: nodes, toMark: toMark, ids: map[string]int{}, next: map[setStep]int{}}
+	short, end := shortened(nodes, func(i int) bool { return toMark[i] })
+	return &setWalk{markIndex: x, nodes: short, toMark: toMark, end: end, ids: map[string]int{}, from: map[string]int{}, next: map[setStep]int{}}
 }
 
 type nodeSet struct {
 	nodes  []int
 	marked bool
 	prefix int // the longest prefixItems
+	// stating are the members that state a property, open those that can
+	// describe any name, and patterns the keys of their patternProperties,
+	// all nil before the first use.
+	stating  map[string][]int
+	open     []int
+	patterns map[string]*regexp.Regexp
 }
 
-// setStep is a step from a set to a property, with item -1, or to an
-// element of a list.
+// setStep is a step from a set to a property, with item -1, to any property
+// that no member states or matches, with item -2, or to an element of a
+// list.
 type setStep struct {
 	set  int
 	name string
@@ -153,6 +234,18 @@ type setStep struct {
 // set returns the number of the set of the subschemas ids and those that
 // apply to the same value beside them, without those that lead to no mark.
 func (w *setWalk) set(ids []int) int {
+	var heads []int
+	for _, i := range ids {
+		if w.toMark[i] {
+			heads = append(heads, w.end[i])
+		}
+	}
+	slices.Sort(heads)
+	heads = slices.Compact(heads)
+	from := setKey(heads)
+	if id, ok := w.from[from]; ok {
+		return id
+	}
 	in := map[int]bool{}
 	var s nodeSet
 	var add func(ids []int)
@@ -169,27 +262,33 @@ func (w *setWalk) set(ids []int) int {
 			}
 		}
 	}
-	add(ids)
+	add(heads)
 	slices.Sort(s.nodes)
-	key := make([]byte, 0, 4*len(s.nodes))
-	for _, i := range s.nodes {
-		key = binary.BigEndian.AppendUint32(key, uint32(i))
-	}
-	id, ok := w.ids[string(key)]
+	key := setKey(s.nodes)
+	id, ok := w.ids[key]
 	if !ok {
 		id = len(w.sets)
-		w.ids[string(key)] = id
+		w.ids[key] = id
 		w.sets = append(w.sets, s)
 	}
+	w.from[from] = id
 	return id
 }
 
-// step returns the set that a set leads to, which find lists.
-func (w *setWalk) step(at setStep, find func(n *node) []int) int {
+func setKey(ids []int) string {
+	key := make([]byte, 0, 4*len(ids))
+	for _, i := range ids {
+		key = binary.BigEndian.AppendUint32(key, uint32(i))
+	}
+	return string(key)
+}
+
+// step returns the set that members of a set lead to, which find lists.
+func (w *setWalk) step(at setStep, members []int, find func(n *node) []int) int {
 	id, ok := w.next[at]
 	if !ok {
 		var to []int
-		for _, i := range w.sets[at.set].nodes {
+		for _, i := range members {
 			w.steps++
 			to = append(to, find(w.nodes[i])...)
 		}
@@ -197,6 +296,41 @@ func (w *setWalk) step(at setStep, find func(n *node) []int) int {
 		w.next[at] = id
 	}
 	return id
+}
+
+// property returns the set that a set leads to for a property. The names
+// that no member states or matches all lead to the same one.
+func (w *setWalk) property(set int, name string) int {
+	s := &w.sets[set]
+	if s.stating == nil {
+		s.stating, s.patterns = map[string][]int{}, map[string]*regexp.Regexp{}
+		for _, i := range s.nodes {
+			n := w.nodes[i]
+			w.steps += 1 + len(n.named)
+			for k := range n.named {
+				s.stating[k] = append(s.stating[k], i)
+			}
+			if len(n.patterns)+len(n.additional)+len(n.unevaluated) > 0 {
+				s.open = append(s.open, i)
+			}
+			for _, p := range n.patterns {
+				if p.re != nil { // one that is not valid RE2 matches every name
+					s.patterns[p.text] = p.re
+				}
+			}
+		}
+	}
+	stating := s.stating[name]
+	known := len(stating) > 0
+	for _, re := range s.patterns {
+		w.steps++
+		known = known || re.MatchString(name)
+	}
+	at := setStep{set, name, -1}
+	if !known {
+		at = setStep{set, "", -2}
+	}
+	return w.step(at, slices.Concat(stating, s.open), func(n *node) []int { return n.property(name) })
 }
 
 // walk calls visit with every place in the value v at loc that a mark of
@@ -218,12 +352,12 @@ func (w *setWalk) walk(set int, v any, loc []string, visit func(loc []string, fi
 				return // a value that JSON cannot represent
 			}
 			for _, k := range slices.Sorted(maps.Keys(v)) {
-				walk(w.step(setStep{set, k, -1}, func(n *node) []int { return n.property(k) }), v[k], child(loc, k), first)
+				walk(w.property(set, k), v[k], child(loc, k), first)
 			}
 		case []any:
 			for i, item := range v {
 				at := min(i, s.prefix)
-				walk(w.step(setStep{set, "", at}, func(n *node) []int { return n.at(at) }), item, child(loc, strconv.Itoa(i)), first)
+				walk(w.step(setStep{set, "", at}, s.nodes, func(n *node) []int { return n.at(at) }), item, child(loc, strconv.Itoa(i)), first)
 			}
 		}
 	}
@@ -233,15 +367,29 @@ func (w *setWalk) walk(set int, v any, loc []string, visit func(loc []string, fi
 // certain returns the values that must be references. The subschemas that
 // always apply to one value are those that merging finds (spec 002), with
 // the patternProperties that match a name that one of them states. They are
-// followed from the root and from every subschema on its own, such as a
-// branch. Each of them marks what it marks in a config, so also through a
-// branch, but not under if or not.
-func (x *markIndex) certain(nodes []*node, toMark []bool) [][]string {
+// followed from the root and from every subschema that is not reached from
+// there, such as a branch; one that is reached is followed with all that
+// apply beside it, which mark at least what it marks on its own. Each of
+// them marks what it marks in a config, so also through a branch, but not
+// under if or not. What leads to a property that false rules out does not
+// count as reached, because it can apply elsewhere without the false. A
+// subschema in a keyword of the wrong form does not count, because the
+// keyword has a finding.
+func (x *markIndex) certain() [][]string {
+	nodes := x.nodes(false)
+	_, back := edges(nodes)
+	toMark := reached(back, func(i int) bool { return nodes[i].marked() })
 	inConfig := make([]*node, len(nodes))
 	index := make(map[string]int, len(nodes))
 	for i, n := range nodes {
 		c := *n
 		c.conditions, c.unevaluated, c.any = nil, nil, nil
+		// Which names a pattern matches that is not valid RE2 is not known,
+		// nor which ones additionalProperties next to it describes.
+		c.patterns = slices.DeleteFunc(slices.Clone(n.patterns), func(p patternNode) bool { return p.re == nil })
+		if len(c.patterns) < len(n.patterns) {
+			c.additional = nil
+		}
 		inConfig[i] = &c
 		index[locKey(n.loc)] = i
 	}
@@ -263,17 +411,55 @@ func (x *markIndex) certain(nodes []*node, toMark []bool) [][]string {
 		})
 	}
 	whole := make([]bool, len(nodes))
-	tried, seen := map[[2]int]bool{}, map[string]bool{}
-	var follow func(heads [][]string, a applied)
-	next := func(heads [][]string) { follow(heads, view.apply(heads...)) }
-	follow = func(heads [][]string, a applied) {
-		at := a.key()
-		if x.steps += 25 * (1 + len(a)); len(a) == 0 || seen[at] || x.steps > x.limit {
-			return
-		}
-		seen[at] = true
-		var ids []int
+	// What applies to one value, once per combination, and by its heads.
+	type together struct {
+		members []int
+		next    []int
+		cut     bool // leads to a property that false rules out
+	}
+	const none, never = -1, -2
+	var all []*together
+	tried, seen, from := map[[2]int]bool{}, map[string]int{}, map[string]int{}
+	// follow returns the place in all of what applies with the heads, none,
+	// or never if false rules it out, which does not matter for a start.
+	var follow func(heads [][]string, start bool) int
+	follow = func(heads [][]string, start bool) int {
+		var short applied
 		for _, h := range heads {
+			short = append(short, view.detour(h))
+		}
+		key := short.key()
+		if id, ok := from[key]; ok && (id != never || !start) {
+			return id
+		}
+		if x.steps > x.limit {
+			return none
+		}
+		a, ruledOut := view.closure(short...)
+		x.steps += 25 * (1 + len(a))
+		if ruledOut && !start {
+			from[key] = never
+			return never
+		}
+		if len(a) == 0 {
+			return none
+		}
+		at := a.key()
+		id, ok := seen[at]
+		if !ok {
+			id = len(all)
+			seen[at] = id
+			all = append(all, &together{})
+		}
+		if !ruledOut {
+			from[key] = id
+		}
+		if ok {
+			return id
+		}
+		t := all[id]
+		var ids []int
+		for _, h := range short {
 			if i, ok := index[locKey(h)]; ok {
 				ids = append(ids, i)
 			}
@@ -281,7 +467,11 @@ func (x *markIndex) certain(nodes []*node, toMark []bool) [][]string {
 		set := w.set(ids)
 		for _, loc := range a {
 			i, ok := index[locKey(loc)]
-			if !ok || whole[i] || tried[[2]int{i, set}] {
+			if !ok {
+				continue
+			}
+			t.members = append(t.members, i)
+			if whole[i] || tried[[2]int{i, set}] {
 				continue
 			}
 			tried[[2]int{i, set}] = true
@@ -298,6 +488,15 @@ func (x *markIndex) certain(nodes []*node, toMark []bool) [][]string {
 				})
 			}
 		}
+		next := func(heads [][]string) {
+			switch to := follow(heads, false); to {
+			case none:
+			case never:
+				t.cut = true
+			default:
+				t.next = append(t.next, to)
+			}
+		}
 		for _, name := range view.names(a) {
 			next(append(view.stating(a, name), view.matching(a, name)...))
 		}
@@ -306,10 +505,46 @@ func (x *markIndex) certain(nodes []*node, toMark []bool) [][]string {
 		for i := range view.prefixed(a) {
 			next(view.behind(a, i))
 		}
+		return id
 	}
-	follow([][]string{{}}, view.root())
-	for _, n := range nodes {
-		next([][]string{n.loc})
+	reached := make([]bool, len(nodes))
+	start := func(loc []string) {
+		first := len(all)
+		follow([][]string{loc}, true)
+		// Those before first are complete, so only the new ones can still
+		// learn that they lead to one that is cut.
+		back := map[int][]int{}
+		var cut []int
+		for id := first; id < len(all); id++ {
+			for _, to := range all[id].next {
+				all[id].cut = all[id].cut || to < first && all[to].cut
+				back[to] = append(back[to], id)
+			}
+			if all[id].cut {
+				cut = append(cut, id)
+			}
+		}
+		for len(cut) > 0 {
+			id := cut[len(cut)-1]
+			cut = cut[:len(cut)-1]
+			for _, from := range back[id] {
+				if !all[from].cut {
+					all[from].cut = true
+					cut = append(cut, from)
+				}
+			}
+		}
+		for _, t := range all[first:] {
+			for _, i := range t.members {
+				reached[i] = reached[i] || !t.cut
+			}
+		}
+	}
+	start([]string{})
+	for i, n := range nodes {
+		if !reached[i] {
+			start(n.loc)
+		}
 	}
 	var out [][]string
 	for i, n := range nodes {
@@ -407,8 +642,10 @@ func (n *node) property(name string) []int {
 // nodes returns the subschemas of a configSchema that are maps: those at
 // the places for subschemas and those that a reference leads to, and every
 // map in the value of a key that is not allowed, since it may be meant as
-// one. A map in another value, such as a default, is data.
-func (x *markIndex) nodes() []*node {
+// one. The same holds for a keyword of the wrong form, such as items with a
+// list, if wrong is true. A map in another value, such as a default, is
+// data.
+func (x *markIndex) nodes(wrong bool) []*node {
 	var out []*node
 	id := map[string]int{}
 	whole := map[string]bool{} // walked with every map in them
@@ -434,7 +671,7 @@ func (x *markIndex) nodes() []*node {
 		for _, k := range slices.Sorted(maps.Keys(m)) {
 			next := child(loc, k)
 			switch {
-			case all || !keywords[k]:
+			case all || !keywords[k] || wrong && wrongForm(k, m[k]):
 				walk(m[k], next, true)
 			case slices.Contains(schemaKeywords, k):
 				walk(m[k], next, false)
@@ -468,7 +705,8 @@ func (x *markIndex) nodes() []*node {
 		return to
 	}
 	for _, n := range out {
-		key := func(k string) []int { return at(child(n.loc, k)) }
+		// A list, such as items of older drafts, states each of its elements.
+		key := func(k string) []int { return at(append(listed(n.m, n.loc, k), child(n.loc, k))...) }
 		n.applied, n.conditions = at(x.applied(n.loc, n.m)...), slices.Concat(key("if"), key("not"))
 		n.named = map[string][]int{}
 		props, _ := n.m["properties"].(map[string]any)
@@ -484,10 +722,19 @@ func (x *markIndex) nodes() []*node {
 			n.prefix = append(n.prefix, at(l))
 		}
 		n.items = key("items")
-		n.any = slices.Concat(key("contains"), key("unevaluatedItems"))
+		n.any = slices.Concat(key("contains"), key("unevaluatedItems"), at(child(n.loc, "prefixItems")))
 		n.about = [][]int{key("propertyNames"), key("contentSchema")}
 	}
 	return out
+}
+
+// wrongForm reports whether a keyword for a subschema has a list, or one for
+// a map or a list of them something else. Both are DEF_SCHEMA_INVALID.
+func wrongForm(k string, v any) bool {
+	_, isMap := v.(map[string]any)
+	_, isList := v.([]any)
+	return isList && !slices.Contains(schemaListKeyword, k) && (slices.Contains(schemaKeywords, k) || slices.Contains(schemaMapKeywords, k)) ||
+		isMap && slices.Contains(schemaListKeyword, k)
 }
 
 // together returns for each subschema those that can apply to the same

@@ -116,6 +116,28 @@ func (m *mergeView) closure(locs ...[]string) (out applied, ruledOut bool) {
 	return out, ruledOut
 }
 
+// detour returns the subschema that the one at loc only refers to, through
+// any number of others, or loc if it says anything else that applies.
+func (m *mergeView) detour(loc []string) []string {
+	for seen := map[string]bool{}; !seen[locKey(loc)]; {
+		seen[locKey(loc)] = true
+		s := m.at(loc)
+		text, ok := s["$ref"].(string)
+		for k := range s {
+			ok = ok && (k == "$ref" || k == "type" || k == "title" || k == "description" || k == "$comment")
+		}
+		if !ok {
+			break
+		}
+		target, problem := resolveRef(text, m.positions, m.anchors)
+		if problem != "" {
+			break
+		}
+		loc = target
+	}
+	return loc
+}
+
 // listed returns the locations of the items of the list under a keyword.
 func listed(s map[string]any, loc []string, keyword string) [][]string {
 	l, _ := s[keyword].([]any)
