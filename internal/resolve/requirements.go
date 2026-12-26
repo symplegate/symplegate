@@ -157,7 +157,7 @@ func (i *Instance) provides(fact string) bool { return slices.Contains(i.Facts()
 // policies). before are the instances without any exemption, nil if none
 // removes an entry of the chain.
 func (c *chains) dependencies(chain *Chain, before []*Instance) []*Problem {
-	if !chain.complete || slices.ContainsFunc(chain.Instances, func(i *Instance) bool { return i.phaseFault || i.phaseConflict }) {
+	if !chain.OrderKnown() {
 		return nil
 	}
 	var out []*Problem

@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/jwt.yaml",
+      "line": 7,
+      "column": 27,
+      "message": "interface.directions[1]: the adapter envoy.filters.http.jwt_authn acts only on the request"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/jwt.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "interface.configSchema: the adapter envoy.filters.http.jwt_authn needs jwksUri, so it must be required or have a default"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/jwt.yaml",
+      "line": 9,
+      "column": 134,
+      "message": "interface.configSchema.properties.realm: the adapter envoy.filters.http.jwt_authn does not know this property; it knows: audiences, forward, issuer, jwksUri"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit.yaml",
+      "line": 9,
+      "column": 94,
+      "message": "interface.configSchema.properties.requests.type: the adapter envoy.filters.http.local_ratelimit accepts only integer"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit.yaml",
+      "line": 9,
+      "column": 144,
+      "message": "interface.configSchema.properties.per.x-type: the adapter envoy.filters.http.local_ratelimit takes no file here"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/web.yaml",
+      "line": 7,
+      "column": 5,
+      "message": "interface.directions: the adapter envoy.filters.http.cors needs both request and response"
+    }
+  ],
+  "summary": {
+    "errors": 6,
+    "warnings": 0,
+    "files": 5
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "envoy.filters.http.buffer",
+  "description": "Reads the whole request body before later policies and the backend see it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["maxRequestBytes"],
+  "properties": {
+    "maxRequestBytes": { "description": "Longest request body in bytes.", "type": "integer", "minimum": 1, "maximum": 4294967295 }
+  }
+}

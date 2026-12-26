@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gwr.contract_rate_limit",
+  "description": "Limits the requests of a client to those of its contract; no options.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {}
+}

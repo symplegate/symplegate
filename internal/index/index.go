@@ -84,6 +84,9 @@ type Index struct {
 	// configSchemas caches the compiled configSchema of each definition;
 	// every variant shares it, as it shares the definitions.
 	configSchemas map[*model.PolicyDefinition]*compiledConfig
+	// adapters caches for each definition what Adapter returns, in the same
+	// way.
+	adapters map[*model.PolicyDefinition]*fit
 }
 
 // Built is the result of Build.
@@ -183,6 +186,7 @@ func (bl *builder) build() []finding.Finding {
 		leftDefinitions:  map[string][]string{},
 		brokenInterfaces: map[*model.PolicyDefinition]bool{},
 		configSchemas:    map[*model.PolicyDefinition]*compiledConfig{},
+		adapters:         map[*model.PolicyDefinition]*fit{},
 	}
 	bl.base = base
 	bl.groups = map[string]*load.Resource{}

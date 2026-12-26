@@ -61,6 +61,13 @@ type Chain struct {
 	complete bool
 }
 
+// OrderKnown reports whether it is certain in which order the instances run:
+// nothing that could belong to the chain is left out, and no phase has an
+// error (spec 002, Incomplete chains).
+func (c *Chain) OrderKnown() bool {
+	return c.complete && !slices.ContainsFunc(c.Instances, func(i *Instance) bool { return i.phaseFault || i.phaseConflict })
+}
+
 // Skipped is an instance that an exemption with mode skip removed.
 type Skipped struct {
 	ID string
@@ -531,6 +538,7 @@ func (c *chains) build(i *Instance) *built {
 	b := &built{Instance: *i}
 	b.problems = append(b.problems, b.versions()...)
 	b.problems = append(b.problems, b.phases(c.places)...)
+	b.Adapter = c.definition(b.Definition).adapter
 	config, problems := c.config(&b.Instance)
 	b.Config, b.problems = config, append(b.problems, problems...)
 	for _, p := range b.problems {

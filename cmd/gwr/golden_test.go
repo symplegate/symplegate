@@ -278,8 +278,8 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 // later are the codes in the tables of specs 003 and 011 that a later part of
 // the renderer or of the workload adds.
 var later = []finding.Code{
-	"DEF_ADAPTER_UNKNOWN", "DEF_ADAPTER_SCHEMA", "DEF_NEEDS",
-	"RENDER_ORDER", "RENDER_CONFLICT", "RENDER_CREDENTIAL_TARGET", "RENDER_CONFIG_SIZE", "RENDER_SERVICE_ADDRESS",
+	"DEF_NEEDS",
+	"RENDER_CONFLICT", "RENDER_CREDENTIAL_TARGET", "RENDER_CONFIG_SIZE", "RENDER_SERVICE_ADDRESS",
 	"RENDER_SUBSCRIPTIONS", "RENDER_SERVICE_BUDGET",
 	"WORKLOAD_SECRET_STORE", "WORKLOAD_ENV_SIZE",
 }

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "envoy.filters.http.cors",
+  "description": "Answers preflight requests and lets web pages of other origins read responses.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["allowOrigins"],
+  "if": { "required": ["allowCredentials"], "properties": { "allowCredentials": { "const": true } } },
+  "then": {
+    "properties": {
+      "allowOrigins": { "items": { "not": { "const": "*" } } },
+      "allowMethods": { "items": { "not": { "const": "*" } } },
+      "allowHeaders": { "items": { "not": { "const": "*" } } },
+      "exposeHeaders": { "items": { "not": { "const": "*" } } }
+    }
+  },
+  "properties": {
+    "allowOrigins": {
+      "description": "Origins as browsers send them, with * as first label for all subdomains, or * for all.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "maxLength": 270,
+        "pattern": "^(\\*|[a-z][a-z0-9+.-]*://(\\*\\.)?[a-z0-9_-]+(\\.[a-z0-9_-]+)*(:[1-9][0-9]{0,4})?)$"
+      }
+    },
+    "allowMethods": {
+      "description": "Access-Control-Allow-Methods.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^(\\*|[A-Z]+)$" }
+    },
+    "allowHeaders": {
+      "description": "Access-Control-Allow-Headers.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^(\\*|[A-Za-z0-9._-]+)$" }
+    },
+    "exposeHeaders": {
+      "description": "Access-Control-Expose-Headers.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^(\\*|[A-Za-z0-9._-]+)$" }
+    },
+    "maxAge": {
+      "description": "Access-Control-Max-Age in whole seconds, minutes or hours.",
+      "type": "string",
+      "pattern": "^[0-9]{1,5}(s|m|h)$"
+    },
+    "allowCredentials": {
+      "description": "Whether the browser may send cookies and the Authorization header; not with *.",
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

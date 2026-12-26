@@ -128,6 +128,8 @@ type entryConfig struct {
 type definition struct {
 	schema *schema.ConfigSchema
 	rules  *schema.Rules
+	// adapter is what renders it, nil if the definition does not fit one.
+	adapter *schema.Adapter
 	// node is the configSchema, with its path and the units of its
 	// definition, for a finding at a default.
 	node  *source.Node

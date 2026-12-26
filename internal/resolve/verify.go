@@ -34,6 +34,17 @@ type checked struct {
 	above     []int
 	// at holds the numbers by location.
 	at map[string]int
+	// adapter is the name of the adapter whose schema is checked, "" for the
+	// configSchema.
+	adapter string
+}
+
+// rules names the schema that is checked in messages.
+func (c *checked) rules() string {
+	if c.adapter != "" {
+		return "the adapter " + c.adapter
+	}
+	return "the configSchema"
 }
 
 // tree builds the node of a value and of everything below it.
@@ -60,20 +71,26 @@ func (c *checked) tree(v *Value, path string, location []string, above int) *sou
 func locationKey(location []string) string { return fmt.Sprintf("%q", location) }
 
 // verify checks the merged and filled in config of an instance against the
-// whole configSchema, with required (RESOLVE_CONFIG).
+// whole configSchema, with required, and if it satisfies that, against the
+// schema of the adapter (RESOLVE_CONFIG).
 func (m *merger) verify(d *definition, config *Value, entries []*Entry) {
-	if d.schema.NoOptions() {
-		return // no entry has a config, or its check would have failed
-	}
 	c := &checked{at: map[string]int{}}
 	root := c.tree(config, base, nil, 0)
+	by := d.schema
 	check := func(required bool) []schema.Violation {
 		key := &source.Node{File: base, Line: 0, Column: columnKey}
-		vs, err := d.schema.CheckConfig(root, key, base, nil, schema.ConfigCheck{Config: codeConfig, Credential: codeConfig, Required: required, Partial: !required})
+		vs, err := by.CheckConfig(root, key, base, nil, schema.ConfigCheck{Config: codeConfig, Credential: codeConfig, Required: required, Partial: !required})
 		must(err)
 		return vs
 	}
-	whole := check(true)
+	var whole []schema.Violation
+	if !d.schema.NoOptions() { // then no entry has a config, or its check would have failed
+		whole = check(true)
+	}
+	if len(whole) == 0 && d.adapter != nil && d.adapter.Config != nil {
+		by, c.adapter = d.adapter.Config, d.adapter.Name
+		whole = check(true)
+	}
 	if len(whole) == 0 {
 		return
 	}
@@ -97,6 +114,9 @@ func (m *merger) verify(d *definition, config *Value, entries []*Entry) {
 // violation reports a violation of the configSchema, missing or partial as
 // in Problem.
 func (m *merger) violation(d *definition, c *checked, v schema.Violation, entries []*Entry, missing, partial bool) {
+	if c.adapter != "" {
+		v.Message += " (adapter " + c.adapter + ")"
+	}
 	last := entries[len(entries)-1]
 	if v.Missing() {
 		if from := ruleAt(d.rules, v.Location).From(); from != "" {
@@ -212,7 +232,7 @@ func (r *Resolver) publicText(c *checked, v schema.Violation, name string, merge
 	text := strings.ReplaceAll(v.Message, base, name)
 	for ; ; i = c.above[i] {
 		if at := c.values[i]; at.credential || r.know.Credential(at.Node) || len(c.locations[i]) == secret {
-			text = strings.Replace(c.paths[i], base, name, 1) + ": does not satisfy the configSchema"
+			text = strings.Replace(c.paths[i], base, name, 1) + ": does not satisfy " + c.rules()
 		}
 		if i == 0 {
 			return text

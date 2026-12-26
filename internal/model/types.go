@@ -321,6 +321,14 @@ type Capability struct {
 	Directions     Value[[]Value[string]]
 }
 
+// The types of an implementation.
+const (
+	TypeEnvoy    = "envoy"
+	TypeWasm     = "wasm"
+	TypeExtProc  = "extProc"
+	TypeExtAuthz = "extAuthz"
+)
+
 // Implementation is how a definition is implemented.
 type Implementation struct {
 	Type      Value[string]

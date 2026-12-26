@@ -70,9 +70,9 @@ type chainKey struct {
 // resolution is what resolving every API in every environment gives.
 type resolution struct {
 	findings []chainFinding
-	// gateways are those about the APIs behind a gateway, which gwr explain
-	// does not list.
-	gateways []chainFinding
+	// rendering are those about rendering a route chain and about the APIs
+	// behind a gateway, which gwr explain does not list.
+	rendering []chainFinding
 	// uses are what each exemption meets, and noEffect the exemptions that an
 	// error leaves without effect.
 	uses     map[useKey][]datedUse
@@ -121,27 +121,27 @@ func resolveAll(b *index.Built, files *files, unread []resolve.Region, base inde
 		ctx := base
 		ctx.Environment = ix.Env
 		found, uses, visits := problems(ix, r, now)
-		gateways := gatewayProblems(ix, &ctx, visits)
+		rendering := append(renderProblems(visits), gatewayProblems(ix, &ctx, visits)...)
 		for _, u := range uses {
 			k := useKey{pos(u.Ref.Node), ix.Env}
 			out.uses[k] = append(out.uses[k], u)
 		}
 		out.limits = append(out.limits, effectiveLimits(ix, r, masked)...)
 		m := mover{ix: ix, base: b.Base}
-		if all := slices.Concat(found, gateways); slices.ContainsFunc(all, func(f chainProblem) bool { return overridden(ix, f.group.Path) }) {
+		if all := slices.Concat(found, rendering); slices.ContainsFunc(all, func(f chainProblem) bool { return overridden(ix, f.group.Path) }) {
 			unmerged := ix.Unmerged(b.Base)
 			before, _, visits := problems(unmerged, resolve.New(unmerged, know, cache, unread), now)
-			m.compare(append(before, gatewayProblems(unmerged, &ctx, visits)...))
+			m.compare(slices.Concat(before, renderProblems(visits), gatewayProblems(unmerged, &ctx, visits)))
 			m.targets(all)
 		}
-		if slices.ContainsFunc(gateways, func(f chainProblem) bool { return f.gateway != nil }) {
-			m.gatewayTargets(gateways, gatewayProblems(ix.UnmergedGateways(), &ctx, visits))
+		if slices.ContainsFunc(rendering, func(f chainProblem) bool { return f.gateway != nil }) {
+			m.gatewayTargets(rendering, gatewayProblems(ix.UnmergedGateways(), &ctx, visits))
 		}
 		for _, f := range found {
 			out.findings = append(out.findings, m.finding(f, masked))
 		}
-		for _, f := range gateways {
-			out.gateways = append(out.gateways, m.finding(f, masked))
+		for _, f := range rendering {
+			out.rendering = append(out.rendering, m.finding(f, masked))
 		}
 	}
 	return out

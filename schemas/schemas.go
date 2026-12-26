@@ -3,14 +3,22 @@
 // truth: gwr validate checks resources against them, and gwr schema export
 // writes them out for editors. The files refer to each other with relative
 // $ref and have no $id.
+//
+// The adapters directory holds the schemas of the configuration that the
+// adapters of the renderer accept, one file per implementation.filter (spec
+// 003, Adapters).
 package schemas
 
 import "embed"
 
-// FS holds the files below Dir.
+// FS holds the files below Dir and AdapterDir.
 //
-//go:embed v1alpha1/*.json
+//go:embed v1alpha1/*.json adapters/*.json
 var FS embed.FS
 
-// Dir is the directory of the schema files in FS.
-const Dir = "v1alpha1"
+// Dir is the directory of the schemas of the kinds in FS, AdapterDir that of
+// the adapters.
+const (
+	Dir        = "v1alpha1"
+	AdapterDir = "adapters"
+)

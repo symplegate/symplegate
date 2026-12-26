@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,7 +18,7 @@ func newSchemaCommand() *cobra.Command {
 	cmd := newParentCommand("schema", "Work with the JSON Schemas of the resource kinds")
 	cmd.AddCommand(&cobra.Command{
 		Use:   "export <dir>",
-		Short: "Write one JSON Schema file per kind into a directory",
+		Short: "Write the JSON Schemas of the kinds and of the policy adapters into a directory",
 		Args: func(_ *cobra.Command, args []string) error {
 			switch {
 			case len(args) == 0 || args[0] == "":
@@ -34,22 +35,29 @@ func newSchemaCommand() *cobra.Command {
 	return cmd
 }
 
-// exportSchemas writes the schema files into dir, creating it if needed.
-// Files of these names are overwritten; other files stay.
+// exportSchemas writes the schemas of the kinds into dir and those of the
+// adapters into its directory adapters, creating both if needed. Files of
+// these names are overwritten; other files stay.
 func exportSchemas(dir string) error {
-	files, err := schema.Files()
+	kinds, err := schema.Files()
 	if err != nil {
 		return err
 	}
+	adapters, err := schema.AdapterFiles()
+	if err != nil {
+		return err
+	}
+	if err := writeFiles(dir, kinds); err != nil {
+		return err
+	}
+	return writeFiles(filepath.Join(dir, "adapters"), adapters)
+}
+
+func writeFiles(dir string, files map[string][]byte) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("cannot write %s: %w", dir, reason(err))
 	}
-	names := make([]string, 0, len(files))
-	for name := range files {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	for _, name := range names {
+	for _, name := range slices.Sorted(maps.Keys(files)) {
 		target := filepath.Join(dir, name)
 		if err := os.WriteFile(target, files[name], 0o644); err != nil {
 			return fmt.Errorf("cannot write %s: %w", target, reason(err))

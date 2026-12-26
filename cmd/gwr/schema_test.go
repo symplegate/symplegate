@@ -43,7 +43,9 @@ func TestSchemaExportWritesTheFiles(t *testing.T) {
 	}
 	var names []string
 	for _, e := range entries {
-		names = append(names, e.Name())
+		if e.Name() != "adapters" {
+			names = append(names, e.Name())
+		}
 	}
 	if !slices.Equal(names, schemaFiles) {
 		t.Fatalf("files %v, want %v", names, schemaFiles)
@@ -56,6 +58,21 @@ func TestSchemaExportWritesTheFiles(t *testing.T) {
 	for _, name := range names {
 		if got, _ := os.ReadFile(filepath.Join(dir, name)); !bytes.Equal(got, embedded[name]) {
 			t.Errorf("%s differs from the schema validate uses", name)
+		}
+	}
+
+	// Those of the adapters stand in a directory of their own.
+	adapters, err := schema.AdapterFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err = os.ReadDir(filepath.Join(dir, "adapters"))
+	if err != nil || len(entries) != len(adapters) {
+		t.Fatalf("%d adapters, %v, want %d", len(entries), err, len(adapters))
+	}
+	for name, want := range adapters {
+		if got, _ := os.ReadFile(filepath.Join(dir, "adapters", name)); !bytes.Equal(got, want) {
+			t.Errorf("adapters/%s differs from the schema validate uses", name)
 		}
 	}
 

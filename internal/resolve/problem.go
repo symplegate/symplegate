@@ -176,6 +176,7 @@ func (r *Resolver) definition(d *model.PolicyDefinition) *definition {
 		x.schema, x.rules = cs, cs.MergeRules(v.Node, v.Key, v.Path)
 		x.node, x.path, x.units = v.Node, v.Path, d.Units
 	}
+	x.adapter, _ = r.ix.Adapter(d)
 	r.cache.definitions[d] = x
 	return x
 }

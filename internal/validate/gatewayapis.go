@@ -244,7 +244,7 @@ func (p *pods) judge(first *resolve.Entry, d *model.PolicyDefinition) []*resolve
 		}))
 	}
 	image := d.Implementation.V.Image
-	if d.Implementation.V.Type.V != "wasm" || !image.Set() || p.sources == nil ||
+	if d.Implementation.V.Type.V != model.TypeWasm || !image.Set() || p.sources == nil ||
 		slices.ContainsFunc(p.sources, func(s string) bool { return gateway.Covers(s, gateway.Repository(image.V)) }) {
 		return out
 	}
