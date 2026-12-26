@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1
+kind: Policy
+metadata:
+  name: gwr-audit
+spec:
+  ref: headers@1

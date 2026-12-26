@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_FACT_UNPROVIDED",
+      "severity": "warning",
+      "file": "platform/policy-definitions/geo-block/1.0.0.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "interface.requires[0]: no definition provides the fact \"geo-country\""
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "platform/policy-definitions/geo-lookup/copy.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "PolicyDefinition geo-lookup 1.0.0 is already defined at platform/policy-definitions/geo-lookup/1.0.0.yaml:4:9"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 5
+  }
+}

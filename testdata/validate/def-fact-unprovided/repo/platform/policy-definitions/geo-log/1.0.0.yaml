@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: geo-log
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [response]
+    capabilities: [can-reject]
+    provides: [geo-log]
+    requires: [geo-log]
+    configSchema:
+      type: object
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

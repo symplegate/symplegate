@@ -19,6 +19,7 @@ var (
 	codeDefPhase                = finding.Define("DEF_PHASE")
 	codeDefServiceImageConflict = finding.Define("DEF_SERVICE_IMAGE_CONFLICT")
 	codeDefMerge                = finding.Define("DEF_MERGE")
+	codeDefFactUnprovided       = finding.Define("DEF_FACT_UNPROVIDED")
 )
 
 // definitions returns every active definition by name and version.
@@ -63,6 +64,44 @@ func definitionMerge(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 		f := d.Interface.V.ConfigSchema
 		for _, p := range cs.MergeProblems(f.Node, f.Key, f.Path, d.Units, codeDefMerge) {
 			out = append(out, p.Finding)
+		}
+	}
+	return out
+}
+
+// definitionFacts warns about every fact a definition requires that no
+// version of any definition provides (DEF_FACT_UNPROVIDED). It is skipped
+// while the facts of a definition are not known, because it may be the one
+// that provides them.
+func definitionFacts(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	if ix.DefinitionLeftOut() {
+		return nil
+	}
+	provided := map[string]bool{}
+	for _, d := range definitions(ix) {
+		if !d.Interface.Set() {
+			return nil
+		}
+		if d.Interface.V.Provides.Node == nil && !d.Interface.V.Provides.Unknown {
+			continue
+		}
+		facts, ok := names(d.Interface.V.Provides)
+		if !ok {
+			return nil
+		}
+		for _, fact := range facts {
+			provided[fact] = true
+		}
+	}
+	var out []finding.Finding
+	for _, d := range definitions(ix) {
+		if !d.Interface.V.Requires.Set() {
+			continue
+		}
+		for _, fact := range d.Interface.V.Requires.V {
+			if fact.Set() && !provided[fact.V] {
+				out = append(out, warning(codeDefFactUnprovided, fact.Node, d.Units, "%s: no definition provides the fact %q", fact.Path, fact.V))
+			}
 		}
 	}
 	return out

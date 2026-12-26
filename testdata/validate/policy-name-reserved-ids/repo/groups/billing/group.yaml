@@ -1,0 +1,29 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    all:
+      selector: {}
+      require: [{ ref: headers@1, id: gwr-group }]
+      reason: An example
+  exemptions:
+    invoices:
+      ref: headers
+      scope: { api: invoices }
+      mode: replace
+      replacement: { ref: headers@1, id: gwr-group-instead }
+      reason: An example
+      expires: 2027-10-01
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: headers@1, id: gwr-jwt }
+        - { ref: headers@1, id: plain }
+      routes:
+        - path: /invoices
+          policies: [{ ref: headers@1, id: gwr-route }]

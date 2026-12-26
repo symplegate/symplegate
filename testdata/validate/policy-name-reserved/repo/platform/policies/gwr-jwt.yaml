@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: gwr-jwt  # also the name of a standard policy
+spec:
+  ref: gwr-jwt@1

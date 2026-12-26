@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: gwr-audit
+spec:
+  ref: geo-block@1

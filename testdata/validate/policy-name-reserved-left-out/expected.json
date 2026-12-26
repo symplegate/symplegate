@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 34,
+      "message": "policies.gwr-audit.phase: unknown field"
+    },
+    {
+      "code": "POLICY_ENTRY_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 34,
+      "message": "apis.invoices.policies[0]: id is not allowed with policy"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 55,
+      "message": "apis.invoices.policies[1].directions[0]: must be one of request, response"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policies/gwr-audit.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    },
+    {
+      "code": "POLICY_NAME_RESERVED",
+      "severity": "error",
+      "file": "platform/policies/gwr-log.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: \"gwr-log\" has the prefix gwr-, which is reserved for standard policies"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policies/gwr-log.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "id: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-geo-block/1.0.0.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 6
+  }
+}

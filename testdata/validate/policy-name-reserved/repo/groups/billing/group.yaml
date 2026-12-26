@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policies:
+    gwr-audit: { ref: geo-block@1 }
+    audit: { ref: geo-block@1 }
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: gwr-jwt@1 }
+        - { ref: gwr-geo-block@1, id: gwr-headers }
+        - { policy: gwr-audit }

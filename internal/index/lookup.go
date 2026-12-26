@@ -1,6 +1,8 @@
 package index
 
 import (
+	"slices"
+
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/source"
@@ -95,6 +97,21 @@ func (ix *Index) Definition(r model.DefinitionRef) (*model.PolicyDefinition, Sta
 		return active[len(active)-1], Found
 	}
 	return ix.matching(r.Name, r.Matches)
+}
+
+// DefinitionLeftOut reports whether the load stage leaves out every
+// document of a PolicyDefinition whose identity can be read, so that
+// nothing is known of it. A copy left out next to an active one, with the
+// same name and version, does not count (spec 002, What is left out).
+func (ix *Index) DefinitionLeftOut() bool {
+	for name, versions := range ix.leftDefinitions {
+		for _, v := range versions {
+			if !slices.ContainsFunc(ix.Definitions[name], func(d *model.PolicyDefinition) bool { return d.ID.Version == v }) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // HighestDefinition looks up the definition of a name with the highest

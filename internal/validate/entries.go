@@ -63,6 +63,7 @@ func entryLists(ix *index.Index, lists []index.EntryList) []finding.Finding {
 				continue
 			}
 			formed = append(formed, e)
+			out = append(out, reservedID(l, e)...)
 			out = append(out, entryDirections(ix, l, e)...)
 			out = append(out, entryConfig(ix, l, e, false)...)
 		}

@@ -1,7 +1,7 @@
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
 metadata:
-  name: gwr-jwt-auth
+  name: jwt-auth
   version: 1.0.0
 spec:
   interface:

@@ -278,7 +278,6 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 // pendingCodes are the codes of spec 002 that no rule reports yet. A
 // milestone that adds one takes it from the list; the last one deletes it.
 var pendingCodes = []finding.Code{
-	"DEF_FACT_UNPROVIDED", "POLICY_NAME_RESERVED",
 	"BINDING_EMPTY", "BINDING_NO_MATCH", "BINDING_ONEOF_CATEGORY", "BINDING_PHASE",
 	"EXEMPTION_DIRECTION", "EXEMPTION_LEVEL", "EXEMPTION_NOT_EXEMPTIBLE", "EXEMPTION_ROUTE_NOT_FOUND", "EXEMPTION_SCOPE", "EXEMPTION_UNUSED",
 	"LABEL_MISSING", "LABEL_RESERVED", "LABEL_VALUE",
