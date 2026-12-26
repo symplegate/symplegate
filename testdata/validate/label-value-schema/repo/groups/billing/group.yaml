@@ -9,6 +9,9 @@ spec:
       host: invoices.example.com
       upstream: https://invoices.internal
       labels: { data-class: x, tier: y, zone: z, pci: 'false' }
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
     reports:
       host: reports.example.com
       upstream: https://reports.internal

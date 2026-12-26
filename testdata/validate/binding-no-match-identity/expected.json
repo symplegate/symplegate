@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: environment is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/ops/east/group.prod.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: environment is missing"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/ops/west/group.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/partner/east.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: name is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/orders.yaml",
+      "line": 2,
+      "column": 7,
+      "message": "kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policies/no-name.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: name is missing"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 1,
+    "files": 13
+  }
+}

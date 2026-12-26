@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1
+kind: GroupOverride
+metadata:
+  group: support/east
+  environment: prod
+spec:
+  apis: {}

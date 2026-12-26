@@ -79,7 +79,7 @@ func (ix *Index) OverrideLeftOut(group string) bool {
 
 // LostGroups returns the groups that have a document among the inputs but
 // no usable Group, sorted: those whose every Group the load stage leaves
-// out, and those that only a GroupOverride names (GROUP_MISSING).
+// out, and those that only a GroupOverride names, used or left out.
 func (ix *Index) LostGroups() []string {
 	lost := maps.Clone(ix.ungrouped)
 	for id := range ix.targets {

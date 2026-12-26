@@ -9,4 +9,8 @@ spec:
     - { ref: request, phase: pre-client }
     - { ref: unknown, phase: nowhere }
     - { ref: request@1.0.0, phase: nowhere }
+    - { ref: unknown, phase: { request: auth, response: nowhere } }
+    - { ref: request@2, phase: { response: pre-client } }
+    - { ref: broken, phase: { response: pre-client } }
+    - { ref: "billing:request", phase: pre-client }
   reason: An example

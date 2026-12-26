@@ -4,6 +4,6 @@ metadata:
   name: prod
 spec:
   environments: [prod]
-  selector: { team: a }
+  selector: { team: a, gatewright.org/group: "NotIn [sales]" }
   forbid: { capabilities: [logs-body] }
   reason: An example

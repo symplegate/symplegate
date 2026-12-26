@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 23,
+      "message": "apis.invoices.labels.team: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/ops/group.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/partner/group.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 9,
+      "column": 23,
+      "message": "apis.orders.labels.team: must be a string"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 34,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 2,
+    "files": 7
+  }
+}

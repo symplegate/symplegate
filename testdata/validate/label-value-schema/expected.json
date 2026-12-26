@@ -9,10 +9,18 @@
       "message": "apis.invoices.labels.pci: must be a value of the LabelDefinition: true"
     },
     {
+      "code": "LABEL_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 5,
+      "message": "apis.orders: label \"data-class\" is required"
+    },
+    {
       "code": "SCHEMA",
       "severity": "error",
       "file": "groups/billing/group.yaml",
-      "line": 15,
+      "line": 18,
       "column": 38,
       "message": "apis.reports.labels.tier: must be a string"
     },
@@ -50,7 +58,7 @@
     }
   ],
   "summary": {
-    "errors": 6,
+    "errors": 7,
     "warnings": 0,
     "files": 6
   }

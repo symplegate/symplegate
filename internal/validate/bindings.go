@@ -108,7 +108,7 @@ func bindingPhases(ix *index.Index, b *resolve.Binding) []finding.Finding {
 				continue
 			}
 			target, definition, known := targetDirections(ix, e)
-			if known {
+			if len(target) > 0 {
 				target = narrowed(target, e.Directions)
 			} else {
 				target, _ = names(e.Directions)
@@ -166,7 +166,8 @@ func phaseOf(direction string) string {
 
 // targetDirections returns the directions that an entry of a platform
 // binding has without directions of its own, those of its definition or
-// named policy, and those of the definition; false if they are not known.
+// named policy, and those of the definition; false if the latter are not
+// known. The named policy may state directions all the same.
 func targetDirections(ix *index.Index, e *model.Entry) (target, definition []string, known bool) {
 	if e.Ref.Set() {
 		ds, ok := directionsOf(resolved(ix, e.Ref))
@@ -183,7 +184,11 @@ func targetDirections(ix *index.Index, e *model.Entry) (target, definition []str
 		return nil, nil, false
 	}
 	ds, ok := directionsOf(resolved(ix, p.Ref))
-	return narrowed(ds, p.Directions), ds, ok
+	if !ok {
+		target, _ = names(p.Directions)
+		return target, nil, false
+	}
+	return narrowed(ds, p.Directions), ds, true
 }
 
 // narrowed returns the directions that own names, or all of them if it
@@ -212,6 +217,7 @@ func placedDirections(ix *index.Index, p *model.Place) ([]string, bool) {
 		return nil, false
 	}
 	ds, known := ix.MatchingDefinitions(r)
+	known = known && len(ds) > 0 // otherwise the reference has a finding
 	var out []string
 	for _, d := range ds {
 		of, ok := directionsOf(d)
@@ -241,12 +247,16 @@ func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Findi
 		merged[ix.Env] = ix
 	}
 	unread := unreadGroups(b.Loaded, dropped)
+	// An Environment whose name cannot be read is one that is not checked.
+	unnamed := slices.ContainsFunc(b.Loaded.Resources, func(r *load.Resource) bool {
+		return r.Known && r.Kind == model.KindEnvironment && !r.HasID && !r.Replaced
+	})
 	var out []finding.Finding
 	for _, bd := range resolve.Bindings(b.Base) {
 		if bd.LeftOut() {
 			continue
 		}
-		envs, known := all, true
+		envs, known := all, !unnamed
 		if bd.Environments.Node != nil {
 			envs, known = names(bd.Environments)
 		}

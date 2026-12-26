@@ -9,6 +9,22 @@
       "message": "apiVersion: must be gatewright.org/v1alpha1"
     },
     {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "GroupOverride sales for prod is already defined at groups/sales/group.prod.copy.yaml:4:10"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    },
+    {
       "code": "BINDING_NO_MATCH",
       "severity": "warning",
       "file": "platform/policy-bindings/test.yaml",
@@ -18,8 +34,8 @@
     }
   ],
   "summary": {
-    "errors": 1,
-    "warnings": 1,
-    "files": 7
+    "errors": 2,
+    "warnings": 2,
+    "files": 10
   }
 }

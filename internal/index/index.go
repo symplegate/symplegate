@@ -196,6 +196,14 @@ func (bl *builder) build() []finding.Finding {
 			}
 		}
 	}
+	for id := range base.targets { // also an override the load stage leaves out
+		if id.Kind != model.KindGroupOverride {
+			continue
+		}
+		if _, st := base.Group(id.GroupPath); st == NotFound {
+			base.ungrouped[id.GroupPath] = true
+		}
+	}
 	bl.built.Base = base
 	for _, env := range slices.Sorted(maps.Keys(base.Environments)) {
 		if bl.envs == nil || bl.envs[env] {

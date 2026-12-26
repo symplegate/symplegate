@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: ops/east
+spec:
+  owner: team-billing@example.com

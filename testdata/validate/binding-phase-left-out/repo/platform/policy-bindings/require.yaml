@@ -13,4 +13,6 @@ spec:
     - { ref: unknown@1, id: c, phase: { request: nowhere } }
     - { ref: request@1.0.0, policy: named, phase: nowhere }
     - { ref: request@1.0.0, id: d, directions: [response], phase: auth }
+    - { policy: response, phase: auth }
+    - { policy: response, directions: [request], phase: auth }
   reason: An example

@@ -3,6 +3,6 @@ kind: PolicyBinding
 metadata:
   name: all
 spec:
-  selector: { exposure: internal }
+  selector: { team: a }
   forbid: { capabilities: [logs-body] }
   reason: An example

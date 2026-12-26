@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/ops/group.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/ops/z-copy.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group ops is already defined at groups/ops/group.yaml:4:9"
+    },
+    {
+      "code": "GROUP_MISSING",
+      "severity": "error",
+      "file": "groups/partner/east/group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "the Group partner/east of this override is not among the inputs"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/support/east/group.prod.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 1,
+    "files": 9
+  }
+}

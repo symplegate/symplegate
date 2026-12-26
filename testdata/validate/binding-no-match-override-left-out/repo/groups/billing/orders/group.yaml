@@ -4,6 +4,8 @@ metadata:
   name: billing/orders
 spec:
   owner: team-billing@example.com
+  policyBindings:
+    all: { selector: { team: a }, forbid: { capabilities: [logs-body] }, reason: An example }
   apis:
     invoices:
       host: invoices.example.com

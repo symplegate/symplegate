@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  nmae: test
+spec:
+  secretStore:
+    type: file
+    pathPrefix: /var/run/secrets/gateway
