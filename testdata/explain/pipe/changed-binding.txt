@@ -1,0 +1,7 @@
+platform binding baseline: An example
+prod: 1 API
+  billing:invoices
+
+findings
+<stdin>:7:38: error SCHEMA require[0].config: must be a map
+groups/billing/group.yaml:15:27: error SCHEMA apis.reports.labels.exposure: must be a string

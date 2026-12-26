@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: skip
+spec:
+  ref: ident
+  mode: skip
+  scope:
+    api: sales:portal
+    routes:
+      - { path: /legacy }
+  reason: An example

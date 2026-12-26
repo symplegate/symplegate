@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: broken
+spec:
+  selector: { exposure: "Near [a]" }
+  require: [{ ref: strict@1, config: { b: 1 } }]
+  reason: An example

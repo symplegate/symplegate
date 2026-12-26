@@ -1,0 +1,78 @@
+{
+  "binding": "misspelt",
+  "environments": [
+    {
+      "environment": "dev",
+      "count": 0,
+      "apis": []
+    },
+    {
+      "environment": "prod",
+      "count": 0,
+      "apis": []
+    },
+    {
+      "environment": "test",
+      "count": 0,
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "metadata.environment: environment \"prdo\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.test.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 10,
+      "column": 3,
+      "message": "nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 15,
+      "column": 7,
+      "message": "apis.orders.nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/label-definitions/exposure.yaml",
+      "line": 7,
+      "column": 21,
+      "message": "values[1]: the same as values[0]"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/misspelt.yaml",
+      "line": 6,
+      "column": 18,
+      "message": "environments[0]: environment \"prdo\" does not exist"
+    }
+  ]
+}

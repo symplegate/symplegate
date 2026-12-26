@@ -1,0 +1,5 @@
+platform binding prod-baseline: Baseline for APIs reachable from outside
+prod: 2 APIs
+  billing:invoices
+  sales/orders:orders
+test: 0 APIs

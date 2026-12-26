@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: orders-webhook
+spec:
+  ref: gwr-client-contract
+  binding: prod-baseline
+  scope:
+    api: sales/orders:orders
+    routes: [{ path: /webhooks/payment, methods: [POST] }]
+  environments: [test, prod]
+  mode: replace
+  replacement: { ref: gwr-hmac-signature@1 }
+  reason: The payment provider's webhook cannot send a client_id
+  ticket: SEC-1234
+  expires: 2027-06-30

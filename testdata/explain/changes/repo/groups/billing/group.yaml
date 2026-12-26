@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    x: {}
+    y: {}
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      plans:
+        gold: { rateLimit: { requests: 1, per: 1s } }
+      routes:
+        - path: /hook
+          methods: [POST]
+          policies: [{ ref: logs@1, config: { includeBody: true } }, { ref: filter@1 }]

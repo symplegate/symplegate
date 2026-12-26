@@ -1,0 +1,26 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding phase      An example
+  platform binding place      An example
+  platform binding place-too  An example
+exemptions
+  none
+route default
+request
+  pre-auth   filter@1.0.0    ← api; placed by platform binding place
+  post-auth  jwt-auth@1.0.0  ← platform binding phase; placed by platform binding place; placed by platform binding place-too
+  custom     oas@1.0.0       ← api; spec from api.openapi (groups/billing/group.prod.yaml:9)
+  custom     none            ← api; docs.url from api.openapi (groups/billing/group.prod.yaml:9) (oas@1.0.0)
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+platform/policy-bindings/place.yaml:7:93: error BINDING_PHASE place[1].phase.response: the definition has no direction response

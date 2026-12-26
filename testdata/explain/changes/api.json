@@ -1,0 +1,285 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline",
+            "no-bodies"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/hook",
+                "methods": [
+                  "POST"
+                ]
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 19
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "hmac",
+                  "definition": "hmac@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "a",
+                      "file": "platform/exemptions/a.yaml",
+                      "line": 12
+                    }
+                  ],
+                  "configSources": {},
+                  "exemption": {
+                    "name": "a",
+                    "mode": "replace",
+                    "replaces": "jwt-auth",
+                    "expires": "2027-03-31"
+                  }
+                },
+                {
+                  "id": "logs",
+                  "definition": "logs@1.0.0",
+                  "directions": [
+                    "request",
+                    "response"
+                  ],
+                  "phase": {
+                    "request": "custom",
+                    "response": "custom"
+                  },
+                  "config": {
+                    "includeBody": true
+                  },
+                  "capabilities": [
+                    "logs-body"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 19
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": 0
+                  },
+                  "allowed": [
+                    {
+                      "exemption": "f",
+                      "expires": "2027-05-31"
+                    },
+                    {
+                      "exemption": "g",
+                      "expires": "2027-06-30"
+                    }
+                  ]
+                }
+              ],
+              "request": [
+                "hmac",
+                "logs",
+                "filter"
+              ],
+              "response": [
+                "logs"
+              ],
+              "skipped": [
+                {
+                  "id": "ident",
+                  "exemption": "b",
+                  "expires": "2027-03-31"
+                },
+                {
+                  "id": "late",
+                  "exemption": "d",
+                  "expires": "2027-04-30"
+                },
+                {
+                  "id": "late",
+                  "exemption": "e",
+                  "expires": "2027-04-30"
+                }
+              ]
+            },
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "ident",
+                  "definition": "ident@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "jwt-auth",
+                  "definition": "jwt-auth@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "logs",
+                  "definition": "logs@1.0.0",
+                  "directions": [
+                    "request",
+                    "response"
+                  ],
+                  "phase": {
+                    "request": "custom",
+                    "response": "custom"
+                  },
+                  "config": {
+                    "includeBody": false
+                  },
+                  "capabilities": [],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": 0
+                  }
+                }
+              ],
+              "request": [
+                "jwt-auth",
+                "ident",
+                "logs"
+              ],
+              "response": [
+                "logs"
+              ],
+              "skipped": [
+                {
+                  "id": "late",
+                  "exemption": "d",
+                  "expires": "2027-04-30"
+                }
+              ]
+            }
+          ],
+          "contracts": [
+            {
+              "client": "billing:x",
+              "clientId": "x",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              },
+              "credential": {
+                "path": "billing/x"
+              },
+              "expires": "2027-03-31"
+            },
+            {
+              "client": "billing:y",
+              "clientId": "y",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              },
+              "credential": {
+                "path": "billing/y"
+              },
+              "expires": "2027-04-15"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

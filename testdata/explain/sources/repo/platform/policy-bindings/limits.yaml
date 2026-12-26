@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: limits
+spec:
+  selector: {}
+  require: [{ ref: wide@1, config: { requests: 1000, limits: { up: 1, down: 1 }, zones: [a, b, c], headers: { x: 1 }, fixed: f } }]
+  reason: An example

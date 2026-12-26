@@ -1,0 +1,33 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+  platform binding later     An example
+exemptions
+  custom    until 2027-03-31  An example
+  early     until 2027-03-31  An example
+  jwt-auth  until 2027-03-31  An example
+  logs      until 2027-03-31  An example
+  respond   until 2027-03-31  An example
+route default
+request
+  post-auth  instead     ← exemption custom, replaces custom (until 2027-03-31) (filter@1.0.0)
+  custom     logs@1.0.0  ← api; allowed by exemption logs (until 2027-03-31)
+response
+  custom     answers     ← api; allowed by exemption logs (until 2027-03-31) (logs@1.0.0)
+  custom     logs@1.0.0  ← api; allowed by exemption logs (until 2027-03-31)
+skipped early ← exemption early (until 2027-03-31)
+skipped jwt-auth ← exemption jwt-auth (until 2027-03-31)
+skipped respond ← exemption respond (until 2027-03-31)
+contracts
+  none
+changes
+  2027-04-01  pre-auth    early@1.0.0 added                             ← exemption early expires
+  2027-04-01  auth        jwt-auth@1.0.0 added                          ← exemption jwt-auth expires
+  2027-04-01  post-auth   custom@1.0.0 replaces instead (filter@1.0.0)  ← exemption custom expires
+  2027-04-01  custom      logs@1.0.0 removed                            ← exemption logs expires
+  2027-04-01  custom      answers (logs@1.0.0) removed                  ← exemption logs expires
+  2027-04-01  pre-client  respond@1.0.0 added                           ← exemption respond expires

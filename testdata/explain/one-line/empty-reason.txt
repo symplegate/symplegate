@@ -1,0 +1,3 @@
+platform binding zz
+prod: 1 API
+  billing:invoices

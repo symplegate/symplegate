@@ -1,0 +1,48 @@
+billing:invoices in prod from 2027-01-15
+route GET /b
+request
+  custom  in-replacement@1.0.0  ← exemption replace, replaces in-binding (until 2027-03-31)
+  custom  strict@1.0.0          ← platform binding all, group binding billing:own
+  custom  in-api@1.0.0          ← api
+  custom  used                  ← api (in-policy@1.0.0)
+  custom  in-dropped@1.0.0      ← api
+  custom  in-other-route@1.0.0  ← route
+  custom  b                     ← route (strict@1.0.0)
+response
+  none
+skipped in-skipped ← exemption skip (until 2027-03-31)
+changes
+  2027-04-01  custom  in-binding@1.0.0 replaces in-replacement@1.0.0  ← exemption replace expires
+  2027-04-01  custom  in-skipped@1.0.0 added                          ← exemption skip expires
+
+findings
+groups/billing/contracts/1.yaml:7:3: error SCHEMA nothing: unknown field
+groups/billing/contracts/4.yaml:5:8: error LOAD_DUPLICATE Contract billing:app for billing:invoices is already defined at groups/billing/contracts/3.yaml:5:8
+groups/billing/group.prdo.yaml:5:16: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
+groups/billing/group.prdo.yaml:7:3: error SCHEMA nothing: unknown field
+groups/billing/group.prod.yaml:8:22: error SCHEMA clients.app.clientId: must be a string
+groups/billing/group.yaml:16:44: error POLICY_CONFIG policyBindings.own.require[0].config.b: unknown field
+groups/billing/group.yaml:27:40: error PLAN_RATE_LIMIT apis.invoices.plans.gold.rateLimit.requests: must be at least 1
+groups/billing/group.yaml:32:16: error REF_NOT_FOUND apis.invoices.policies[3].ref: definition "missing" does not exist
+groups/billing/group.yaml:40:83: error POLICY_CONFIG apis.invoices.routes[1].policies[1].config.b: unknown field
+groups/billing/group.yaml:43:17: error SCHEMA apis.invoices.routes[3].path: must be a path that starts with /
+groups/sales/group.yaml:8:22: error SCHEMA clients.app.clientId: must be a string
+platform/exemptions/long.yaml:12:12: error EXEMPTION_TOO_LONG expires: more than 180 days after the validation date; the latest allowed is 2027-07-14
+platform/exemptions/wildcard.yaml:9:10: error EXEMPTION_WILDCARD scope.api: no wildcard; an exemption names one api
+platform/label-definitions/exposure.yaml:7:21: error SCHEMA values[1]: the same as values[0]
+platform/policy-bindings/all.yaml:11:34: error POLICY_CONFIG require[3].config.b: unknown field
+platform/policy-bindings/broken.yaml:6:25: error SELECTOR_SYNTAX selector.exposure: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist
+platform/policy-bindings/broken.yaml:7:40: error POLICY_CONFIG require[0].config.b: unknown field
+platform/policy-bindings/misspelt.yaml:6:18: error REF_NOT_FOUND environments[0]: environment "prdo" does not exist
+platform/policy-bindings/misspelt.yaml:8:40: error POLICY_CONFIG require[0].config.b: unknown field
+platform/policy-definitions/in-api/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-binding/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-dropped/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-expired/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-forbid/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-one-of/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-other-route/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-place/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-policy/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-replacement/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-skipped/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names

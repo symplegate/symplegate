@@ -1,0 +1,148 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-03-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/invoices"
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 18
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": [],
+              "skipped": [
+                {
+                  "id": "ident",
+                  "exemption": "a",
+                  "expires": "2027-02-28"
+                },
+                {
+                  "id": "ident",
+                  "exemption": "same-day",
+                  "expires": "2027-05-31"
+                }
+              ]
+            },
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 18
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": [],
+              "skipped": [
+                {
+                  "id": "ident",
+                  "exemption": "a",
+                  "expires": "2027-02-28"
+                },
+                {
+                  "id": "ident",
+                  "exemption": "same-day",
+                  "expires": "2027-05-31"
+                }
+              ]
+            }
+          ],
+          "contracts": [
+            {
+              "client": "billing:x",
+              "clientId": "x",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              },
+              "credential": {
+                "path": "billing/x"
+              },
+              "expires": "2027-05-31"
+            },
+            {
+              "client": "billing:y",
+              "clientId": "y",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              },
+              "credential": {
+                "path": "billing/y"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: skip-2
+spec:
+  ref: ident
+  mode: skip
+  binding: baseline
+  scope:
+    api: sales:portal
+    routes:
+      - { path: /legacy }
+  expires: 2027-09-30
+  reason: An example

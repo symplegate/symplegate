@@ -1,0 +1,64 @@
+{
+  "binding": "baseline",
+  "environments": [
+    {
+      "environment": "dev",
+      "apis": []
+    },
+    {
+      "environment": "prod",
+      "count": 0,
+      "apis": []
+    },
+    {
+      "environment": "test",
+      "count": 2,
+      "apis": [
+        "billing:elsewhere",
+        "billing:invoices"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 7,
+      "column": 9,
+      "message": "apis: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 15,
+      "message": "apis.wrong.labels: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    },
+    {
+      "code": "GROUP_MISSING",
+      "severity": "error",
+      "file": "groups/support/desk/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "the Group support above support/desk is not among the inputs"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/dev.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ]
+}

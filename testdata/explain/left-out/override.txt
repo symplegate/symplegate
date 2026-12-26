@@ -1,0 +1,28 @@
+billing:invoices in prod from 2027-01-15
+not resolved, see findings
+
+billing:invoices in test from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+  group binding billing:own  An example
+exemptions
+  none
+route default
+request
+  custom  filter@1.0.0  ← platform binding baseline, group binding billing:own
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+groups/billing/group.prod.yaml:7:9: error SCHEMA apis: must be a map
+groups/billing/group.yaml:14:16: error SCHEMA policyBindings.wrong.require: must be a list
+platform/policy-bindings/broken.yaml:6:25: error SELECTOR_SYNTAX selector.exposure: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist
+platform/policy-bindings/other-version.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1

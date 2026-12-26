@@ -1,0 +1,362 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:reports",
+          "labels": {
+            "exposure": "partner",
+            "gatewright.org/api": "reports",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "all",
+            "other",
+            "billing:nowhere",
+            "billing:own"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "in-binding",
+                  "definition": "in-binding@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "all",
+                      "file": "platform/policy-bindings/all.yaml",
+                      "line": 8
+                    }
+                  ]
+                },
+                {
+                  "id": "in-other-api",
+                  "definition": "in-other-api@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:reports",
+                      "file": "groups/billing/group.yaml",
+                      "line": 50
+                    }
+                  ]
+                },
+                {
+                  "id": "in-other-binding",
+                  "definition": "in-other-binding@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "other",
+                      "file": "platform/policy-bindings/other.yaml",
+                      "line": 7
+                    }
+                  ]
+                },
+                {
+                  "id": "in-skipped",
+                  "definition": "in-skipped@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "all",
+                      "file": "platform/policy-bindings/all.yaml",
+                      "line": 9
+                    }
+                  ]
+                },
+                {
+                  "id": "strict",
+                  "definition": "strict@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "all",
+                      "file": "platform/policy-bindings/all.yaml",
+                      "line": 11
+                    },
+                    {
+                      "level": "platform",
+                      "resource": "other",
+                      "file": "platform/policy-bindings/other.yaml",
+                      "line": 7
+                    },
+                    {
+                      "level": "group",
+                      "resource": "billing:nowhere",
+                      "file": "groups/billing/group.yaml",
+                      "line": 20
+                    },
+                    {
+                      "level": "group",
+                      "resource": "billing:own",
+                      "file": "groups/billing/group.yaml",
+                      "line": 16
+                    },
+                    {
+                      "level": "api",
+                      "resource": "billing:reports",
+                      "file": "groups/billing/group.yaml",
+                      "line": 51
+                    }
+                  ]
+                }
+              ],
+              "request": [
+                "in-binding",
+                "in-skipped",
+                "strict",
+                "in-other-binding",
+                "in-other-api"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": [
+            {
+              "client": "billing:app",
+              "plan": "silver",
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "CONTRACT_PLAN",
+      "severity": "error",
+      "file": "groups/billing/contracts/2.yaml",
+      "line": 6,
+      "column": 9,
+      "message": "plan \"silver\" does not exist in api reports"
+    },
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "metadata.environment: environment \"prdo\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 8,
+      "column": 22,
+      "message": "clients.app.clientId: must be a string"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 44,
+      "message": "policyBindings.own.require[0].config.b: unknown field"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 44,
+      "message": "policyBindings.nowhere.require[0].config.b: unknown field"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 52,
+      "column": 21,
+      "message": "apis.reports.policies[1].config.b: unknown field"
+    },
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "platform/exemptions/wildcard.yaml",
+      "line": 9,
+      "column": 10,
+      "message": "scope.api: no wildcard; an exemption names one api"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/label-definitions/exposure.yaml",
+      "line": 7,
+      "column": 21,
+      "message": "values[1]: the same as values[0]"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/all.yaml",
+      "line": 11,
+      "column": 34,
+      "message": "require[3].config.b: unknown field"
+    },
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/policy-bindings/broken.yaml",
+      "line": 6,
+      "column": 25,
+      "message": "selector.exposure: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/broken.yaml",
+      "line": 7,
+      "column": 40,
+      "message": "require[0].config.b: unknown field"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/policy-bindings/misspelt.yaml",
+      "line": 6,
+      "column": 18,
+      "message": "environments[0]: environment \"prdo\" does not exist"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/misspelt.yaml",
+      "line": 8,
+      "column": 40,
+      "message": "require[0].config.b: unknown field"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/other.yaml",
+      "line": 7,
+      "column": 69,
+      "message": "require[1].config.b: unknown field"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/in-binding/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/in-forbid/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/in-one-of/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/in-other-api/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/in-other-binding/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/in-place/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/in-skipped/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    }
+  ]
+}

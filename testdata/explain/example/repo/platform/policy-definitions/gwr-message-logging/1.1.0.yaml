@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: gwr-message-logging
+  version: 1.1.0
+spec:
+  interface:
+    category: logging
+    directions: [request, response]
+    defaultPhase: { request: pre-auth, response: pre-client }
+    capabilities:
+      - { name: logs-headers, when: config.includeHeaders }
+      - { name: logs-body, when: config.includeBody }
+    configSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        includeHeaders: { type: boolean, default: false }
+        includeBody: { type: boolean, default: false }
+  implementation:
+    type: wasm
+    image: registry.internal/gateway/policies/gwr-message-logging:1.1.0
+    digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

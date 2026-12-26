@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: limits-prod
+spec:
+  environments: [prod]
+  selector: {}
+  require: [{ ref: wide@1, config: { requests: 900 } }]
+  reason: An example

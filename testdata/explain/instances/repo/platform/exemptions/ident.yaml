@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: ident
+spec:
+  ref: ident
+  mode: replace
+  scope:
+    api: sales:portal
+    routes:
+      - { path: /hook, methods: [POST] }
+  replacement: { policy: incident }
+  reason: An example

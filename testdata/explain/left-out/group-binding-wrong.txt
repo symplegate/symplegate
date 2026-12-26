@@ -1,0 +1,8 @@
+group binding billing:wrong
+prod: not resolved, see findings
+test: not resolved, see findings
+
+findings
+groups/billing/group.prod.yaml:7:9: error SCHEMA apis: must be a map
+groups/billing/group.yaml:14:16: error SCHEMA policyBindings.wrong.require: must be a list
+groups/billing/group.yaml:23:15: error SCHEMA apis.wrong.labels: must be a map

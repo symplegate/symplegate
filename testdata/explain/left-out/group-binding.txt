@@ -1,0 +1,9 @@
+group binding billing:own: An example
+prod: not resolved, see findings
+test: 2 APIs
+  billing:elsewhere
+  billing:invoices
+
+findings
+groups/billing/group.prod.yaml:7:9: error SCHEMA apis: must be a map
+groups/billing/group.yaml:23:15: error SCHEMA apis.wrong.labels: must be a map

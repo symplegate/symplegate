@@ -1,0 +1,8 @@
+sales/orders:test-only in prod from 2027-01-15
+the API does not exist in this environment
+
+sales/orders:test-only in test from 2027-01-15
+not resolved, see findings
+
+findings
+groups/sales/group.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1

@@ -1,0 +1,154 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales/orders:orders",
+          "labels": {
+            "exposure": "partner",
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "sales/orders",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline",
+            "sales/baseline",
+            "sales:baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    },
+                    {
+                      "level": "platform",
+                      "resource": "sales/baseline",
+                      "file": "platform/policy-bindings/slash.yaml",
+                      "line": 7
+                    },
+                    {
+                      "level": "group",
+                      "resource": "sales:baseline",
+                      "file": "groups/sales/group.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    },
+    {
+      "environment": "test",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales/orders:orders",
+          "labels": {
+            "exposure": "partner",
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "sales/orders",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline",
+            "sales/baseline",
+            "sales:baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    },
+                    {
+                      "level": "platform",
+                      "resource": "sales/baseline",
+                      "file": "platform/policy-bindings/slash.yaml",
+                      "line": 7
+                    },
+                    {
+                      "level": "group",
+                      "resource": "sales:baseline",
+                      "file": "groups/sales/group.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "platform/policy-bindings/slash.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: \"sales/baseline\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ]
+}

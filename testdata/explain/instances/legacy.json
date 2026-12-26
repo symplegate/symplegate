@@ -1,0 +1,159 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-06-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales:portal",
+          "labels": {
+            "gatewright.org/api": "portal",
+            "gatewright.org/group": "sales",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline",
+            "sales:own"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/legacy"
+              },
+              "instances": [
+                {
+                  "id": "audit",
+                  "definition": "logs@1.0.0",
+                  "directions": [
+                    "response"
+                  ],
+                  "phase": {
+                    "response": "custom"
+                  },
+                  "config": {
+                    "includeBody": false
+                  },
+                  "capabilities": [],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": "default"
+                  }
+                },
+                {
+                  "id": "jwt-auth",
+                  "definition": "jwt-auth@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "jwt-auth"
+              ],
+              "response": [
+                "audit"
+              ],
+              "dropped": [
+                "bodies",
+                "mine"
+              ],
+              "skipped": [
+                {
+                  "id": "filter",
+                  "exemption": "sales:own",
+                  "expires": "2027-08-31"
+                },
+                {
+                  "id": "ident",
+                  "exemption": "skip"
+                },
+                {
+                  "id": "ident",
+                  "exemption": "skip-2",
+                  "expires": "2027-09-30"
+                }
+              ]
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 20,
+      "column": 16,
+      "message": "exemptions.own.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14"
+    },
+    {
+      "code": "EXEMPTION_EXPIRES_MISSING",
+      "severity": "error",
+      "file": "platform/exemptions/ident.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: expires is missing"
+    },
+    {
+      "code": "EXEMPTION_EXPIRES_MISSING",
+      "severity": "error",
+      "file": "platform/exemptions/incident-2.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: expires is missing"
+    },
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "platform/exemptions/jwt.yaml",
+      "line": 13,
+      "column": 12,
+      "message": "expires: more than 180 days after the validation date; the latest allowed is 2027-07-14"
+    },
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "platform/exemptions/skip-2.yaml",
+      "line": 13,
+      "column": 12,
+      "message": "expires: more than 180 days after the validation date; the latest allowed is 2027-07-14"
+    },
+    {
+      "code": "EXEMPTION_EXPIRES_MISSING",
+      "severity": "error",
+      "file": "platform/exemptions/skip.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: expires is missing"
+    }
+  ]
+}

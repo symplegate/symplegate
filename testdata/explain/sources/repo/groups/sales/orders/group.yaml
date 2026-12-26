@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales/orders
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    limits:
+      selector: {}
+      require: [{ ref: wide@1, config: { requests: 700, limits: { up: 2 }, zones: [a, b] } }]
+      reason: An example
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      policies:
+        - ref: wide@1
+          config: { requests: 600, burst: 8, limits: { down: 0 }, headers: { y: 1 }, fixed: f }
+      routes:
+        - path: /orders
+          methods: [POST]
+          policies: [{ ref: wide@1, config: { requests: 600, zones: [b] } }]

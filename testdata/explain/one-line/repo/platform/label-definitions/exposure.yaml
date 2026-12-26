@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: LabelDefinition
+metadata:
+  name: exposure
+spec:
+  description: "Who can\n\t reach\u2028the\u00a0API\u0007? \u3000"
+  values: [partner]

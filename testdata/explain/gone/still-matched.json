@@ -1,0 +1,22 @@
+{
+  "binding": "baseline",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 2,
+      "apis": [
+        "billing:invoices",
+        "billing:reports"
+      ]
+    },
+    {
+      "environment": "test",
+      "count": 2,
+      "apis": [
+        "billing:invoices",
+        "billing:reports"
+      ]
+    }
+  ],
+  "findings": []
+}

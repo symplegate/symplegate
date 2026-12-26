@@ -1,0 +1,26 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: wide
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        requests: { type: integer, x-merge: min }
+        burst: { type: integer, x-merge: min }
+        limits:
+          type: object
+          properties:
+            up: { type: integer, x-merge: max }
+            down: { type: integer, x-merge: override }
+        zones: { type: array, items: { type: string }, x-merge: intersect }
+        headers: { type: object, x-merge: override }
+        fixed: { type: string }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

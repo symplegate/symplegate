@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: rule
+spec:
+  rule: billing/x
+  scope:
+    api: billing:invoices
+  expires: 2029-03-31
+  reason: An example

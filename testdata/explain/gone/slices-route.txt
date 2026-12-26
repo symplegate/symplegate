@@ -1,0 +1,22 @@
+billing:invoices in prod from 2027-01-15
+route /invoices
+request
+  custom  filter@1.0.0  ← api
+response
+  none
+skipped ident ← exemption a (until 2027-02-28)
+skipped ident ← exemption same-day (until 2027-05-31)
+
+billing:invoices in prod from 2027-03-01
+route /invoices
+request
+  custom  filter@1.0.0  ← api
+response
+  none
+skipped ident ← exemption same-day (until 2027-05-31)
+
+billing:invoices in prod from 2027-06-01
+every request gets 410 since 2027-06-01
+
+billing:invoices in prod from 2027-08-01
+unchanged

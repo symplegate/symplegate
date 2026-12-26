@@ -1,0 +1,17 @@
+billing:invoices in prod from 2027-01-15
+route POST /hook
+request
+  auth    hmac@1.0.0    ← exemption a, replaces jwt-auth (until 2027-03-31)
+  custom  logs@1.0.0    ← route; allowed by exemption f (until 2027-05-31); allowed by exemption g (until 2027-06-30)
+  custom  filter@1.0.0  ← route
+response
+  custom  logs@1.0.0    ← route; allowed by exemption f (until 2027-05-31); allowed by exemption g (until 2027-06-30)
+skipped ident ← exemption b (until 2027-03-31)
+skipped late ← exemption d (until 2027-04-30)
+skipped late ← exemption e (until 2027-04-30)
+changes
+  2027-04-01  auth       jwt-auth@1.0.0 replaces hmac@1.0.0  ← exemption a expires
+  2027-04-01  auth       ident@1.0.0 added                   ← exemption b expires
+  2027-05-01  post-auth  late@1.0.0 added                    ← exemptions d, e expire
+  2027-05-01  custom     logs@1.0.0 changed                  ← exemption c expires
+  2027-07-01  custom     logs@1.0.0 changed                  ← exemption g expires

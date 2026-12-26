@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: misspelt
+spec:
+  environments: [prdo]
+  selector: {}
+  require: [{ ref: strict@1, config: { b: 1 } }]
+  reason: An example

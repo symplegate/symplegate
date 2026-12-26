@@ -1,0 +1,4 @@
+--binding
+sales/orders:own
+--env
+prod

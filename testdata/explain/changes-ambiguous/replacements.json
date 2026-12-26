@@ -1,0 +1,123 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "hmac",
+                  "definition": "hmac@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 14
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "hmac#2",
+                  "definition": "hmac@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "a",
+                      "file": "platform/exemptions/a.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "configSources": {},
+                  "exemption": {
+                    "name": "a",
+                    "mode": "replace",
+                    "replaces": "ident",
+                    "expires": "2027-03-31"
+                  }
+                },
+                {
+                  "id": "hmac#3",
+                  "definition": "hmac@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "b",
+                      "file": "platform/exemptions/b.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "configSources": {},
+                  "exemption": {
+                    "name": "b",
+                    "mode": "replace",
+                    "replaces": "filter",
+                    "expires": "2027-04-30"
+                  }
+                }
+              ],
+              "request": [
+                "hmac#2",
+                "hmac",
+                "hmac#3"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

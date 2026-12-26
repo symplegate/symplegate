@@ -1,0 +1,187 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "path": "/invoices/archive",
+                "methods": [
+                  "GET"
+                ]
+              },
+              "instances": [
+                {
+                  "id": "archive",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 19
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "archive"
+              ],
+              "response": []
+            },
+            {
+              "route": {
+                "path": "/invoices",
+                "methods": [
+                  "POST",
+                  "PUT"
+                ]
+              },
+              "instances": [
+                {
+                  "id": "write",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 14
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "write"
+              ],
+              "response": []
+            },
+            {
+              "route": {
+                "path": "/invoices"
+              },
+              "instances": [
+                {
+                  "id": "any-method",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 16
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "any-method"
+              ],
+              "response": []
+            },
+            {
+              "route": {
+                "path": "/exact/"
+              },
+              "instances": [
+                {
+                  "id": "trailing",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 21
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "trailing"
+              ],
+              "response": []
+            },
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [],
+              "request": [],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "API_ROUTE_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 17,
+      "message": "apis.invoices.routes[1].path: the same path as apis.invoices.routes[0], with an overlapping method"
+    }
+  ]
+}

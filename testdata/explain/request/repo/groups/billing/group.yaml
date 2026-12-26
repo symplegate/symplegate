@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      routes:
+        - path: /invoices
+          methods: [POST, PUT]
+          policies: [{ ref: filter@1, id: write }]
+        - path: /invoices
+          policies: [{ ref: filter@1, id: any-method }]
+        - path: /invoices/archive
+          methods: [GET]
+          policies: [{ ref: filter@1, id: archive }]
+        - path: /exact/
+          policies: [{ ref: filter@1, id: trailing }]

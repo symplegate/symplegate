@@ -1,0 +1,44 @@
+{
+  "binding": "baseline",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 0,
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "GroupOverride billing for prod is already defined at groups/billing/group.prod-2.yaml:4:10"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group billing is already defined at groups/billing/group-2.yaml:4:9"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group sales is already defined at groups/sales/group-2.yaml:4:9"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "PolicyBinding baseline is already defined at platform/policy-bindings/baseline-2.yaml:4:9"
+    }
+  ]
+}

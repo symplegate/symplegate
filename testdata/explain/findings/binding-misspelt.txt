@@ -1,0 +1,13 @@
+platform binding misspelt: An example
+dev: 0 APIs
+prod: 0 APIs
+test: 0 APIs
+
+findings
+groups/billing/group.prdo.yaml:5:16: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
+groups/billing/group.prdo.yaml:7:3: error SCHEMA nothing: unknown field
+groups/billing/group.test.yaml:7:3: error SCHEMA nothing: unknown field
+groups/sales/group.yaml:10:3: error SCHEMA nothing: unknown field
+groups/sales/group.yaml:15:7: error SCHEMA apis.orders.nothing: unknown field
+platform/label-definitions/exposure.yaml:7:21: error SCHEMA values[1]: the same as values[0]
+platform/policy-bindings/misspelt.yaml:6:18: error REF_NOT_FOUND environments[0]: environment "prdo" does not exist

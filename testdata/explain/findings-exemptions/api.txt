@@ -1,0 +1,36 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  none
+route /a
+request
+  auth    ident@1.0.0   ← api
+  custom  filter@1.0.0  ← platform binding baseline
+response
+  none
+route /b
+request
+  auth    ident@1.0.0   ← api
+  custom  filter@1.0.0  ← platform binding baseline
+response
+  none
+route default
+request
+  auth    ident@1.0.0   ← api
+  custom  filter@1.0.0  ← platform binding baseline
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+groups/billing/group.yaml:31:18: error RESOLVE_DROP_UNKNOWN apis.invoices.routes[1].drop[0]: neither the API nor a binding has the policy "nothing" on billing:invoices /b (in prod)
+platform/exemptions/fixed.yaml:6:8: error EXEMPTION_NOT_EXEMPTIBLE ref: binding baseline allows no exemption (in prod)
+platform/exemptions/none.yaml:11:17: error EXEMPTION_ROUTE_NOT_FOUND scope.routes[0].path: the API has no route /none (in prod)

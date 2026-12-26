@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: incident
+spec:
+  ref: logs
+  mode: allow
+  scope:
+    api: sales:portal
+  expires: 2027-05-31
+  reason: An example

@@ -1,0 +1,14 @@
+billing:invoices in test from 2027-01-15
+route /a
+request
+  auth    ident@1.0.0   ← api
+  custom  filter@1.0.0  ← platform binding baseline
+response
+  none
+changes
+  2027-01-21  auth  ident@1.0.0 changed  ← exemption expiring expires
+
+findings
+platform/exemptions/fixed.yaml:6:8: error EXEMPTION_NOT_EXEMPTIBLE ref: binding baseline allows no exemption (in test)
+platform/exemptions/none.yaml:11:17: error EXEMPTION_ROUTE_NOT_FOUND scope.routes[0].path: the API has no route /none (in test)
+platform/exemptions/test.yaml:6:8: warning EXEMPTION_UNUSED ref: the exemption matches nothing in any of its environments

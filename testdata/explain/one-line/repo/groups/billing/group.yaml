@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    a: {}
+    long-client: {}
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      labels: { exposure: partner, zone: eu }
+      plans:
+        gold: { rateLimit: { requests: 1, per: 1s } }
+        "line\nbreak": { rateLimit: { requests: 1, per: 1s } }
+      policies:
+        - ref: filter@1
+      routes:
+        - path: "/a\nb"
+          methods: [GET]

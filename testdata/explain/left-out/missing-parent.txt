@@ -1,0 +1,5 @@
+support/desk:tickets in prod from 2027-01-15
+not resolved, see findings
+
+findings
+groups/support/desk/group.yaml:4:9: error GROUP_MISSING the Group support above support/desk is not among the inputs

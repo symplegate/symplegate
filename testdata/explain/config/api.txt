@@ -1,0 +1,21 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  none
+route default
+request
+  custom  values@1.0.0  ← api; token changed from platform binding baseline; whole changed from platform binding baseline
+  custom  empty         ← api (values@1.0.0)
+  custom  filter@1.0.0  ← api
+  custom  bare          ← api (filter@1.0.0)
+response
+  none
+contracts
+  none
+changes
+  none

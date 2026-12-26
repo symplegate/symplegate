@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  owner: team-billing@example.com

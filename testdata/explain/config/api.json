@@ -1,0 +1,193 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "bare",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 18
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "empty",
+                  "definition": "values@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 14
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 17
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "values",
+                  "definition": "values@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "deep": {
+                      "a": {
+                        "x": 1,
+                        "y": 2
+                      },
+                      "b": 3
+                    },
+                    "file": "groups/billing/files/policy-data/x.json",
+                    "fraction": 2.5,
+                    "integer": 1000,
+                    "keys": [
+                      {
+                        "secret": {
+                          "credential": "own/path"
+                        }
+                      }
+                    ],
+                    "list": [
+                      1,
+                      0.001,
+                      16,
+                      "yes",
+                      "<&>",
+                      123456789012345,
+                      0.1000000000001
+                    ],
+                    "nothing": null,
+                    "old": "<credential>",
+                    "token": {
+                      "credential": "own/token"
+                    },
+                    "whole": {
+                      "b": 2
+                    }
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    },
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 12
+                    }
+                  ],
+                  "configSources": {
+                    "deep": {
+                      "a": {
+                        "x": 0,
+                        "y": 1
+                      },
+                      "b": "default"
+                    },
+                    "file": 1,
+                    "fraction": 1,
+                    "integer": 1,
+                    "keys": 1,
+                    "list": 1,
+                    "nothing": 1,
+                    "old": 1,
+                    "token": 1,
+                    "whole": 1
+                  }
+                }
+              ],
+              "request": [
+                "values",
+                "empty",
+                "filter",
+                "bare"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

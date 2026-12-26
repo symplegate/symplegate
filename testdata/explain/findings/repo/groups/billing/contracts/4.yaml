@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: billing:app
+  api: billing:invoices
+  plan: gold
+  expires: 2026-01-01

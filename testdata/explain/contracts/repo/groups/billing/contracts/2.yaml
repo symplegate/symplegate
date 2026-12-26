@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: sales:portal
+  api: billing:invoices
+  plan: gold
+  suspended: true
+  reason: r
+  expires: 2027-04-30

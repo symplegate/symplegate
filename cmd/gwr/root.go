@@ -17,7 +17,7 @@ func newRootCommand() *cobra.Command {
 		CompletionOptions:  cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
 	root.SetHelpCommand(newHelpCommand())
-	root.AddCommand(newValidateCommand(), newSchemaCommand())
+	root.AddCommand(newValidateCommand(), newExplainCommand(), newSchemaCommand())
 	return root
 }
 

@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: prod-baseline
+spec:
+  environments: [prod]
+  selector:
+    exposure: NotIn [internal]
+  require:
+    - ref: gwr-client-contract@1
+      phase: auth
+      config: { idHeader: x-client-id }
+    - ref: gwr-contract-rate-limit@1
+      phase: post-auth
+    - policy: audit-log
+    - category: authentication
+      oneOf: [gwr-client-contract@1, gwr-jwt@1]
+  forbid:
+    capabilities: [logs-headers, logs-body]
+    definitions: [debug-echo]
+  exemptible: true
+  reason: Baseline for APIs reachable from outside

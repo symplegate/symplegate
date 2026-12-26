@@ -1,0 +1,183 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "phase",
+            "place",
+            "place-too"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "pre-auth"
+                  },
+                  "placedBy": [
+                    "place"
+                  ],
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 17
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "jwt-auth",
+                  "definition": "jwt-auth@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "placedBy": [
+                    "place",
+                    "place-too"
+                  ],
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "phase",
+                      "file": "platform/policy-bindings/phase.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "none",
+                  "definition": "oas@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "docs": {
+                      "url": "groups/billing/files/api-specs/prod.yaml"
+                    },
+                    "mode": "report",
+                    "spec": "groups/billing/files/api-specs/other.yaml"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 14
+                    }
+                  ],
+                  "configSources": {
+                    "docs": {
+                      "url": "api.openapi"
+                    },
+                    "mode": "default",
+                    "spec": 0
+                  },
+                  "apiFields": {
+                    "api.openapi": {
+                      "file": "groups/billing/group.prod.yaml",
+                      "line": 9
+                    }
+                  }
+                },
+                {
+                  "id": "oas",
+                  "definition": "oas@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "mode": "report",
+                    "spec": "groups/billing/files/api-specs/prod.yaml"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 13
+                    }
+                  ],
+                  "configSources": {
+                    "mode": "default",
+                    "spec": "api.openapi"
+                  },
+                  "apiFields": {
+                    "api.openapi": {
+                      "file": "groups/billing/group.prod.yaml",
+                      "line": 9
+                    }
+                  }
+                }
+              ],
+              "request": [
+                "filter",
+                "jwt-auth",
+                "oas",
+                "none"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "BINDING_PHASE",
+      "severity": "error",
+      "file": "platform/policy-bindings/place.yaml",
+      "line": 7,
+      "column": 93,
+      "message": "place[1].phase.response: the definition has no direction response"
+    }
+  ]
+}

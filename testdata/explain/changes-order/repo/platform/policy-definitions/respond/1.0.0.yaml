@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: respond
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [response]
+    capabilities: [can-reject]
+    defaultPhase: { response: pre-client }
+    configSchema:
+      type: object
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

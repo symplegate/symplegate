@@ -1,0 +1,3 @@
+platform binding umlaut: Für alle APIs, auch „interne“
+prod: 1 API
+  billing:invoices

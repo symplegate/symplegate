@@ -1,0 +1,39 @@
+{
+  "binding": "billing:wrong",
+  "environments": [
+    {
+      "environment": "prod",
+      "apis": []
+    },
+    {
+      "environment": "test",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 7,
+      "column": 9,
+      "message": "apis: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 16,
+      "message": "policyBindings.wrong.require: must be a list"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 15,
+      "message": "apis.wrong.labels: must be a map"
+    }
+  ]
+}

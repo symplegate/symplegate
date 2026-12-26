@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: a
+spec:
+  ref: jwt-auth
+  mode: replace
+  scope:
+    api: billing:invoices
+    routes:
+      - { path: /hook, methods: [POST] }
+  replacement: { ref: hmac@1 }
+  expires: 2027-03-31
+  reason: An example

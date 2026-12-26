@@ -1,0 +1,36 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    own:
+      selector: {}
+      require: [{ ref: filter@1 }]
+      reason: An example
+  exemptions:
+    own:
+      ref: filter
+      mode: skip
+      scope:
+        api: portal
+        routes:
+          - { path: /legacy }
+      expires: 2027-08-31
+      reason: An example
+  apis:
+    portal:
+      host: portal.example.com
+      upstream: https://portal.internal
+      policies:
+        - ref: logs@1
+          id: bodies
+          config: { includeBody: true }
+        - ref: filter@1
+          id: mine
+      routes:
+        - path: /hook
+          methods: [POST]
+        - path: /legacy
+          drop: [mine, bodies]

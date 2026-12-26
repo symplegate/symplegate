@@ -1,0 +1,147 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": [
+            {
+              "client": "sales:app",
+              "clientId": "app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              },
+              "credential": {
+                "path": "sales/app"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/contracts/2.yaml",
+      "line": 5,
+      "column": 8,
+      "message": "Contract sales:app for billing:invoices is already defined at groups/billing/contracts/1.yaml:5:8"
+    },
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 7,
+      "message": "apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices default (in prod)"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/z-group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "GroupOverride billing for prod is already defined at groups/billing/group.prod.yaml:4:10"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/z-group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group billing is already defined at groups/billing/group.yaml:4:9"
+    },
+    {
+      "code": "CLIENT_ID_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "clients.app: its clientId defaults to the name, and client billing:app has the same clientId"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/z-group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group sales is already defined at groups/sales/group.yaml:4:9"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "platform/environments/z-prod.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Environment prod is already defined at platform/environments/prod.yaml:4:9"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "platform/policy-bindings/z-baseline.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "PolicyBinding baseline is already defined at platform/policy-bindings/baseline.yaml:4:9"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "platform/policy-definitions/filter/copy.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "PolicyDefinition filter 1.0.0 is already defined at platform/policy-definitions/filter/1.0.0.yaml:4:9"
+    }
+  ]
+}

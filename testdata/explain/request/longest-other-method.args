@@ -1,0 +1,5 @@
+billing:invoices
+POST
+/invoices/archive/2027
+--env
+prod

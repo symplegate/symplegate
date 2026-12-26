@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    x: {}
+    y: {}
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31, afterSunset: gone }
+      plans:
+        gold: { rateLimit: { requests: 1, per: 1s } }
+      policies:
+        - ref: filter@1
+      routes:
+        - path: /invoices
+    reports:
+      host: reports.example.com
+      upstream: https://reports.internal

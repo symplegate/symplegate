@@ -1,0 +1,25 @@
+billing/sub:reports in prod from 2027-01-15
+not resolved, see findings
+
+billing/sub:reports in test from 2027-01-15
+labels
+  gatewright.org/api      reports
+  gatewright.org/group    billing/sub
+  gatewright.org/version  v1
+bindings
+  group binding billing:own      An example
+  group binding billing/sub:own  An example
+exemptions
+  none
+route default
+request
+  custom  filter@1.0.0  ← group binding billing:own, group binding billing/sub:own
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+groups/billing/group.prod.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1

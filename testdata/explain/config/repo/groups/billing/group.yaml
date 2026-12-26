@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - ref: values@1
+          config: { integer: 1e3, fraction: 2.50, nothing: null, list: [1.0, 1e-3, 0x10, yes, "<&>", 123456789012345, 0.1000000000001], deep: { a: { y: 2 } }, whole: { b: 2 }, token: { credential: own/token }, keys: [{ secret: { credential: own/path } }], old: zx81q, file: files/policy-data/x.json }
+        - ref: values@1
+          id: empty
+          config: {}
+        - ref: filter@1
+        - ref: filter@1
+          id: bare
+          config: {}

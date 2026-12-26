@@ -1,0 +1,39 @@
+{
+  "binding": "billing:own",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 2,
+      "apis": [
+        "billing:invoices",
+        "billing:reports"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "metadata.environment: environment \"prdo\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/label-definitions/exposure.yaml",
+      "line": 7,
+      "column": 21,
+      "message": "values[1]: the same as values[0]"
+    }
+  ]
+}

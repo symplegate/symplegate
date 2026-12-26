@@ -1,0 +1,59 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/contracts/1.yaml",
+      "line": 5,
+      "column": 8,
+      "message": "api: api \"invoices\" does not exist in group billing"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/contracts/2.yaml",
+      "line": 5,
+      "column": 8,
+      "message": "Contract sales:app for billing:invoices is already defined at groups/billing/contracts/1.yaml:5:8"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "GroupOverride billing for prod is already defined at groups/billing/group.prod-2.yaml:4:10"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group billing is already defined at groups/billing/group-2.yaml:4:9"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group sales is already defined at groups/sales/group-2.yaml:4:9"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Environment prod is already defined at platform/environments/prod-2.yaml:4:9"
+    }
+  ]
+}

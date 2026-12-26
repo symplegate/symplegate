@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: all
+spec:
+  selector: {}
+  require:
+    - { ref: in-binding@1 }
+    - { ref: in-skipped@1 }
+    - { category: traffic, oneOf: [in-one-of@1, filter@1] }
+    - { ref: strict@1, config: { b: 1 } }
+  forbid: { definitions: [in-forbid] }
+  place: [{ ref: in-place@1, phase: pre-auth }]
+  reason: An example
