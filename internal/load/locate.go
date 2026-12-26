@@ -145,7 +145,8 @@ func (r *Result) Locate(abs string, dir bool) Located {
 // identity, outermost first, each with the segments of abs below it, and
 // adds abs and each path with a link resolved to paths. written is the
 // line as written, abs with no link resolved: the system decides what it
-// names, and a resolved link's target is spelled as stored. Below
+// names, and the target of a link that the path of an input runs through
+// is spelled as stored. Below
 // the first of them, each segment must equal an entry of its directory
 // exactly. A symbolic link is resolved, and the path matched again with it
 // resolved, if no input directory lies on the path before it or if the path
@@ -202,10 +203,18 @@ func (t *tree) match(abs, written string, paths *[]string) []level {
 			if err != nil {
 				break
 			}
+			// The target of a link that the path of an input runs through
+			// is followed as the system resolves it, so it is spelled as
+			// stored; another link's target is compared as written below
+			// the directory of an input (spec 001, Files, Links and dot
+			// names).
+			if t.linkIDs[linkID(info, p)] {
+				real = t.stored(real)
+			}
 			for i := range levels {
 				levels[i].spelling = true
 			}
-			return append(levels, t.match(filepath.Join(append([]string{t.stored(real)}, segs[k+1:]...)...), written, paths)...)
+			return append(levels, t.match(filepath.Join(append([]string{real}, segs[k+1:]...)...), written, paths)...)
 		}
 		if !info.IsDir() {
 			break

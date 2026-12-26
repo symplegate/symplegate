@@ -847,6 +847,31 @@ func TestFilesLinkTargets(t *testing.T) {
 			wantFiles(t, tt.line, changedRun(t, tt.line+"\n", inputs...), tt.want)
 		}
 	})
+	t.Run("lines through a link outside the inputs' paths, target in another letter case", func(t *testing.T) {
+		group := func(name, openapi string) string {
+			return strings.NewReplacer("name: billing", "name: "+name, "invoices.example.com", strings.ReplaceAll(name, "/", "-")+".example.com", "owner: team-billing@example.com", "owner: Team <team@example.com>").Replace(filesGroup(openapi))
+		}
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": group("billing", "files/a.yaml"), "groups/billing/files/a.yaml": filesOpenAPI,
+			"groups/sales/group.yaml": group("sales", "files/openapi.yaml"), "groups/sales/files/openapi.yaml": filesOpenAPI,
+			"groups/sales/orders/group.yaml": group("sales/orders", "files/a.yaml"), "groups/sales/orders/files/a.yaml": filesOpenAPI, "docs/.keep": ""})
+		symlink(t, "../groups/sales/files/Openapi.yaml", "docs/api.yaml")
+		symlink(t, "groups/sales/Files", "sales-files")
+		symlink(t, "groups/Sales", "S2")
+		if _, err := os.Stat("docs/api.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		inputs := []string{"--platform", "platform/", "--source", "groups/", "--source", "sales=groups/sales/"}
+		for _, tt := range [][2]string{
+			{"docs/api.yaml", "groups/sales/files/Openapi.yaml"},
+			{"sales-files/openapi.yaml", "groups/sales/Files/openapi.yaml"},
+			{"S2/gone.yaml", "groups/Sales/gone.yaml"},
+		} {
+			wantFiles(t, tt[0], changedRun(t, tt[0]+"\n", inputs...), changedRun(t, tt[1]+"\n", inputs...))
+		}
+		if got := changedRun(t, "docs/api.yaml\n", inputs...); !slices.Contains(got, "groups/sales/orders/group.yaml") {
+			t.Errorf("docs/api.yaml selects %q, want sales with its subgroup, as a path that does not exist below the bound source", got)
+		}
+	})
 	t.Run("cycle", func(t *testing.T) {
 		filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("c0/x.yaml")})
 		symlink(t, "c1", "groups/billing/c0")
