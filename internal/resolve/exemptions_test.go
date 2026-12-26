@@ -157,6 +157,10 @@ func TestExempt(t *testing.T) {
 			[]string{"default: a(base) b(base)"}},
 		{"replace", one + exemptionFile("e", exempt("replace a", "replacement: { ref: b@1, id: own }")) + theAPI("", ""),
 			[]string{"default: own(exemption e) b(base)"}},
+		{"replace the second", one + bindingFile("more", "  require: [{ ref: logs@1 }]\n") + exemptionFile("e", exempt("replace b", "replacement: { ref: b@1, id: own }")) + theAPI("", ""),
+			[]string{"default: a(base) own(exemption e) logs(more)"}},
+		{"by a policy of a later phase", one + exemptionFile("e", exempt("replace a", "replacement: { ref: need@1 }")) + theAPI("", ""),
+			[]string{"default: need(exemption e) b(base)", "  ! RESOLVE_DEPENDENCY e replacement.ref"}},
 		{"a replacement comes after what remains", two + exemptionFile("e", exempt("replace a", "binding: base", "replacement: { ref: b@1 }")) + theAPI("", ""),
 			[]string{"default: b#2(exemption e) b(base) a(more)"}},
 		{"what remains of the instance has its own place", one + exemptionFile("e", exempt("replace a", "replacement: { ref: b@1, id: own }")) + theAPI("", inAPI),
@@ -329,6 +333,7 @@ func TestProhibitions(t *testing.T) {
 	require := func(config string) string {
 		return bindingFile("must", "  require: [{ ref: logs@1"+config+" }]\n")
 	}
+	twice := definitionFile("twice", "    directions: [request, response]\n    capabilities: [{ name: modifies-body, directions: [response] }, { name: modifies-body, directions: [request] }]\n    configSchema: {}\n")
 	for _, tt := range []struct {
 		name, text string
 		want       []string
@@ -380,6 +385,10 @@ func TestProhibitions(t *testing.T) {
 		{"what bindings require stays, still forbidden", forbid("definitions: [logs], capabilities: [logs-body]") + require("") + exemptionFile("e", exempt("allow logs", expired)) + theAPI("", body), []string{
 			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
 			"RESOLVE_REQUIRE_FORBID_CONFLICT | no forbid.definitions[0] | must require[0].ref | policy logs: binding no forbids the policy logs, which binding must adds"}, "logs(must)"},
+		{"the earliest of the entries that give the capability", twice + forbid("capabilities: [modifies-body]") + bindingFile("must", "  require: [{ ref: twice@1, directions: [response] }]\n") + theAPI("", "      policies: [{ ref: twice@1, directions: [request] }]\n"),
+			[]string{"RESOLVE_REQUIRE_FORBID_CONFLICT | no forbid.capabilities[0] | must require[0].ref | policy twice: binding no forbids the capability modifies-body, which binding must adds"}, "twice(must+api)"},
+		{"one of the items does not hold", twice + forbid("capabilities: [modifies-body]") + theAPI("", "      policies: [{ ref: twice@1, directions: [response] }]\n"),
+			[]string{"RESOLVE_FORBIDDEN | group apis.x.policies[0].ref | no forbid.capabilities[0] | policy twice: binding no forbids the capability modifies-body, which apis.x.policies[0] adds"}, "twice(api)"},
 		{"another prohibition that still holds without the entries", forbid("capabilities: [modifies-body]") + bindingFile("too", "  forbid: { definitions: [logs] }\n") + require("") + exemptionFile("e", exempt("allow logs", expired, "binding: no")) + theAPI("", body), []string{
 			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
 			"RESOLVE_REQUIRE_FORBID_CONFLICT | too forbid.definitions[0] | must require[0].ref | policy logs: binding too forbids the policy logs, which binding must adds"}, "logs(must)"},
@@ -425,14 +434,66 @@ func TestProhibitions(t *testing.T) {
 	}
 }
 
-// The warning names the exemption that expired last.
+// The warning names the exemption that expired last, the first of those that
+// expired on the same day, and one of a group with its path.
 func TestAllowExpiredNamesTheLast(t *testing.T) {
-	text := bindingFile("no", "  forbid: { definitions: [logs] }\n") + exemptionFile("a", exempt("allow logs", "expires: 2027-03-01")) +
-		exemptionFile("b", exempt("allow logs", "expires: 2027-05-01")) + exemptionFile("c", exempt("allow logs", "expires: 2027-04-01")) + theAPI("", "      policies: [{ ref: logs@1 }]\n")
-	a := resolveX(t, "prod", exemptionDefinitions+text, date)
-	const want = "apis.x.policies[0].ref: binding no forbids the policy logs, and exemption b, which allowed it, expired at the end of 2027-05-01; the entry is left out"
-	if got := a.Chains[0].Problems; len(got) != 1 || got[0].Places[0].Text != want || len(got[0].Places) != 1 {
-		t.Errorf("got %v, want one with only the place %q", problemsOf(a), want)
+	forbid := "forbid: { definitions: [logs] }"
+	const api = "      policies: [{ ref: logs@1 }]\n"
+	for _, tt := range []struct{ text, want string }{
+		{bindingFile("no", "  "+forbid+"\n") + exemptionFile("a", exempt("allow logs", "expires: 2027-03-01")) + exemptionFile("b", exempt("allow logs", "expires: 2027-05-01")) +
+			exemptionFile("c", exempt("allow logs", "expires: 2027-04-01")) + exemptionFile("d", exempt("allow logs", "expires: 2027-05-01")) + theAPI("", api),
+			"binding no forbids the policy logs, and exemption b, which allowed it, expired at the end of 2027-05-01"},
+		{theAPI("  policyBindings: { no: { reason: test, selector: {}, "+forbid+" } }\n  exemptions:\n    a:\n      reason: test\n"+indent(exempt("allow logs", "scope: { api: x }", "expires: 2027-05-01"), 4), api),
+			"binding billing:no forbids the policy logs, and exemption billing:a, which allowed it, expired at the end of 2027-05-01"},
+	} {
+		a := resolveX(t, "prod", exemptionDefinitions+tt.text, date)
+		want := "apis.x.policies[0].ref: " + tt.want + "; the entry is left out"
+		if got := a.Chains[0].Problems; len(got) != 1 || got[0].Places[0].Text != want || len(got[0].Places) != 1 {
+			t.Errorf("got %v, want one with only the place %q", problemsOf(a), want)
+		}
+	}
+}
+
+// At the item of forbid, a finding says who adds the policy.
+func TestForbidden(t *testing.T) {
+	forbid := bindingFile("no", "  forbid: { definitions: [b] }\n")
+	for _, tt := range []struct{ text, want string }{
+		{theAPI("", "      policies: [{ ref: b@1 }]\n"), "an API adds the policy b"},
+		{bindingFile("must", "  require: [{ ref: a@1 }]\n") + exemptionFile("e", exempt("replace a", "replacement: { ref: b@1 }")) + theAPI("", ""), "exemption e adds the policy b"},
+	} {
+		c := resolveX(t, "prod", exemptionDefinitions+forbid+tt.text, date).Chains[0]
+		if want := "forbid.definitions[0]: " + tt.want + ", which this forbids"; len(c.Problems) != 1 || len(c.Problems[0].Places) != 2 || c.Problems[0].Places[1].Text != want {
+			t.Errorf("got %d problems, want one with %q", len(c.Problems), want)
+		}
+	}
+}
+
+// Which requirements a replacement meets for the policy it replaces: those
+// of the level of its exemption and of the levels below (spec 002,
+// Requirements by category).
+func TestReplacementMeetsRequirement(t *testing.T) {
+	const (
+		oneOf = "auth: { reason: test, selector: {}, require: [{ category: authentication, oneOf: [a@1] }] }"
+		entry = "own: { reason: test, selector: {}, require: [{ ref: a@1 }] }"
+		apis  = "  apis: { x: { host: x.example.com, upstream: https://x.internal } }\n"
+		swap  = "  exemptions: { e: { reason: test, mode: replace, ref: a, replacement: { ref: b@1 }, scope: { api: 'billing/sub:x' }, expires: 2027-06-30 } }\n"
+		above = "  policyBindings: { "
+	)
+	for _, tt := range []struct {
+		name, billing, sub string
+		want               []string
+	}{
+		{"of the group above", above + oneOf + " }\n", above + entry + " }\n" + swap, []string{"RESOLVE_REQUIREMENT_UNMET"}},
+		{"of the group itself", "", above + entry + ", " + oneOf + " }\n" + swap, nil},
+		{"of the group below", above + entry + " }\n" + swap, above + oneOf + " }\n", nil},
+	} {
+		r := resolver(t, "prod", exemptionDefinitions+groupFile("billing", tt.billing)+groupFile("billing/sub", tt.sub+apis))
+		g := r.ix.Groups["billing/sub"]
+		var got []string
+		for _, p := range r.API(g, g.APIs.V["x"]).Chains[0].Problems {
+			got = append(got, string(p.Code))
+		}
+		same(t, tt.name, got, tt.want)
 	}
 }
 
@@ -468,6 +529,7 @@ func TestRequirements(t *testing.T) {
 			strings.Replace(definitionFile("a@1.1.0", "    directions: [request]\n    capabilities: []\n    configSchema: {}\n"), "category: traffic", "category: authentication", 1) +
 			definitionFile("a@1.0.1", "    directions: [request]\n    capabilities: []\n    configSchema: {}\n") +
 			theAPI("", "      policies: [{ ref: a@1.0.1 }]\n"), []string{unmet + "a@1 for the category authentication"}},
+		{"an item listed twice", oneOf("auth", "a@1, a@1") + theAPI("", ""), []string{unmet + "a@1 for the category authentication"}},
 		{"unmet on one route", oneOf("auth", "b@1") + theAPI("", "      policies: [{ ref: b@1 }]\n      routes: [{ path: /r, drop: [b] }, { path: /s }]\n"),
 			[]string{"RESOLVE_REQUIREMENT_UNMET | group apis.x.routes[0] | auth require[0].category | binding auth requires one of b@1 for the category authentication"}},
 		{"on the response only", bindingFile("auth", "  require: [{ category: authentication, oneOf: [login@1] }, { category: logging, oneOf: [logs@1] }]\n") +
@@ -511,12 +573,17 @@ func TestRequirements(t *testing.T) {
 			[]string{"RESOLVE_DEPENDENCY | group apis.x.policies[0].ref | e replacement | policy need, which apis.x.policies[0] adds, needs the fact who, but no policy of the request provides it"}},
 		{"a fact that a skip removes", base + exemptionFile("e", exempt("skip a")) + theAPI("", "      policies: [{ ref: need@1 }]\n"),
 			[]string{"RESOLVE_DEPENDENCY | group apis.x.policies[0].ref | e ref | policy need, which apis.x.policies[0] adds, needs the fact who, but no policy of the request provides it"}},
+		{"a fact that a skip removes, next to one that has expired", base + exemptionFile("d", exempt("skip a", "expires: 2027-05-31")) + exemptionFile("e", exempt("skip a")) + theAPI("", "      policies: [{ ref: need@1 }]\n"),
+			[]string{"RESOLVE_DEPENDENCY | group apis.x.policies[0].ref | e ref | policy need, which apis.x.policies[0] adds, needs the fact who, but no policy of the request provides it"}},
 		{"a fact that a skip removes, with the id taken by another policy", base + exemptionFile("e", exempt("skip a")) + theAPI("", "      policies: [{ ref: need@1 }, { ref: b@1, id: a }]\n"), []string{"RESOLVE_DEPENDENCY | group apis.x.policies[0].ref | e ref | policy need, which apis.x.policies[0] adds, needs the fact who, but no policy of the request provides it"}},
 		{"a fact that a skip leaves on the response only", who + bindingFile("base", "  require: [{ ref: tell@1 }]\n") + exemptionFile("e", exempt("skip tell")) + theAPI("", "      policies: [{ ref: tell@1, directions: [response] }, { ref: need@1 }]\n"), []string{"RESOLVE_DEPENDENCY | group apis.x.policies[1].ref | e ref | policy need, which apis.x.policies[1] adds, needs the fact who, but no policy of the request provides it"}},
 		{"a skip of another policy is not named", bindingFile("base", "  require: [{ ref: b@1 }]\n") + exemptionFile("e", exempt("skip b")) + theAPI("", "      policies: [{ ref: need@1 }]\n"),
 			[]string{"RESOLVE_DEPENDENCY | group apis.x.policies[0].ref | policy need, which apis.x.policies[0] adds, needs the fact who, but no policy of the request provides it"}},
 		{"no order after a phase with an error", bindingFile("p1", "  place: [{ ref: need, phase: auth }]\n") + bindingFile("p2", "  place: [{ ref: need, phase: pre-auth }]\n") + theAPI("", "      policies: [{ ref: need@1 }]\n"),
 			[]string{"RESOLVE_CONFLICT | p2 place[0].phase | p1 place[0].phase | policy need: binding p1 and binding p2 set different phases"}},
+
+		{"no order after a place with an error", bindingFile("p", "  place: [{ ref: need, phase: respond }]\n") + theAPI("", "      policies: [{ ref: need@1 }]\n"), nil},
+		{"no order after a replacement with the phase of one with an error", bindingFile("p", "  require: [{ ref: b@1, phase: respond }]\n") + exemptionFile("e", exempt("replace b", "replacement: { ref: need@1 }")) + theAPI("", ""), nil},
 
 		{"plans", base + theAPI("", plans), nil},
 		{"plans without a policy that tells who calls", theAPI("", plans+"      policies: [{ ref: b@1 }]\n"), []string{"RESOLVE_CONTRACTS_UNENFORCED | group apis.x.plans"}},

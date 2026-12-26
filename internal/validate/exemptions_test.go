@@ -254,16 +254,20 @@ func TestExemptionUse(t *testing.T) {
 		{"allow, with an item of forbid left out", map[string]binding{"b": {platform, "forbid: { definitions: [none] }"}}, platform, "mode: allow, ref: logs", logs, nil, nil},
 		{"allow of another policy with a config that is not known", map[string]binding{"b": {platform, forbid}}, platform, "mode: allow, ref: a", "policies: [{ ref: logs@1, config: { body: 7 } }]", nil,
 			[]string{"EXEMPTION_UNUSED ref: the exemption matches nothing in any of its environments"}},
+		{"allow, for a direction in which the policy does not run", map[string]binding{"b": {platform, "forbid: { capabilities: [modifies-body] }"}}, platform, "mode: allow, ref: logs", "policies: [{ ref: logs@1, directions: [request] }]", nil,
+			[]string{"EXEMPTION_UNUSED ref: the exemption matches nothing in any of its environments"}},
+		{"allow, forbidden by another binding than the one it names", map[string]binding{"b": {platform, "forbid: { capabilities: [calls-external] }"}, "c": {platform, require}}, platform, "mode: allow, ref: logs, binding: c", logs, nil,
+			[]string{"EXEMPTION_UNUSED ref: the exemption matches nothing in any of its environments"}},
 		{"allow in the platform context", map[string]binding{"b": {platform, forbid}}, orders, "mode: allow, ref: logs", logs, func(o *Options) { o.Platform = true },
 			[]string{"EXEMPTION_LEVEL exemptions.e.ref: no binding of the group forbids the policy, but binding b does; an exemption from it belongs on the platform"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			definition := func(name, rest string) string {
-				return header + "kind: PolicyDefinition\nmetadata: { name: " + name + ", version: 1.0.0 }\nspec:\n  interface: { category: traffic, directions: [request], " + rest + " }\n  implementation: { type: envoy, filter: envoy.filters.http.x }\n"
+				return header + "kind: PolicyDefinition\nmetadata: { name: " + name + ", version: 1.0.0 }\nspec:\n  interface: { category: traffic, directions: [request, response], " + rest + " }\n  implementation: { type: envoy, filter: envoy.filters.http.x }\n"
 			}
 			files := map[string]string{
 				"platform/a.yaml":    definition("a", "capabilities: [], configSchema: {}"),
-				"platform/logs.yaml": definition("logs", "capabilities: [{ name: logs-body, when: config.body }], configSchema: { properties: { body: { type: boolean } } }"),
+				"platform/logs.yaml": definition("logs", "capabilities: [{ name: logs-body, when: config.body }, { name: modifies-body, directions: [response] }, calls-external], configSchema: { properties: { body: { type: boolean } } }"),
 			}
 			for _, env := range []string{"prod", "test"} {
 				files["platform/"+env+".yaml"] = header + "kind: Environment\nmetadata: { name: " + env + " }\nspec: { secretStore: { type: env } }\n"
