@@ -13,7 +13,7 @@ request
   custom  dotted@1.0.0     ← api; limits.burst changed from platform binding baseline; limits.burst narrowed from platform binding baseline; doc.url from api.openapi (groups/billing/group.yaml:11); doc.url from api.openapi (groups/billing/group.yaml:11)
   custom  other@1.0.0      ← route; auth changed from api
   custom  whole-empty      ← api (whole@1.0.0)
-  custom  api-field@1.0.0  ← api; spec from api.openapi (groups/billing/group.yaml:11)
+  custom  api-field@1.0.0  ← api; doc from api.openapi (groups/billing/group.yaml:11); spec from api.openapi (groups/billing/group.yaml:11)
 response
   none
 route /added
@@ -22,7 +22,7 @@ request
   custom  dotted@1.0.0     ← api; limits.burst changed from platform binding baseline; limits.burst narrowed from platform binding baseline; doc.url from api.openapi (groups/billing/group.yaml:11); doc.url from api.openapi (groups/billing/group.yaml:11)
   custom  other@1.0.0      ← route; auth changed from api
   custom  whole-empty      ← api (whole@1.0.0)
-  custom  api-field@1.0.0  ← api; spec from api.openapi (groups/billing/group.yaml:11)
+  custom  api-field@1.0.0  ← api; doc from api.openapi (groups/billing/group.yaml:11); spec from api.openapi (groups/billing/group.yaml:11)
 response
   none
 route default
@@ -31,7 +31,7 @@ request
   custom  dotted@1.0.0     ← api; limits.burst changed from platform binding baseline; limits.burst narrowed from platform binding baseline; doc.url from api.openapi (groups/billing/group.yaml:11); doc.url from api.openapi (groups/billing/group.yaml:11)
   custom  other@1.0.0      ← api
   custom  whole-empty      ← api (whole@1.0.0)
-  custom  api-field@1.0.0  ← api; spec from api.openapi (groups/billing/group.yaml:11)
+  custom  api-field@1.0.0  ← api; doc from api.openapi (groups/billing/group.yaml:11); spec from api.openapi (groups/billing/group.yaml:11)
 response
   none
 contracts

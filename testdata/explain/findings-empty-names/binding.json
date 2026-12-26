@@ -1,0 +1,47 @@
+{
+  "binding": "base",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 2,
+      "apis": [
+        "billing:invoices",
+        "sales:orders"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/empty/group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "metadata.group: segment \"\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/empty/group.prod.yaml",
+      "line": 7,
+      "column": 12,
+      "message": "clients: must be a map"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/empty/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "metadata.name: segment \"\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/empty/group.yaml",
+      "line": 7,
+      "column": 12,
+      "message": "clients: must be a map"
+    }
+  ]
+}

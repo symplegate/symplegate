@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Policy
+metadata:
+  name: of-platform
+spec:
+  ref: strict@1
+  config: { a: 3 }

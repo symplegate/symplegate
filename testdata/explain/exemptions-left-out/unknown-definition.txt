@@ -1,0 +1,22 @@
+billing:reports in prod from 2027-01-15
+labels
+  gatewright.org/api      reports
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding c  An example
+exemptions
+  none
+route default
+request
+  none
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+platform/policies/unreadable.yaml:6:8: error SCHEMA ref: must be a string
+platform/policy-bindings/c.yaml:7:47: error REF_NOT_FOUND require[1].policy: policy "nothing" does not exist on the platform

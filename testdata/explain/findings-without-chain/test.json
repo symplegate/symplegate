@@ -1,0 +1,19 @@
+{
+  "models": [
+    {
+      "environment": "test",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "metadata.environment: environment \"prdo\" does not exist"
+    }
+  ]
+}

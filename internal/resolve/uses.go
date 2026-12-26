@@ -137,7 +137,7 @@ func (c *chains) require(u *Use, covers bool) {
 		}
 	}
 	// It removes an entry that is left out because of an error as well.
-	lost := covers && slices.ContainsFunc(c.lost, u.Removes)
+	lost := covers && slices.ContainsFunc(c.leftOut, u.Removes)
 	if len(removed) == 0 && !lost {
 		return
 	}

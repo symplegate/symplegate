@@ -1,0 +1,61 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": []
+    },
+    {
+      "environment": "test",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "path": "/a"
+              },
+              "instances": [],
+              "request": [],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 7,
+      "column": 9,
+      "message": "apis: must be a map"
+    },
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 29,
+      "message": "apis.invoices.routes[0].policies[0].ref: definition \"filter\" has no version that matches filter@9"
+    },
+    {
+      "code": "API_ROUTE_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 17,
+      "message": "apis.invoices.routes[1].path: the same path as apis.invoices.routes[0], with an overlapping method"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "base"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "base",
+                      "file": "platform/policy-bindings/base.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": [
+            {
+              "client": "sales",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "groups/billing/contracts/sales.yaml",
+      "line": 4,
+      "column": 11,
+      "message": "client: must have the form <group-path>:<name>"
+    },
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 7,
+      "message": "apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices default (in prod)"
+    }
+  ]
+}

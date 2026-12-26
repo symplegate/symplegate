@@ -54,9 +54,11 @@ type Entry struct {
 	// definition or named policy, with a suffix from the second ref entry
 	// without id for one definition in a list on (spec 002, Ids).
 	ID string
-	// lost is the name of the definition of a ref entry without id that is
-	// left out because of an error, "" for any other entry. Such an entry
-	// only counts for the ids and for which instance another one belongs to.
+	// lost is the name of the definition of an entry that is left out because
+	// of an error, "" for any other one and if the name cannot be read. Such
+	// an entry only counts for the exemptions that cover it and, if it is a
+	// ref entry without id, for the ids and for which instance another one
+	// belongs to.
 	lost string
 	// seq tells the entries of a resolver apart.
 	seq int
@@ -166,8 +168,9 @@ func (e *Entry) sameResource(o *Entry) bool {
 
 // entryList is a list of entries as resolution reads it.
 type entryList struct {
-	// lost are the entries with that field set, which entries does not hold.
-	entries, lost []*Entry
+	// leftOut are the entries with the field lost set, which entries does not
+	// hold, and lost those of them that count for the ids.
+	entries, lost, leftOut []*Entry
 	// complete is false if an entry is left out because of an error.
 	complete bool
 }
@@ -195,8 +198,10 @@ func (r *Resolver) read(place index.Place, v model.Value[[]*model.Entry], base E
 		e.Entry, e.pos, e.ID = m, i, id
 		leaveOut := func() {
 			out.complete = false
+			if e.lost = r.definitionName(base.Group, m); e.lost != "" {
+				out.leftOut = append(out.leftOut, &e)
+			}
 			if name != "" {
-				e.lost = name
 				out.lost = append(out.lost, &e)
 			}
 		}
@@ -223,6 +228,19 @@ func (r *Resolver) read(place index.Place, v model.Value[[]*model.Entry], base E
 		out.entries = append(out.entries, &e)
 	}
 	return out
+}
+
+// definitionName returns the name of the definition that an entry in a group,
+// nil on the platform, refers to itself or through its named policy, "" if it
+// cannot be read.
+func (r *Resolver) definitionName(from *model.Group, m *model.Entry) string {
+	if m.Ref.Node != nil {
+		return model.RefName(m.Ref.V)
+	}
+	if p, _, ok := namedPolicy(r.ix, from, m); ok {
+		return model.RefName(p.Ref.V)
+	}
+	return ""
 }
 
 // idOf returns the id that an entry gives an instance, without a suffix: its

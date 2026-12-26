@@ -122,7 +122,9 @@ type apiConcerns struct {
 	// do the bindings, policies and definitions below count.
 	chains   bool
 	bindings map[memberKey]bool
-	policies map[memberKey]bool
+	// policies are the named policies that count, with the environments in
+	// which a chain uses them.
+	policies map[memberKey]map[string]bool
 	// definitions are the versions that count, by the names that an entry or
 	// an item of a binding refers to.
 	definitions map[string]map[string]bool
@@ -136,7 +138,7 @@ type apiConcerns struct {
 func newAPIConcerns(e explained, a *analysis, group, api string, chosen func(*model.API) *model.Route) *apiConcerns {
 	c := &apiConcerns{
 		explained: e, group: group, api: api, routes: map[finding.Position]map[int]bool{}, clients: map[string]map[string]bool{},
-		bindings: map[memberKey]bool{}, policies: map[memberKey]bool{},
+		bindings: map[memberKey]bool{}, policies: map[memberKey]map[string]bool{},
 		definitions: map[string]map[string]bool{}, versions: map[string][]string{},
 	}
 	for _, r := range e.built.Loaded.Resources {
@@ -147,11 +149,12 @@ func newAPIConcerns(e explained, a *analysis, group, api string, chosen func(*mo
 		case model.KindContract:
 			if c.contract(r) {
 				client, _ := field(r, "spec", "client").Text()
-				g, name, _ := model.ParseReference(client)
-				if c.clients[g] == nil {
-					c.clients[g] = map[string]bool{}
+				if g, name, ok := model.ParseReference(client); ok {
+					if c.clients[g] == nil {
+						c.clients[g] = map[string]bool{}
+					}
+					c.clients[g][name] = true
 				}
-				c.clients[g][name] = true
 			}
 		case model.KindPolicyDefinition:
 			c.versions[r.ID.Name] = append(c.versions[r.ID.Name], r.ID.Version)
@@ -177,20 +180,23 @@ func newAPIConcerns(e explained, a *analysis, group, api string, chosen func(*mo
 
 // show adds the route that a request uses, nil for the default route, and
 // those that a SCHEMA finding leaves out, because the request might use them.
-// It returns them.
+// It returns them. An override can leave out the API and with it all routes in
+// one environment only, so a list shows what it does in any of them.
 func (c *apiConcerns) show(a *model.API, route *model.Route) []*model.Route {
 	if a.Routes.Node == nil {
 		return nil
 	}
+	list := pos(a.Routes.Node)
+	if c.routes[list] == nil {
+		c.routes[list] = map[int]bool{}
+	}
 	var out []*model.Route
-	shown := map[int]bool{} // the same in every environment that uses the list
 	for i, r := range a.Routes.V {
 		if r.Unknown || r == route {
-			shown[i] = true
+			c.routes[list][i] = true
 			out = append(out, r)
 		}
 	}
-	c.routes[pos(a.Routes.Node)] = shown
 	return out
 }
 
@@ -200,7 +206,9 @@ func (c *apiConcerns) show(a *model.API, route *model.Route) []*model.Route {
 func (c *apiConcerns) collect(ix *index.Index, r *resolve.Resolver, g *model.Group, a *model.API, routes []*model.Route) {
 	entry := func(from *model.Group, e *model.Entry) {
 		c.define(e.Ref.V, false)
-		c.policy(ix, from, e.Policy.V)
+		if e.Policy.Set() {
+			c.policy(ix, from, e.Policy.V)
+		}
 	}
 	entries := func(from *model.Group, all []*model.Entry) {
 		for _, e := range all {
@@ -275,8 +283,14 @@ func (c *apiConcerns) version(name string, matches func(string) bool) {
 }
 
 // policy adds the named policy that an entry in a group uses, or on the
-// platform with from nil, and the definition that it names.
+// platform with from nil, in an environment, and the definition that it names.
 func (c *apiConcerns) policy(ix *index.Index, from *model.Group, name string) {
+	add := func(k memberKey) {
+		if c.policies[k] == nil {
+			c.policies[k] = map[string]bool{}
+		}
+		c.policies[k][ix.Env] = true
+	}
 	path, ok := "", from != nil
 	if ok {
 		path = from.Path
@@ -286,11 +300,11 @@ func (c *apiConcerns) policy(ix *index.Index, from *model.Group, name string) {
 		if g == nil || g.Policies.V[name] == nil {
 			continue
 		}
-		c.policies[memberKey{group: path, name: name}] = true
+		add(memberKey{group: path, name: name})
 		c.define(g.Policies.V[name].Ref.V, false)
 		return
 	}
-	c.policies[memberKey{platform: true, name: name}] = true
+	add(memberKey{platform: true, name: name})
 	if p := ix.Policies[name]; p != nil {
 		c.define(p.Spec.Ref.V, false)
 	}
@@ -361,7 +375,7 @@ func (c *apiConcerns) counts(p place, x seen) bool {
 	case model.KindPolicyDefinition:
 		return c.definitions[r.ID.Name][r.ID.Version]
 	case model.KindPolicy:
-		return c.policies[memberKey{platform: true, name: r.ID.Name}]
+		return c.policies[memberKey{platform: true, name: r.ID.Name}] != nil
 	}
 	return false
 }
@@ -379,7 +393,9 @@ func (c *apiConcerns) inGroup(r *load.Resource, at []string, x seen) bool {
 	case "apis":
 		return r.Group == c.group && name == c.api && c.inRoutes(r, at[3:], x)
 	case "policies":
-		return c.policies[memberKey{group: r.Group, name: name}]
+		// What an override changes applies in its environment only.
+		envs := c.policies[memberKey{group: r.Group, name: name}]
+		return envs != nil && (r.Kind == model.KindGroup || !c.shown[r.ID.Environment] || envs[r.ID.Environment])
 	case "policyBindings":
 		return c.bindings[memberKey{group: r.Group, name: name}]
 	}
@@ -521,7 +537,7 @@ func (c *bindingConcerns) counts(p place, x seen) bool {
 		if r.Kind == model.KindGroupOverride && !c.maybe(r.ID.Environment) {
 			return false
 		}
-		if r.Group == c.binding.group {
+		if !c.binding.platform && r.Group == c.binding.group {
 			if own := []string{"spec", "policyBindings", c.binding.name}; has(p.at, own...) {
 				return inBinding(p.at[len(own):])
 			}

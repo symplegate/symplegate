@@ -235,13 +235,15 @@ type chains struct {
 	at    time.Time
 	// bindings are those that match the API, in the order of the cascade.
 	// requiredEntries are what they require, entries also what the API sets,
-	// in this order, and lost those of them that are left out because of an
-	// error. places are what the bindings move, needs their requirements by
+	// in this order. lost are the ref entries without id that are left out
+	// because of an error, and leftOut the ones of the bindings of any form
+	// whose definition is known. places are what the bindings move, needs their requirements by
 	// category and bans what they forbid; bansKnown is false if an item of
 	// that is left out because of an error.
 	bindings        []*Binding
 	requiredEntries []*Entry
 	entries, lost   []*Entry
+	leftOut         []*Entry
 	places          []*placed
 	needs           []*requirement
 	bans            []*ban
@@ -274,6 +276,7 @@ func (c *chains) add(b *Binding) {
 	c.bindings = append(c.bindings, b)
 	c.requiredEntries = append(c.requiredEntries, l.entries...)
 	c.lost = append(c.lost, l.lost...)
+	c.leftOut = append(c.leftOut, l.leftOut...)
 	c.places = append(c.places, places...)
 	c.needs = append(c.needs, c.requirements(b)...)
 	c.bans = append(c.bans, bans...)
@@ -295,7 +298,7 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	entries, lost, dropped, problems := c.dropped(r.route, true)
 	active := func(e *Entry) bool { return c.removed(e, r.route, false) != nil }
 	for _, x := range c.removers {
-		if x.ActiveAt(c.at) && x.OnRoute(r.route) && slices.ContainsFunc(slices.Concat(c.requiredEntries, c.lost), x.Removes) {
+		if x.ActiveAt(c.at) && x.OnRoute(r.route) && slices.ContainsFunc(slices.Concat(c.requiredEntries, c.leftOut), x.Removes) {
 			out.Applied = append(out.Applied, x)
 		}
 	}

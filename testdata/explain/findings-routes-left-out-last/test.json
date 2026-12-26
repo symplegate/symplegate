@@ -1,0 +1,35 @@
+{
+  "models": [
+    {
+      "environment": "test",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.test.yaml",
+      "line": 9,
+      "column": 7,
+      "message": "apis.invoices.upstrem: unknown field"
+    },
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 29,
+      "message": "apis.invoices.routes[0].policies[0].ref: definition \"filter\" has no version that matches filter@9"
+    },
+    {
+      "code": "API_ROUTE_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 17,
+      "message": "apis.invoices.routes[1].path: the same path as apis.invoices.routes[0], with an overlapping method"
+    }
+  ]
+}

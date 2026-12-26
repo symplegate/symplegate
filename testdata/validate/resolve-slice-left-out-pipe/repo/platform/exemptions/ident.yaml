@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: ident
+spec:
+  ref: ident
+  mode: skip
+  scope:
+    api: billing:invoices
+  expires: 2027-08-31
+  reason: An example

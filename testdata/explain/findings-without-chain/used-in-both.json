@@ -1,0 +1,140 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:orders",
+          "labels": {
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "std",
+                  "definition": "strict@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:orders",
+                      "file": "groups/billing/group.yaml",
+                      "line": 20
+                    }
+                  ]
+                }
+              ],
+              "request": [
+                "std"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    },
+    {
+      "environment": "test",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:orders",
+          "labels": {
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "std",
+                  "definition": "strict@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:orders",
+                      "file": "groups/billing/group.yaml",
+                      "line": 20
+                    }
+                  ]
+                }
+              ],
+              "request": [
+                "std"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "metadata.environment: environment \"prdo\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policies.std.nothing: unknown field"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 8,
+      "column": 25,
+      "message": "policies.std.config.a: must be an integer (in prod)"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.test.yaml",
+      "line": 8,
+      "column": 25,
+      "message": "policies.std.config.a: must be an integer (in test)"
+    }
+  ]
+}

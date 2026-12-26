@@ -123,7 +123,7 @@ func (c *config) sources() any { return c.sourcesOf(c.Value, nil) }
 
 func (c *config) sourcesOf(v *resolve.Value, loc []string) any {
 	if secret := c.secret(v, loc); (secret || !v.Merged() && len(loc) > 0) && !empty(v, loc) {
-		return c.source(v)
+		return c.source(v, loc)
 	}
 	out := make(map[string]any, len(v.Props))
 	for name, p := range v.Props {
@@ -132,14 +132,48 @@ func (c *config) sourcesOf(v *resolve.Value, loc []string) any {
 	return out
 }
 
-func (c *config) source(v *resolve.Value) any {
-	if v.Entry != nil {
-		return slices.Index(c.entries, v.Entry)
+func (c *config) source(v *resolve.Value, loc []string) any {
+	if e := setBy(v, loc); e != nil {
+		return slices.Index(c.entries, e)
 	}
-	if v.Origin == resolve.FromAPI {
-		return v.Field()
+	if f := fromAPI(v); f != nil {
+		return f.Field()
 	}
 	return "default"
+}
+
+// setBy returns the entry that last changed anything at or below a place, nil
+// if none did. The config itself always exists, so config: {} sets nothing.
+func setBy(v *resolve.Value, loc []string) *resolve.Entry {
+	if len(loc) == 0 && v.Entry != nil && !sets(v.Entry, loc) {
+		return nil
+	}
+	return v.Entry
+}
+
+// sets reports whether an entry has a value at a place; its config needs a
+// property for that.
+func sets(e *resolve.Entry, loc []string) bool {
+	s := e.Settings()
+	if s.Node == nil {
+		return false
+	}
+	_, n, ok := s.Node.Resolved().At(loc)
+	return ok && (len(loc) > 0 || len(n.Content) > 0)
+}
+
+// fromAPI returns the value that x-from takes from a field of the API at or
+// below a value, nil if there is none. An API has only one of the two fields.
+func fromAPI(v *resolve.Value) *resolve.Value {
+	if v.Origin == resolve.FromAPI {
+		return v
+	}
+	for _, p := range v.Props {
+		if f := fromAPI(p); f != nil {
+			return f
+		}
+	}
+	return nil
 }
 
 // field is a value that x-from takes from a field of the API.
@@ -148,15 +182,16 @@ type field struct {
 	*resolve.Value
 }
 
-// fields returns the values from fields of the API, sorted by path.
+// fields returns the values from fields of the API, sorted by path. A
+// credential that no entry set is one of them if a value below it is.
 func (c *config) fields() []field {
 	var out []field
 	var walk func(v *resolve.Value, loc []string)
 	walk = func(v *resolve.Value, loc []string) {
-		if v.Origin == resolve.FromAPI {
-			out = append(out, field{loc, v})
-		}
-		if c.secret(v, loc) {
+		if c.secret(v, loc) || v.Origin == resolve.FromAPI {
+			if f := fromAPI(v); f != nil && setBy(v, loc) == nil {
+				out = append(out, field{loc, f})
+			}
 			return
 		}
 		for name, p := range v.Props {
@@ -206,18 +241,12 @@ func (c *config) changes() []change {
 			}
 			return
 		}
-		if v.Entry == nil {
+		last := setBy(v, loc)
+		if last == nil {
 			return
 		}
-		first := c.entries[slices.IndexFunc(c.entries, func(e *resolve.Entry) bool {
-			s := e.Settings()
-			if s.Node == nil {
-				return false
-			}
-			_, _, ok := s.Node.Resolved().At(loc)
-			return ok
-		})]
-		if v.Entry.Below(first) {
+		first := c.entries[slices.IndexFunc(c.entries, func(e *resolve.Entry) bool { return sets(e, loc) })]
+		if last.Below(first) {
 			out = append(out, change{loc, first, secret || v.Mode == "override"})
 		}
 	}
