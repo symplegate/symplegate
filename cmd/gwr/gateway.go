@@ -18,15 +18,7 @@ type gatewayListFlags struct {
 }
 
 func newGatewayCommand() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "gateway",
-		Short: "Work with the gateways of a configuration",
-		// Runnable with no arguments, so that cobra rejects unknown subcommands.
-		Args: cobra.NoArgs,
-		RunE: func(c *cobra.Command, _ []string) error {
-			return c.Help()
-		},
-	}
+	cmd := newParentCommand("gateway", "Work with the gateways of a configuration")
 	cmd.AddCommand(newGatewayListCommand())
 	return cmd
 }

@@ -14,15 +14,7 @@ import (
 )
 
 func newSchemaCommand() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "schema",
-		Short: "Work with the JSON Schemas of the resource kinds",
-		// Runnable with no arguments, so that cobra rejects unknown subcommands.
-		Args: cobra.NoArgs,
-		RunE: func(c *cobra.Command, _ []string) error {
-			return c.Help()
-		},
-	}
+	cmd := newParentCommand("schema", "Work with the JSON Schemas of the resource kinds")
 	cmd.AddCommand(&cobra.Command{
 		Use:   "export <dir>",
 		Short: "Write one JSON Schema file per kind into a directory",
