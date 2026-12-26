@@ -419,11 +419,13 @@ func (t *tree) walk(start string, segs []string, mode walkMode) (walked, error) 
 			if w.link < 0 {
 				w.link = i
 			}
-			real, ok := "", false
+			// follow judges the letter case of the target; what the link
+			// names is what the system resolves.
+			ok := false
 			if base, err := filepath.EvalSymlinks(dir); err == nil {
-				real, ok = t.follow(base, []string{seg})
+				_, ok = t.follow(base, []string{seg})
 			}
-			info, err := os.Stat(real)
+			info, err := os.Stat(p)
 			if !ok || err != nil {
 				w.missing = true
 				return w, nil
@@ -507,8 +509,16 @@ func (t *tree) lookup(from, p string) *File {
 		return nil
 	}
 	rel, _ := below(anchor, d)
-	real, ok := t.follow(base, segments(rel))
-	if !ok || real == d {
+	if _, ok := t.follow(base, segments(rel)); !ok {
+		return nil
+	}
+	// The system decides what d names: filepath.EvalSymlinks follows more
+	// links than it does.
+	if _, err := os.Stat(d); err != nil {
+		return nil
+	}
+	real, err := filepath.EvalSymlinks(d)
+	if err != nil || real == d {
 		return nil
 	}
 	if r, err := filepath.EvalSymlinks(from); err == nil {
@@ -530,14 +540,14 @@ func (t *tree) lookupFrom(from, p string) (f *File, found bool) {
 	}
 	var rest []string
 	for d := p; ; d = filepath.Dir(d) {
-		// Below anchor, the links of d lead where their targets, compared
-		// exactly, lead.
-		q, ok := d, true
+		// Below anchor, a link of d counts only if its target is written
+		// exactly; what d names is what the system resolves.
+		ok := true
 		if rel, in := below(anchor, d); in && rel != "" {
-			q, ok = t.follow(base, segments(rel))
+			_, ok = t.follow(base, segments(rel))
 		}
-		if info, err := os.Stat(q); ok && err == nil && info.IsDir() {
-			if as := ids[dirID(info, q)]; as != nil {
+		if info, err := os.Stat(d); ok && err == nil && info.IsDir() {
+			if as := ids[dirID(info, d)]; as != nil {
 				if slices.ContainsFunc(rest, func(s string) bool { return strings.HasPrefix(s, ".") }) || !t.exact(anchor, d) {
 					return nil, true
 				}
@@ -560,13 +570,18 @@ func (t *tree) lookupFrom(from, p string) (f *File, found bool) {
 	}
 }
 
-// follow returns dir, a directory with its links resolved, joined with
-// segs, each link on the way resolved. segs are taken as written; each
-// segment of a link's target must equal the entry of its directory exactly
+// follow reports whether the links on the path that segs write below dir,
+// a directory with its links resolved, have targets written exactly: each
+// segment of a link's target must equal the entry of its directory
 // (tree.entry), so that a target in another letter case names nothing, as
 // on a file system that compares case (spec 001, Files, Links and dot
-// names). ok is false if a segment names nothing.
+// names). segs are taken as written, and a link that the path of an input
+// runs through is resolved as the system resolves it. It returns the path
+// it reached, but what a path names is decided by the system: follow does
+// not check that a segment before "", "." or ".." is a directory, or the
+// system's limit of links.
 func (t *tree) follow(dir string, segs []string) (string, bool) {
+	t.identities()
 	hops := 0
 	return t.followFrom(dir, segs, false, &hops)
 }
@@ -592,6 +607,14 @@ func (t *tree) followFrom(dir string, segs []string, target bool, hops *int) (st
 		}
 		if info.Mode()&fs.ModeSymlink == 0 {
 			dir = p
+			continue
+		}
+		if t.linkIDs[linkID(info, p)] {
+			r, err := filepath.EvalSymlinks(p)
+			if err != nil {
+				return "", false
+			}
+			dir = r
 			continue
 		}
 		*hops++
