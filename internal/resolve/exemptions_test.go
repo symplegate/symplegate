@@ -531,6 +531,10 @@ func TestRequirements(t *testing.T) {
 	base := bindingFile("base", "  require: [{ ref: a@1 }]\n")
 	forbidA := bindingFile("no", "  forbid: { definitions: [a] }\n") + exemptionFile("over", exempt("allow a", "expires: 2027-05-31"))
 	login := definitionFile("login", "    directions: [request, response]\n    capabilities: []\n    provides: [client-identity]\n    configSchema: {}\n")
+	// An allow for login has expired, and other replaces what base requires.
+	swapped := oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "authentication") + strings.ReplaceAll(strings.ReplaceAll(login, "traffic", "authentication"), "login", "other") +
+		strings.ReplaceAll(strings.ReplaceAll(forbidA, "[a]", "[login]"), "ref: a", "ref: login") +
+		bindingFile("base", "  require: [{ ref: login@1, directions: [response] }]\n") + exemptionFile("e", exempt("replace login", "replacement: { ref: other@1, directions: [response] }"))
 	who := strings.ReplaceAll(strings.ReplaceAll(login, "login", "tell"), "client-identity", "who")
 	for _, tt := range []struct {
 		name, text string
@@ -576,10 +580,12 @@ func TestRequirements(t *testing.T) {
 		{"a replacement takes over what an entry of the API met", oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "authentication") + strings.ReplaceAll(strings.ReplaceAll(login, "traffic", "authentication"), "login", "other") +
 			bindingFile("base", "  require: [{ ref: login@1, directions: [response] }]\n") + exemptionFile("e", exempt("replace login", "replacement: { ref: other@1, directions: [response] }")) +
 			theAPI("", "      policies: [{ ref: login@1 }]\n"), nil},
-		{"nor what an expired allow no longer permits", oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "authentication") + strings.ReplaceAll(strings.ReplaceAll(login, "traffic", "authentication"), "login", "other") +
-			strings.ReplaceAll(strings.ReplaceAll(forbidA, "[a]", "[login]"), "ref: a", "ref: login") +
-			bindingFile("base", "  require: [{ ref: login@1, directions: [response] }]\n") + exemptionFile("e", exempt("replace login", "replacement: { ref: other@1, directions: [response] }")) +
-			theAPI("", "      policies: [{ ref: login@1 }]\n"), []string{
+		{"nor what an expired allow no longer permits", swapped + theAPI("", "      policies: [{ ref: login@1 }]\n"), []string{
+			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
+			"RESOLVE_REQUIREMENT_UNMET | auth require[0].category | group apis.x: binding auth requires one of login@1 for the category authentication",
+		}},
+		{"nor what one no longer permits elsewhere than on one route", swapped + exemptionFile("renewed", exempt("allow login", "scope: { api: 'billing:x', routes: [{ path: /a }] }")) +
+			theAPI("", "      policies: [{ ref: login@1 }]\n      routes: [{ path: /a }]\n"), []string{
 			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
 			"RESOLVE_REQUIREMENT_UNMET | auth require[0].category | group apis.x: binding auth requires one of login@1 for the category authentication",
 		}},
@@ -594,6 +600,14 @@ func TestRequirements(t *testing.T) {
 		{"a fact that comes later, for a binding", bindingFile("late", "  require: [{ ref: need@1 }]\n  place: [{ ref: a, phase: pre-upstream }]\n") + theAPI("", "      policies: [{ ref: a@1, id: mine }]\n"), []string{"RESOLVE_DEPENDENCY | late require[0].ref | policy need, which binding late adds, needs the fact who, but only a later policy provides it"}},
 		{"a fact that comes later", bindingFile("late", "  place: [{ ref: a, phase: pre-upstream }]\n") + theAPI("", "      policies: [{ ref: need@1 }, { ref: a@1 }]\n"),
 			[]string{"RESOLVE_DEPENDENCY | group apis.x.policies[0].ref | policy need, which apis.x.policies[0] adds, needs the fact who, but only the later policy a provides it"}},
+		{"a fact that comes later, for a replacement", base + bindingFile("late", "  place: [{ ref: tell, phase: pre-upstream }]\n") + strings.Replace(who, ", response", "", 1) + exemptionFile("e", exempt("replace a", "replacement: { ref: need@1 }")) + theAPI("", "      policies: [{ ref: tell@1 }]\n"),
+			[]string{"RESOLVE_DEPENDENCY | e replacement.ref | e replacement | policy need, which exemption e adds, needs the fact who, but only a later policy provides it"}},
+		{"a fact of a replacement that keeps its place after an expired allow", bindingFile("base", "  require: [{ ref: early@1, directions: [response] }]\n") +
+			strings.Replace(strings.ReplaceAll(login, "login", "early"), "    capabilities", "    defaultPhase: { request: pre-auth }\n    capabilities", 1) + who +
+			strings.ReplaceAll(strings.ReplaceAll(forbidA, "[a]", "[early]"), "ref: a", "ref: early") + exemptionFile("e", exempt("replace early", "replacement: { ref: tell@1 }")) +
+			theAPI("", "      policies: [{ ref: early@1 }, { ref: need@1 }]\n"), []string{"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref"}},
+		{"a fact that stays after a skip, but comes later", base + bindingFile("late", "  require: [{ ref: need@1 }]\n  place: [{ ref: need, phase: auth }]\n") + exemptionFile("e", exempt("skip a")) + theAPI("", "      policies: [{ ref: a@1 }]\n"),
+			[]string{"RESOLVE_DEPENDENCY | late require[0].ref | policy need, which binding late adds, needs the fact who, but only a later policy provides it"}},
 		{"a fact that a replacement does not provide", base + exemptionFile("e", exempt("replace a", "replacement: { ref: b@1 }")) + theAPI("", "      policies: [{ ref: need@1 }]\n"),
 			[]string{"RESOLVE_DEPENDENCY | group apis.x.policies[0].ref | e replacement | policy need, which apis.x.policies[0] adds, needs the fact who, but no policy of the request provides it"}},
 		{"a fact that a skip removes", base + exemptionFile("e", exempt("skip a")) + theAPI("", "      policies: [{ ref: need@1 }]\n"),

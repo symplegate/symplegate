@@ -416,7 +416,8 @@ func (c *chains) build(i *Instance) *built {
 		key.WriteString(" " + strconv.Itoa(e.seq))
 	}
 	if i.replaces != nil {
-		fmt.Fprintf(&key, " for %s %v %t", i.replaces.ID, i.replaces.Phases, i.replaces.phaseFault)
+		// What an expired allow leaves of the replaced one differs by route.
+		fmt.Fprintf(&key, " for %s %v %t %v", i.replaces.ID, i.replaces.Phases, i.replaces.phaseFault, i.permitted.Directions)
 	}
 	if b, ok := c.built[key.String()]; ok {
 		return b
