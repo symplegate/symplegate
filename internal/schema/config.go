@@ -566,7 +566,15 @@ func cyclic(c int, comp map[string]int, edges map[string][]string) bool {
 	return slices.Contains(edges[members[0]], members[0])
 }
 
-func locKey(loc []string) string { return fmt.Sprintf("%q", loc) }
+func locKey(loc []string) string {
+	var b []byte
+	for _, token := range loc {
+		b = strconv.AppendInt(b, int64(len(token)), 10)
+		b = append(b, ':')
+		b = append(b, token...)
+	}
+	return string(b)
+}
 
 // The keywords of draft 2020-12 whose values are schemas: one schema, a map
 // of schemas, or a list of schemas.

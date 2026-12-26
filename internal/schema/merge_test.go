@@ -1,10 +1,13 @@
 package schema
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/source"
 )
 
 // mergeProblems compiles a configSchema and returns its DEF_MERGE findings
@@ -165,9 +168,20 @@ func TestMergeProblems(t *testing.T) {
 		{"elements of a list", `{properties: {a: {items: {type: string}, allOf: [{items: {type:  integer}}]}}}`, []string{differs("properties.a.allOf[0].items.type", "properties.a.items.type")}},
 		{"additionalProperties next to properties elsewhere", `{properties: {a: {type: integer}}, allOf: [{additionalProperties: {type:  string}}]}`, []string{differs("allOf[0].additionalProperties.type", "properties.a.type")}},
 		{"a pattern takes a name from additionalProperties", `{properties: {a: {type: integer}}, allOf: [{patternProperties: {"^a": {}}, additionalProperties: {type: string}}]}`, nil},
+		{"a name that only a pattern matches is locked", `{allOf: [{patternProperties: {"^x": {}}, additionalProperties: {type: string}}, {additionalProperties: {type:  integer}}, {additionalProperties: {type: string}}]}`, []string{differs("allOf[1].additionalProperties.type", "allOf[0].additionalProperties.type")}},
+		{"elements that prefixItems describes elsewhere", `{properties: {a: {allOf: [{prefixItems: [{}], items: {default: 1}}, {items: {default:  2}}, {items: {default:  1}}]}}}`, []string{
+			differs("properties.a.allOf[1].items.default", "properties.a.allOf[0].items.default"), differs("properties.a.allOf[2].items.default", "properties.a.allOf[1].items.default"),
+		}},
+		{"no further name is allowed", `{properties: {a: {type: integer}}, additionalProperties: false, allOf: [{additionalProperties: {x-merge: min}}]}`, nil},
+		{"no value is allowed", `{$defs: {no: false}, properties: {a: {allOf: [{$ref: "#/$defs/no"}, {type: string, x-merge: min}]}, b: {items: false, allOf: [{items: {type: string}}, {items: {type: integer}}]}}}`, nil},
 		{"the root is no property", `{type: object, allOf: [{type: [object, "null"]}]}`, nil},
 		{"the type is open", `{properties: {a: {type: string, x-merge: min, allOf: [{type:  integer}]}}}`, []string{differs("properties.a.allOf[0].type", "properties.a.type")}},
 		{"contradictory override makes no whole value", `{properties: {a: {allOf: [{x-merge: override}, {x-merge:  min}], type: integer, properties: {b: {type: integer, x-merge: min}}}}}`, []string{differs("properties.a.allOf[1].x-merge", "properties.a.allOf[0].x-merge")}},
+		{"a contradictory credential makes no whole value", `{properties: {a: {x-type: credential, allOf: [{x-type:  file}], properties: {credential: {type: string, x-merge: override}}}}}`, []string{differs("properties.a.allOf[0].x-type", "properties.a.x-type")}},
+		{"the type is open because of enum or x-type", `{properties: {a: {enum: [a, 1], x-merge: min, allOf: [{enum:  [1, a]}]}, b: {type: string, x-merge: min, x-type: cidr, allOf: [{x-type:  duration}]}}}`, []string{
+			differs("properties.a.allOf[0].enum", "properties.a.enum"), differs("properties.b.allOf[0].x-type", "properties.b.x-type"),
+		}},
+		{"one schema at a property and below additionalProperties", `{$defs: {doc: {properties: {file: {x-type: file, x-from:  api.openapi}}}}, properties: {a: {$ref: "#/$defs/doc"}, b: {additionalProperties: {$ref: "#/$defs/doc"}}}}`, []string{"s.$defs.doc.properties.file.x-from: " + noNames}},
 
 		// One finding per keyword, for the first problem.
 		{"place before contradiction before type", `{properties: {a: {type: string, x-merge:  min, allOf: [{x-merge:  max}]}, b: {items: {type: string, x-merge:  min}}}}`, []string{
@@ -183,6 +197,36 @@ func TestMergeProblems(t *testing.T) {
 				t.Errorf("%s\n%d marks, %d findings", c.schema, len(marks), len(got))
 			}
 		})
+	}
+}
+
+// TestMergeProblemsBound checks that a short configSchema whose subschemas
+// combine in exponentially many ways is one finding.
+func TestMergeProblemsBound(t *testing.T) {
+	ways := func(n int) string {
+		var b strings.Builder
+		b.WriteString(`{x-merge: min, properties: {root: {$ref: "#/$defs/q0"}}, $defs: {q0: {properties: {a: {allOf: [{$ref: "#/$defs/q0"}, {$ref: "#/$defs/q1"}]}, b: {$ref: "#/$defs/q0"}}}`)
+		for i := 1; i < n; i++ {
+			fmt.Fprintf(&b, `, q%d: {properties: {a: {$ref: "#/$defs/q%d"}, b: {$ref: "#/$defs/q%d"}}}`, i, i+1, i+1)
+		}
+		fmt.Fprintf(&b, `, q%d: {type: object}}}`, n)
+		return b.String()
+	}
+	for n, want := range map[int]string{
+		10: "s.x-merge: " + noWhole,
+		60: "s: combines its subschemas in more than 5000 ways, so how its properties are merged cannot be checked",
+	} {
+		text := ways(n)
+		cs, _ := compileConfig(t, text)
+		if cs == nil {
+			t.Fatalf("n = %d: DEF_SCHEMA_INVALID", n)
+		}
+		root := configNode(t, text)
+		key := &source.Node{File: "f", Line: 7, Column: 3}
+		vs := cs.MergeProblems(root, key, "s", nil, finding.Code("DEF_MERGE"))
+		if len(vs) != 1 || vs[0].Message != want || n == 60 && vs[0].Line != 7 {
+			t.Errorf("n = %d: %v, want %q", n, vs, want)
+		}
 	}
 }
 

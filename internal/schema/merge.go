@@ -70,12 +70,18 @@ func (m *mergeView) at(loc []string) map[string]any {
 }
 
 // apply returns the subschemas at the locations and those that $ref and
-// allOf lead to from them.
+// allOf lead to from them, none if one of them is false, because no value is
+// allowed there.
 func (m *mergeView) apply(locs ...[]string) applied {
 	var out applied
 	seen := map[string]bool{}
+	ruledOut := false
 	var add func(loc []string)
 	add = func(loc []string) {
+		if allowed, ok := valueAt(m.raw, loc).(bool); ok && !allowed {
+			ruledOut = true
+			return
+		}
 		s := m.at(loc)
 		if s == nil || seen[locKey(loc)] {
 			return
@@ -93,6 +99,9 @@ func (m *mergeView) apply(locs ...[]string) applied {
 	}
 	for _, loc := range locs {
 		add(loc)
+	}
+	if ruledOut {
+		return nil
 	}
 	return out
 }
@@ -170,6 +179,17 @@ func (m *mergeView) below(a applied, keyword string) applied {
 		}
 	}
 	return m.apply(next...)
+}
+
+// prefixed returns how many elements of a list the longest prefixItems
+// describes.
+func (m *mergeView) prefixed(a applied) int {
+	n := 0
+	for _, loc := range a {
+		prefix, _ := m.at(loc)["prefixItems"].([]any)
+		n = max(n, len(prefix))
+	}
+	return n
 }
 
 // item returns what applies to the element i of a list. items applies to
@@ -328,7 +348,9 @@ func (m *mergeView) next(s map[string]any, loc []string, keyword string) [][]str
 // key and path name as in CompileConfig (spec 002, DEF_MERGE): one finding
 // per keyword at fault, at its value, or at its key if the value is a map.
 // Its message names the first of its problems in the order place,
-// contradiction, type.
+// contradiction, type. A configSchema that applies more than maxApplied sets
+// of subschemas to its values is one finding at key, because their number can
+// grow exponentially with its length.
 func (cs *ConfigSchema) MergeProblems(n, key *source.Node, path string, units []finding.Unit, code finding.Code) []Violation {
 	c := mergeCheck{
 		checker: checker{locator: locator{root: n, start: key, base: path}, units: units, code: code},
@@ -338,12 +360,20 @@ func (cs *ConfigSchema) MergeProblems(n, key *source.Node, path string, units []
 	}
 	c.unfollowed()
 	c.follow(c.view.apply([]string{}), true, whole{})
+	if len(c.seen) > maxApplied {
+		c.add([]string{}, key, "%s: combines its subschemas in more than %d ways, so how its properties are merged cannot be checked", path, maxApplied)
+		return c.out
+	}
 	for _, k := range slices.Sorted(maps.Keys(c.found)) {
 		p := c.found[k]
 		c.add(p.loc, c.field(p.loc), "%s: %s", c.path(p.loc), p.text)
 	}
 	return c.out
 }
+
+// maxApplied bounds the sets of subschemas that MergeProblems follows. A
+// configSchema needs about one per property.
+const maxApplied = 5_000
 
 type mergeCheck struct {
 	checker
@@ -428,7 +458,7 @@ type whole struct{ merge, from string }
 // below it.
 func (c *mergeCheck) follow(a applied, root bool, in whole) {
 	k := fmt.Sprintf("%t %q %q %s", root, in.merge, in.from, a.key())
-	if len(a) == 0 || c.seen[k] {
+	if len(a) == 0 || c.seen[k] || len(c.seen) > maxApplied {
 		return
 	}
 	c.seen[k] = true
@@ -460,7 +490,11 @@ func (c *mergeCheck) follow(a applied, root bool, in whole) {
 	}
 	c.follow(c.view.others(a), false, in.below(whole{from: "has no effect below additionalProperties, where no property is named"}))
 	const why = "has no effect below items, because a list is merged as a whole"
-	c.follow(c.view.items(a), false, in.below(whole{why, why}))
+	in = in.below(whole{why, why})
+	c.follow(c.view.items(a), false, in)
+	for i := range c.view.prefixed(a) {
+		c.follow(c.view.item(a, i), false, in)
+	}
 }
 
 // below adds the reasons of w to those that hold already, which stay.
