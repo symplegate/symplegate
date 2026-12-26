@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_CA",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 22,
+      "message": "agent.ca: \"platform/gateways/prod-ca.pem\" is no file of CA certificates: it holds no PEM block (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

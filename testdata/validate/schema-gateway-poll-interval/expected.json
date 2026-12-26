@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 5,
+      "column": 26,
+      "message": "agent.pollInterval: must be a whole number of ms, s, m or h, of at least 5s"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.test.yaml",
+      "line": 5,
+      "column": 26,
+      "message": "agent.pollInterval: must be a whole number of ms, s, m or h, of at least 5s"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.test.yaml",
+      "line": 5,
+      "column": 61,
+      "message": "agent.credentialRefreshInterval: must be a whole number of ms, s, m or h, of at least 1m"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 10
+  }
+}

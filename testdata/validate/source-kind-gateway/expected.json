@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SOURCE_KIND",
+      "severity": "error",
+      "file": "groups/billing/gateway.yaml",
+      "line": 2,
+      "column": 7,
+      "message": "a Gateway is a platform resource and is read only from --platform"
+    },
+    {
+      "code": "SOURCE_KIND",
+      "severity": "error",
+      "file": "groups/billing/override.yaml",
+      "line": 2,
+      "column": 7,
+      "message": "a GatewayOverride is a platform resource and is read only from --platform"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

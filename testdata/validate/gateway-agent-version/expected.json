@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_AGENT_VERSION",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 8,
+      "column": 19,
+      "message": "agent.image: the tag must be a release version MAJOR.MINOR.PATCH"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

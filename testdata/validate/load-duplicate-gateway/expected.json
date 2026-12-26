@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "platform/gateways/other.yaml",
+      "line": 3,
+      "column": 19,
+      "message": "Gateway main is already defined at platform/gateways/main.yaml:3:19"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

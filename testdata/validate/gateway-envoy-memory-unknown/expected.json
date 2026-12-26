@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-wsdl-validation/1.0.0.yaml",
+      "line": 21,
+      "column": 28,
+      "message": "implementation.local.resources.memory: must be a Kubernetes quantity greater than 0, such as 500m or 256Mi"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 8
+  }
+}

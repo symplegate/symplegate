@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SERVICE_UNKNOWN",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "resources.services: \"gwr-oas-validation-1-0\" is the service of no definition with a local block"
+    },
+    {
+      "code": "GATEWAY_SERVICE_UNKNOWN",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 12,
+      "column": 7,
+      "message": "resources.services: \"geo-lookup\" is the service of no definition with a local block"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 8
+  }
+}

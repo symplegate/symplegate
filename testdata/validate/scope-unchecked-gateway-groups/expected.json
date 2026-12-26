@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 43,
+      "message": "apis.groups[1]: group \"sales\" is not loaded, so it is not checked"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "platform/gateways/main.yaml",
+      "line": 10,
+      "column": 23,
+      "message": "bundles.sales.groups[0]: group \"sales\" is not loaded, so it is not checked"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "platform/gateways/main.yaml",
+      "line": 10,
+      "column": 40,
+      "message": "bundles.sales.except[0]: group \"sales/orders\" is not loaded, so it is not checked"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_EXCEPT",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 10,
+      "column": 54,
+      "message": "bundles.sales.except[1]: group \"billing\" lies below none of the groups of the bundle"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

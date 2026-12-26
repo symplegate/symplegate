@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_BUNDLE_EXCEPT",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 10,
+      "column": 40,
+      "message": "bundles.sales.except[0]: group \"sales\" lies below none of the groups of the bundle"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_EXCEPT",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 10,
+      "column": 47,
+      "message": "bundles.sales.except[1]: group \"billing\" lies below none of the groups of the bundle"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

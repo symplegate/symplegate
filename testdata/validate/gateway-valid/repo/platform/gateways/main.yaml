@@ -1,0 +1,25 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata: { name: main }
+spec:
+  apis: { selector: { exposure: "In [partner, external]" }, groups: [billing, sales] }
+  bundle: { repository: localhost:5000/bundles/main, allowedSources: [registry.internal, registry.internal:5000/, registry.internal/policies/] }
+  envoy: { image: envoyproxy/envoy:v1.40.2, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, maxSubscriptions: 60 }
+  agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, pollInterval: 5000ms, credentialRefreshInterval: 1m, ca: files/ca.pem }
+  bundles:
+    finance: { groups: [billing] }
+    sales: { groups: [sales], except: [sales/orders] }
+    orders: { groups: [sales/orders] }
+  policyContainers: [gwr-oas-validation, gwr-oas-validation]
+  logging: { level: warning, policies: { gwr-oas-validation: debug } }
+  listener: { port: 8080, trustedProxies: 0, maxConnections: 10000 }
+  drainTime: 030s
+  replicas: 0
+  resources:
+    envoy: { cpu: "1", memory: 1Gi }
+    services: { gwr-wsdl-validation-1-0-0: { memory: 1024Mi } }
+  kubernetes:
+    serviceAccount: gateway.main
+    registrySecret: gatewright-registry
+    credentialsVolume: { secret: { secretName: gateway } }
+    monitoringNamespaces: [monitoring]

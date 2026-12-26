@@ -136,8 +136,8 @@ func TestExemptionEffectFollowsTheRules(t *testing.T) {
 			ctx := index.RuleContext{Now: now}
 			for _, r := range append(slices.Clone(rules), files.rules()...) {
 				// A rule that runs once looks at resources that are the same in
-				// every variant.
-				if r.on != perEnvironment {
+				// every variant; one on a gateway sees no exemption.
+				if r.on != perEnvironment && r.on != everyGateway {
 					found = append(found, r.check(ix, &ctx)...)
 				}
 			}

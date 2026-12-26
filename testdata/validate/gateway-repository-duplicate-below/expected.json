@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_REPOSITORY_DUPLICATE",
+      "severity": "error",
+      "file": "platform/gateways/c.yaml",
+      "line": 6,
+      "column": 25,
+      "message": "bundle.repository: it lies below the repository of gateway b"
+    },
+    {
+      "code": "GATEWAY_REPOSITORY_DUPLICATE",
+      "severity": "error",
+      "file": "platform/gateways/d.yaml",
+      "line": 6,
+      "column": 25,
+      "message": "bundle.repository: the repository of gateway a lies below it"
+    },
+    {
+      "code": "GATEWAY_REPOSITORY_DUPLICATE",
+      "severity": "error",
+      "file": "platform/gateways/e.yaml",
+      "line": 6,
+      "column": 25,
+      "message": "bundle.repository: it lies below the repository of gateway b"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 10
+  }
+}

@@ -19,7 +19,7 @@ import (
 // return. It walks every document of a known kind as written, also one the
 // load stage or a SCHEMA finding leaves out, and finds every value that
 // names a file: openapi, wsdl and upstreamTls.ca of an API, openapi of a
-// rule, keyless.trustedRoot of a signer, and the strings that a file mark
+// rule, keyless.trustedRoot of a signer, agent.ca of a gateway, and the strings that a file mark
 // of a configSchema names in any branch, in a config, a rateLimit,
 // overrides or a default. It resolves each, records the file of the
 // inventory it names as used, reads each one that lies inside the input of
@@ -244,6 +244,8 @@ func namedFields(kind model.Kind, spec *source.Node, add func(*source.Node)) {
 		each(spec.Get("rulesets"), func(_ string, rs *source.Node) { rules(rs) })
 	case model.KindRuleset:
 		rules(spec)
+	case model.KindGateway, model.KindGatewayOverride:
+		value(spec.Get("agent").Get("ca"))
 	case model.KindEnvironment:
 		if signers := spec.Get("trust").Get("signers"); signers != nil && signers.Kind == source.Sequence {
 			for _, s := range signers.Content {

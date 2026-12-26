@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: geo-lookup
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [reads-body]
+    configSchema:
+      type: object
+  implementation:
+    type: extProc
+    service: geo-lookup-1-0-0
+    timeout: 200ms
+    onFailure: deny

@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "platform/gateways/main.staging.yaml",
+      "line": 3,
+      "column": 41,
+      "message": "metadata.environment: environment \"staging\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.staging.yaml",
+      "line": 4,
+      "column": 19,
+      "message": "replicas: must be an integer"
+    },
+    {
+      "code": "GATEWAY_PORT",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 21,
+      "message": "listener.port: the agent listens on this port"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 5
+  }
+}

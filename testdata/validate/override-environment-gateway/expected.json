@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 3,
+      "column": 41,
+      "message": "metadata.environment: environment \"staging\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

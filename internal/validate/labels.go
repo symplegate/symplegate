@@ -61,8 +61,8 @@ func labels(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	return out
 }
 
-// platformSelectors checks the selectors of the platform's bindings and
-// rulesets.
+// platformSelectors checks the selectors of the platform's bindings, rulesets
+// and gateways.
 func platformSelectors(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	var out []finding.Finding
 	for _, name := range slices.Sorted(maps.Keys(ix.PolicyBindings)) {
@@ -72,6 +72,9 @@ func platformSelectors(ix *index.Index, _ *index.RuleContext) []finding.Finding 
 	for _, name := range slices.Sorted(maps.Keys(ix.Rulesets)) {
 		rs := ix.Rulesets[name]
 		out = append(out, selectorProblems(ix, rs.Spec.Selector, rs.Units)...)
+	}
+	for _, g := range sortedGateways(ix) {
+		out = append(out, selectorProblems(ix, g.APIs.V.Selector, g.Units)...)
 	}
 	return out
 }

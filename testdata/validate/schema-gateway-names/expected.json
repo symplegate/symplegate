@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 3,
+      "column": 19,
+      "message": "metadata.name: must be a name without --"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 10,
+      "column": 5,
+      "message": "bundles: key \"fin--ance\" must be a name without --"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 11,
+      "column": 5,
+      "message": "bundles: key \"Sales\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 6
+  }
+}

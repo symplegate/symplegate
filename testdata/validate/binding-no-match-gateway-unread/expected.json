@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/edge.yaml",
+      "line": 5,
+      "column": 9,
+      "message": "apis: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: needs environment or bundle"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: name is missing"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "platform/policies/none.yaml",
+      "line": 5,
+      "column": 3,
+      "message": "selector: matches no API in any environment of the binding"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 1,
+    "files": 9
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_PORT",
+      "severity": "error",
+      "file": "platform/gateways/main.finance.yaml",
+      "line": 4,
+      "column": 27,
+      "message": "listener.port: the agent listens on this port (in prod/finance, test/finance)"
+    },
+    {
+      "code": "GATEWAY_PORT",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 27,
+      "message": "listener.port: the agent listens on this port (in prod/sales)"
+    },
+    {
+      "code": "GATEWAY_PORT",
+      "severity": "error",
+      "file": "platform/gateways/main.test.yaml",
+      "line": 4,
+      "column": 27,
+      "message": "listener.port: the agent listens on this port (in test/sales)"
+    },
+    {
+      "code": "GATEWAY_PORT",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 12,
+      "column": 21,
+      "message": "listener.port: the agent listens on this port"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 7
+  }
+}

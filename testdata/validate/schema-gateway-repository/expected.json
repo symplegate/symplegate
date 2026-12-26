@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 6,
+      "column": 25,
+      "message": "bundle.repository: must be an OCI repository without tag and digest, such as registry.example.com/team/bundles"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 6,
+      "column": 73,
+      "message": "bundle.allowedSources[0]: must be an OCI repository without tag and digest, or only a host with an optional port"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 6,
+      "column": 104,
+      "message": "bundle.allowedSources[2]: must be an OCI repository without tag and digest, or only a host with an optional port"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 6
+  }
+}

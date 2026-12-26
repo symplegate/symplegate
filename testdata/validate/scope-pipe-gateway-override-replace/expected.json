@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_CA",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 4,
+      "column": 22,
+      "message": "agent.ca: \"platform/gateways/files/ca.pem\" is no file of CA certificates: it holds no PEM block (in prod/finance, test/finance)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 33,
+      "message": "apis.selector.exposure: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    },
+    {
+      "code": "LABEL_RESERVED",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 49,
+      "message": "apis.selector: key \"gatewright.org/name\" has the prefix gatewright.org/, and no built-in label has this name"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

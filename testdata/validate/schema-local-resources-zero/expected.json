@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/oas/1.0.0.yaml",
+      "line": 21,
+      "column": 25,
+      "message": "implementation.local.resources.cpu: must be greater than 0"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/oas/1.0.0.yaml",
+      "line": 21,
+      "column": 36,
+      "message": "implementation.local.resources.memory: must be a Kubernetes quantity greater than 0, such as 500m or 256Mi"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 6
+  }
+}

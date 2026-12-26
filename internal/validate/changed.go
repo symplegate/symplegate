@@ -148,9 +148,18 @@ func (sel *selection) resource(r *load.Resource) {
 	case model.KindEnvironment:
 		e := envsOf(r.ID.Name)
 		addTo(s.platform, keyOfUnit(u), e)
+		sel.gateways(nil, e)
+		sel.allGroups(e)
+	case model.KindGatewayOverride:
+		e := allEnvs()
+		if r.ID.HasEnvironment {
+			e = envsOf(r.ID.Environment)
+		}
+		sel.gateways(&r.ID.Gateway, e)
 		sel.allGroups(e)
 	case model.KindPolicyDefinition:
 		addTo(s.platform, keyOfUnit(u), allEnvs())
+		sel.gateways(nil, allEnvs())
 		for g, names := range sel.definitions.groups {
 			if names[r.ID.Name] {
 				addTo(s.exact, g, allEnvs())
@@ -175,8 +184,32 @@ func (sel *selection) resource(r *load.Resource) {
 				sel.document(c, sel.contractEnvs(c))
 			}
 		}
+	case model.KindGateway:
+		sel.gateways(&r.ID.Name, allEnvs())
+		sel.allGroups(allEnvs())
 	default:
 		sel.platform(u)
+	}
+}
+
+// gateways selects the Gateway of a name, or every one if name is nil, with
+// its overrides, also overrides whose Gateway is not among the inputs.
+func (sel *selection) gateways(name *string, e envSet) {
+	for _, r := range sel.loaded.Resources {
+		if !r.HasID {
+			continue
+		}
+		of := r.ID.Name
+		switch r.Kind {
+		case model.KindGateway:
+		case model.KindGatewayOverride:
+			of = r.ID.Gateway
+		default:
+			continue
+		}
+		if name == nil || of == *name {
+			addTo(sel.s.platform, keyOfUnit(r.Unit()), e)
+		}
 	}
 }
 
@@ -281,6 +314,10 @@ func (sel *selection) namer(d walkDoc) {
 		return
 	}
 	u := r.Unit()
+	if r.Kind == model.KindGateway {
+		sel.resource(r)
+		return
+	}
 	switch u.Kind {
 	case finding.UnitGroup:
 		addTo(sel.s.exact, u.Group, allEnvs())

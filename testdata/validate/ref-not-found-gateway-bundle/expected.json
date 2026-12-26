@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/gateways/edge.sales.yaml",
+      "line": 3,
+      "column": 36,
+      "message": "metadata.bundle: bundle \"sales\" does not exist in gateway edge"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/gateways/main.finance.yaml",
+      "line": 3,
+      "column": 36,
+      "message": "metadata.bundle: bundle \"finanze\" does not exist in gateway main"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 9
+  }
+}
