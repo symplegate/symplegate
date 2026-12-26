@@ -13,3 +13,4 @@ spec:
     invoices:
       host: invoices.example.com
       upstream: https://invoices.internal
+      policies: [{ ref: headers@1 }]

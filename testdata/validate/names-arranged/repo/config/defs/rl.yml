@@ -17,3 +17,31 @@ spec:
   implementation:
     type: envoy
     filter: envoy.filters.http.local_ratelimit
+---
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: gwr-client-contract
+  version: 1.3.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    defaultPhase: { request: auth }
+    capabilities: [can-reject]
+    provides: [client-identity]
+    configSchema: { type: object, additionalProperties: false }
+  implementation:
+    type: wasm
+    image: registry.internal/gateway/policies/gwr-client-contract:1.3.0
+    digest: sha256:4b1e0000000000000000000000000000000000000000000000000000000000aa
+---
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: client-contract
+spec:
+  reason: plans and contracts need to know the calling client
+  selector: {}
+  require:
+    - ref: gwr-client-contract@1

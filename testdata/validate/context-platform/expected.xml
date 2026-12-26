@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="gwr validate" tests="8" failures="0">
+<testsuite name="gwr validate" tests="10" failures="0">
   <testcase name="groups/billing/contracts/sales/orders/orders-app.invoices.yaml" classname="gwr validate">
     <system-out>4:11: info SCOPE_UNCHECKED client: group &#34;sales/orders&#34; is not loaded, so client &#34;orders-app&#34; is not checked</system-out>
   </testcase>
@@ -13,6 +13,8 @@
   </testcase>
   <testcase name="platform/environments/prod.yaml" classname="gwr validate"/>
   <testcase name="platform/environments/test.yaml" classname="gwr validate"/>
+  <testcase name="platform/policy-bindings/client-contract.yaml" classname="gwr validate"/>
+  <testcase name="platform/policy-definitions/gwr-client-contract/1.3.0.yaml" classname="gwr validate"/>
   <testcase name="platform/policy-definitions/gwr-jwt/1.0.0.yaml" classname="gwr validate"/>
   <testcase name="platform/policy-definitions/gwr-oas-validation/1.1.0.yaml" classname="gwr validate"/>
   <testcase name="platform/policy-definitions/gwr-rate-limit/1.0.0.yaml" classname="gwr validate"/>

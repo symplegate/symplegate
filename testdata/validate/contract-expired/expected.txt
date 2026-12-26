@@ -1,2 +1,2 @@
 groups/billing/contracts/sales/orders/orders-app.invoices.yaml:7:12: warning CONTRACT_EXPIRED expires: the contract expired at the end of 2027-05-31 and grants no access
-0 errors, 1 warning in 7 files
+0 errors, 1 warning in 9 files

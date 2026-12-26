@@ -3,4 +3,4 @@ groups/billing/group.prod.yaml:8:23: info SCOPE_UNCHECKED apis.invoices.host: ap
 groups/billing/group.yaml:10:5: info SCOPE_UNCHECKED clients.billing-app: client billing:billing-app is not compared with the clients of the groups that are not loaded
 groups/billing/group.yaml:12:17: info SCOPE_UNCHECKED clients.billing-batch.clientId: client billing:billing-batch is not compared with the clients of the groups that are not loaded
 groups/billing/group.yaml:18:13: info SCOPE_UNCHECKED apis.invoices.host: api billing:invoices is not compared with the hosts of the groups that are not loaded
-0 errors, 0 warnings in 8 files
+0 errors, 0 warnings in 10 files

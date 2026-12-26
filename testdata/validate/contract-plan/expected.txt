@@ -1,2 +1,2 @@
 groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
-1 error, 0 warnings in 5 files
+1 error, 0 warnings in 7 files

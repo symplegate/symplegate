@@ -92,7 +92,7 @@ func TestPerformance(t *testing.T) {
 	if exit != 0 {
 		t.Fatalf("exit %d, want 0\n%s%s", exit, stdout.String(), stderr.String())
 	}
-	if want := "0 errors, 0 warnings in 617 files\n"; stdout.String() != want {
+	if want := "0 errors, 0 warnings in 619 files\n"; stdout.String() != want {
 		t.Errorf("got %q, want %q", stdout.String(), want)
 	}
 	t.Logf("validated in %v", elapsed)
