@@ -214,10 +214,11 @@ func (m *mergeView) byName(a applied) (map[string][][]string, int) {
 		s := m.at(loc)
 		props, _ := s["properties"].(map[string]any)
 		_, additional := s["additionalProperties"]
-		if _, patterns := s["patternProperties"]; !additional && !patterns {
+		patterns, _ := s["patternProperties"].(map[string]any)
+		if !additional && len(patterns) == 0 {
 			continue
 		}
-		steps += 25 * len(out)
+		steps += (1 + len(patterns)) * len(out)
 		for name := range out {
 			if _, ok := props[name]; !ok {
 				out[name] = append(out[name], m.stating(applied{loc}, name)...)

@@ -248,24 +248,24 @@ func (cs *ConfigSchema) DefaultFiles() ([][]string, error) {
 }
 
 // DefaultFileMarks returns the locations in a configSchema as written,
-// valid or not, of the values in the default of each subschema that its
-// file marks name in any branch, as FileMarks finds them, without those at
+// valid or not, of the values in the default of each subschema, also in a
+// value of the wrong form or of a key that is not allowed, that its file
+// marks name in any branch, as FileMarks finds them, without those at
 // or below a credential.
 func DefaultFileMarks(schema any) [][]string {
 	x := indexMarks(schema)
 	secrets := x.secrets()
 	var out [][]string
-	walkSchema(schema, []string{}, "", func(v any, loc []string, _ string) {
-		s, ok := v.(map[string]any)
-		d, has := s["default"]
-		if !ok || !has {
-			return
+	for _, n := range x.nodes(true) {
+		d, ok := n.m["default"]
+		if !ok {
+			continue
 		}
-		for _, p := range x.find(loc, d, "file") {
-			if p = slices.Concat(loc, []string{"default"}, p); !secrets.covers(p) {
+		for _, p := range x.find(n.loc, d, "file") {
+			if p = slices.Concat(n.loc, []string{"default"}, p); !secrets.covers(p) {
 				out = append(out, p)
 			}
 		}
-	})
+	}
 	return out
 }

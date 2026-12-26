@@ -1093,6 +1093,7 @@ func indexMarks(schema any) *markIndex {
 				walk(s[k], child(loc, k), anchors)
 			}
 		case []any:
+			x.positions[locKey(loc)] = true // may stand for a subschema
 			for i, item := range s {
 				walk(item, child(loc, strconv.Itoa(i)), anchors)
 			}

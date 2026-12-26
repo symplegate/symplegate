@@ -409,6 +409,7 @@ func TestCredentialsInInvalidSchemas(t *testing.T) {
 		{"items as a list", `{items: [{}, {x-type: credential}]}`, `[1, 2]`, [][]string{{"0"}, {"1"}}},
 		{"prefixItems as a map", `{prefixItems: {x-type: credential}, items: {}}`, `[1]`, [][]string{{"0"}}},
 		{"additionalProperties, a property and then as a list", `{properties: {a: [[{x-type: credential}]], b: {then: [{x-type: credential}]}}, additionalProperties: [{x-type: credential}]}`, `{a: 1, b: 2, c: 3}`, [][]string{{"a"}, {"b"}, {"c"}}},
+		{"a reference to a list", `{$defs: {k: [{x-type: credential}]}, definitions: {l: [{}, {x-type: credential}]}, properties: {a: {$ref: "#/$defs/k"}, b: {$ref: "#/definitions/l"}, c: {items: [{x-type: credential}]}, d: {$ref: "#/properties/c/items"}}}`, `{a: 1, b: 2, d: 3}`, [][]string{{"a"}, {"b"}, {"d"}}},
 		{"an anchor declared twice, the later marks", `{$defs: {a: {$anchor: s}, z: {$anchor: s, x-type: credential}}, properties: {k: {$ref: "#s"}}}`, `{k: 1}`, [][]string{{"k"}}},
 	} {
 		schema, _ := configNode(t, c.schema).Plain()
@@ -479,6 +480,9 @@ func TestCredentialValues(t *testing.T) {
 		{"a map or a list where none is allowed", `{properties: {a: [{x-type: credential, default: 1}], b: {type: {x-type: credential, default: 1}}, c: {title: [{x-type: credential, default: 1}]}}, allOf: [[{x-type: credential, default: 1}]], $defs: {d: [{x-type: credential, default: 1}]}, dependentSchemas: {e: [{x-type: credential, default: 1}]}, dependentRequired: {f: {x-type: credential, default: 1}}}`,
 			`[[$defs d 0 default] [allOf 0 0 default] [dependentRequired f default] [dependentSchemas e 0 default] [properties a 0 default] [properties b type default] [properties c title 0 default]]`},
 		{"a list where a subschema is meant", `{properties: {a: {then: [{x-type: credential}], default: 1}, b: [{x-type: credential}, {default: 2}]}, default: {b: 3}}`, `[[default b] [properties a default] [properties b 1 default]]`},
+		{"a list where a subschema is meant and nothing refers to", `{$defs: {s: [{x-type: credential}, {default: 1}]}, definitions: {l: [{x-type: credential}, {default: 2}]}}`, `[[$defs s 1 default]]`},
+		{"a list next to a subschema", `{properties: {p: [{x-type: credential}]}, allOf: [{properties: {p: {default: 1}}}]}`, `[[allOf 0 properties p default]]`},
+		{"behind a reference to a list", `{$defs: {s: [{x-type: credential}]}, properties: {b: {$ref: "#/$defs/s", default: 1}}}`, `[[properties b default]]`},
 		{"behind a reference to its own items", `{properties: {login: {anyOf: [{$ref: "#/$defs/creds"}], items: {properties: {token: {$ref: "#/$defs/fixed"}}}}, mode: {$ref: "#/$defs/fixed"}}, $defs: {creds: {$ref: "#/$defs/creds/items", items: {properties: {token: {x-type: credential}}}}, fixed: {const: 1}}}`, `[[$defs fixed const]]`},
 		{"behind a reference to its own property", `{$defs: {x: {$ref: "#/$defs/x/properties/p", properties: {p: {properties: {t: {x-type: credential}}}}}}, properties: {y: {$ref: "#/$defs/x", default: {p: {t: 1}}}}}`, `[[properties y default p t]]`},
 		{"enum and examples that are no list", `{x-type: credential, enum: 1, examples: {k: 2}}`, `[[enum] [examples]]`},

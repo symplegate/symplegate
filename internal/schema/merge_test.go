@@ -343,6 +343,55 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		out.WriteString("}}")
 		return out.String()
 	}
+	// 400 alternatives, each on a base of ten parts that describe further
+	// names, and one schema of 200 such parts.
+	based := func(further string) string {
+		var parts, base, items strings.Builder
+		for i := range 10 {
+			fmt.Fprintf(&parts, "m%d: {properties: {", i)
+			for j := range 8 {
+				fmt.Fprintf(&parts, "p%dx%d: {type: string}, ", i, j)
+			}
+			fmt.Fprintf(&parts, "}, %s}, ", further)
+			fmt.Fprintf(&base, `{$ref: "#/$defs/m%d"}, `, i)
+		}
+		for i := range 400 {
+			fmt.Fprintf(&items, `{allOf: [{$ref: "#/$defs/base"}], properties: {op: {const: op%d}, a: {$ref: "#/$defs/e"}, b: {$ref: "#/$defs/e"}, c: {$ref: "#/$defs/e"}, token: {x-type: credential}}, examples: [{op: op%d}]}, `, i, i)
+		}
+		return `{$ref: "#/$defs/e", $defs: {` + parts.String() + `base: {allOf: [` + base.String() + `]}, e: {oneOf: [` + items.String() + `]}}}`
+	}
+	var parts, tuples, hops strings.Builder
+	for i := range 200 {
+		fmt.Fprintf(&parts, "{properties: {")
+		for j := range 8 {
+			fmt.Fprintf(&parts, "p%dx%d: {type: string}, ", i, j)
+		}
+		parts.WriteString("}, additionalProperties: true}, ")
+	}
+	// 100 alternatives on 60 lists, each with one element more.
+	tuples.WriteString("{properties: {key: {x-type: credential}}, $defs: {base: {items: {x-type: credential}, allOf: [")
+	for i := range 60 {
+		fmt.Fprintf(&tuples, "{prefixItems: [%s], items: {type: string}}, ", strings.Repeat("{}, ", i+1))
+	}
+	tuples.WriteString("]}}, anyOf: [")
+	for i := range 100 {
+		fmt.Fprintf(&tuples, `{allOf: [{$ref: "#/$defs/base"}], properties: {op: {const: op%d}}}, `, i)
+	}
+	tuples.WriteString("]}")
+	// 300 alternatives on a base of 300 names, each behind 300 references.
+	hops.WriteString("{$defs: {c300: {properties: {t: {x-type: credential}}}, base: {properties: {")
+	for i := range 300 {
+		fmt.Fprintf(&hops, `p%d: {$ref: "#/$defs/c0"}, `, i)
+	}
+	hops.WriteString("}}")
+	for i := range 300 {
+		fmt.Fprintf(&hops, `, c%d: {allOf: [{$ref: "#/$defs/c%d"}]}`, i, i+1)
+	}
+	hops.WriteString("}, anyOf: [")
+	for i := range 300 {
+		fmt.Fprintf(&hops, `{allOf: [{$ref: "#/$defs/base"}], properties: {op: {const: op%d}}}, `, i)
+	}
+	hops.WriteString("]}")
 	const tooMany = "s: combines its subschemas in too many ways to find the credential values in it"
 	for name, text := range map[string]string{
 		"credentials in many places": secrets.String(),
@@ -357,6 +406,11 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		"many described conditions":  forms(`{description: the next step, allOf: [{$ref: "#/$defs/e"}]}`, `{if: {properties: {op: {const: op%d}}}, then: {$ref: "#/$defs/q%d"}}`),
 		"a long chain":               chain.String(),
 		"many versions":              versions("description: x"),
+		"further names":              based("additionalProperties: true"),
+		"names by pattern":           based(`patternProperties: {"^x-": {}}`),
+		"many parts":                 `{properties: {key: {x-type: credential}}, allOf: [` + parts.String() + `]}`,
+		"lists of many lengths":      tuples.String(),
+		"many references in a row":   hops.String(),
 		"a name in two versions":     versions("properties: {old: {x-type: credential}}"),
 		"an enum of many properties": `{$defs: {e: {enum: [` + strings.Join(enum, ", ") + `]}}, properties: {key: {x-type: credential}, ` + shared.String() + `}}`,
 	} {

@@ -425,6 +425,7 @@ func (x *markIndex) certain() ([][]string, bool) {
 		cut     bool // leads to a property that false rules out
 	}
 	const none, never = -1, -2
+	ends := map[string][]string{} // of the detours, by where they begin
 	var all []*together
 	tried, seen, from := map[[2]int]bool{}, map[string]int{}, map[string]int{}
 	// follow returns the place in all of what applies with the heads, none if
@@ -436,7 +437,7 @@ func (x *markIndex) certain() ([][]string, bool) {
 		var short applied
 		var ids []int
 		for _, h := range heads {
-			h = x.detour(view, h)
+			h = x.detour(view, ends, h)
 			short = append(short, h)
 			if i, ok := index[locKey(h)]; ok && toMark[i] {
 				ids = append(ids, i)
@@ -515,7 +516,7 @@ func (x *markIndex) certain() ([][]string, bool) {
 		}
 		next(view.holding(a, "additionalProperties"))
 		for _, i := range view.lengths(a) {
-			x.steps += 25 * len(a)
+			x.steps += len(a)
 			next(view.behind(a, i))
 		}
 		return id
@@ -578,33 +579,53 @@ func (x *markIndex) certain() ([][]string, bool) {
 }
 
 // detour returns the subschema that the one at loc only refers to, through
-// any number of others, or loc if it says anything else that applies. A
-// reference to an anchor declared twice leads to more than one.
-func (x *markIndex) detour(view *mergeView, loc []string) []string {
-	for seen := map[string]bool{}; !seen[locKey(loc)]; {
-		seen[locKey(loc)] = true
-		s := view.at(loc)
-		for k := range s {
-			if k != "$ref" && k != "allOf" && k != "type" && k != "title" && k != "description" && k != "$comment" {
-				return loc
-			}
+// any number of others, or loc if it says anything else that applies. ends
+// keeps the results.
+func (x *markIndex) detour(view *mergeView, ends map[string][]string, loc []string) []string {
+	var way []string
+	for seen := map[string]bool{}; ; {
+		key := locKey(loc)
+		if end, ok := ends[key]; ok {
+			loc = end
+			break
 		}
-		text, isRef := s["$ref"].(string)
-		only := listed(s, loc, "allOf")
-		switch _, more := s["allOf"]; {
-		case isRef && !more:
-			target, problem := resolveRef(text, view.positions, view.anchors)
-			if problem != "" || len(x.targets(text)) != 1 {
-				return loc
-			}
-			loc = target
-		case !isRef && len(only) == 1:
-			loc = only[0]
-		default:
-			return loc
+		if seen[key] { // references can lead back
+			break
 		}
+		seen[key] = true
+		way = append(way, key)
+		next, ok := x.only(view, loc)
+		if !ok {
+			break
+		}
+		loc = next
+	}
+	for _, key := range way {
+		ends[key] = loc
 	}
 	return loc
+}
+
+// only returns the one subschema that the one at loc refers to, with $ref
+// or as the only item of allOf, if it says nothing else that applies. A
+// reference to an anchor declared twice leads to more than one.
+func (x *markIndex) only(view *mergeView, loc []string) ([]string, bool) {
+	s := view.at(loc)
+	for k := range s {
+		if k != "$ref" && k != "allOf" && k != "type" && k != "title" && k != "description" && k != "$comment" {
+			return nil, false
+		}
+	}
+	text, isRef := s["$ref"].(string)
+	items := listed(s, loc, "allOf")
+	switch _, more := s["allOf"]; {
+	case isRef && !more:
+		target, problem := resolveRef(text, view.positions, view.anchors)
+		return target, problem == "" && len(x.targets(text)) == 1
+	case !isRef && len(items) == 1:
+		return items[0], true
+	}
+	return nil, false
 }
 
 // CredentialValues returns the locations in a configSchema of the
@@ -626,6 +647,7 @@ func (s secrets) covers(loc []string) bool {
 // the index in the list of all.
 type node struct {
 	schemaAt
+	list int // the length of a list in the place of a subschema, which has no map
 	// applied apply to the same value, in any branch, and conditions, which
 	// are if and not, are applied to it as well.
 	applied, conditions []int
@@ -690,8 +712,9 @@ func (n *node) property(name string) []int {
 // map in the value of a key that is not allowed, since it may be meant as
 // one. The same holds for a map or a list where none is allowed, such as a
 // list under items or a map under type, if wrong is true; otherwise a keyword
-// of the wrong form is left out. A map in another value, such as a default,
-// is data.
+// of the wrong form is left out. A list in the place of a subschema is then
+// one that applies each of its elements. A map in another value, such as a
+// default, is data.
 func (x *markIndex) nodes(wrong bool) []*node {
 	var out []*node
 	id := map[string]int{}
@@ -699,6 +722,10 @@ func (x *markIndex) nodes(wrong bool) []*node {
 	var walk func(v any, loc []string, all bool)
 	walk = func(v any, loc []string, all bool) {
 		if l, ok := v.([]any); ok && (all || wrong) {
+			if _, seen := id[locKey(loc)]; !all && !seen {
+				id[locKey(loc)] = len(out)
+				out = append(out, &node{schemaAt: schemaAt{loc: loc}, list: len(l)})
+			}
 			for i, item := range l {
 				walk(item, child(loc, strconv.Itoa(i)), true)
 			}
@@ -748,8 +775,8 @@ func (x *markIndex) nodes(wrong bool) []*node {
 		}
 	}
 	walk(x.raw, []string{}, false)
-	// at returns the subschemas at the locations. A list in the place of
-	// one, such as items of older drafts, states each of its elements.
+	// at returns the subschemas at the locations, and the elements of a list
+	// in the value of a key that is not allowed.
 	var at func(locs ...[]string) []int
 	at = func(locs ...[]string) []int {
 		var to []int
@@ -767,6 +794,9 @@ func (x *markIndex) nodes(wrong bool) []*node {
 	for _, n := range out {
 		key := func(k string) []int { return at(child(n.loc, k)) }
 		n.applied, n.conditions = at(x.applied(n.loc, n.m)...), slices.Concat(key("if"), key("not"))
+		for i := range n.list {
+			n.applied = append(n.applied, key(strconv.Itoa(i))...)
+		}
 		n.named = map[string][]int{}
 		props, _ := n.m["properties"].(map[string]any)
 		for name := range props {
