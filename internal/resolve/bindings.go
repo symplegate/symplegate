@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -77,6 +78,14 @@ func (b *Binding) level() (Level, int) {
 		return LevelEnvironment, rankPlatform + limited
 	}
 	return LevelPlatform, rankPlatform
+}
+
+// compareBindings orders bindings that reach one API in the order of the
+// cascade: by level, and within a level by name.
+func compareBindings(a, b *Binding) int {
+	_, x := a.level()
+	_, y := b.level()
+	return cmp.Or(cmp.Compare(x, y), cmp.Compare(a.Name, b.Name))
 }
 
 // LeftOut reports whether a finding on the binding or its selector leaves

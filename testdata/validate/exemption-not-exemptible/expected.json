@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_NOT_EXEMPTIBLE",
+      "severity": "error",
+      "file": "platform/exemptions/filter.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: binding baseline allows no exemption (in prod, test)"
+    },
+    {
+      "code": "EXEMPTION_NOT_EXEMPTIBLE",
+      "severity": "error",
+      "file": "platform/exemptions/jwt-auth.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: binding baseline allows no exemption (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 9
+  }
+}

@@ -108,39 +108,20 @@ func bindingPhases(ix *index.Index, b *resolve.Binding) []finding.Finding {
 // not checked, or one that an error hides. dropped are the files that are
 // used as data files and have no LOAD_YAML.
 func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Finding {
-	all := b.Base.EnvironmentNames()
-	merged := map[string]*index.Index{}
-	for _, ix := range b.Environments {
-		merged[ix.Env] = ix
+	envs := environmentsOf(b)
+	if envs == nil {
+		return nil
 	}
 	unread := unreadGroups(b.Loaded, dropped)
-	// An Environment whose name cannot be read is one that is not checked.
-	unnamed := slices.ContainsFunc(b.Loaded.Resources, func(r *load.Resource) bool {
-		return r.Known && r.Kind == model.KindEnvironment && !r.HasID && !r.Replaced
-	})
-	if len(all) == 0 && !unnamed {
-		return nil // no Environment among the inputs
-	}
 	var out []finding.Finding
 	for _, bd := range resolve.Bindings(b.Base) {
 		if bd.LeftOut() {
 			continue
 		}
-		envs, known := all, !unnamed
-		if bd.Environments.Node != nil {
-			envs, known = resolve.Strings(bd.Environments)
+		checked, known := envs.of(bd.Environments)
+		hidden := func(r resolve.Region) bool {
+			return (r.Env == "" || slices.ContainsFunc(checked, func(ix *index.Index) bool { return ix.Env == r.Env })) && r.Touches(bd)
 		}
-		var checked []*index.Index
-		var names []string
-		for _, env := range envs {
-			ix, ok := merged[env]
-			if !ok {
-				known = false
-				continue
-			}
-			checked, names = append(checked, ix), append(names, env)
-		}
-		hidden := func(r resolve.Region) bool { return (r.Env == "" || slices.Contains(names, r.Env)) && r.Touches(bd) }
 		if slices.ContainsFunc(unread, hidden) || unresolvedInReach(b.Base, b.Base, bd) ||
 			slices.ContainsFunc(checked, func(ix *index.Index) bool { return unresolvedInReach(b.Base, ix, bd) }) {
 			continue
@@ -154,6 +135,56 @@ func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Findi
 		}
 	}
 	return out
+}
+
+// environments are the environments among the inputs, for a rule that judges
+// a resource over all of its environments together.
+type environments struct {
+	names  []string
+	merged map[string]*index.Index
+	// unnamed is true if the name of an Environment cannot be read: that is
+	// one that is not checked.
+	unnamed bool
+}
+
+// environmentsOf returns the environments among the inputs, nil without any.
+func environmentsOf(b *index.Built) *environments {
+	e := &environments{names: b.Base.EnvironmentNames(), merged: map[string]*index.Index{}}
+	for _, ix := range b.Environments {
+		e.merged[ix.Env] = ix
+	}
+	e.unnamed = slices.ContainsFunc(b.Loaded.Resources, func(r *load.Resource) bool {
+		return r.Known && r.Kind == model.KindEnvironment && !r.HasID && !r.Replaced
+	})
+	if len(e.names) == 0 && !e.unnamed {
+		return nil
+	}
+	return e
+}
+
+// named returns the names of the environments that a resource applies to:
+// those that its field environments lists, or all without the field. It is
+// false if one of them cannot be read.
+func (e *environments) named(field model.Value[[]model.Value[string]]) ([]string, bool) {
+	if field.Node != nil {
+		return resolve.Strings(field)
+	}
+	return e.names, !e.unnamed
+}
+
+// of returns the variants of the environments that a resource applies to.
+// It is false if one of them does not exist or is not checked.
+func (e *environments) of(field model.Value[[]model.Value[string]]) ([]*index.Index, bool) {
+	names, known := e.named(field)
+	var out []*index.Index
+	for _, name := range names {
+		if ix, ok := e.merged[name]; ok {
+			out = append(out, ix)
+		} else {
+			known = false
+		}
+	}
+	return out, known
 }
 
 // matchesAny reports whether a binding matches an API that exists in the

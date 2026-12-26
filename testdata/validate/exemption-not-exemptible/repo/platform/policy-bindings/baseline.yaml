@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: {}
+  exemptible: false
+  require: [{ ref: filter@1 }, { ref: jwt-auth@1 }]
+  reason: An example

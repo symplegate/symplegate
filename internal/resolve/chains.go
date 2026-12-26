@@ -20,6 +20,10 @@ type API struct {
 	// Chains are its route chains in the order of the resolved model, that of
 	// the default route last.
 	Chains []*Chain
+	// Uses are the exemptions for the API that have an effect, and Problems
+	// the findings about its exemptions, which belong to no route chain.
+	Uses     []*Use
+	Problems []*Problem
 }
 
 // Chain is the route chain of one route.
@@ -32,6 +36,9 @@ type Chain struct {
 	Instances         []*Instance
 	Request, Response []*Instance
 	Problems          []*Problem
+	// complete is false if something that could belong to the chain is left
+	// out because of an error (spec 002, Incomplete chains).
+	complete bool
 }
 
 // Name writes a route for messages: its methods and its path, or default.
@@ -39,14 +46,15 @@ func (c *Chain) Name() string {
 	if c.Route == nil {
 		return "default"
 	}
-	var methods []string
-	for _, m := range c.Route.Methods.V {
-		methods = append(methods, m.V)
+	return routeName(c.Route.RoutePath, c.Route.Methods)
+}
+
+func routeName(path model.Value[string], methods model.Value[[]model.Value[string]]) string {
+	ms, _ := Strings(methods)
+	if len(ms) == 0 {
+		return path.V
 	}
-	if len(methods) == 0 {
-		return c.Route.RoutePath.V
-	}
-	return strings.Join(methods, ",") + " " + c.Route.RoutePath.V
+	return strings.Join(ms, ",") + " " + path.V
 }
 
 // RouteKey identifies a route of an API, in every environment: by its path
@@ -105,10 +113,7 @@ func Resolvable(ix *index.Index, g *model.Group, a *model.API) bool {
 
 // API resolves an API that is Resolvable.
 func (r *Resolver) API(g *model.Group, a *model.API) *API {
-	out := &API{Group: g, API: a}
-	var required []*Entry
-	var places []*placed
-	complete := r.pathComplete(g)
+	c := &chains{Resolver: r, group: g, api: a, complete: r.pathComplete(g), bansKnown: true, built: map[string]*built{}}
 	labels := Labels(g.Path, a)
 	for _, b := range r.bindings {
 		if !b.Reaches(g.Path) {
@@ -117,35 +122,32 @@ func (r *Resolver) API(g *model.Group, a *model.API) *API {
 		applies, certain := b.in(r.ix)
 		switch {
 		case b.LeftOut():
-			complete = complete && !applies && certain
-			continue
+			c.complete = c.complete && !applies && certain
 		case !b.Expressions.Matches(labels):
-			continue
 		case !applies:
-			complete = complete && certain
-			continue
+			c.complete = c.complete && certain
+		default:
+			c.add(b)
 		}
-		l := r.required(b)
-		ps, ok := r.places(b)
-		complete = complete && l.complete && ok
-		required = append(required, l.entries...)
-		places = append(places, ps...)
 	}
 	own := r.read(index.APIPolicies, a.Policies, Entry{Level: LevelAPI, Group: g, API: a, Units: g.Units, rank: rankAPI})
-	complete = complete && own.complete
-	entries := slices.Concat(required, own.entries)
-	slices.SortStableFunc(entries, compareEntries)
-	c := &chains{Resolver: r, group: g, api: a, places: places, built: map[string]*built{}}
-	routes := slices.DeleteFunc(slices.Clone(a.Routes.V), func(route *model.Route) bool { return route.Unknown })
-	for i, k := range routeKeys(routes) {
-		chain := c.chain(routes[i], entries, complete)
-		chain.Key = k
-		out.Chains = append(out.Chains, chain)
+	c.complete = c.complete && own.complete
+	c.entries = slices.Concat(c.requiredEntries, own.entries)
+	declared := slices.DeleteFunc(slices.Clone(a.Routes.V), func(route *model.Route) bool { return route.Unknown })
+	var routes []*routeEntries
+	for i, k := range routeKeys(declared) {
+		l := r.read(index.RoutePolicies, declared[i].Policies, Entry{Level: LevelRoute, Group: g, API: a, Units: g.Units, rank: rankRoute})
+		routes = append(routes, &routeEntries{declared[i], k, l})
 	}
-	last := c.chain(nil, entries, complete)
-	last.Key.Default = true
-	out.Chains = append(out.Chains, last)
+	routes = append(routes, &routeEntries{nil, RouteKey{Default: true}, &entryList{complete: true}})
+	c.exempt(routes)
+	out := &API{Group: g, API: a, Uses: c.uses}
+	for _, route := range routes {
+		out.Chains = append(out.Chains, c.chain(route))
+	}
 	slices.SortFunc(out.Chains, func(a, b *Chain) int { return a.Key.Compare(b.Key) })
+	c.unmet(out.Chains)
+	out.Problems = c.problems
 	return out
 }
 
@@ -190,10 +192,52 @@ func (b *Binding) in(ix *index.Index) (applies, certain bool) {
 // same instances, so each is built once per list of entries.
 type chains struct {
 	*Resolver
-	group  *model.Group
-	api    *model.API
-	places []*placed
-	built  map[string]*built
+	group *model.Group
+	api   *model.API
+	// bindings are those that match the API, in the order of the cascade.
+	// requiredEntries are what they require, entries also what the API sets,
+	// in this order, places what they move, needs their requirements by
+	// category and bans what they forbid; bansKnown is false if an item of
+	// that is left out because of an error.
+	bindings        []*Binding
+	requiredEntries []*Entry
+	entries         []*Entry
+	places          []*placed
+	needs           []*requirement
+	bans            []*ban
+	bansKnown       bool
+	// complete is false if something that could belong to every chain is left
+	// out because of an error.
+	complete bool
+	// removers are the exemptions that remove an entry of a binding, allows
+	// those with mode allow, also after they have expired, and replacements
+	// what the removers insert.
+	uses, allows []*Use
+	removers     []*Exemption
+	replacements []*replaced
+	problems     []*Problem
+	built        map[string]*built
+}
+
+// routeEntries are the entries of a route, nil for the default route.
+type routeEntries struct {
+	route *model.Route
+	key   RouteKey
+	*entryList
+}
+
+// add adds a binding that matches the API.
+func (c *chains) add(b *Binding) {
+	l := c.required(b)
+	places, placesKnown := c.Resolver.places(b)
+	bans, bansKnown := c.Resolver.bans(b)
+	c.bindings = append(c.bindings, b)
+	c.requiredEntries = append(c.requiredEntries, l.entries...)
+	c.places = append(c.places, places...)
+	c.needs = append(c.needs, c.requirements(b)...)
+	c.bans = append(c.bans, bans...)
+	c.bansKnown = c.bansKnown && bansKnown
+	c.complete = c.complete && l.complete && placesKnown
 }
 
 type built struct {
@@ -201,34 +245,54 @@ type built struct {
 	problems []*Problem
 }
 
-// chain builds the route chain of a route, nil for the default route, from
-// the entries of the bindings and the API and those of the route.
-func (c *chains) chain(route *model.Route, entries []*Entry, complete bool) *Chain {
-	out := &Chain{Route: route}
-	var unknown []string
-	if route != nil {
-		var problems []*Problem
-		entries, unknown, problems = c.dropped(route, entries)
-		l := c.read(index.RoutePolicies, route.Policies, Entry{Level: LevelRoute, Group: c.group, API: c.api, Units: c.group.Units, rank: rankRoute})
-		complete = complete && l.complete
-		entries = slices.Concat(entries, l.entries)
-		out.Problems = slices.DeleteFunc(problems, func(p *Problem) bool { return !p.in(complete) })
+// chain builds the route chain of a route.
+func (c *chains) chain(r *routeEntries) *Chain {
+	out := &Chain{Route: r.route, Key: r.key, complete: c.complete && r.complete}
+	for _, u := range c.uses {
+		u.Uncertain = u.Uncertain || !out.complete && u.OnRoute(r.route)
 	}
-	instances, problems := group(entries, unknown)
-	out.Problems = append(out.Problems, problems...)
-	for _, i := range instances {
-		b := c.build(i)
-		for _, p := range b.problems {
-			if p.in(complete) {
-				out.Problems = append(out.Problems, p)
-			}
+	entries, unknown, problems := c.dropped(r.route, true)
+	active := func(e *Entry) bool { return c.removed(e, r.route, false) != nil }
+	// The instances without any exemption, if one removes an entry.
+	var before []*Instance
+	if slices.ContainsFunc(c.requiredEntries, active) {
+		all, _, _ := c.dropped(r.route, false)
+		instances, _ := group(slices.Concat(all, r.entries), unknown, nil)
+		for _, i := range instances {
+			before = append(before, &c.build(i).Instance)
 		}
+	}
+	replacements := map[string]*replaced{}
+	reserved := map[string]bool{}
+	for _, p := range c.replacements {
+		if p.x.ActiveAt(c.at) && p.x.OnRoute(r.route) {
+			replacements[p.entry.ID], reserved[p.entry.ID] = p, true
+		}
+	}
+	instances, ambiguous := group(slices.Concat(entries, r.entries), unknown, reserved)
+	problems = append(problems, ambiguous...)
+	for id, p := range replacements {
+		n := slices.IndexFunc(before, func(i *Instance) bool { return i.Entries[0] == p.first })
+		instances = append(instances, &Instance{ID: id, Entries: []*Entry{p.entry}, replaces: before[n]})
+	}
+	slices.SortStableFunc(instances, compareInstances)
+	all := make([]*built, 0, len(instances))
+	for _, i := range instances {
+		all = append(all, c.build(i))
+	}
+	all, forbidden := c.prohibit(r.route, all)
+	problems = append(problems, forbidden...)
+	for _, b := range all {
+		problems = append(problems, b.problems...)
 		out.Instances = append(out.Instances, &b.Instance)
 	}
 	out.Request = ordered(out.Instances, model.Request)
 	out.Response = ordered(out.Instances, model.Response)
 	slices.Reverse(out.Response)
 	slices.SortStableFunc(out.Response, func(a, b *Instance) int { return byPhase(a, b, model.Response) })
+	problems = append(problems, c.dependencies(out, before)...)
+	problems = append(problems, c.unenforced(out, before)...)
+	out.Problems = slices.DeleteFunc(problems, func(p *Problem) bool { return !p.in(out.complete) })
 	return out
 }
 
@@ -250,39 +314,48 @@ func byPhase(a, b *Instance, direction string) int {
 	return slices.Index(order, a.Phases[direction]) - slices.Index(order, b.Phases[direction])
 }
 
-// dropped returns the entries without those of the API that a route drops,
-// with a finding per item of drop that names an instance a binding
-// contributes to, which has no effect, or none at all (spec 002, Dropping a
-// policy on a route). It also returns the ids of the latter: the entry that
-// one names may be left out because of an error.
-func (c *chains) dropped(route *model.Route, entries []*Entry) ([]*Entry, []string, []*Problem) {
-	if len(route.Drop.V) == 0 {
-		return entries, nil, nil
-	}
-	byID := map[string]*Instance{}
-	instances, _ := group(entries, nil)
-	for _, i := range instances {
-		byID[i.ID] = i
-	}
+// dropped returns the entries of the bindings and the API that stay on a
+// route, with the exemptions that are active or without any, and with a
+// finding per item of its drop that names an instance a binding contributes
+// to, which has no effect, or none at all (spec 002, Dropping a policy on a
+// route). It also returns the ids of the latter: the entry that one names may
+// be left out because of an error. The findings do not depend on whether an
+// exemption is active.
+func (c *chains) dropped(route *model.Route, exempt bool) ([]*Entry, []string, []*Problem) {
 	gone := map[*Entry]bool{}
+	if exempt {
+		for _, e := range c.requiredEntries {
+			gone[e] = c.removed(e, route, false) != nil
+		}
+	}
 	var unknown []string
 	var problems []*Problem
-	for _, item := range route.Drop.V {
-		i, ok := byID[item.V]
-		switch {
-		case !ok:
-			unknown = append(unknown, item.V)
-			problems = append(problems, c.dropUnknown(route, item))
-		case i.Required():
-			problems = append(problems, c.dropRequired(item, i.firstRequired()))
-		default:
+	if route != nil && len(route.Drop.V) > 0 {
+		byID := map[string]*Instance{}
+		instances, _ := group(c.entries, nil, nil)
+		for _, i := range instances {
+			byID[i.ID] = i
+		}
+		for _, item := range route.Drop.V {
+			i, ok := byID[item.V]
+			if !ok {
+				unknown = append(unknown, item.V)
+				problems = append(problems, c.dropUnknown(route, item))
+				continue
+			}
+			stays := func(e *Entry) bool { return e.Binding != nil && !gone[e] }
+			if n := slices.IndexFunc(i.Entries, func(e *Entry) bool { return e.Binding != nil && c.removed(e, route, true) == nil }); n >= 0 {
+				problems = append(problems, c.dropRequired(item, i.Entries[n]))
+			}
+			if slices.ContainsFunc(i.Entries, stays) {
+				continue
+			}
 			for _, e := range i.Entries {
 				gone[e] = true
 			}
 		}
 	}
-	kept := slices.DeleteFunc(slices.Clone(entries), func(e *Entry) bool { return gone[e] })
-	return kept, unknown, problems
+	return slices.DeleteFunc(slices.Clone(c.entries), func(e *Entry) bool { return gone[e] }), unknown, problems
 }
 
 func (c *chains) dropUnknown(route *model.Route, item model.Value[string]) *Problem {
@@ -330,6 +403,9 @@ func (c *chains) build(i *Instance) *built {
 	fmt.Fprintf(&key, "%s %t", i.ID, i.ambiguous)
 	for _, e := range i.Entries {
 		key.WriteString(" " + strconv.Itoa(e.seq))
+	}
+	if i.replaces != nil {
+		fmt.Fprintf(&key, " for %s %v %t", i.replaces.ID, i.replaces.Phases, i.replaces.phaseFault)
 	}
 	if b, ok := c.built[key.String()]; ok {
 		return b

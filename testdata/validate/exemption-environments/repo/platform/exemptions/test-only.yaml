@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: test-only
+spec:
+  ref: filter
+  mode: skip
+  scope:
+    api: billing:invoices
+  environments: [test]
+  expires: 2027-09-30
+  reason: An example

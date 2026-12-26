@@ -123,6 +123,7 @@ var rules = []rule{
 	{everyVariant, groupEntries},
 	{once, platformExemptions},
 	{everyVariant, groupExemptions},
+	{everyVariant, exemptionScope},
 	{once, trustRules},
 	{everyVariant, scopeUnchecked},
 }
@@ -186,14 +187,16 @@ func Run(o Options) (Result, error) {
 	}
 	ctx := index.RuleContext{Now: o.Now, Platform: o.Platform}
 	found = append(found, collectRules(built.Variants(), append(slices.Clone(rules), files.rules()...), ctx, masked)...)
-	resolved := resolution(built, files, unreadBindings(loaded, dropped), masked)
+	resolved := resolveAll(built, files, unreadBindings(loaded, dropped), o.Now, masked)
 	if files.err != nil {
 		return Result{}, files.err
 	}
+	together := exemptionUse(built, resolved, o.Now)
 	if !o.Platform {
-		for _, f := range bindingNoMatch(built, dropped) {
-			found = append(found, seen{Finding: masked(f), base: true})
-		}
+		together = append(together, bindingNoMatch(built, dropped)...)
+	}
+	for _, f := range together {
+		found = append(found, seen{Finding: masked(f), base: true})
 	}
 	s := newScope(o, loaded)
 	if o.HasChanged {
@@ -203,7 +206,7 @@ func Run(o Options) (Result, error) {
 		}
 		s.selectChanged(lines, dir, built, files)
 	}
-	res := Result{Findings: finding.Sort(append(s.report(found), s.resolved(resolved)...)), Files: s.files(loaded, dropped)}
+	res := Result{Findings: finding.Sort(append(s.report(found), s.resolved(resolved.findings)...)), Files: s.files(loaded, dropped)}
 	for _, f := range loaded.Piped {
 		res.Piped = append(res.Piped, f.Path)
 	}

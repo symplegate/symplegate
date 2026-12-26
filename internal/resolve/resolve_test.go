@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
@@ -63,12 +64,15 @@ func resolverWith(t *testing.T, env string, text string) (*Resolver, []finding.F
 	}
 	for _, ix := range b.Environments {
 		if ix.Env == env {
-			return New(ix, noRules{}, NewCache(), nil), fs
+			return New(ix, noRules{}, NewCache(), nil, date), fs
 		}
 	}
 	t.Fatalf("no environment %s", env)
 	return nil, nil
 }
+
+// date is the validation date of the tests.
+var date = time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
 
 const header = "apiVersion: gatewright.org/v1alpha1\n"
 
@@ -98,8 +102,11 @@ func groupFile(path, spec string) string {
 // short names where a value or an entry comes from: the binding, api or
 // route.
 func (e *Entry) short() string {
-	if e.Binding != nil {
+	switch {
+	case e.Binding != nil:
 		return e.Binding.FullName()
+	case e.Exemption != nil:
+		return "exemption " + e.Exemption.FullName()
 	}
 	return string(e.Level)
 }

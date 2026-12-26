@@ -2,6 +2,8 @@ package resolve
 
 import (
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
@@ -9,7 +11,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
-// The codes of building instances (spec 002, Resolution).
+// The codes of resolving a route chain (spec 002, Resolution).
 var (
 	codeAmbiguous       = finding.Define("RESOLVE_AMBIGUOUS")
 	codeVersionConflict = finding.Define("RESOLVE_VERSION_CONFLICT")
@@ -19,6 +21,13 @@ var (
 	codeConfig          = finding.Define("RESOLVE_CONFIG")
 	codeDropRequired    = finding.Define("RESOLVE_DROP_REQUIRED")
 	codeDropUnknown     = finding.Define("RESOLVE_DROP_UNKNOWN")
+
+	codeForbidden        = finding.Define("RESOLVE_FORBIDDEN")
+	codeRequireForbid    = finding.Define("RESOLVE_REQUIRE_FORBID_CONFLICT")
+	codeAllowExpired     = finding.Define("RESOLVE_ALLOW_EXPIRED")
+	codeRequirementUnmet = finding.Define("RESOLVE_REQUIREMENT_UNMET")
+	codeDependency       = finding.Define("RESOLVE_DEPENDENCY")
+	codeUnenforced       = finding.Define("RESOLVE_CONTRACTS_UNENFORCED")
 )
 
 // Problem is a finding of resolution in one route chain, before the scope
@@ -113,6 +122,9 @@ func bindingsOf(entries ...*Entry) []*Binding {
 	return out
 }
 
+// Exemptions returns the exemptions from policies of the variant.
+func (r *Resolver) Exemptions() []*Exemption { return r.exemptions }
+
 // Knowledge is what the rules of spec 001 know of the values in a config.
 type Knowledge interface {
 	// File returns the file that a path names, by its absolute path, "" for
@@ -174,12 +186,18 @@ type Resolver struct {
 	cache    *Cache
 	regions  []Region
 	bindings []*Binding
-	lists    map[*Binding]*entryList
-	seq      int
+	// exemptions are those from policies, in the order of the levels and
+	// names, and at the date at which the APIs are resolved, midnight UTC.
+	exemptions []*Exemption
+	at         time.Time
+	lists      map[*Binding]*entryList
+	seq        int
 }
 
-// New returns a resolver for the variant of an environment. regions say
-// where a resource may be that cannot be read.
-func New(ix *index.Index, know Knowledge, cache *Cache, regions []Region) *Resolver {
-	return &Resolver{ix: ix, know: know, cache: cache, regions: regions, bindings: Bindings(ix), lists: map[*Binding]*entryList{}}
+// New returns a resolver for the variant of an environment at a date.
+// regions say where a resource may be that cannot be read.
+func New(ix *index.Index, know Knowledge, cache *Cache, regions []Region, at time.Time) *Resolver {
+	bindings := Bindings(ix)
+	slices.SortStableFunc(bindings, compareBindings)
+	return &Resolver{ix: ix, know: know, cache: cache, regions: regions, bindings: bindings, exemptions: Exemptions(ix), at: at, lists: map[*Binding]*entryList{}}
 }

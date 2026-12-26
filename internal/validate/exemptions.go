@@ -9,6 +9,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
@@ -20,6 +21,14 @@ var (
 	codeExemptionReplacement    = finding.Define("EXEMPTION_REPLACEMENT")
 	codeExemptionExpired        = finding.Define("EXEMPTION_EXPIRED")
 	codeExemptionExpiring       = finding.Define("EXEMPTION_EXPIRING")
+)
+
+// The codes of the rules on exemptions that need no route chain (spec 002,
+// Exemptions); internal/resolve reports the others.
+var (
+	codeExemptionScope  = finding.Define("EXEMPTION_SCOPE")
+	codeExemptionLevel  = finding.Define("EXEMPTION_LEVEL")
+	codeExemptionUnused = finding.Define("EXEMPTION_UNUSED")
 )
 
 // platformExemptions checks the platform's Exemption resources. They are
@@ -43,6 +52,75 @@ func groupExemptions(ix *index.Index, ctx *index.RuleContext) []finding.Finding 
 		}
 	}
 	return out
+}
+
+// exemptionScope reports an exemption of a group for an API outside the
+// subtree of the group. It compares only the paths.
+func exemptionScope(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	var out []finding.Finding
+	for _, x := range resolve.Exemptions(ix) {
+		if x.Outside() {
+			v := x.Scope.V.API
+			out = append(out, at(codeExemptionScope, v.Node, x.Units, "%s: API %s:%s is not in the subtree of group %s", v.Path, x.Path, x.API, x.Group.Path))
+		}
+	}
+	return out
+}
+
+// exemptionUse judges each exemption over all its environments together:
+// whether only bindings of other levels require or forbid its policy
+// (EXEMPTION_LEVEL), and whether an active one matches nothing
+// (EXEMPTION_UNUSED). It says nothing if one of the environments is not
+// checked, or if something that it could match is not known.
+func exemptionUse(b *index.Built, resolved *resolution, now time.Time) []finding.Finding {
+	envs := environmentsOf(b)
+	if envs == nil {
+		return nil
+	}
+	var out []finding.Finding
+	for _, x := range resolve.Exemptions(b.Base) {
+		checked, ok := envs.of(x.Environments)
+		if ok && x.Effect {
+			out = append(out, oneExemptionUse(b.Base, x, checked, resolved, now)...)
+		}
+	}
+	return out
+}
+
+func oneExemptionUse(base *index.Index, x *resolve.Exemption, checked []*index.Index, resolved *resolution, now time.Time) []finding.Finding {
+	g, st := base.Group(x.Path)
+	if st != index.Found || index.APIIn(g, x.API) != index.Found {
+		return nil
+	}
+	var uses []*resolve.Use
+	for _, ix := range checked {
+		k := useKey{pos(x.Ref.Node), ix.Env}
+		if resolved.noEffect[k] {
+			return nil
+		}
+		if !g.APIs.V[x.API].In(ix.Env) {
+			continue
+		}
+		u := resolved.uses[k]
+		if u == nil || u.Uncertain { // nil: the API is not resolved
+			return nil
+		}
+		uses = append(uses, u)
+	}
+	if b := resolve.Foreign(uses); b != nil && x.Group != nil {
+		does, where := "requires", "on the platform"
+		if x.Mode.V == "allow" {
+			does = "forbids"
+		}
+		if b.Group != nil {
+			where = "in group " + b.Group.Path
+		}
+		return []finding.Finding{at(codeExemptionLevel, x.Ref.Node, x.Units, "%s: no binding of the group %s the policy, but binding %s does; an exemption from it belongs %s", x.Ref.Path, does, b.FullName(), where)}
+	}
+	if !x.ActiveAt(now) || slices.ContainsFunc(uses, func(u *resolve.Use) bool { return u.Matched || u.Reported }) {
+		return nil
+	}
+	return []finding.Finding{warning(codeExemptionUnused, x.Ref.Node, x.Units, "%s: the exemption matches nothing in any of its environments", x.Ref.Path)}
 }
 
 // exemptionChecks checks one exemption. A SCHEMA finding anywhere in it

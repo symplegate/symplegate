@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: ident
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    capabilities: [can-reject]
+    defaultPhase: { request: auth }
+    provides: [client-identity]
+    configSchema:
+      type: object
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

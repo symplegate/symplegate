@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"strconv"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/model"
@@ -32,18 +31,24 @@ type Instance struct {
 	// phaseFault is set if one of its phases has an error, so that its place
 	// in the order is not certain.
 	phaseFault bool
+	// replaces is the instance that this one replaces, as it is without any
+	// exemption, nil for one that is no replacement.
+	replaces *Instance
 }
 
-// Required reports whether a binding contributes to the instance.
-func (i *Instance) Required() bool { return i.firstRequired() != nil }
-
-func (i *Instance) firstRequired() *Entry {
-	for _, e := range i.Entries {
-		if e.Binding != nil {
-			return e
+// compareInstances orders the instances of a route chain by their first
+// entries. A replacement has the place of the instance it replaces, after
+// what remains of it, and those at one place follow their exemptions.
+func compareInstances(a, b *Instance) int {
+	at := func(i *Instance) (*Entry, int) {
+		if i.replaces != nil {
+			return i.replaces.Entries[0], 1 + i.Entries[0].Exemption.order
 		}
+		return i.Entries[0], 0
 	}
-	return nil
+	x, m := at(a)
+	y, n := at(b)
+	return cmp.Or(compareEntries(x, y), cmp.Compare(m, n))
 }
 
 // instanceKey says which entries form one instance: ref entries without id
@@ -73,7 +78,10 @@ func keyOf(e *Entry) instanceKey {
 // An entry that is left out because of an error counts for whether its list
 // has a definition several times, unless the list is that of the API and
 // dropped has its id.
-func group(entries []*Entry, dropped []string) ([]*Instance, []*Problem) {
+//
+// reserved are ids that replacements have, which no instance gets as its next
+// free id.
+func group(entries []*Entry, dropped []string, reserved map[string]bool) ([]*Instance, []*Problem) {
 	var out []*Instance
 	var problems []*Problem
 	byKey := map[instanceKey]*Instance{}
@@ -127,16 +135,16 @@ func group(entries []*Entry, dropped []string) ([]*Instance, []*Problem) {
 		taken[i.ID] = i
 	}
 	for _, i := range again {
-		i.ID = free(unnumbered(i.ID), taken)
+		i.ID = free(unnumbered(i.ID), func(id string) bool { return taken[id] != nil || reserved[id] })
 		taken[i.ID] = i
 	}
 	return out, problems
 }
 
 // free returns an id with the next free suffix.
-func free(name string, taken map[string]*Instance) string {
+func free(name string, taken func(string) bool) string {
 	for n := 2; ; n++ {
-		if id := name + "#" + strconv.Itoa(n); taken[id] == nil {
+		if id := numbered(name, n); !taken(id) {
 			return id
 		}
 	}
@@ -215,11 +223,26 @@ func versionOf(d *model.PolicyDefinition) string { return d.ID.Name + "@" + d.ID
 // the chain set, through phase in require or a matching place, or else the
 // defaultPhase of the definition. Every phase that differs from the first
 // one in the order of the cascade is a RESOLVE_CONFLICT.
+//
+// A replacement has the phases of the instance it replaces in the directions
+// of that one, whatever else sets them.
 func (i *Instance) phases(places []*placed) []*Problem {
+	i.Phases = map[string]string{}
+	var open []string // the directions whose phase is not that of the instance replaced
 	for _, d := range []string{model.Request, model.Response} {
-		if slices.ContainsFunc(i.Entries, func(e *Entry) bool { return slices.Contains(e.own, d) }) {
-			i.Directions = append(i.Directions, d)
+		if !slices.ContainsFunc(i.Entries, func(e *Entry) bool { return slices.Contains(e.own, d) }) {
+			continue
 		}
+		i.Directions = append(i.Directions, d)
+		if i.replaces != nil && i.replaces.Phases[d] != "" {
+			i.Phases[d] = i.replaces.Phases[d]
+			i.phaseFault = i.phaseFault || i.replaces.phaseFault
+			continue
+		}
+		open = append(open, d)
+	}
+	if len(open) == 0 {
+		return nil
 	}
 	type setting struct {
 		b      *Binding
@@ -233,24 +256,19 @@ func (i *Instance) phases(places []*placed) []*Problem {
 		}
 	}
 	for _, p := range places {
-		if p.matches(i.Definition) {
+		if matches(p.ref, i.Definition) {
 			i.phaseFault = i.phaseFault || p.fault
 			all = append(all, setting{p.binding, p.phases})
 		}
 	}
-	slices.SortStableFunc(all, func(a, b setting) int {
-		_, x := a.b.level()
-		_, y := b.b.level()
-		return cmp.Or(cmp.Compare(x, y), cmp.Compare(a.b.Name, b.b.Name))
-	})
-	i.Phases = map[string]string{}
+	slices.SortStableFunc(all, func(a, b setting) int { return compareBindings(a.b, b.b) })
 	var out []*Problem
 	type pair struct {
 		phase *source.Node
 		first *Binding
 	}
 	reported := map[pair]bool{}
-	for _, d := range i.Directions {
+	for _, d := range open {
 		var first *phaseAt
 		var by *Binding
 		for _, s := range all {
@@ -313,8 +331,10 @@ type placed struct {
 	fault   bool
 }
 
-func (p *placed) matches(d *model.PolicyDefinition) bool {
-	return d.ID.Name == p.ref.Name && (p.ref.Form == model.FormName || p.ref.Matches(d.ID.Version))
+// matches reports whether a reference of the form name or name@major, as in
+// place and forbid, matches a definition.
+func matches(ref model.DefinitionRef, d *model.PolicyDefinition) bool {
+	return d.ID.Name == ref.Name && (ref.Form == model.FormName || ref.Matches(d.ID.Version))
 }
 
 // places reads the place of a platform binding, false if one of its items is

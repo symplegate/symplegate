@@ -12,11 +12,13 @@ import (
 // on entries and bindings use these functions as well, so that resolution
 // leaves out exactly what they report.
 
-// versioned and nameOrMajor are the forms of a definition reference in an
-// entry, and in place and forbid (spec 001, Definition references).
+// versioned, nameOrMajor and bare are the forms of a definition reference in
+// an entry, in place and forbid, and in an exemption (spec 001, Definition
+// references).
 var (
 	versioned   = []model.DefinitionForm{model.FormMajor, model.FormExact}
 	nameOrMajor = []model.DefinitionForm{model.FormName, model.FormMajor}
+	bare        = []model.DefinitionForm{model.FormName}
 )
 
 // reference parses a definition reference that needs one of the forms.
@@ -83,6 +85,45 @@ func Narrowed(all []string, own model.Value[[]model.Value[string]]) []string {
 	return out
 }
 
+// Allowed returns the directions that an entry of the form ref or policy may
+// name, which is written in the group from, nil on the platform: those that
+// its named policy states, or else those of the definition. policy is the
+// named policy with the group it is in, nil for one on the platform, or nil
+// for a ref entry. ok is false if the directions are not known (spec 001,
+// POLICY_DIRECTION).
+func Allowed(ix *index.Index, from *model.Group, e *model.Entry) (directions []string, policy *model.Entry, group *model.Group, ok bool) {
+	ref := e.Ref
+	if !e.Ref.Set() {
+		if policy, group, ok = namedPolicy(ix, from, e); !ok {
+			return nil, nil, nil, false
+		}
+		if policy.Directions.Unknown || len(policy.Directions.V) > 0 { // an empty list counts as not set
+			directions, ok = Strings(policy.Directions)
+			return directions, policy, group, ok
+		}
+		ref = policy.Ref
+	}
+	directions, ok = Directions(Definition(ix, ref))
+	return directions, policy, group, ok
+}
+
+// namedPolicy looks up the named policy of a policy entry that is written in
+// the group from, nil on the platform.
+func namedPolicy(ix *index.Index, from *model.Group, e *model.Entry) (*model.Entry, *model.Group, bool) {
+	if !e.Policy.Set() {
+		return nil, nil, false
+	}
+	if _, _, ok := model.ParseReference(e.Policy.V); ok {
+		return nil, nil, false
+	}
+	path := ""
+	if from != nil {
+		path = from.Path
+	}
+	p, g, st := ix.NamedPolicy(path, from != nil, e.Policy.V)
+	return p, g, st == index.Found
+}
+
 // Target is what an entry inserts.
 type Target struct {
 	Definition *model.PolicyDefinition
@@ -104,18 +145,8 @@ func TargetOf(ix *index.Index, from *model.Group, e *model.Entry) (Target, bool)
 	var t Target
 	ref := e.Ref
 	if !e.Ref.Set() {
-		if !e.Policy.Set() {
-			return t, false
-		}
-		if _, _, ok := model.ParseReference(e.Policy.V); ok {
-			return t, false
-		}
-		path := ""
-		if from != nil {
-			path = from.Path
-		}
-		p, g, st := ix.NamedPolicy(path, from != nil, e.Policy.V)
-		if st != index.Found || !WellFormed(index.NamedPolicy, p) || p.Directions.Unknown {
+		p, g, ok := namedPolicy(ix, from, e)
+		if !ok || !WellFormed(index.NamedPolicy, p) || p.Directions.Unknown {
 			return t, false
 		}
 		t.Policy, t.PolicyGroup, ref = p, g, p.Ref

@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 13,
+      "message": "apis.invoices.host: api billing:invoices is not compared with the hosts of the groups that are not loaded"
+    },
+    {
+      "code": "EXEMPTION_ROUTE_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/exemptions/invoices.yaml",
+      "line": 11,
+      "column": 17,
+      "message": "scope.routes[0].path: the API has no route /none (in prod, test)"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "platform/exemptions/orders.yaml",
+      "line": 9,
+      "column": 10,
+      "message": "scope.api: group \"sales\" is not loaded, so api \"orders\" is not checked"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

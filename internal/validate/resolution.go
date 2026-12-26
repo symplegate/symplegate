@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
@@ -41,7 +42,8 @@ type chainFinding struct {
 	ownAPI bool
 	env    string
 	chain  chainKey
-	// route is the name of the route in this environment.
+	// route is the name of the route in this environment, "" for a finding
+	// that does not depend on a route chain.
 	route string
 }
 
@@ -51,34 +53,60 @@ type chainKey struct {
 	route      resolve.RouteKey
 }
 
+// resolution is what resolving every API in every environment gives.
+type resolution struct {
+	findings []chainFinding
+	// uses are what each exemption meets, and noEffect the exemptions that an
+	// error leaves without effect.
+	uses     map[useKey]*resolve.Use
+	noEffect map[useKey]bool
+}
+
+// useKey is an exemption, by the position of its ref, in an environment.
+type useKey struct {
+	ref finding.Position
+	env string
+}
+
 // compareChains orders route chains as the resolved model does.
 func compareChains(a, b chainKey) int {
 	return cmp.Or(cmp.Compare(a.group, b.group), cmp.Compare(a.api, b.api), a.route.Compare(b.route))
 }
 
-// resolution resolves every API in every environment that is checked and
-// returns what it finds, masked, with every place already moved to the
-// override that causes it. unread says where a resource may be that cannot
-// be read.
-func resolution(b *index.Built, files *files, unread []resolve.Region, masked func(finding.Finding) finding.Finding) []chainFinding {
+// resolveAll resolves every API in every environment that is checked, at the
+// validation date. Its findings are masked, with every place already moved
+// to the override that causes it. unread says where a resource may be that
+// cannot be read.
+func resolveAll(b *index.Built, files *files, unread []resolve.Region, now time.Time, masked func(finding.Finding) finding.Finding) *resolution {
 	know, cache := knowledge{files}, resolve.NewCache()
-	var out []chainFinding
+	out := &resolution{uses: map[useKey]*resolve.Use{}, noEffect: map[useKey]bool{}}
 	for _, ix := range b.Environments {
-		found := problems(ix, resolve.New(ix, know, cache, unread))
+		r := resolve.New(ix, know, cache, unread, now)
+		for _, x := range r.Exemptions() {
+			if !x.Effect {
+				out.noEffect[useKey{pos(x.Ref.Node), ix.Env}] = true
+			}
+		}
+		found, uses := problems(ix, r)
+		for _, u := range uses {
+			out.uses[useKey{pos(u.Ref.Node), ix.Env}] = u
+		}
 		m := mover{ix: ix, base: b.Base}
 		if slices.ContainsFunc(found, func(f chainProblem) bool { return overridden(ix, f.group.Path) }) {
 			unmerged := ix.Unmerged(b.Base)
-			m.compare(problems(unmerged, resolve.New(unmerged, know, cache, unread)))
+			before, _ := problems(unmerged, resolve.New(unmerged, know, cache, unread, now))
+			m.compare(before)
 			m.targets(found)
 		}
 		for _, f := range found {
-			out = append(out, m.finding(f, masked))
+			out.findings = append(out.findings, m.finding(f, masked))
 		}
 	}
 	return out
 }
 
-// chainProblem is a problem in a route chain of an API.
+// chainProblem is a problem of an API, in one of its route chains or, with
+// chain nil, in none.
 type chainProblem struct {
 	*resolve.Problem
 	group *model.Group
@@ -87,22 +115,28 @@ type chainProblem struct {
 }
 
 // problems resolves every API of a variant that can be resolved, in the
-// order of the resolved model.
-func problems(ix *index.Index, r *resolve.Resolver) []chainProblem {
+// order of the resolved model, and also returns what exemptions meet in it.
+func problems(ix *index.Index, r *resolve.Resolver) ([]chainProblem, []*resolve.Use) {
 	var out []chainProblem
+	var uses []*resolve.Use
 	for _, g := range sortedGroups(ix) {
 		for _, a := range apis(ix, g) {
 			if !resolve.Resolvable(ix, g, a) {
 				continue
 			}
-			for _, c := range r.API(g, a).Chains {
+			api := r.API(g, a)
+			uses = append(uses, api.Uses...)
+			for _, p := range api.Problems {
+				out = append(out, chainProblem{p, g, a, nil})
+			}
+			for _, c := range api.Chains {
 				for _, p := range c.Problems {
 					out = append(out, chainProblem{p, g, a, c})
 				}
 			}
 		}
 	}
-	return out
+	return out, uses
 }
 
 // places returns the places of a problem, the key of the API last.
@@ -222,7 +256,10 @@ func (m *mover) labels(f chainProblem) []*source.Node {
 func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Finding) chainFinding {
 	o := chainFinding{
 		code: f.Code, severity: f.Severity, env: m.ix.Env, ownAPI: f.About != nil,
-		chain: chainKey{f.group.Path, f.api.Name, f.chain.Key}, route: f.chain.Name(),
+		chain: chainKey{group: f.group.Path, api: f.api.Name},
+	}
+	if f.chain != nil {
+		o.chain.route, o.route = f.chain.Key, f.chain.Name()
 	}
 	for _, pl := range f.places() {
 		x := masked(finding.Finding{Code: f.Code, Severity: f.Severity, Position: pos(pl.Node), Message: pl.Text, Units: pl.Units})
@@ -317,15 +354,18 @@ func (s *scope) resolved(all []chainFinding) []finding.Finding {
 	return fs
 }
 
-// suffixed is the finding with its route chains and environments.
+// suffixed is the finding with its route chains, if it depends on them, and
+// environments.
 func (r *reported) suffixed() finding.Finding {
 	f := r.Finding
 	f.Units, f.Parts, f.Other = nil, nil, nil
 	first := slices.MinFunc(slices.Collect(maps.Keys(r.chains)), compareChains)
 	route := first.group + ":" + first.api + " " + r.chains[first]
-	if len(r.chains) == 1 {
+	switch {
+	case r.chains[first] == "":
+	case len(r.chains) == 1:
 		f.Message += " on " + route
-	} else {
+	default:
 		f.Message += fmt.Sprintf(" on %d routes (first: %s)", len(r.chains), route)
 	}
 	slices.Sort(r.envs)

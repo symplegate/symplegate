@@ -39,9 +39,11 @@ type Entry struct {
 	*model.Entry
 	Target
 	Level Level
-	// Binding is the binding that requires the entry, nil for an entry of
-	// an API or a route.
-	Binding *Binding
+	// Binding is the binding that requires the entry, and Exemption the one
+	// that the entry is the replacement of; both are nil for an entry of an
+	// API or a route.
+	Binding   *Binding
+	Exemption *Exemption
 	// Group is the group that holds the entry, nil on the platform; API is
 	// the API of an entry of an API or a route.
 	Group *model.Group
@@ -118,8 +120,11 @@ func (e *Entry) sameList(o *Entry) bool { return e.rank == o.rank && e.Binding =
 // Name names the resource that holds the entry in the message of another
 // one.
 func (e *Entry) Name() string {
-	if e.Binding != nil {
+	switch {
+	case e.Binding != nil:
 		return "binding " + e.Binding.FullName()
+	case e.Exemption != nil:
+		return "exemption " + e.Exemption.FullName()
 	}
 	return "API " + e.Group.Path + ":" + e.API.Name
 }
@@ -144,7 +149,7 @@ func (e *Entry) seenIn(g *model.Group) string {
 
 func (e *Entry) sameResource(o *Entry) bool {
 	if e.Group == nil || o.Group == nil {
-		return e.Binding == o.Binding
+		return e.Binding == o.Binding && e.Exemption == o.Exemption
 	}
 	return e.Group.Path == o.Group.Path
 }
@@ -168,11 +173,8 @@ func (r *Resolver) read(place index.Place, v model.Value[[]*model.Entry], base E
 		if place == index.Require && m.Category.Node != nil && m.Ref.Node == nil && m.Policy.Node == nil {
 			continue
 		}
-		id, name := m.Policy.V, ""
-		switch {
-		case m.ID.Node != nil:
-			id = m.ID.V
-		case m.Ref.Node != nil:
+		id, name := idOf(m), ""
+		if m.ID.Node == nil && m.Ref.Node != nil {
 			// An entry that is left out counts as well, also with an error in
 			// its ref, as long as that names a definition.
 			name = model.RefName(m.Ref.V)
@@ -215,6 +217,18 @@ func (r *Resolver) read(place index.Place, v model.Value[[]*model.Entry], base E
 		}
 	}
 	return out
+}
+
+// idOf returns the id that an entry gives an instance, without a suffix: its
+// id, or the name of its named policy or of its definition.
+func idOf(m *model.Entry) string {
+	switch {
+	case m.ID.Node != nil:
+		return m.ID.V
+	case m.Policy.Node != nil:
+		return m.Policy.V
+	}
+	return model.RefName(m.Ref.V)
 }
 
 // required reads the entries in the require of a binding, once.

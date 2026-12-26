@@ -94,58 +94,33 @@ func entryDirections(ix *index.Index, l index.EntryList, e *model.Entry) []findi
 	if !e.Directions.Set() {
 		return nil
 	}
-	var target []string
+	target, p, g, ok := resolve.Allowed(ix, l.Group, e)
+	if !ok {
+		return nil
+	}
 	var what string
 	var parts []finding.Position
 	switch {
-	case e.Ref.Set():
+	case p == nil:
 		d := resolve.Definition(ix, e.Ref)
-		ds, ok := resolve.Directions(d)
-		if !ok {
-			return nil
-		}
-		target, what = ds, "definition "+d.ID.Name+"@"+d.ID.Version
+		what = "definition " + d.ID.Name + "@" + d.ID.Version
 		if l.Place == index.NamedPolicy && l.Group != nil {
 			parts = []finding.Position{pos(e.Ref.Node)}
 		}
-	case e.Policy.Set():
-		if _, _, ok := model.ParseReference(e.Policy.V); ok {
-			return nil
-		}
-		from := ""
-		if l.Group != nil {
-			from = l.Group.Path
-		}
-		p, g, st := ix.NamedPolicy(from, l.Group != nil, e.Policy.V)
-		if st != index.Found {
-			return nil
-		}
-		var ok bool
-		own := p.Directions.Unknown || len(p.Directions.V) > 0 // an empty list counts as not set
-		if own {
-			target, ok = resolve.Strings(p.Directions)
-		} else {
-			target, ok = resolve.Directions(resolve.Definition(ix, p.Ref))
-		}
-		if !ok {
-			return nil
-		}
+	case g == nil:
 		what = "policy " + quote(e.Policy.V) + " on the platform"
-		if g != nil {
-			what = "policy " + quote(e.Policy.V) + " in group " + g.Path
-			if l.Group != nil && g.Path == l.Group.Path {
-				// The named policy is part of the same group, so an
-				// override may change it while the entry stays in
-				// group.yaml (spec 001, Overrides).
-				part := p.Ref.Node
-				if own {
-					part = p.Directions.Node
-				}
-				parts = []finding.Position{pos(part)}
-			}
-		}
 	default:
-		return nil
+		what = "policy " + quote(e.Policy.V) + " in group " + g.Path
+		if l.Group != nil && g.Path == l.Group.Path {
+			// The named policy is part of the same group, so an override may
+			// change it while the entry stays in group.yaml (spec 001,
+			// Overrides).
+			part := p.Ref.Node
+			if len(p.Directions.V) > 0 {
+				part = p.Directions.Node
+			}
+			parts = []finding.Position{pos(part)}
+		}
 	}
 	var out []finding.Finding
 	for _, item := range e.Directions.V {

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_DIRECTION",
+      "severity": "error",
+      "file": "platform/exemptions/logs-request.yaml",
+      "line": 10,
+      "column": 43,
+      "message": "replacement.directions: the replacement does not run on the request, as the policy it replaces does (in prod)"
+    },
+    {
+      "code": "EXEMPTION_DIRECTION",
+      "severity": "error",
+      "file": "platform/exemptions/logs.yaml",
+      "line": 10,
+      "column": 23,
+      "message": "replacement.ref: the replacement does not run on the response, as the policy it replaces does (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 10
+  }
+}

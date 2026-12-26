@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    no-bodies:
+      environments: [prod]
+      selector: {}
+      forbid: { capabilities: [logs-body] }
+      reason: An example

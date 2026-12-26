@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DEPENDENCY",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: the policy geo-block needs the fact geo-country, but only the later policy geo-lookup provides it on billing:invoices default (in prod)"
+    },
+    {
+      "code": "RESOLVE_DEPENDENCY",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 16,
+      "message": "apis.reports.policies[0].ref: the policy geo-block needs the fact geo-country, but no policy of the request provides it on billing:reports default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 5
+  }
+}

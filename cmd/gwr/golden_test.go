@@ -37,7 +37,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -275,15 +274,6 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 	}
 }
 
-// pendingCodes are the codes of spec 002 that no rule reports yet. A
-// milestone that adds one takes it from the list; the last one deletes it.
-var pendingCodes = []finding.Code{
-	"EXEMPTION_DIRECTION", "EXEMPTION_LEVEL", "EXEMPTION_NOT_EXEMPTIBLE", "EXEMPTION_ROUTE_NOT_FOUND", "EXEMPTION_SCOPE", "EXEMPTION_UNUSED",
-	"RESOLVE_ALLOW_EXPIRED", "RESOLVE_CONTRACTS_UNENFORCED",
-	"RESOLVE_DEPENDENCY", "RESOLVE_FORBIDDEN",
-	"RESOLVE_REQUIREMENT_UNMET", "RESOLVE_REQUIRE_FORBID_CONFLICT",
-}
-
 // The tables of codes in specs 001 and 002 and the codes gwr defines are
 // the same set, so a code that a spec names but no rule reports, or one that
 // gwr reports but no spec lists, fails (acceptance criterion 2 of both).
@@ -318,8 +308,8 @@ func TestSpecCodesAreDefined(t *testing.T) {
 		}
 	}
 	for code, spec := range inSpec {
-		if pending := slices.Contains(pendingCodes, code); defined[code] == pending {
-			t.Errorf("%s of %s: defined %t, in pendingCodes %t", code, spec, defined[code], pending)
+		if !defined[code] {
+			t.Errorf("%s of %s is not defined", code, spec)
 		}
 	}
 }

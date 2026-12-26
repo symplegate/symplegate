@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "groups/sales/group.yaml",
+      "line": 9,
+      "column": 12,
+      "message": "exemptions.own.ref: the exemption matches nothing in any of its environments"
+    },
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "platform/exemptions/no-api.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: the exemption matches nothing in any of its environments"
+    },
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "platform/exemptions/no-body.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: the exemption matches nothing in any of its environments"
+    },
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "platform/exemptions/no-environment.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: the exemption matches nothing in any of its environments"
+    },
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "platform/exemptions/other-binding.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: the exemption matches nothing in any of its environments"
+    },
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "platform/exemptions/other-policy.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: the exemption matches nothing in any of its environments"
+    },
+    {
+      "code": "EXEMPTION_UNUSED",
+      "severity": "warning",
+      "file": "platform/exemptions/test-only.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: the exemption matches nothing in any of its environments"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 7,
+    "files": 16
+  }
+}

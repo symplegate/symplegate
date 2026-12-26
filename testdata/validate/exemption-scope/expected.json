@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_SCOPE",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 17,
+      "column": 14,
+      "message": "exemptions.invoices.scope.api: API billing:invoices is not in the subtree of group sales"
+    },
+    {
+      "code": "EXEMPTION_SCOPE",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 12,
+      "column": 14,
+      "message": "exemptions.above.scope.api: API sales:offers is not in the subtree of group sales/orders"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 5
+  }
+}

@@ -147,46 +147,16 @@ func definitionWhen(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 		if !d.Interface.Set() || !d.Interface.V.Capabilities.Set() {
 			continue
 		}
-		cs, _, err := ix.ConfigSchema(d)
-		if err != nil {
-			panic(err) // the embedded vocabulary is broken; its tests rule that out
-		}
-		if cs == nil {
-			continue
-		}
-		value, _ := d.Interface.V.ConfigSchema.Node.Plain()
-		properties, _ := mapAt(value, "properties")
 		for _, c := range d.Interface.V.Capabilities.V {
 			if c.Unknown || !c.When.Set() {
 				continue
 			}
-			name := strings.TrimPrefix(c.When.V, "config.")
-			p, present := properties[name]
-			schema, _ := p.(map[string]any)
-			switch {
-			case !present:
-				out = append(out, at(codeDefWhen, c.When.Node, d.Units, "%s: the configSchema has no property %q", c.When.Path, name))
-			case !boolean(schema["type"]):
-				out = append(out, at(codeDefWhen, c.When.Node, d.Units, "%s: property %q of the configSchema is not boolean", c.When.Path, name))
+			if fault := resolve.WhenFault(ix, d, c); fault != "" {
+				out = append(out, at(codeDefWhen, c.When.Node, d.Units, "%s: %s", c.When.Path, fault))
 			}
 		}
 	}
 	return out
-}
-
-// mapAt returns the map under key in a map, false if there is none.
-func mapAt(v any, key string) (map[string]any, bool) {
-	m, _ := v.(map[string]any)
-	out, ok := m[key].(map[string]any)
-	return out, ok
-}
-
-// boolean reports whether a type is boolean or [boolean].
-func boolean(t any) bool {
-	if l, ok := t.([]any); ok && len(l) == 1 {
-		t = l[0]
-	}
-	return t == "boolean"
 }
 
 // serviceImageConflict compares the definitions that use the same service,

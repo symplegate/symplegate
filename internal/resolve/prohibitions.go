@@ -1,0 +1,296 @@
+package resolve
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/source"
+)
+
+// ban is an item in the forbid of a binding: of a definition, by ref, or of
+// a capability.
+type ban struct {
+	binding *Binding
+	item    model.Value[string]
+	ref     *model.DefinitionRef
+}
+
+// what names what the item forbids.
+func (b *ban) what() string {
+	if b.ref != nil {
+		return "the policy " + b.item.V
+	}
+	return "the capability " + b.item.V
+}
+
+// bans returns the prohibitions of a binding, false if an item is left out
+// because of an error.
+func (r *Resolver) bans(b *Binding) ([]*ban, bool) {
+	var out []*ban
+	complete := true
+	for _, item := range b.Forbid.V.Capabilities.V {
+		out = append(out, &ban{binding: b, item: item})
+	}
+	for _, item := range b.Forbid.V.Definitions.V {
+		ref, ok := reference(item, nameOrMajor)
+		if ok {
+			_, st := r.ix.Definition(ref)
+			ok = st == index.Found
+		}
+		if !ok {
+			complete = false
+			continue
+		}
+		out = append(out, &ban{b, item, &ref})
+	}
+	return out, complete
+}
+
+// prohibition is an instance that a binding forbids, with the entry that
+// makes it forbidden.
+type prohibition struct {
+	*ban
+	entry *Entry
+}
+
+// prohibited returns what forbids an instance, in the order of the cascade
+// (spec 002, Prohibitions). certain is false if a capability cannot be
+// checked.
+func (c *chains) prohibited(i *Instance) (out []prohibition, certain bool) {
+	certain = c.bansKnown
+	for _, b := range c.bans {
+		if b.ref != nil {
+			if matches(*b.ref, i.Definition) {
+				out = append(out, prohibition{b, i.Entries[0]})
+			}
+			continue
+		}
+		var first *Entry
+		for _, capability := range i.Definition.Interface.V.Capabilities.V {
+			if capability.CapabilityName.V != b.item.V {
+				continue
+			}
+			e, ok := c.gives(i, capability)
+			certain = certain && ok
+			if e != nil && (first == nil || compareEntries(e, first) < 0) {
+				first = e
+			}
+		}
+		if first != nil {
+			out = append(out, prohibition{b, first})
+		}
+	}
+	return out, certain
+}
+
+// gives returns the entry that gives an instance a capability of its
+// definition, nil if the instance does not have it, and false if that cannot
+// be said, because the config or the property that when names is not known.
+func (c *chains) gives(i *Instance, capability *model.Capability) (*Entry, bool) {
+	by := i.Entries[0]
+	if capability.Directions.Node != nil {
+		only, _ := Strings(capability.Directions)
+		n := slices.IndexFunc(i.Entries, func(e *Entry) bool {
+			return slices.ContainsFunc(e.own, func(d string) bool { return slices.Contains(only, d) })
+		})
+		if n < 0 {
+			return nil, true
+		}
+		by = i.Entries[n]
+	}
+	if capability.When.Node == nil {
+		return by, true
+	}
+	if i.Config == nil || WhenFault(c.ix, i.Definition, capability) != "" {
+		return nil, false
+	}
+	v := i.Config.Props[whenProperty(capability)]
+	if v == nil {
+		return nil, true
+	}
+	if on, _ := v.Node.Plain(); on != true {
+		return nil, true
+	}
+	if v.Origin == FromEntry && compareEntries(v.Entry, by) > 0 {
+		by = v.Entry
+	}
+	return by, true
+}
+
+// whenProperty is the property that the when of a capability names.
+func whenProperty(capability *model.Capability) string {
+	return strings.TrimPrefix(capability.When.V, "config.")
+}
+
+// WhenFault says what is wrong with the when of a capability: it must name a
+// property of type boolean at the root of the configSchema (DEF_WHEN). It is
+// "" if nothing is, or if the configSchema is unknown or invalid.
+func WhenFault(ix *index.Index, d *model.PolicyDefinition, capability *model.Capability) string {
+	cs, _, err := ix.ConfigSchema(d)
+	must(err)
+	if cs == nil {
+		return ""
+	}
+	name := whenProperty(capability)
+	value, _ := d.Interface.V.ConfigSchema.Node.Plain()
+	root, _ := value.(map[string]any)
+	properties, _ := root["properties"].(map[string]any)
+	p, present := properties[name]
+	if !present {
+		return fmt.Sprintf("the configSchema has no property %q", name)
+	}
+	of, _ := p.(map[string]any)
+	t := of["type"]
+	if l, ok := t.([]any); ok && len(l) == 1 {
+		t = l[0]
+	}
+	if t != "boolean" {
+		return fmt.Sprintf("property %q of the configSchema is not boolean", name)
+	}
+	return ""
+}
+
+// prohibit checks the instances of a route chain against the forbid of the
+// bindings and applies the exemptions with mode allow (spec 002, Exemptions).
+// It returns the instances without what an expired allow no longer permits.
+func (c *chains) prohibit(route *model.Route, instances []*built) ([]*built, []*Problem) {
+	if len(c.bans) == 0 && c.bansKnown {
+		return instances, nil
+	}
+	var out []*built
+	var problems []*Problem
+	for _, i := range instances {
+		ps, certain := c.prohibited(&i.Instance)
+		allows := slices.DeleteFunc(slices.Clone(c.allows), func(u *Use) bool { return u.Ref.V != i.Definition.ID.Name || !u.OnRoute(route) })
+		for _, u := range allows {
+			u.Uncertain = u.Uncertain || !certain
+			for _, p := range ps {
+				u.meets(p.binding)
+				switch {
+				case !u.from(p.binding):
+				case !p.binding.exemptible():
+					c.notExemptible(u, p.binding)
+				default:
+					u.Matched = u.Matched || u.ActiveAt(c.at)
+				}
+			}
+		}
+		var over bool // an allow of the instance has expired
+		reported := map[prohibition]bool{}
+		for _, p := range ps {
+			active, expired := c.allowed(allows, p.binding)
+			if active {
+				continue
+			}
+			over = over || expired != nil
+			if expired != nil && p.entry.API != nil {
+				problems = append(problems, allowExpired(p, expired))
+				continue
+			}
+			reported[p] = true
+			problems = append(problems, c.forbidden(i.ID, p))
+		}
+		if over {
+			if i = c.withoutOwn(i); i == nil {
+				continue
+			}
+			ps, _ = c.prohibited(&i.Instance)
+			for _, p := range ps {
+				if active, _ := c.allowed(allows, p.binding); !active && !reported[p] {
+					problems = append(problems, c.forbidden(i.ID, p))
+				}
+			}
+		}
+		out = append(out, i)
+	}
+	return out, problems
+}
+
+// allowed reports whether an active exemption lifts the prohibitions of a
+// binding, or else the last one to expire of those that did.
+func (c *chains) allowed(allows []*Use, b *Binding) (bool, *Exemption) {
+	var last *Exemption
+	for _, u := range allows {
+		if !u.from(b) || !b.exemptible() {
+			continue
+		}
+		if u.ActiveAt(c.at) {
+			return true, nil
+		}
+		if last == nil || u.Expires.V > last.Expires.V {
+			last = u.Exemption
+		}
+	}
+	return false, last
+}
+
+// withoutOwn builds an instance again without the entries of the API and its
+// routes, nil if none remains.
+func (c *chains) withoutOwn(i *built) *built {
+	rest := slices.DeleteFunc(slices.Clone(i.Entries), func(e *Entry) bool { return e.API != nil })
+	switch len(rest) {
+	case len(i.Entries):
+		return i
+	case 0:
+		return nil
+	}
+	return c.build(&Instance{ID: i.ID, Entries: rest, ambiguous: i.ambiguous, replaces: i.replaces})
+}
+
+// forbidden reports an instance that a binding forbids: RESOLVE_FORBIDDEN at
+// an entry of an API, a route or an exemption, and between two bindings
+// RESOLVE_REQUIRE_FORBID_CONFLICT at the later one, or at the item of forbid
+// if one binding holds both.
+func (c *chains) forbidden(id string, p prohibition) *Problem {
+	e, b := p.entry, p.binding
+	t := e.target()
+	of := "binding " + b.FullName()
+	entry := e.place(t.Node, "%s: %s forbids %s", t.Path, of, p.what())
+	item := Place{Node: p.item.Node, Units: b.Units, Group: b.Group, Parts: []*source.Node{p.item.Node}}
+	out := &Problem{
+		Code:     codeForbidden,
+		Severity: finding.Error,
+		About: func(g *model.Group) string {
+			return fmt.Sprintf("policy %s: %s forbids %s, which %s adds", id, of, p.what(), e.seenIn(g))
+		},
+		Bindings: append(bindingsOf(e), b),
+	}
+	if e.Binding == nil {
+		who := "an API"
+		if e.Exemption != nil {
+			who = e.Name()
+		}
+		item.Text = fmt.Sprintf("%s: %s adds the policy %s, which this forbids", p.item.Path, who, id)
+		out.Places = []Place{entry, item}
+		return out
+	}
+	out.Code = codeRequireForbid
+	who := e.Name()
+	if e.Binding == b {
+		who = e.Path
+	}
+	item.Text = fmt.Sprintf("%s: %s requires the policy %s, which this forbids", p.item.Path, who, id)
+	if compareBindings(e.Binding, b) > 0 {
+		out.Places = []Place{entry, item}
+	} else {
+		out.Places = []Place{item, entry}
+	}
+	return out
+}
+
+// allowExpired warns about an entry of an API or a route that an exemption
+// no longer allows.
+func allowExpired(p prohibition, x *Exemption) *Problem {
+	t := p.entry.target()
+	return &Problem{
+		Code:     codeAllowExpired,
+		Severity: finding.Warning,
+		Places: []Place{p.entry.place(t.Node, "%s: binding %s forbids %s, and exemption %s, which allowed it, expired at the end of %s; the policy is left out",
+			t.Path, p.binding.FullName(), p.what(), x.FullName(), x.Expires.V)},
+		Bindings: []*Binding{p.binding},
+	}
+}
