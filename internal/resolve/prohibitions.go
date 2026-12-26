@@ -165,7 +165,7 @@ func (c *chains) prohibit(route *model.Route, instances []*built) ([]*built, []*
 	var problems []*Problem
 	for _, i := range instances {
 		ps, certain := c.prohibited(&i.Instance)
-		allows := slices.DeleteFunc(slices.Clone(c.allows), func(u *Use) bool { return u.Ref.V != i.Definition.ID.Name || !u.OnRoute(route) })
+		allows := c.allowsOf(route, i)
 		for _, u := range allows {
 			u.Uncertain = u.Uncertain || !certain
 			for _, p := range ps {
@@ -210,6 +210,32 @@ func (c *chains) prohibit(route *model.Route, instances []*built) ([]*built, []*
 	return out, problems
 }
 
+// permitted returns the instances of a route chain without what an expired
+// allow no longer permits, as prohibit does, but without its findings.
+func (c *chains) permitted(route *model.Route, instances []*built) []*Instance {
+	var out []*Instance
+	for _, i := range instances {
+		allows := c.allowsOf(route, i)
+		ps, _ := c.prohibited(&i.Instance)
+		if slices.ContainsFunc(ps, func(p prohibition) bool {
+			_, expired := c.allowed(allows, p.binding)
+			return expired != nil
+		}) {
+			if i = c.withoutOwn(i); i == nil {
+				continue
+			}
+		}
+		out = append(out, &i.Instance)
+	}
+	return out
+}
+
+// allowsOf returns the exemptions with mode allow for the policy of an
+// instance on a route, active or not.
+func (c *chains) allowsOf(route *model.Route, i *built) []*Use {
+	return slices.DeleteFunc(slices.Clone(c.allows), func(u *Use) bool { return u.Ref.V != i.Definition.ID.Name || !u.OnRoute(route) })
+}
+
 // allowed reports whether an active exemption lifts the prohibitions of a
 // binding, or else the last one to expire of those that did.
 func (c *chains) allowed(allows []*Use, b *Binding) (bool, *Exemption) {
@@ -231,9 +257,9 @@ func (c *chains) allowed(allows []*Use, b *Binding) (bool, *Exemption) {
 // withoutOwn builds an instance again without the entries of the API and its
 // routes, nil if none remains.
 func (c *chains) withoutOwn(i *built) *built {
-	rest := slices.DeleteFunc(slices.Clone(i.Entries), func(e *Entry) bool { return e.API != nil })
+	rest := slices.DeleteFunc(slices.Clone(i.all), func(e *Entry) bool { return e.API != nil })
 	switch len(rest) {
-	case len(i.Entries):
+	case len(i.all):
 		return i
 	case 0:
 		return nil

@@ -163,6 +163,11 @@ func (c *chains) replace(routes []*routeEntries) {
 			for _, i := range is {
 				taken[i.ID] = true
 			}
+			// An entry that joins an instance here may form one with its own id
+			// once another exemption removes the first entry.
+			for _, e := range others {
+				taken[e.ID] = true
+			}
 		}
 		for _, i := range instances {
 			if !slices.ContainsFunc(i.Entries, x.removes) {
@@ -212,7 +217,7 @@ func routeNotFound(x *Exemption, s *model.ScopeRoute, g *model.Group, a *model.A
 func direction(x *Exemption, missing []string) *Problem {
 	r := x.Replacement.V
 	node, path := x.replacement.target().Node, x.replacement.target().Path
-	if r.Directions.Node != nil {
+	if len(r.Directions.V) > 0 {
 		node, path = r.Directions.Node, r.Directions.Path
 	}
 	return &Problem{

@@ -205,6 +205,17 @@ func TestExempt(t *testing.T) {
 	}
 }
 
+// An entry with an error counts for the ids of its list, so the one after it
+// can form an instance with an id of its own once the binding's entry is
+// gone. A replacement avoids that id.
+func TestExemptNextToAnError(t *testing.T) {
+	r, _ := resolverWith(t, "prod", exemptionDefinitions+bindingFile("one", "  require: [{ ref: a@1 }]\n")+bindingFile("two", "  require: [{ ref: b@1 }]\n")+
+		exemptionFile("x", exempt("replace b", "replacement: { ref: a@1 }"))+exemptionFile("y", exempt("skip a"))+
+		theAPI("", "      policies: [{ ref: a@9 }, { ref: a@1 }]\n"))
+	g := r.ix.Groups["billing"]
+	same(t, "chains", summary(r.API(g, g.APIs.V["x"])), []string{"default: a#3(exemption x) a#2(api)"})
+}
+
 func indent(text string, n int) string {
 	var out string
 	for line := range strings.Lines(text) {
@@ -247,6 +258,8 @@ func TestExemptionEffect(t *testing.T) {
 		{"a replacement with a phase", exempt("replace a", "replacement: { ref: b@1, phase: auth }"), false, nil},
 		{"a replacement in a direction the definition lacks", exempt("replace a", "replacement: { ref: b@1, directions: [response] }"), false, nil},
 		{"a replacement in a direction the named policy lacks", exempt("replace a", "replacement: { policy: reply, directions: [request] }"), false, nil},
+		{"a replacement that does not run where the policy it replaces does", exempt("replace a", "replacement: { ref: logs@1, directions: [response] }"), true, []string{"EXEMPTION_DIRECTION e replacement.directions"}},
+		{"an empty list of directions counts as not set", exempt("replace a", "replacement: { policy: reply, directions: [] }"), true, []string{"EXEMPTION_DIRECTION e replacement.policy"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			policies := "--- platform/policies/named.yaml\n" + header + "kind: Policy\nmetadata: { name: named }\nspec: { ref: b@1 }\n" +
@@ -370,6 +383,13 @@ func TestProhibitions(t *testing.T) {
 		{"another prohibition that still holds without the entries", forbid("capabilities: [modifies-body]") + bindingFile("too", "  forbid: { definitions: [logs] }\n") + require("") + exemptionFile("e", exempt("allow logs", expired, "binding: no")) + theAPI("", body), []string{
 			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
 			"RESOLVE_REQUIRE_FORBID_CONFLICT | too forbid.definitions[0] | must require[0].ref | policy logs: binding too forbids the policy logs, which binding must adds"}, "logs(must)"},
+		{"the versions of what stays are compared again", forbid("capabilities: [logs-body]") + require("") + bindingFile("too", "  require: [{ ref: logs@2 }]\n") + definitionFile("logs@2.0.0", "    directions: [request]\n    capabilities: []\n    configSchema: {}\n") +
+			exemptionFile("e", exempt("allow logs", expired, "binding: no")) + theAPI("", body), []string{
+			"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref",
+			"RESOLVE_VERSION_CONFLICT | too require[0].ref | must require[0].ref | policy logs: binding too resolves to logs@2.0.0, but binding must to logs@1.0.0"}, "logs(must)"},
+		{"another version that the allow leaves out", forbid("capabilities: [logs-body]") + require(", config: { body: true }") + definitionFile("logs@2.0.0", "    directions: [request]\n    capabilities: []\n    configSchema: {}\n") +
+			exemptionFile("e", exempt("allow logs", expired)) + theAPI("", "      policies: [{ ref: logs@2 }]\n"), []string{
+			"RESOLVE_REQUIRE_FORBID_CONFLICT | no forbid.capabilities[0] | must require[0].ref | policy logs: binding no forbids the capability logs-body, which binding must adds"}, "logs(must)"},
 		{"a replacement is never left out", forbid("definitions: [logs]") + bindingFile("must", "  require: [{ ref: a@1 }]\n") + exemptionFile("e", exempt("replace a", "replacement: { ref: logs@1 }")) + exemptionFile("f", exempt("allow logs", expired)) + theAPI("", ""),
 			[]string{"RESOLVE_FORBIDDEN | e replacement.ref | no forbid.definitions[0] | policy logs: binding no forbids the policy logs, which exemption e adds"}, "logs(exemption e)"},
 		{"what the entries left out provided is missing", forbid("definitions: [a]") + exemptionFile("e", exempt("allow a", expired)) + theAPI("", "      policies: [{ ref: a@1 }, { ref: need@1 }]\n"), []string{
@@ -422,6 +442,8 @@ func TestRequirements(t *testing.T) {
 		unmet = "RESOLVE_REQUIREMENT_UNMET | auth require[0].category | group apis.x: binding auth requires one of "
 	)
 	base := bindingFile("base", "  require: [{ ref: a@1 }]\n")
+	forbidA := bindingFile("no", "  forbid: { definitions: [a] }\n") + exemptionFile("over", exempt("allow a", "expires: 2027-05-31"))
+	login := definitionFile("login", "    directions: [request, response]\n    capabilities: []\n    provides: [client-identity]\n    configSchema: {}\n")
 	for _, tt := range []struct {
 		name, text string
 		want       []string
@@ -476,6 +498,11 @@ func TestRequirements(t *testing.T) {
 		{"plans after a skip, dropped as well", base + exemptionFile("e", exempt("skip a")) + theAPI("", plans+"      policies: [{ ref: a@1 }]\n      routes: [{ path: /r, drop: [a] }]\n"), nil},
 		{"plans after a replacement", base + exemptionFile("e", exempt("replace a", "replacement: { ref: b@1 }")) + theAPI("", plans), nil},
 		{"plans after a skip of another policy", bindingFile("base", "  require: [{ ref: b@1 }]\n") + exemptionFile("e", exempt("skip b")) + theAPI("", plans), []string{"RESOLVE_CONTRACTS_UNENFORCED | group apis.x.plans"}},
+		{"plans after a skip of another policy, while an expired allow leaves out who calls", bindingFile("base", "  require: [{ ref: b@1 }]\n") + exemptionFile("e", exempt("skip b")) +
+			forbidA + theAPI("", plans+"      policies: [{ ref: a@1 }]\n"), []string{"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref", "RESOLVE_CONTRACTS_UNENFORCED | group apis.x.plans"}},
+		{"plans after a skip of what tells who calls on the response only", login + bindingFile("base", "  require: [{ ref: login@1, directions: [response] }]\n") + exemptionFile("e", exempt("skip login")) +
+			strings.ReplaceAll(strings.ReplaceAll(forbidA, "[a]", "[login]"), "ref: a", "ref: login") + theAPI("", plans+"      policies: [{ ref: login@1 }]\n"),
+			[]string{"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref", "RESOLVE_CONTRACTS_UNENFORCED | group apis.x.plans"}},
 		{"no plans", theAPI("", "      plans: {}\n"), nil},
 		{"plans in an incomplete chain", theAPI("", plans+"      policies: [{ ref: c@1 }]\n"), nil},
 	} {

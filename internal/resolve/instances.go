@@ -16,8 +16,8 @@ type Instance struct {
 	ID         string
 	Definition *model.PolicyDefinition
 	// Entries are in the order of the cascade, without those left out by
-	// RESOLVE_VERSION_CONFLICT.
-	Entries []*Entry
+	// RESOLVE_VERSION_CONFLICT, which all still holds.
+	Entries, all []*Entry
 	// Directions are the directions it runs in, request first, and Phases
 	// its phase in each.
 	Directions []string
@@ -212,7 +212,7 @@ func (i *Instance) versions() []*Problem {
 			Bindings: bindingsOf(e, first),
 		})
 	}
-	i.Entries = kept
+	i.all, i.Entries = i.Entries, kept
 	return out
 }
 

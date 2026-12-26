@@ -253,13 +253,14 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	}
 	entries, unknown, problems := c.dropped(r.route, true)
 	active := func(e *Entry) bool { return c.removed(e, r.route, false) != nil }
-	// The instances without any exemption, if one removes an entry.
-	var before []*Instance
+	// The instances without an exemption that removes or replaces entries, if
+	// one does.
+	var before []*built
 	if slices.ContainsFunc(c.requiredEntries, active) {
 		all, _, _ := c.dropped(r.route, false)
 		instances, _ := group(slices.Concat(all, r.entries), unknown, nil)
 		for _, i := range instances {
-			before = append(before, &c.build(i).Instance)
+			before = append(before, c.build(i))
 		}
 	}
 	replacements := map[string]*replaced{}
@@ -272,8 +273,8 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	instances, ambiguous := group(slices.Concat(entries, r.entries), unknown, reserved)
 	problems = append(problems, ambiguous...)
 	for id, p := range replacements {
-		n := slices.IndexFunc(before, func(i *Instance) bool { return i.Entries[0] == p.first })
-		instances = append(instances, &Instance{ID: id, Entries: []*Entry{p.entry}, replaces: before[n]})
+		n := slices.IndexFunc(before, func(i *built) bool { return i.Entries[0] == p.first })
+		instances = append(instances, &Instance{ID: id, Entries: []*Entry{p.entry}, replaces: &before[n].Instance})
 	}
 	slices.SortStableFunc(instances, compareInstances)
 	all := make([]*built, 0, len(instances))
@@ -290,8 +291,9 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	out.Response = ordered(out.Instances, model.Response)
 	slices.Reverse(out.Response)
 	slices.SortStableFunc(out.Response, func(a, b *Instance) int { return byPhase(a, b, model.Response) })
-	problems = append(problems, c.dependencies(out, before)...)
-	problems = append(problems, c.unenforced(out, before)...)
+	without := c.permitted(r.route, before)
+	problems = append(problems, c.dependencies(out, without)...)
+	problems = append(problems, c.unenforced(out, without)...)
 	out.Problems = slices.DeleteFunc(problems, func(p *Problem) bool { return !p.in(out.complete) })
 	return out
 }
