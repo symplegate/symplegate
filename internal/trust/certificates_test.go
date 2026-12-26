@@ -1,0 +1,56 @@
+package trust
+
+import (
+	"strings"
+	"testing"
+)
+
+const caPEM = `-----BEGIN CERTIFICATE-----
+MIIBWjCCAQGgAwIBAgIBATAKBggqhkjOPQQDAjAVMRMwEQYDVQQDEwpFeGFtcGxl
+IENBMB4XDTI2MDEwMTAwMDAwMFoXDTQ2MDEwMTAwMDAwMFowFTETMBEGA1UEAxMK
+RXhhbXBsZSBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABOzqYDzClU5zBX8j
+rAc9jxhVRMKUQde203YeFSjKK9b9Z4wt/lZrPxU4JcAkXkL2WhgD72u3K6w1mGEL
+ZgWNQGqjQjBAMA4GA1UdDwEB/wQEAwICBDAPBgNVHRMBAf8EBTADAQH/MB0GA1Ud
+DgQWBBR+A2vUqGBdhRGOghYW3biyCaFpZDAKBggqhkjOPQQDAgNHADBEAiATvj6x
+OKUKadMQgUq2LN9toAJ+iW06N6BShFUblA6gdwIgUjGKr3/MavIsQdC+JDfSdq0Y
+OjfahFsE5lyIWEjubUs=
+-----END CERTIFICATE-----
+`
+
+func TestCheckCertificates(t *testing.T) {
+	const key = "-----BEGIN PRIVATE KEY-----\nc2VjcmV0\n-----END PRIVATE KEY-----\n"
+	tests := []struct {
+		name string
+		data string
+		want CertificatesProblem
+	}{
+		{"one", caPEM, CertificatesOK},
+		{"two with text around them", "# old\n" + caPEM + "\nnew\n" + caPEM + "end\n", CertificatesOK},
+		{"line endings of Windows", strings.ReplaceAll(caPEM, "\n", "\r\n"), CertificatesOK},
+		{"without a line break at the end", strings.TrimSpace(caPEM), CertificatesOK},
+		{"empty", "", CertificatesNone},
+		{"text", "no certificate\n", CertificatesNone},
+		{"only an end", "-----END CERTIFICATE-----\n", CertificatesNone},
+		{"a private key", key, CertificatesType},
+		{"a private key after a certificate", caPEM + key, CertificatesType},
+		{"a private key before a certificate", key + caPEM, CertificatesType},
+		{"a certificate of another type name", strings.ReplaceAll(caPEM, "CERTIFICATE", "TRUSTED CERTIFICATE"), CertificatesType},
+		{"a block that does not end", strings.Replace(caPEM, "-----END CERTIFICATE-----\n", "", 1), CertificatesBroken},
+		{"a block that does not end before another", strings.Replace(caPEM, "-----END CERTIFICATE-----\n", "", 1) + caPEM, CertificatesBroken},
+		{"a key that does not end after a certificate", caPEM + "-----BEGIN PRIVATE KEY-----\nc2VjcmV0\n", CertificatesBroken},
+		{"no base64", "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n", CertificatesBroken},
+		{"another end", strings.Replace(caPEM, "END CERTIFICATE", "END KEY", 1), CertificatesBroken},
+		{"indented", "  " + strings.ReplaceAll(caPEM, "\n", "\n  "), CertificatesBroken},
+		{"no X.509", "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n", CertificatesInvalid},
+		{"an empty block", "-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----\n", CertificatesInvalid},
+		{"the second no X.509", caPEM + "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n", CertificatesInvalid},
+		{"with header lines", strings.Replace(caPEM, "-----\n", "-----\nPassword: secret\n\n", 1), CertificatesInvalid},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := CheckCertificates([]byte(tt.data)); got != tt.want {
+				t.Errorf("CheckCertificates = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
