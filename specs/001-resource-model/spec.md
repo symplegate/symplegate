@@ -300,6 +300,7 @@ spec:
 
 - A contract has no `metadata.name`; it is identified by `client` and `api`, both written as `<group-path>:<name>`.
 - It belongs to the group in `api`, the providing group. A source bound to a group accepts only the contracts of that group and of the groups below it (`SOURCE_GROUP`), so the team that owns the path approves them.
+- **Environments:** without `environments`, a contract applies in every environment in which its API exists. `[]` is none, as for an API, and a name listed twice counts once. The same holds for the `environments` of a `PolicyBinding` and an `Exemption` (decided, Andreas, 2026-12-26).
 - **Suspend:** `suspended: true` blocks the client temporarily; `reason` is then required. The gateway answers `403 contract_suspended`.
 - **Revoke:** deleting the contract ends access permanently. The gateway answers `403 no_contract`.
 - **Expire:** `expires` holds through the end of that day in UTC; from the following midnight the contract grants no access. The gateway switches at that instant by itself, without a new push (spec 002, "Time slices"). `validate` reports a warning. Expiry never fails validation, so it cannot block unrelated pull requests.
