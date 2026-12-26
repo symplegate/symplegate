@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 17,
+      "message": "apis.files.routes[0].path: must not hold \"*\": a path is a prefix without wildcards"
+    },
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 111,
+      "message": "exemptions.declared.scope.routes[0].path: no wildcard; an exemption names one route"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

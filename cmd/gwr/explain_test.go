@@ -37,6 +37,7 @@ func TestExplainExitCode2(t *testing.T) {
 		{"path that is only a query", []string{api, "GET", "?a=/", env}, `invalid path "?a=/"`},
 		{"escape in the path", []string{api, "GET", "/a%2Fb", env}, `invalid path "/a%2Fb": want a normalized path, without "%"`},
 		{"fragment in the path", []string{api, "GET", "/a#b", env}, `invalid path "/a#b": want a normalized path, without "#"`},
+		{"path parameter", []string{api, "GET", "/a;x=1", env}, `invalid path "/a;x=1": want a normalized path, without ";"`},
 		{"backslash in the path", []string{api, "GET", `/a\b`, env}, `invalid path "/a\\b": want a normalized path, without "\\"`},
 		{"two slashes in the path", []string{api, "GET", "/a//b", env}, `invalid path "/a//b": want a normalized path, without "//"`},
 		{"dot in the path", []string{api, "GET", "/a/./b", env}, `invalid path "/a/./b": want a normalized path, without the segment "."`},

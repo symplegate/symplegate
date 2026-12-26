@@ -1,0 +1,57 @@
+{
+  "findings": [
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 17,
+      "message": "apis.invoices.routes[0].path: must not hold \"//\""
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 17,
+      "message": "apis.invoices.routes[1].path: must not hold \"//\""
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 17,
+      "message": "apis.invoices.routes[2].path: must not end with \"/\""
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 17,
+      "message": "apis.invoices.routes[3].path: must not hold the segment \".\""
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 17,
+      "message": "apis.invoices.routes[4].path: must not hold the segment \"..\""
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 17,
+      "message": "apis.invoices.routes[5].path: must not hold the segment \"..\""
+    }
+  ],
+  "summary": {
+    "errors": 6,
+    "warnings": 0,
+    "files": 3
+  }
+}

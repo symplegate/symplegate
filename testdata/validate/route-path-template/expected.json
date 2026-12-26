@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 17,
+      "message": "apis.invoices.routes[0].path: must not hold \"{\": a path is a prefix without templates"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

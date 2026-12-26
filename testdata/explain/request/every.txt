@@ -22,7 +22,7 @@ request
   custom  any-method  ← route (filter@1.0.0)
 response
   none
-route /exact/
+route /exact
 request
   custom  trailing  ← route (filter@1.0.0)
 response

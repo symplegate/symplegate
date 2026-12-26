@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      routes:
+        - path: "/a b"
+        - path: "/a%20b"
+        - path: "/v1/orders:cancel"
+        - path: "/$metadata"
+        - path: "/ü"
+        - path: "/a;v=1"
+        - path: "/a|b"
+        - path: "/a\\b"
+        - path: "/a?b"
+        - path: "/a#b"
+        - path: "/a@b"
+        - path: "/a\nb"

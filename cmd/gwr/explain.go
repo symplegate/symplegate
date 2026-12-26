@@ -189,7 +189,7 @@ func requestPath(v string) (string, error) {
 	if !strings.HasPrefix(path, "/") {
 		return "", fmt.Errorf(`invalid path %q: want one that starts with "/"`, v)
 	}
-	for _, bad := range []string{"%", "#", `\`, "//"} {
+	for _, bad := range []string{"%", "#", ";", `\`, "//"} {
 		if strings.Contains(path, bad) {
 			return "", fmt.Errorf("invalid path %q: want a normalized path, without %q", v, bad)
 		}

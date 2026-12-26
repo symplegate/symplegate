@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_ENVOY_VERSION",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 25,
+      "message": "envoy.image: Envoy 1.36.2 is too old, at least 1.39.1 is needed (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

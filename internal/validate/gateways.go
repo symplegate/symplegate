@@ -24,6 +24,7 @@ var (
 	codeGatewayServiceUnknown      = finding.Define("GATEWAY_SERVICE_UNKNOWN")
 	codeGatewayEnvoyMemory         = finding.Define("GATEWAY_ENVOY_MEMORY")
 	codeGatewayCA                  = finding.Define("GATEWAY_CA")
+	codeRenderEnvoyVersion         = finding.Define("RENDER_ENVOY_VERSION")
 )
 
 // The ports that the agent and the local services take in a pod (spec 011,
@@ -156,6 +157,23 @@ func gatewayAgentVersion(ix *index.Index, _ *index.RuleContext) []finding.Findin
 		return nil
 	}
 	return []finding.Finding{at(codeGatewayAgentVersion, image.Node, ix.Gateway.Units, "%s: the tag must be a release version MAJOR.MINOR.PATCH", image.Path)}
+}
+
+// gatewayEnvoyVersion checks that the tag of envoy.image is a version that
+// the renderer supports (spec 003, Envoy version).
+func gatewayEnvoyVersion(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	image := ix.Gateway.Envoy.V.Image
+	if !image.Set() {
+		return nil
+	}
+	v, ok := gateway.EnvoyVersion(image.V)
+	switch {
+	case !ok:
+		return []finding.Finding{at(codeRenderEnvoyVersion, image.Node, ix.Gateway.Units, "%s: the tag must be v and a release version, such as v1.40.2", image.Path)}
+	case !gateway.SupportedEnvoy(v):
+		return []finding.Finding{at(codeRenderEnvoyVersion, image.Node, ix.Gateway.Units, "%s: Envoy %s is too old, at least %s is needed", image.Path, v, gateway.MinimumEnvoy)}
+	}
+	return nil
 }
 
 // gatewayPort checks that no other container of the pod listens on

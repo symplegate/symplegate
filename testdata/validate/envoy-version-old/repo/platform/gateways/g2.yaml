@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata: { name: g2 }
+spec:
+  apis: { selector: {} }
+  bundle: { repository: registry.internal/bundles/g2 }
+  envoy: { image: envoyproxy/envoy:v0.99.9, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+  agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }

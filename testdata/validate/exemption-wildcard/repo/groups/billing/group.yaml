@@ -14,7 +14,7 @@ spec:
       host: files.example.com
       upstream: https://files.internal
       routes:
-        - path: /files/*
+        - path: /files
           methods: [GET]
   policyBindings:
     baseline:

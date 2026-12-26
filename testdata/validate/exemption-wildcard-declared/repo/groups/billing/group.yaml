@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: billing@example.com
+  apis:
+    files:
+      host: files.example.com
+      upstream: https://files.internal
+      routes:
+        - path: /files/*
+  policyBindings:
+    baseline: { selector: {}, require: [{ ref: gwr-oas-validation@1 }], reason: An example }
+  exemptions:
+    declared: { ref: gwr-oas-validation, binding: baseline, mode: skip, scope: { api: files, routes: [{ path: "/files/*" }] }, reason: An example, expires: 2027-09-30 }

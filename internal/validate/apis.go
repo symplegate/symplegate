@@ -12,6 +12,7 @@ import (
 var (
 	codeAPIHostDuplicate  = finding.Define("API_HOST_DUPLICATE")
 	codeAPIRouteDuplicate = finding.Define("API_ROUTE_DUPLICATE")
+	codeAPIRoutePath      = finding.Define("API_ROUTE_PATH")
 	codeAPIEnvironment    = finding.Define("API_ENVIRONMENT")
 	codeAPIUpstreamTLS    = finding.Define("API_UPSTREAM_TLS")
 )
@@ -75,6 +76,62 @@ func overlap(a, b *model.Route) bool {
 		}
 	}
 	return false
+}
+
+// apiRoutePath reports a route whose path has a form that Envoy could never
+// match or that lets a client avoid the policies of the route (spec 003,
+// Routes).
+func apiRoutePath(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	var out []finding.Finding
+	for _, g := range sortedGroups(ix) {
+		for _, a := range apis(ix, g) {
+			for _, r := range a.Routes.V {
+				if r.Unknown || !r.RoutePath.Set() {
+					continue
+				}
+				if fault := pathFault(r.RoutePath.V); fault != "" {
+					out = append(out, at(codeAPIRoutePath, r.RoutePath.Node, g.Units, "%s: %s", r.RoutePath.Path, fault))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// pathFault returns what is wrong with the path of a route, the first fault
+// from the left, "" if nothing is. The path starts with "/".
+func pathFault(path string) string {
+	if path == "/" {
+		return ""
+	}
+	segments := strings.Split(path[1:], "/")
+	for i, s := range segments {
+		switch {
+		case s == "" && i == len(segments)-1:
+			return `must not end with "/"`
+		case s == "":
+			return `must not hold "//"`
+		case s == "." || s == "..":
+			return "must not hold the segment " + quote(s)
+		}
+		for _, c := range s {
+			switch {
+			case c == '{' || c == '}':
+				return "must not hold " + quote(string(c)) + ": a path is a prefix without templates"
+			case c == '*':
+				return `must not hold "*": a path is a prefix without wildcards`
+			case !unreserved(c):
+				return "must not hold " + quote(string(c)) + "; a path holds only letters, digits and - . _ ~ between its slashes"
+			}
+		}
+	}
+	return ""
+}
+
+// unreserved reports whether a character is one that RFC 3986 calls
+// unreserved: Envoy compares it in one form only, however a client sends it.
+func unreserved(c rune) bool {
+	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || strings.ContainsRune("-._~", c)
 }
 
 // apiEnvironment reports an environment of an API that does not exist.

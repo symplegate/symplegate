@@ -1,0 +1,32 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route /{b}
+request
+  none
+response
+  none
+route /a
+request
+  none
+response
+  none
+route default
+request
+  none
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+groups/billing/group.prod.yaml:4:60: error API_ROUTE_PATH apis.invoices.routes[1].path: must not hold "{": a path is a prefix without templates (in prod)
+groups/billing/group.yaml:12:17: error API_ROUTE_PATH apis.invoices.routes[0].path: must not end with "/"

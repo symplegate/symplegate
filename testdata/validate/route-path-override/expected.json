@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 4,
+      "column": 46,
+      "message": "apis.invoices.routes[0].path: must not end with \"/\" (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}
