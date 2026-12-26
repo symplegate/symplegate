@@ -145,8 +145,7 @@ func (r *Result) Locate(abs string, dir bool) Located {
 // identity, outermost first, each with the segments of abs below it, and
 // adds abs and each path with a link resolved to paths. written is the
 // line as written, abs with no link resolved: the system decides what it
-// names, and the target of a link that the path of an input runs through
-// is spelled as stored. Below
+// names, so the number of links it follows is bounded too. Below
 // the first of them, each segment must equal an entry of its directory
 // exactly. A symbolic link is resolved, and the path matched again with it
 // resolved, if no input directory lies on the path before it or if the path
@@ -199,22 +198,35 @@ func (t *tree) match(abs, written string, paths *[]string) []level {
 			if _, err := os.Stat(upTo); err != nil {
 				break
 			}
-			real, err := filepath.EvalSymlinks(p)
-			if err != nil {
-				break
-			}
-			// The target of a link that the path of an input runs through
-			// is followed as the system resolves it, so it is spelled as
-			// stored; another link's target is compared as written below
-			// the directory of an input (spec 001, Files, Links and dot
-			// names).
+			// A link that the path of an input runs through is followed as
+			// the system resolves it, its target spelled as stored. Another
+			// link is replaced by its target as written, and the path is
+			// matched again, so that each link on the target is matched in
+			// turn and a segment of it below the directory of an input is
+			// compared exactly (spec 001, Files, Links and dot names). The
+			// directory of the link has no link on it, so a ".." in the
+			// target is resolved in the text.
+			var next string
 			if t.linkIDs[linkID(info, p)] {
-				real = t.stored(real)
+				real, err := filepath.EvalSymlinks(p)
+				if err != nil {
+					break
+				}
+				next = t.stored(real)
+			} else {
+				to, err := os.Readlink(p)
+				if err != nil {
+					break
+				}
+				if !filepath.IsAbs(to) {
+					to = filepath.Join(parent, to)
+				}
+				next = filepath.Clean(to)
 			}
 			for i := range levels {
 				levels[i].spelling = true
 			}
-			return append(levels, t.match(filepath.Join(append([]string{real}, segs[k+1:]...)...), written, paths)...)
+			return append(levels, t.match(filepath.Join(append([]string{next}, segs[k+1:]...)...), written, paths)...)
 		}
 		if !info.IsDir() {
 			break

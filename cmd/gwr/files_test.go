@@ -833,6 +833,12 @@ func TestFilesLinkTargets(t *testing.T) {
 		if _, err := os.Stat("lnk/group.yaml"); err != nil {
 			t.Skip("the file system compares letter case")
 		}
+		// Links that no input runs through, to the input's link or through
+		// it, lead where it does.
+		os.Mkdir("docs", 0o755)
+		symlink(t, "../lnk", "docs/b")
+		symlink(t, "../lnk/files/x.yaml", "docs/api.yaml")
+		symlink(t, "lnk/files", "shared")
 		inputs := []string{"--platform", "platform/", "--source", "teams/", "--source", "billing=lnk/"}
 		billing := []string{"lnk/files/y.yaml", "lnk/group.yaml"}
 		for _, tt := range []struct {
@@ -843,8 +849,31 @@ func TestFilesLinkTargets(t *testing.T) {
 			{"lnk/files/x.yaml", billing},
 			{"lnk/files/y.yaml", []string{"lnk/files/y.yaml"}},
 			{"lnk/files/gone.yaml", billing},
+			{"docs/b/group.yaml", billing},
+			{"docs/api.yaml", billing},
+			{"shared/x.yaml", billing},
+			{"shared/y.yaml", []string{"lnk/files/y.yaml"}},
 		} {
 			wantFiles(t, tt.line, changedRun(t, tt.line+"\n", inputs...), tt.want)
+		}
+	})
+	t.Run("line through a link whose target names an input's link in another letter case", func(t *testing.T) {
+		group := func(name string) string {
+			return strings.NewReplacer("name: billing", "name: "+name, "invoices.example.com", name+".example.com", "owner: team-billing@example.com", "owner: Team <team@example.com>").Replace(filesGroup("files/a.yaml"))
+		}
+		filesRepo(t, map[string]string{"teams/billing/group.yaml": group("billing"), "teams/billing/files/a.yaml": filesOpenAPI, "teams/sales/group.yaml": group("sales"), "teams/sales/files/a.yaml": filesOpenAPI, "docs/.keep": ""})
+		symlink(t, "billing", "teams/current")
+		symlink(t, "../teams/Current", "docs/cur")
+		if _, err := os.Stat("docs/cur/group.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		inputs := []string{"--platform", "platform/", "--source", "teams/", "--source", "billing=teams/current/"}
+		for _, l := range []string{"docs/cur/group.yaml", "docs/cur"} {
+			target := strings.Replace(l, "docs/cur", "teams/Current", 1)
+			wantFiles(t, l, changedRun(t, l+"\n", inputs...), changedRun(t, target+"\n", inputs...))
+		}
+		if got := changedRun(t, "docs/cur/group.yaml\n", inputs...); !slices.Contains(got, "teams/sales/group.yaml") {
+			t.Errorf("docs/cur/group.yaml selects %q, want every group, as a path that does not exist below teams/", got)
 		}
 	})
 	t.Run("lines through a link outside the inputs' paths, target in another letter case", func(t *testing.T) {
