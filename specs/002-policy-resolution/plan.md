@@ -26,8 +26,10 @@ internal/resolve/
   merge.go               # x-merge engine, filling in
   verify.go              # full configSchema
   problem.go             # a finding with its places, before scope and suffixes
-  exemptions.go          # match and apply exemptions
-  checks.go              # forbid, oneOf, dependencies
+  exemptions.go          # exemptions with what they cover and whether an error leaves them without effect
+  uses.go                # what the exemptions of an API remove, allow and insert, and the findings about them
+  prohibitions.go        # effective capabilities, forbid, allow
+  requirements.go        # requirements by category, dependencies, client-identity for plans
   contracts.go           # contracts per API, effective rate limit
   slices.go              # boundaries
   model.go               # types of the resolved model
@@ -56,6 +58,8 @@ type Problem struct {
 
 `internal/validate/resolution.go` turns the problems of every chain into findings: it masks the message of each place, moves the place to the override, groups the problems by code, places and texts, picks the first place in scope, counts the route chains, keeps the earliest slice per environment and adds the suffixes. No code in `internal/resolve` knows the scope. What the rules of spec 001 know of a config, e.g. which file a path names and whether it has a finding, comes in through the interface `resolve.Knowledge`.
 
+With the chains of an API, resolution returns what each of its exemptions meets (`resolve.Use`). `internal/validate/exemptions.go` judges `EXEMPTION_LEVEL` and `EXEMPTION_UNUSED` from these over all environments of an exemption.
+
 `gwr render` (spec 003) uses the model directly and reaches the merged API and the definitions through its pointers. `gwr explain --format json` encodes the same structure with a fixed order of keys and masks credentials while encoding.
 
 ## Algorithm
@@ -65,9 +69,9 @@ For each environment and each API in the context, in the order of the spec's ove
 1. **Labels:** the API's labels plus the built-in labels.
 2. **Bindings:** match every platform binding and every binding of each group on the group path whose `environments` include the environment. Selectors are parsed once per binding. `Under` compares path segments, not string prefixes. A binding that is left out marks the APIs in its reach as incomplete.
 3. **Entries:** one route chain per declared route plus the default route. Every entry gets its place in the cascade as a sort key (level, resource name, list position), and its id is given here, before `drop` and exemptions.
-4. **Exemptions:** match `skip` and `replace` against all entries of the chain at once, then remove what they cover. Removed entries stay known, for the position of a replacement, for `oneOf`, for `RESOLVE_CONTRACTS_UNENFORCED` and for `drop`. Then a route's `drop` leaves out what it names.
+4. **Exemptions:** match `skip` and `replace` once per API, against the entries of its bindings without any exemption, then remove per route what they cover. The instances without any exemption are built as well for a chain in which one removes something: for the position of a replacement, for `oneOf`, for `RESOLVE_CONTRACTS_UNENFORCED` and for the second place of `RESOLVE_DEPENDENCY`. The ids of replacements are given here too, over all routes and with expired exemptions, so that they stay the same on every route and in every slice. Then a route's `drop` leaves out what it names; its findings are judged as if every exemption were active.
 5. **Instances:** group, versions, directions, phases; fold the configuration level by level: compare each value of a level with the inherited one, then combine the values of the level; fill in `x-from` and defaults; check the full schema; insert replacements.
-6. **Prohibitions:** effective capabilities, `forbid`, `allow`. If an expired `allow` leaves out entries, build the instance again from the rest.
+6. **Prohibitions:** effective capabilities, `forbid`, `allow`. If an expired `allow` leaves out entries, build the instance again from the rest and check it again.
 7. **Order and checks:** sort key `(phase, level, name, position)` per direction, reversed within each response phase; then `oneOf` and dependencies.
 8. **Contracts:** filter by environment and slice start, compute the effective rate limit.
 9. **Slices:** collect the boundaries of the environment. For every boundary, resolve again only the APIs that an expiring exemption or a sunset names, and filter the contracts again for those that an expiring contract names; all other APIs share the previous result.

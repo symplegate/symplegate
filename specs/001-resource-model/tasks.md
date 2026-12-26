@@ -40,7 +40,7 @@ Work through in order, one pull request per section. Tick off each task when its
 - [x] Findings `GROUP_MISSING`, `GROUP_SEGMENT`, `GROUP_DEPTH`
 - [x] Scope units on every finding: the group, the contract, the platform resource by kind and identity, or the file
 - [x] A file below an input that cannot be read: exit code 2
-- [x] Count the resource files for `summary.files`; `valid-examples` then reports 11 files
+- [x] Count the resource files for `summary.files`; `valid-examples` then reports 11 files, and 13 with the two that spec 002 adds
 - [x] Cases for criterion 1: the resources of `valid-examples` in another arrangement, and read with one source per group
 
 ## Schema

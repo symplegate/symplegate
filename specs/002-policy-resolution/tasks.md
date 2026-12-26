@@ -41,13 +41,13 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 
 ## Exemptions and checks
 
-- [ ] Active exemptions per environment and instant, matching by API, route, definition and level
-- [ ] `skip` and `replace`, position and id of the replacement, `oneOf` satisfied by a replacement
-- [ ] Effective capabilities with `when` and `directions`; `forbid` by capability and definition
-- [ ] `allow` for prohibitions; leave out entries after an expired `allow`
-- [ ] Category requirements and dependencies
-- [ ] Definition `gwr-client-contract` and binding `client-contract` in the example repository and in every test repository with plans or contracts (spec 001 first)
-- [ ] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`, `RESOLVE_FORBIDDEN`, `RESOLVE_REQUIRE_FORBID_CONFLICT`, `RESOLVE_ALLOW_EXPIRED`, `RESOLVE_REQUIREMENT_UNMET`, `RESOLVE_DEPENDENCY`, `RESOLVE_CONTRACTS_UNENFORCED`
+- [x] Active exemptions per environment and instant, matching by API, route, definition and level
+- [x] `skip` and `replace`, position and id of the replacement, `oneOf` satisfied by a replacement
+- [x] Effective capabilities with `when` and `directions`; `forbid` by capability and definition
+- [x] `allow` for prohibitions; leave out entries after an expired `allow`
+- [x] Category requirements and dependencies
+- [x] Definition `gwr-client-contract` and binding `client-contract` in the example repository and in every test repository with plans or contracts (spec 001 first)
+- [x] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`, `RESOLVE_FORBIDDEN`, `RESOLVE_REQUIRE_FORBID_CONFLICT`, `RESOLVE_ALLOW_EXPIRED`, `RESOLVE_REQUIREMENT_UNMET`, `RESOLVE_DEPENDENCY`, `RESOLVE_CONTRACTS_UNENFORCED`
 
 ## Contracts and time slices
 
