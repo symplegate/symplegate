@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/a.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_AMBIGUOUS",
+      "severity": "error",
+      "file": "platform/exemptions/a.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: after this date, policy audit: API billing:invoices cannot be told apart from binding baseline on billing:invoices default from 2027-07-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 1
+  }
+}

@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: ident
+spec:
+  selector: {}
+  require: [{ ref: ident@1 }]
+  reason: An example

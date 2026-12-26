@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 10,
+      "column": 12,
+      "message": "expires: after this date, policy filter: binding more forbids the policy filter, which binding more adds on billing:invoices default from 2027-08-01 (in prod)"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "<stdin>",
+      "line": 23,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "<stdin>",
+      "line": 35,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 35,
+      "column": 12,
+      "message": "expires: after this date, policy needy: config: n is missing on billing:invoices default from 2027-07-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 2,
+    "files": 1
+  }
+}

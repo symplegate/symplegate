@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/invoices-prod.yaml",
+      "line": 11,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 8,
+      "column": 9,
+      "message": "require[0].config: n is missing on 2 routes (first: billing:invoices default) from 2027-08-01 (in test)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 8,
+      "column": 9,
+      "message": "require[0].config: n is missing on billing:invoices default from 2027-07-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 9
+  }
+}

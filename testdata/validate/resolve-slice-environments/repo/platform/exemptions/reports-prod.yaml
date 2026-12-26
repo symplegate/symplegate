@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: reports-prod
+spec:
+  ref: needy
+  mode: skip
+  scope:
+    api: billing:reports
+  environments: [prod]
+  expires: 2027-07-31
+  reason: An example

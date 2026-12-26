@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/invoices.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 7,
+      "column": 15,
+      "message": "require[0].config: n is missing on 2 routes (first: billing:orders /orders) (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 7
+  }
+}

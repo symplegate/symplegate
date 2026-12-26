@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      policies:
+        - ref: rate-limit@1
+          config: { requests: 500 }
+    reports:
+      policies:
+        - ref: rate-limit@1
+          config: { requests: 300 }

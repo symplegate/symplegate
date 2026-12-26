@@ -32,6 +32,15 @@ func TestResolvedByScope(t *testing.T) {
 		return o
 	}
 	only := func(o chainFinding) chainFinding { o.ownAPI = false; return o }
+	// ends is a finding from July on, after the exemptions with these units.
+	ends := func(o chainFinding, exemptions ...string) chainFinding {
+		o.from = "2027-07-01"
+		for _, e := range exemptions {
+			o.ended = append(o.ended, place(e))
+		}
+		return o
+	}
+	known := func(o chainFinding) chainFinding { o.known = true; return ends(o) }
 	for _, tt := range []struct {
 		name string
 		// scope are the environments each group is selected for.
@@ -72,6 +81,24 @@ func TestResolvedByScope(t *testing.T) {
 		{"another text at a place is another cause", map[string]string{"a": "test", "b": "prod"},
 			[]chainFinding{at("prod", 1, "a=one", "b", "x1"), at("test", 1, "a=two", "b", "x1")},
 			[]string{"a: two on g:x1 default (in test)", "b: b on g:x1 default (in prod)"}},
+		{"at the exemption that ends", map[string]string{"e2": "prod"},
+			[]chainFinding{ends(at("prod", 1, "a", "x1"), "e1", "e2"), ends(at("prod", 2, "a", "x2"), "e3")},
+			[]string{"e2: e2 on g:x1 default from 2027-07-01 (in prod)"}},
+		{"at an exemption for its own environments", map[string]string{"e": "prod"},
+			[]chainFinding{ends(at("prod", 1, "a", "x1"), "e"), ends(at("test", 1, "a", "x1"), "e")},
+			[]string{"e: e on g:x1 default from 2027-07-01 (in prod)"}},
+		{"the place for one environment, the exemption for another", map[string]string{"a": "test", "e": "prod"},
+			[]chainFinding{ends(at("prod", 1, "a", "x1"), "e"), ends(at("test", 1, "a", "x1"), "e")},
+			[]string{"a: a on g:x1 default from 2027-07-01 (in prod, test)"}},
+		{"the key of the API for one environment, the exemption for another", map[string]string{"x1": "test", "e": "prod"},
+			[]chainFinding{ends(at("prod", 1, "a", "x1"), "e"), ends(at("test", 1, "a", "x1"), "e"), ends(at("prod", 2, "a", "x2"), "e")},
+			[]string{"e: e on g:x2 default from 2027-07-01 (in prod)", "x1: x1 on g:x1 default from 2027-07-01 (in prod, test)"}},
+		{"another day in each environment", map[string]string{"a": "prod test"},
+			[]chainFinding{at("prod", 1, "a", "x1"), ends(at("prod", 2, "a", "x2")), ends(at("test", 1, "a", "x1"))},
+			[]string{"a: a on g:x1 default (in prod)", "a: a on g:x1 default from 2027-07-01 (in test)"}},
+		{"one that the chain had before", map[string]string{"b": "prod", "x1": "prod", "x2": "prod"},
+			[]chainFinding{known(at("prod", 1, "a", "b", "x1")), known(at("prod", 2, "a", "c", "x2"))},
+			[]string{"b: b on g:x1 default from 2027-07-01 (in prod)"}},
 		{"nothing in scope", map[string]string{"z": "prod"}, []chainFinding{at("prod", 1, "a", "x1")}, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1,0 +1,25 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    gone:
+      host: gone.example.com
+      upstream: https://gone.internal
+      labels: { exposure: partner }
+      lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31, afterSunset: gone }
+      policies:
+        - ref: jwt-auth@1
+        - ref: needy@1
+      routes:
+        - path: /gone
+          drop: [nothing]
+    later:
+      host: later.example.com
+      upstream: https://later.internal
+      lifecycle: { deprecated: 2027-01-01, sunset: 2027-06-30, afterSunset: gone }
+      routes:
+        - path: /later
+          drop: [nothing]

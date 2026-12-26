@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DEPENDENCY",
+      "severity": "error",
+      "file": "platform/exemptions/a.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: the policy block needs the fact country, which the policy geo provides without this exemption on billing:invoices default (in prod)"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/a.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 1
+  }
+}

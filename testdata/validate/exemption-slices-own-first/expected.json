@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/replace.yaml",
+      "line": 11,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 7
+  }
+}

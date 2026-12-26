@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    own:
+      selector: {}
+      forbid: { definitions: [filter] }
+      reason: An example
+  exemptions:
+    mine:
+      ref: filter
+      mode: allow
+      scope:
+        api: invoices
+      expires: 2027-07-31
+      reason: An example
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal

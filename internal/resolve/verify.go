@@ -104,7 +104,7 @@ func (m *merger) violation(d *definition, c *checked, v schema.Violation, entrie
 			return
 		}
 	}
-	about := m.publicText(c, v, "config", entries)
+	about := m.publicText(c, v, "config", configsOf(entries))
 	t := last.target()
 	m.add(&Problem{
 		Code: codeConfig,
@@ -131,7 +131,7 @@ func (m *merger) configPlace(d *definition, c *checked, v schema.Violation, entr
 		last := entries[len(entries)-1]
 		// The path of an entry in a group or a binding never starts with spec.
 		path := strings.TrimPrefix(last.settings().Path+".config", "spec.")
-		return last.settingsPlace(last.configAt(), "%s", m.publicText(c, v, path, entries))
+		return last.settingsPlace(last.configAt(), "%s", m.publicText(c, v, path, configsOf(entries)))
 	}
 	w := at.Written
 	var node *source.Node
@@ -189,21 +189,30 @@ func (c *checked) rename(v schema.Violation, i int, w Written) string {
 	return message
 }
 
+// configsOf returns the configs that the entries of an instance state.
+func configsOf(entries []*Entry) []*source.Node {
+	var out []*source.Node
+	for _, e := range entries {
+		out = append(out, e.settings().Config.Node)
+	}
+	return out
+}
+
 // publicText is the message for other resources than the one that holds the
-// value, with path as the path of the config. Masking knows only the paths
-// in the resource that a finding points to, so nothing at or below a
-// credential, of any version of the definition and in the config of any of
-// the entries, is named here.
-func (m *merger) publicText(c *checked, v schema.Violation, path string, entries []*Entry) string {
+// value; name stands for the value that was checked. Masking knows only the
+// paths in the resource that a finding points to, so nothing at or below a
+// credential, of any version of the definition and in any of the values that
+// were merged, is named here.
+func (r *Resolver) publicText(c *checked, v schema.Violation, name string, merged []*source.Node) string {
 	i := c.at[locationKey(v.Where)]
 	if v.Missing() { // the map that lacks the property, not the field that requires it
 		i = c.at[locationKey(v.Location[:len(v.Location)-1])]
 	}
-	secret := m.secretIn(c.locations[i], entries)
-	text := strings.ReplaceAll(v.Message, base, path)
+	secret := r.secretIn(c.locations[i], merged)
+	text := strings.ReplaceAll(v.Message, base, name)
 	for ; ; i = c.above[i] {
-		if at := c.values[i]; at.credential || m.know.Credential(at.Node) || len(c.locations[i]) == secret {
-			text = strings.Replace(c.paths[i], base, path, 1) + ": does not satisfy the configSchema"
+		if at := c.values[i]; at.credential || r.know.Credential(at.Node) || len(c.locations[i]) == secret {
+			text = strings.Replace(c.paths[i], base, name, 1) + ": does not satisfy the configSchema"
 		}
 		if i == 0 {
 			return text
@@ -212,19 +221,18 @@ func (m *merger) publicText(c *checked, v schema.Violation, path string, entries
 }
 
 // secretIn returns how deep on the way to a location the first value stands
-// that is a credential in the config of one of the entries, -1 if there is
-// none. The elements of a list may stand elsewhere in an entry, so all of
+// that is a credential in one of the values that were merged, -1 if there is
+// none. The elements of a list may stand elsewhere in one of them, so all of
 // them count.
-func (m *merger) secretIn(location []string, entries []*Entry) int {
+func (r *Resolver) secretIn(location []string, merged []*source.Node) int {
 	secret := -1
-	for _, e := range entries {
-		config := e.settings().Config.Node
-		if config == nil {
+	for _, v := range merged {
+		if v == nil {
 			continue
 		}
-		at := []*source.Node{config}
+		at := []*source.Node{v}
 		for depth := 0; ; depth++ {
-			if slices.ContainsFunc(at, m.know.Credential) {
+			if slices.ContainsFunc(at, r.know.Credential) {
 				if secret < 0 || depth < secret {
 					secret = depth
 				}
@@ -260,6 +268,8 @@ func (m *merger) fieldMissing(field string, entries []*Entry) {
 			apiPlace(m.group, m.api, "policy %s of %s needs %s", m.id, last.seenIn(m.group), field),
 			last.place(t.Node, "%s: policy %s needs %s of the API", t.Path, m.id, field),
 		},
+		About:    func(*model.Group) string { return fmt.Sprintf("policy %s needs %s of the API", m.id, field) },
+		Placed:   true,
 		Bindings: bindingsOf(entries...),
 		missing:  true,
 	})

@@ -138,10 +138,10 @@ func (e *Entry) seenFrom(o *Entry) string {
 	return e.Name()
 }
 
-// seenIn names the entry in the message of a finding at an API of a group:
-// by its path if the group holds it, otherwise by its resource.
+// seenIn names the entry in the message of a finding in a group, nil on the
+// platform: by its path if the group holds it, otherwise by its resource.
 func (e *Entry) seenIn(g *model.Group) string {
-	if e.Group != nil && e.Group.Path == g.Path {
+	if e.Group != nil && g != nil && e.Group.Path == g.Path {
 		return e.Path
 	}
 	return e.Name()

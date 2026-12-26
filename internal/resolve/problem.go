@@ -3,7 +3,6 @@ package resolve
 import (
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
@@ -38,9 +37,15 @@ type Problem struct {
 	// Places are where the finding may point, the first one in scope wins.
 	// After them comes the key of each API in whose route chains it occurs.
 	Places []Place
-	// About is what the finding says at the key of an API of a group, nil
-	// if it does not point there or if Places holds the key already.
+	// About is what the finding says in a resource that holds none of its
+	// places, given the group of that resource, nil on the platform: at the
+	// key of the API, and at the expires of an exemption that ends before it
+	// occurs. It is nil for a finding about an exemption itself.
 	About func(g *model.Group) string
+	// Placed is true if the finding does not point to the key of the API
+	// after its places, because one of them is there or because it only has
+	// its own.
+	Placed bool
 	// Parts are the values that take part besides those of each place.
 	Parts []*source.Node
 	// Bindings are the bindings that take part, whose selectors may read a
@@ -54,7 +59,13 @@ type Problem struct {
 	// entry is the one that a RESOLVE_AMBIGUOUS reports, nil for others. The
 	// finding is dropped with it if an expired allow leaves it out.
 	entry *Entry
+	// today is true for a finding of the first slice only.
+	today bool
 }
+
+// Later reports whether the finding is reported also if it occurs only in a
+// later slice (spec 002, Validation of all slices).
+func (p *Problem) Later() bool { return !p.today }
 
 // in reports whether a route chain reports the problem.
 func (p *Problem) in(complete bool) bool {
@@ -103,7 +114,7 @@ func (e *Entry) parts() []*source.Node {
 // At is the place of the problem at the key of an API in whose route chains
 // it occurs, false if it does not point there.
 func (p *Problem) At(g *model.Group, a *model.API) (Place, bool) {
-	if p.About == nil {
+	if p.About == nil || p.Placed {
 		return Place{}, false
 	}
 	return apiPlace(g, a, "%s", p.About(g)), true
@@ -190,17 +201,18 @@ type Resolver struct {
 	regions  []Region
 	bindings []*Binding
 	// exemptions are those from policies, in the order of the levels and
-	// names, and at the date at which the APIs are resolved, midnight UTC.
+	// names.
 	exemptions []*Exemption
-	at         time.Time
 	lists      map[*Binding]*entryList
-	seq        int
+	// contracts are those of each API that do not depend on the date.
+	contracts map[*model.API][]*Contract
+	seq       int
 }
 
-// New returns a resolver for the variant of an environment at a date.
-// regions say where a resource may be that cannot be read.
-func New(ix *index.Index, know Knowledge, cache *Cache, regions []Region, at time.Time) *Resolver {
+// New returns a resolver for the variant of an environment. regions say
+// where a resource may be that cannot be read.
+func New(ix *index.Index, know Knowledge, cache *Cache, regions []Region) *Resolver {
 	bindings := Bindings(ix)
 	slices.SortStableFunc(bindings, compareBindings)
-	return &Resolver{ix: ix, know: know, cache: cache, regions: regions, bindings: bindings, exemptions: Exemptions(ix), at: at, lists: map[*Binding]*entryList{}}
+	return &Resolver{ix: ix, know: know, cache: cache, regions: regions, bindings: bindings, exemptions: Exemptions(ix), lists: map[*Binding]*entryList{}}
 }

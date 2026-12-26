@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
@@ -20,10 +21,16 @@ type API struct {
 	// Chains are its route chains in the order of the resolved model, that of
 	// the default route last.
 	Chains []*Chain
+	// Gone is true after the sunset of an API with afterSunset: gone. It
+	// then has only the chain of the default route, and no finding but
+	// EXEMPTION_ROUTE_NOT_FOUND.
+	Gone bool
 	// Uses are the exemptions for the API that have an effect, and Problems
 	// the findings about its exemptions, which belong to no route chain.
 	Uses     []*Use
 	Problems []*Problem
+	// Contracts are those that grant access to it. Only Slices fills them in.
+	Contracts []*Contract
 }
 
 // Chain is the route chain of one route.
@@ -36,6 +43,9 @@ type Chain struct {
 	Instances         []*Instance
 	Request, Response []*Instance
 	Problems          []*Problem
+	// Applied are the exemptions that apply to the chain: those that remove
+	// an entry of it, and those that lift a prohibition of an instance.
+	Applied []*Exemption
 	// complete is false if something that could belong to the chain is left
 	// out because of an error (spec 002, Incomplete chains).
 	complete bool
@@ -111,9 +121,9 @@ func Resolvable(ix *index.Index, g *model.Group, a *model.API) bool {
 	return !a.Unknown && a.In(ix.Env) && GroupResolved(ix, g.Path)
 }
 
-// API resolves an API that is Resolvable.
-func (r *Resolver) API(g *model.Group, a *model.API) *API {
-	c := &chains{Resolver: r, group: g, api: a, complete: r.pathComplete(g), bansKnown: true, built: map[string]*built{}}
+// API resolves an API that is Resolvable, at a date: midnight UTC.
+func (r *Resolver) API(g *model.Group, a *model.API, at time.Time) *API {
+	c := &chains{Resolver: r, group: g, api: a, at: at, complete: r.pathComplete(g), bansKnown: true, built: map[string]*built{}}
 	labels := Labels(g.Path, a)
 	for _, b := range r.bindings {
 		if !b.Reaches(g.Path) {
@@ -141,6 +151,9 @@ func (r *Resolver) API(g *model.Group, a *model.API) *API {
 	}
 	routes = append(routes, &routeEntries{nil, RouteKey{Default: true}, &entryList{complete: true}})
 	c.exempt(routes)
+	if sunset, ok := sunset(a); ok && !at.Before(sunset) {
+		return c.gone(routes[len(routes)-1])
+	}
 	out := &API{Group: g, API: a, Uses: c.uses}
 	for _, route := range routes {
 		out.Chains = append(out.Chains, c.chain(route))
@@ -149,6 +162,14 @@ func (r *Resolver) API(g *model.Group, a *model.API) *API {
 	c.unmet(out.Chains)
 	out.Problems = c.problems
 	return out
+}
+
+// gone resolves an API after its sunset, given its default route.
+func (c *chains) gone(r *routeEntries) *API {
+	chain := c.chain(r)
+	chain.Problems = nil
+	routes := slices.DeleteFunc(c.problems, func(p *Problem) bool { return p.Code != codeRouteNotFound })
+	return &API{Group: c.group, API: c.api, Gone: true, Chains: []*Chain{chain}, Problems: routes}
 }
 
 // pathComplete reports whether nothing that could belong to a route chain
@@ -194,6 +215,7 @@ type chains struct {
 	*Resolver
 	group *model.Group
 	api   *model.API
+	at    time.Time
 	// bindings are those that match the API, in the order of the cascade.
 	// requiredEntries are what they require, entries also what the API sets,
 	// in this order, places what they move, needs their requirements by
@@ -253,6 +275,11 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	}
 	entries, unknown, problems := c.dropped(r.route, true)
 	active := func(e *Entry) bool { return c.removed(e, r.route, false) != nil }
+	for _, x := range c.removers {
+		if x.ActiveAt(c.at) && x.OnRoute(r.route) && slices.ContainsFunc(c.requiredEntries, x.removes) {
+			out.Applied = append(out.Applied, x)
+		}
+	}
 	// The instances without any exemption, if one removes an entry, and what
 	// an expired allow leaves of them.
 	var full, before []*Instance
@@ -286,7 +313,9 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	for _, i := range instances {
 		all = append(all, c.build(i))
 	}
-	all, forbidden := c.prohibit(r.route, all)
+	all, lifted, forbidden := c.prohibit(r.route, all)
+	out.Applied = append(out.Applied, lifted...)
+	slices.SortFunc(out.Applied, func(a, b *Exemption) int { return cmp.Compare(a.order, b.order) })
 	problems = append(problems, forbidden...)
 	for _, p := range ambiguous {
 		if slices.ContainsFunc(all, func(b *built) bool { return slices.Contains(b.all, p.entry) }) {

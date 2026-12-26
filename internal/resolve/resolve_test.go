@@ -64,7 +64,7 @@ func resolverWith(t *testing.T, env string, text string) (*Resolver, []finding.F
 	}
 	for _, ix := range b.Environments {
 		if ix.Env == env {
-			return New(ix, noRules{}, NewCache(), nil, date), fs
+			return New(ix, noRules{}, NewCache(), nil), fs
 		}
 	}
 	t.Fatalf("no environment %s", env)
@@ -160,7 +160,7 @@ func chainOf(t *testing.T, r *Resolver, name, route string) (instances, problems
 	t.Helper()
 	path, name, _ := strings.Cut(name, ":")
 	g := r.ix.Groups[path]
-	a := r.API(g, g.APIs.V[name])
+	a := r.API(g, g.APIs.V[name], date)
 	for _, c := range a.Chains {
 		if c.Name() != route {
 			continue
@@ -1079,7 +1079,7 @@ func TestRoutes(t *testing.T) {
 `))
 	g := r.ix.Groups["billing"]
 	var got []string
-	for _, c := range r.API(g, g.APIs.V["x"]).Chains {
+	for _, c := range r.API(g, g.APIs.V["x"], date).Chains {
 		got = append(got, c.Name())
 		if len(c.Problems) > 0 {
 			t.Errorf("%s: got a %s", c.Name(), c.Problems[0].Code)

@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
+      "line": 14,
+      "column": 45,
+      "message": "interface.configSchema.properties.requests.x-merge: intersect needs type: array"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

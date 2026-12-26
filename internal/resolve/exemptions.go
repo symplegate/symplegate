@@ -158,6 +158,10 @@ func (x *Exemption) ActiveAt(at time.Time) bool {
 	return x.Expires.Node == nil || err == nil && !date.Before(at)
 }
 
+// End returns the instant from which on the exemption no longer applies,
+// false if there is none.
+func (x *Exemption) End() (time.Time, bool) { return expiry(x.Expires) }
+
 // In reports whether the exemption applies in an environment.
 func (x *Exemption) In(env string) bool {
 	return x.Environments.Node == nil || slices.ContainsFunc(x.Environments.V, func(v model.Value[string]) bool { return v.V == env })

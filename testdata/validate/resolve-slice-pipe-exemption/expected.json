@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/exemptions/orders.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: after this date, policy filter: binding sales:no-filter forbids the policy filter, which binding baseline adds on 2 routes (first: sales/orders:orders /orders) from 2027-10-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

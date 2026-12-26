@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: need
+spec:
+  selector: {}
+  require: [{ category: traffic, oneOf: [logs@1] }]
+  reason: An example

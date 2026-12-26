@@ -35,6 +35,14 @@
     {
       "code": "GROUP_OWNER",
       "severity": "error",
+      "file": "groups/billing/reports/group.yaml",
+      "line": 6,
+      "column": 10,
+      "message": "owner: must be a single e-mail address without display name"
+    },
+    {
+      "code": "GROUP_OWNER",
+      "severity": "error",
       "file": "groups/sales/group.yaml",
       "line": 6,
       "column": 10,
@@ -71,11 +79,19 @@
       "line": 6,
       "column": 10,
       "message": "owner: must be a single e-mail address without display name"
+    },
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "platform/policies/strict-jwt.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: definition \"gwr-jwt\" has no version that matches gwr-jwt@9"
     }
   ],
   "summary": {
-    "errors": 9,
+    "errors": 11,
     "warnings": 0,
-    "files": 11
+    "files": 13
   }
 }

@@ -1,0 +1,32 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    a: {}
+    b: {}
+    c: {}
+    d: {}
+    e: {}
+    f: {}
+    g: {}
+    h: {}
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      plans:
+        gold: { rateLimit: { requests: 5000, per: 1s, window: 1 } }
+    reports:
+      host: reports.example.com
+      upstream: https://reports.internal
+      plans:
+        gold: { rateLimit: { requests: 5000, per: 1s } }
+      environments: [test]
+    wrong:
+      host: wrong.example.com
+      upstream: https://wrong.internal
+      plans:
+        gold: { rateLimit: { per: 1s } }

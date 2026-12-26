@@ -156,17 +156,23 @@ func WhenFault(ix *index.Index, d *model.PolicyDefinition, capability *model.Cap
 
 // prohibit checks the instances of a route chain against the forbid of the
 // bindings and applies the exemptions with mode allow (spec 002, Exemptions).
-// It returns the instances without what an expired allow no longer permits.
-func (c *chains) prohibit(route *model.Route, instances []*built) ([]*built, []*Problem) {
+// It returns the instances without what an expired allow no longer permits,
+// and the exemptions that lift a prohibition.
+func (c *chains) prohibit(route *model.Route, instances []*built) (out []*built, lifted []*Exemption, problems []*Problem) {
 	if len(c.bans) == 0 && c.bansKnown {
-		return instances, nil
+		return instances, nil, nil
 	}
-	var out []*built
-	var problems []*Problem
 	for _, i := range instances {
 		ps, certain := c.prohibited(&i.Instance)
 		allows := c.allowsOf(route, i)
-		c.match(allows, ps, certain)
+		lift := func(certain bool) {
+			for _, x := range c.match(allows, ps, certain) {
+				if !slices.Contains(lifted, x) {
+					lifted = append(lifted, x)
+				}
+			}
+		}
+		lift(certain)
 		var over bool // an allow of the instance has expired
 		reported := map[prohibition]bool{}
 		for _, p := range ps {
@@ -187,7 +193,7 @@ func (c *chains) prohibit(route *model.Route, instances []*built) ([]*built, []*
 				continue
 			}
 			ps, certain = c.prohibited(&i.Instance)
-			c.match(allows, ps, certain)
+			lift(certain)
 			for _, p := range ps {
 				if active, _ := c.allowed(allows, p.binding); !active && !reported[p] {
 					problems = append(problems, c.forbidden(i.ID, p))
@@ -196,12 +202,13 @@ func (c *chains) prohibit(route *model.Route, instances []*built) ([]*built, []*
 		}
 		out = append(out, i)
 	}
-	return out, problems
+	return out, lifted, problems
 }
 
 // match notes which prohibitions of an instance the exemptions with mode
-// allow meet; certain is false if there may be more of them.
-func (c *chains) match(allows []*Use, ps []prohibition, certain bool) {
+// allow meet, and returns those that lift one; certain is false if there may
+// be more prohibitions.
+func (c *chains) match(allows []*Use, ps []prohibition, certain bool) (lifting []*Exemption) {
 	for _, u := range allows {
 		u.Uncertain = u.Uncertain || !certain
 		for _, p := range ps {
@@ -210,11 +217,13 @@ func (c *chains) match(allows []*Use, ps []prohibition, certain bool) {
 			case !u.from(p.binding):
 			case !p.binding.exemptible():
 				c.notExemptible(u, p.binding)
-			default:
-				u.Matched = u.Matched || u.ActiveAt(c.at)
+			case u.ActiveAt(c.at):
+				u.Matched = true
+				lifting = append(lifting, u.Exemption)
 			}
 		}
 	}
+	return lifting
 }
 
 // permitted returns an instance without what an expired allow no longer
@@ -319,5 +328,6 @@ func allowExpired(p prohibition, x *Exemption) *Problem {
 		Places: []Place{p.entry.place(t.Node, "%s: binding %s forbids %s, and exemption %s, which allowed it, expired at the end of %s; the entry is left out",
 			t.Path, p.binding.FullName(), p.what(), x.FullName(), x.Expires.V)},
 		Bindings: []*Binding{p.binding},
+		today:    true,
 	}
 }

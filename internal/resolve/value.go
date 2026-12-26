@@ -20,6 +20,8 @@ const (
 	FromAPI
 	// FromDefault is a default of the configSchema.
 	FromDefault
+	// FromLimit is a value of a plan's rateLimit or a contract's overrides.
+	FromLimit
 )
 
 // Written is a value where a resource holds it. Path is the path of the

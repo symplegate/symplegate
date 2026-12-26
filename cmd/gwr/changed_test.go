@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -689,7 +690,8 @@ func TestChangedNamedAcrossInputs(t *testing.T) {
 // A document whose identity cannot be read references a definition for the
 // unit of its file: in a bound source its group without subgroups,
 // otherwise the file itself. A named policy it uses is looked up from the
-// group its metadata states, or among the platform's only.
+// group its metadata states, or among the platform's only. A platform Policy
+// that references the definition also selects all groups.
 func TestChangedDefinitionReferencesWithoutIdentity(t *testing.T) {
 	const (
 		noEnv   = "groups/billing/noenv.yaml"
@@ -700,23 +702,30 @@ func TestChangedDefinitionReferencesWithoutIdentity(t *testing.T) {
 	)
 	h := "apiVersion: gatewright.org/v1alpha1\n"
 	files := map[string]string{
-		def:                         h + "kind: PolicyDefinition\nmetadata:\n  name: target\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: envoy\n    filter: envoy.filters.http.target\n",
-		"platform/policies/np.yaml": h + "kind: Policy\nmetadata:\n  name: np\nspec:\n  ref: target@1\n",
-		noEnv:                       h + "kind: GroupOverride\nmetadata:\n  group: billing\nspec:\n  policies:\n    p: { ref: target@1 }\n",
-		noName:                      h + "kind: Group\nmetadata: {}\nspec:\n  policies:\n    p: { ref: target@1 }\n",
-		viaNP:                       h + "kind: Group\nmetadata: {}\nspec:\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x.internal\n      policies:\n        - policy: np\n",
-		reports:                     changedGroup("billing/reports"),
+		def:     h + "kind: PolicyDefinition\nmetadata:\n  name: target\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: envoy\n    filter: envoy.filters.http.target\n",
+		noEnv:   h + "kind: GroupOverride\nmetadata:\n  group: billing\nspec:\n  policies:\n    p: { ref: target@1 }\n",
+		noName:  h + "kind: Group\nmetadata: {}\nspec:\n  policies:\n    p: { ref: target@1 }\n",
+		reports: changedGroup("billing/reports"),
 	}
 	list := def + "\n"
 	t.Run("bound", func(t *testing.T) {
 		changedRepo(t, files)
-		want := []string{billing, noEnv, sales, noName, viaNP}
+		want := []string{billing, noEnv, sales, noName}
 		slices.Sort(want)
 		wantFiles(t, list, changedRun(t, list, "--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/"), want)
 	})
 	t.Run("unbound", func(t *testing.T) {
 		changedRepo(t, files)
-		wantFiles(t, list, changedRun(t, list), []string{noEnv, noName, viaNP})
+		wantFiles(t, list, changedRun(t, list), []string{noEnv, noName})
+	})
+	t.Run("named policy of the platform", func(t *testing.T) {
+		with := maps.Clone(files)
+		with["platform/policies/np.yaml"] = h + "kind: Policy\nmetadata:\n  name: np\nspec:\n  ref: target@1\n"
+		with[viaNP] = h + "kind: Group\nmetadata: {}\nspec:\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x.internal\n      policies:\n        - policy: np\n"
+		changedRepo(t, with)
+		want := []string{billing, noEnv, reports, sales, noName, orders, viaNP}
+		slices.Sort(want)
+		wantFiles(t, list, changedRun(t, list), want)
 	})
 	t.Run("named policy of the stated group, and plans", func(t *testing.T) {
 		const (
@@ -739,8 +748,9 @@ func TestChangedDefinitionReferencesWithoutIdentity(t *testing.T) {
 // A changed PolicyDefinition selects the groups that reference its name as
 // written, in every place an entry or a name of a definition can stand,
 // also in documents or parts that the load stage or SCHEMA leaves out, and
-// whatever --env selects; their subgroups only if they reference it
-// themselves. A contract with overrides references gwr-rate-limit.
+// whatever --env selects; their subgroups if one of their bindings
+// references it, and otherwise only if they reference it themselves. A
+// contract with overrides references gwr-rate-limit.
 func TestChangedDefinitionReferences(t *testing.T) {
 	h := "apiVersion: gatewright.org/v1alpha1\n"
 	def := func(name string) string {
@@ -766,39 +776,42 @@ func TestChangedDefinitionReferences(t *testing.T) {
 		"platform/policy-definitions/target/1.0.0.yaml":         def("target"),
 		"platform/policy-definitions/other/1.0.0.yaml":          def("other"),
 		"platform/policy-definitions/gwr-rate-limit/1.0.0.yaml": def("gwr-rate-limit"),
-		"platform/policies/np.yaml":                             h + "kind: Policy\nmetadata:\n  name: np\nspec:\n  ref: target@1\n",
-		path("entry"):                                           group("entry", api("entry", "      policies:\n        - ref: target@1\n")),
-		path("entry/sub"):                                       group("entry/sub", ""),
-		path("route"):                                           group("route", api("route", "      routes:\n        - path: /x\n          policies:\n            - ref: target@1\n")),
-		path("oneof"):                                           group("oneof", "  policyBindings:\n    b:\n      require:\n        - category: traffic\n          oneOf: [other@1, target@1]\n"),
-		path("oneofentry"):                                      group("oneofentry", "  policyBindings:\n    b:\n      require:\n        - oneOf: [{ ref: target@1 }]\n"),
-		path("forbid"):                                          group("forbid", "  policyBindings:\n    b:\n      forbid: { definitions: [target] }\n"),
-		path("place"):                                           group("place", "  policyBindings:\n    b:\n      place:\n        - ref: target\n          phase: custom\n"),
-		path("exemption"):                                       group("exemption", exemption("      ref: target\n      mode: skip\n")),
-		path("replacement"):                                     group("replacement", exemption("      ref: other\n      mode: replace\n      replacement: { ref: target@1 }\n")),
-		path("platformnamed"):                                   group("platformnamed", api("platformnamed", "      policies:\n        - policy: np\n")),
-		path("groupnamed"):                                      group("groupnamed", "  policies:\n    mine: { ref: target@1 }\n"),
-		path("ovnamed"):                                         group("ovnamed", "  policies:\n    ov: { ref: other@1 }\n"),
-		"groups/ovnamed/group.prod.yaml":                        override("ovnamed", "  policies:\n    ov: { ref: target@1 }\n"),
-		path("ovnamed/sub"):                                     group("ovnamed/sub", api("ovnamedsub", "      policies:\n        - policy: ov\n")),
-		path("groupnamed/sub"):                                  group("groupnamed/sub", api("groupnamedsub", "      policies:\n        - policy: mine\n")),
-		path("prodonly"):                                        group("prodonly", ""),
-		"groups/prodonly/group.prod.yaml":                       override("prodonly", "  policies:\n    p: { ref: target@1 }\n"),
-		path("leftout"):                                         strings.Replace(group("leftout", "  policies:\n    p: { ref: target@1 }\n"), "v1alpha1", "v1", 1),
-		path("alias"):                                           group("alias", ""),
-		"groups/alias/group.prod.yaml":                          override("alias", "  apis:\n    a: { docs: &v target@1 }\n  policies:\n    p: { ref: *v }\n"),
-		path("tag"):                                             group("tag", ""),
-		"groups/tag/group.prod.yaml":                            override("tag", "  policies:\n    p: { ref: !x target@1 }\n"),
-		path("schemapart"):                                      group("schemapart", "  policies:\n    p: { ref: target@1, bogus: 1 }\n"),
-		path("nonstring"):                                       group("nonstring", "  policies:\n    p: { ref: 42 }\n"),
-		"platform/policy-definitions/42/1.0.0.yaml":             strings.Replace(def("n42"), "name: n42", `name: "42"`, 1),
-		path("others"):                                          group("others", "  policies:\n    p: { ref: other@1 }\n"),
-		path("plans"):                                           group("plans", api("plans", "      plans: { gold: {} }\n")),
-		path("plain"):                                           group("plain", api("plain", "")),
-		"groups/plain/contracts/c.yaml":                         h + "kind: Contract\nspec:\n  client: plain:app\n  api: plain:plain\n  plan: gold\n  overrides: { requests: x }\n",
-		"groups/plain/contracts/d.yaml":                         h + "kind: Contract\nspec:\n  client: plain:app\n  api: plain:nope\n  plan: gold\n",
+		path("entry"):                               group("entry", api("entry", "      policies:\n        - ref: target@1\n")),
+		path("entry/sub"):                           group("entry/sub", ""),
+		path("route"):                               group("route", api("route", "      routes:\n        - path: /x\n          policies:\n            - ref: target@1\n")),
+		path("oneof"):                               group("oneof", "  policyBindings:\n    b:\n      require:\n        - category: traffic\n          oneOf: [other@1, target@1]\n"),
+		path("oneof/sub"):                           group("oneof/sub", ""),
+		path("bindingnamed"):                        group("bindingnamed", "  policyBindings:\n    b:\n      require:\n        - policy: mine\n  policies:\n    mine: { ref: target@1 }\n"),
+		path("bindingnamed/sub"):                    group("bindingnamed/sub", ""),
+		path("oneofentry"):                          group("oneofentry", "  policyBindings:\n    b:\n      require:\n        - oneOf: [{ ref: target@1 }]\n"),
+		path("forbid"):                              group("forbid", "  policyBindings:\n    b:\n      forbid: { definitions: [target] }\n"),
+		path("place"):                               group("place", "  policyBindings:\n    b:\n      place:\n        - ref: target\n          phase: custom\n"),
+		path("place/sub"):                           group("place/sub", ""),
+		path("exemption/sub"):                       group("exemption/sub", ""),
+		path("exemption"):                           group("exemption", exemption("      ref: target\n      mode: skip\n")),
+		path("replacement"):                         group("replacement", exemption("      ref: other\n      mode: replace\n      replacement: { ref: target@1 }\n")),
+		path("groupnamed"):                          group("groupnamed", "  policies:\n    mine: { ref: target@1 }\n"),
+		path("ovnamed"):                             group("ovnamed", "  policies:\n    ov: { ref: other@1 }\n"),
+		"groups/ovnamed/group.prod.yaml":            override("ovnamed", "  policies:\n    ov: { ref: target@1 }\n"),
+		path("ovnamed/sub"):                         group("ovnamed/sub", api("ovnamedsub", "      policies:\n        - policy: ov\n")),
+		path("groupnamed/sub"):                      group("groupnamed/sub", api("groupnamedsub", "      policies:\n        - policy: mine\n")),
+		path("prodonly"):                            group("prodonly", ""),
+		"groups/prodonly/group.prod.yaml":           override("prodonly", "  policies:\n    p: { ref: target@1 }\n"),
+		path("leftout"):                             strings.Replace(group("leftout", "  policies:\n    p: { ref: target@1 }\n"), "v1alpha1", "v1", 1),
+		path("alias"):                               group("alias", ""),
+		"groups/alias/group.prod.yaml":              override("alias", "  apis:\n    a: { docs: &v target@1 }\n  policies:\n    p: { ref: *v }\n"),
+		path("tag"):                                 group("tag", ""),
+		"groups/tag/group.prod.yaml":                override("tag", "  policies:\n    p: { ref: !x target@1 }\n"),
+		path("schemapart"):                          group("schemapart", "  policies:\n    p: { ref: target@1, bogus: 1 }\n"),
+		path("nonstring"):                           group("nonstring", "  policies:\n    p: { ref: 42 }\n"),
+		"platform/policy-definitions/42/1.0.0.yaml": strings.Replace(def("n42"), "name: n42", `name: "42"`, 1),
+		path("others"):                              group("others", "  policies:\n    p: { ref: other@1 }\n"),
+		path("plans"):                               group("plans", api("plans", "      plans: { gold: {} }\n")),
+		path("plain"):                               group("plain", api("plain", "")),
+		"groups/plain/contracts/c.yaml":             h + "kind: Contract\nspec:\n  client: plain:app\n  api: plain:plain\n  plan: gold\n  overrides: { requests: x }\n",
+		"groups/plain/contracts/d.yaml":             h + "kind: Contract\nspec:\n  client: plain:app\n  api: plain:nope\n  plan: gold\n",
 	}
-	referencing := []string{path("entry"), path("route"), path("oneof"), path("oneofentry"), path("forbid"), path("place"), path("exemption"), path("replacement"), path("platformnamed"), path("groupnamed"), path("groupnamed/sub"), path("ovnamed"), path("ovnamed/sub"), path("prodonly"), path("leftout"), "groups/alias/group.prod.yaml", "groups/tag/group.prod.yaml", path("schemapart")}
+	referencing := []string{path("entry"), path("route"), path("oneof"), path("oneof/sub"), path("bindingnamed"), path("bindingnamed/sub"), path("oneofentry"), path("forbid"), path("place"), path("place/sub"), path("exemption"), path("replacement"), path("groupnamed"), path("groupnamed/sub"), path("ovnamed"), path("ovnamed/sub"), path("prodonly"), path("leftout"), "groups/alias/group.prod.yaml", "groups/tag/group.prod.yaml", path("schemapart")}
 	for _, tt := range []struct {
 		name, list string
 		args       []string
@@ -826,6 +839,61 @@ func TestChangedDefinitionReferences(t *testing.T) {
 			wantFiles(t, tt.list, got, want)
 		})
 	}
+}
+
+// A platform Policy, PolicyBinding or Exemption that references a changed
+// definition, itself or through a platform Policy, is selected as if its
+// file were listed: with all groups, but no other platform resource.
+func TestChangedDefinitionReferencedByPlatform(t *testing.T) {
+	h := "apiVersion: gatewright.org/v1alpha1\n"
+	def := func(name string) string {
+		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema: { type: object }\n  implementation:\n    type: envoy\n    filter: envoy.filters.http." + name + "\n"
+	}
+	binding := func(spec string) string {
+		return h + "kind: PolicyBinding\nmetadata:\n  name: x\nspec:\n  reason: r\n  selector: {}\n" + spec
+	}
+	exemption := func(spec string) string {
+		return h + "kind: Exemption\nmetadata:\n  name: x\nspec:\n  scope: { api: \"*\" }\n  reason: r\n  expires: 2027-06-30\n" + spec
+	}
+	const (
+		target = "platform/policy-definitions/target/1.0.0.yaml"
+		x      = "platform/x.yaml"
+		np     = "platform/np.yaml"
+	)
+	policy := func(name, ref string) string {
+		return h + "kind: Policy\nmetadata:\n  name: " + name + "\nspec:\n  ref: " + ref + "\n"
+	}
+	for _, tt := range []struct {
+		name, text string
+		selected   bool
+	}{
+		{"policy", policy("x", "target@9"), true},
+		{"require", binding("  require: [{ ref: target@9 }]\n"), true},
+		{"oneOf", binding("  require: [{ category: traffic, oneOf: [target@9] }]\n"), true},
+		{"forbid", binding("  forbid: { definitions: [target@9] }\n"), true},
+		{"place", binding("  place: [{ ref: target@9, phase: custom }]\n"), true},
+		{"exemption", exemption("  ref: target\n  mode: skip\n"), true},
+		{"replacement", exemption("  ref: other\n  mode: replace\n  replacement: { ref: target@9 }\n"), true},
+		{"another definition", binding("  require: [{ ref: other@9 }]\n"), false},
+		{"another definition of a policy", policy("x", "other@9"), false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			changedRepo(t, map[string]string{target: def("target"), "platform/other.yaml": def("other"), x: tt.text, np: policy("np", "nowhere@1")})
+			var want []string
+			if tt.selected {
+				want = []string{billing, sales, orders, x}
+			}
+			wantFiles(t, target, changedRun(t, target+"\n"), want)
+		})
+	}
+	t.Run("through a policy", func(t *testing.T) {
+		changedRepo(t, map[string]string{
+			target: def("target"), "platform/other.yaml": def("other"),
+			np: policy("np", "target@1"),
+			x:  binding("  require: [{ policy: np }, { ref: other@9 }]\n"),
+		})
+		wantFiles(t, target, changedRun(t, target+"\n"), []string{billing, sales, orders, x})
+	})
 }
 
 // On a file system that ignores letter case, a line lies in an input whose

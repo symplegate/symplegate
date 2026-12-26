@@ -65,6 +65,24 @@ func (u *Use) meets(b *Binding) {
 	}
 }
 
+// Together joins the uses that the exemptions of an API have in two slices.
+func Together(a, b []*Use) []*Use {
+	out := make([]*Use, 0, len(a))
+	for _, u := range a {
+		if n := slices.IndexFunc(b, func(o *Use) bool { return o.Exemption == u.Exemption }); n >= 0 {
+			o, x := b[n], *u
+			x.Matched, x.Own = u.Matched || o.Matched, u.Own || o.Own
+			x.Reported, x.Uncertain = u.Reported || o.Reported, u.Uncertain || o.Uncertain
+			if o.Other != nil {
+				x.meets(o.Other)
+			}
+			u = &x
+		}
+		out = append(out, u)
+	}
+	return out
+}
+
 // replaced is an instance that an exemption replaces: first is the first
 // entry of the instance without any exemption, and entry the one of the
 // replacement with its id.

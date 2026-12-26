@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"maps"
 	"path"
 	"path/filepath"
 	"strings"
@@ -23,11 +24,9 @@ type selection struct {
 	// contractsOf holds the units of the contracts whose client or api, in
 	// the form <group-path>:<name>, names a group, by that group path.
 	contractsOf map[string][]finding.Unit
-	// definitionsOf holds the definition names each group references as
-	// written, by group path, and definitionsIn those that documents whose
-	// identity cannot be read reference, by the unit of their file.
-	definitionsOf map[string]map[string]bool
-	definitionsIn map[finding.Unit]map[string]bool
+	// definitions holds the definition names that groups and platform
+	// resources reference.
+	definitions references
 	// contracts holds the contracts of the base by their unit key.
 	contracts map[string]*model.Contract
 	// rateLimited are the units of the contracts with overrides, which
@@ -46,7 +45,7 @@ func (s *scope) selectChanged(lines []changed.Line, dir string, b *index.Built, 
 		contractsOf: map[string][]finding.Unit{},
 		contracts:   map[string]*model.Contract{},
 	}
-	sel.definitionsOf, sel.definitionsIn = referencedDefinitions(walkDocs(b))
+	sel.definitions = referencedDefinitions(walkDocs(b))
 	// The contracts as written, also those the load stage leaves out, read
 	// as masking reads them (Referencing contracts, Referencing a
 	// definition). One in a file that LOAD_YAML leaves out states no
@@ -152,13 +151,22 @@ func (sel *selection) resource(r *load.Resource) {
 		sel.allGroups(e)
 	case model.KindPolicyDefinition:
 		addTo(s.platform, keyOfUnit(u), allEnvs())
-		for g, names := range sel.definitionsOf {
+		for g, names := range sel.definitions.groups {
 			if names[r.ID.Name] {
 				addTo(s.exact, g, allEnvs())
 			}
 		}
-		for u, names := range sel.definitionsIn {
-			if names[r.ID.Name] {
+		for g, names := range sel.definitions.bindings {
+			if names[r.ID.Name] { // the APIs of its subgroups inherit them
+				addTo(s.subtree, g, allEnvs())
+			}
+		}
+		for u, names := range sel.definitions.units {
+			switch {
+			case !names[r.ID.Name]:
+			case u.Kind == finding.UnitPlatform:
+				sel.platform(u)
+			default:
 				sel.document(u, allEnvs())
 			}
 		}
@@ -168,9 +176,14 @@ func (sel *selection) resource(r *load.Resource) {
 			}
 		}
 	default:
-		addTo(s.platform, keyOfUnit(u), allEnvs())
-		sel.allGroups(allEnvs())
+		sel.platform(u)
 	}
+}
+
+// platform selects a platform resource with all groups.
+func (sel *selection) platform(u finding.Unit) {
+	addTo(sel.s.platform, keyOfUnit(u), allEnvs())
+	sel.allGroups(allEnvs())
 }
 
 // group selects a group, its subgroups and the contracts that reference
@@ -274,8 +287,7 @@ func (sel *selection) namer(d walkDoc) {
 	case finding.UnitContract:
 		sel.unit(u, allEnvs())
 	default:
-		addTo(sel.s.platform, keyOfUnit(u), allEnvs())
-		sel.allGroups(allEnvs())
+		sel.platform(u)
 	}
 }
 
@@ -312,24 +324,37 @@ func (sel *selection) contractEnvs(u finding.Unit) envSet {
 	return names(api.Environments)
 }
 
-// referencedDefinitions returns the definition names each group references
-// as written, in its Group and its GroupOverrides, also those the load stage
+// references are the definition names that resources reference as written.
+type references struct {
+	// groups are those of each group, by its path, and bindings those that
+	// its policyBindings reference.
+	groups, bindings map[string]map[string]bool
+	// units are those of each platform resource, and of documents whose
+	// identity cannot be read, by the unit of their file.
+	units map[finding.Unit]map[string]bool
+}
+
+// referencedDefinitions returns the definition names that each group, in its
+// Group and its GroupOverrides, and each platform Policy, PolicyBinding and
+// Exemption references as written, also in a document that the load stage
 // leaves out: every ref of an entry, oneOf, forbid.definitions and
 // place[].ref of a binding, ref and replacement of an exemption, the
 // definitions of the named policies an entry uses, in the group, the groups
 // above it and the platform, and gwr-rate-limit for plans. A document whose
-// identity cannot be read references for the unit of its file, which the
-// second map holds; the named policies it uses are looked up from the group
-// its metadata states, or among the platform's only (spec 001,
-// --changed-files, Referencing a definition).
-func referencedDefinitions(docs []walkDoc) (map[string]map[string]bool, map[finding.Unit]map[string]bool) {
-	// A referrer is a group, by its path, or the unit of a file; group is
-	// where the named policies it uses are looked up.
+// identity cannot be read references for the unit of its file; the named
+// policies it uses are looked up from the group its metadata states, or
+// among the platform's only (spec 001, --changed-files, Referencing a
+// definition).
+func referencedDefinitions(docs []walkDoc) references {
+	// A referrer is a group, by its path, or a unit; group is where the
+	// named policies it uses are looked up.
 	type referrer struct {
 		unit     finding.Unit
 		byUnit   bool
 		group    string
 		hasGroup bool
+		// binding is true for what the policyBindings of a group reference.
+		binding bool
 	}
 	refs := map[referrer]map[string]bool{}
 	uses := map[referrer]map[string]bool{}
@@ -343,32 +368,48 @@ func referencedDefinitions(docs []walkDoc) (map[string]map[string]bool, map[find
 	}
 	for _, d := range docs {
 		spec := d.root.Get("spec")
-		if spec == nil || spec.Kind != source.Mapping {
-			continue
+		if d.res != nil && d.res.Replaced || spec == nil || spec.Kind != source.Mapping {
+			continue // a replaced document has left the context
+		}
+		g := d.group.path
+		r := referrer{group: g, hasGroup: d.group.ok}
+		if d.res == nil || !d.res.Known || !d.res.HasID {
+			r.unit, r.byUnit = d.file.Unit(), true
+		}
+		walk := func(r referrer) refWalk {
+			return refWalk{
+				ref: func(ref string) { add(refs, r, model.RefName(ref)) },
+				use: func(name string) { add(uses, r, name) },
+			}
 		}
 		switch d.kind {
-		case model.KindPolicy:
-			name, ok := scalar(d.root.Get("metadata").Get("name"))
-			if ref, isRef := scalar(spec.Get("ref")); ok && isRef {
-				platform[name] = append(platform[name], model.RefName(ref))
+		case model.KindPolicy, model.KindPolicyBinding, model.KindExemption:
+			if !r.byUnit {
+				r.unit, r.byUnit = d.res.Unit(), true
+			}
+			r.group, r.hasGroup = "", false
+			w := walk(r)
+			switch d.kind {
+			case model.KindPolicy:
+				w.refOf(spec)
+				name, ok := scalar(d.root.Get("metadata").Get("name"))
+				if ref, isRef := scalar(spec.Get("ref")); ok && isRef {
+					platform[name] = append(platform[name], model.RefName(ref))
+				}
+			case model.KindPolicyBinding:
+				w.binding(spec)
+			default:
+				w.exemption(spec)
 			}
 			continue
 		case model.KindGroup, model.KindGroupOverride:
 		default:
 			continue
 		}
-		g := d.group.path
-		r := referrer{group: g, hasGroup: d.group.ok}
-		switch {
-		case d.res == nil || !d.res.Known || !d.res.HasID:
-			r.unit, r.byUnit = d.file.Unit(), true
-		case !d.group.ok:
+		if !r.byUnit && !d.group.ok {
 			continue
 		}
-		w := refWalk{
-			ref: func(ref string) { add(refs, r, model.RefName(ref)) },
-			use: func(name string) { add(uses, r, name) },
-		}
+		w := walk(r)
 		each(spec.Get("apis"), func(_ string, api *source.Node) {
 			w.entries(api.Get("policies"))
 			if routes := api.Get("routes"); routes != nil && routes.Kind == source.Sequence {
@@ -389,19 +430,10 @@ func referencedDefinitions(docs []walkDoc) (map[string]map[string]bool, map[find
 				named[g][name] = append(named[g][name], model.RefName(ref))
 			}
 		})
-		each(spec.Get("policyBindings"), func(_ string, b *source.Node) {
-			w.entries(b.Get("require"))
-			w.strings(b.Get("forbid").Get("definitions"))
-			if place := b.Get("place"); place != nil && place.Kind == source.Sequence {
-				for _, p := range place.Content {
-					w.refOf(p)
-				}
-			}
-		})
-		each(spec.Get("exemptions"), func(_ string, e *source.Node) {
-			w.refOf(e)
-			w.entry(e.Get("replacement"))
-		})
+		inherited := r
+		inherited.binding = true
+		each(spec.Get("policyBindings"), func(_ string, b *source.Node) { walk(inherited).binding(b) })
+		each(spec.Get("exemptions"), func(_ string, e *source.Node) { w.exemption(e) })
 	}
 	for r, names := range uses {
 		for name := range names {
@@ -419,26 +451,25 @@ func referencedDefinitions(docs []walkDoc) (map[string]map[string]bool, map[find
 			}
 		}
 	}
-	byGroup := map[string]map[string]bool{}
-	byUnit := map[finding.Unit]map[string]bool{}
+	out := references{groups: map[string]map[string]bool{}, bindings: map[string]map[string]bool{}, units: map[finding.Unit]map[string]bool{}}
 	for r, names := range refs {
-		m := byGroup[r.group]
 		if r.byUnit {
-			m = byUnit[r.unit]
+			addAll(out.units, r.unit, names)
+			continue
 		}
-		if m == nil {
-			m = map[string]bool{}
-			if r.byUnit {
-				byUnit[r.unit] = m
-			} else {
-				byGroup[r.group] = m
-			}
-		}
-		for name := range names {
-			m[name] = true
+		addAll(out.groups, r.group, names)
+		if r.binding {
+			addAll(out.bindings, r.group, names)
 		}
 	}
-	return byGroup, byUnit
+	return out
+}
+
+func addAll[K comparable](m map[K]map[string]bool, k K, names map[string]bool) {
+	if m[k] == nil {
+		m[k] = map[string]bool{}
+	}
+	maps.Copy(m[k], names)
 }
 
 // refWalk reads the definition names of entries as written.
@@ -473,6 +504,23 @@ func (w refWalk) entry(e *source.Node) {
 			}
 		}
 	}
+}
+
+// binding reads what a binding requires, forbids and places.
+func (w refWalk) binding(b *source.Node) {
+	w.entries(b.Get("require"))
+	w.strings(b.Get("forbid").Get("definitions"))
+	if place := b.Get("place"); place != nil && place.Kind == source.Sequence {
+		for _, p := range place.Content {
+			w.refOf(p)
+		}
+	}
+}
+
+// exemption reads the ref of an exemption and its replacement.
+func (w refWalk) exemption(e *source.Node) {
+	w.refOf(e)
+	w.entry(e.Get("replacement"))
 }
 
 func (w refWalk) refOf(n *source.Node) {

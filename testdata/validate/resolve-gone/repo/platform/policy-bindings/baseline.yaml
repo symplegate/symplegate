@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: { exposure: partner }
+  exemptible: false
+  require: [{ ref: needy@1 }]
+  reason: An example

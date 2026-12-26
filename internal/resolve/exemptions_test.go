@@ -119,9 +119,8 @@ func summary(a *API) []string {
 func resolveX(t *testing.T, env, text string, now time.Time) *API {
 	t.Helper()
 	r := resolver(t, env, text)
-	r.at = now
 	g := r.ix.Groups["billing"]
-	return r.API(g, g.APIs.V["x"])
+	return r.API(g, g.APIs.V["x"], now)
 }
 
 // What exemptions remove and insert (spec 002, Exemptions, Ids).
@@ -225,7 +224,7 @@ func TestExemptNextToAnError(t *testing.T) {
 		exemptionFile("x", exempt("replace b", "replacement: { ref: a@1 }"))+exemptionFile("y", exempt("skip a"))+
 		theAPI("", "      policies: [{ ref: a@9 }, { ref: a@1 }]\n"))
 	g := r.ix.Groups["billing"]
-	same(t, "chains", summary(r.API(g, g.APIs.V["x"])), []string{"default: a#3(exemption x) a#2(api)"})
+	same(t, "chains", summary(r.API(g, g.APIs.V["x"], date)), []string{"default: a#3(exemption x) a#2(api)"})
 }
 
 func indent(text string, n int) string {
@@ -282,7 +281,7 @@ func TestExemptionEffect(t *testing.T) {
 				t.Fatalf("got %d exemptions, effect %t, want 1, %t", len(xs), len(xs) == 1 && xs[0].Effect, tt.effect)
 			}
 			g := r.ix.Groups["billing"]
-			a := r.API(g, g.APIs.V["x"])
+			a := r.API(g, g.APIs.V["x"], date)
 			var problems []string
 			for _, p := range a.Problems {
 				problems = append(problems, placeOf(p))
@@ -311,7 +310,7 @@ func problemsOf(a *API) []string {
 			line += " | " + strings.TrimSuffix(filepath.Base(pl.Node.File), ".yaml") + " " + path
 		}
 		line += atAPI
-		if p.About != nil {
+		if p.About != nil && !p.Placed {
 			line += " | " + p.About(a.Group)
 		}
 		if !slices.Contains(out, line) {
@@ -488,6 +487,22 @@ func TestForbidden(t *testing.T) {
 	}
 }
 
+// A chain names each exemption that takes effect in it once.
+func TestApplied(t *testing.T) {
+	c := resolveX(t, "prod", exemptionDefinitions+bindingFile("must", "  require: [{ ref: a@1 }, { ref: a@1, id: again }]\n  forbid: { definitions: [logs], capabilities: [modifies-headers] }\n")+
+		exemptionFile("allow", exempt("allow logs"))+exemptionFile("other", exempt("skip b"))+exemptionFile("skip", exempt("skip a"))+
+		exemptionFile("late", exempt("skip a", "expires: 2027-05-31"))+exemptionFile("route", exempt("skip a", "scope: { api: 'billing:x', routes: [{ path: /r }] }"))+
+		theAPI("", "      policies: [{ ref: logs@1 }, { ref: logs@1, id: own }]\n      routes: [{ path: /r }]\n"), date).Chains[1]
+	var got []string
+	for _, x := range c.Applied {
+		got = append(got, x.Name)
+	}
+	same(t, "exemptions", got, []string{"allow", "skip"})
+	if len(c.Problems) > 0 {
+		t.Errorf("got a %s", c.Problems[0].Code)
+	}
+}
+
 // Which requirements a replacement meets for the policy it replaces: those
 // of the level of its exemption and of the levels below (spec 002,
 // Requirements by category).
@@ -510,7 +525,7 @@ func TestReplacementMeetsRequirement(t *testing.T) {
 		r := resolver(t, "prod", exemptionDefinitions+groupFile("billing", tt.billing)+groupFile("billing/sub", tt.sub+apis))
 		g := r.ix.Groups["billing/sub"]
 		var got []string
-		for _, p := range r.API(g, g.APIs.V["x"]).Chains[0].Problems {
+		for _, p := range r.API(g, g.APIs.V["x"], date).Chains[0].Problems {
 			got = append(got, string(p.Code))
 		}
 		same(t, tt.name, got, tt.want)
@@ -647,7 +662,7 @@ func TestRequirements(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r, _ := resolverWith(t, "prod", exemptionDefinitions+tt.text)
 			g := r.ix.Groups["billing"]
-			same(t, "problems", problemsOf(r.API(g, g.APIs.V["x"])), tt.want)
+			same(t, "problems", problemsOf(r.API(g, g.APIs.V["x"], date)), tt.want)
 		})
 	}
 }

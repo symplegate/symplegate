@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: billing:e
+  api: billing:invoices
+  plan: gold
+  environments: []
+  overrides: { per: 1h }

@@ -269,10 +269,30 @@ func TestContextPlatformWithoutStrict(t *testing.T) {
 }
 
 // The scope of the text summary lists the -f inputs in the order given, each
-// once at its first place, and the environments checked for them: none for
-// a piped resource other than a Group, a GroupOverride or a Contract, which
-// is checked once, for no environment (spec 001, Output).
+// once at its first place, and the environments checked for them: for a
+// PolicyBinding and an Exemption those they name, and none for a resource
+// that no finding of an environment points to (spec 001, Output).
 func TestScopeSummaryOfPipedInputs(t *testing.T) {
+	h := "apiVersion: gatewright.org/v1alpha1\n"
+	piped := func(kind, spec string) string {
+		return h + "kind: " + kind + "\nmetadata:\n  name: piped\nspec:\n  reason: r\n" + spec
+	}
+	binding := func(environments string) string {
+		return piped("PolicyBinding", "  selector: {}\n  forbid: { capabilities: [logs-body] }\n"+environments)
+	}
+	exemption := func(fields string) string {
+		return piped("Exemption", "  scope: { api: billing:invoices }\n  expires: 2027-06-30\n"+fields)
+	}
+	stdin := map[string]string{
+		"a LabelDefinition":                          h + "kind: LabelDefinition\nmetadata:\n  name: tier\nspec:\n  description: Service tier\n  values: [gold, silver]\n",
+		"a PolicyBinding for prod":                   binding("  environments: [prod]\n"),
+		"a PolicyBinding for prod and none":          binding("  environments: [prod, nowhere]\n"),
+		"a PolicyBinding for prod, with --env":       binding("  environments: [prod]\n"),
+		"a PolicyBinding for nothing":                binding("  environments: []\n"),
+		"an Exemption for test":                      exemption("  ref: gwr-jwt\n  mode: skip\n  environments: [test]\n"),
+		"an Exemption from a rule":                   exemption("  rule: style:paths\n"),
+		"an Exemption from a rule and from a policy": exemption("  rule: style:paths\n  ref: gwr-jwt\n  mode: skip\n"),
+	}
 	for _, tt := range []struct {
 		name, repo string
 		args       []string
@@ -283,26 +303,29 @@ func TestScopeSummaryOfPipedInputs(t *testing.T) {
 		{"order given, reversed", "scope-pipe-written-dir", []string{"-f", "../repo/drafts/b.yaml", "-f", "drafts/a.yaml"},
 			"(scope: files ../repo/drafts/b.yaml, drafts/a.yaml; environments: all)\n"},
 		{"a PolicyDefinition", "valid-examples", []string{"-f", "platform/policy-definitions/gwr-jwt/1.0.0.yaml"},
-			"(scope: files platform/policy-definitions/gwr-jwt/1.0.0.yaml; environments: none)\n"},
+			"(scope: files platform/policy-definitions/gwr-jwt/1.0.0.yaml; environments: all)\n"},
 		{"an Environment", "valid-examples", []string{"-f", "platform/environments/prod.yaml"},
 			"(scope: files platform/environments/prod.yaml; environments: none)\n"},
 		{"a Policy", "changed-definition", []string{"-f", "platform/policies/strict-jwt.yaml"},
-			"(scope: files platform/policies/strict-jwt.yaml; environments: none)\n"},
+			"(scope: files platform/policies/strict-jwt.yaml; environments: all)\n"},
 		{"a PolicyBinding", "scope-group-contracts", []string{"-f", "platform/policy-bindings/all.yaml"},
-			"(scope: files platform/policy-bindings/all.yaml; environments: none)\n"},
+			"(scope: files platform/policy-bindings/all.yaml; environments: all)\n"},
 		{"an Exemption", "exemption-replacement", []string{"-f", "platform/exemptions/swap.yaml"},
-			"(scope: files platform/exemptions/swap.yaml; environments: none)\n"},
+			"(scope: files platform/exemptions/swap.yaml; environments: all)\n"},
 		{"a Ruleset", "file-references", []string{"-f", "platform/rulesets/api-style.yaml"},
 			"(scope: files platform/rulesets/api-style.yaml; environments: none)\n"},
 		{"a LabelDefinition", "valid-examples", []string{"-f", "-"},
 			"(scope: files <stdin>; environments: none)\n"},
+		{"a PolicyBinding for prod", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: prod)\n"},
+		{"a PolicyBinding for prod and none", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: prod)\n"},
+		{"a PolicyBinding for prod, with --env", "valid-examples", []string{"-f", "-", "--env", "test"}, "(scope: files <stdin>; environments: none)\n"},
+		{"a PolicyBinding for nothing", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: none)\n"},
+		{"an Exemption for test", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: test)\n"},
+		{"an Exemption from a rule", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: none)\n"},
+		{"an Exemption from a rule and from a policy", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: none)\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			stdin := ""
-			if tt.name == "a LabelDefinition" {
-				stdin = "apiVersion: gatewright.org/v1alpha1\nkind: LabelDefinition\nmetadata:\n  name: tier\nspec:\n  description: Service tier\n  values: [gold, silver]\n"
-			}
-			got, _ := runCaseIn(t, "text", caseRepo(t, tt.repo), stdin, tt.args...)
+			got, _ := runCaseIn(t, "text", caseRepo(t, tt.repo), stdin[tt.name], tt.args...)
 			if !strings.HasSuffix(got, tt.want) {
 				t.Errorf("%q: output\n%s\nwant it to end with %q", tt.args, got, tt.want)
 			}

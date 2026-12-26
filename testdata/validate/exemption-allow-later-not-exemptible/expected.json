@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_NOT_EXEMPTIBLE",
+      "severity": "error",
+      "file": "platform/exemptions/later.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: binding no-bodies allows no exemption (in prod)"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/skip.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/no-bodies.yaml",
+      "line": 8,
+      "column": 28,
+      "message": "forbid.capabilities[0]: binding baseline requires the policy logs, which this forbids on billing:invoices default from 2027-07-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 7
+  }
+}

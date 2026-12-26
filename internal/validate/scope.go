@@ -8,6 +8,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/source"
 )
 
 // scope decides which findings a run reports and which files it counts
@@ -314,9 +315,11 @@ func (s *scope) files(loaded *load.Result, dropped map[*load.File]bool) []string
 
 // checkedEnvironments returns the environments checked for at least one
 // unit in scope, sorted, and whether that is every Environment that the
-// load stage does not leave out (spec 001, Output): a Group and a Contract
-// are checked for each environment that is merged, a GroupOverride for its
-// own, and every other resource once, for no environment.
+// load stage does not leave out (spec 001, Output): a resource that findings
+// of an environment can point to is checked for each environment that is
+// merged, a GroupOverride for its own, a PolicyBinding and an Exemption from
+// a policy for those that they name, and every other resource once, for no
+// environment.
 func (s *scope) checkedEnvironments(b *index.Built) ([]string, bool) {
 	merged := map[string]bool{}
 	for _, ix := range b.Environments {
@@ -331,10 +334,22 @@ func (s *scope) checkedEnvironments(b *index.Built) ([]string, bool) {
 		if !ok {
 			continue
 		}
+		in := func(string) bool { return true }
 		switch r.Kind {
-		case model.KindGroup, model.KindContract:
+		case model.KindPolicyBinding, model.KindExemption:
+			spec := r.Doc.Root.Get("spec")
+			if r.Kind == model.KindExemption && (spec.Get("ref") == nil || spec.Get("rule") != nil) {
+				continue
+			}
+			if list := spec.Get("environments"); list != nil && list.Kind == source.Sequence {
+				in = func(env string) bool {
+					return slices.ContainsFunc(list.Content, func(n *source.Node) bool { return n.Value == env })
+				}
+			}
+			fallthrough
+		case model.KindGroup, model.KindContract, model.KindPolicyDefinition, model.KindPolicy:
 			for env := range merged {
-				if e.has(env) {
+				if e.has(env) && in(env) {
 					checked[env] = true
 				}
 			}

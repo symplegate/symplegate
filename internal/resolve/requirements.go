@@ -109,8 +109,9 @@ func (c *chains) requirementUnmet(q *requirement, route *model.Route, atAPI bool
 		Node: q.category.Node, Text: q.category.Path + ": an API has none of the policies in oneOf",
 		Units: q.binding.Units, Group: q.binding.Group, Parts: []*source.Node{q.category.Node},
 	}
+	p.About = func(*model.Group) string { return text }
 	if atAPI {
-		p.Places = []Place{apiPlace(c.group, c.api, "%s", text), second}
+		p.Places, p.Placed = []Place{apiPlace(c.group, c.api, "%s", text), second}, true
 		return p
 	}
 	start := route.Node
@@ -118,7 +119,6 @@ func (c *chains) requirementUnmet(q *requirement, route *model.Route, atAPI bool
 		start = start.Content[0]
 	}
 	p.Places = []Place{{Node: start, Text: route.Path + ": " + text, Units: c.group.Units, Group: c.group}, second}
-	p.About = func(*model.Group) string { return text }
 	return p
 }
 
@@ -239,6 +239,10 @@ func (c *chains) unenforced(chain *Chain, before []*Instance) []*Problem {
 	return []*Problem{{
 		Code:     codeUnenforced,
 		Severity: finding.Warning,
+		About: func(*model.Group) string {
+			return "no policy provides " + clientIdentity + ", so contracts grant nothing and plans limit nothing"
+		},
+		Placed: true,
 		Places: []Place{{
 			Node: c.api.Plans.Key, Text: c.api.Plans.Path + ": without a policy that provides " + clientIdentity + ", contracts grant nothing and plans limit nothing",
 			Units: c.group.Units, Group: c.group,

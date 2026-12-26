@@ -198,6 +198,7 @@ func Run(o Options) (Result, error) {
 	for _, f := range together {
 		found = append(found, seen{Finding: masked(f), base: true})
 	}
+	found = append(found, resolved.limits...)
 	s := newScope(o, loaded)
 	if o.HasChanged {
 		dir, err := os.Getwd()
