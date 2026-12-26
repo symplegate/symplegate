@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 11,
+      "column": 33,
+      "message": "apis.invoices.policies[1].id: must be a name of lower-case letters, digits and hyphens, at most 63 characters"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 33,
+      "message": "apis.invoices.policies[1].id: must be a name of lower-case letters, digits and hyphens, at most 63 characters"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 33,
+      "message": "apis.invoices.policies[2].id: must be a name of lower-case letters, digits and hyphens, at most 63 characters"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 33,
+      "message": "apis.invoices.policies[3].id: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 37,
+      "message": "apis.invoices.routes[0].policies[0].id: must be a name of lower-case letters, digits and hyphens, at most 63 characters"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/exemptions/invoices.yaml",
+      "line": 9,
+      "column": 38,
+      "message": "replacement.id: must be a name of lower-case letters, digits and hyphens, at most 63 characters"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/all.yaml",
+      "line": 8,
+      "column": 29,
+      "message": "require[0].id: must be a name of lower-case letters, digits and hyphens, at most 63 characters"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 7
+  }
+}

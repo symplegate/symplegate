@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: headers@1, id: add-headers }
+        - { ref: headers@1, id: Add.Headers, config: { unknown: 1 } }  # left out, so no POLICY_CONFIG
+        - { ref: headers@1, id: "" }
+        - { ref: headers@1, id: 5 }
+      routes:
+        - path: /invoices
+          policies:
+            - { ref: headers@1, id: -a }

@@ -67,7 +67,7 @@
         "policy": { "type": "string" },
         "config": { "$ref": "policy.json#/$defs/config" },
         "directions": { "$ref": "policy.json#/$defs/directions" },
-        "id": { "type": "string" },
+        "id": { "$ref": "group.json#/$defs/name" },
         "phase": { "$ref": "policy.json#/$defs/phase" },
         "category": { "$ref": "policydefinition.json#/$defs/category" },
         "oneOf": {
