@@ -34,7 +34,7 @@ testdata/validate/       # golden cases of both specs, one directory per case
 testdata/explain/        # golden output of gwr explain
 ```
 
-`internal/resolve` imports `index`, `model`, `schema`, `selector` and `finding`, never `validate`, so that `explain` and `render` can call it without the rules.
+`internal/resolve` imports `index`, `model`, `schema`, `selector`, `source` and `finding`, never `validate`, so that `explain` and `render` can call it without the rules.
 
 ## Input and output
 
