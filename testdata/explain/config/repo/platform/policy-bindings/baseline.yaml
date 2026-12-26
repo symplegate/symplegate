@@ -4,5 +4,7 @@ metadata:
   name: baseline
 spec:
   selector: {}
-  require: [{ ref: values@1, config: { token: { credential: shared/zx81q-path }, deep: { a: { x: 1 } }, whole: { a: 1 } } }]
+  require:
+    - { ref: values@1, config: { token: { credential: shared/zx81q-path }, deep: { a: { x: 1 } }, whole: { a: 1 } } }
+    - { ref: marked@1, config: { both: { zx81q-a: 1 }, same: { a: { zx81q: 1 } } } }
   reason: An example

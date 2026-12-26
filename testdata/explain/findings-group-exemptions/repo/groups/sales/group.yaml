@@ -1,0 +1,69 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-billing@example.com
+  exemptions:
+    bare:
+      ref: filter
+      mode: skip
+      scope:
+        api: orders
+      expires: 2029-01-01
+      reason: An example
+    full:
+      ref: filter
+      mode: skip
+      scope:
+        api: sales/orders:orders
+      expires: 2029-01-01
+      reason: An example
+    wildcard:
+      ref: filter
+      mode: skip
+      scope:
+        api: "sales/orders:*"
+      expires: 2029-01-01
+      reason: An example
+    other:
+      ref: filter
+      mode: skip
+      scope:
+        api: sales/orders:offers
+      expires: 2029-01-01
+      reason: An example
+    test:
+      ref: filter
+      mode: skip
+      scope:
+        api: sales/orders:orders
+      environments: [test]
+      expires: 2029-01-01
+      reason: An example
+    misspelt:
+      ref: filter
+      mode: skip
+      scope:
+        api: sales/orders:orders
+      environments: [prdo]
+      expires: 2029-01-01
+      reason: An example
+    number:
+      ref: filter
+      mode: skip
+      scope:
+        api: sales/orders:orders
+      environments: [3]
+      expires: 2029-01-01
+      reason: An example
+    none:
+      ref: filter
+      mode: skip
+      scope:
+      expires: 2029-01-01
+      reason: An example
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal

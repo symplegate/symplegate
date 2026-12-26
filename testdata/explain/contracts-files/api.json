@@ -1,0 +1,72 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [],
+              "request": [],
+              "response": []
+            }
+          ],
+          "contracts": [
+            {
+              "client": "billing:app",
+              "clientId": "app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "empty": null,
+                "file": "groups/billing/files/policy-data/x.json",
+                "size": 1,
+                "token": "<credential>"
+              },
+              "credential": {
+                "path": "billing/app"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 7,
+      "message": "apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices default (in prod)"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 69,
+      "message": "apis.invoices.plans.gold.rateLimit.token: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
+      "line": 17,
+      "column": 41,
+      "message": "interface.configSchema.properties.size.x-merge: intersect needs type: array"
+    }
+  ]
+}

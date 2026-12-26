@@ -1,0 +1,26 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: values
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        integer: { type: number }
+        fraction: { type: number }
+        nothing: {}
+        list: { type: array }
+        deep: { type: object, properties: { a: { type: object }, b: { type: integer, default: 3 } } }
+        whole: { type: object, x-merge: override }
+        token: { x-type: credential, x-merge: override }
+        keys: { type: array, items: { type: object, properties: { secret: { x-type: credential } } } }
+        old: { type: string }
+        file: { type: string, x-type: file }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

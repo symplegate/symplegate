@@ -86,11 +86,6 @@
               ],
               "skipped": [
                 {
-                  "id": "audit",
-                  "exemption": "c",
-                  "expires": "2027-03-31"
-                },
-                {
                   "id": "filter",
                   "exemption": "d",
                   "expires": "2027-04-30"

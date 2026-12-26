@@ -1,0 +1,8 @@
+billing:invoices in prod from 2027-01-15
+route GET /b
+request
+  none
+response
+  none
+changes
+  none

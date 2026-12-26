@@ -1,0 +1,51 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  b  until 2027-03-31  An example
+route /a
+request
+  custom  filter@1.0.0   ← platform binding baseline
+  custom  several@1.1.0  ← api
+  custom  exact@1.0.0    ← api
+response
+  none
+route /b
+request
+  custom  replaces-b@1.0.0  ← exemption b, replaces filter (until 2027-03-31)
+  custom  several@1.1.0     ← api
+  custom  exact@1.0.0       ← api
+response
+  none
+route default
+request
+  custom  filter@1.0.0   ← platform binding baseline
+  custom  several@1.1.0  ← api
+  custom  exact@1.0.0    ← api
+response
+  none
+contracts
+  none
+changes
+  2027-04-01  route /b  custom  filter@1.0.0 replaces replaces-b@1.0.0  ← exemption b expires
+
+findings
+groups/billing/group.yaml:17:16: error REF_FORM apis.invoices.policies[3].ref: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH
+groups/billing/group.yaml:18:16: error REF_CROSS_GROUP apis.invoices.policies[4].ref: a reference across groups (<group-path>:<name>) is not allowed here
+platform/policy-bindings/baseline.yaml:9:36: error REF_FORM require[1].oneOf[0]: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH
+platform/policy-definitions/exact/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/form/1.0.yaml:5:12: error SCHEMA metadata.version: must be a string
+platform/policy-definitions/form/2.x.yaml:5:12: error SCHEMA metadata.version: must be a version MAJOR.MINOR.PATCH of digits without leading zeros
+platform/policy-definitions/form/2.x.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/gwr-rate-limit/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/left-out/1.2.0.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+platform/policy-definitions/of-any/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/of-any/2.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/placed/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/placed/2.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/replaces-b/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/several/1.1.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names

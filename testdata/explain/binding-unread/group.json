@@ -1,0 +1,69 @@
+{
+  "binding": "sales/orders:own",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 1,
+      "apis": [
+        "sales/orders:orders"
+      ]
+    },
+    {
+      "environment": "test",
+      "count": 1,
+      "apis": [
+        "sales/orders:orders"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/orders/override.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: environment is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/orders/override.yaml",
+      "line": 6,
+      "column": 21,
+      "message": "apis.orders.host: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/unnamed.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: name is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/unnamed.yaml",
+      "line": 5,
+      "column": 10,
+      "message": "owner: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/unnamed.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "apis.shop: upstream is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/unnamed.yaml",
+      "line": 9,
+      "column": 19,
+      "message": "apis.shop.host: must be a string"
+    }
+  ]
+}

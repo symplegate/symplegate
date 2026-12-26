@@ -1,0 +1,86 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [],
+              "request": [],
+              "response": []
+            }
+          ],
+          "contracts": [
+            {
+              "client": "sales:app",
+              "plan": "gold",
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/all.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/all.yaml",
+      "line": 24,
+      "column": 1,
+      "message": "apiVersion is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/all.yaml",
+      "line": 25,
+      "column": 7,
+      "message": "kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/all.yaml",
+      "line": 30,
+      "column": 11,
+      "message": "client: client \"app\" does not exist in group sales"
+    },
+    {
+      "code": "CONTRACT_PLAN",
+      "severity": "error",
+      "file": "groups/all.yaml",
+      "line": 32,
+      "column": 9,
+      "message": "plan \"gold\" does not exist in api invoices"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/all.yaml",
+      "line": 33,
+      "column": 3,
+      "message": "nothing: unknown field"
+    }
+  ]
+}

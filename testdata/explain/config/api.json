@@ -39,7 +39,7 @@
                       "level": "api",
                       "resource": "billing:invoices",
                       "file": "groups/billing/group.yaml",
-                      "line": 18
+                      "line": 19
                     }
                   ],
                   "configSources": {}
@@ -63,7 +63,7 @@
                       "level": "api",
                       "resource": "billing:invoices",
                       "file": "groups/billing/group.yaml",
-                      "line": 14
+                      "line": 15
                     }
                   ],
                   "configSources": {}
@@ -87,10 +87,72 @@
                       "level": "api",
                       "resource": "billing:invoices",
                       "file": "groups/billing/group.yaml",
-                      "line": 17
+                      "line": 18
                     }
                   ],
                   "configSources": {}
+                },
+                {
+                  "id": "marked",
+                  "definition": "marked@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "both": "<credential>",
+                    "list": [
+                      {
+                        "key": "<credential>",
+                        "other": 1
+                      },
+                      {
+                        "key": {
+                          "credential": "own/key"
+                        }
+                      }
+                    ],
+                    "more": "<credential>",
+                    "old": "<credential>",
+                    "same": "<credential>",
+                    "spec": "<credential>",
+                    "started": "<credential>"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 9
+                    },
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 22
+                    }
+                  ],
+                  "configSources": {
+                    "both": 1,
+                    "list": 1,
+                    "more": 1,
+                    "old": 1,
+                    "same": 0,
+                    "spec": "api.openapi",
+                    "started": "default"
+                  },
+                  "apiFields": {
+                    "api.openapi": {
+                      "file": "groups/billing/group.yaml",
+                      "line": 11
+                    }
+                  }
                 },
                 {
                   "id": "values",
@@ -121,15 +183,17 @@
                     ],
                     "list": [
                       1,
-                      0.001,
+                      0.0000001,
                       16,
                       "yes",
                       "<&>",
                       123456789012345,
-                      0.1000000000001
+                      0.1000000000001,
+                      0,
+                      true,
+                      []
                     ],
                     "nothing": null,
-                    "old": "<credential>",
                     "token": {
                       "credential": "own/token"
                     },
@@ -146,13 +210,13 @@
                       "level": "platform",
                       "resource": "baseline",
                       "file": "platform/policy-bindings/baseline.yaml",
-                      "line": 7
+                      "line": 8
                     },
                     {
                       "level": "api",
                       "resource": "billing:invoices",
                       "file": "groups/billing/group.yaml",
-                      "line": 12
+                      "line": 13
                     }
                   ],
                   "configSources": {
@@ -169,7 +233,6 @@
                     "keys": 1,
                     "list": 1,
                     "nothing": 1,
-                    "old": 1,
                     "token": 1,
                     "whole": 1
                   }
@@ -177,6 +240,7 @@
               ],
               "request": [
                 "values",
+                "marked",
                 "empty",
                 "filter",
                 "bare"

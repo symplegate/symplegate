@@ -1,0 +1,16 @@
+billing:reports in prod from 2027-01-15
+route /a
+request
+  custom  replaces-all@1.0.0  ← exemption all, replaces filter (until 2027-03-31)
+response
+  none
+changes
+  2027-04-01  custom  filter@1.0.0 replaces replaces-all@1.0.0  ← exemption all expires
+
+findings
+platform/policy-bindings/baseline.yaml:9:36: error REF_FORM require[1].oneOf[0]: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH
+platform/policy-definitions/of-any/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/of-any/2.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/placed/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/placed/2.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/replaces-all/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names

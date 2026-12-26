@@ -8,9 +8,10 @@ spec:
     invoices:
       host: invoices.example.com
       upstream: https://invoices.internal
+      openapi: files/api-specs/invoices.yaml
       policies:
         - ref: values@1
-          config: { integer: 1e3, fraction: 2.50, nothing: null, list: [1.0, 1e-3, 0x10, yes, "<&>", 123456789012345, 0.1000000000001], deep: { a: { y: 2 } }, whole: { b: 2 }, token: { credential: own/token }, keys: [{ secret: { credential: own/path } }], old: zx81q, file: files/policy-data/x.json }
+          config: { integer: 1e3, fraction: 2.50, nothing: null, list: [1.0, 1e-7, 0x10, yes, "<&>", 123456789012345, 0.1000000000001, -0.0, true, []], deep: { a: { y: 2 } }, whole: { b: 2 }, token: { credential: own/token }, keys: [{ secret: { credential: own/path } }], file: files/policy-data/x.json }
         - ref: values@1
           id: empty
           config: {}
@@ -18,3 +19,5 @@ spec:
         - ref: filter@1
           id: bare
           config: {}
+        - ref: marked@1
+          config: { old: zx81q, both: { zx81q-b: { c: 2 } }, same: { a: { zx81q: 1 } }, list: [{ key: zx81q, other: 1 }, { key: { credential: own/key } }], more: { credential: a, zx81q: 1 } }

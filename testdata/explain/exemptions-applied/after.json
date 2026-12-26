@@ -1,0 +1,44 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-02-11T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "forbid-a",
+            "forbid-b"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [],
+              "request": [],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "RESOLVE_ALLOW_EXPIRED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: binding forbid-a forbids the capability logs-body, and exemption all, which allowed it, expired at the end of 2027-02-10; the entry is left out on billing:invoices default (in prod)"
+    }
+  ]
+}

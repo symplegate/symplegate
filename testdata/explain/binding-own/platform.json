@@ -1,0 +1,79 @@
+{
+  "binding": "own",
+  "environments": [
+    {
+      "environment": "prod",
+      "apis": []
+    },
+    {
+      "environment": "test",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "OVERRIDE_STRUCTURE",
+      "severity": "error",
+      "file": "groups/billing/group.test.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.nothing: does not exist in the Group; an override cannot add it"
+    },
+    {
+      "code": "API_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 33,
+      "column": 28,
+      "message": "apis.invoices.environments[1]: environment \"prdo\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 37,
+      "column": 14,
+      "message": "apis.reports.plans: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 38,
+      "column": 15,
+      "message": "apis.reports.routes: must be a list"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 39,
+      "column": 17,
+      "message": "apis.reports.policies: must be a list"
+    },
+    {
+      "code": "LABEL_RESERVED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 43,
+      "column": 17,
+      "message": "apis.orders.labels: key \"gatewright.org/x\" has the prefix gatewright.org/, which is reserved for built-in labels"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/own.yaml",
+      "line": 8,
+      "column": 54,
+      "message": "require[1].id: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/own.yaml",
+      "line": 9,
+      "column": 11,
+      "message": "reason: must be a string"
+    }
+  ]
+}

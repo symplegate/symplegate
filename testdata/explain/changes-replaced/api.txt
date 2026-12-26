@@ -1,0 +1,23 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  a  until 2027-03-31  An example
+  b  until 2027-03-31  An example
+  c  until 2027-03-31  An example
+route default
+request
+  auth    filter@1.0.0   ← exemption a, replaces ident (until 2027-03-31)
+  auth    hmac@1.0.0     ← exemption b, replaces ident (until 2027-03-31)
+response
+  custom  instead@1.0.0  ← exemption c, replaces respond (until 2027-03-31)
+contracts
+  none
+changes
+  2027-04-01  auth    hmac@1.0.0 removed                    ← exemption b expires
+  2027-04-01  auth    ident@1.0.0 replaces filter@1.0.0     ← exemptions a, b expire
+  2027-04-01  custom  respond@1.0.0 replaces instead@1.0.0  ← exemption c expires

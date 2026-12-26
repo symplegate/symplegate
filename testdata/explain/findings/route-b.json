@@ -236,14 +236,6 @@
       "message": "nothing: unknown field"
     },
     {
-      "code": "LOAD_DUPLICATE",
-      "severity": "error",
-      "file": "groups/billing/contracts/4.yaml",
-      "line": 5,
-      "column": 8,
-      "message": "Contract billing:app for billing:invoices is already defined at groups/billing/contracts/3.yaml:5:8"
-    },
-    {
       "code": "OVERRIDE_ENVIRONMENT",
       "severity": "error",
       "file": "groups/billing/group.prdo.yaml",

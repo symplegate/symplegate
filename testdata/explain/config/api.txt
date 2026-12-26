@@ -10,6 +10,7 @@ exemptions
 route default
 request
   custom  values@1.0.0  ← api; token changed from platform binding baseline; whole changed from platform binding baseline
+  custom  marked@1.0.0  ← api; both changed from platform binding baseline; spec from api.openapi (groups/billing/group.yaml:11)
   custom  empty         ← api (values@1.0.0)
   custom  filter@1.0.0  ← api
   custom  bare          ← api (filter@1.0.0)

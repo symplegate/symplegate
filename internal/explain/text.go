@@ -25,10 +25,10 @@ func (a *API) WriteText(w io.Writer) error {
 	var sections [][]string
 	for _, e := range a.Environments {
 		var before []string
-		for n, s := range a.shown(e) {
+		for _, s := range a.shown(e) {
 			head := text(fmt.Sprintf("%s in %s from %s", a.Name, e.Name, day(s.From)))
 			lines := a.section(e, s)
-			if n > 0 && slices.Equal(lines, before) {
+			if slices.Equal(lines, before) {
 				sections = append(sections, []string{head, "unchanged"})
 				continue
 			}
@@ -192,13 +192,21 @@ func bindingName(b *resolve.Binding) string {
 	return "platform binding " + b.FullName()
 }
 
-// exemptions lists the exemptions that apply to a shown route chain. None
-// does once the API is gone.
+// exemptions lists the exemptions that apply to a shown route chain: those
+// that remove an entry of a binding, and those that lift a prohibition of
+// one of its instances. None does once the API is gone.
 func exemptions(s *Slice) []string {
 	var all []*resolve.Exemption
 	if !s.API.Gone {
 		for _, c := range s.Chains {
-			all = append(all, c.Applied...)
+			for _, x := range c.Applied {
+				if !x.Allows() {
+					all = append(all, x)
+				}
+			}
+			for _, by := range c.Allowed {
+				all = append(all, by...)
+			}
 		}
 	}
 	slices.SortFunc(all, resolve.CompareExemptions)
@@ -274,10 +282,10 @@ func (a *API) origin(c *resolve.Chain, i *resolve.Instance, direction string) st
 		if x.replaced {
 			how = "changed"
 		}
-		parts = append(parts, fmt.Sprintf("%s %s from %s", x.path, how, entry(i, x.first)))
+		parts = append(parts, fmt.Sprintf("%s %s from %s", x.path(), how, entry(i, x.first)))
 	}
 	for _, f := range fields {
-		parts = append(parts, fmt.Sprintf("%s from %s (%s:%d)", f.path, f.Field(), f.Node.File, f.Node.Line))
+		parts = append(parts, fmt.Sprintf("%s from %s (%s:%d)", f.path(), f.Field(), f.Node.File, f.Node.Line))
 	}
 	for _, b := range i.PlacedBy[direction] {
 		parts = append(parts, "placed by "+bindingName(b))

@@ -295,7 +295,7 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	entries, lost, dropped, problems := c.dropped(r.route, true)
 	active := func(e *Entry) bool { return c.removed(e, r.route, false) != nil }
 	for _, x := range c.removers {
-		if x.ActiveAt(c.at) && x.OnRoute(r.route) && slices.ContainsFunc(c.requiredEntries, x.Removes) {
+		if x.ActiveAt(c.at) && x.OnRoute(r.route) && slices.ContainsFunc(slices.Concat(c.requiredEntries, c.lost), x.Removes) {
 			out.Applied = append(out.Applied, x)
 		}
 	}
@@ -377,13 +377,14 @@ func (c *chains) chain(r *routeEntries) *Chain {
 
 // skipped returns the instances of a route that exemptions with mode skip
 // removed, given its instances without any exemption, full, and those that it
-// has. One that entries of other levels keep is not among them, and neither is
-// one for which an exemption inserted a replacement.
+// has. One that entries of other levels keep, or whose id they now have, is
+// not among them, and neither is one for which an exemption inserted a
+// replacement.
 func (c *chains) skipped(route *model.Route, full []*Instance, has []*built) []Skipped {
 	var out []Skipped
 	for _, i := range full {
 		if slices.ContainsFunc(has, func(b *built) bool {
-			return slices.ContainsFunc(b.all, func(e *Entry) bool { return slices.Contains(i.all, e) })
+			return b.ID == i.ID || slices.ContainsFunc(b.all, func(e *Entry) bool { return slices.Contains(i.all, e) })
 		}) {
 			continue
 		}

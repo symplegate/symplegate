@@ -1,0 +1,5 @@
+billing:partly in prod from 2027-01-15
+not resolved, see findings
+
+findings
+groups/billing/group.yaml:27:15: error SCHEMA apis.partly.labels: must be a map

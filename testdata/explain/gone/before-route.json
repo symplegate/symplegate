@@ -58,6 +58,11 @@
                 },
                 {
                   "id": "ident",
+                  "exemption": "longer",
+                  "expires": "2027-06-30"
+                },
+                {
+                  "id": "ident",
                   "exemption": "same-day",
                   "expires": "2027-05-31"
                 }

@@ -1,0 +1,86 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [],
+              "request": [],
+              "response": []
+            }
+          ],
+          "contracts": [
+            {
+              "client": "sales:app",
+              "clientId": "app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              },
+              "credential": {
+                "path": "sales/app"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices default (in prod)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/2.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: group is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/3.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: environment is missing"
+    },
+    {
+      "code": "CLIENT_ID_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "clients.app: its clientId defaults to the name, and client other:app has the same clientId"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "groups/sales/syntax.yaml",
+      "line": 2,
+      "column": 1,
+      "message": "the file is not valid YAML"
+    }
+  ]
+}

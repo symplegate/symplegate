@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: {}
+spec:
+  owner: 3
+  clients: { app: { clientId: 3 } }
+  exemptions: { x: { reason: 3 } }
+  apis:
+    shop: { host: 3, plans: { gold: 3 }, routes: [{ path: 3 }] }

@@ -3,7 +3,7 @@
     {
       "environment": "prod",
       "from": "2027-06-01T00:00:00Z",
-      "until": "2027-08-01T00:00:00Z",
+      "until": "2027-07-01T00:00:00Z",
       "apis": [
         {
           "api": "billing:invoices",

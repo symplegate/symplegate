@@ -94,6 +94,9 @@ func (x *Exemption) target() (path, name string) {
 	return path, name
 }
 
+// Allows reports whether the exemption has mode allow.
+func (x *Exemption) Allows() bool { return x.Mode.V == modeAllow }
+
 // Outside reports whether the exemption of a group names an API outside the
 // subtree of the group (EXEMPTION_SCOPE).
 func (x *Exemption) Outside() bool {

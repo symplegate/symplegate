@@ -3,6 +3,6 @@ kind: Group
 metadata:
   name: sales
 spec:
-  owner: team-billing@example.com
+  owner: 3
   clients:
     app: {}

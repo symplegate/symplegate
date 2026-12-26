@@ -95,6 +95,16 @@ func (v *Value) Merged() bool {
 // definition marks x-type: credential.
 func (v *Value) Credential() bool { return v.credential }
 
+// Nodes returns the value in the resource that sets it, and of a map that
+// was merged property by property the one of every entry that holds it.
+func (v *Value) Nodes() []*source.Node {
+	out := []*source.Node{v.Node}
+	for _, h := range v.holders {
+		out = append(out, h.Node)
+	}
+	return out
+}
+
 // Field returns the field of the API that a value from x-from comes from,
 // such as api.openapi.
 func (v *Value) Field() string { return "api" + v.Path[strings.LastIndexByte(v.Path, '.'):] }

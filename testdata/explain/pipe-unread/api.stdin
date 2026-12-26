@@ -1,0 +1,29 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: {  }
+spec: {  }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: LabelDefinition
+metadata: {  }
+spec: {  }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+metadata: {  }
+spec: {  }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: {  }
+spec: {  }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Nothing
+metadata: {  }
+spec: {  }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Ruleset
+metadata: {  }
+spec: {  }

@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: a
+spec:
+  ref: filter
+  mode: skip
+  scope:
+    api: billing:invoices
+  reason: An example

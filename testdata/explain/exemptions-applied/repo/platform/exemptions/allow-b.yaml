@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: allow-b
+spec:
+  ref: logs
+  mode: allow
+  binding: forbid-b
+  scope:
+    api: billing:invoices
+  expires: 2027-03-31
+  reason: An example

@@ -13,3 +13,8 @@ spec:
       upstream: https://invoices.internal
       plans:
         gold: { rateLimit: { requests: 100, per: 1s, token: { credential: shared/limits } } }
+    reports:
+      host: reports.example.com
+      upstream: https://reports.internal
+      plans:
+        gold: { rateLimit: { requests: 1, per: 1s } }

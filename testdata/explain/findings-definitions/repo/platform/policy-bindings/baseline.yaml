@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: {}
+  require:
+    - { ref: filter@1 }
+    - { category: traffic, oneOf: [of-any, filter@1] }
+  place: [{ ref: placed, phase: pre-auth }]
+  reason: An example

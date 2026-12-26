@@ -1,0 +1,33 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route default
+request
+  custom  f0  ← api (values@1.0.0)
+  custom  f1  ← api (values@1.0.0)
+  custom  f2  ← api (values@1.0.0)
+  custom  f3  ← api (values@1.0.0)
+  custom  f4  ← api (values@1.0.0)
+  custom  f5  ← api (values@1.0.0)
+  custom  f6  ← api (values@1.0.0)
+  custom  f7  ← api (values@1.0.0)
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+groups/billing/group.yaml:20:27: error FILE_LOCATION apis.invoices.policies[2].config.file: the path is absolute; a path is relative to the file that names it
+groups/billing/group.yaml:23:27: error FILE_LOCATION apis.invoices.policies[3].config.file: the path is a URL; a path names a file inside the input
+groups/billing/group.yaml:26:27: error FILE_LOCATION apis.invoices.policies[4].config.file: the path holds a backslash; a path separates its segments with "/"
+groups/billing/group.yaml:29:27: error POLICY_FILE_NOT_FOUND apis.invoices.policies[5].config.file: the path names no file
+groups/billing/group.yaml:32:27: error POLICY_FILE_NOT_FOUND apis.invoices.policies[6].config.file: "groups/billing/files/policy-data/none.json" does not exist
+groups/billing/group.yaml:35:27: error POLICY_FILE_NOT_FOUND apis.invoices.policies[7].config.file: "groups/sales/x.json" does not exist

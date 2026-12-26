@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      policies:
+        - { ref: other@1, config: { auth: { zx81q-key: zx81q-value } } }
+        - { ref: whole@1, config: { a: 2 } }
+        - { ref: whole@1, id: whole-empty }
+        - { ref: api-field@1 }
+        - { ref: dotted@1, config: { limits.burst: 8, limits: { burst: 8 } } }

@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: dotted
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        limits.burst: { type: integer, x-merge: min }
+        limits: { type: object, properties: { burst: { type: integer, x-merge: override } } }
+        doc.url: { type: string, x-type: file, x-from: api.openapi }
+        doc: { type: object, default: {}, properties: { url: { type: string, x-type: file, x-from: api.openapi } } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

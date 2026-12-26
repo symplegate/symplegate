@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1
+kind: GroupOverride
+metadata:
+  group: a
+  environment: test
+spec:
+  apis: 3

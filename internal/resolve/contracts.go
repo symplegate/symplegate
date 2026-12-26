@@ -112,15 +112,17 @@ func (r *Resolver) Limit(c *model.Contract, a *model.API) *Limit {
 		return nil
 	}
 	out := &Limit{plan: plan.RateLimit.Node}
+	var marks *schema.ConfigSchema // also used with a DEF_MERGE
 	if d, st := r.ix.HighestDefinition(RateLimitName); st == index.Found {
-		if x := r.definition(d); x.rules != nil {
+		x := r.definition(d)
+		if marks = x.schema; x.rules != nil {
 			out.definition = x
 		}
 	}
-	v := r.limitValue(out.definition, plan.RateLimit)
+	v := r.limitValue(marks, plan.RateLimit)
 	if c.Overrides.Set() && c.Overrides.Node.Resolved().Kind == source.Mapping {
 		out.overrides = c.Overrides.Node
-		own := r.limitValue(out.definition, c.Overrides)
+		own := r.limitValue(marks, c.Overrides)
 		merged := *v
 		merged.Props = maps.Clone(v.Props)
 		for name, p := range own.Props {
@@ -139,16 +141,17 @@ func (r *Resolver) Limit(c *model.Contract, a *model.API) *Limit {
 	return out
 }
 
-// limitValue reads a rateLimit or overrides as a value.
-func (r *Resolver) limitValue(d *definition, v model.Value[any]) *Value {
+// limitValue reads a rateLimit or overrides as a value. marks is nil if
+// there is no configSchema that says which values are credentials and files.
+func (r *Resolver) limitValue(marks *schema.ConfigSchema, v model.Value[any]) *Value {
 	c := &entryConfig{credentials: map[*source.Node]bool{}, files: map[*source.Node]string{}}
-	if d != nil {
-		for _, loc := range d.schema.Credentials(v.V) {
+	if marks != nil {
+		for _, loc := range marks.Credentials(v.V) {
 			if _, n, ok := v.Node.At(loc); ok {
 				c.credentials[n] = true
 			}
 		}
-		paths, err := d.schema.Files(v.V, true)
+		paths, err := marks.Files(v.V, true)
 		must(err)
 		for _, loc := range paths {
 			if _, n, ok := v.Node.At(loc); ok {

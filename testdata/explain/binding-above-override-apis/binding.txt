@@ -1,0 +1,7 @@
+group binding a/b:own: An example
+prod: not resolved, see findings
+test: 1 API
+  a/b:x
+
+findings
+groups/a/group.prod.yaml:7:9: error SCHEMA apis: must be a map

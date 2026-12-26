@@ -1,0 +1,166 @@
+{
+  "models": [
+    {
+      "environment": "test",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2029-01-02T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales/orders:orders",
+          "labels": {
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "sales/orders",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 20,
+      "column": 16,
+      "message": "exemptions.full.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14"
+    },
+    {
+      "code": "EXEMPTION_WILDCARD",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 26,
+      "column": 14,
+      "message": "exemptions.wildcard.scope.api: no wildcard; an exemption names one api"
+    },
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 27,
+      "column": 16,
+      "message": "exemptions.wildcard.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14"
+    },
+    {
+      "code": "EXEMPTION_LEVEL",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 37,
+      "column": 12,
+      "message": "exemptions.test.ref: no binding of the group requires the policy, but binding baseline does; an exemption from it belongs on the platform"
+    },
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 42,
+      "column": 16,
+      "message": "exemptions.test.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 49,
+      "column": 22,
+      "message": "exemptions.misspelt.environments[0]: environment \"prdo\" does not exist"
+    },
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 50,
+      "column": 16,
+      "message": "exemptions.misspelt.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 57,
+      "column": 22,
+      "message": "exemptions.number.environments[0]: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 63,
+      "column": 13,
+      "message": "exemptions.none.scope: must be a map"
+    },
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 13,
+      "column": 16,
+      "message": "exemptions.bare.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14"
+    },
+    {
+      "code": "API_HOST_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 24,
+      "column": 13,
+      "message": "apis.orders.host: api billing:orders has the same host"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/exemptions/bare.yaml",
+      "line": 9,
+      "column": 10,
+      "message": "scope.api: must have the form <group-path>:<name>"
+    },
+    {
+      "code": "EXEMPTION_TOO_LONG",
+      "severity": "error",
+      "file": "platform/exemptions/bare.yaml",
+      "line": 10,
+      "column": 12,
+      "message": "expires: more than 180 days after the validation date; the latest allowed is 2027-07-14"
+    }
+  ]
+}

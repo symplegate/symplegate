@@ -146,7 +146,7 @@ func same(a, b *resolve.Instance) bool {
 	return a.Definition == b.Definition && slices.Equal(a.Directions, b.Directions) &&
 		a.Phases[model.Request] == b.Phases[model.Request] && a.Phases[model.Response] == b.Phases[model.Response] &&
 		slices.EqualFunc(a.Entries, b.Entries, func(x, y *resolve.Entry) bool {
-			return x.Entry == y.Entry && x.Binding == y.Binding && x.Exemption == y.Exemption
+			return x.Entry == y.Entry
 		})
 }
 

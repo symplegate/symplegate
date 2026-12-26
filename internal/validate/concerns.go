@@ -79,12 +79,17 @@ func leavesOut(p place, code finding.Code) bool {
 	return code == schema.CodeSchema && len(p.at) > 0 && (p.at[0] == "apiVersion" || p.at[0] == "kind")
 }
 
-// field returns a value of a document as it is written, nil if there is
-// none.
+// field returns a value of a document as it is written, given the keys that
+// lead to it, nil if there is none.
 func field(r *load.Resource, path ...string) *source.Node {
-	_, n, ok := r.Doc.Root.At(path)
-	if !ok {
-		return nil
+	n := r.Doc.Root
+	for _, key := range path {
+		if n.Kind != source.Mapping {
+			return nil
+		}
+		if _, n, _ = n.At([]string{key}); n == nil {
+			return nil
+		}
 	}
 	return n
 }
@@ -111,8 +116,9 @@ func memberOf(g *model.Group, name string) memberKey {
 type apiConcerns struct {
 	explained
 	group, api string
-	// routes holds the indexes of the shown routes, nil if all are.
-	routes map[int]bool
+	// routes holds the indexes of the shown routes for each list of routes
+	// that is used, by its position; nil if all are shown.
+	routes map[finding.Position]map[int]bool
 	// clients are the clients of the contracts of the API, by group.
 	clients map[string]map[string]bool
 	// chains is true if the API is resolved in a shown environment. Only then
@@ -120,7 +126,8 @@ type apiConcerns struct {
 	chains   bool
 	bindings map[memberKey]bool
 	policies map[memberKey]bool
-	// definitions are the versions that count, by name.
+	// definitions are the versions that count, by the names that an entry or
+	// an item of a binding refers to.
 	definitions map[string]map[string]bool
 	// versions are those of each definition name, used or left out.
 	versions map[string][]string
@@ -136,7 +143,7 @@ func newAPIConcerns(e explained, a *analysis, group, api string, chosen func(*mo
 		definitions: map[string]map[string]bool{}, versions: map[string][]string{},
 	}
 	if chosen != nil {
-		c.routes = map[int]bool{}
+		c.routes = map[finding.Position]map[int]bool{}
 	}
 	for _, r := range e.built.Loaded.Resources {
 		if r.Replaced || !r.Known || !r.HasID {
@@ -163,38 +170,45 @@ func newAPIConcerns(e explained, a *analysis, group, api string, chosen func(*mo
 			continue
 		}
 		x := g.APIs.V[api]
+		routes := x.Routes.V
 		if chosen != nil {
-			c.showRoutes(x, chosen)
+			routes = c.show(x, chosen(x))
 		}
 		if !ix.Base && resolve.Resolvable(ix, g, x) {
 			c.chains = true
-			c.collect(ix, a.resolved.resolvers[ix.Env], g, x)
+			c.collect(ix, a.resolved.resolvers[ix.Env], g, x, routes)
 		}
 	}
 	return c
 }
 
-// showRoutes adds the route that a request uses, and those that a SCHEMA
-// finding leaves out, because the request might use them.
-func (c *apiConcerns) showRoutes(a *model.API, chosen func(*model.API) *model.Route) {
-	var route *model.Route
-	if !a.Unknown {
-		route = chosen(a)
+// show adds the route that a request uses, nil for the default route, and
+// those that a SCHEMA finding leaves out, because the request might use them.
+// It returns them.
+func (c *apiConcerns) show(a *model.API, route *model.Route) []*model.Route {
+	if a.Routes.Node == nil {
+		return nil
 	}
+	list := pos(a.Routes.Node)
+	if c.routes[list] == nil {
+		c.routes[list] = map[int]bool{}
+	}
+	var out []*model.Route
 	for i, r := range a.Routes.V {
 		if r.Unknown || r == route {
-			c.routes[i] = true
+			c.routes[list][i] = true
+			out = append(out, r)
 		}
 	}
+	return out
 }
 
-// collect adds what the shown route chains of an API are built from in an
-// environment, before exemptions and drop leave anything out.
-func (c *apiConcerns) collect(ix *index.Index, r *resolve.Resolver, g *model.Group, a *model.API) {
+// collect adds what the shown route chains of an API, that of the default
+// route and those of routes, are built from in an environment, before
+// exemptions and drop leave anything out.
+func (c *apiConcerns) collect(ix *index.Index, r *resolve.Resolver, g *model.Group, a *model.API, routes []*model.Route) {
 	entry := func(from *model.Group, e *model.Entry) {
-		if e.Ref.Set() {
-			c.define(e.Ref.V, false)
-		}
+		c.define(e.Ref.V, false)
 		if e.Policy.Set() {
 			c.policy(ix, from, e.Policy.V)
 		}
@@ -215,42 +229,26 @@ func (c *apiConcerns) collect(ix *index.Index, r *resolve.Resolver, g *model.Gro
 			continue
 		}
 		entries(b.Group, b.Require.V)
-		if b.Forbid.V != nil {
-			for _, d := range b.Forbid.V.Definitions.V {
-				c.define(d.V, true)
-			}
+		for _, d := range b.Forbid.V.Definitions.V {
+			c.define(d.V, true)
 		}
 		for _, p := range b.Place.V {
 			c.define(p.Ref.V, true)
 		}
 	}
 	entries(g, a.Policies.V)
-	for i, route := range a.Routes.V {
-		if c.routes == nil || c.routes[i] {
-			entries(g, route.Policies.V)
-		}
+	for _, route := range routes {
+		entries(g, route.Policies.V)
 	}
 	for _, x := range r.Exemptions() {
-		if x.Path == g.Path && x.API == a.Name && x.In(ix.Env) && x.Replacement.Set() && c.covers(x, a) {
+		if x.Path == g.Path && x.API == a.Name && !x.Outside() && x.In(ix.Env) && x.Replacement.Set() &&
+			(x.OnRoute(nil) || slices.ContainsFunc(routes, x.OnRoute)) {
 			entry(x.Group, x.Replacement.V)
 		}
 	}
-	if a.Plans.Node != nil {
+	if len(a.Plans.V) > 0 {
 		c.version(resolve.RateLimitName, model.ValidVersion)
 	}
-}
-
-// covers reports whether an exemption covers a shown route of the API.
-func (c *apiConcerns) covers(x *resolve.Exemption, a *model.API) bool {
-	if x.OnRoute(nil) {
-		return true
-	}
-	for i, route := range a.Routes.V {
-		if (c.routes == nil || c.routes[i]) && x.OnRoute(route) {
-			return true
-		}
-	}
-	return false
 }
 
 // define adds the definitions that a reference names: the version to which
@@ -262,34 +260,29 @@ func (c *apiConcerns) define(ref string, bare bool) {
 	case r.Form != model.FormName:
 		c.version(r.Name, r.Matches)
 	case bare:
-		for _, v := range c.versions[r.Name] {
-			c.add(r.Name, v)
-		}
+		c.version(r.Name, nil)
 	}
 }
 
 // version adds the highest version of a definition that matches, also one
 // that the load stage leaves out. Without one, a version of another form
-// counts, because it may be the one that is meant.
+// counts, because it may be the one that is meant. With matches nil, every
+// version does.
 func (c *apiConcerns) version(name string, matches func(string) bool) {
 	best := ""
 	for _, v := range c.versions[name] {
-		if model.ValidVersion(v) && matches(v) && (best == "" || model.CompareVersions(v, best) > 0) {
+		if matches != nil && model.ValidVersion(v) && matches(v) && (best == "" || model.CompareVersions(v, best) > 0) {
 			best = v
 		}
 	}
-	for _, v := range c.versions[name] {
-		if v == best || best == "" && !model.ValidVersion(v) {
-			c.add(name, v)
-		}
-	}
-}
-
-func (c *apiConcerns) add(name, version string) {
 	if c.definitions[name] == nil {
 		c.definitions[name] = map[string]bool{}
 	}
-	c.definitions[name][version] = true
+	for _, v := range c.versions[name] {
+		if matches == nil || v == best || best == "" && !model.ValidVersion(v) {
+			c.definitions[name][v] = true
+		}
+	}
 }
 
 // policy adds the named policy that an entry in a group uses, or on the
@@ -322,9 +315,10 @@ func (c *apiConcerns) contract(r *load.Resource) bool {
 }
 
 // exemption reports whether an exemption is one for the API that can apply
-// in a shown environment, read as it is written: of the platform, or of a
-// group on the group path of the API. value returns a field of it.
-func (c *apiConcerns) exemption(group string, platform bool, value func(...string) *source.Node) bool {
+// in a shown environment, read as it is written at a place in a resource:
+// one of the platform, or of a group on the group path of the API.
+func (c *apiConcerns) exemption(r *load.Resource, at ...string) bool {
+	value := func(path ...string) *source.Node { return field(r, slices.Concat(at, path)...) }
 	if value("rule") != nil || !c.applies(value("environments")) {
 		return false
 	}
@@ -332,44 +326,22 @@ func (c *apiConcerns) exemption(group string, platform bool, value func(...strin
 	if !ok || strings.Contains(api, "*") {
 		return true
 	}
-	if !platform && !strings.Contains(api, ":") {
-		return group == c.group && api == c.api
+	if r.HasGroup && !strings.Contains(api, ":") {
+		return r.Group == c.group && api == c.api
 	}
 	g, name, ok := model.ParseReference(api)
 	return !ok || g == c.group && name == c.api
 }
 
-// groupExemption reads an exemption of a group in each shown environment,
-// where the override may set a field anew.
-func (c *apiConcerns) groupExemption(group, name string) bool {
-	in := func(kind model.Kind, env string) *load.Resource {
-		for _, r := range c.built.Loaded.Resources {
-			if !r.Replaced && !r.Left && r.Known && r.HasID && r.Kind == kind && r.Group == group && r.ID.Environment == env {
-				return r
-			}
-		}
-		return nil
-	}
-	base := in(model.KindGroup, "")
-	for env := range c.shown {
-		over := in(model.KindGroupOverride, env)
-		value := func(path ...string) *source.Node {
-			path = append([]string{"spec", "exemptions", name}, path...)
-			if over != nil {
-				if n := field(over, path...); n != nil {
-					return n
-				}
-			}
-			if base == nil {
-				return nil
-			}
-			return field(base, path...)
-		}
-		if c.exemption(group, false, value) {
-			return true
+// used returns the resource that is used in place of a copy that the load
+// stage leaves out, and r itself if there is none.
+func (e explained) used(r *load.Resource) *load.Resource {
+	for _, o := range e.built.Loaded.Resources {
+		if r.Left && !o.Left && !o.Replaced && o.HasID && o.ID == r.ID {
+			return o
 		}
 	}
-	return false
+	return r
 }
 
 // counts reports whether a finding at a place counts.
@@ -386,9 +358,9 @@ func (c *apiConcerns) counts(p place, x seen) bool {
 		if r.Kind == model.KindGroupOverride && !c.maybe(r.ID.Environment) {
 			return false
 		}
-		return model.Within(c.group, r.Group) && c.inGroup(r.Group, p.at, x) || c.client(p, x.Code)
+		return model.Within(c.group, r.Group) && c.inGroup(r, p.at, x) || c.client(p, x.Code)
 	case model.KindContract:
-		return c.contract(r)
+		return c.contract(c.used(r))
 	case model.KindEnvironment:
 		return c.shown[r.ID.Name]
 	case model.KindLabelDefinition:
@@ -396,7 +368,7 @@ func (c *apiConcerns) counts(p place, x seen) bool {
 	case model.KindPolicyBinding:
 		return c.bindings[memberKey{platform: true, name: r.ID.Name}] || c.chains && c.built.Base.Binding(nil, r.ID.Name) == index.Unknown
 	case model.KindExemption:
-		return c.exemption("", true, func(path ...string) *source.Node { return field(r, append([]string{"spec"}, path...)...) })
+		return c.exemption(c.used(r), "spec")
 	case model.KindPolicyDefinition:
 		return c.definitions[r.ID.Name][r.ID.Version]
 	case model.KindPolicy:
@@ -407,7 +379,7 @@ func (c *apiConcerns) counts(p place, x seen) bool {
 
 // inGroup reports whether a place in a group on the group path, or in an
 // override of it, counts.
-func (c *apiConcerns) inGroup(group string, at []string, x seen) bool {
+func (c *apiConcerns) inGroup(r *load.Resource, at []string, x seen) bool {
 	if len(at) < 3 || at[0] != "spec" {
 		return !has(at, "spec", "clients")
 	}
@@ -416,42 +388,38 @@ func (c *apiConcerns) inGroup(group string, at []string, x seen) bool {
 	case "clients", "rulesets":
 		return false
 	case "apis":
-		return group == c.group && name == c.api && c.inRoutes(at[3:], x)
+		return r.Group == c.group && name == c.api && c.inRoutes(r, at[3:], x)
 	case "policies":
-		return c.policies[memberKey{group: group, name: name}]
+		return c.policies[memberKey{group: r.Group, name: name}]
 	case "policyBindings":
-		return c.bindings[memberKey{group: group, name: name}]
+		return c.bindings[memberKey{group: r.Group, name: name}]
 	case "exemptions":
-		return c.groupExemption(group, name)
+		return c.exemption(r, at[:3]...)
 	}
 	return true
 }
 
 // inRoutes reports whether a place in the API lies outside the routes that
 // are not shown. A route with the path of an earlier one counts if either of
-// them is shown.
-func (c *apiConcerns) inRoutes(at []string, x seen) bool {
+// them is shown. Of a document that is not used, every route is, because it
+// is not known which one the request would use.
+func (c *apiConcerns) inRoutes(r *load.Resource, at []string, x seen) bool {
 	if c.routes == nil || len(at) < 2 || at[0] != "routes" {
 		return true
 	}
+	list := pos(field(r, "spec", "apis", c.api, "routes"))
 	i, err := strconv.Atoi(at[1])
-	if err != nil || c.routes[i] {
+	if err != nil || c.routes[list] == nil || c.routes[list][i] {
 		return true
 	}
-	if x.Code != codeAPIRouteDuplicate {
-		return false
-	}
-	for _, ix := range c.built.Variants() {
-		if ix.Base != x.base || !x.base && !slices.Contains(x.envs, ix.Env) {
-			continue
+	return x.Code == codeAPIRouteDuplicate && slices.ContainsFunc(c.built.Variants(), func(ix *index.Index) bool {
+		g := ix.Groups[c.group]
+		if g == nil || g.APIs.V[c.api] == nil {
+			return false
 		}
-		if g := ix.Groups[c.group]; g != nil && g.APIs.V[c.api] != nil {
-			if routes := g.APIs.V[c.api].Routes.V; i < len(routes) && c.routes[duplicated(routes, i)] {
-				return true
-			}
-		}
-	}
-	return false
+		routes := g.APIs.V[c.api].Routes
+		return routes.Node != nil && pos(routes.Node) == list && c.routes[list][duplicated(routes.V, i)]
+	})
 }
 
 // client reports whether a finding in a group, or in an override of it, is
@@ -468,7 +436,7 @@ func (c *apiConcerns) client(p place, code finding.Code) bool {
 	case has(p.at, "spec", "clients") && len(p.at) > 2:
 		return names[p.at[2]]
 	}
-	return has(p.at, "spec") && (len(p.at) == 1 || len(p.at) == 2 && p.at[1] == "clients") || leavesOut(p, code)
+	return code == schema.CodeSchema && (slices.Equal(p.at, []string{"spec"}) || slices.Equal(p.at, []string{"spec", "clients"})) || leavesOut(p, code)
 }
 
 // within reports whether a group in the subtree of another one counts: the
@@ -517,9 +485,9 @@ func (c *apiConcerns) unread(r *load.Resource) bool {
 	case model.KindPolicy:
 		return platform && c.chains
 	case model.KindPolicyBinding:
-		return platform && c.chains && c.applies(field(r, "spec", "environments"))
+		return platform && c.chains
 	case model.KindExemption:
-		return platform && c.exemption("", true, func(path ...string) *source.Node { return field(r, append([]string{"spec"}, path...)...) })
+		return platform && c.exemption(r, "spec")
 	}
 	return false
 }
@@ -551,7 +519,8 @@ func (c *bindingConcerns) counts(p place, x seen) bool {
 	}
 	r := p.res
 	if !r.Known || !r.HasID {
-		return bindingCode(x.Code) && c.unread(r)
+		inGroup := r.Kind == model.KindGroup || r.Kind == model.KindGroupOverride
+		return bindingCode(x.Code) && c.unread(r) && !(inGroup && inPart(p.at))
 	}
 	switch r.Kind {
 	case model.KindPolicyBinding:
@@ -639,7 +608,7 @@ func (c *bindingConcerns) unread(r *load.Resource) bool {
 		if !r.HasGroup {
 			return holdsGroup(r.File, c.within)
 		}
-		return c.within(r.Group) && holdsGroup(r.File, func(bound string) bool { return model.Within(r.Group, bound) })
+		return c.reaches(r.Group) && holdsGroup(r.File, func(bound string) bool { return model.Within(r.Group, bound) })
 	case r.Kind == model.KindLabelDefinition:
 		return holdsPlatform(r.File)
 	case r.Kind == model.KindPolicyBinding:

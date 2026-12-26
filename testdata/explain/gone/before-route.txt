@@ -5,6 +5,7 @@ request
 response
   none
 skipped ident ← exemption a (until 2027-02-28)
+skipped ident ← exemption longer (until 2027-06-30)
 skipped ident ← exemption same-day (until 2027-05-31)
 changes
   2027-06-01  every request gets 410  ← sunset

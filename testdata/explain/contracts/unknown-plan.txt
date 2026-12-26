@@ -1,0 +1,22 @@
+billing:reports in prod from 2027-01-15
+labels
+  gatewright.org/api      reports
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  none
+route default
+request
+  auth  ident@1.0.0  ← platform binding baseline
+response
+  none
+contracts
+  billing:batch  active
+changes
+  none
+
+findings
+groups/billing/contracts/9.yaml:6:9: error SCHEMA plan: must be a string
+groups/billing/group.prod.yaml:8:59: error CLIENT_CREDENTIAL_VERSION clients.batch.credential.version: only a vault secret store has versions (in prod)

@@ -1,0 +1,7 @@
+billing:invoices
+--env
+prod
+-f
+-
+-f
+drafts/syntax.yaml

@@ -1,0 +1,45 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route default
+request
+  none
+response
+  none
+contracts
+  sales:app  gold  active
+changes
+  none
+
+billing:invoices in test from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route default
+request
+  none
+response
+  none
+contracts
+  sales:app  gold  active
+changes
+  none
+
+findings
+groups/billing/group.yaml:11:7: warning RESOLVE_CONTRACTS_UNENFORCED apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices default (in prod, test)
+groups/sales/1.yaml:3:1: error SCHEMA metadata: group is missing
+groups/sales/2.yaml:3:1: error SCHEMA metadata: group is missing
+groups/sales/3.yaml:3:1: error SCHEMA metadata: environment is missing
+groups/sales/group.yaml:8:5: error CLIENT_ID_DUPLICATE clients.app: its clientId defaults to the name, and client other:app has the same clientId
+groups/sales/syntax.yaml:2:1: error LOAD_YAML the file is not valid YAML

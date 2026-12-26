@@ -1,0 +1,24 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route default
+request
+  none
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+groups/billing/group.yaml:11:7: error PLAN_NO_DEFINITION apis.invoices.plans: plans need a gwr-rate-limit definition, and none exists
+groups/billing/group.yaml:14:16: error REF_NOT_FOUND apis.invoices.policies[0].ref: definition "named" does not exist
+platform/policy-definitions/gwr-rate-limit.yaml:3:1: error SCHEMA metadata: version is missing
+platform/policy-definitions/named.yaml:3:1: error SCHEMA metadata: version is missing

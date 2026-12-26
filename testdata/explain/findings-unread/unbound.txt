@@ -30,6 +30,9 @@ groups/sales/contract-2.yaml:4:1: error SCHEMA spec: client is missing
 groups/sales/group-2.yaml:3:1: error SCHEMA metadata: name is missing
 groups/sales/kind.yaml:2:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
 groups/sales/syntax.yaml:2:1: error LOAD_YAML the file is not valid YAML
+platform/binding-2.yaml:3:1: error SCHEMA metadata: name is missing
+platform/binding-2.yaml:4:1: error SCHEMA spec: reason is missing
+platform/binding-2.yaml:4:1: error SCHEMA spec: selector is missing
 platform/binding.yaml:3:1: error SCHEMA metadata: name is missing
 platform/binding.yaml:4:1: error SCHEMA spec: reason is missing
 platform/binding.yaml:4:1: error SCHEMA spec: selector is missing

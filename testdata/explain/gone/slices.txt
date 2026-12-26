@@ -7,6 +7,7 @@ bindings
   platform binding baseline  An example
 exemptions
   a         until 2027-02-28  An example
+  longer    until 2027-06-30  An example
   same-day  until 2027-05-31  An example
 route /invoices
 request
@@ -14,6 +15,7 @@ request
 response
   none
 skipped ident ← exemption a (until 2027-02-28)
+skipped ident ← exemption longer (until 2027-06-30)
 skipped ident ← exemption same-day (until 2027-05-31)
 route default
 request
@@ -34,12 +36,14 @@ labels
 bindings
   platform binding baseline  An example
 exemptions
+  longer    until 2027-06-30  An example
   same-day  until 2027-05-31  An example
 route /invoices
 request
   custom  filter@1.0.0  ← api
 response
   none
+skipped ident ← exemption longer (until 2027-06-30)
 skipped ident ← exemption same-day (until 2027-05-31)
 route default
 request
@@ -61,6 +65,9 @@ bindings
 exemptions
   none
 every request gets 410 since 2027-06-01
+
+billing:invoices in prod from 2027-07-01
+unchanged
 
 billing:invoices in prod from 2027-08-01
 unchanged

@@ -61,14 +61,14 @@ func plain(v *resolve.Value) any {
 // secret reports whether a value is a credential, which is one value
 // whatever it contains.
 func (c *config) secret(v *resolve.Value, loc []string) bool {
-	return v.Credential() || c.know.Credential(v.Node) || c.secrets[locationKey(loc)]
+	return v.Credential() || slices.ContainsFunc(v.Nodes(), c.know.Credential) || c.secrets[locationKey(loc)]
 }
 
 // print returns the whole config for the JSON output.
 func (c *config) print() any { return c.printed(c.Value, nil) }
 
 func (c *config) printed(v *resolve.Value, loc []string) any {
-	if c.secret(v, loc) {
+	if c.secret(v, loc) && !empty(v, loc) {
 		return reference(v)
 	}
 	switch v.Node.Resolved().Kind {
@@ -95,6 +95,10 @@ func (c *config) printed(v *resolve.Value, loc []string) any {
 	return out
 }
 
+// empty reports whether a value is the config itself without any property,
+// which hides nothing.
+func empty(v *resolve.Value, loc []string) bool { return len(loc) == 0 && len(v.Props) == 0 }
+
 // reference is what is printed of a credential: { credential: <path> } as it
 // is, and nothing of any other value.
 func reference(v *resolve.Value) any {
@@ -118,7 +122,7 @@ func decimal(n *big.Rat) string {
 func (c *config) sources() any { return c.sourcesOf(c.Value, nil) }
 
 func (c *config) sourcesOf(v *resolve.Value, loc []string) any {
-	if secret := c.secret(v, loc); secret || !v.Merged() && len(loc) > 0 {
+	if secret := c.secret(v, loc); (secret || !v.Merged() && len(loc) > 0) && !empty(v, loc) {
 		return c.source(v, secret)
 	}
 	out := make(map[string]any, len(v.Props))
@@ -162,7 +166,7 @@ func values(props map[string]*resolve.Value) []*resolve.Value {
 
 // field is a value that x-from takes from a field of the API.
 type field struct {
-	path string
+	property
 	*resolve.Value
 }
 
@@ -171,24 +175,41 @@ func (c *config) fields() []field {
 	var out []field
 	var walk func(v *resolve.Value, loc []string)
 	walk = func(v *resolve.Value, loc []string) {
-		switch {
-		case c.secret(v, loc):
+		if v.Origin == resolve.FromAPI {
+			out = append(out, field{loc, v})
+		}
+		if c.secret(v, loc) {
 			return
-		case v.Origin == resolve.FromAPI:
-			out = append(out, field{strings.Join(loc, "."), v})
 		}
 		for name, p := range v.Props {
 			walk(p, below(loc, name))
 		}
 	}
 	walk(c.Value, nil)
-	slices.SortFunc(out, func(a, b field) int { return cmp.Compare(a.path, b.path) })
+	slices.SortFunc(out, func(a, b field) int { return a.compare(b.property) })
 	return out
+}
+
+// property is the location of a value in a config.
+type property []string
+
+// path names the property in the text output.
+func (p property) path() string {
+	if len(p) == 0 {
+		return "config"
+	}
+	return strings.Join(p, ".")
+}
+
+// compare orders properties by their paths. Two can have the same one,
+// because a key can hold a dot.
+func (p property) compare(o property) int {
+	return cmp.Or(cmp.Compare(p.path(), o.path()), slices.Compare(p, o))
 }
 
 // change is a property that a lower level changed.
 type change struct {
-	path string
+	property
 	// first is the entry that set the property first; replaced is true if a
 	// lower level may set any value, and false if it can only narrow it.
 	first    *resolve.Entry
@@ -220,10 +241,10 @@ func (c *config) changes() []change {
 			return ok
 		})]
 		if last.Below(first) {
-			out = append(out, change{strings.Join(loc, "."), first, secret || v.Mode == "override"})
+			out = append(out, change{loc, first, secret || v.Mode == "override"})
 		}
 	}
 	walk(c.Value, nil)
-	slices.SortFunc(out, func(a, b change) int { return cmp.Compare(a.path, b.path) })
+	slices.SortFunc(out, func(a, b change) int { return a.compare(b.property) })
 	return out
 }

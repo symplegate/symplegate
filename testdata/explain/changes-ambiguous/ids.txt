@@ -15,7 +15,6 @@ request
   custom  audit        ← api (logs@1.0.0)
 response
   custom  audit        ← api (logs@1.0.0)
-skipped audit ← exemption c (until 2027-03-31)
 skipped filter ← exemption d (until 2027-04-30)
 contracts
   none

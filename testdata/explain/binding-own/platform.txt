@@ -1,0 +1,13 @@
+platform binding own
+prod: not resolved, see findings
+test: not resolved, see findings
+
+findings
+groups/billing/group.test.yaml:8:5: error OVERRIDE_STRUCTURE apis.nothing: does not exist in the Group; an override cannot add it
+groups/billing/group.yaml:33:28: error API_ENVIRONMENT apis.invoices.environments[1]: environment "prdo" does not exist
+groups/billing/group.yaml:37:14: error SCHEMA apis.reports.plans: must be a map
+groups/billing/group.yaml:38:15: error SCHEMA apis.reports.routes: must be a list
+groups/billing/group.yaml:39:17: error SCHEMA apis.reports.policies: must be a list
+groups/billing/group.yaml:43:17: error LABEL_RESERVED apis.orders.labels: key "gatewright.org/x" has the prefix gatewright.org/, which is reserved for built-in labels
+platform/policy-bindings/own.yaml:8:54: error SCHEMA require[1].id: must be a string
+platform/policy-bindings/own.yaml:9:11: error SCHEMA reason: must be a string

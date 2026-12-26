@@ -1,0 +1,26 @@
+billing:reports in prod from 2027-01-15
+labels
+  gatewright.org/api      reports
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding forbid-a  An example
+  platform binding forbid-b  An example
+  platform binding lost      An example
+exemptions
+  skip  until 2027-03-31  An example
+route default
+request
+  custom  filter@1.0.0  ← api
+response
+  none
+contracts
+  none
+changes
+  2027-04-01  custom  filter@1.0.0 removed           ← exemption skip expires
+  2027-04-01  custom  filter#3 (filter@1.0.0) added  ← exemption skip expires
+
+findings
+groups/billing/group.yaml:24:16: error RESOLVE_AMBIGUOUS apis.reports.policies[0].ref: could belong to several instances of its definition, see binding lost; an id solves this on billing:reports default from 2027-04-01 (in prod)
+platform/policy-bindings/lost.yaml:7:20: error REF_VERSION require[0].ref: definition "filter" has no version that matches filter@9
+platform/policy-bindings/lost.yaml:7:39: error REF_VERSION require[1].ref: definition "filter" has no version that matches filter@9

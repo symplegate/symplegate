@@ -15,7 +15,6 @@ changes
 
 findings
 groups/billing/contracts/1.yaml:7:3: error SCHEMA nothing: unknown field
-groups/billing/contracts/4.yaml:5:8: error LOAD_DUPLICATE Contract billing:app for billing:invoices is already defined at groups/billing/contracts/3.yaml:5:8
 groups/billing/group.prdo.yaml:5:16: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
 groups/billing/group.prdo.yaml:7:3: error SCHEMA nothing: unknown field
 groups/billing/group.prod.yaml:8:22: error SCHEMA clients.app.clientId: must be a string

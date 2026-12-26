@@ -1,0 +1,26 @@
+{
+  "binding": "a/b:own",
+  "environments": [
+    {
+      "environment": "prod",
+      "apis": []
+    },
+    {
+      "environment": "test",
+      "count": 1,
+      "apis": [
+        "a/b:x"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/a/group.prod.yaml",
+      "line": 7,
+      "column": 9,
+      "message": "apis: must be a map"
+    }
+  ]
+}
