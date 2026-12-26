@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_GROUP_NOT_LISTED",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 52,
+      "message": "apis.groups: does not list group \"sales\", of which the selector matches an API (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_GROUP_NOT_LISTED",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 52,
+      "message": "apis.groups: does not list group \"sales/orders\", of which the selector matches an API (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 8
+  }
+}

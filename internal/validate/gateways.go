@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/gateway"
@@ -14,7 +13,8 @@ import (
 	"github.com/andreaseri/gatewright/internal/trust"
 )
 
-// The codes of the rules on a gateway itself (spec 011, Findings).
+// The codes of the rules on a gateway itself (spec 011, Findings); those on
+// the APIs behind it are in gatewayapis.go.
 var (
 	codeGatewayAgentVersion        = finding.Define("GATEWAY_AGENT_VERSION")
 	codeGatewayPort                = finding.Define("GATEWAY_PORT")
@@ -291,13 +291,4 @@ func (f *files) gatewayCA(ix *index.Index, _ *index.RuleContext) []finding.Findi
 		return []finding.Finding{at(codeGatewayCA, ca.Node, units, "%s: %q is no file of CA certificates: %s", ca.Path, res.Written, certificateProblems[p])}
 	}
 	return nil
-}
-
-// bundleSuffix writes the bundles of an environment in a message.
-func bundleSuffix(env string, bundles []string) string {
-	items := make([]string, len(bundles))
-	for i, b := range slices.Sorted(slices.Values(bundles)) {
-		items[i] = env + "/" + b
-	}
-	return strings.Join(items, ", ")
 }

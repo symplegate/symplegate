@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/audit/1.0.0.yaml",
+      "line": 14,
+      "column": 11,
+      "message": "implementation.type: must be one of envoy, wasm, extProc, extAuthz"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

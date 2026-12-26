@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_POLICY_CONTAINER",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 42,
+      "message": "policyContainers[1]: definition \"audit\" has no local block, so no container runs it"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 8
+  }
+}

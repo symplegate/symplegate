@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 4,
+      "column": 9,
+      "message": "policyContainers: names no definition with the service \"gwr-wsdl-validation-1-0-0\", which a policy of an API needs on 2 routes (first: billing:credits default) (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

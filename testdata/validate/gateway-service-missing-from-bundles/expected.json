@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/no-wsdl.yaml",
+      "line": 4,
+      "column": 111,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "platform/policy-bindings/validate.yaml",
+      "line": 4,
+      "column": 40,
+      "message": "require[0].ref: needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on billing:invoices default from 2027-07-01 (in prod/finance, test/finance)"
+    },
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "platform/policy-bindings/validate.yaml",
+      "line": 4,
+      "column": 40,
+      "message": "require[0].ref: needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on sales:offers default (in prod/sales, test/sales)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 10
+  }
+}

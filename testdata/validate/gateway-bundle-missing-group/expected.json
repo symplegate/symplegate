@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_BUNDLE_MISSING",
+      "severity": "error",
+      "file": "groups/support/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.tickets: gateway main serves this API, but none of its bundles contains group \"support\" (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_MISSING",
+      "severity": "error",
+      "file": "groups/support/group.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "apis.chats: gateway main serves this API, but none of its bundles contains group \"support\" (in test)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 1
+  }
+}

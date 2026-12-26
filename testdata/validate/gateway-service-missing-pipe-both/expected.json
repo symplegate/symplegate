@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 9,
+      "column": 3,
+      "message": "policyContainers: names no definition with the service \"gwr-oas-validation-1-0-0\", which a policy of an API needs on billing:invoices default (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

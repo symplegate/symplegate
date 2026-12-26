@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_BUNDLE_MISSING",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 9,
+      "column": 3,
+      "message": "bundles: no bundle contains group \"sales\", of which the gateway serves an API (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_PORT",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 27,
+      "message": "listener.port: the agent listens on this port (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 2
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 153,
+      "message": "apis.invoices.routes[0].policies[0].ref: needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on billing:invoices /a (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 9,
+      "column": 129,
+      "message": "apis.credits.policies[0].ref: needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on 2 routes (first: billing:credits /a) (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

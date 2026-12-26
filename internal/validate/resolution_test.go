@@ -8,6 +8,7 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/andreaseri/gatewright/internal/source"
 )
 
 // A cause is one finding at its first place in scope, whatever the
@@ -126,5 +127,56 @@ func TestResolvedByScope(t *testing.T) {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// A route chain has each finding once, in the first slice that has it. In a
+// later slice only another place is added, and it does not begin on that day
+// then; the place of a requirement moves without a second finding (spec 002,
+// Validation of all slices).
+func TestRecord(t *testing.T) {
+	node := func(line int) *source.Node { return &source.Node{File: "x.yaml", Line: line, Column: 1} }
+	problem := func(from, policy, lacks string, lines ...int) chainProblem {
+		p := &resolve.Problem{Code: "RESOLVE_CONFLICT", Policy: policy, Lacks: lacks}
+		for _, l := range lines {
+			p.Places = append(p.Places, resolve.Place{Node: node(l)})
+		}
+		return chainProblem{Problem: p, from: from, ended: []*resolve.Exemption{{}}}
+	}
+	for _, tt := range []struct {
+		name string
+		add  []chainProblem
+		want string // the lines of the places, with "known" or the day
+	}{
+		{"the same later", []chainProblem{problem("", "p", "", 1, 2), problem("2027-07-01", "p", "", 1, 2)}, "[1 2] "},
+		{"another first place later", []chainProblem{problem("", "p", "", 1, 2), problem("2027-07-01", "p", "", 3, 2)}, "[1 2] ; [3 2] 2027-07-01"},
+		{"another second place later", []chainProblem{problem("", "p", "", 1, 2), problem("2027-07-01", "p", "", 1, 3)}, "[1 2] ; [1 3] known"},
+		{"another place on the same day", []chainProblem{problem("", "p", "", 1, 2), problem("", "p", "", 1, 3)}, "[1 2] ; [1 3] "},
+		{"a fact at another place", []chainProblem{problem("", "p", "user", 1), problem("2027-07-01", "p", "user", 2)}, "[1] ; [2] known"},
+		{"a requirement at another place", []chainProblem{problem("", "", "auth", 1), problem("2027-07-01", "", "auth", 2)}, "[1] "},
+	} {
+		var out []chainProblem
+		r := newRecord(&out)
+		for _, p := range tt.add {
+			r.add(p)
+		}
+		var got []string
+		for _, p := range out {
+			var lines []int
+			for _, pl := range p.Places {
+				lines = append(lines, pl.Node.Line)
+			}
+			when := p.from
+			if p.known {
+				when = "known"
+			}
+			if p.known == (p.ended != nil) {
+				t.Errorf("%s: known is %v with %d exemptions that ended", tt.name, p.known, len(p.ended))
+			}
+			got = append(got, fmt.Sprintf("%v %s", lines, when))
+		}
+		if s := strings.Join(got, "; "); s != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.name, s, tt.want)
+		}
 	}
 }

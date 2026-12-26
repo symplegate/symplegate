@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_GROUP_NOT_LISTED",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.offers: gateway main selects this API, but its apis.groups does not list group \"sales\" (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_GROUP_NOT_LISTED",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "apis.quotes: gateway main selects this API, but its apis.groups does not list group \"sales\" (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_GROUP_NOT_LISTED",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.orders: gateway main selects this API, but its apis.groups does not list group \"sales/orders\" (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 2
+  }
+}

@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: support
+spec:
+  owner: support@example.com
+  apis:
+    chats: { host: chats.example.com, upstream: https://chats.internal, labels: { exposure: external }, environments: [test] }

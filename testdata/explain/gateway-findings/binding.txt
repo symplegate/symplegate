@@ -1,0 +1,7 @@
+platform binding validate: An example
+prod: 2 APIs
+  billing:credits
+  billing:invoices
+test: 2 APIs
+  billing:credits
+  billing:invoices
