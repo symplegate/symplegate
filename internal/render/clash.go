@@ -23,25 +23,30 @@ type Clash struct {
 func Clashes(a *resolve.API) []Clash {
 	var out []Clash
 	for _, c := range a.Chains {
-		if !c.OrderKnown() {
+		if c.OrderKnown() {
+			out = append(out, clashes(c)...)
+		}
+	}
+	return out
+}
+
+func clashes(c *resolve.Chain) []Clash {
+	var out []Clash
+	var whole []*resolve.Instance
+	for _, i := range c.Instances {
+		switch {
+		case i.Adapter == nil || len(i.Adapter.Directions) < 2 || i.Adapter.Single:
+			continue
+		case len(i.Directions) < 2:
+			out = append(out, Clash{Chain: c, Later: i})
 			continue
 		}
-		var whole []*resolve.Instance
-		for _, i := range c.Instances {
-			switch {
-			case i.Adapter == nil || len(i.Adapter.Directions) < 2 || i.Adapter.Single:
-				continue
-			case len(i.Directions) < 2:
-				out = append(out, Clash{Chain: c, Later: i})
-				continue
+		for _, o := range whole {
+			if Before(c, o, i, model.Request) == Before(c, o, i, model.Response) {
+				out = append(out, Clash{c, i, o})
 			}
-			for _, o := range whole {
-				if Before(c, o, i, model.Request) == Before(c, o, i, model.Response) {
-					out = append(out, Clash{c, i, o})
-				}
-			}
-			whole = append(whole, i)
 		}
+		whole = append(whole, i)
 	}
 	return out
 }

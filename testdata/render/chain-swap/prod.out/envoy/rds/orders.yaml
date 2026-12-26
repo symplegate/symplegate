@@ -1,0 +1,84 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "orders"
+    "virtual_hosts":
+      - "domains":
+          - "orders.example.com"
+        "name": "orders---orders"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "path_separated_prefix": "/import"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "orders:orders"
+            "name": "orders:orders /import"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---orders---orders"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-01":
+                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                "disabled": true
+              "slot-03":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "gwr-size-limit"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
+                        "max_request_bytes": 5000
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "orders:orders"
+            "name": "orders:orders default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---orders---orders"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-size-limit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
+                    "max_request_bytes": 5000
+          "slot-02":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-rate-limit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                    "filter_enabled":
+                      "default_value":
+                        "numerator": 100
+                    "filter_enforced":
+                      "default_value":
+                        "numerator": 100
+                    "response_headers_to_add":
+                      - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                        "header":
+                          "key": "retry-after"
+                          "value": "1"
+                    "stat_prefix": "orders---orders"
+                    "token_bucket":
+                      "fill_interval": "1s"
+                      "max_tokens": 10
+                      "tokens_per_fill": 10

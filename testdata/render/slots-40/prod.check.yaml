@@ -1,0 +1,1542 @@
+"bootstrap_extensions":
+  - "name": "envoy.bootstrap.internal_listener"
+    "typed_config":
+      "@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"
+"layered_runtime":
+  "layers":
+    - "name": "gwr"
+      "static_layer":
+        "re2.max_program_size.error_level": 1000
+"static_resources":
+  "clusters":
+    - "circuit_breakers":
+        "thresholds":
+          - "max_connections": 4294967295
+            "max_pending_requests": 4294967295
+            "max_requests": 4294967295
+      "connect_timeout": "5s"
+      "load_assignment":
+        "cluster_name": "hcm---billing"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "envoy_internal_address":
+                      "server_listener_name": "billing"
+      "name": "hcm---billing"
+      "type": "STATIC"
+    - "circuit_breakers":
+        "thresholds":
+          - "max_connections": 4294967295
+            "max_pending_requests": 4294967295
+            "max_requests": 4294967295
+      "connect_timeout": "5s"
+      "load_assignment":
+        "cluster_name": "hcm---open"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "envoy_internal_address":
+                      "server_listener_name": "open"
+      "name": "hcm---open"
+      "type": "STATIC"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
+        "cluster_name": "upstream---billing---invoices"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "orders.internal"
+                      "port_value": 80
+      "name": "upstream---billing---invoices"
+      "type": "STRICT_DNS"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
+        "cluster_name": "upstream---open---status"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "orders.internal"
+                      "port_value": 80
+      "name": "upstream---open---status"
+      "type": "STRICT_DNS"
+  "listeners":
+    - "filter_chains":
+        - "filters":
+            - "name": "envoy.filters.network.http_connection_manager"
+              "typed_config":
+                "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+                "common_http_protocol_options":
+                  "max_headers_count": 110
+                "http_filters":
+                  - "name": "slot-01"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-02"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-03"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-04"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-05"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-06"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-07"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-08"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-09"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-10"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-11"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-12"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-13"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-14"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-15"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-16"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-17"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-18"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-19"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-20"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-21"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-22"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-23"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-24"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-25"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-26"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-27"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-28"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-29"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-30"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-31"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-32"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-33"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-34"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-35"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-36"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-37"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-38"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-39"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-40"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "envoy.filters.http.router"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"
+                      "suppress_envoy_headers": true
+                "local_reply_config":
+                  "body_format":
+                    "content_type": "application/problem+json"
+                    "json_format":
+                      "code": "%LOCAL_REPLY_BODY%"
+                      "requestId": "%REQ(x-request-id)%"
+                      "status": "%RESPONSE_CODE%"
+                    "omit_empty_values": true
+                  "mappers":
+                    - "body":
+                        "inline_string": "unknown_host"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'route_not_found'"
+                    - "body":
+                        "inline_string": "policy_unavailable"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error')"
+                      "status_code": 503
+                    - "body":
+                        "inline_string": "token_invalid"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details.startsWith('jwt_authn_access_denied')"
+                      "status_code": 401
+                    - "body":
+                        "inline_string": "access_denied"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    - "body":
+                        "inline_string": "rate_limited"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'local_rate_limited'"
+                    - "body":
+                        "inline_string": "request_too_large"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'request_payload_too_large'"
+                    - "body":
+                        "inline_string": "upstream_unavailable"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started')"
+                    - "body":
+                        "inline_string": "upstream_timeout"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    - "body":
+                        "inline_string": "idle_timeout"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'stream_idle_timeout'"
+                    - "body":
+                        "inline_string": "gateway_overloaded"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'overload'"
+                    - "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.')"
+                    - "body":
+                        "inline_string": "gateway_error"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "true"
+                "max_request_headers_kb": 64
+                "merge_slashes": true
+                "normalize_path": true
+                "original_ip_detection_extensions":
+                  - "name": "envoy.http.original_ip_detection.custom_header"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.http.original_ip_detection.custom_header.v3.CustomHeaderConfig"
+                      "allow_extension_to_set_address_as_trusted": true
+                      "header_name": "x-envoy-external-address"
+                "path_with_escaped_slashes_action": "REJECT_REQUEST"
+                "route_config":
+                  "ignore_path_parameters_in_path_matching": true
+                  "name": "billing---40"
+                  "virtual_hosts":
+                    - "domains":
+                        - "invoices.example.com"
+                      "name": "billing---invoices"
+                      "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
+                        - "match":
+                            "path_separated_prefix": "/import"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "billing:invoices"
+                          "name": "billing:invoices /import"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---billing---invoices"
+                            "host_rewrite_literal": "orders.internal"
+                            "timeout": "15s"
+                          "typed_per_filter_config":
+                            "slot-01":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-01"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 1
+                                        "tokens_per_fill": 1
+                            "slot-02":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-02"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 2
+                                        "tokens_per_fill": 2
+                            "slot-03":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-03"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 3
+                                        "tokens_per_fill": 3
+                            "slot-04":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-04"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 4
+                                        "tokens_per_fill": 4
+                            "slot-05":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-05"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 5
+                                        "tokens_per_fill": 5
+                            "slot-06":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-06"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 6
+                                        "tokens_per_fill": 6
+                            "slot-07":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-07"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 7
+                                        "tokens_per_fill": 7
+                            "slot-08":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-08"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 8
+                                        "tokens_per_fill": 8
+                            "slot-09":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-09"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 9
+                                        "tokens_per_fill": 9
+                            "slot-10":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-10"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 10
+                                        "tokens_per_fill": 10
+                            "slot-11":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-11"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 11
+                                        "tokens_per_fill": 11
+                            "slot-12":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-12"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 12
+                                        "tokens_per_fill": 12
+                            "slot-13":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-13"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 13
+                                        "tokens_per_fill": 13
+                            "slot-14":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-14"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 14
+                                        "tokens_per_fill": 14
+                            "slot-15":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-15"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 15
+                                        "tokens_per_fill": 15
+                            "slot-16":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-16"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 16
+                                        "tokens_per_fill": 16
+                            "slot-17":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-17"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 17
+                                        "tokens_per_fill": 17
+                            "slot-18":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-18"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 18
+                                        "tokens_per_fill": 18
+                            "slot-19":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-19"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 19
+                                        "tokens_per_fill": 19
+                            "slot-20":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-20"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 20
+                                        "tokens_per_fill": 20
+                            "slot-21":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-21"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 21
+                                        "tokens_per_fill": 21
+                            "slot-22":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-22"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 22
+                                        "tokens_per_fill": 22
+                            "slot-23":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-23"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 23
+                                        "tokens_per_fill": 23
+                            "slot-24":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-24"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 24
+                                        "tokens_per_fill": 24
+                            "slot-25":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-25"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 25
+                                        "tokens_per_fill": 25
+                            "slot-26":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-26"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 26
+                                        "tokens_per_fill": 26
+                            "slot-27":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-27"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 27
+                                        "tokens_per_fill": 27
+                            "slot-28":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-28"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 28
+                                        "tokens_per_fill": 28
+                            "slot-29":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-29"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 29
+                                        "tokens_per_fill": 29
+                            "slot-30":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-30"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 30
+                                        "tokens_per_fill": 30
+                            "slot-31":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-31"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 31
+                                        "tokens_per_fill": 31
+                            "slot-32":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-32"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 32
+                                        "tokens_per_fill": 32
+                            "slot-33":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "limit-33"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                      "filter_enabled":
+                                        "default_value":
+                                          "numerator": 100
+                                      "filter_enforced":
+                                        "default_value":
+                                          "numerator": 100
+                                      "response_headers_to_add":
+                                        - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                                          "header":
+                                            "key": "retry-after"
+                                            "value": "1"
+                                      "stat_prefix": "billing---invoices"
+                                      "token_bucket":
+                                        "fill_interval": "1s"
+                                        "max_tokens": 33
+                                        "tokens_per_fill": 33
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "billing:invoices"
+                          "name": "billing:invoices default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---billing---invoices"
+                            "host_rewrite_literal": "orders.internal"
+                            "timeout": "15s"
+                "server_header_transformation": "PASS_THROUGH"
+                "stat_prefix": "billing"
+                "stream_idle_timeout": "300s"
+                "strip_any_host_port": true
+                "use_remote_address": false
+      "internal_listener": {}
+      "name": "billing"
+    - "address":
+        "socket_address":
+          "address": "0.0.0.0"
+          "port_value": 8080
+      "filter_chains":
+        - "filters":
+            - "name": "envoy.filters.network.http_connection_manager"
+              "typed_config":
+                "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+                "common_http_protocol_options":
+                  "idle_timeout": "3600s"
+                "http2_protocol_options":
+                  "initial_connection_window_size": 1048576
+                  "initial_stream_window_size": 65536
+                  "max_concurrent_streams": 100
+                  "override_stream_error_on_invalid_http_message": true
+                "http_filters":
+                  - "name": "envoy.filters.http.router"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"
+                      "suppress_envoy_headers": true
+                "local_reply_config":
+                  "body_format":
+                    "content_type": "application/problem+json"
+                    "json_format":
+                      "code": "%LOCAL_REPLY_BODY%"
+                      "requestId": "%REQ(x-request-id)%"
+                      "status": "%RESPONSE_CODE%"
+                    "omit_empty_values": true
+                  "mappers":
+                    - "body":
+                        "inline_string": "unknown_host"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'route_not_found'"
+                    - "body":
+                        "inline_string": "policy_unavailable"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error')"
+                      "status_code": 503
+                    - "body":
+                        "inline_string": "token_invalid"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details.startsWith('jwt_authn_access_denied')"
+                      "status_code": 401
+                    - "body":
+                        "inline_string": "access_denied"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    - "body":
+                        "inline_string": "rate_limited"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'local_rate_limited'"
+                    - "body":
+                        "inline_string": "request_too_large"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'request_payload_too_large'"
+                    - "body":
+                        "inline_string": "upstream_unavailable"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started')"
+                    - "body":
+                        "inline_string": "upstream_timeout"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    - "body":
+                        "inline_string": "idle_timeout"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'stream_idle_timeout'"
+                    - "body":
+                        "inline_string": "gateway_overloaded"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'overload'"
+                    - "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.')"
+                    - "body":
+                        "inline_string": "gateway_error"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "true"
+                "merge_slashes": true
+                "normalize_path": true
+                "path_with_escaped_slashes_action": "REJECT_REQUEST"
+                "request_headers_timeout": "10s"
+                "route_config":
+                  "name": "gwr---ingress"
+                  "request_headers_to_remove":
+                    - "x-forwarded-host"
+                  "virtual_hosts":
+                    - "domains":
+                        - "invoices.example.com"
+                      "name": "billing---invoices"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---billing"
+                            "timeout": "0s"
+                    - "domains":
+                        - "status.example.com"
+                      "name": "open---status"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---open"
+                            "timeout": "0s"
+                "server_header_transformation": "PASS_THROUGH"
+                "stat_prefix": "gwr---ingress"
+                "stream_flush_timeout": "300s"
+                "stream_idle_timeout": "0s"
+                "strip_any_host_port": true
+                "use_remote_address": true
+                "xff_num_trusted_hops": 1
+      "name": "gwr---ingress"
+      "per_connection_buffer_limit_bytes": 32768
+    - "filter_chains":
+        - "filters":
+            - "name": "envoy.filters.network.http_connection_manager"
+              "typed_config":
+                "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+                "common_http_protocol_options":
+                  "max_headers_count": 110
+                "http_filters":
+                  - "name": "slot-01"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-02"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-03"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-04"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-05"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-06"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-07"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-08"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-09"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-10"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-11"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-12"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-13"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-14"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-15"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-16"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-17"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-18"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-19"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-20"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-21"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-22"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-23"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-24"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-25"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-26"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-27"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-28"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-29"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-30"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-31"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-32"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "envoy.filters.http.router"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"
+                      "suppress_envoy_headers": true
+                "local_reply_config":
+                  "body_format":
+                    "content_type": "application/problem+json"
+                    "json_format":
+                      "code": "%LOCAL_REPLY_BODY%"
+                      "requestId": "%REQ(x-request-id)%"
+                      "status": "%RESPONSE_CODE%"
+                    "omit_empty_values": true
+                  "mappers":
+                    - "body":
+                        "inline_string": "unknown_host"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'route_not_found'"
+                    - "body":
+                        "inline_string": "policy_unavailable"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error')"
+                      "status_code": 503
+                    - "body":
+                        "inline_string": "token_invalid"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details.startsWith('jwt_authn_access_denied')"
+                      "status_code": 401
+                    - "body":
+                        "inline_string": "access_denied"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    - "body":
+                        "inline_string": "rate_limited"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'local_rate_limited'"
+                    - "body":
+                        "inline_string": "request_too_large"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'request_payload_too_large'"
+                    - "body":
+                        "inline_string": "upstream_unavailable"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started')"
+                    - "body":
+                        "inline_string": "upstream_timeout"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    - "body":
+                        "inline_string": "idle_timeout"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'stream_idle_timeout'"
+                    - "body":
+                        "inline_string": "gateway_overloaded"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'overload'"
+                    - "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.')"
+                    - "body":
+                        "inline_string": "gateway_error"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "true"
+                "max_request_headers_kb": 64
+                "merge_slashes": true
+                "normalize_path": true
+                "original_ip_detection_extensions":
+                  - "name": "envoy.http.original_ip_detection.custom_header"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.http.original_ip_detection.custom_header.v3.CustomHeaderConfig"
+                      "allow_extension_to_set_address_as_trusted": true
+                      "header_name": "x-envoy-external-address"
+                "path_with_escaped_slashes_action": "REJECT_REQUEST"
+                "route_config":
+                  "ignore_path_parameters_in_path_matching": true
+                  "name": "open"
+                  "virtual_hosts":
+                    - "domains":
+                        - "status.example.com"
+                      "name": "open---status"
+                      "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "open:status"
+                          "name": "open:status default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---open---status"
+                            "host_rewrite_literal": "orders.internal"
+                            "timeout": "15s"
+                "server_header_transformation": "PASS_THROUGH"
+                "stat_prefix": "open"
+                "stream_idle_timeout": "300s"
+                "strip_any_host_port": true
+                "use_remote_address": false
+      "internal_listener": {}
+      "name": "open"

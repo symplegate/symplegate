@@ -9,6 +9,7 @@ import (
 	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	listener "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
+	route "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	router "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/router/v3"
 	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
@@ -41,8 +43,14 @@ func TestSliceRefuses(t *testing.T) {
 		"api g:a cannot be rendered yet: it is after its sunset": func(a *resolve.API) { a.Gone, a.Chains = true, nil },
 		"api g:a cannot be rendered yet: it has a lifecycle":     func(a *resolve.API) { a.API.Lifecycle = value(&model.Lifecycle{}) },
 		"api g:a cannot be rendered yet: it has upstreamTls":     func(a *resolve.API) { a.API.UpstreamTLS = value(&model.UpstreamTLS{}) },
-		"api g:a cannot be rendered yet: route default has the policy gwr-jwt": func(a *resolve.API) {
-			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-jwt"}}
+		"api g:a cannot be rendered yet: the policy acme-geo of route default has an error": func(a *resolve.API) {
+			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Config: &resolve.Value{}}}
+		},
+		"api g:a cannot be rendered yet: the policy gwr-size-limit of route default has an error": func(a *resolve.API) {
+			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-size-limit", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.buffer")}}
+		},
+		"api g:a cannot be rendered yet: the policy acme-geo of route default needs wasm": func(a *resolve.API) {
+			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Adapter: schema.AdapterOf(model.TypeWasm, ""), Config: &resolve.Value{}}}
 		},
 	} {
 		gateway := &model.Gateway{Listener: value(&model.Listener{})}
@@ -156,7 +164,7 @@ func TestEncodeErrors(t *testing.T) {
 	}
 	s = &State{Files: map[string][]Resource{
 		listenersFile:   {&listener.Listener{Name: "l", FilterChains: []*listener.FilterChain{{Filters: []*listener.Filter{{Name: "x", ConfigType: &listener.Filter_TypedConfig{TypedConfig: manager}}}}}}},
-		routesFile("l"): {groupRoutes("l", nil)},
+		routesFile("l"): {&route.RouteConfiguration{Name: "l"}},
 	}}
 	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: envoy/lds.yaml: resource l breaks a rule of Envoy's API at HttpConnectionManager.StatPrefix" {
 		t.Errorf("Bootstrap with a manager that breaks a rule: %v", err)

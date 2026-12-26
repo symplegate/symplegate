@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    small:
+      host: small.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-rate-limit@1, config: { requests: 100, per: 1m } }
+    full:
+      host: full.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-rate-limit@1, config: { requests: 2, per: 60s, burst: 5 } }

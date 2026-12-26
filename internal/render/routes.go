@@ -13,21 +13,36 @@ import (
 	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
-// groupRoutes returns the routes of the APIs of a group.
-func groupRoutes(name string, apis []*resolve.API) *route.RouteConfiguration {
+// groupRoutes returns the routes of the APIs of a group with their policies,
+// the number of slots that its listener needs, and for the self-check the
+// chains by the names of the virtual host and of the route.
+func (b *builder) groupRoutes(apis []*resolve.API) (rc *route.RouteConfiguration, slots int, want map[string]map[string]chain) {
+	path := apis[0].Group.Path
+	file := routesFile(groupName(path))
+	want = map[string]map[string]chain{}
+	needed := 0
+	hosts := virtualHosts(apis, func(a *resolve.API, h *route.VirtualHost) {
+		chains := b.chains(file, a)
+		// The route without a name has what the virtual host states.
+		named := map[string]chain{"": chains[len(chains)-1]}
+		var routes []*route.Route
+		for _, c := range chains {
+			r := apiRoute(a, c.Chain)
+			routes = append(routes, r)
+			named[r.Name] = c
+		}
+		needed = max(needed, b.fill(file, h, routes, chains))
+		h.Routes = append([]*route.Route{emptySegment()}, routes...)
+		want[h.Name] = named
+	})
+	slots = slotCount(needed)
 	return &route.RouteConfiguration{
-		Name: name,
+		Name: groupRoutesName(path, slots),
 		// Many backends treat /admin;x=1 like /admin, so it must use the same
 		// route.
 		IgnorePathParametersInPathMatching: true,
-		VirtualHosts: virtualHosts(apis, func(a *resolve.API) []*route.Route {
-			out := []*route.Route{emptySegment()}
-			for _, c := range a.Chains {
-				out = append(out, apiRoute(a, c))
-			}
-			return out
-		}),
-	}
+		VirtualHosts:                       hosts,
+	}, slots, want
 }
 
 // emptySegment refuses a path with a segment that holds only path parameters:
@@ -41,11 +56,14 @@ func emptySegment() *route.Route {
 	}
 }
 
-// virtualHosts returns one virtual host per API, sorted by name.
-func virtualHosts(apis []*resolve.API, routes func(*resolve.API) []*route.Route) []*route.VirtualHost {
+// virtualHosts returns one virtual host per API, sorted by name. fill gives
+// each its routes.
+func virtualHosts(apis []*resolve.API, fill func(*resolve.API, *route.VirtualHost)) []*route.VirtualHost {
 	var out []*route.VirtualHost
 	for _, a := range apis {
-		out = append(out, &route.VirtualHost{Name: resourceName(a.Group.Path, a.API.Name), Domains: []string{a.API.Host.V}, Routes: routes(a)})
+		h := &route.VirtualHost{Name: resourceName(a.Group.Path, a.API.Name), Domains: []string{a.API.Host.V}}
+		fill(a, h)
+		out = append(out, h)
 	}
 	slices.SortFunc(out, func(x, y *route.VirtualHost) int { return cmp.Compare(x.Name, y.Name) })
 	return out
