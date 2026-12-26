@@ -157,22 +157,23 @@ func (r *Resolver) read(place index.Place, v model.Value[[]*model.Entry], base E
 		if place == index.Require && m.Category.Node != nil && m.Ref.Node == nil && m.Policy.Node == nil {
 			continue
 		}
+		id := m.Policy.V
+		switch {
+		case m.ID.Node != nil:
+			id = m.ID.V
+		case m.Ref.Node != nil:
+			// An entry that is left out counts as well, also with an error in
+			// its ref, as long as that names a definition.
+			name := model.RefName(m.Ref.V)
+			count[name]++
+			id = numbered(name, count[name])
+		}
 		if !WellFormed(place, m) {
 			out.complete = false
 			continue
 		}
 		e := base
-		e.Entry, e.pos = m, i
-		switch {
-		case m.ID.Node != nil:
-			e.ID = m.ID.V
-		case m.Policy.Node != nil:
-			e.ID = m.Policy.V
-		default:
-			ref, _ := model.ParseDefinitionRef(m.Ref.V)
-			count[ref.Name]++
-			e.ID = numbered(ref.Name, count[ref.Name])
-		}
+		e.Entry, e.pos, e.ID = m, i, id
 		t, ok := TargetOf(r.ix, base.Group, m)
 		if !ok || !r.ix.InterfaceKnown(t.Definition) {
 			out.complete = false

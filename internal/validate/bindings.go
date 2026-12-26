@@ -139,7 +139,8 @@ func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Findi
 			}
 			checked = append(checked, ix)
 		}
-		if slices.ContainsFunc(unread, func(r resolve.Region) bool { return r.Touches(bd) }) || unresolvedInReach(b.Base, b.Base, bd) ||
+		hidden := func(r resolve.Region) bool { return (r.Env == "" || slices.Contains(envs, r.Env)) && r.Touches(bd) }
+		if slices.ContainsFunc(unread, hidden) || unresolvedInReach(b.Base, b.Base, bd) ||
 			slices.ContainsFunc(checked, func(ix *index.Index) bool { return unresolvedInReach(b.Base, ix, bd) }) {
 			continue
 		}

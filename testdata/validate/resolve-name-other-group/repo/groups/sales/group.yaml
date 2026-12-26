@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    all:
+      selector: {}
+      require: [{ ref: headers@1 }]
+      reason: An example

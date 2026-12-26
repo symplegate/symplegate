@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_DROP_UNKNOWN",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 18,
+      "message": "apis.invoices.routes[0].drop[0]: neither the API nor a binding has the policy \"other\" on billing:invoices /a (in prod)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/headers/1.0.0.yaml",
+      "line": 14,
+      "column": 21,
+      "message": "interface.configSchema.properties.n.const: the value cannot be represented in JSON"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

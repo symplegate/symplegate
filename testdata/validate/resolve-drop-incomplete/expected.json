@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 18,
+      "message": "apis.invoices.policies[0].ref: definition \"unknown\" does not exist"
+    },
+    {
+      "code": "RESOLVE_DROP_REQUIRED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 18,
+      "message": "apis.invoices.routes[0].drop[0]: binding baseline requires the policy \"headers\"; leaving it out needs an exemption on billing:invoices /a (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

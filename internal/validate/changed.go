@@ -350,7 +350,7 @@ func referencedDefinitions(docs []walkDoc) (map[string]map[string]bool, map[find
 		case model.KindPolicy:
 			name, ok := scalar(d.root.Get("metadata").Get("name"))
 			if ref, isRef := scalar(spec.Get("ref")); ok && isRef {
-				platform[name] = append(platform[name], refName(ref))
+				platform[name] = append(platform[name], model.RefName(ref))
 			}
 			continue
 		case model.KindGroup, model.KindGroupOverride:
@@ -366,7 +366,7 @@ func referencedDefinitions(docs []walkDoc) (map[string]map[string]bool, map[find
 			continue
 		}
 		w := refWalk{
-			ref: func(ref string) { add(refs, r, refName(ref)) },
+			ref: func(ref string) { add(refs, r, model.RefName(ref)) },
 			use: func(name string) { add(uses, r, name) },
 		}
 		each(spec.Get("apis"), func(_ string, api *source.Node) {
@@ -386,7 +386,7 @@ func referencedDefinitions(docs []walkDoc) (map[string]map[string]bool, map[find
 				if named[g] == nil {
 					named[g] = map[string][]string{}
 				}
-				named[g][name] = append(named[g][name], refName(ref))
+				named[g][name] = append(named[g][name], model.RefName(ref))
 			}
 		})
 		each(spec.Get("policyBindings"), func(_ string, b *source.Node) {

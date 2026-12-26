@@ -503,7 +503,7 @@ func (w *entryWalk) entry(e *source.Node, path string, group groupOf) {
 	}
 	names := make([]string, 0, len(refs))
 	for _, ref := range refs {
-		names = append(names, refName(ref))
+		names = append(names, model.RefName(ref))
 	}
 	slices.Sort(names)
 	var schemas []any
@@ -519,17 +519,6 @@ func (w *entryWalk) rateLimit(n *source.Node, path string) {
 	if n != nil && !w.collect {
 		w.config(n, path, w.schemas[rateLimitName])
 	}
-}
-
-// refName returns the definition name a reference names: without a
-// <group-path>: prefix, which is REF_CROSS_GROUP, and without its version,
-// also if the reference is malformed.
-func refName(ref string) string {
-	if i := strings.LastIndex(ref, ":"); i >= 0 {
-		ref = ref[i+1:]
-	}
-	name, _, _ := strings.Cut(ref, "@")
-	return name
 }
 
 // addDefinition records the configSchema of a definition, as written, by

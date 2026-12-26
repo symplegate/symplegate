@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: {}
+spec:
+  selector: {}
+  require:
+    - ref: burst@1
+      config: { requests: 1 }
+  reason: An example
