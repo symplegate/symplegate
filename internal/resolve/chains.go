@@ -106,7 +106,7 @@ func Resolvable(ix *index.Index, g *model.Group, a *model.API) bool {
 // API resolves an API that is Resolvable.
 func (r *Resolver) API(g *model.Group, a *model.API) *API {
 	out := &API{Group: g, API: a}
-	var required []*Entry
+	var required, lost []*Entry
 	var places []*placed
 	complete := r.pathComplete(g)
 	labels := Labels(g.Path, a)
@@ -128,14 +128,14 @@ func (r *Resolver) API(g *model.Group, a *model.API) *API {
 		l := r.required(b)
 		ps, ok := r.places(b)
 		complete = complete && l.complete && ok
-		required = append(required, l.entries...)
+		required, lost = append(required, l.entries...), append(lost, l.lost...)
 		places = append(places, ps...)
 	}
 	own := r.read(index.APIPolicies, a.Policies, Entry{Level: LevelAPI, Group: g, API: a, Units: g.Units, rank: rankAPI})
 	complete = complete && own.complete
 	entries := slices.Concat(required, own.entries)
 	slices.SortStableFunc(entries, compareEntries)
-	c := &chains{Resolver: r, group: g, api: a, places: places, built: map[string]*built{}}
+	c := &chains{Resolver: r, group: g, api: a, lost: append(lost, own.lost...), places: places, built: map[string]*built{}}
 	routes := slices.DeleteFunc(slices.Clone(a.Routes.V), func(route *model.Route) bool { return route.Unknown })
 	for i, k := range routeKeys(routes) {
 		chain := c.chain(routes[i], entries, complete)
@@ -192,6 +192,7 @@ type chains struct {
 	*Resolver
 	group  *model.Group
 	api    *model.API
+	lost   []*Entry // of the bindings and the API
 	places []*placed
 	built  map[string]*built
 }
@@ -205,16 +206,16 @@ type built struct {
 // the entries of the bindings and the API and those of the route.
 func (c *chains) chain(route *model.Route, entries []*Entry, complete bool) *Chain {
 	out := &Chain{Route: route}
-	var unknown []string
+	lost := c.lost
 	if route != nil {
 		var problems []*Problem
-		entries, unknown, problems = c.dropped(route, entries)
+		entries, lost, problems = c.dropped(route, entries)
 		l := c.read(index.RoutePolicies, route.Policies, Entry{Level: LevelRoute, Group: c.group, API: c.api, Units: c.group.Units, rank: rankRoute})
 		complete = complete && l.complete
-		entries = slices.Concat(entries, l.entries)
+		entries, lost = slices.Concat(entries, l.entries), slices.Concat(lost, l.lost)
 		out.Problems = slices.DeleteFunc(problems, func(p *Problem) bool { return !p.in(complete) })
 	}
-	instances, problems := group(entries, unknown)
+	instances, problems := group(entries, lost)
 	out.Problems = append(out.Problems, problems...)
 	for _, i := range instances {
 		b := c.build(i)
@@ -251,38 +252,38 @@ func byPhase(a, b *Instance, direction string) int {
 }
 
 // dropped returns the entries without those of the API that a route drops,
-// with a finding per item of drop that names an instance a binding
-// contributes to, which has no effect, or none at all (spec 002, Dropping a
-// policy on a route). It also returns the ids of the latter: the entry that
-// one names may be left out because of an error.
-func (c *chains) dropped(route *model.Route, entries []*Entry) ([]*Entry, []string, []*Problem) {
+// and those lost that still count, with a finding per item of drop that names
+// an instance a binding contributes to, which has no effect, or none at all
+// (spec 002, Dropping a policy on a route).
+func (c *chains) dropped(route *model.Route, entries []*Entry) (kept, lost []*Entry, problems []*Problem) {
 	if len(route.Drop.V) == 0 {
-		return entries, nil, nil
+		return entries, c.lost, nil
 	}
 	byID := map[string]*Instance{}
-	instances, _ := group(entries, nil)
+	instances, _ := group(entries, c.lost)
 	for _, i := range instances {
 		byID[i.ID] = i
 	}
 	gone := map[*Entry]bool{}
-	var unknown []string
-	var problems []*Problem
 	for _, item := range route.Drop.V {
 		i, ok := byID[item.V]
 		switch {
 		case !ok:
-			unknown = append(unknown, item.V)
 			problems = append(problems, c.dropUnknown(route, item))
 		case i.Required():
 			problems = append(problems, c.dropRequired(item, i.firstRequired()))
+			continue
 		default:
 			for _, e := range i.Entries {
 				gone[e] = true
 			}
 		}
+		for _, e := range c.lost {
+			gone[e] = gone[e] || e.Level == LevelAPI && e.ID == item.V
+		}
 	}
-	kept := slices.DeleteFunc(slices.Clone(entries), func(e *Entry) bool { return gone[e] })
-	return kept, unknown, problems
+	isGone := func(e *Entry) bool { return gone[e] }
+	return slices.DeleteFunc(slices.Clone(entries), isGone), slices.DeleteFunc(slices.Clone(c.lost), isGone), problems
 }
 
 func (c *chains) dropUnknown(route *model.Route, item model.Value[string]) *Problem {

@@ -52,9 +52,10 @@ type Entry struct {
 	// definition or named policy, with a suffix from the second ref entry
 	// without id for one definition in a list on (spec 002, Ids).
 	ID string
-	// lost are the ref entries without id for the same definition in its list
-	// that are left out because of an error, for one that is plain.
-	lost []lostEntry
+	// lost is the name of the definition of a ref entry without id that is
+	// left out because of an error, "" for any other entry. Such an entry
+	// only counts for the ids and for which instance another one belongs to.
+	lost string
 	// seq tells the entries of a resolver apart.
 	seq int
 	// rank is the level in the cascade and pos the position in the list.
@@ -68,11 +69,12 @@ type Entry struct {
 	phaseFault bool
 }
 
-// lostEntry is an entry that is left out because of an error: the id it
-// would give an instance and its position in the list.
-type lostEntry struct {
-	id  string
-	pos int
+// definition returns the name of the definition of the entry.
+func (e *Entry) definition() string {
+	if e.lost != "" {
+		return e.lost
+	}
+	return e.Definition.ID.Name
 }
 
 // naming is the value that gives the entry its id.
@@ -151,7 +153,8 @@ func (e *Entry) sameResource(o *Entry) bool {
 
 // entryList is a list of entries as resolution reads it.
 type entryList struct {
-	entries []*Entry
+	// lost are the entries with that field set, which entries does not hold.
+	entries, lost []*Entry
 	// complete is false if an entry is left out because of an error.
 	complete bool
 }
@@ -163,7 +166,6 @@ type entryList struct {
 func (r *Resolver) read(place index.Place, v model.Value[[]*model.Entry], base Entry) *entryList {
 	out := &entryList{complete: !v.Unknown}
 	count := map[string]int{} // of the ref entries without id, by definition name
-	lost := map[string][]lostEntry{}
 	for i, m := range v.V {
 		if place == index.Require && m.Category.Node != nil && m.Ref.Node == nil && m.Policy.Node == nil {
 			continue
@@ -179,18 +181,19 @@ func (r *Resolver) read(place index.Place, v model.Value[[]*model.Entry], base E
 			count[name]++
 			id = numbered(name, count[name])
 		}
+		e := base
+		e.Entry, e.pos, e.ID = m, i, id
 		leaveOut := func() {
 			out.complete = false
 			if name != "" {
-				lost[name] = append(lost[name], lostEntry{id, i})
+				e.lost = name
+				out.lost = append(out.lost, &e)
 			}
 		}
 		if !WellFormed(place, m) {
 			leaveOut()
 			continue
 		}
-		e := base
-		e.Entry, e.pos, e.ID = m, i, id
 		t, ok := TargetOf(r.ix, base.Group, m)
 		if !ok || !r.ix.InterfaceKnown(t.Definition) {
 			leaveOut()
@@ -208,11 +211,6 @@ func (r *Resolver) read(place index.Place, v model.Value[[]*model.Entry], base E
 		r.seq++
 		e.seq = r.seq
 		out.entries = append(out.entries, &e)
-	}
-	for _, e := range out.entries {
-		if e.plain() {
-			e.lost = lost[e.Definition.ID.Name]
-		}
 	}
 	return out
 }

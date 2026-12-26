@@ -25,9 +25,10 @@ func GroupResolved(ix *index.Index, path string) bool {
 type Region struct {
 	Group string
 	All   bool
-	// Env is the environment that the resource is for, "" if it may be for
-	// any.
-	Env string
+	// Env is the environment that the resource is for if OneEnv is set;
+	// otherwise it may be for any.
+	Env    string
+	OneEnv bool
 }
 
 // Touches reports whether the region holds a group in the reach of a
@@ -39,5 +40,5 @@ func (r Region) Touches(b *Binding) bool {
 // holds reports whether a resource for a group or for one above it may be
 // in the region, in an environment.
 func (r Region) holds(group, env string) bool {
-	return (r.Env == "" || r.Env == env) && (r.All || model.Within(group, r.Group))
+	return (!r.OneEnv || r.Env == env) && (r.All || model.Within(group, r.Group))
 }
