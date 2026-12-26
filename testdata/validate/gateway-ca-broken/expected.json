@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_CA",
+      "severity": "error",
+      "file": "platform/gateways/edge.yaml",
+      "line": 8,
+      "column": 143,
+      "message": "agent.ca: \"platform/gateways/files/edge.pem\" is no file of CA certificates: it holds a certificate that cannot be parsed"
+    },
+    {
+      "code": "GATEWAY_CA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 8,
+      "column": 143,
+      "message": "agent.ca: \"platform/gateways/files/ca.pem\" is no file of CA certificates: it holds a PEM block that does not start, does not end or cannot be read"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

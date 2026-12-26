@@ -1,0 +1,4 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GatewayOverride
+metadata: { gateway: main, environment: prod }
+spec: { listener: { port: 8081 } }

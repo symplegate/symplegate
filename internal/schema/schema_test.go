@@ -110,10 +110,19 @@ func TestNoOneOfOrAnyOf(t *testing.T) {
 	})
 }
 
-// open are the objects that accept any field (spec 001, Common envelope):
-// they have rules of their own.
+// open are the objects that accept any field: those of spec 001 (Common
+// envelope), which have rules of their own, and what stands below the kind
+// of a volume, which gwr passes on (spec 011).
 var open = []string{
 	"contract.json#/properties/spec/properties/overrides",
+	"gateway.json#/$defs/volume/properties/configMap",
+	"gateway.json#/$defs/volume/properties/csi",
+	"gateway.json#/$defs/volume/properties/downwardAPI",
+	"gateway.json#/$defs/volume/properties/emptyDir",
+	"gateway.json#/$defs/volume/properties/ephemeral",
+	"gateway.json#/$defs/volume/properties/persistentVolumeClaim",
+	"gateway.json#/$defs/volume/properties/projected",
+	"gateway.json#/$defs/volume/properties/secret",
 	"group.json#/$defs/api/properties/plans/additionalProperties/properties/rateLimit",
 	"policy.json#/$defs/config",
 	"policydefinition.json#/$defs/interface/properties/configSchema",
@@ -187,9 +196,13 @@ func TestObjectsAreClosed(t *testing.T) {
 }
 
 // layers add constraints to an object that another schema closes: the
-// branches of conditions and the second layers of group.json,
-// groupoverride.json and policy.json.
+// branches of conditions and the second layers of gateway.json,
+// gatewayoverride.json, group.json, groupoverride.json and policy.json.
 var layers = []string{
+	"gateway.json#/$defs/required",
+	"gateway.json#/properties/metadata",
+	"gatewayoverride.json#/properties/spec",
+	"gatewayoverride.json#/then",
 	"group.json#/$defs/required",
 	"groupoverride.json#/$defs/notNull",
 	"groupoverride.json#/properties/spec",

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 5,
+      "column": 13,
+      "message": "replicas: must be an integer"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 6,
+      "column": 58,
+      "message": "kubernetes.credentialsVolume.secret.optional: must not be null"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

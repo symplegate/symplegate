@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_CA",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 22,
+      "message": "agent.ca: \"platform/gateways/files/ca.yaml\" is no file of CA certificates: it holds a PEM block that does not start, does not end or cannot be read (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 7
+  }
+}

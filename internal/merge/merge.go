@@ -1,5 +1,6 @@
 // Package merge merges the override of one environment into a group (spec
-// 001, GroupOverride and Overrides). The merged tree is built from the nodes
+// 001, GroupOverride and Overrides) and the overrides of a gateway into it
+// (spec 011, Values per environment). The merged tree is built from the nodes
 // of both files, so that every value keeps the file, line and column it
 // came from.
 package merge
@@ -60,6 +61,43 @@ func Merge(base, override *source.Node, o Options) (*source.Node, []Problem) {
 	}
 	merged := m.merge(base, override, []string{"spec"}, "")
 	return merged, m.problems
+}
+
+// Values merges the spec of a GatewayOverride into that of its Gateway, or
+// into the result of an earlier merge: maps are merged recursively, single
+// values, lists and the kubernetes.credentialsVolume are replaced as a
+// whole, and a key need not exist. A part that a SCHEMA finding leaves out
+// of either document is not merged. It also returns the locations of the
+// values it replaced. Neither input is changed.
+func Values(base, override *source.Node, o Options) (merged *source.Node, replaced [][]string) {
+	var merge func(base, over *source.Node, location []string) *source.Node
+	merge = func(base, over *source.Node, location []string) *source.Node {
+		if o.BaseUnknown(location) || o.OverrideUnknown(location) {
+			return base
+		}
+		volume := slices.Equal(location, []string{"spec", "kubernetes", "credentialsVolume"})
+		if volume || over.Kind != source.Mapping || base.Kind != source.Mapping {
+			replaced = append(replaced, location)
+			return over
+		}
+		out := &source.Node{Kind: source.Mapping, Tag: base.Tag, File: base.File, Line: base.Line, Column: base.Column, Content: slices.Clone(base.Content)}
+		for i := 0; i+1 < len(over.Content); i += 2 {
+			k, v := over.Content[i], over.Content[i+1]
+			l := child(location, k.Value)
+			switch j := keyIndex(out, k.Value); {
+			case o.OverrideUnknown(l):
+			case j >= 0:
+				out.Content[j+1] = merge(out.Content[j+1], v, l)
+			case !o.BaseUnknown(l):
+				out.Content = append(out.Content, k, v)
+			}
+		}
+		return out
+	}
+	if base == nil || override == nil {
+		return base, nil
+	}
+	return merge(base, override, []string{"spec"}), replaced
 }
 
 func never([]string) bool { return false }

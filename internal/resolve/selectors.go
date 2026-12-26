@@ -46,13 +46,16 @@ func (s Selector) Matches(labels map[string]string) bool {
 }
 
 // ReadSelector reads the expressions of a selector that is set and known. An
-// expression with a problem is left out of the result, and a selector with
-// one selects nothing reliably.
+// expression with a problem, or one that a SCHEMA finding leaves out, is left
+// out of the result, and a selector with one selects nothing reliably.
 func ReadSelector(ix *index.Index, v model.Value[map[string]model.Value[string]]) (Selector, []SelectorProblem) {
 	s := Selector{}
 	var problems []SelectorProblem
 	for _, key := range slices.Sorted(maps.Keys(v.V)) {
 		x := v.V[key]
+		if x.Unknown {
+			continue
+		}
 		if strings.HasPrefix(key, selector.Prefix) && !selector.BuiltIn(key) {
 			problems = append(problems, SelectorProblem{CodeLabelReserved, x.Key, v.Path + ": key " + quote(key) + " has the prefix " + selector.Prefix + ", and no built-in label has this name"})
 			continue

@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 30,
+      "message": "resources.envoy.cpu: must be greater than 0"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 41,
+      "message": "resources.envoy.memory: must be a Kubernetes quantity greater than 0 of at most 64 characters, such as 500m or 256Mi"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 64,
+      "message": "resources.agent.cpu: must be greater than 0"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 6
+  }
+}

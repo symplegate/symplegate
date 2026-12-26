@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GatewayOverride
+metadata: { gateway: main, environment: prod }
+spec: 
+  apis: { groups: [sales] }
+  bundles: { all: { groups: [sales] } }

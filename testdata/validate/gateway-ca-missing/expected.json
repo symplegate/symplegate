@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "agent.ca: \"../outside.pem\" lies outside --platform platform/ (in prod)"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 8,
+      "column": 143,
+      "message": "agent.ca: \"platform/gateways/files/ca.pem\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

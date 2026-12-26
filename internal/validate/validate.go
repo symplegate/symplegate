@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -76,6 +77,10 @@ const (
 	// perEnvironment runs once per environment only, such as the checks
 	// that depend on an environment's secret store.
 	perEnvironment
+	// everyGateway runs for every Gateway as it is and, merged with its
+	// overrides, once per environment and bundle (spec 011, When a rule
+	// runs). The rule judges the gateway of its index.
+	everyGateway
 )
 
 type rule struct {
@@ -83,9 +88,9 @@ type rule struct {
 	check check
 }
 
-// rules are the rule groups of specs 001 and 002, added milestone by
-// milestone. The references of contracts and platform resources are checked once, because
-// neither changes per variant.
+// rules are the rule groups of specs 001, 002 and 011, added milestone by
+// milestone. The references of contracts and platform resources are checked
+// once, because neither changes per variant.
 var rules = []rule{
 	{once, contractReferences},
 	{once, platformReferences},
@@ -125,6 +130,14 @@ var rules = []rule{
 	{everyVariant, groupExemptions},
 	{everyVariant, exemptionScope},
 	{once, trustRules},
+	{once, gatewayOverrides},
+	{once, gatewayGroups},
+	{everyGateway, gatewayDefinitions},
+	{everyGateway, gatewayAgentVersion},
+	{everyGateway, gatewayPort},
+	{everyGateway, gatewayServiceUnknown},
+	{everyGateway, gatewayEnvoyMemory},
+	{everyVariant, gatewayRepositoryDuplicate},
 	{everyVariant, scopeUnchecked},
 }
 
@@ -305,8 +318,19 @@ func collectRules(ixs []*index.Index, rules []rule, base index.RuleContext, mask
 			if (r.on == once && !ix.Base) || (r.on == perEnvironment && ix.Base) {
 				continue
 			}
-			for _, f := range r.check(ix, &ctx) {
-				c.add(f, ix)
+			on := []*index.Index{ix}
+			if r.on == everyGateway {
+				on = nil
+				for _, g := range ix.GatewayVariants {
+					if !g.Unsure {
+						on = append(on, ix.ForGateway(g))
+					}
+				}
+			}
+			for _, ix := range on {
+				for _, f := range r.check(ix, &ctx) {
+					c.add(f, ix)
+				}
 			}
 		}
 	}
@@ -334,11 +358,38 @@ type seenKey struct {
 func keyOf(f finding.Finding) seenKey { return seenKey{f.Code, f.Position, f.Message} }
 
 // seen is a finding with the variants it occurs in: the base, or only the
-// environments in envs.
+// environments in envs. For a finding about a gateway, bundles holds the
+// bundles it occurs for in an environment, if these are not all of them.
 type seen struct {
 	finding.Finding
-	base bool
-	envs []string
+	base    bool
+	envs    []string
+	bundles map[string][]string
+}
+
+// occurs adds an environment, for some bundles of of or, with none, for
+// every one.
+func (s *seen) occurs(env string, bundles []string, of int) {
+	some, before := s.bundles[env], slices.Contains(s.envs, env)
+	if !before {
+		s.envs = append(s.envs, env)
+	}
+	if before && some == nil {
+		return // already for every bundle
+	}
+	for _, b := range bundles {
+		if !slices.Contains(some, b) {
+			some = append(some, b)
+		}
+	}
+	if len(bundles) == 0 || len(some) == of {
+		delete(s.bundles, env)
+		return
+	}
+	if s.bundles == nil {
+		s.bundles = map[string][]string{}
+	}
+	s.bundles[env] = some
 }
 
 func (c *collector) add(f finding.Finding, ix *index.Index) {
@@ -373,9 +424,14 @@ func (c *collector) add(f finding.Finding, ix *index.Index) {
 	if ix.Base {
 		s.base = true
 		c.onBase[raw] = s
-	} else if !slices.Contains(s.envs, ix.Env) {
-		s.envs = append(s.envs, ix.Env)
+		return
 	}
+	var bundles []string
+	of := 0
+	if g := ix.Gateway; g != nil && g.HasBundle {
+		bundles, of = []string{g.BundleName}, g.Of
+	}
+	s.occurs(ix.Env, bundles, of)
 }
 
 // addUnits adds the units of a finding and, for one that involves two
@@ -453,19 +509,25 @@ func (c *collector) findings() []seen {
 			first := *s.Other
 			x.Other = &first
 		}
-		x.envs = slices.Clone(s.envs)
+		x.envs, x.bundles = slices.Clone(s.envs), maps.Clone(s.bundles)
 		out = append(out, x)
 	}
 	return out
 }
 
 // suffixed is a finding as it is reported: one that does not occur on the
-// base ends with the environments it occurs in.
+// base ends with the environments it occurs in, each with the bundles if it
+// occurs only for some.
 func (s seen) suffixed() finding.Finding {
 	f := s.Finding
 	if !s.base {
 		envs := slices.Clone(s.envs)
 		slices.Sort(envs)
+		for i, env := range envs {
+			if some := s.bundles[env]; some != nil {
+				envs[i] = bundleSuffix(env, some)
+			}
+		}
 		f.Message += " (in " + strings.Join(envs, ", ") + ")"
 	}
 	return f

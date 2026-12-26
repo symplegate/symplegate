@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 43,
+      "message": "apis.groups[1]: group \"biling\" does not exist"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 10,
+      "column": 23,
+      "message": "bundles.sales.groups[0]: group \"sale\" does not exist"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 11,
+      "column": 44,
+      "message": "bundles.billing.except[0]: group \"billing/reports\" does not exist"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_EXCEPT",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 11,
+      "column": 61,
+      "message": "bundles.billing.except[1]: group \"sales\" lies below none of the groups of the bundle"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 6
+  }
+}

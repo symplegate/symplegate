@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 3,
+      "column": 22,
+      "message": "metadata.gateway: gateway \"mian\" does not exist"
+    },
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 3,
+      "column": 41,
+      "message": "metadata.environment: environment \"prd\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

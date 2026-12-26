@@ -19,8 +19,9 @@ type Source struct {
 
 // Decode decodes a document best effort into the typed resource of its
 // kind: *Group, *Contract, *Environment, *PolicyDefinition, *Policy,
-// *PolicyBinding, *Exemption, *LabelDefinition or *Ruleset. A
-// GroupOverride is not decoded on its own; it is merged into its Group.
+// *PolicyBinding, *Exemption, *LabelDefinition, *Ruleset or *Gateway. A
+// GroupOverride and a GatewayOverride are not decoded on their own; they
+// are merged into their Group or Gateway.
 // Fields that are missing or not of the expected type are left empty, and
 // every field knows whether it is unknown.
 func Decode(s Source) any {
@@ -82,6 +83,8 @@ func Decode(s Source) any {
 		r := ruleset(spec)
 		r.Name = h.Name.V
 		return &Ruleset{Header: h, Spec: r}
+	case KindGateway:
+		return decodeGateway(h, spec)
 	}
 	return nil
 }
@@ -250,7 +253,7 @@ func secretStore(c cursor) *SecretStore {
 		Type:    str(c.field("type")),
 		Address: str(c.field("address")),
 		Auth: object(c.field("auth"), func(c cursor) *Auth {
-			return &Auth{Method: str(c.field("method")), Role: str(c.field("role"))}
+			return &Auth{Method: str(c.field("method")), Role: str(c.field("role")), Audience: str(c.field("audience"))}
 		}),
 		PathPrefix: str(c.field("pathPrefix")),
 	}
@@ -320,11 +323,68 @@ func implementation(c cursor) *Implementation {
 		Needs:     strs(c.field("needs")),
 		Local: object(c.field("local"), func(c cursor) *Local {
 			return &Local{
-				Image:  str(c.field("image")),
-				Digest: str(c.field("digest")),
-				Resources: object(c.field("resources"), func(c cursor) *Resources {
-					return &Resources{CPU: raw(c.field("cpu")), Memory: raw(c.field("memory"))}
-				}),
+				Image:     str(c.field("image")),
+				Digest:    str(c.field("digest")),
+				Resources: object(c.field("resources"), resources),
+			}
+		}),
+	}
+}
+
+func resources(c cursor) *Resources {
+	return &Resources{CPU: raw(c.field("cpu")), Memory: raw(c.field("memory"))}
+}
+
+func decodeGateway(h Header, spec cursor) *Gateway {
+	return &Gateway{
+		Header: h,
+		APIs: object(spec.field("apis"), func(c cursor) *GatewayAPIs {
+			return &GatewayAPIs{Selector: named(c.field("selector"), str), Groups: strs(c.field("groups"))}
+		}),
+		Bundles: named(spec.field("bundles"), func(c cursor) *Bundle {
+			return &Bundle{Part: c.part(), Groups: strs(c.field("groups")), Except: strs(c.field("except"))}
+		}),
+		PolicyContainers: strs(spec.field("policyContainers")),
+		Logging: object(spec.field("logging"), func(c cursor) *Logging {
+			return &Logging{Level: str(c.field("level")), Policies: named(c.field("policies"), str)}
+		}),
+		Listener: object(spec.field("listener"), func(c cursor) *Listener {
+			return &Listener{
+				Port:           integer(c.field("port")),
+				TrustedProxies: integer(c.field("trustedProxies")),
+				MaxConnections: integer(c.field("maxConnections")),
+			}
+		}),
+		Bundle: object(spec.field("bundle"), func(c cursor) *BundleSource {
+			return &BundleSource{Repository: str(c.field("repository")), AllowedSources: strs(c.field("allowedSources"))}
+		}),
+		Envoy: object(spec.field("envoy"), func(c cursor) *Envoy {
+			return &Envoy{Image: str(c.field("image")), Digest: str(c.field("digest")), MaxSubscriptions: integer(c.field("maxSubscriptions"))}
+		}),
+		Agent: object(spec.field("agent"), func(c cursor) *Agent {
+			return &Agent{
+				Image:                     str(c.field("image")),
+				Digest:                    str(c.field("digest")),
+				PollInterval:              str(c.field("pollInterval")),
+				CredentialRefreshInterval: str(c.field("credentialRefreshInterval")),
+				CA:                        str(c.field("ca")),
+			}
+		}),
+		DrainTime: str(spec.field("drainTime")),
+		Replicas:  integer(spec.field("replicas")),
+		Resources: object(spec.field("resources"), func(c cursor) *GatewayResources {
+			return &GatewayResources{
+				Envoy:    object(c.field("envoy"), resources),
+				Agent:    object(c.field("agent"), resources),
+				Services: named(c.field("services"), func(c cursor) Value[*Resources] { return object(c, resources) }),
+			}
+		}),
+		Kubernetes: object(spec.field("kubernetes"), func(c cursor) *Kubernetes {
+			return &Kubernetes{
+				ServiceAccount:       str(c.field("serviceAccount")),
+				RegistrySecret:       str(c.field("registrySecret")),
+				CredentialsVolume:    raw(c.field("credentialsVolume")),
+				MonitoringNamespaces: strs(c.field("monitoringNamespaces")),
 			}
 		}),
 	}

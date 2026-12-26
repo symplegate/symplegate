@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_AGENT_VERSION",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 8,
+      "column": 19,
+      "message": "agent.image: the tag must be a release version MAJOR.MINOR.PATCH"
+    },
+    {
+      "code": "GATEWAY_PORT",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 27,
+      "message": "listener.port: the agent listens on this port (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 2
+  }
+}

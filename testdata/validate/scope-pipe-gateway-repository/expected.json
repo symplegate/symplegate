@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_REPOSITORY_DUPLICATE",
+      "severity": "error",
+      "file": "platform/gateways/b.yaml",
+      "line": 6,
+      "column": 25,
+      "message": "bundle.repository: it lies below the repository of gateway c"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

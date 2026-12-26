@@ -9,5 +9,5 @@ findings
 <stdin>:8:1: error SCHEMA metadata: name is missing
 <stdin>:9:1: error SCHEMA spec: description is missing
 <stdin>:18:1: error SCHEMA metadata: name is missing
-<stdin>:22:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
+<stdin>:22:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Gateway, GatewayOverride, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
 drafts/syntax.yaml:2:1: error LOAD_YAML the file is not valid YAML

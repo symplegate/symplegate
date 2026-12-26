@@ -974,7 +974,7 @@ func TestConfigInIncompleteChain(t *testing.T) {
 		{"dependentRequired", "{ dependentRequired: { n: [k] } }", "{ n: 7 }", "{}", []string{"config: k is required with n"}, nil},
 		{"a wrong default next to a missing property", "{ required: [m], properties: { n: { type: integer, default: x } } }", "{}", "{}", []string{"config: m is missing", "config.n: must be an integer"}, []string{"config.n: must be an integer"}},
 		{"a map with two faults has one finding, there the other one", strict + "{ e: { allOf: [{ minProperties: 3 }, { maxProperties: 1 }] } } } }", "{ e: { x: 1, y: 1 } }", "{ m: 1 }",
-			[]string{"config.e: must have at least 3 entries"}, []string{"config.e: must have at most 1 entries"}},
+			[]string{"config.e: must have at least 3 entries"}, []string{"config.e: must have only one entry"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, more := range []string{"", ", { ref: nope@1 }"} {

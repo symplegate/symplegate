@@ -36,7 +36,7 @@ func TestDecodeReadsEveryField(t *testing.T) {
 			resources = append(resources, d)
 		}
 	}
-	for _, m := range []any{ix.Policies, ix.PolicyBindings, ix.Exemptions, ix.LabelDefinitions, ix.Rulesets} {
+	for _, m := range []any{ix.Policies, ix.PolicyBindings, ix.Exemptions, ix.LabelDefinitions, ix.Rulesets, ix.Gateways} {
 		for _, k := range reflect.ValueOf(m).MapKeys() {
 			resources = append(resources, reflect.ValueOf(m).MapIndex(k).Interface())
 		}
@@ -52,7 +52,7 @@ func TestDecodeReadsEveryField(t *testing.T) {
 		t.Error(k)
 	}
 	want := map[string]bool{}
-	for _, r := range []any{model.Group{}, model.Contract{}, model.Environment{}, model.PolicyDefinition{}, model.Policy{}, model.PolicyBinding{}, model.Exemption{}, model.LabelDefinition{}, model.Ruleset{}} {
+	for _, r := range []any{model.Group{}, model.Contract{}, model.Environment{}, model.PolicyDefinition{}, model.Policy{}, model.PolicyBinding{}, model.Exemption{}, model.LabelDefinition{}, model.Ruleset{}, model.Gateway{}} {
 		valueFields(reflect.TypeOf(r), map[reflect.Type]bool{}, want)
 	}
 	for _, f := range slices.Sorted(func(yield func(string) bool) {

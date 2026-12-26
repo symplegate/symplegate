@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_REPOSITORY_DUPLICATE",
+      "severity": "error",
+      "file": "platform/gateways/edge.prod.yaml",
+      "line": 4,
+      "column": 31,
+      "message": "bundle.repository: gateway main has the same repository (in prod)"
+    },
+    {
+      "code": "GATEWAY_REPOSITORY_DUPLICATE",
+      "severity": "error",
+      "file": "platform/gateways/main.test.yaml",
+      "line": 4,
+      "column": 31,
+      "message": "bundle.repository: it lies below the repository of gateway edge (in test)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 9
+  }
+}

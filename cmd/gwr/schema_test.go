@@ -20,7 +20,7 @@ import (
 )
 
 var schemaFiles = []string{
-	"contract.json", "environment.json", "exemption.json", "group.json", "groupoverride.json",
+	"contract.json", "environment.json", "exemption.json", "gateway.json", "gatewayoverride.json", "group.json", "groupoverride.json",
 	"labeldefinition.json", "policy.json", "policybinding.json", "policydefinition.json", "ruleset.json",
 }
 
@@ -377,7 +377,7 @@ func TestSchemaFindingsNeverQuoteValues(t *testing.T) {
 		{"pattern", "groups/n5.yaml", "kind: Group\nmetadata: {name: n5}\nspec:\n  owner: a@example.com\n  apis:\n    x: {host: " + m + "_host, upstream: https://x.internal}\n", []string{"7:15 apis.x.host: must be a lower-case DNS name without port, at most 253 characters"}},
 		{"min items", "platform/n6.yaml", "kind: PolicyDefinition\nmetadata: {name: n6, version: 1.0.0}\nspec:\n  interface: {category: traffic, directions: [], capabilities: [], configSchema: {description: " + m + "-text}}\n  implementation: {type: envoy, filter: " + m + "-filter}\n", []string{"5:46 interface.directions: must not be empty"}},
 		{"min properties", "platform/n7.yaml", "kind: Ruleset\nmetadata: {name: n7}\nspec: {description: " + m + "-text, selector: {}, enforce: all, rules: {}}\n", []string{"4:68 rules: must not be empty"}},
-		{"minimum", "platform/n8.yaml", "kind: PolicyDefinition\nmetadata: {name: n8, version: 1.0.0}\nspec:\n" + def + "  implementation: {type: extProc, service: s, timeout: 1s, onFailure: deny, local: {image: registry.internal/" + m + ":1.0.0, digest: sha256:" + strings.Repeat("a", 64) + ", resources: {cpu: -1}}}\n", []string{"6:221 implementation.local.resources.cpu: must be at least 0"}},
+		{"minimum", "platform/n8.yaml", "kind: PolicyDefinition\nmetadata: {name: n8, version: 1.0.0}\nspec:\n" + def + "  implementation: {type: extProc, service: s, timeout: 1s, onFailure: deny, local: {image: registry.internal/" + m + ":1.0.0, digest: sha256:" + strings.Repeat("a", 64) + ", resources: {cpu: -1}}}\n", []string{"6:221 implementation.local.resources.cpu: must be greater than 0"}},
 		{"unique items", "groups/n9.yaml", "kind: Group\nmetadata: {name: n9}\nspec:\n  owner: a@example.com\n  apis:\n    x:\n      host: n9.example.com\n      upstream: https://x.internal\n      routes:\n        - {path: /a, methods: [" + method + ", " + method + "]}\n", []string{"11:41 apis.x.routes[0].methods[1]: the same as apis.x.routes[0].methods[0]"}},
 		{"required", "platform/n10.yaml", "kind: Environment\nmetadata: {name: n10}\nspec:\n  secretStore: {type: vault, pathPrefix: " + m + "-prefix}\n", []string{"5:23 secretStore: address is required with this type", "5:23 secretStore: auth is required with this type"}},
 		{"dependent required", "platform/n11.yaml", "kind: Exemption\nmetadata: {name: n11}\nspec: {ref: gwr-rate-limit, reason: " + m + "-reason, scope: {api: a:x}, expires: 2027-09-30}\n", []string{"4:13 spec: mode is required with ref"}},

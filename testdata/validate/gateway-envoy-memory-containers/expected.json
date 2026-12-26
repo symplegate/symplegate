@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_ENVOY_MEMORY",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 27,
+      "message": "resources.envoy.memory: must be at least 256Mi plus a quarter of the memory of each local service of the pod (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 9
+  }
+}

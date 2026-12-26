@@ -12,6 +12,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/andreaseri/gatewright/internal/trust"
 )
 
 // The Files stage (spec 001, Files) runs before the rules, because it reads
@@ -19,7 +20,7 @@ import (
 // return. It walks every document of a known kind as written, also one the
 // load stage or a SCHEMA finding leaves out, and finds every value that
 // names a file: openapi, wsdl and upstreamTls.ca of an API, openapi of a
-// rule, keyless.trustedRoot of a signer, and the strings that a file mark
+// rule, keyless.trustedRoot of a signer, agent.ca of a gateway, and the strings that a file mark
 // of a configSchema names in any branch, in a config, a rateLimit,
 // overrides or a default. It resolves each, records the file of the
 // inventory it names as used, reads each one that lies inside the input of
@@ -68,6 +69,9 @@ type files struct {
 	// followed the files whose references were followed for an input.
 	content  map[string][]byte
 	followed map[followKey]bool
+	// certificates holds the result for each file of CA certificates, by its
+	// absolute path: every bundle of every environment asks for it.
+	certificates map[string]trust.CertificatesProblem
 	// refs holds the paths that the references of each followed document
 	// name, for namedBy.
 	refs map[followKey][]load.Resolved
@@ -94,16 +98,17 @@ type followKey struct {
 // names, directly or through documents, cannot be read.
 func collectFiles(b *index.Built) (*files, error) {
 	f := &files{
-		loaded:     b.Loaded,
-		resolved:   map[fileKey]load.Resolved{},
-		credential: map[finding.Position]bool{},
-		used:       map[*load.File]bool{},
-		content:    map[string][]byte{},
-		followed:   map[followKey]bool{},
-		refs:       map[followKey][]load.Resolved{},
-		namedBy:    map[*load.File][]walkDoc{},
-		namedAt:    map[string][]walkDoc{},
-		starts:     map[string][]docStart{},
+		loaded:       b.Loaded,
+		resolved:     map[fileKey]load.Resolved{},
+		credential:   map[finding.Position]bool{},
+		used:         map[*load.File]bool{},
+		content:      map[string][]byte{},
+		followed:     map[followKey]bool{},
+		certificates: map[string]trust.CertificatesProblem{},
+		refs:         map[followKey][]load.Resolved{},
+		namedBy:      map[*load.File][]walkDoc{},
+		namedAt:      map[string][]walkDoc{},
+		starts:       map[string][]docStart{},
 	}
 	for _, r := range b.Loaded.Resources {
 		if !r.Left && !r.Replaced && r.Doc != nil && r.Doc.Root != nil {
@@ -244,6 +249,8 @@ func namedFields(kind model.Kind, spec *source.Node, add func(*source.Node)) {
 		each(spec.Get("rulesets"), func(_ string, rs *source.Node) { rules(rs) })
 	case model.KindRuleset:
 		rules(spec)
+	case model.KindGateway, model.KindGatewayOverride:
+		value(spec.Get("agent").Get("ca"))
 	case model.KindEnvironment:
 		if signers := spec.Get("trust").Get("signers"); signers != nil && signers.Kind == source.Sequence {
 			for _, s := range signers.Content {

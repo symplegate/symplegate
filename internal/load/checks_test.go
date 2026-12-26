@@ -165,7 +165,7 @@ func TestEmptyGroupPath(t *testing.T) {
 // a document of an unknown kind has no names to check.
 func TestNamesOfLeftOutDocuments(t *testing.T) {
 	binding := "apiVersion: gatewright.org/v1alpha1\nkind: PolicyBinding\nmetadata:\n  name: Bad\nspec: {}\n"
-	unknown := "apiVersion: gatewright.org/v1alpha1\nkind: Gateway\nmetadata:\n  name: Bad\nspec: {}\n"
+	unknown := "apiVersion: gatewright.org/v1alpha1\nkind: Gatway\nmetadata:\n  name: Bad\nspec: {}\n"
 	files := map[string]string{
 		"p/env.yaml":     env,
 		"s/binding.yaml": binding,

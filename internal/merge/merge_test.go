@@ -386,3 +386,101 @@ func TestMergeWithoutOverride(t *testing.T) {
 		t.Error("Merge without an override changed the group")
 	}
 }
+
+func TestValues(t *testing.T) {
+	const gateway = `spec:
+  listener: { port: 8080, trustedProxies: 1 }
+  policyContainers: [a, b]
+  kubernetes:
+    serviceAccount: s
+    credentialsVolume: { secret: { secretName: x } }
+  resources: { services: { oas: { cpu: 1, memory: 1Gi } } }
+`
+	for _, tt := range []struct {
+		name         string
+		override     string
+		base, over   []string // locations that are not known
+		want         string
+		wantReplaced string
+	}{
+		{name: "a value", override: "  listener: { port: 9000 }\n",
+			want:         "listener{port=9000 trustedProxies=1} policyContainers[a b] kubernetes{serviceAccount=s credentialsVolume{secret{secretName=x}}} resources{services{oas{cpu=1 memory=1Gi}}}",
+			wantReplaced: "spec.listener.port"},
+		{name: "new keys", override: "  drainTime: 30s\n  resources: { services: { wsdl: { cpu: 2 } }, envoy: { cpu: 3 } }\n",
+			want: "listener{port=8080 trustedProxies=1} policyContainers[a b] kubernetes{serviceAccount=s credentialsVolume{secret{secretName=x}}} resources{services{oas{cpu=1 memory=1Gi} wsdl{cpu=2}} envoy{cpu=3}} drainTime=30s"},
+		{name: "a list of another length", override: "  policyContainers: [c]\n",
+			want:         "listener{port=8080 trustedProxies=1} policyContainers[c] kubernetes{serviceAccount=s credentialsVolume{secret{secretName=x}}} resources{services{oas{cpu=1 memory=1Gi}}}",
+			wantReplaced: "spec.policyContainers"},
+		{name: "the volume as a whole", override: "  kubernetes: { credentialsVolume: { csi: { driver: d } } }\n",
+			want:         "listener{port=8080 trustedProxies=1} policyContainers[a b] kubernetes{serviceAccount=s credentialsVolume{csi{driver=d}}} resources{services{oas{cpu=1 memory=1Gi}}}",
+			wantReplaced: "spec.kubernetes.credentialsVolume"},
+		{name: "another kind of value", override: "  listener: 5\n  policyContainers: { a: 1 }\n",
+			want:         "listener=5 policyContainers{a=1} kubernetes{serviceAccount=s credentialsVolume{secret{secretName=x}}} resources{services{oas{cpu=1 memory=1Gi}}}",
+			wantReplaced: "spec.listener spec.policyContainers"},
+		{name: "unknown parts", override: "  listener: { port: 9000, trustedProxies: 2, maxConnections: 5 }\n  policyContainers: [c]\n  drainTime: 30s\n",
+			base: []string{"spec.listener.port", "spec.listener.maxConnections"}, over: []string{"spec.policyContainers", "spec.drainTime"},
+			want:         "listener{port=8080 trustedProxies=2} policyContainers[a b] kubernetes{serviceAccount=s credentialsVolume{secret{secretName=x}}} resources{services{oas{cpu=1 memory=1Gi}}}",
+			wantReplaced: "spec.listener.trustedProxies"},
+		{name: "an unknown spec", override: "  listener: { port: 9000 }\n", over: []string{"spec"},
+			want: "listener{port=8080 trustedProxies=1} policyContainers[a b] kubernetes{serviceAccount=s credentialsVolume{secret{secretName=x}}} resources{services{oas{cpu=1 memory=1Gi}}}"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := spec(t, "g.yaml", gateway)
+			before := outline(b)
+			in := func(names []string) func([]string) bool {
+				return func(l []string) bool { return slices.Contains(names, strings.Join(l, ".")) }
+			}
+			m, replaced := Values(b, spec(t, "o.yaml", "spec:\n"+tt.override), Options{BaseUnknown: in(tt.base), OverrideUnknown: in(tt.over)})
+			if got := outline(m); got != "{"+tt.want+"}" {
+				t.Errorf("merged\n\t%s\nwant\n\t{%s}", got, tt.want)
+			}
+			var places []string
+			for _, l := range replaced {
+				places = append(places, strings.Join(l, "."))
+			}
+			if got := strings.Join(places, " "); got != tt.wantReplaced {
+				t.Errorf("replaced %q, want %q", got, tt.wantReplaced)
+			}
+			if outline(b) != before {
+				t.Error("Values changed the base")
+			}
+		})
+	}
+	t.Run("files", func(t *testing.T) {
+		m, _ := Values(spec(t, "g.yaml", gateway), spec(t, "o.yaml", "spec:\n  listener: { port: 9000 }\n"), Options{BaseUnknown: never, OverrideUnknown: never})
+		if l := m.Get("listener"); l.File != "g.yaml" || l.Get("port").File != "o.yaml" || l.Get("trustedProxies").File != "g.yaml" {
+			t.Errorf("listener of %s, port of %s, trustedProxies of %s", l.File, l.Get("port").File, l.Get("trustedProxies").File)
+		}
+	})
+	t.Run("no spec", func(t *testing.T) {
+		b := spec(t, "g.yaml", gateway)
+		if m, r := Values(b, nil, Options{}); m != b || r != nil {
+			t.Error("a missing override changes the base")
+		}
+		if m, r := Values(nil, b, Options{}); m != nil || r != nil {
+			t.Error("a missing base is replaced")
+		}
+	})
+}
+
+// outline writes a tree in one line.
+func outline(n *source.Node) string {
+	var items []string
+	switch n.Kind {
+	case source.Mapping:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			v := outline(n.Content[i+1])
+			if n.Content[i+1].Kind == source.Scalar {
+				v = "=" + v
+			}
+			items = append(items, n.Content[i].Value+v)
+		}
+		return "{" + strings.Join(items, " ") + "}"
+	case source.Sequence:
+		for _, c := range n.Content {
+			items = append(items, outline(c))
+		}
+		return "[" + strings.Join(items, " ") + "]"
+	}
+	return n.Value
+}

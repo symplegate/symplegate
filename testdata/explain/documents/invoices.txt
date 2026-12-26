@@ -20,7 +20,7 @@ changes
 findings
 groups/all.yaml:7:3: error SCHEMA nothing: unknown field
 groups/all.yaml:24:1: error SCHEMA apiVersion is missing
-groups/all.yaml:25:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
+groups/all.yaml:25:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Gateway, GatewayOverride, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
 groups/all.yaml:30:11: error REF_NOT_FOUND client: client "app" does not exist in group sales
 groups/all.yaml:32:9: error CONTRACT_PLAN plan "gold" does not exist in api invoices
 groups/all.yaml:33:3: error SCHEMA nothing: unknown field

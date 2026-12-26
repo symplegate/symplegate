@@ -14,19 +14,25 @@ import (
 // neither add nor remove clients, APIs, plans or named policies and the
 // platform resources are shared; only its parts can be unknown in a variant.
 
-// FromOverride reports whether a position lies in a GroupOverride merged
-// into the variant, always false for the base. It compares positions, not
+// FromOverride reports whether a position lies in an override merged into
+// the variant, always false for the base. It compares positions, not
 // files, because a Group and its GroupOverride may share a file, and not
 // nodes, because the merge builds new nodes for maps and lists.
 func (ix *Index) FromOverride(p finding.Position) bool {
-	_, ok := ix.overridden[p]
+	_, ok := ix.OverrideUnit(p)
 	return ok
 }
 
 // OverrideUnit returns the scope unit of the GroupOverride merged into the
 // variant that a position lies in, if any: a finding there belongs to it as
-// well (spec 001, Scope and context, -f).
+// well (spec 001, Scope and context, -f). For a rule that judges a gateway,
+// the GatewayOverrides merged into it count as well.
 func (ix *Index) OverrideUnit(p finding.Position) (finding.Unit, bool) {
+	if ix.Gateway != nil {
+		if u, ok := ix.Gateway.overridden[p]; ok {
+			return u, true
+		}
+	}
 	u, ok := ix.overridden[p]
 	return u, ok
 }
@@ -175,14 +181,20 @@ func (ix *Index) Definition(r model.DefinitionRef) (*model.PolicyDefinition, Sta
 // nothing is known of it. A copy left out next to an active one, with the
 // same name and version, does not count (spec 002, What is left out).
 func (ix *Index) DefinitionLeftOut() bool {
-	for name, versions := range ix.leftDefinitions {
-		for _, v := range versions {
-			if !slices.ContainsFunc(ix.Definitions[name], func(d *model.PolicyDefinition) bool { return d.ID.Version == v }) {
-				return true
-			}
+	for name := range ix.leftDefinitions {
+		if ix.VersionLeftOut(name) {
+			return true
 		}
 	}
 	return false
+}
+
+// VersionLeftOut reports whether the load stage leaves out a version of a
+// definition, but not a copy next to an active one with its version.
+func (ix *Index) VersionLeftOut(name string) bool {
+	return slices.ContainsFunc(ix.leftDefinitions[name], func(v string) bool {
+		return !slices.ContainsFunc(ix.Definitions[name], func(d *model.PolicyDefinition) bool { return d.ID.Version == v })
+	})
 }
 
 // MatchingDefinitions returns every active definition that a reference

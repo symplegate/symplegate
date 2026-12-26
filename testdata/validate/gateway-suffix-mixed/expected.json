@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_PORT",
+      "severity": "error",
+      "file": "platform/gateways/main.finance.yaml",
+      "line": 4,
+      "column": 27,
+      "message": "listener.port: the agent listens on this port (in test/finance)"
+    },
+    {
+      "code": "GATEWAY_ENVOY_MEMORY",
+      "severity": "error",
+      "file": "platform/gateways/main.sales.yaml",
+      "line": 4,
+      "column": 39,
+      "message": "resources.envoy.memory: must be at least 256Mi plus a quarter of the memory of each local service of the pod (in prod/sales, test/sales)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 10
+  }
+}

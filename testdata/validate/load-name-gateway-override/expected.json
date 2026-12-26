@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 3,
+      "column": 22,
+      "message": "metadata.gateway: \"Main\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 3,
+      "column": 22,
+      "message": "metadata.gateway: gateway \"Main\" does not exist"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 3,
+      "column": 41,
+      "message": "metadata.environment: \"Prod\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 3,
+      "column": 41,
+      "message": "metadata.environment: environment \"Prod\" does not exist"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 3,
+      "column": 55,
+      "message": "metadata.bundle: \"Fin\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 7
+  }
+}

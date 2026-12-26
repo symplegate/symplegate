@@ -1,0 +1,5 @@
+platform binding all: An example
+prod: 1 API
+  billing:invoices
+test: 1 API
+  billing:invoices

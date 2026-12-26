@@ -41,6 +41,7 @@ func (f *files) rules() []rule {
 		{everyVariant, f.groupFiles},
 		{once, f.platformFiles},
 		{once, f.unused},
+		{everyGateway, f.gatewayCA},
 	}
 }
 

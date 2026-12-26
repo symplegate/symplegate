@@ -283,12 +283,22 @@ func TestScopeSummaryOfPipedInputs(t *testing.T) {
 	exemption := func(fields string) string {
 		return piped("Exemption", "  scope: { api: billing:invoices }\n  expires: 2027-06-30\n"+fields)
 	}
+	gateway := h + "kind: Gateway\nmetadata:\n  name: piped\nspec: {}\n"
+	override := func(names string) string {
+		return h + "kind: GatewayOverride\nmetadata: { gateway: main, " + names + " }\nspec: {}\n"
+	}
 	stdin := map[string]string{
 		"a LabelDefinition":                          h + "kind: LabelDefinition\nmetadata:\n  name: tier\nspec:\n  description: Service tier\n  values: [gold, silver]\n",
 		"a PolicyBinding for prod":                   binding("  environments: [prod]\n"),
 		"a PolicyBinding for prod and none":          binding("  environments: [prod, nowhere]\n"),
 		"a PolicyBinding for prod, with --env":       binding("  environments: [prod]\n"),
 		"a PolicyBinding for nothing":                binding("  environments: []\n"),
+		"a Gateway":                                  gateway,
+		"a Gateway, with --env":                      gateway,
+		"a GatewayOverride for prod":                 override("environment: prod"),
+		"a GatewayOverride for prod, with --env":     override("environment: prod"),
+		"a GatewayOverride for a bundle":             override("bundle: finance"),
+		"a GatewayOverride for a bundle, with --env": override("bundle: finance"),
 		"an Exemption for test":                      exemption("  ref: gwr-jwt\n  mode: skip\n  environments: [test]\n"),
 		"an Exemption from a rule":                   exemption("  rule: style:paths\n"),
 		"an Exemption from a rule and from a policy": exemption("  rule: style:paths\n  ref: gwr-jwt\n  mode: skip\n"),
@@ -320,6 +330,12 @@ func TestScopeSummaryOfPipedInputs(t *testing.T) {
 		{"a PolicyBinding for prod and none", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: prod)\n"},
 		{"a PolicyBinding for prod, with --env", "valid-examples", []string{"-f", "-", "--env", "test"}, "(scope: files <stdin>; environments: none)\n"},
 		{"a PolicyBinding for nothing", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: none)\n"},
+		{"a Gateway", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: all)\n"},
+		{"a Gateway, with --env", "valid-examples", []string{"-f", "-", "--env", "test"}, "(scope: files <stdin>; environments: test)\n"},
+		{"a GatewayOverride for prod", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: prod)\n"},
+		{"a GatewayOverride for prod, with --env", "valid-examples", []string{"-f", "-", "--env", "test"}, "(scope: files <stdin>; environments: none)\n"},
+		{"a GatewayOverride for a bundle", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: all)\n"},
+		{"a GatewayOverride for a bundle, with --env", "valid-examples", []string{"-f", "-", "--env", "test"}, "(scope: files <stdin>; environments: test)\n"},
 		{"an Exemption for test", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: test)\n"},
 		{"an Exemption from a rule", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: none)\n"},
 		{"an Exemption from a rule and from a policy", "valid-examples", []string{"-f", "-"}, "(scope: files <stdin>; environments: none)\n"},

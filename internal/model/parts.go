@@ -30,6 +30,7 @@ var parts = map[Kind][][]string{
 	KindPolicyBinding: {{"spec"}, {"spec", "require", "*"}},
 	KindExemption:     {{"spec"}, {"spec", "replacement"}},
 	KindRuleset:       {{"spec"}, {"spec", "rules", "*"}},
+	KindGateway:       {{"spec", "bundles", "*"}},
 }
 
 // LeftOut returns the location of what a SCHEMA finding at location leaves

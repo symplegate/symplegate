@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_POLICY_CONTAINER",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 48,
+      "message": "policyContainers[1]: definition \"header-guard\" has no local block, so no container runs it (in prod)"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 62,
+      "message": "policyContainers[2]: definition \"gwr-wsdl-validaton\" does not exist (in prod)"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 82,
+      "message": "policyContainers[3]: must be a definition name without version (in prod)"
+    },
+    {
+      "code": "REF_CROSS_GROUP",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 4,
+      "column": 104,
+      "message": "policyContainers[4]: a reference across groups (<group-path>:<name>) is not allowed here (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 9
+  }
+}

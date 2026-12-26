@@ -6,14 +6,14 @@ func TestLookup(t *testing.T) {
 	for kind, platform := range map[string]bool{
 		"Group": false, "GroupOverride": false, "Contract": false,
 		"Environment": true, "PolicyDefinition": true, "Policy": true, "PolicyBinding": true,
-		"Exemption": true, "LabelDefinition": true, "Ruleset": true,
+		"Exemption": true, "LabelDefinition": true, "Ruleset": true, "Gateway": true, "GatewayOverride": true,
 	} {
 		info, ok := Lookup(kind)
 		if !ok || info.Platform != platform || info.Schema == "" {
 			t.Errorf("%s: %+v, %v", kind, info, ok)
 		}
 	}
-	for _, kind := range []string{"", "Gateway", "group", "Groups"} {
+	for _, kind := range []string{"", "Gateways", "group", "Groups"} {
 		if _, ok := Lookup(kind); ok {
 			t.Errorf("%q: known, want unknown", kind)
 		}

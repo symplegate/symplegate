@@ -37,6 +37,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -274,21 +275,23 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 	}
 }
 
-// The tables of codes in specs 001 and 002 and the codes gwr defines are
-// the same set, so a code that a spec names but no rule reports, or one that
-// gwr reports but no spec lists, fails (acceptance criterion 2 of both).
+// The codes in the tables of specs 001 and 002, and the codes GATEWAY_* in
+// those of specs 003 and 011, are the codes gwr defines, so a code that a
+// spec names but no rule reports, or one that gwr reports but no spec lists,
+// fails (acceptance criterion 2 of specs 001 and 002).
 func TestSpecCodesAreDefined(t *testing.T) {
 	row := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| (error|warning|info) \\|")
 	inSpec := map[finding.Code]string{}
 	for _, spec := range []struct {
-		dir   string
-		codes int
-	}{{"001-resource-model", 56}, {"002-policy-resolution", 32}} {
+		dir    string
+		prefix string
+		codes  int
+	}{{"001-resource-model", "", 56}, {"002-policy-resolution", "", 32}, {"003-renderer", "GATEWAY_", 2}, {"011-workload", "GATEWAY_", 12}} {
 		data, err := os.ReadFile("../../specs/" + spec.dir + "/spec.md")
 		if err != nil {
 			t.Fatal(err)
 		}
-		rows := row.FindAllStringSubmatch(string(data), -1)
+		rows := slices.DeleteFunc(row.FindAllStringSubmatch(string(data), -1), func(m []string) bool { return !strings.HasPrefix(m[1], spec.prefix) })
 		if len(rows) != spec.codes {
 			t.Errorf("%s lists %d codes, want %d", spec.dir, len(rows), spec.codes)
 		}
@@ -307,9 +310,14 @@ func TestSpecCodesAreDefined(t *testing.T) {
 			t.Errorf("%s is defined but listed in no spec", code)
 		}
 	}
+	// later are the rules on the APIs behind a gateway, which follow.
+	later := map[finding.Code]bool{
+		"GATEWAY_GROUP_NOT_LISTED": true, "GATEWAY_API_UNSERVED": true, "GATEWAY_BUNDLE_MISSING": true,
+		"GATEWAY_BUNDLE_OVERLAP": true, "GATEWAY_SERVICE_MISSING": true, "GATEWAY_SOURCE": true,
+	}
 	for code, spec := range inSpec {
-		if !defined[code] {
-			t.Errorf("%s of %s is not defined", code, spec)
+		if defined[code] == later[code] {
+			t.Errorf("%s of %s: defined %t", code, spec, defined[code])
 		}
 	}
 }

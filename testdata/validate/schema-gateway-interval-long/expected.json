@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 8,
+      "column": 153,
+      "message": "agent.pollInterval: must be a whole number of ms, s, m or h, from 5s to 24h"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 8,
+      "column": 192,
+      "message": "agent.credentialRefreshInterval: must be a whole number of ms, s, m or h, from 1m to 24h"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 14,
+      "message": "drainTime: must be a whole number of s, m or h, such as 30s, of at most 24h"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 7
+  }
+}

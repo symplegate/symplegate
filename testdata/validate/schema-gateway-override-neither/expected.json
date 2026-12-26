@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.finance.yaml",
+      "line": 3,
+      "column": 36,
+      "message": "metadata.bundle: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: needs environment or bundle"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.test.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "metadata: gateway is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.test.yaml",
+      "line": 3,
+      "column": 13,
+      "message": "metadata.name: not allowed in a GatewayOverride"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 9
+  }
+}

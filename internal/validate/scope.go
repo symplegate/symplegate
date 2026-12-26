@@ -31,7 +31,8 @@ type scope struct {
 	// allGroups selects every unit of a group or contract and the file
 	// units of bound sources; allPlatform every platform resource.
 	allGroups, allPlatform *envSet
-	// piped holds the units of the piped resources, without their group;
+	// piped holds the units of the piped resources, without their group, and
+	// of the loaded overrides of the piped Gateways;
 	// pipedGroups the paths of the piped Groups, whose loaded overrides are
 	// in scope with them. The file units of -f inputs are marked Piped.
 	piped       map[unitKey]bool
@@ -110,11 +111,20 @@ func newScope(o Options, loaded *load.Result) *scope {
 	for _, g := range o.Groups {
 		addTo(s.subtree, g, allEnvs())
 	}
+	gateways := map[string]bool{} // the piped ones, whose loaded overrides are in scope with them
 	for _, r := range loaded.Resources {
+		if r.Piped() && r.Kind == model.KindGateway && r.HasID {
+			gateways[r.ID.Name] = true
+		}
+	}
+	for _, r := range loaded.Resources {
+		u := r.Unit()
+		if r.Kind == model.KindGatewayOverride && r.HasID && gateways[r.ID.Gateway] {
+			s.piped[keyOfUnit(u)] = true
+		}
 		if !r.Piped() {
 			continue
 		}
-		u := r.Unit()
 		if u.Kind != finding.UnitFile {
 			s.piped[keyOfUnit(u)] = true
 		}
@@ -126,7 +136,7 @@ func newScope(o Options, loaded *load.Result) *scope {
 }
 
 // unitEnvs returns the environments a unit is selected for, false if it is
-// not in scope. --env takes the GroupOverrides and Environments of the other
+// not in scope. --env takes the overrides and Environments of the other
 // environments out of scope, and so does a selection for some environments
 // only, but not an override for an environment that does not exist.
 func (s *scope) unitEnvs(u finding.Unit) (envSet, bool) {
@@ -236,9 +246,7 @@ func (s *scope) report(found []seen) []finding.Finding {
 		}
 		m.base = m.base || x.base
 		for _, e := range envs {
-			if !slices.Contains(m.envs, e) {
-				m.envs = append(m.envs, e)
-			}
+			m.occurs(e, x.bundles[e], 0)
 		}
 	}
 	out := make([]finding.Finding, 0, len(order))
@@ -317,7 +325,8 @@ func (s *scope) files(loaded *load.Result, dropped map[*load.File]bool) []string
 // unit in scope, sorted, and whether that is every Environment that the
 // load stage does not leave out (spec 001, Output): a resource that findings
 // of an environment can point to is checked for each environment that is
-// merged, a GroupOverride for its own, a PolicyBinding and an Exemption from
+// merged, a GroupOverride for its own, a GatewayOverride for its own or, if
+// it names none, for each that is merged, a PolicyBinding and an Exemption from
 // a policy for those that they name, and every other resource once, for no
 // environment.
 func (s *scope) checkedEnvironments(b *index.Built) ([]string, bool) {
@@ -347,15 +356,17 @@ func (s *scope) checkedEnvironments(b *index.Built) ([]string, bool) {
 				}
 			}
 			fallthrough
-		case model.KindGroup, model.KindContract, model.KindPolicyDefinition, model.KindPolicy:
+		case model.KindGroup, model.KindContract, model.KindPolicyDefinition, model.KindPolicy, model.KindGateway:
 			for env := range merged {
 				if e.has(env) && in(env) {
 					checked[env] = true
 				}
 			}
-		case model.KindGroupOverride:
-			if merged[r.ID.Environment] && e.has(r.ID.Environment) {
-				checked[r.ID.Environment] = true
+		case model.KindGroupOverride, model.KindGatewayOverride:
+			for env := range merged {
+				if e.has(env) && (env == r.ID.Environment || r.Kind == model.KindGatewayOverride && !r.ID.HasEnvironment) {
+					checked[env] = true
+				}
 			}
 		}
 	}

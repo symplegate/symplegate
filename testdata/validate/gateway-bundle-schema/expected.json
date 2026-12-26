@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 10,
+      "column": 5,
+      "message": "bundles.finance: groups is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 11,
+      "column": 50,
+      "message": "bundles.sales.group: unknown field"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_EXCEPT",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 12,
+      "column": 44,
+      "message": "bundles.billing.except[0]: group \"billing\" lies below none of the groups of the bundle"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 6
+  }
+}

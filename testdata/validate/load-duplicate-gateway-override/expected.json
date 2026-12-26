@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "platform/gateways/more.yaml",
+      "line": 3,
+      "column": 22,
+      "message": "GatewayOverride main for prod is already defined at platform/gateways/main.prod.yaml:3:22"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 10
+  }
+}

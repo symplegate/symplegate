@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 34,
+      "message": "apis.groups[0]: must be a group path without a leading /: names of lower-case letters, digits and hyphens, joined by /"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 42,
+      "message": "apis.groups[1]: must be a group path without a leading /: names of lower-case letters, digits and hyphens, joined by /"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 57,
+      "message": "apis.groups[2]: must be a group path without a leading /: names of lower-case letters, digits and hyphens, joined by /"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 6
+  }
+}

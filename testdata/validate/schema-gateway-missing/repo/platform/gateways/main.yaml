@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata: { name: main }
+spec:
+  apis: {}
+  bundle: {}
+  envoy: { image: envoyproxy/envoy:v1.40.2 }
+  bundles: { sales: {} }

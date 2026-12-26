@@ -252,8 +252,9 @@ type SecretStore struct {
 
 // Auth is how the agent logs in to Vault.
 type Auth struct {
-	Method Value[string]
-	Role   Value[string]
+	Method   Value[string]
+	Role     Value[string]
+	Audience Value[string]
 }
 
 // Trust is the trust configuration of an environment (spec 007).
@@ -339,7 +340,7 @@ type Local struct {
 	Resources Value[*Resources]
 }
 
-// Resources are the requests of a local service.
+// Resources are the CPU and memory of a container.
 type Resources struct {
 	CPU    Value[any]
 	Memory Value[any]
@@ -375,4 +376,87 @@ type LabelDefinition struct {
 type Ruleset struct {
 	Header
 	Spec *RulesetSpec
+}
+
+// Gateway is a Gateway, or a Gateway merged with its overrides for one
+// environment and one bundle (spec 011).
+type Gateway struct {
+	Header
+	APIs             Value[*GatewayAPIs]
+	Bundles          Value[map[string]*Bundle]
+	PolicyContainers Value[[]Value[string]]
+	Logging          Value[*Logging]
+	Listener         Value[*Listener]
+	Bundle           Value[*BundleSource]
+	Envoy            Value[*Envoy]
+	Agent            Value[*Agent]
+	DrainTime        Value[string]
+	Replicas         Value[int64]
+	Resources        Value[*GatewayResources]
+	Kubernetes       Value[*Kubernetes]
+}
+
+// GatewayAPIs says which APIs a gateway serves.
+type GatewayAPIs struct {
+	Selector Value[map[string]Value[string]]
+	Groups   Value[[]Value[string]]
+}
+
+// Bundle is an entry of a gateway's bundles.
+type Bundle struct {
+	Part
+	Groups Value[[]Value[string]]
+	Except Value[[]Value[string]]
+}
+
+// Logging holds the levels of the log lines of custom policies.
+type Logging struct {
+	Level    Value[string]
+	Policies Value[map[string]Value[string]]
+}
+
+// Listener is the public listener of a gateway.
+type Listener struct {
+	Port           Value[int64]
+	TrustedProxies Value[int64]
+	MaxConnections Value[int64]
+}
+
+// BundleSource is where the agent finds the bundle of a gateway and what it
+// may load besides it.
+type BundleSource struct {
+	Repository     Value[string]
+	AllowedSources Value[[]Value[string]]
+}
+
+// Envoy is the Envoy container of a gateway.
+type Envoy struct {
+	Image            Value[string]
+	Digest           Value[string]
+	MaxSubscriptions Value[int64]
+}
+
+// Agent is the agent container of a gateway.
+type Agent struct {
+	Image                     Value[string]
+	Digest                    Value[string]
+	PollInterval              Value[string]
+	CredentialRefreshInterval Value[string]
+	CA                        Value[string]
+}
+
+// GatewayResources holds the resources of the containers of a gateway,
+// those of the local services by the name of the service.
+type GatewayResources struct {
+	Envoy    Value[*Resources]
+	Agent    Value[*Resources]
+	Services Value[map[string]Value[*Resources]]
+}
+
+// Kubernetes holds what only the workload on Kubernetes needs.
+type Kubernetes struct {
+	ServiceAccount       Value[string]
+	RegistrySecret       Value[string]
+	CredentialsVolume    Value[any]
+	MonitoringNamespaces Value[[]Value[string]]
 }

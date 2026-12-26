@@ -25,7 +25,7 @@
       "file": "groups/billing/kind.yaml",
       "line": 2,
       "column": 7,
-      "message": "kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
+      "message": "kind: must be one of Contract, Environment, Exemption, Gateway, GatewayOverride, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
     },
     {
       "code": "SCHEMA",
@@ -65,7 +65,7 @@
       "file": "groups/sales/kind.yaml",
       "line": 2,
       "column": 7,
-      "message": "kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
+      "message": "kind: must be one of Contract, Environment, Exemption, Gateway, GatewayOverride, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
     },
     {
       "code": "SCHEMA",
@@ -145,7 +145,7 @@
       "file": "platform/kind.yaml",
       "line": 2,
       "column": 7,
-      "message": "kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
+      "message": "kind: must be one of Contract, Environment, Exemption, Gateway, GatewayOverride, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"
     },
     {
       "code": "SCHEMA",

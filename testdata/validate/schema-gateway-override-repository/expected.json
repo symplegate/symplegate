@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.finance.yaml",
+      "line": 5,
+      "column": 13,
+      "message": "bundle.repository: not allowed with metadata.bundle"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.finance.yaml",
+      "line": 4,
+      "column": 19,
+      "message": "bundle.repository: not allowed with metadata.bundle"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 9
+  }
+}
