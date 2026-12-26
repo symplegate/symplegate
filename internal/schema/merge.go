@@ -73,9 +73,22 @@ func (m *mergeView) at(loc []string) map[string]any {
 // allOf lead to from them, none if one of them is false, because no value is
 // allowed there.
 func (m *mergeView) apply(locs ...[]string) applied {
-	var out applied
+	out, ruledOut := m.closure(locs...)
+	if ruledOut {
+		return nil
+	}
+	return out
+}
+
+// root returns the subschemas that apply to the config as a whole, also if
+// one of them is false: a config is no name or element that it rules out.
+func (m *mergeView) root() applied {
+	out, _ := m.closure([]string{})
+	return out
+}
+
+func (m *mergeView) closure(locs ...[]string) (out applied, ruledOut bool) {
 	seen := map[string]bool{}
-	ruledOut := false
 	var add func(loc []string)
 	add = func(loc []string) {
 		if allowed, ok := valueAt(m.raw, loc).(bool); ok && !allowed {
@@ -100,10 +113,7 @@ func (m *mergeView) apply(locs ...[]string) applied {
 	for _, loc := range locs {
 		add(loc)
 	}
-	if ruledOut {
-		return nil
-	}
-	return out
+	return out, ruledOut
 }
 
 // listed returns the locations of the items of the list under a keyword.
@@ -361,10 +371,11 @@ func (cs *ConfigSchema) MergeProblems(n, key *source.Node, path string, units []
 		view:    newMergeView(cs.raw),
 		found:   map[string]mergeProblem{},
 		seen:    map[string]bool{},
+		sets:    map[string]bool{},
 	}
 	c.unfollowed()
-	c.follow(c.view.apply([]string{}), true, whole{})
-	if len(c.seen) > maxApplied {
+	c.follow(c.view.root(), true, whole{})
+	if c.tooMany() {
 		c.add([]string{}, key, "%s: combines its subschemas in more than %d ways, so how its properties are merged cannot be checked", path, maxApplied)
 		return c.out
 	}
@@ -384,8 +395,12 @@ type mergeCheck struct {
 	view *mergeView
 	// found is the problem to report per keyword, by its location.
 	found map[string]mergeProblem
-	seen  map[string]bool
+	// seen are the sets of subschemas followed, each once per reason why a
+	// keyword has no effect there; sets are the same without the reasons.
+	seen, sets map[string]bool
 }
+
+func (c *mergeCheck) tooMany() bool { return len(c.sets) > maxApplied }
 
 type mergeRank int
 
@@ -461,11 +476,12 @@ type whole struct{ merge, from string }
 // is no property, or a property or the elements of a list, and everything
 // below it.
 func (c *mergeCheck) follow(a applied, root bool, in whole) {
-	k := fmt.Sprintf("%t %q %q %s", root, in.merge, in.from, a.key())
-	if len(a) == 0 || c.seen[k] || len(c.seen) > maxApplied {
+	set := a.key()
+	k := fmt.Sprintf("%t %q %q %s", root, in.merge, in.from, set)
+	if len(a) == 0 || c.seen[k] || c.tooMany() {
 		return
 	}
-	c.seen[k] = true
+	c.seen[k], c.sets[set] = true, true
 	at := in
 	if root {
 		at = whole{"applies to the configSchema as a whole, which is no property", "applies to the configSchema as a whole, which is no property"}
@@ -490,6 +506,9 @@ func (c *mergeCheck) follow(a applied, root bool, in whole) {
 		}
 	}
 	for _, name := range c.view.names(a) {
+		if c.tooMany() {
+			return
+		}
 		c.follow(c.view.property(a, name), false, in)
 	}
 	c.follow(c.view.others(a), false, in.below(whole{from: "has no effect below additionalProperties, where the keys are free"}))
@@ -497,6 +516,9 @@ func (c *mergeCheck) follow(a applied, root bool, in whole) {
 	in = in.below(whole{why, why})
 	c.follow(c.view.items(a), false, in)
 	for i := range c.view.prefixed(a) {
+		if c.tooMany() {
+			return
+		}
 		c.follow(c.view.item(a, i), false, in)
 	}
 }

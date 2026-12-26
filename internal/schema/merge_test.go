@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/source"
@@ -188,6 +189,8 @@ func TestMergeProblems(t *testing.T) {
 		}},
 		{"no further name is allowed", `{properties: {a: {type: integer}}, additionalProperties: false, allOf: [{additionalProperties: {x-merge: min}}]}`, nil},
 		{"no value is allowed", `{$defs: {no: false}, properties: {a: {allOf: [{$ref: "#/$defs/no"}, {type: string, x-merge: min}]}, b: {items: false, allOf: [{items: {type: string}}, {items: {type: integer}}]}}}`, nil},
+		{"the root is checked although it allows nothing", `{x-merge:  override, allOf: [{$ref: "#/$defs/none"}], $defs: {none: false}}`, []string{"s.x-merge: " + noWhole}},
+		{"a name that is ruled out is still reached through anyOf", `{allOf: [{additionalProperties: false}], properties: {a: {anyOf: [{x-merge:  override}]}, b: {type: string, x-merge: min}}}`, []string{through("properties.a.anyOf[0].x-merge", "anyOf")}},
 		{"the root is no property", `{type: object, allOf: [{type: [object, "null"]}]}`, nil},
 		{"the type is open", `{properties: {a: {type: string, x-merge: min, allOf: [{type:  integer}]}}}`, []string{differs("properties.a.allOf[0].type", "properties.a.type")}},
 		{"contradictory override makes no whole value", `{properties: {a: {allOf: [{x-merge: override}, {x-merge:  min}], type: integer, properties: {b: {type: integer, x-merge: min}}}}}`, []string{differs("properties.a.allOf[1].x-merge", "properties.a.allOf[0].x-merge")}},
@@ -242,6 +245,62 @@ func TestMergeProblemsBound(t *testing.T) {
 		vs := cs.MergeProblems(root, key, "s", nil, finding.Code("DEF_MERGE"))
 		if len(vs) != 1 || vs[0].Message != want || n == 60 && vs[0].Line != 7 {
 			t.Errorf("n = %d: %v, want %q", n, vs, want)
+		}
+	}
+	// A set of subschemas counts once, however many of its places say that a
+	// keyword has no effect there.
+	var b strings.Builder
+	b.WriteString(`{$defs: {big: {properties: {`)
+	for i := range 1300 {
+		fmt.Fprintf(&b, "p%d: {type: integer}, ", i)
+	}
+	b.WriteString(`}}}, properties: {a: {$ref: "#/$defs/big"}, b: {items: {$ref: "#/$defs/big"}}, c: {additionalProperties: {$ref: "#/$defs/big"}}, d: {x-merge: override, $ref: "#/$defs/big"}}}`)
+	if got := mergeProblems(t, b.String()); len(got) != 0 {
+		t.Errorf("one schema in four places: %q", got)
+	}
+}
+
+// TestSchemaChecksStayFast checks that the time of the checks of a
+// configSchema does not grow with the square of its length, nor go on after
+// the bound of MergeProblems is reached: each of these took more than 30
+// seconds.
+func TestSchemaChecksStayFast(t *testing.T) {
+	if testing.Short() {
+		t.Skip("measures time")
+	}
+	enum := make([]string, 10_000)
+	for i := range enum {
+		enum[i] = fmt.Sprintf("v%d", i)
+	}
+	var ways strings.Builder
+	extra := func(i int) {
+		for j := range 20 {
+			fmt.Fprintf(&ways, ", x%d_%d: {}", i, j)
+		}
+	}
+	ways.WriteString(`{properties: {root: {$ref: "#/$defs/q0"}}, $defs: {q0: {properties: {a: {allOf: [{$ref: "#/$defs/q0"}, {$ref: "#/$defs/q1"}]}, b: {$ref: "#/$defs/q0"}`)
+	extra(0)
+	ways.WriteString("}}")
+	for i := 1; i < 60; i++ {
+		fmt.Fprintf(&ways, `, q%d: {properties: {a: {$ref: "#/$defs/q%d"}, b: {$ref: "#/$defs/q%d"}`, i, i+1, i+1)
+		extra(i)
+		ways.WriteString("}}")
+	}
+	ways.WriteString(", q60: {type: object}}}")
+	for name, text := range map[string]string{
+		"a long enum":                `{properties: {code: {enum: [` + strings.Join(enum, ", ") + `]}, key: {x-type: credential}}}`,
+		"a long enum of credentials": `{properties: {code: {x-type: credential, enum: [{credential: ` + strings.Join(enum, "}, {credential: ") + `}]}}}`,
+		"many ways to combine":       ways.String(),
+	} {
+		n := configNode(t, text)
+		start := time.Now()
+		cs, problems, err := CompileConfig(n, n, "s", nil, "C")
+		if cs == nil || err != nil {
+			t.Fatal(name, len(problems), err)
+		}
+		cs.MergeProblems(n, n, "s", nil, "C")
+		if d := time.Since(start); d > 10*time.Second {
+			t.Errorf("%s: %s", name, d)
 		}
 	}
 }

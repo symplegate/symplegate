@@ -129,6 +129,12 @@ func TestCompileConfig(t *testing.T) {
 		}},
 		{"durations at and below a credential", `{properties: {a: {additionalProperties: {additionalProperties: {x-type: duration}}, allOf: [{properties: {t: {x-type: credential}}}], default: {t: {credential: kv/app}, u: {k: x}}, examples: [{t: {s3cr3t: x}}]}}}`, []string{
 			"177 " + d + ".properties.a.default.u.k: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
+			"197 " + d + ".properties.a.examples[0].t: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
+		}},
+		{"credential values in another branch than the mark", `{properties: {a: {x-type: credential, allOf: [{default: zx81q}]}, b: {$ref: "#/$defs/b"}, c: {anyOf: [{x-type: credential}, {const: none}]}, e: {default: {k: 5}, additionalProperties: {x-type: duration}}}, $defs: {b: {enum: [zx81q, {credential: x}]}}, allOf: [{properties: {b: {x-type: credential}, e: {x-type: credential}}}]}`, []string{
+			"155 " + d + ".properties.e.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
+			"226 " + d + ".$defs.b.enum[0]: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
+			"57 " + d + ".properties.a.allOf[0].default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
 		}},
 		{"an anchor declared twice is not followed", `{properties: {z: {$anchor: n, x-type: cidr}, b: {$ref: "#n", default: 10.0.0.0/8}, a: {$anchor: n, x-type: duration}, c: {$anchor: m, $dynamicAnchor: m, x-type: duration}, d: {$ref: "#m", default: x}}}`, []string{
 			"198 " + d + ".properties.d.default: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
@@ -346,6 +352,15 @@ func TestCredentialValues(t *testing.T) {
 		{"marked inside the value", `{properties: {p: {additionalProperties: true, properties: {t: {x-type: credential}}, default: {t: {k: 1}, u: 1}, examples: [1, {t: 2}]}}}`, `[[properties p default t] [properties p examples 1 t]]`},
 		{"in a cycle, the mark first", `{$defs: {a: {allOf: [{x-type: credential}, {$ref: "#/$defs/b"}]}, b: {$ref: "#/$defs/a", default: 1}}}`, `[[$defs b default]]`},
 		{"in a cycle, the mark last", `{$defs: {a: {allOf: [{$ref: "#/$defs/b"}, {x-type: credential}]}, b: {$ref: "#/$defs/a", default: 1}}}`, `[[$defs b default]]`},
+		{"the mark next to the value, in another branch", `{properties: {p: {default: 1, allOf: [{const: 2}, {enum: [3]}]}}, allOf: [{properties: {p: {x-type: credential}}}]}`, `[[properties p default] [properties p allOf 0 const] [properties p allOf 1 enum 0]]`},
+		{"the value behind a reference next to the mark", `{$defs: {b: {default: 1}}, properties: {p: {x-type: credential, $ref: "#/$defs/b"}, q: {$ref: "#/$defs/b"}}}`, `[[$defs b default]]`},
+		{"the mark and the value in two branches of anyOf", `{properties: {p: {anyOf: [{x-type: credential}, {const: 1}]}, q: {if: {const: 2}, allOf: [{x-type: credential}]}}}`, `[[properties p anyOf 1 const] [properties q if const]]`},
+		{"below a mark", `{properties: {p: {x-type: credential, properties: {k: {default: 1}}, items: {allOf: [{const: 2}]}}}, patternProperties: {"^p$": {additionalProperties: {examples: [3]}}, "^q": {default: 4}}, additionalProperties: {default: 5}}`,
+			`[[patternProperties ^p$ additionalProperties examples 0] [properties p items allOf 0 const] [properties p properties k default]]`},
+		{"inside a value of another branch", `{properties: {p: {properties: {t: {x-type: credential}}, allOf: [{default: {t: 1, u: 2}}]}}}`, `[[properties p allOf 0 default t]]`},
+		{"a mark for other names", `{properties: {p: {default: 1}, "a.b": {default: 2}}, patternProperties: {"^x": {x-type: credential}}, additionalProperties: {x-type: credential}}`, `[]`},
+		{"a mark for the further names of a branch", `{properties: {p: {default: 1}}, allOf: [{properties: {q: {}}, additionalProperties: {x-type: credential}}]}`, `[[properties p default]]`},
+		{"elements", `{prefixItems: [{default: 1}, {default: 2}], items: {default: 3}, allOf: [{prefixItems: [{}], items: {x-type: credential}}]}`, `[[items default] [prefixItems 1 default]]`},
 		{"below a key that is not allowed", `{definitions: {k: {x-type: credential, default: {s: 1}}}}`, `[[definitions k default]]`},
 	} {
 		schema, _ := configNode(t, c.schema).Plain()

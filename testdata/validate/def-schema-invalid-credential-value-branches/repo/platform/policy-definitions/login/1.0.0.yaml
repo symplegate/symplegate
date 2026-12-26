@@ -1,0 +1,40 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: login
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      $defs:
+        base: { type: object, additionalProperties: { type: string, x-type: cidr }, default: { s3cr3t-key: hunter2 } }
+      properties:
+        login:
+          type: object
+          properties: { token: { x-type: credential } }
+          allOf:
+            - additionalProperties: { x-type: file }
+              default: { token: hunter2 }
+        reference: { x-type: credential, $ref: "#/$defs/base" }
+        token:
+          type: object
+          additionalProperties: { type: string, x-type: duration }
+          default: { s3cr3t-key: hunter2 }
+        nested:
+          x-type: credential
+          properties:
+            inner: { additionalProperties: { x-type: cidr }, default: { s3cr3t-key: hunter2 } }
+        either:
+          anyOf:
+            - x-type: credential
+            - { additionalProperties: { type: string, x-type: duration }, default: { s3cr3t-key: hunter2 } }
+        path: { allOf: [{ x-type: credential }], anyOf: [{ x-type: file, default: hunter2 }] }
+      allOf:
+        - properties: { token: { x-type: credential } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"maps"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,7 +31,8 @@ func (cs *ConfigSchema) Files(v any, required bool) ([][]string, error) {
 // FilesAt returns the paths in v as Files does, with v a value of the
 // subschema at at, such as its default.
 func (cs *ConfigSchema) FilesAt(at []string, v any, required bool) ([][]string, error) {
-	w := fileWalk{cs: cs, x: indexMarks(cs.raw), creds: marked(cs.raw, at, v, "credential"), required: required, seen: map[string]bool{}, patterns: map[string]*regexp.Regexp{}}
+	x := cs.marks()
+	w := fileWalk{cs: cs, x: x, creds: x.find(at, v, "credential"), required: required, seen: map[string]bool{}}
 	w.walk(at, v, nil)
 	if w.err != nil {
 		return nil, w.err
@@ -47,7 +47,6 @@ type fileWalk struct {
 	creds    [][]string
 	required bool
 	seen     map[string]bool
-	patterns map[string]*regexp.Regexp
 	out      [][]string
 	err      error
 }
@@ -154,11 +153,7 @@ func (w *fileWalk) walk(at []string, v any, loc []string) {
 // match reports whether a key matches a pattern of patternProperties; the
 // configSchema compiled, so the pattern is valid RE2.
 func (w *fileWalk) match(pattern, key string) bool {
-	re, ok := w.patterns[pattern]
-	if !ok {
-		re, _ = regexp.Compile(pattern)
-		w.patterns[pattern] = re
-	}
+	re := w.x.pattern(pattern)
 	return re != nil && re.MatchString(key)
 }
 
@@ -228,21 +223,24 @@ func (cs *ConfigSchema) sub(at []string) (*jsonschema.Schema, error) {
 // DefaultFiles returns the locations, in the configSchema, of the paths in
 // the default of each subschema, found as FilesAt finds them in a value of
 // that subschema (spec 001, Files). The default of a subschema that marks a
-// credential, as CredentialValues finds them, holds no path.
+// credential, or a part of one, holds no path (see CredentialValues).
 func (cs *ConfigSchema) DefaultFiles() ([][]string, error) {
-	credential := indexMarks(cs.raw).marked()
+	secret := hide(cs.marks().secrets())
 	var out [][]string
 	var err error
 	walkSchema(cs.raw, []string{}, "", func(v any, loc []string, _ string) {
 		s, ok := v.(map[string]any)
 		d, has := s["default"]
-		if !ok || !has || credential[locKey(loc)] || err != nil {
+		at := child(loc, "default")
+		if !ok || !has || secret.covers(at) || err != nil {
 			return
 		}
 		var paths [][]string
 		if paths, err = cs.FilesAt(loc, d, false); err == nil {
 			for _, p := range paths {
-				out = append(out, slices.Concat(loc, []string{"default"}, p))
+				if p = slices.Concat(at, p); !secret.covers(p) {
+					out = append(out, p)
+				}
 			}
 		}
 	})
@@ -254,18 +252,18 @@ func (cs *ConfigSchema) DefaultFiles() ([][]string, error) {
 // file marks name in any branch, as FileMarks finds them, without those at
 // or below a credential.
 func DefaultFileMarks(schema any) [][]string {
-	credential := indexMarks(schema).marked()
+	x := indexMarks(schema)
+	secret := hide(x.secrets())
 	var out [][]string
 	walkSchema(schema, []string{}, "", func(v any, loc []string, _ string) {
 		s, ok := v.(map[string]any)
 		d, has := s["default"]
-		if !ok || !has || credential[locKey(loc)] {
+		if !ok || !has {
 			return
 		}
-		creds := marked(schema, loc, d, "credential")
-		for _, p := range marked(schema, loc, d, "file") {
-			if !atOrBelow(p, creds) {
-				out = append(out, slices.Concat(loc, []string{"default"}, p))
+		for _, p := range x.find(loc, d, "file") {
+			if p = slices.Concat(loc, []string{"default"}, p); !secret.covers(p) {
+				out = append(out, p)
 			}
 		}
 	})
