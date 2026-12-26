@@ -1,0 +1,159 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline",
+            "later"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "answers",
+                  "definition": "logs@1.0.0",
+                  "directions": [
+                    "response"
+                  ],
+                  "phase": {
+                    "response": "custom"
+                  },
+                  "config": {
+                    "includeBody": true
+                  },
+                  "capabilities": [
+                    "logs-body"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 14
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": 0
+                  },
+                  "allowed": [
+                    {
+                      "exemption": "logs",
+                      "expires": "2027-03-31"
+                    }
+                  ]
+                },
+                {
+                  "id": "instead",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "custom",
+                      "file": "platform/exemptions/custom.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "configSources": {},
+                  "exemption": {
+                    "name": "custom",
+                    "mode": "replace",
+                    "replaces": "custom",
+                    "expires": "2027-03-31"
+                  }
+                },
+                {
+                  "id": "logs",
+                  "definition": "logs@1.0.0",
+                  "directions": [
+                    "request",
+                    "response"
+                  ],
+                  "phase": {
+                    "request": "custom",
+                    "response": "custom"
+                  },
+                  "config": {
+                    "includeBody": true
+                  },
+                  "capabilities": [
+                    "logs-body"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 12
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": 0
+                  },
+                  "allowed": [
+                    {
+                      "exemption": "logs",
+                      "expires": "2027-03-31"
+                    }
+                  ]
+                }
+              ],
+              "request": [
+                "instead",
+                "logs"
+              ],
+              "response": [
+                "answers",
+                "logs"
+              ],
+              "skipped": [
+                {
+                  "id": "early",
+                  "exemption": "early",
+                  "expires": "2027-03-31"
+                },
+                {
+                  "id": "jwt-auth",
+                  "exemption": "jwt-auth",
+                  "expires": "2027-03-31"
+                },
+                {
+                  "id": "respond",
+                  "exemption": "respond",
+                  "expires": "2027-03-31"
+                }
+              ]
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

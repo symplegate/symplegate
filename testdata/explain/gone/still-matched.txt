@@ -1,0 +1,7 @@
+platform binding baseline: An example
+prod: 2 APIs
+  billing:invoices
+  billing:reports
+test: 2 APIs
+  billing:invoices
+  billing:reports

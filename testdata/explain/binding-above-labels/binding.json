@@ -1,0 +1,29 @@
+{
+  "binding": "a/b:own",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 1,
+      "apis": [
+        "a/b:x"
+      ]
+    },
+    {
+      "environment": "test",
+      "count": 1,
+      "apis": [
+        "a/b:x"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/a/b/group.yaml",
+      "line": 5,
+      "column": 19,
+      "message": "metadata.labels.team: must be a string"
+    }
+  ]
+}

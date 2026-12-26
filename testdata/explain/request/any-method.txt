@@ -1,0 +1,11 @@
+billing:invoices in prod from 2027-01-15
+route /invoices
+request
+  custom  any-method  ← route (filter@1.0.0)
+response
+  none
+changes
+  none
+
+findings
+groups/billing/group.yaml:15:17: error API_ROUTE_DUPLICATE apis.invoices.routes[1].path: the same path as apis.invoices.routes[0], with an overlapping method

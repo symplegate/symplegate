@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: a/b
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    own:
+      selector: {}
+      require: [{ ref: filter@1 }]
+      reason: An example
+  apis:
+    x:
+      host: x.example.com
+      upstream: https://x.internal

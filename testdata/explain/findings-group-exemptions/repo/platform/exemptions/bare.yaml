@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: bare
+spec:
+  ref: filter
+  mode: skip
+  scope:
+    api: orders
+  expires: 2029-01-01
+  reason: An example

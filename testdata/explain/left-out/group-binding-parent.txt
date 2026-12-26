@@ -1,0 +1,5 @@
+group binding sales/orders:own: An example
+prod: not resolved, see findings
+
+findings
+groups/sales/group.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1

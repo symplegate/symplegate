@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: other
+spec:
+  selector: { exposure: partner }
+  require: [{ ref: in-other-binding@1 }, { ref: strict@1, config: { b: 1 } }]
+  reason: An example

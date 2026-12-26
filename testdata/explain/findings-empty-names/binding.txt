@@ -1,0 +1,10 @@
+platform binding base: An example
+prod: 2 APIs
+  billing:invoices
+  sales:orders
+
+findings
+groups/empty/group.prod.yaml:4:10: error LOAD_NAME metadata.group: segment "" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
+groups/empty/group.prod.yaml:7:12: error SCHEMA clients: must be a map
+groups/empty/group.yaml:4:9: error LOAD_NAME metadata.name: segment "" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
+groups/empty/group.yaml:7:12: error SCHEMA clients: must be a map

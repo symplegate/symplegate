@@ -1,0 +1,43 @@
+billing:orders in prod from 2027-01-15
+labels
+  gatewright.org/api      orders
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route default
+request
+  custom  std  ← api (strict@1.0.0)
+response
+  none
+contracts
+  none
+changes
+  none
+
+billing:orders in test from 2027-01-15
+labels
+  gatewright.org/api      orders
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route default
+request
+  custom  std  ← api (strict@1.0.0)
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+groups/billing/group.prdo.yaml:5:16: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
+groups/billing/group.prdo.yaml:8:12: error SCHEMA policies.std.nothing: unknown field
+groups/billing/group.prod.yaml:8:25: error POLICY_CONFIG policies.std.config.a: must be an integer (in prod)
+groups/billing/group.test.yaml:8:25: error POLICY_CONFIG policies.std.config.a: must be an integer (in test)

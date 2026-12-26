@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Ruleset
+metadata:
+  name: rules
+spec:
+  nothing: 1

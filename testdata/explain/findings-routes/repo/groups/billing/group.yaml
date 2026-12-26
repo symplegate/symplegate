@@ -1,0 +1,32 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  rulesets:
+    own: { nothing: 1 }
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      routes:
+        - path: /a
+          methods: [GET]
+        - path: /b
+          methods: [GET]
+        - path: /c
+          methods: [GET]
+    wrong:
+      host: wrong.example.com
+      upstream: https://wrong.internal
+      routes: 3
+    partly:
+      host: partly.example.com
+      upstream: https://partly.internal
+      labels: 3
+      routes:
+        - path: /a
+          policies: [{ ref: nothing-a@1 }]
+        - path: /b
+          policies: [{ ref: nothing-b@1 }]

@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: name
+spec:
+  owner: 3
+  clients:
+    app: { clientId: 3 }
+    other: { clientId: 3 }
+  nothing: 1

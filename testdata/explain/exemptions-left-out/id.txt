@@ -1,0 +1,21 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding a  An example
+exemptions
+  invoices  until 2027-03-31  An example
+route default
+request
+  none
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+platform/policy-bindings/a.yaml:7:20: error REF_VERSION require[0].ref: definition "filter" has no version that matches filter@9

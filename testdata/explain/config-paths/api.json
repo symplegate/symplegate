@@ -1,0 +1,278 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "f0",
+                  "definition": "values@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "file": "groups/billing/files/policy-data/x.json"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 12
+                    }
+                  ],
+                  "configSources": {
+                    "file": 0
+                  }
+                },
+                {
+                  "id": "f1",
+                  "definition": "values@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "file": "groups/billing/files/policy-data/x.json"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 15
+                    }
+                  ],
+                  "configSources": {
+                    "file": 0
+                  }
+                },
+                {
+                  "id": "f2",
+                  "definition": "values@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 18
+                    }
+                  ]
+                },
+                {
+                  "id": "f3",
+                  "definition": "values@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 21
+                    }
+                  ]
+                },
+                {
+                  "id": "f4",
+                  "definition": "values@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 24
+                    }
+                  ]
+                },
+                {
+                  "id": "f5",
+                  "definition": "values@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 27
+                    }
+                  ]
+                },
+                {
+                  "id": "f6",
+                  "definition": "values@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 30
+                    }
+                  ]
+                },
+                {
+                  "id": "f7",
+                  "definition": "values@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 33
+                    }
+                  ]
+                }
+              ],
+              "request": [
+                "f0",
+                "f1",
+                "f2",
+                "f3",
+                "f4",
+                "f5",
+                "f6",
+                "f7"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 27,
+      "message": "apis.invoices.policies[2].config.file: the path is absolute; a path is relative to the file that names it"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 27,
+      "message": "apis.invoices.policies[3].config.file: the path is a URL; a path names a file inside the input"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 27,
+      "message": "apis.invoices.policies[4].config.file: the path holds a backslash; a path separates its segments with \"/\""
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 29,
+      "column": 27,
+      "message": "apis.invoices.policies[5].config.file: the path names no file"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 32,
+      "column": 27,
+      "message": "apis.invoices.policies[6].config.file: \"groups/billing/files/policy-data/none.json\" does not exist"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 35,
+      "column": 27,
+      "message": "apis.invoices.policies[7].config.file: \"groups/sales/x.json\" does not exist"
+    }
+  ]
+}

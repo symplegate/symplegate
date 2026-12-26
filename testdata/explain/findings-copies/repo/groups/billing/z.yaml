@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  exemptions:
+    Of-reports:
+      ref: filter
+      mode: skip
+      scope:
+        api: reports
+      expires: 2027-09-30
+      reason: An example
+    Of-invoices:
+      ref: filter
+      mode: skip
+      scope:
+        api: invoices
+      expires: 2027-09-30
+      reason: An example

@@ -50,7 +50,7 @@ func NewSummary(fs []finding.Finding, files []string, scope *Scope) Summary {
 // WriteText writes one line per finding and the summary line.
 func WriteText(w io.Writer, fs []finding.Finding, s Summary) error {
 	for _, f := range fs {
-		if _, err := fmt.Fprintln(w, oneLine(fmt.Sprintf("%s:%d:%d: %s %s %s", f.File, f.Line, f.Column, f.Severity, f.Code, f.Message))); err != nil {
+		if _, err := fmt.Fprintln(w, Line(f)); err != nil {
 			return err
 		}
 	}
@@ -59,13 +59,18 @@ func WriteText(w io.Writer, fs []finding.Finding, s Summary) error {
 	if s.Scope != nil {
 		line += " " + s.Scope.text()
 	}
-	_, err := fmt.Fprintln(w, oneLine(line))
+	_, err := fmt.Fprintln(w, OneLine(line))
 	return err
 }
 
-// oneLine writes control characters and line separators as escapes, so that
+// Line writes a finding as a line of the text output.
+func Line(f finding.Finding) string {
+	return OneLine(fmt.Sprintf("%s:%d:%d: %s %s %s", f.File, f.Line, f.Column, f.Severity, f.Code, f.Message))
+}
+
+// OneLine writes control characters and line separators as escapes, so that
 // a name with a line break in it stays on its line.
-func oneLine(s string) string {
+func OneLine(s string) string {
 	var b strings.Builder
 	for len(s) > 0 {
 		r, n := utf8.DecodeRuneInString(s) // a byte that is no UTF-8 stays as it is
@@ -121,7 +126,8 @@ func count(n int, noun string) string {
 	return fmt.Sprintf("%d %ss", n, noun)
 }
 
-type jsonFinding struct {
+// JSONFinding is a finding in the JSON output.
+type JSONFinding struct {
 	Code     string `json:"code"`
 	Severity string `json:"severity"`
 	File     string `json:"file"`
@@ -137,7 +143,7 @@ type jsonSummary struct {
 }
 
 type jsonReport struct {
-	Findings []jsonFinding `json:"findings"`
+	Findings []JSONFinding `json:"findings"`
 	Summary  jsonSummary   `json:"summary"`
 }
 
@@ -145,12 +151,18 @@ type jsonReport struct {
 // order of the spec, findings as [] when there are none, and <, > and & not
 // escaped.
 func WriteJSON(w io.Writer, fs []finding.Finding, s Summary) error {
-	r := jsonReport{
-		Findings: make([]jsonFinding, 0, len(fs)),
+	return EncodeJSON(w, jsonReport{
+		Findings: JSONFindings(fs),
 		Summary:  jsonSummary{Errors: s.Errors, Warnings: s.Warnings, Files: len(s.Files)},
-	}
+	})
+}
+
+// JSONFindings returns findings in the form in which the JSON output holds
+// them, for EncodeJSON.
+func JSONFindings(fs []finding.Finding) []JSONFinding {
+	out := make([]JSONFinding, 0, len(fs))
 	for _, f := range fs {
-		r.Findings = append(r.Findings, jsonFinding{
+		out = append(out, JSONFinding{
 			Code:     string(f.Code),
 			Severity: f.Severity.String(),
 			File:     f.File,
@@ -159,8 +171,14 @@ func WriteJSON(w io.Writer, fs []finding.Finding, s Summary) error {
 			Message:  f.Message,
 		})
 	}
+	return out
+}
+
+// EncodeJSON writes a value in the layout of every JSON output: indented by
+// two spaces, <, > and & not escaped, with a line feed at the end.
+func EncodeJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	return enc.Encode(r)
+	return enc.Encode(v)
 }

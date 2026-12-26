@@ -1,0 +1,43 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  none
+route default
+request
+  auth  ident@1.0.0  ← platform binding baseline
+response
+  none
+contracts
+  all:app      gold  active
+  empty:app    gold  active
+  name:app     gold  active
+  none:app     gold  active
+  other:app    gold  active
+  over:app     gold  active
+  spec:app     gold  active
+  unowned:app  gold  active
+  version:app  gold  active
+changes
+  none
+
+findings
+groups/all/group.yaml:7:12: error SCHEMA clients: must be a map
+groups/billing/contracts/number.yaml:7:18: error SCHEMA environments[0]: must be a string
+groups/billing/contracts/other.yaml:4:11: error REF_NOT_FOUND client: client "app" does not exist in group other
+groups/billing/contracts/prdo.yaml:7:18: error CONTRACT_ENVIRONMENT environments[0]: environment "prdo" does not exist
+groups/empty/group.yaml:1:1: error SCHEMA spec is missing
+groups/name/group.yaml:8:22: error SCHEMA clients.app.clientId: must be a string
+groups/none/group.yaml:5:7: error SCHEMA spec: must be a map
+groups/number/group.yaml:8:22: error SCHEMA clients.app.clientId: must be a string
+groups/over/group.prdo.yaml:5:16: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
+groups/over/group.prod.yaml:7:12: error SCHEMA clients: must be a map
+groups/prdo/group.yaml:8:22: error SCHEMA clients.app.clientId: must be a string
+groups/spec/group.prod.yaml:6:7: error SCHEMA spec: must be a map
+groups/spec/group.yaml:8:5: error CLIENT_ID_DUPLICATE clients.app: its clientId defaults to the name, and client over:app has the same clientId
+groups/unowned/group.yaml:7:5: error CLIENT_ID_DUPLICATE clients.app: its clientId defaults to the name, and client over:app has the same clientId
+groups/version/group.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1

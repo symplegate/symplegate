@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: test
+spec:
+  apis:
+    invoices:
+      routes:
+        - path: /a
+          methods: [GET]
+        - path: /a
+          methods: [GET]
+        - path: /c
+          methods: [GET]

@@ -1,0 +1,215 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales/orders:orders",
+          "labels": {
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "sales/orders",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "above",
+                  "definition": "of-parent@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "sales/orders:orders",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 15
+                    }
+                  ]
+                },
+                {
+                  "id": "broken",
+                  "definition": "broken-platform@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "sales/orders:orders",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 19
+                    }
+                  ]
+                },
+                {
+                  "id": "broken-own",
+                  "definition": "broken-group@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "sales/orders:orders",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 20
+                    }
+                  ]
+                },
+                {
+                  "id": "own",
+                  "definition": "of-own@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "sales/orders:orders",
+                      "file": "groups/sales/orders/group.yaml",
+                      "line": 16
+                    }
+                  ]
+                },
+                {
+                  "id": "shared",
+                  "definition": "of-platform@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ]
+                }
+              ],
+              "request": [
+                "shared",
+                "above",
+                "own",
+                "broken",
+                "broken-own"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 42,
+      "message": "policies.above.config.b: unknown field"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 10,
+      "column": 22,
+      "message": "policies.bare-own.ref: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 8,
+      "column": 37,
+      "message": "policies.own.config.b: unknown field"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 21,
+      "column": 19,
+      "message": "apis.orders.policies[6].policy: policy \"nowhere\" does not exist in group sales/orders, the groups above it or on the platform"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/policies/bare.yaml",
+      "line": 6,
+      "column": 8,
+      "message": "ref: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "platform/policies/shared.yaml",
+      "line": 7,
+      "column": 13,
+      "message": "config.b: unknown field"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/broken-group/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/broken-platform/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    }
+  ]
+}

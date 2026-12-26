@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: jwt
+spec:
+  ref: jwt-auth
+  mode: replace
+  scope:
+    api: sales:portal
+    routes:
+      - { path: /hook, methods: [POST] }
+  replacement: { ref: hmac@1 }
+  expires: 2027-09-30
+  reason: An example

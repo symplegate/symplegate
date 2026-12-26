@@ -1,0 +1,13 @@
+{
+  "binding": "baseline",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 1,
+      "apis": [
+        "sales/orders:orders"
+      ]
+    }
+  ],
+  "findings": []
+}

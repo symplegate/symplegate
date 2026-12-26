@@ -1,0 +1,46 @@
+{
+  "binding": "baseline",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 1,
+      "apis": [
+        "billing:invoices"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/z-group.prod.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "GroupOverride billing for prod is already defined at groups/billing/group.prod.yaml:4:10"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/z-group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group billing is already defined at groups/billing/group.yaml:4:9"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/sales/z-group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group sales is already defined at groups/sales/group.yaml:4:9"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "platform/policy-bindings/z-baseline.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "PolicyBinding baseline is already defined at platform/policy-bindings/baseline.yaml:4:9"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "binding": "baseline",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 1,
+      "apis": [
+        "billing:invoices"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 7,
+      "column": 38,
+      "message": "require[0].config: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 27,
+      "message": "apis.reports.labels.exposure: must be a string"
+    }
+  ]
+}

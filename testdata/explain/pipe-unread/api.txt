@@ -1,0 +1,31 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  none
+route default
+request
+  custom  filter@1.0.0  ← platform binding baseline
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+<stdin>:3:1: error SCHEMA metadata: name is missing
+<stdin>:4:1: error SCHEMA spec: reason is missing
+<stdin>:4:1: error SCHEMA spec: selector is missing
+<stdin>:8:1: error SCHEMA metadata: name is missing
+<stdin>:9:1: error SCHEMA spec: description is missing
+<stdin>:14:1: error SCHEMA spec: api is missing
+<stdin>:14:1: error SCHEMA spec: client is missing
+<stdin>:14:1: error SCHEMA spec: plan is missing
+<stdin>:18:1: error SCHEMA metadata: name is missing
+<stdin>:22:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
+drafts/syntax.yaml:2:1: error LOAD_YAML the file is not valid YAML

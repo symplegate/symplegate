@@ -32,8 +32,15 @@ internal/resolve/
   requirements.go        # requirements by category, dependencies, client-identity for plans
   contracts.go           # contracts per API, effective rate limit
   slices.go              # boundaries, sunset, the resolved model of each slice
+  route.go               # the route that a method and a path use
 internal/explain/        # text and JSON output of gwr explain
+  explain.go             # what is shown, as types
+  text.go, changes.go    # sections and columns, and what changes between two slices
+  json.go, config.go     # resolved model, configs and their sources without the values of credentials
 internal/validate/       # spec 001; adds the rules that run without resolution and the reporting of RESOLVE_*
+  explain.go             # entry points of gwr explain: resolves and hands over what is shown
+  places.go              # the place of a finding: a location in a document, or a file that is left out
+  concerns.go            # which of these places count for an API or a binding
 cmd/gwr/explain.go       # cobra command
 testdata/validate/       # golden cases of both specs, one directory per case
 testdata/explain/        # golden output of gwr explain
@@ -56,6 +63,8 @@ type Problem struct {
 ```
 
 `internal/validate/resolution.go` turns the problems of every chain into findings: it masks the message of each place, moves the place to the override, groups the problems by code, places and texts, picks the first place in scope, counts the route chains, keeps the earliest slice per environment and adds the suffixes. A chain names the exemptions that apply to it (`Chain.Applied`); those that end at the boundary at which a finding first occurs are the last places it may point to. No code in `internal/resolve` knows the scope. What the rules of spec 001 know of a config, e.g. which file a path names and whether it has a finding, comes in through the interface `resolve.Knowledge`.
+
+`gwr explain` runs the same analysis as `gwr validate`, without a scope, and shows a part of its result, so both can never disagree about a chain. Its findings are chosen in two ways. Those of resolution carry the chain in which they occur, so the shown chains decide. All others only have a position: `places.go` finds the location in the document there, and `concerns.go` decides whether something that is shown was resolved from it, or would be without the error. A `SCHEMA` finding about a missing field states its location itself.
 
 With the chains of an API, resolution returns what each of its exemptions meets (`resolve.Use`). `internal/validate/exemptions.go` judges `EXEMPTION_LEVEL` and `EXEMPTION_UNUSED` from these over all environments of an exemption.
 
@@ -94,7 +103,8 @@ For each environment and each API in the context, in the order of the spec's ove
 
 ## Testing
 
-- **Golden tests:** the harness of spec 001 with cases in `testdata/validate/`; its meta test then requires a case for every code of this spec as well. `gwr explain` has its own cases in `testdata/explain/<case>/` with `repo/`, `args` and `expected.txt` or `expected.json`. Update with `GWR_UPDATE_GOLDEN=1`.
+- **Golden tests:** the harness of spec 001 with cases in `testdata/validate/`; its meta test then requires a case for every code of this spec as well. `gwr explain` has its own cases in `testdata/explain/<case>/` with `repo/` and any number of runs, each with `<run>.args`, `<run>.txt` and `<run>.json`. Update with `GWR_UPDATE_GOLDEN=1`.
+- **Both commands on every case:** a test runs `gwr explain` for each API and each binding of every case in `testdata/validate/`: nothing it lists is missing in `gwr validate`, each `RESOLVE_*` finding there is listed for an API, and no output holds the marker of a credential.
 - **x-merge table tests:** every type and mode, lower and same level, valid and violating values.
 - **Property test:** the names of files and the order in which they are read never change the result. Renaming the bindings of a level without changing their order by name changes only the names in the output. Their order by name does count, because the spec sorts the entries of a level by it.
 - **Fuzzing:** `FuzzParse` for the selector grammar.

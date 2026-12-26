@@ -1,0 +1,114 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:reports",
+          "labels": {
+            "gatewright.org/api": "reports",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/a"
+              },
+              "instances": [
+                {
+                  "id": "replaces-all",
+                  "definition": "replaces-all@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "all",
+                      "file": "platform/exemptions/all.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "exemption": {
+                    "name": "all",
+                    "mode": "replace",
+                    "replaces": "filter",
+                    "expires": "2027-03-31"
+                  }
+                }
+              ],
+              "request": [
+                "replaces-all"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 9,
+      "column": 36,
+      "message": "require[1].oneOf[0]: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/of-any/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/of-any/2.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/placed/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/placed/2.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/replaces-all/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    }
+  ]
+}

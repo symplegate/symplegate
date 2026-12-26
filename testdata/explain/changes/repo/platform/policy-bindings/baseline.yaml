@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: {}
+  require: [{ ref: jwt-auth@1 }, { ref: ident@1 }, { ref: logs@1, config: { includeBody: false } }, { ref: late@1 }]
+  reason: An example

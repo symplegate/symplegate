@@ -1,0 +1,269 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "ident",
+                  "definition": "ident@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "ident"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": [
+            {
+              "client": "all:app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              }
+            },
+            {
+              "client": "empty:app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              }
+            },
+            {
+              "client": "name:app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              }
+            },
+            {
+              "client": "none:app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              }
+            },
+            {
+              "client": "other:app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              }
+            },
+            {
+              "client": "over:app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              }
+            },
+            {
+              "client": "spec:app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              }
+            },
+            {
+              "client": "unowned:app",
+              "clientId": "app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              },
+              "credential": {
+                "path": "unowned/app"
+              }
+            },
+            {
+              "client": "version:app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/all/group.yaml",
+      "line": 7,
+      "column": 12,
+      "message": "clients: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/number.yaml",
+      "line": 7,
+      "column": 18,
+      "message": "environments[0]: must be a string"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/contracts/other.yaml",
+      "line": 4,
+      "column": 11,
+      "message": "client: client \"app\" does not exist in group other"
+    },
+    {
+      "code": "CONTRACT_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/contracts/prdo.yaml",
+      "line": 7,
+      "column": 18,
+      "message": "environments[0]: environment \"prdo\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/empty/group.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "spec is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/name/group.yaml",
+      "line": 8,
+      "column": 22,
+      "message": "clients.app.clientId: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/none/group.yaml",
+      "line": 5,
+      "column": 7,
+      "message": "spec: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/number/group.yaml",
+      "line": 8,
+      "column": 22,
+      "message": "clients.app.clientId: must be a string"
+    },
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/over/group.prdo.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "metadata.environment: environment \"prdo\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/over/group.prod.yaml",
+      "line": 7,
+      "column": 12,
+      "message": "clients: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/prdo/group.yaml",
+      "line": 8,
+      "column": 22,
+      "message": "clients.app.clientId: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/spec/group.prod.yaml",
+      "line": 6,
+      "column": 7,
+      "message": "spec: must be a map"
+    },
+    {
+      "code": "CLIENT_ID_DUPLICATE",
+      "severity": "error",
+      "file": "groups/spec/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "clients.app: its clientId defaults to the name, and client over:app has the same clientId"
+    },
+    {
+      "code": "CLIENT_ID_DUPLICATE",
+      "severity": "error",
+      "file": "groups/unowned/group.yaml",
+      "line": 7,
+      "column": 5,
+      "message": "clients.app: its clientId defaults to the name, and client over:app has the same clientId"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/version/group.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ]
+}

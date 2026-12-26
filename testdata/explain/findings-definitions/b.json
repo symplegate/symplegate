@@ -1,0 +1,302 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/b"
+              },
+              "instances": [
+                {
+                  "id": "exact",
+                  "definition": "exact@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 19
+                    }
+                  ]
+                },
+                {
+                  "id": "mixed",
+                  "definition": "mixed@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 17
+                    }
+                  ]
+                },
+                {
+                  "id": "replaces-b",
+                  "definition": "replaces-b@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "b",
+                      "file": "platform/exemptions/b.yaml",
+                      "line": 12
+                    }
+                  ],
+                  "exemption": {
+                    "name": "b",
+                    "mode": "replace",
+                    "replaces": "filter",
+                    "expires": "2027-03-31"
+                  }
+                },
+                {
+                  "id": "several",
+                  "definition": "several@1.1.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 14
+                    }
+                  ]
+                },
+                {
+                  "id": "two",
+                  "definition": "several@2.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 15
+                    }
+                  ]
+                }
+              ],
+              "request": [
+                "replaces-b",
+                "several",
+                "two",
+                "mixed",
+                "exact"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 16,
+      "message": "apis.invoices.policies[3].ref: definition \"other-major\" has no version that matches other-major@3"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 21,
+      "column": 16,
+      "message": "apis.invoices.policies[6].ref: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH"
+    },
+    {
+      "code": "REF_CROSS_GROUP",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 16,
+      "message": "apis.invoices.policies[7].ref: a reference across groups (<group-path>:<name>) is not allowed here"
+    },
+    {
+      "code": "REF_FORM",
+      "severity": "error",
+      "file": "platform/policy-bindings/baseline.yaml",
+      "line": 9,
+      "column": 36,
+      "message": "require[1].oneOf[0]: needs a version, name@MAJOR or name@MAJOR.MINOR.PATCH"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/exact/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/form/1.0.yaml",
+      "line": 5,
+      "column": 12,
+      "message": "metadata.version: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/form/2.x.yaml",
+      "line": 5,
+      "column": 12,
+      "message": "metadata.version: must be a version MAJOR.MINOR.PATCH of digits without leading zeros"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/form/2.x.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/left-out/1.2.0.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/mixed/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/of-any/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/of-any/2.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/placed/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/placed/2.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/replaces-b/1.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/several/1.1.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/several/2.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "GROUP_MISSING",
+      "severity": "error",
+      "file": "groups/support/desk/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "the Group support above support/desk is not among the inputs"
+    }
+  ]
+}

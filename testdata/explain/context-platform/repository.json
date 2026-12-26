@@ -1,0 +1,87 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales/orders:orders",
+          "labels": {
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "sales/orders",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": [
+            {
+              "client": "billing:app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/sales/orders/c.yaml",
+      "line": 4,
+      "column": 11,
+      "message": "client: group \"billing\" does not exist"
+    },
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "apis.orders.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on sales/orders:orders default (in prod)"
+    }
+  ]
+}

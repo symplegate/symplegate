@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -69,6 +70,10 @@ func Exemptions(ix *index.Index) []*Exemption {
 	return out
 }
 
+// CompareExemptions orders exemptions by their level, the platform first and
+// then the groups by their path, and within a level by name.
+func CompareExemptions(a, b *Exemption) int { return cmp.Compare(a.order, b.order) }
+
 // FullName names the exemption in messages: one of a group with the path of
 // the group.
 func (x *Exemption) FullName() string {
@@ -88,6 +93,9 @@ func (x *Exemption) target() (path, name string) {
 	path, name, _ = model.ParseReference(v)
 	return path, name
 }
+
+// Allows reports whether the exemption has mode allow.
+func (x *Exemption) Allows() bool { return x.Mode.V == modeAllow }
 
 // Outside reports whether the exemption of a group names an API outside the
 // subtree of the group (EXEMPTION_SCOPE).
@@ -205,9 +213,9 @@ func (x *Exemption) from(b *Binding) bool {
 
 func (b *Binding) exemptible() bool { return !b.Exemptible.Set() || b.Exemptible.V }
 
-// removes reports whether the exemption, with mode skip or replace, removes
+// Removes reports whether the exemption, with mode skip or replace, removes
 // an entry from the chains it covers.
-func (x *Exemption) removes(e *Entry) bool {
+func (x *Exemption) Removes(e *Entry) bool {
 	return x.Mode.V != modeAllow && e.Binding != nil && e.definition() == x.Ref.V && x.from(e.Binding) && e.Binding.exemptible()
 }
 

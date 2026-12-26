@@ -1,0 +1,50 @@
+billing:reports in prod from 2027-01-15
+labels
+  exposure                partner  An example
+  gatewright.org/api      reports
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding all           An example
+  platform binding other         An example
+  group binding billing:nowhere  An example
+  group binding billing:own      An example
+exemptions
+  none
+route default
+request
+  custom  in-binding@1.0.0        ← platform binding all
+  custom  in-skipped@1.0.0        ← platform binding all
+  custom  strict@1.0.0            ← platform binding all, platform binding other, group binding billing:nowhere, group binding billing:own, api
+  custom  in-other-binding@1.0.0  ← platform binding other
+  custom  in-other-api@1.0.0      ← api
+response
+  none
+contracts
+  billing:app  silver  active
+changes
+  none
+
+findings
+groups/billing/contracts/2.yaml:6:9: error CONTRACT_PLAN plan "silver" does not exist in api reports
+groups/billing/group.prdo.yaml:5:16: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
+groups/billing/group.prdo.yaml:7:3: error SCHEMA nothing: unknown field
+groups/billing/group.prod.yaml:8:22: error SCHEMA clients.app.clientId: must be a string
+groups/billing/group.yaml:16:44: error POLICY_CONFIG policyBindings.own.require[0].config.b: unknown field
+groups/billing/group.yaml:20:44: error POLICY_CONFIG policyBindings.nowhere.require[0].config.b: unknown field
+groups/billing/group.yaml:52:21: error POLICY_CONFIG apis.reports.policies[1].config.b: unknown field
+platform/exemptions/wildcard.yaml:9:10: error EXEMPTION_WILDCARD scope.api: no wildcard; an exemption names one api
+platform/label-definitions/exposure.yaml:7:21: error SCHEMA values[1]: the same as values[0]
+platform/policy-bindings/all.yaml:11:34: error POLICY_CONFIG require[3].config.b: unknown field
+platform/policy-bindings/broken.yaml:6:25: error SELECTOR_SYNTAX selector.exposure: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist
+platform/policy-bindings/broken.yaml:7:40: error POLICY_CONFIG require[0].config.b: unknown field
+platform/policy-bindings/misspelt.yaml:6:18: error REF_NOT_FOUND environments[0]: environment "prdo" does not exist
+platform/policy-bindings/misspelt.yaml:8:40: error POLICY_CONFIG require[0].config.b: unknown field
+platform/policy-bindings/other.yaml:7:69: error POLICY_CONFIG require[1].config.b: unknown field
+platform/policy-definitions/in-binding/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-forbid/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-one-of/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-other-api/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-other-binding/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-place/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/in-skipped/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names

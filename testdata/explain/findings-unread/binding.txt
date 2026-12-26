@@ -1,0 +1,26 @@
+platform binding baseline: An example
+prod: 2 APIs
+  billing:invoices
+  sales:orders
+
+findings
+groups/billing/group-2.yaml:3:1: error SCHEMA metadata: name is missing
+groups/billing/kind.yaml:2:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
+groups/billing/override-2.yaml:3:1: error SCHEMA metadata: group is missing
+groups/billing/override.yaml:3:1: error SCHEMA metadata: environment is missing
+groups/billing/syntax.yaml:2:1: error LOAD_YAML the file is not valid YAML
+groups/sales/group-2.yaml:3:1: error SCHEMA metadata: name is missing
+groups/sales/kind.yaml:2:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
+groups/sales/override-2.yaml:3:40: error SCHEMA metadata.environment: must be a string
+groups/sales/override.yaml:3:1: error SCHEMA metadata: environment is missing
+groups/sales/syntax.yaml:2:1: error LOAD_YAML the file is not valid YAML
+platform/binding-2.yaml:3:1: error SCHEMA metadata: name is missing
+platform/binding-2.yaml:4:1: error SCHEMA spec: reason is missing
+platform/binding-2.yaml:4:1: error SCHEMA spec: selector is missing
+platform/binding.yaml:3:1: error SCHEMA metadata: name is missing
+platform/binding.yaml:4:1: error SCHEMA spec: reason is missing
+platform/binding.yaml:4:1: error SCHEMA spec: selector is missing
+platform/kind.yaml:2:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
+platform/label.yaml:3:1: error SCHEMA metadata: name is missing
+platform/label.yaml:4:1: error SCHEMA spec: description is missing
+platform/syntax.yaml:2:1: error LOAD_YAML the file is not valid YAML

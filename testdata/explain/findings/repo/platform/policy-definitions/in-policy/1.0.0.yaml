@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: in-policy
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: nonsense
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

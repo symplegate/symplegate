@@ -1,0 +1,90 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-05-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:reports",
+          "labels": {
+            "gatewright.org/api": "reports",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "ident",
+                  "definition": "ident@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "ident"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": [
+            {
+              "client": "billing:batch",
+              "clientId": "batch-prod",
+              "status": "active",
+              "credential": {
+                "path": "shared/batch",
+                "version": 4
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/9.yaml",
+      "line": 6,
+      "column": 9,
+      "message": "plan: must be a string"
+    },
+    {
+      "code": "CLIENT_CREDENTIAL_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 8,
+      "column": 59,
+      "message": "clients.batch.credential.version: only a vault secret store has versions (in prod)"
+    }
+  ]
+}

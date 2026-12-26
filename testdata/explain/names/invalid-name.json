@@ -1,0 +1,27 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 12,
+      "column": 5,
+      "message": "apis: key \"Offers\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/orders/group.yaml",
+      "line": 13,
+      "column": 13,
+      "message": "apis.Offers.host: must be a lower-case DNS name without port, at most 253 characters"
+    }
+  ]
+}

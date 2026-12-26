@@ -153,6 +153,45 @@ func Run(o Options) (Result, error) {
 	if err := checkSelection(o, loaded); err != nil {
 		return Result{}, err
 	}
+	a, err := analyse(o, loaded)
+	if err != nil {
+		return Result{}, err
+	}
+	s := newScope(o, loaded)
+	if o.HasChanged {
+		dir, err := os.Getwd()
+		if err != nil {
+			return Result{}, fmt.Errorf("cannot read the working directory: %w", err)
+		}
+		s.selectChanged(lines, dir, a.built, a.files)
+	}
+	res := Result{Findings: finding.Sort(append(s.report(a.found), s.resolved(a.resolved.findings)...)), Files: s.files(loaded, a.dropped)}
+	for _, f := range loaded.Piped {
+		res.Piped = append(res.Piped, f.Path)
+	}
+	res.Environments, res.AllEnvironments = s.checkedEnvironments(a.built)
+	return res, nil
+}
+
+// analysis is everything that a run finds, before the scope decides what it
+// reports.
+type analysis struct {
+	built *index.Built
+	files *files
+	// dropped are the files that are used as data files and so have no
+	// LOAD_YAML.
+	dropped map[*load.File]bool
+	// found are the findings, masked, except those of resolution in route
+	// chains and exemptions, which resolved holds.
+	found    []seen
+	resolved *resolution
+	// masked masks a finding as those of the run are.
+	masked func(finding.Finding) finding.Finding
+}
+
+// analyse builds the indexes of what was loaded, runs every rule over them
+// and resolves every API, for the environments of o.
+func analyse(o Options, loaded *load.Result) (*analysis, error) {
 	var envs map[string]bool
 	if o.Envs != nil {
 		envs = map[string]bool{}
@@ -162,7 +201,7 @@ func Run(o Options) (Result, error) {
 	}
 	built, fs, err := index.BuildLoaded(loaded, envs)
 	if err != nil {
-		return Result{}, err
+		return nil, err
 	}
 	m := indexMasks(built, masks(built))
 	masked := func(f finding.Finding) finding.Finding {
@@ -178,7 +217,7 @@ func Run(o Options) (Result, error) {
 	}
 	files, err := collectFiles(built)
 	if err != nil {
-		return Result{}, err
+		return nil, err
 	}
 	fs, dropped := files.dropLoadYAML(fs)
 	found := make([]seen, 0, len(fs))
@@ -189,7 +228,7 @@ func Run(o Options) (Result, error) {
 	found = append(found, collectRules(built.Variants(), append(slices.Clone(rules), files.rules()...), ctx, masked)...)
 	resolved := resolveAll(built, files, unreadBindings(loaded, dropped), o.Now, masked)
 	if files.err != nil {
-		return Result{}, files.err
+		return nil, files.err
 	}
 	together := exemptionUse(built, resolved, o.Now)
 	if !o.Platform {
@@ -199,20 +238,7 @@ func Run(o Options) (Result, error) {
 		found = append(found, seen{Finding: masked(f), base: true})
 	}
 	found = append(found, resolved.limits...)
-	s := newScope(o, loaded)
-	if o.HasChanged {
-		dir, err := os.Getwd()
-		if err != nil {
-			return Result{}, fmt.Errorf("cannot read the working directory: %w", err)
-		}
-		s.selectChanged(lines, dir, built, files)
-	}
-	res := Result{Findings: finding.Sort(append(s.report(found), s.resolved(resolved.findings)...)), Files: s.files(loaded, dropped)}
-	for _, f := range loaded.Piped {
-		res.Piped = append(res.Piped, f.Path)
-	}
-	res.Environments, res.AllEnvironments = s.checkedEnvironments(built)
-	return res, nil
+	return &analysis{built, files, dropped, found, resolved, masked}, nil
 }
 
 // readChanged reads the --changed-files input, from stdin for "-" (spec

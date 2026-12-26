@@ -1,0 +1,8 @@
+platform binding baseline: An example
+prod: 0 APIs
+
+findings
+groups/billing/group.prod.yaml:4:10: error LOAD_DUPLICATE GroupOverride billing for prod is already defined at groups/billing/group.prod-2.yaml:4:10
+groups/billing/group.yaml:4:9: error LOAD_DUPLICATE Group billing is already defined at groups/billing/group-2.yaml:4:9
+groups/sales/group.yaml:4:9: error LOAD_DUPLICATE Group sales is already defined at groups/sales/group-2.yaml:4:9
+platform/policy-bindings/baseline.yaml:4:9: error LOAD_DUPLICATE PolicyBinding baseline is already defined at platform/policy-bindings/baseline-2.yaml:4:9

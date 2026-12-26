@@ -1,0 +1,111 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:reports",
+          "labels": {
+            "gatewright.org/api": "reports",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "audit",
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "audit",
+                  "definition": "logs@1.0.0",
+                  "directions": [
+                    "request",
+                    "response"
+                  ],
+                  "phase": {
+                    "request": "custom",
+                    "response": "custom"
+                  },
+                  "config": {
+                    "includeBody": false
+                  },
+                  "capabilities": [],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:reports",
+                      "file": "groups/billing/group.yaml",
+                      "line": 19
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": "default"
+                  }
+                },
+                {
+                  "id": "ident",
+                  "definition": "ident@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "ident",
+                "audit"
+              ],
+              "response": [
+                "audit"
+              ],
+              "skipped": [
+                {
+                  "id": "filter",
+                  "exemption": "d",
+                  "expires": "2027-04-30"
+                }
+              ]
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "RESOLVE_AMBIGUOUS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 19,
+      "message": "apis.reports.policies[0].policy: gives its instance the same id as binding audit; another name or id solves this on billing:reports default from 2027-04-01 (in prod)"
+    }
+  ]
+}

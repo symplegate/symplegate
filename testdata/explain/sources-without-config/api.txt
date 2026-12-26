@@ -1,0 +1,19 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding plain        An example
+  group binding billing:limits  An example
+exemptions
+  none
+route default
+request
+  custom  wide@1.0.0  ← platform binding plain, api; requests narrowed from group binding billing:limits
+response
+  none
+contracts
+  none
+changes
+  none

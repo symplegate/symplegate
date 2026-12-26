@@ -1,0 +1,16 @@
+billing:invoices in prod from 2027-01-15
+not resolved, see findings
+
+billing:invoices in test from 2027-01-15
+route /a
+request
+  none
+response
+  none
+changes
+  none
+
+findings
+groups/billing/group.prod.yaml:7:9: error SCHEMA apis: must be a map
+groups/billing/group.yaml:13:29: error REF_VERSION apis.invoices.routes[0].policies[0].ref: definition "filter" has no version that matches filter@9
+groups/billing/group.yaml:14:17: error API_ROUTE_DUPLICATE apis.invoices.routes[1].path: the same path as apis.invoices.routes[0], with an overlapping method

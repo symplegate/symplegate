@@ -1,0 +1,7 @@
+billing:invoices
+GET
+/invoices
+--env
+prod
+--now
+2027-07-01

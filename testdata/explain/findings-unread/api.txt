@@ -1,0 +1,52 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+  group binding billing:own  An example
+exemptions
+  none
+route default
+request
+  custom  filter@1.0.0  ← platform binding baseline, group binding billing:own
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+groups/billing/contract.yaml:4:1: error SCHEMA spec: client is missing
+groups/billing/group-2.yaml:3:1: error SCHEMA metadata: name is missing
+groups/billing/kind.yaml:2:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
+groups/billing/override-2.yaml:3:1: error SCHEMA metadata: group is missing
+groups/billing/override.yaml:3:1: error SCHEMA metadata: environment is missing
+groups/billing/syntax.yaml:2:1: error LOAD_YAML the file is not valid YAML
+platform/binding-2.yaml:3:1: error SCHEMA metadata: name is missing
+platform/binding-2.yaml:4:1: error SCHEMA spec: reason is missing
+platform/binding-2.yaml:4:1: error SCHEMA spec: selector is missing
+platform/binding.yaml:3:1: error SCHEMA metadata: name is missing
+platform/binding.yaml:4:1: error SCHEMA spec: reason is missing
+platform/binding.yaml:4:1: error SCHEMA spec: selector is missing
+platform/definition-3.yaml:3:1: error SCHEMA metadata: name is missing
+platform/definition-3.yaml:4:1: error SCHEMA spec: implementation is missing
+platform/definition-3.yaml:4:1: error SCHEMA spec: interface is missing
+platform/definition.yaml:3:1: error SCHEMA metadata: version is missing
+platform/definition.yaml:4:1: error SCHEMA spec: implementation is missing
+platform/definition.yaml:4:1: error SCHEMA spec: interface is missing
+platform/environment.yaml:3:1: error SCHEMA metadata: name is missing
+platform/environment.yaml:4:1: error SCHEMA spec: secretStore is missing
+platform/exemption-3.yaml:3:1: error SCHEMA metadata: name is missing
+platform/exemption-3.yaml:4:1: error SCHEMA spec: reason is missing
+platform/exemption-3.yaml:4:1: error SCHEMA spec: scope is missing
+platform/exemption.yaml:3:1: error SCHEMA metadata: name is missing
+platform/exemption.yaml:4:1: error SCHEMA spec: reason is missing
+platform/kind.yaml:2:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
+platform/label.yaml:3:1: error SCHEMA metadata: name is missing
+platform/label.yaml:4:1: error SCHEMA spec: description is missing
+platform/policy.yaml:3:1: error SCHEMA metadata: name is missing
+platform/policy.yaml:4:1: error SCHEMA spec: ref is missing
+platform/syntax.yaml:2:1: error LOAD_YAML the file is not valid YAML

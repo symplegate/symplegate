@@ -1,0 +1,46 @@
+sales/orders:orders in prod from 2027-01-15
+labels
+  exposure                partner       An example
+  gatewright.org/api      orders
+  gatewright.org/group    sales/orders
+  gatewright.org/version  v1
+bindings
+  platform binding baseline        An example
+  platform binding sales/baseline  An example
+  group binding sales:baseline     An example
+exemptions
+  none
+route default
+request
+  custom  filter@1.0.0  ← platform binding baseline, platform binding sales/baseline, group binding sales:baseline
+response
+  none
+contracts
+  none
+changes
+  none
+
+sales/orders:orders in test from 2027-01-15
+labels
+  exposure                partner       An example
+  gatewright.org/api      orders
+  gatewright.org/group    sales/orders
+  gatewright.org/version  v1
+bindings
+  platform binding baseline        An example
+  platform binding sales/baseline  An example
+  group binding sales:baseline     An example
+exemptions
+  none
+route default
+request
+  custom  filter@1.0.0  ← platform binding baseline, platform binding sales/baseline, group binding sales:baseline
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+platform/policy-bindings/slash.yaml:4:9: error LOAD_NAME metadata.name: "sales/baseline" is not a valid name (lower-case letters, digits and "-", at most 63 characters)

@@ -140,9 +140,9 @@ func (c *chains) policies(route *model.Route) []*source.Node {
 	return out
 }
 
-// facts returns the facts that an instance provides: none if it does not
+// Facts returns the facts that an instance provides: none if it does not
 // run on the request.
-func (i *Instance) facts() []string {
+func (i *Instance) Facts() []string {
 	if !slices.Contains(i.Directions, model.Request) {
 		return nil
 	}
@@ -150,7 +150,7 @@ func (i *Instance) facts() []string {
 	return out
 }
 
-func (i *Instance) provides(fact string) bool { return slices.Contains(i.facts(), fact) }
+func (i *Instance) provides(fact string) bool { return slices.Contains(i.Facts(), fact) }
 
 // dependencies reports each fact that an instance requires and that no
 // earlier one on the request provides (spec 002, Dependencies between
@@ -213,7 +213,7 @@ func (c *chains) dependency(chain *Chain, i *Instance, fact string, later *Insta
 			continue
 		}
 		gone := slices.IndexFunc(before, func(o *Instance) bool {
-			return o.provides(fact) && slices.ContainsFunc(o.Entries, x.removes) &&
+			return o.provides(fact) && slices.ContainsFunc(o.Entries, x.Removes) &&
 				!slices.ContainsFunc(chain.Instances, func(n *Instance) bool {
 					return n.provides(fact) && slices.ContainsFunc(n.Entries, func(e *Entry) bool { return slices.Contains(o.all, e) })
 				})

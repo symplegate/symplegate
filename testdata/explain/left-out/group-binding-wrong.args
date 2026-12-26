@@ -1,0 +1,4 @@
+--binding
+billing:wrong
+--env
+prod,test

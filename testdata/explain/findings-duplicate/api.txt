@@ -1,0 +1,29 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  none
+route default
+request
+  custom  filter@1.0.0  ← platform binding baseline
+response
+  none
+contracts
+  sales:app  gold  active
+changes
+  none
+
+findings
+groups/billing/contracts/2.yaml:5:8: error LOAD_DUPLICATE Contract sales:app for billing:invoices is already defined at groups/billing/contracts/1.yaml:5:8
+groups/billing/group.yaml:13:7: warning RESOLVE_CONTRACTS_UNENFORCED apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices default (in prod)
+groups/billing/z-group.prod.yaml:4:10: error LOAD_DUPLICATE GroupOverride billing for prod is already defined at groups/billing/group.prod.yaml:4:10
+groups/billing/z-group.yaml:4:9: error LOAD_DUPLICATE Group billing is already defined at groups/billing/group.yaml:4:9
+groups/sales/group.yaml:8:5: error CLIENT_ID_DUPLICATE clients.app: its clientId defaults to the name, and client billing:app has the same clientId
+groups/sales/z-group.yaml:4:9: error LOAD_DUPLICATE Group sales is already defined at groups/sales/group.yaml:4:9
+platform/environments/z-prod.yaml:4:9: error LOAD_DUPLICATE Environment prod is already defined at platform/environments/prod.yaml:4:9
+platform/policy-bindings/z-baseline.yaml:4:9: error LOAD_DUPLICATE PolicyBinding baseline is already defined at platform/policy-bindings/baseline.yaml:4:9
+platform/policy-definitions/filter/copy.yaml:4:9: error LOAD_DUPLICATE PolicyDefinition filter 1.0.0 is already defined at platform/policy-definitions/filter/1.0.0.yaml:4:9

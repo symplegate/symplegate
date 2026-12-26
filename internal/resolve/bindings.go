@@ -100,3 +100,23 @@ func (b *Binding) LeftOut() bool {
 func (b *Binding) Reaches(group string) bool {
 	return b.Group == nil || model.Within(group, b.Group.Path)
 }
+
+// Bindings returns the bindings of the variant, those that reach one API in
+// the order of the cascade.
+func (r *Resolver) Bindings() []*Binding { return r.bindings }
+
+// Concerns reports whether a binding takes part in the route chains of an
+// API of a group, or would if an error did not leave it out: it reaches the
+// group, its selector matches or is not known, and it applies in the
+// environment of the variant or one of its environments is not known.
+func (r *Resolver) Concerns(b *Binding, group string, a *model.API) bool {
+	applies, certain := b.in(r.ix)
+	return b.Reaches(group) && (applies || !certain) && (b.LeftOut() || b.Expressions.Matches(Labels(group, a)))
+}
+
+// Matches reports whether a binding matches an API of a group that exists in
+// the environment of the variant.
+func (r *Resolver) Matches(b *Binding, group string, a *model.API) bool {
+	applies, _ := b.in(r.ix)
+	return applies && !b.LeftOut() && b.Reaches(group) && a.In(r.ix.Env) && b.Expressions.Matches(Labels(group, a))
+}

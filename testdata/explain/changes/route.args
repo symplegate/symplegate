@@ -1,0 +1,5 @@
+billing:invoices
+POST
+/hook
+--env
+prod

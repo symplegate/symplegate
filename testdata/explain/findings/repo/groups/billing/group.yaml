@@ -1,0 +1,52 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    app: { clientId: orders-app }
+    other: { clientId: 3 }
+  policies:
+    used: { ref: in-policy@1 }
+    unused: { ref: strict@1, config: { b: 1 } }
+  policyBindings:
+    own:
+      selector: {}
+      require: [{ ref: strict@1, config: { b: 1 } }]
+      reason: An example
+    nowhere:
+      selector: { exposure: partner }
+      require: [{ ref: strict@1, config: { b: 1 } }]
+      reason: An example
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      plans:
+        gold: { rateLimit: { requests: 0, per: 1s } }
+      policies:
+        - ref: in-api@1
+        - policy: used
+        - ref: in-dropped@1
+        - ref: missing@1
+      routes:
+        - path: /a
+          methods: [GET]
+          drop: [in-dropped]
+          policies: [{ ref: in-route@1 }, { ref: strict@1, id: a, config: { b: 1 } }]
+        - path: /b
+          methods: [GET]
+          policies: [{ ref: in-other-route@1 }, { ref: strict@1, id: b, config: { b: 1 } }]
+        - path: /a
+          methods: [GET]
+        - path: no-slash
+          methods: [GET]
+    reports:
+      host: reports.example.com
+      upstream: https://reports.internal
+      labels: { exposure: partner }
+      policies:
+        - ref: in-other-api@1
+        - ref: strict@1
+          config: { b: 1 }

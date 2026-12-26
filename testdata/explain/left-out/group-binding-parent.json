@@ -1,0 +1,19 @@
+{
+  "binding": "sales/orders:own",
+  "environments": [
+    {
+      "environment": "prod",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ]
+}

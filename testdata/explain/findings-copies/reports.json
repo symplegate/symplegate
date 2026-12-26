@@ -1,0 +1,94 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:reports",
+          "labels": {
+            "gatewright.org/api": "reports",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "exemptions: not allowed in a GroupOverride"
+    },
+    {
+      "code": "LOAD_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/z.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "Group billing is already defined at groups/billing/group.yaml:4:9"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/z.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "exemptions: key \"Of-reports\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/exemptions/c.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ]
+}

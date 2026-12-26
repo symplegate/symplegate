@@ -1,0 +1,33 @@
+sales/orders:orders in test from 2027-01-15
+labels
+  gatewright.org/api      orders
+  gatewright.org/group    sales/orders
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  none
+route default
+request
+  custom  filter@1.0.0  ← platform binding baseline
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+groups/sales/group.yaml:20:16: error EXEMPTION_TOO_LONG exemptions.full.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14
+groups/sales/group.yaml:26:14: error EXEMPTION_WILDCARD exemptions.wildcard.scope.api: no wildcard; an exemption names one api
+groups/sales/group.yaml:27:16: error EXEMPTION_TOO_LONG exemptions.wildcard.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14
+groups/sales/group.yaml:37:12: error EXEMPTION_LEVEL exemptions.test.ref: no binding of the group requires the policy, but binding baseline does; an exemption from it belongs on the platform
+groups/sales/group.yaml:42:16: error EXEMPTION_TOO_LONG exemptions.test.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14
+groups/sales/group.yaml:49:22: error REF_NOT_FOUND exemptions.misspelt.environments[0]: environment "prdo" does not exist
+groups/sales/group.yaml:50:16: error EXEMPTION_TOO_LONG exemptions.misspelt.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14
+groups/sales/group.yaml:57:22: error SCHEMA exemptions.number.environments[0]: must be a string
+groups/sales/group.yaml:63:13: error SCHEMA exemptions.none.scope: must be a map
+groups/sales/orders/group.yaml:13:16: error EXEMPTION_TOO_LONG exemptions.bare.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14
+groups/sales/orders/group.yaml:24:13: error API_HOST_DUPLICATE apis.orders.host: api billing:orders has the same host
+platform/exemptions/bare.yaml:9:10: error REF_FORM scope.api: must have the form <group-path>:<name>
+platform/exemptions/bare.yaml:10:12: error EXEMPTION_TOO_LONG expires: more than 180 days after the validation date; the latest allowed is 2027-07-14

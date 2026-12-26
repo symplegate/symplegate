@@ -1,0 +1,26 @@
+sales/orders:orders in prod from 2027-01-15
+labels
+  gatewright.org/api      orders
+  gatewright.org/group    sales/orders
+  gatewright.org/version  v1
+bindings
+  platform binding limits            An example
+  platform binding limits-prod       An example
+  group binding sales:limits         An example
+  group binding sales/orders:limits  An example
+exemptions
+  none
+route POST /orders
+request
+  custom  wide@1.0.0  ← platform binding limits-prod, group binding sales/orders:limits, api, route; burst narrowed from group binding sales:limits; headers changed from platform binding limits; limits.down changed from platform binding limits; limits.up narrowed from platform binding limits; requests narrowed from platform binding limits; zones narrowed from platform binding limits
+response
+  none
+route default
+request
+  custom  wide@1.0.0  ← platform binding limits-prod, group binding sales/orders:limits, api; burst narrowed from group binding sales:limits; headers changed from platform binding limits; limits.down changed from platform binding limits; limits.up narrowed from platform binding limits; requests narrowed from platform binding limits; zones narrowed from platform binding limits
+response
+  none
+contracts
+  none
+changes
+  none

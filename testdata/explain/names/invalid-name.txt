@@ -1,0 +1,6 @@
+sales/orders:Offers in prod from 2027-01-15
+not resolved, see findings
+
+findings
+groups/sales/orders/group.yaml:12:5: error LOAD_NAME apis: key "Offers" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
+groups/sales/orders/group.yaml:13:13: error SCHEMA apis.Offers.host: must be a lower-case DNS name without port, at most 253 characters

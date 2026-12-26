@@ -1,0 +1,72 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "path": "/a",
+                "methods": [
+                  "GET"
+                ]
+              },
+              "instances": [],
+              "request": [],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    },
+    {
+      "environment": "test",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "path": "/a",
+                "methods": [
+                  "GET"
+                ]
+              },
+              "instances": [],
+              "request": [],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "API_ROUTE_DUPLICATE",
+      "severity": "error",
+      "file": "groups/billing/group.test.yaml",
+      "line": 12,
+      "column": 17,
+      "message": "apis.invoices.routes[1].path: the same path as apis.invoices.routes[0], with an overlapping method (in test)"
+    }
+  ]
+}

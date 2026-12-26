@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: place
+spec:
+  selector: {}
+  place: [{ ref: jwt-auth, phase: post-auth }, { ref: filter@1, phase: { request: pre-auth, response: pre-client } }]
+  reason: An example

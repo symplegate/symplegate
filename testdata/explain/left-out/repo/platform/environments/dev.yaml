@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1
+kind: Environment
+metadata:
+  name: dev
+spec:
+  secretStore:
+    type: file
+    pathPrefix: /var/run/secrets/gateway

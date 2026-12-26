@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: same-day
+spec:
+  ref: ident
+  mode: skip
+  binding: baseline
+  scope:
+    api: billing:invoices
+  expires: 2027-05-31
+  reason: An example

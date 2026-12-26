@@ -1,0 +1,19 @@
+{
+  "binding": "a/b:own",
+  "environments": [
+    {
+      "environment": "test",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/a/group.test.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ]
+}

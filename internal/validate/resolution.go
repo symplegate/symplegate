@@ -68,6 +68,8 @@ type resolution struct {
 	noEffect map[useKey]bool
 	// limits are the findings about the effective rate limits of contracts.
 	limits []seen
+	// resolvers hold the resolver of each environment, by its name.
+	resolvers map[string]*resolve.Resolver
 }
 
 // datedUse is what an exemption meets in the slice that begins at from, ""
@@ -94,9 +96,10 @@ func compareChains(a, b chainKey) int {
 // cannot be read.
 func resolveAll(b *index.Built, files *files, unread []resolve.Region, now time.Time, masked func(finding.Finding) finding.Finding) *resolution {
 	know, cache := knowledge{files}, resolve.NewCache()
-	out := &resolution{uses: map[useKey][]datedUse{}, noEffect: map[useKey]bool{}}
+	out := &resolution{uses: map[useKey][]datedUse{}, noEffect: map[useKey]bool{}, resolvers: map[string]*resolve.Resolver{}}
 	for _, ix := range b.Environments {
 		r := resolve.New(ix, know, cache, unread)
+		out.resolvers[ix.Env] = r
 		for _, x := range r.Exemptions() {
 			if !x.Effect {
 				out.noEffect[useKey{pos(x.Ref.Node), ix.Env}] = true
@@ -403,6 +406,15 @@ type reported struct {
 // have it there. At the key of an API it is one finding per API. One that
 // only occurs once an exemption has ended belongs to the exemption as well.
 func (s *scope) resolved(all []chainFinding) []finding.Finding {
+	var fs []finding.Finding
+	for _, r := range s.reported(all) {
+		fs = append(fs, r.bySlice(func(chainFinding) bool { return true })...)
+	}
+	return fs
+}
+
+// reported groups the findings of resolution as resolved reports them.
+func (s *scope) reported(all []chainFinding) []*reported {
 	var causes [][]chainFinding
 	byCause := map[string]int{}
 	for _, o := range all {
@@ -467,11 +479,7 @@ func (s *scope) resolved(all []chainFinding) []finding.Finding {
 			}
 		}
 	}
-	fs := make([]finding.Finding, 0, len(out))
-	for _, r := range out {
-		fs = append(fs, r.bySlice()...)
-	}
-	return fs
+	return out
 }
 
 // keysInScope returns whether the finding at the key of the API is reported
@@ -525,11 +533,18 @@ func firstByEnv(all []chainFinding) map[string]string {
 
 // bySlice returns the finding as it is reported: once per slice in which it
 // occurs first in an environment, because a later slice of the same
-// environment does not count.
-func (r *reported) bySlice() []finding.Finding {
+// environment does not count; only those for an environment in which it has
+// an occurrence that is shown.
+func (r *reported) bySlice(shown func(chainFinding) bool) []finding.Finding {
 	first := firstByEnv(r.in)
+	days := map[string]bool{}
+	for _, o := range r.in {
+		if shown(o) {
+			days[first[o.env]] = true
+		}
+	}
 	var out []finding.Finding
-	for _, from := range slices.Compact(slices.Sorted(maps.Values(first))) {
+	for _, from := range slices.Sorted(maps.Keys(days)) {
 		var envs []string
 		chains := map[chainKey]string{} // the name of the route
 		for _, o := range r.in {

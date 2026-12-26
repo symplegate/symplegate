@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: test
+spec:
+  environments: [test]
+  selector: {}
+  require: [{ ref: in-test@1 }, { ref: strict@1, config: { b: 1 } }]
+  reason: An example

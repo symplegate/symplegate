@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: zz
+spec:
+  selector: {}
+  place: [{ ref: filter, phase: pre-auth }]
+  reason: "\u0085"

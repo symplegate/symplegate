@@ -1,0 +1,13 @@
+{
+  "binding": "zz",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 1,
+      "apis": [
+        "billing:invoices"
+      ]
+    }
+  ],
+  "findings": []
+}

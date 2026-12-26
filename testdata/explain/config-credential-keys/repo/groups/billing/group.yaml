@@ -1,0 +1,26 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      openapi: files/api-specs/invoices.yaml
+      policies:
+        - ref: one@1
+          config: { auth: { credential: own/path } }
+        - ref: whole@1
+          config: { a: 2 }
+        - ref: whole@1
+          id: whole-empty
+        - ref: api-field@1
+        - ref: dotted@1
+          config: { limits.burst: 8, limits: { burst: 8 } }
+      routes:
+        - path: /changed
+          policies: [{ ref: other@1, config: { auth: { zx81q-key: new } } }]
+        - path: /added
+          policies: [{ ref: other@1, config: { auth: { zone: eu } } }]

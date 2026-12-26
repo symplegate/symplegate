@@ -1,0 +1,27 @@
+billing:reports in prod from 2027-01-15
+labels
+  gatewright.org/api      reports
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding audit     An example
+  platform binding baseline  An example
+exemptions
+  c  until 2027-03-31  An example
+  d  until 2027-04-30  An example
+route default
+request
+  auth    ident@1.0.0  ← platform binding baseline
+  custom  audit        ← api (logs@1.0.0)
+response
+  custom  audit        ← api (logs@1.0.0)
+skipped filter ← exemption d (until 2027-04-30)
+contracts
+  none
+changes
+  2027-04-01  custom  audit (logs@1.0.0) changed  ← exemption c expires
+  2027-04-01  custom  audit#2 (logs@1.0.0) added  ← exemption c expires
+  2027-05-01  custom  filter@1.0.0 added          ← exemption d expires
+
+findings
+groups/billing/group.yaml:19:19: error RESOLVE_AMBIGUOUS apis.reports.policies[0].policy: gives its instance the same id as binding audit; another name or id solves this on billing:reports default from 2027-04-01 (in prod)

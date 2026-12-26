@@ -31,8 +31,9 @@ lint: go-version
 guard-imports: go-version
 	@sh scripts/guard-imports.sh
 
-# Rewrites the expected files of the golden tests in testdata/validate.
+# Rewrites the expected files of the golden tests in testdata/validate and
+# testdata/explain.
 golden-update: go-version
-	GWR_UPDATE_GOLDEN=1 go test -count=1 -run TestGolden ./cmd/gwr
+	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Explain)?Golden$$' ./cmd/gwr
 
 check: lint test guard-imports

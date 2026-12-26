@@ -1,0 +1,5 @@
+billing:invoices
+POST
+/invoices?next=//x/../%2F
+--env
+prod

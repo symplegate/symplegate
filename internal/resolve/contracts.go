@@ -22,9 +22,10 @@ const RateLimitName = "gwr-rate-limit"
 // makes of it.
 type Contract struct {
 	*model.Contract
-	// ClientID is the effective clientId of the client, and Credential where
-	// its credential is, relative to the pathPrefix of the environment; both
-	// are "" if the client is not known.
+	// ClientKnown is false if it is not known what the client is in the
+	// environment. ClientID is its effective clientId, and Credential where
+	// its credential is, relative to the pathPrefix of the environment.
+	ClientKnown          bool
 	ClientID, Credential string
 	// CredentialVersion is the version to read, not set for the latest one.
 	CredentialVersion model.Value[int64]
@@ -59,11 +60,11 @@ func (r *Resolver) contract(c *model.Contract, a *model.API) *Contract {
 	out := &Contract{Contract: c, Limit: r.Limit(c, a)}
 	path, name, _ := model.ParseReference(c.Client.V)
 	g, st := r.ix.Group(path)
-	if st != index.Found || g.Clients.V[name] == nil || g.Clients.V[name].Unknown {
+	if st != index.Found || g.Clients.V[name] == nil || g.Clients.V[name].Unknown || r.ix.OverrideLeftOut(path) {
 		return out
 	}
 	client := g.Clients.V[name]
-	out.ClientID, out.Credential = client.EffectiveID(), path+"/"+name
+	out.ClientKnown, out.ClientID, out.Credential = true, client.EffectiveID(), path+"/"+name
 	if own := client.Credential.V; own != nil {
 		out.CredentialVersion = own.Version
 		if own.Path.Set() {
@@ -111,15 +112,17 @@ func (r *Resolver) Limit(c *model.Contract, a *model.API) *Limit {
 		return nil
 	}
 	out := &Limit{plan: plan.RateLimit.Node}
+	var marks *schema.ConfigSchema // also used with a DEF_MERGE
 	if d, st := r.ix.HighestDefinition(RateLimitName); st == index.Found {
-		if x := r.definition(d); x.rules != nil {
+		x := r.definition(d)
+		if marks = x.schema; x.rules != nil {
 			out.definition = x
 		}
 	}
-	v := r.limitValue(out.definition, plan.RateLimit)
+	v := r.limitValue(marks, plan.RateLimit)
 	if c.Overrides.Set() && c.Overrides.Node.Resolved().Kind == source.Mapping {
 		out.overrides = c.Overrides.Node
-		own := r.limitValue(out.definition, c.Overrides)
+		own := r.limitValue(marks, c.Overrides)
 		merged := *v
 		merged.Props = maps.Clone(v.Props)
 		for name, p := range own.Props {
@@ -138,13 +141,21 @@ func (r *Resolver) Limit(c *model.Contract, a *model.API) *Limit {
 	return out
 }
 
-// limitValue reads a rateLimit or overrides as a value.
-func (r *Resolver) limitValue(d *definition, v model.Value[any]) *Value {
-	c := &entryConfig{credentials: map[*source.Node]bool{}}
-	if d != nil {
-		for _, loc := range d.schema.Credentials(v.V) {
+// limitValue reads a rateLimit or overrides as a value. marks is nil if
+// there is no configSchema that says which values are credentials and files.
+func (r *Resolver) limitValue(marks *schema.ConfigSchema, v model.Value[any]) *Value {
+	c := &entryConfig{credentials: map[*source.Node]bool{}, files: map[*source.Node]string{}}
+	if marks != nil {
+		for _, loc := range marks.Credentials(v.V) {
 			if _, n, ok := v.Node.At(loc); ok {
 				c.credentials[n] = true
+			}
+		}
+		paths, err := marks.Files(v.V, true)
+		must(err)
+		for _, loc := range paths {
+			if _, n, ok := v.Node.At(loc); ok {
+				c.files[n], _ = r.know.File(n)
 			}
 		}
 	}

@@ -1,0 +1,21 @@
+sales/orders:orders in prod from 2027-01-15
+labels
+  gatewright.org/api      orders
+  gatewright.org/group    sales/orders
+  gatewright.org/version  v1
+bindings
+  platform binding baseline  An example
+exemptions
+  none
+route default
+request
+  custom  filter@1.0.0  ← platform binding baseline
+response
+  none
+contracts
+  billing:app  gold  active
+changes
+  none
+
+findings
+groups/sales/orders/group.yaml:11:7: warning RESOLVE_CONTRACTS_UNENFORCED apis.orders.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on sales/orders:orders default (in prod)

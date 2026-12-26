@@ -1,0 +1,309 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-05-01T00:00:00Z",
+      "until": "2027-06-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline",
+            "no-bodies"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/hook",
+                "methods": [
+                  "POST"
+                ]
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 19
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "ident",
+                  "definition": "ident@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "jwt-auth",
+                  "definition": "jwt-auth@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "late",
+                  "definition": "late@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "logs",
+                  "definition": "logs@1.0.0",
+                  "directions": [
+                    "request",
+                    "response"
+                  ],
+                  "phase": {
+                    "request": "custom",
+                    "response": "custom"
+                  },
+                  "config": {
+                    "includeBody": true
+                  },
+                  "capabilities": [
+                    "logs-body"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    },
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 19
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": 1
+                  },
+                  "allowed": [
+                    {
+                      "exemption": "f",
+                      "expires": "2027-05-31"
+                    },
+                    {
+                      "exemption": "g",
+                      "expires": "2027-06-30"
+                    }
+                  ]
+                }
+              ],
+              "request": [
+                "jwt-auth",
+                "ident",
+                "late",
+                "logs",
+                "filter"
+              ],
+              "response": [
+                "logs"
+              ]
+            },
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "ident",
+                  "definition": "ident@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "jwt-auth",
+                  "definition": "jwt-auth@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "late",
+                  "definition": "late@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "logs",
+                  "definition": "logs@1.0.0",
+                  "directions": [
+                    "request",
+                    "response"
+                  ],
+                  "phase": {
+                    "request": "custom",
+                    "response": "custom"
+                  },
+                  "config": {
+                    "includeBody": false
+                  },
+                  "capabilities": [],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {
+                    "includeBody": 0
+                  }
+                }
+              ],
+              "request": [
+                "jwt-auth",
+                "ident",
+                "late",
+                "logs"
+              ],
+              "response": [
+                "logs"
+              ]
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

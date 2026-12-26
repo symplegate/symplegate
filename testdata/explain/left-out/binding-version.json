@@ -1,0 +1,51 @@
+{
+  "binding": "other-version",
+  "environments": [
+    {
+      "environment": "prod",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 7,
+      "column": 9,
+      "message": "apis: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 15,
+      "message": "apis.wrong.labels: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    },
+    {
+      "code": "GROUP_MISSING",
+      "severity": "error",
+      "file": "groups/support/desk/group.yaml",
+      "line": 4,
+      "column": 9,
+      "message": "the Group support above support/desk is not among the inputs"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-bindings/other-version.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route default
+request
+  none
+response
+  none
+contracts
+  billing:app  gold  active
+changes
+  none
+
+findings
+groups/billing/group.yaml:13:7: warning RESOLVE_CONTRACTS_UNENFORCED apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices default (in prod)
+groups/billing/group.yaml:14:69: error POLICY_CREDENTIAL_LITERAL apis.invoices.plans.gold.rateLimit.token: must be a reference { credential: <path> } to the secret store
+platform/policy-definitions/gwr-rate-limit/1.0.0.yaml:17:41: error DEF_MERGE interface.configSchema.properties.size.x-merge: intersect needs type: array

@@ -1,0 +1,116 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "baseline"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "ident",
+                  "definition": "ident@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 7
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "ident"
+              ],
+              "response": [],
+              "skipped": [
+                {
+                  "id": "filter",
+                  "exemption": "a"
+                },
+                {
+                  "id": "filter",
+                  "exemption": "long-name"
+                }
+              ]
+            }
+          ],
+          "contracts": [
+            {
+              "client": "billing:a",
+              "clientId": "a",
+              "plan": "gold",
+              "status": "suspended",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              },
+              "credential": {
+                "path": "billing/a"
+              }
+            },
+            {
+              "client": "billing:b",
+              "clientId": "b",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "per": "1s",
+                "requests": 1
+              },
+              "credential": {
+                "path": "billing/b"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRES_MISSING",
+      "severity": "error",
+      "file": "platform/exemptions/a.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: expires is missing"
+    },
+    {
+      "code": "EXEMPTION_EXPIRES_MISSING",
+      "severity": "error",
+      "file": "platform/exemptions/long-name.yaml",
+      "line": 5,
+      "column": 1,
+      "message": "spec: expires is missing"
+    }
+  ]
+}

@@ -286,10 +286,12 @@ func (m *merger) add(p *Problem) {
 // and brought are the defaults that brought in a value above, which are not
 // filled in again.
 func (m *merger) fill(d *definition, r *schema.Rules, v *Value, loc []step, brought []string) *Value {
-	if v.credential || r.Type() == "credential" {
-		return v
-	}
 	out := *v
+	out.Mode = r.Merge()
+	if v.credential || r.Type() == "credential" {
+		out.credential = true
+		return &out
+	}
 	switch {
 	case v.isMap():
 		out.Props = make(map[string]*Value, len(v.Props))
@@ -349,8 +351,41 @@ func (m *merger) missing(d *definition, r *schema.Rules, name string, loc []step
 		return nil
 	}
 	w := locate(d.node, d.path, at)
-	v := m.treeOf(Value{Origin: FromDefault, Written: w, name: name}, d.credentials(loc, w.Node))
+	c := d.credentials(loc, w.Node)
+	c.files = m.defaultFiles(d, w.Node)
+	v := m.treeOf(Value{Origin: FromDefault, Written: w, name: name}, c)
 	return m.fill(d, r, v, loc, append(slices.Clone(brought), id))
+}
+
+// defaultFiles returns the paths in a default, with the file each one names.
+// Which of its strings are paths is decided for the subschema that holds it
+// (spec 001, Other places of file marks).
+func (r *Resolver) defaultFiles(d *definition, n *source.Node) map[*source.Node]string {
+	if d.paths == nil {
+		d.paths = map[*source.Node]bool{}
+		locs, err := d.schema.DefaultFiles()
+		must(err)
+		for _, loc := range locs {
+			if _, at, ok := d.node.At(loc); ok {
+				d.paths[at] = true
+			}
+		}
+	}
+	if len(d.paths) == 0 {
+		return nil
+	}
+	out := map[*source.Node]string{}
+	var walk func(n *source.Node)
+	walk = func(n *source.Node) {
+		if d.paths[n] {
+			out[n], _ = r.know.File(n)
+		}
+		for _, x := range n.Content {
+			walk(x)
+		}
+	}
+	walk(n)
+	return out
 }
 
 // credentials returns which values of a default are credentials when the

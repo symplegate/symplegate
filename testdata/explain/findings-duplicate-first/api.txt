@@ -1,0 +1,10 @@
+billing:invoices in prod from 2027-01-15
+not resolved, see findings
+
+findings
+groups/billing/contracts/1.yaml:5:8: error REF_NOT_FOUND api: api "invoices" does not exist in group billing
+groups/billing/contracts/2.yaml:5:8: error LOAD_DUPLICATE Contract sales:app for billing:invoices is already defined at groups/billing/contracts/1.yaml:5:8
+groups/billing/group.prod.yaml:4:10: error LOAD_DUPLICATE GroupOverride billing for prod is already defined at groups/billing/group.prod-2.yaml:4:10
+groups/billing/group.yaml:4:9: error LOAD_DUPLICATE Group billing is already defined at groups/billing/group-2.yaml:4:9
+groups/sales/group.yaml:4:9: error LOAD_DUPLICATE Group sales is already defined at groups/sales/group-2.yaml:4:9
+platform/environments/prod.yaml:4:9: error LOAD_DUPLICATE Environment prod is already defined at platform/environments/prod-2.yaml:4:9

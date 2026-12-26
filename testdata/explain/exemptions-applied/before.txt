@@ -1,0 +1,20 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding forbid-a  An example
+  platform binding forbid-b  An example
+exemptions
+  all      until 2027-02-10  An example
+  allow-b  until 2027-03-31  An example
+route default
+request
+  custom  logs@1.0.0  ← api; allowed by exemption all (until 2027-02-10); allowed by exemption allow-b (until 2027-03-31)
+response
+  custom  logs@1.0.0  ← api; allowed by exemption all (until 2027-02-10); allowed by exemption allow-b (until 2027-03-31)
+contracts
+  none
+changes
+  2027-02-11  custom  logs@1.0.0 removed  ← exemption all expires

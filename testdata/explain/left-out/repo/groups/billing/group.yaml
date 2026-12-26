@@ -1,0 +1,27 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policyBindings:
+    own:
+      selector: {}
+      require: [{ ref: filter@1 }]
+      reason: An example
+    wrong:
+      selector: {}
+      require: 3
+      reason: An example
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+    wrong:
+      host: wrong.example.com
+      upstream: https://wrong.internal
+      labels: 3
+    elsewhere:
+      host: elsewhere.example.com
+      upstream: https://elsewhere.internal
+      environments: [test, dev]

@@ -1,0 +1,22 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding base  An example
+exemptions
+  none
+route default
+request
+  custom  filter@1.0.0  ← platform binding base
+response
+  none
+contracts
+  sales  gold  active
+changes
+  none
+
+findings
+groups/billing/contracts/sales.yaml:4:11: error REF_FORM client: must have the form <group-path>:<name>
+groups/billing/group.yaml:13:7: warning RESOLVE_CONTRACTS_UNENFORCED apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices default (in prod)

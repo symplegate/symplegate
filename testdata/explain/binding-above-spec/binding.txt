@@ -1,0 +1,6 @@
+group binding a/b:own: An example
+prod: not resolved, see findings
+test: not resolved, see findings
+
+findings
+groups/a/group.yaml:5:7: error SCHEMA spec: must be a map

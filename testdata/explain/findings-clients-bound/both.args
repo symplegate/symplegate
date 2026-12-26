@@ -1,0 +1,11 @@
+billing:invoices
+--env
+prod,test
+--platform
+platform/
+--source
+billing=groups/billing/
+--source
+sales=groups/sales/
+--source
+other=groups/other/

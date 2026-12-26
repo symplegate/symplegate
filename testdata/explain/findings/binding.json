@@ -1,0 +1,79 @@
+{
+  "binding": "all",
+  "environments": [
+    {
+      "environment": "dev",
+      "count": 2,
+      "apis": [
+        "billing:invoices",
+        "billing:reports"
+      ]
+    },
+    {
+      "environment": "prod",
+      "count": 2,
+      "apis": [
+        "billing:invoices",
+        "billing:reports"
+      ]
+    },
+    {
+      "environment": "test",
+      "count": 2,
+      "apis": [
+        "billing:invoices",
+        "billing:reports"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "OVERRIDE_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 5,
+      "column": 16,
+      "message": "metadata.environment: environment \"prdo\" does not exist"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prdo.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.test.yaml",
+      "line": 7,
+      "column": 3,
+      "message": "nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 10,
+      "column": 3,
+      "message": "nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 15,
+      "column": 7,
+      "message": "apis.orders.nothing: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/label-definitions/exposure.yaml",
+      "line": 7,
+      "column": 21,
+      "message": "values[1]: the same as values[0]"
+    }
+  ]
+}

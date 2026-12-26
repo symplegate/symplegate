@@ -1,0 +1,88 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "until": "2027-02-11T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:reports",
+          "labels": {
+            "gatewright.org/api": "reports",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "forbid-a",
+            "forbid-b",
+            "lost"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:reports",
+                      "file": "groups/billing/group.yaml",
+                      "line": 24
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "RESOLVE_AMBIGUOUS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 24,
+      "column": 16,
+      "message": "apis.reports.policies[0].ref: could belong to several instances of its definition, see binding lost; an id solves this on billing:reports default from 2027-04-01 (in prod)"
+    },
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "platform/policy-bindings/lost.yaml",
+      "line": 7,
+      "column": 20,
+      "message": "require[0].ref: definition \"filter\" has no version that matches filter@9"
+    },
+    {
+      "code": "REF_VERSION",
+      "severity": "error",
+      "file": "platform/policy-bindings/lost.yaml",
+      "line": 7,
+      "column": 39,
+      "message": "require[1].ref: definition \"filter\" has no version that matches filter@9"
+    }
+  ]
+}

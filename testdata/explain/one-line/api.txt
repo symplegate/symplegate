@@ -1,0 +1,31 @@
+billing:invoices in prod from 2027-01-15
+labels
+  exposure                partner   Who can reach the API�?
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+  zone                    eu
+bindings
+  platform binding umlaut  Für alle APIs, auch „interne“
+  platform binding zz
+exemptions
+  none
+route GET /a\nb
+request
+  pre-auth  filter@1.0.0  ← platform binding umlaut, api; placed by platform binding zz
+response
+  none
+route default
+request
+  pre-auth  filter@1.0.0  ← platform binding umlaut, api; placed by platform binding zz
+response
+  none
+contracts
+  billing:a            gold         active  until 2027-02-28
+  billing:long-client  line\nbreak  active
+changes
+  2027-03-01  contract billing:a removed  ← contract expires
+
+findings
+groups/billing/group.yaml:15:7: warning RESOLVE_CONTRACTS_UNENFORCED apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on 2 routes (first: billing:invoices GET /a\nb) (in prod)
+groups/billing/group.yaml:17:9: error LOAD_NAME apis.invoices.plans: key "line\nbreak" is not a valid name (lower-case letters, digits and "-", at most 63 characters)

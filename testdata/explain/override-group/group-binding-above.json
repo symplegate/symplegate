@@ -1,0 +1,27 @@
+{
+  "binding": "billing:own",
+  "environments": [
+    {
+      "environment": "prod",
+      "apis": []
+    },
+    {
+      "environment": "test",
+      "count": 2,
+      "apis": [
+        "billing:invoices",
+        "billing/sub:reports"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ]
+}

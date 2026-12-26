@@ -1,0 +1,8 @@
+group binding a/b:own: An example
+prod: 1 API
+  a/b:x
+test: 1 API
+  a/b:x
+
+findings
+groups/a/b/c/group.yaml:11:15: error SCHEMA apis.z.labels: must be a map

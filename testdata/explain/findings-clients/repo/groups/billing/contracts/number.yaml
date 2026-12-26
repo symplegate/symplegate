@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: number:app
+  api: billing:invoices
+  plan: gold
+  environments: [3]

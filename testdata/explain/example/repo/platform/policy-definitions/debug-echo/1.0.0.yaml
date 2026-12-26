@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: debug-echo
+  version: 1.0.0
+spec:
+  interface:
+    category: logging
+    directions: [request]
+    capabilities: []
+    configSchema: { type: object, additionalProperties: false }
+  implementation:
+    type: wasm
+    image: registry.internal/gateway/policies/debug-echo:1.0.0
+    digest: sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc

@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: a/b/c
+spec:
+  owner: team-billing@example.com
+  apis:
+    z:
+      host: z.example.com
+      upstream: https://z.internal
+      labels: 3

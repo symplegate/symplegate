@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: umlaut
+spec:
+  selector: {}
+  require: [{ ref: filter@1 }]
+  reason: |
+    Für alle APIs,
+    auch „interne“
+

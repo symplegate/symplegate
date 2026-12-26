@@ -1,0 +1,13 @@
+billing:invoices in prod from 2027-01-15
+route /a
+request
+  none
+response
+  none
+changes
+  none
+
+findings
+groups/billing/group.prdo.yaml:5:16: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
+groups/billing/group.prdo.yaml:11:11: error SCHEMA apis.invoices.routes[0].nothing: unknown field
+groups/billing/z-group.yaml:4:9: error LOAD_DUPLICATE Group billing is already defined at groups/billing/group.yaml:4:9

@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: wildcard
+spec:
+  ref: strict
+  mode: skip
+  scope:
+    api: "billing:*"
+  expires: 2027-03-31
+  reason: An example

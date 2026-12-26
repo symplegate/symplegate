@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: api-field
+  version: 0.9.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      properties: { spec: { x-type: credential }, doc: { x-type: credential } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  exemptions:
+    full:
+      ref: filter
+      mode: skip
+      scope:
+        api: sales/orders:orders
+      expires: 2029-01-01
+      reason: An example
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal

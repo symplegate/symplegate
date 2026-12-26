@@ -43,22 +43,26 @@ func apiRouteDuplicate(ix *index.Index, _ *index.RuleContext) []finding.Finding 
 			if !a.Routes.Set() {
 				continue
 			}
-			routes := a.Routes.V
-			for i, r := range routes {
-				if r.Unknown || !r.RoutePath.Set() {
-					continue
-				}
-				for _, earlier := range routes[:i] {
-					if earlier.Unknown || !earlier.RoutePath.Set() || earlier.RoutePath.V != r.RoutePath.V || !overlap(earlier, r) {
-						continue
-					}
-					out = append(out, at(codeAPIRouteDuplicate, r.RoutePath.Node, g.Units, "%s: the same path as %s, with an overlapping method", r.RoutePath.Path, earlier.Path))
-					break
+			for i, r := range a.Routes.V {
+				if n := duplicated(a.Routes.V, i); n >= 0 {
+					out = append(out, at(codeAPIRouteDuplicate, r.RoutePath.Node, g.Units, "%s: the same path as %s, with an overlapping method", r.RoutePath.Path, a.Routes.V[n].Path))
 				}
 			}
 		}
 	}
 	return out
+}
+
+// duplicated returns the index of the first route that the route at i
+// duplicates, -1 if there is none.
+func duplicated(routes []*model.Route, i int) int {
+	r := routes[i]
+	if r.Unknown || !r.RoutePath.Set() {
+		return -1
+	}
+	return slices.IndexFunc(routes[:i], func(earlier *model.Route) bool {
+		return !earlier.Unknown && earlier.RoutePath.Set() && earlier.RoutePath.V == r.RoutePath.V && overlap(earlier, r)
+	})
 }
 
 func overlap(a, b *model.Route) bool {

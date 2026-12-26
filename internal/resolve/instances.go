@@ -22,6 +22,9 @@ type Instance struct {
 	// its phase in each.
 	Directions []string
 	Phases     map[string]string
+	// PlacedBy are the platform bindings per direction whose place states
+	// the phase that the instance has there, in the order of the cascade.
+	PlacedBy map[string][]*Binding
 	// Config is the merged config, filled in, nil if it is unknown because
 	// of an error.
 	Config *Value
@@ -37,6 +40,10 @@ type Instance struct {
 	// expired allow leaves of it.
 	replaces, permitted *Instance
 }
+
+// Replaces returns the instance that this one replaces, as it is without any
+// exemption, or nil. The exemption is that of its only entry.
+func (i *Instance) Replaces() *Instance { return i.replaces }
 
 // compareInstances orders the instances of a route chain by their first
 // entries. A replacement has the place of the instance it replaces, after
@@ -317,6 +324,14 @@ func (i *Instance) phases(places []*placed) []*Problem {
 		}
 		if first != nil {
 			i.Phases[d] = first.name
+			for _, p := range places {
+				if matches(p.ref, i.Definition) && p.phases[d].name == first.name && !slices.Contains(i.PlacedBy[d], p.binding) {
+					if i.PlacedBy == nil {
+						i.PlacedBy = map[string][]*Binding{}
+					}
+					i.PlacedBy[d] = append(i.PlacedBy[d], p.binding)
+				}
+			}
 			continue
 		}
 		phase, ok := defaultPhase(i.Definition, d)

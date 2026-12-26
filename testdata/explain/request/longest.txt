@@ -1,0 +1,8 @@
+billing:invoices in prod from 2027-01-15
+route GET /invoices/archive
+request
+  custom  archive  ← route (filter@1.0.0)
+response
+  none
+changes
+  none

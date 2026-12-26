@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: baseline
+spec:
+  selector: {}
+  require:
+    - { ref: whole@1, config: { a: 1 } }
+    - { ref: dotted@1, config: { limits.burst: 9, limits: { burst: 9 } } }
+  reason: An example

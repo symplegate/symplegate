@@ -1,0 +1,81 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": []
+    },
+    {
+      "environment": "test",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing/sub:reports",
+          "labels": {
+            "gatewright.org/api": "reports",
+            "gatewright.org/group": "billing/sub",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "billing:own",
+            "billing/sub:own"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "filter",
+                  "definition": "filter@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "group",
+                      "resource": "billing:own",
+                      "file": "groups/billing/group.yaml",
+                      "line": 10
+                    },
+                    {
+                      "level": "group",
+                      "resource": "billing/sub:own",
+                      "file": "groups/billing/sub/group.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "filter"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 1,
+      "column": 13,
+      "message": "apiVersion: must be gatewright.org/v1alpha1"
+    }
+  ]
+}

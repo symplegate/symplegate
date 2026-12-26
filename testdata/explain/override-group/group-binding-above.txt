@@ -1,0 +1,8 @@
+group binding billing:own: An example
+prod: not resolved, see findings
+test: 2 APIs
+  billing:invoices
+  billing/sub:reports
+
+findings
+groups/billing/group.prod.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1

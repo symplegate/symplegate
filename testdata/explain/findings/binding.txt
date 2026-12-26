@@ -1,0 +1,18 @@
+platform binding all: An example
+dev: 2 APIs
+  billing:invoices
+  billing:reports
+prod: 2 APIs
+  billing:invoices
+  billing:reports
+test: 2 APIs
+  billing:invoices
+  billing:reports
+
+findings
+groups/billing/group.prdo.yaml:5:16: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
+groups/billing/group.prdo.yaml:7:3: error SCHEMA nothing: unknown field
+groups/billing/group.test.yaml:7:3: error SCHEMA nothing: unknown field
+groups/sales/group.yaml:10:3: error SCHEMA nothing: unknown field
+groups/sales/group.yaml:15:7: error SCHEMA apis.orders.nothing: unknown field
+platform/label-definitions/exposure.yaml:7:21: error SCHEMA values[1]: the same as values[0]

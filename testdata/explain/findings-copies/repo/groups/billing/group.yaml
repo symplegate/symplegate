@@ -1,0 +1,25 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  clients:
+    app: {}
+  exemptions:
+    long:
+      ref: filter
+      mode: skip
+      scope:
+        api: invoices
+      expires: 2029-01-01
+      reason: An example
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      plans:
+        gold: { rateLimit: { requests: 1, per: 1s } }
+    reports:
+      host: reports.example.com
+      upstream: https://reports.internal

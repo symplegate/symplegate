@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: lost
+spec:
+  selector: {}
+  require: [{ ref: filter@9 }]
+  reason: An example

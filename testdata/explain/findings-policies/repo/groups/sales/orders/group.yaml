@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales/orders
+spec:
+  owner: team-billing@example.com
+  policies:
+    own: { ref: of-own@1, config: { b: 1 } }
+    unused: { ref: of-nothing@1, config: { b: 1 } }
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      policies:
+        - policy: above
+        - policy: own
+        - policy: bare
+        - policy: bare-own
+        - policy: broken
+        - policy: broken-own
+        - policy: nowhere
