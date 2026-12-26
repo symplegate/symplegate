@@ -28,16 +28,16 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 
 ## Instances
 
-- [ ] Route chains for declared routes and the default route; collect entries in the order of the cascade; look up named policies up the group tree
-- [ ] Group into instances by `ref`, `id` and `policy`; ids with suffixes; versions, directions and phases per instance, incl. `place`
-- [ ] Left-out entries and bindings, unknown configuration, incomplete chains, APIs that are not resolved
-- [ ] x-merge engine with comparators for numbers, durations, enums, booleans, files, subsets and networks; provenance per property
-- [ ] Fill in `x-from` and defaults; completeness against the full `configSchema`
-- [ ] `drop` on routes
-- [ ] Order per direction, response reversed within a phase
-- [ ] Reporting: places of a finding, grouping, suffixes for route chains and environments, move to the override, scope (spec 001 first)
-- [ ] Findings `RESOLVE_AMBIGUOUS`, `RESOLVE_VERSION_CONFLICT`, `RESOLVE_LOCKED`, `RESOLVE_LOOSENED`, `RESOLVE_CONFLICT`, `RESOLVE_CONFIG`, `RESOLVE_DROP_REQUIRED`, `RESOLVE_DROP_UNKNOWN`
-- [ ] x-merge table tests and the property test on files and their order
+- [x] Route chains for declared routes and the default route; collect entries in the order of the cascade; look up named policies up the group tree
+- [x] Group into instances by `ref`, `id` and `policy`; ids with suffixes; versions, directions and phases per instance, incl. `place`
+- [x] Left-out entries and bindings, unknown configuration, incomplete chains, APIs that are not resolved
+- [x] x-merge engine with comparators for numbers, durations, enums, booleans, files, subsets and networks; provenance per property
+- [x] Fill in `x-from` and defaults; completeness against the full `configSchema`
+- [x] `drop` on routes
+- [x] Order per direction, response reversed within a phase
+- [x] Reporting: places of a finding, grouping, suffixes for route chains and environments, move to the override, scope (spec 001 first)
+- [x] Findings `RESOLVE_AMBIGUOUS`, `RESOLVE_VERSION_CONFLICT`, `RESOLVE_LOCKED`, `RESOLVE_LOOSENED`, `RESOLVE_CONFLICT`, `RESOLVE_CONFIG`, `RESOLVE_DROP_REQUIRED`, `RESOLVE_DROP_UNKNOWN`
+- [x] x-merge table tests and the property test on files and their order
 
 ## Exemptions and checks
 
