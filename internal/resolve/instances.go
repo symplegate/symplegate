@@ -70,7 +70,10 @@ func keyOf(e *Entry) instanceKey {
 // the order of the cascade, and gives them their ids. It returns them in the
 // order of their first entries, and one RESOLVE_AMBIGUOUS per entry that
 // could belong to two instances and per instance whose id another one has.
-func group(entries []*Entry) ([]*Instance, []*Problem) {
+// An entry that is left out because of an error counts for whether its list
+// has a definition several times, unless the list is that of the API and
+// dropped has its id.
+func group(entries []*Entry, dropped []string) ([]*Instance, []*Problem) {
 	var out []*Instance
 	var problems []*Problem
 	byKey := map[instanceKey]*Instance{}
@@ -82,18 +85,26 @@ func group(entries []*Entry) ([]*Instance, []*Problem) {
 	// split holds the definitions that the first list with one has several
 	// times: each of these entries has an instance of its own.
 	split := map[string]bool{}
+	// twin reports whether a list has another entry like e that is left out,
+	// before e or anywhere.
+	twin := func(e *Entry, before bool) bool {
+		return slices.ContainsFunc(e.lost, func(l lostEntry) bool {
+			return (!before || l.pos < e.pos) && (e.Level != LevelAPI || !slices.Contains(dropped, l.id))
+		})
+	}
 	for _, e := range entries {
 		k := keyOf(e)
 		i := byKey[k]
 		switch {
 		case i == nil:
 			byKey[k] = add(e)
+			split[k.name] = split[k.name] || twin(e, false)
 		case !e.plain():
 			i.Entries = append(i.Entries, e)
 		case i.Entries[0].sameList(e):
 			split[k.name] = true
 			add(e)
-		case split[k.name] || slices.ContainsFunc(i.Entries, e.sameList):
+		case split[k.name] || slices.ContainsFunc(i.Entries, e.sameList) || twin(e, true):
 			problems = append(problems, ambiguous(e, i.Entries[0], false))
 			add(e).ambiguous = true
 		default:

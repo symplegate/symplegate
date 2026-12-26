@@ -205,15 +205,16 @@ type built struct {
 // the entries of the bindings and the API and those of the route.
 func (c *chains) chain(route *model.Route, entries []*Entry, complete bool) *Chain {
 	out := &Chain{Route: route}
+	var unknown []string
 	if route != nil {
 		var problems []*Problem
-		entries, problems = c.dropped(route, entries)
+		entries, unknown, problems = c.dropped(route, entries)
 		l := c.read(index.RoutePolicies, route.Policies, Entry{Level: LevelRoute, Group: c.group, API: c.api, Units: c.group.Units, rank: rankRoute})
 		complete = complete && l.complete
 		entries = slices.Concat(entries, l.entries)
 		out.Problems = slices.DeleteFunc(problems, func(p *Problem) bool { return !p.in(complete) })
 	}
-	instances, problems := group(entries)
+	instances, problems := group(entries, unknown)
 	out.Problems = append(out.Problems, problems...)
 	for _, i := range instances {
 		b := c.build(i)
@@ -252,22 +253,25 @@ func byPhase(a, b *Instance, direction string) int {
 // dropped returns the entries without those of the API that a route drops,
 // with a finding per item of drop that names an instance a binding
 // contributes to, which has no effect, or none at all (spec 002, Dropping a
-// policy on a route).
-func (c *chains) dropped(route *model.Route, entries []*Entry) ([]*Entry, []*Problem) {
+// policy on a route). It also returns the ids of the latter: the entry that
+// one names may be left out because of an error.
+func (c *chains) dropped(route *model.Route, entries []*Entry) ([]*Entry, []string, []*Problem) {
 	if len(route.Drop.V) == 0 {
-		return entries, nil
+		return entries, nil, nil
 	}
 	byID := map[string]*Instance{}
-	instances, _ := group(entries)
+	instances, _ := group(entries, nil)
 	for _, i := range instances {
 		byID[i.ID] = i
 	}
 	gone := map[*Entry]bool{}
+	var unknown []string
 	var problems []*Problem
 	for _, item := range route.Drop.V {
 		i, ok := byID[item.V]
 		switch {
 		case !ok:
+			unknown = append(unknown, item.V)
 			problems = append(problems, c.dropUnknown(route, item))
 		case i.Required():
 			problems = append(problems, c.dropRequired(item, i.firstRequired()))
@@ -278,7 +282,7 @@ func (c *chains) dropped(route *model.Route, entries []*Entry) ([]*Entry, []*Pro
 		}
 	}
 	kept := slices.DeleteFunc(slices.Clone(entries), func(e *Entry) bool { return gone[e] })
-	return kept, problems
+	return kept, unknown, problems
 }
 
 func (c *chains) dropUnknown(route *model.Route, item model.Value[string]) *Problem {

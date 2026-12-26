@@ -131,15 +131,16 @@ func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Findi
 			envs, known = resolve.Strings(bd.Environments)
 		}
 		var checked []*index.Index
+		var names []string
 		for _, env := range envs {
 			ix, ok := merged[env]
 			if !ok {
 				known = false
 				continue
 			}
-			checked = append(checked, ix)
+			checked, names = append(checked, ix), append(names, env)
 		}
-		hidden := func(r resolve.Region) bool { return (r.Env == "" || slices.Contains(envs, r.Env)) && r.Touches(bd) }
+		hidden := func(r resolve.Region) bool { return (r.Env == "" || slices.Contains(names, r.Env)) && r.Touches(bd) }
 		if slices.ContainsFunc(unread, hidden) || unresolvedInReach(b.Base, b.Base, bd) ||
 			slices.ContainsFunc(checked, func(ix *index.Index) bool { return unresolvedInReach(b.Base, ix, bd) }) {
 			continue

@@ -52,6 +52,9 @@ type Entry struct {
 	// definition or named policy, with a suffix from the second ref entry
 	// without id for one definition in a list on (spec 002, Ids).
 	ID string
+	// lost are the ref entries without id for the same definition in its list
+	// that are left out because of an error, for one that is plain.
+	lost []lostEntry
 	// seq tells the entries of a resolver apart.
 	seq int
 	// rank is the level in the cascade and pos the position in the list.
@@ -63,6 +66,13 @@ type Entry struct {
 	// platform binding; phaseFault is true if one of them has a finding.
 	phases     map[string]phaseAt
 	phaseFault bool
+}
+
+// lostEntry is an entry that is left out because of an error: the id it
+// would give an instance and its position in the list.
+type lostEntry struct {
+	id  string
+	pos int
 }
 
 // naming is the value that gives the entry its id.
@@ -153,30 +163,37 @@ type entryList struct {
 func (r *Resolver) read(place index.Place, v model.Value[[]*model.Entry], base Entry) *entryList {
 	out := &entryList{complete: !v.Unknown}
 	count := map[string]int{} // of the ref entries without id, by definition name
+	lost := map[string][]lostEntry{}
 	for i, m := range v.V {
 		if place == index.Require && m.Category.Node != nil && m.Ref.Node == nil && m.Policy.Node == nil {
 			continue
 		}
-		id := m.Policy.V
+		id, name := m.Policy.V, ""
 		switch {
 		case m.ID.Node != nil:
 			id = m.ID.V
 		case m.Ref.Node != nil:
 			// An entry that is left out counts as well, also with an error in
 			// its ref, as long as that names a definition.
-			name := model.RefName(m.Ref.V)
+			name = model.RefName(m.Ref.V)
 			count[name]++
 			id = numbered(name, count[name])
 		}
-		if !WellFormed(place, m) {
+		leaveOut := func() {
 			out.complete = false
+			if name != "" {
+				lost[name] = append(lost[name], lostEntry{id, i})
+			}
+		}
+		if !WellFormed(place, m) {
+			leaveOut()
 			continue
 		}
 		e := base
 		e.Entry, e.pos, e.ID = m, i, id
 		t, ok := TargetOf(r.ix, base.Group, m)
 		if !ok || !r.ix.InterfaceKnown(t.Definition) {
-			out.complete = false
+			leaveOut()
 			continue
 		}
 		e.Target = t
@@ -191,6 +208,11 @@ func (r *Resolver) read(place index.Place, v model.Value[[]*model.Entry], base E
 		r.seq++
 		e.seq = r.seq
 		out.entries = append(out.entries, &e)
+	}
+	for _, e := range out.entries {
+		if e.plain() {
+			e.lost = lost[e.Definition.ID.Name]
+		}
 	}
 	return out
 }

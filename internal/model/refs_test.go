@@ -72,3 +72,14 @@ func TestParentGroup(t *testing.T) {
 		}
 	}
 }
+
+func TestRefName(t *testing.T) {
+	for ref, want := range map[string]string{
+		"jwt": "jwt", "jwt@1": "jwt", "billing:jwt@1": "jwt", "sales/orders:jwt": "jwt", "a:b:jwt@1": "jwt",
+		"jwt@1:0": "jwt", "billing:jwt@1:0": "jwt", "jwt@": "jwt", "@1": "", "": "",
+	} {
+		if got := RefName(ref); got != want {
+			t.Errorf("RefName(%q) = %q, want %q", ref, got, want)
+		}
+	}
+}

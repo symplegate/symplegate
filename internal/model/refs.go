@@ -36,11 +36,8 @@ var majorPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
 // <group-path>: prefix, which is REF_CROSS_GROUP, and without its version,
 // also if the reference is malformed.
 func RefName(ref string) string {
-	if i := strings.LastIndex(ref, ":"); i >= 0 {
-		ref = ref[i+1:]
-	}
 	name, _, _ := strings.Cut(ref, "@")
-	return name
+	return name[strings.LastIndex(name, ":")+1:]
 }
 
 // ParseDefinitionRef parses a definition reference: an optional
