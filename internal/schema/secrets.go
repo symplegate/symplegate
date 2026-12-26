@@ -13,74 +13,162 @@ import (
 // branch of an allOf, so it is not enough to look at the subschema that
 // holds the value: what counts is which subschemas apply to one value.
 
-// secret is a credential value in a configSchema: its location there, and
-// whether the property it belongs to is certainly marked, so that it must be
-// a reference. It is not certain if the mark or the value stands in a branch
-// that applies only sometimes, nor for a value further down below a marked
-// property.
-type secret struct {
-	loc     []string
-	certain bool
+// secrets are the locations of the credential values in a configSchema.
+type secrets struct {
+	// values are all that may be one, whatever branch the mark or the value
+	// stands in, also those further down below a marked property.
+	values [][]string
+	// at holds the keys of values.
+	at map[string]bool
+	// certain are those that lie at a marked property wherever the default,
+	// const or item that holds them applies, so that they must be a
+	// reference; none lies below another.
+	certain [][]string
+	// tooMany is set if the subschemas combine in more ways than maxSteps
+	// allows. Every default, const and item counts as a credential value
+	// then, and none is certain.
+	tooMany bool
 }
 
+// maxSteps bounds the search for credential values, whose cost can grow
+// exponentially with the length of a configSchema. A list of 400
+// alternatives that refer to each other takes about half of it.
+const maxSteps = 2_000_000
+
 // secrets returns the credential values that a configSchema as written
-// names.
-func (x *markIndex) secrets() []secret {
-	marks := x.marked()
-	if len(marks) == 0 {
-		return nil
+// names, searched once.
+func (x *markIndex) secrets() secrets {
+	if x.found == nil {
+		found := x.search()
+		found.at = make(map[string]bool, len(found.values))
+		for _, l := range found.values {
+			found.at[locKey(l)] = true
+		}
+		x.found = &found
 	}
-	// A mark below not, if and the like marks no value of a config, only what
-	// its own subschema holds.
-	inert := map[string]bool{}
-	walkSchema(x.raw, nil, "", func(_ any, loc []string, below string) { inert[locKey(loc)] = below != "" })
-	marked := func(i int) bool { return marks[locKey(x.maps[i].loc)] }
-	holds := func(i int) (found bool) {
-		eachValue(x.maps[i], func([]string, any) { found = true })
-		return found
+	return *x.found
+}
+
+func (x *markIndex) search() secrets {
+	nodes := x.nodes()
+	if !slices.ContainsFunc(nodes, (*node).marked) {
+		return secrets{}
 	}
-	edges := x.edges()
-	back := make([][]int, len(edges))
-	for i, next := range edges {
-		for _, j := range next {
+	x.limit = x.steps + maxSteps
+	out := secrets{values: x.possible(nodes), certain: x.certain(nodes)}
+	if x.steps <= x.limit {
+		return out
+	}
+	out = secrets{tooMany: true}
+	for _, n := range nodes {
+		eachValue(n.schemaAt, func(l []string, _ any) { out.values = append(out.values, l) })
+	}
+	return out
+}
+
+// possible returns the values that may be credentials. A subschema that can
+// apply to the same value as a marked one names credential values, and so
+// does every one that describes a value inside of that value; in any other,
+// they are the parts that a mark names which can apply to the same value.
+func (x *markIndex) possible(nodes []*node) [][]string {
+	edges, back := make([][]int, len(nodes)), make([][]int, len(nodes))
+	for i, n := range nodes {
+		edges[i] = n.next()
+		for _, j := range edges[i] {
 			back[j] = append(back[j], i)
 		}
 	}
 	// Only the subschemas from which a mark can be reached matter to those
 	// from which a value can be reached.
-	toMark, toValue := reached(back, marked), reached(back, holds)
-	matter := func(i, j int) bool { return toMark[i] && toValue[j] || toMark[j] && toValue[i] }
-	always, ever := x.together(false, matter), x.together(true, matter)
-	among := func(partners [][]int, i int) []int {
-		return slices.DeleteFunc(partners[i], func(j int) bool { return i != j && inert[locKey(x.maps[j].loc)] })
-	}
-	for i := range x.maps {
-		always[i], ever[i] = among(always, i), among(ever, i)
-	}
-	whole := reached(edges, func(i int) bool { return slices.ContainsFunc(ever[i], marked) })
-	var out []secret
-	for i, s := range x.maps {
-		certain := slices.ContainsFunc(always[i], marked)
-		eachValue(s, func(l []string, v any) {
-			if whole[i] {
-				out = append(out, secret{l, certain})
-				return
-			}
+	toMark := reached(back, func(i int) bool { return nodes[i].marked() })
+	toValue := reached(back, func(i int) (found bool) {
+		eachValue(nodes[i].schemaAt, func([]string, any) { found = true })
+		return found
+	})
+	partners := x.together(nodes, func(i, j int) bool { return toMark[i] && toValue[j] || toMark[j] && toValue[i] })
+	whole := reached(edges, func(i int) bool {
+		return slices.ContainsFunc(partners[i], func(j int) bool { return nodes[j].marked() })
+	})
+	var out [][]string
+	for i, n := range nodes {
+		eachValue(n.schemaAt, func(l []string, v any) {
 			switch v.(type) {
 			case map[string]any, []any:
 			default:
-				return // no property lies inside it
+				if !whole[i] {
+					return // no property lies inside it
+				}
 			}
-			found := map[string]bool{}
-			for n, partners := range [][]int{always[i], ever[i]} {
-				for _, j := range partners {
-					for _, loc := range x.find(x.maps[j].loc, v, "credential") {
-						if k := locKey(loc); !found[k] {
-							found[k] = true
-							out = append(out, secret{slices.Concat(l, loc), n == 0})
-						}
+			if whole[i] {
+				out = append(out, l)
+				return
+			}
+			var parts [][]string
+			for _, j := range partners[i] {
+				if toMark[j] && x.steps <= x.limit {
+					parts = append(parts, x.find(nodes[j].loc, v, "credential")...)
+				}
+			}
+			for _, p := range outermost(parts) {
+				out = append(out, slices.Concat(l, p))
+			}
+		})
+	}
+	return out
+}
+
+// certain returns the values that must be references. The subschemas that
+// always apply to one value are those that merging finds (spec 002), with
+// the patternProperties that match a name that one of them states. They are
+// followed from the root and from every subschema that no path from there
+// reaches, such as a branch. Each of them marks what it marks in a config,
+// so also through a branch.
+func (x *markIndex) certain(nodes []*node) [][]string {
+	view := newMergeView(x.raw)
+	parts := map[string][][]string{} // by the location of the default, const or item
+	tried := map[[2]string]bool{}
+	seen, covered := map[string]bool{}, map[string]bool{}
+	var follow func(heads [][]string)
+	follow = func(heads [][]string) {
+		a := view.apply(heads...)
+		set := a.key()
+		if x.steps += 5 * (1 + len(a)); len(a) == 0 || seen[set] || x.steps > x.limit {
+			return
+		}
+		seen[set] = true
+		for _, loc := range a {
+			covered[locKey(loc)] = true
+			eachValue(schemaAt{loc: loc, m: view.at(loc)}, func(l []string, v any) {
+				k := locKey(l)
+				for _, h := range heads {
+					try := [2]string{k, locKey(h)}
+					if x.steps++; !tried[try] && x.steps <= x.limit {
+						tried[try] = true
+						parts[k] = append(parts[k], x.find(h, v, "credential")...)
 					}
 				}
+			})
+		}
+		for _, name := range view.names(a) {
+			follow(append(view.stating(a, name), view.matching(a, name)...))
+		}
+		follow(view.holding(a, "additionalProperties"))
+		follow(view.holding(a, "items"))
+		for i := range view.prefixed(a) {
+			follow(view.behind(a, i))
+		}
+	}
+	follow([][]string{{}})
+	var out [][]string
+	for _, n := range nodes {
+		if !covered[locKey(n.loc)] {
+			follow([][]string{n.loc})
+		}
+	}
+	for _, n := range nodes {
+		eachValue(n.schemaAt, func(l []string, _ any) {
+			for _, p := range outermost(parts[locKey(l)]) {
+				out = append(out, slices.Concat(l, p))
 			}
 		})
 	}
@@ -90,87 +178,200 @@ func (x *markIndex) secrets() []secret {
 // CredentialValues returns the locations in a configSchema of the
 // credential values that it names itself. The keys below them are masked
 // like those of a config.
-func CredentialValues(schema any) [][]string {
-	var out [][]string
-	for _, s := range indexMarks(schema).secrets() {
-		out = append(out, s.loc)
-	}
-	return out
-}
-
-// hidden is the set of locations at which a configSchema names a credential
-// value.
-type hidden map[string]bool
-
-func hide(secrets []secret) hidden {
-	h := hidden{}
-	for _, s := range secrets {
-		h[locKey(s.loc)] = true
-	}
-	return h
-}
+func CredentialValues(schema any) [][]string { return indexMarks(schema).secrets().values }
 
 // covers reports whether a location lies at or below a credential value.
-func (h hidden) covers(loc []string) bool {
+func (s secrets) covers(loc []string) bool {
 	for i := range loc {
-		if h[locKey(loc[:i+1])] {
+		if s.at[locKey(loc[:i+1])] {
 			return true
 		}
 	}
 	return false
 }
 
-// together returns for each subschema, by its index in x.maps, those that
-// apply to the same value, itself included: whatever the value is, as
-// merging finds them (spec 002), or, with ever, in any branch and for any
-// keyword that describes the value. It relates pairs, starting with each
-// subschema and itself, so that its cost does not grow with the number of
-// ways in which they combine, and leaves out the pairs that do not matter.
-func (x *markIndex) together(ever bool, matter func(i, j int) bool) [][]int {
-	id := x.ids()
-	to := func(loc []string) (int, bool) { i, ok := id[locKey(loc)]; return i, ok }
-	beside := make([][]int, len(x.maps))
-	for i, s := range x.maps {
-		for _, loc := range x.beside(s, ever) {
-			if j, ok := to(loc); ok {
-				beside[i] = append(beside[i], j)
+// node is a subschema that is a map, with what its keywords lead to, by
+// the index in the list of all.
+type node struct {
+	schemaAt
+	// beside apply to the same value, in any branch, also under if and not.
+	beside []int
+	// named are its properties, patterns its patternProperties, and
+	// additional and unevaluated the subschema for the names that nothing
+	// else describes, none if there is none.
+	named                   map[string]int
+	patterns                []patternNode
+	additional, unevaluated []int
+	// prefix are its prefixItems, items what describes the elements behind
+	// them, and any what can describe every element: contains and
+	// unevaluatedItems.
+	prefix, items, any []int
+	// about are the propertyNames and the contentSchema, which describe the
+	// names and the content of the value.
+	about [][]int
+}
+
+type patternNode struct {
+	text string
+	re   *regexp.Regexp // nil if it is not valid RE2
+	to   int
+}
+
+func (n *node) marked() bool { return n.m["x-type"] == "credential" }
+
+// next returns the subschemas that n applies to its value or to a part of
+// it.
+func (n *node) next() []int {
+	out := slices.Concat(n.beside, n.additional, n.unevaluated, n.prefix, n.items, n.any)
+	for _, to := range n.named {
+		out = append(out, to)
+	}
+	for _, p := range n.patterns {
+		out = append(out, p.to)
+	}
+	return append(out, slices.Concat(n.about...)...)
+}
+
+// nodes returns the subschemas of a configSchema that are maps: those at
+// the places for subschemas and those that a reference leads to, and every
+// map in the value of a key that is not allowed, since it may be meant as
+// one. A map in another value, such as a default, is data.
+func (x *markIndex) nodes() []*node {
+	var out []*node
+	id := map[string]int{}
+	whole := map[string]bool{} // walked with every map in them
+	var walk func(v any, loc []string, all bool)
+	walk = func(v any, loc []string, all bool) {
+		if l, ok := v.([]any); ok && all {
+			for i, item := range l {
+				walk(item, child(loc, strconv.Itoa(i)), true)
+			}
+		}
+		m, ok := v.(map[string]any)
+		if !ok {
+			return
+		}
+		at := locKey(loc)
+		if _, seen := id[at]; whole[at] || seen && !all {
+			return
+		} else if !seen {
+			id[at] = len(out)
+			out = append(out, &node{schemaAt: schemaAt{loc: loc, m: m}})
+		}
+		whole[at] = all
+		for _, k := range slices.Sorted(maps.Keys(m)) {
+			next := child(loc, k)
+			switch {
+			case all || !keywords[k]:
+				walk(m[k], next, true)
+			case slices.Contains(schemaKeywords, k):
+				walk(m[k], next, false)
+			case slices.Contains(schemaMapKeywords, k):
+				named, _ := m[k].(map[string]any)
+				for _, name := range slices.Sorted(maps.Keys(named)) {
+					walk(named[name], child(next, name), false)
+				}
+			case slices.Contains(schemaListKeyword, k):
+				l, _ := m[k].([]any)
+				for i, item := range l {
+					walk(item, child(next, strconv.Itoa(i)), false)
+				}
+			}
+		}
+		for _, k := range refKeywords {
+			text, _ := m[k].(string)
+			for _, target := range x.targets(text) {
+				walk(valueAt(x.raw, target), target, false)
 			}
 		}
 	}
+	walk(x.raw, []string{}, false)
+	at := func(locs ...[]string) []int {
+		var to []int
+		for _, loc := range locs {
+			if i, ok := id[locKey(loc)]; ok {
+				to = append(to, i)
+			}
+		}
+		return to
+	}
+	for _, n := range out {
+		key := func(k string) []int { return at(child(n.loc, k)) }
+		n.beside = append(at(x.applied(n.loc, n.m)...), slices.Concat(key("if"), key("not"))...)
+		n.named = map[string]int{}
+		props, _ := n.m["properties"].(map[string]any)
+		for name := range props {
+			for _, to := range at(child(child(n.loc, "properties"), name)) {
+				n.named[name] = to
+			}
+		}
+		patterns, _ := n.m["patternProperties"].(map[string]any)
+		for _, p := range slices.Sorted(maps.Keys(patterns)) {
+			for _, to := range at(child(child(n.loc, "patternProperties"), p)) {
+				n.patterns = append(n.patterns, patternNode{p, x.pattern(p), to})
+			}
+		}
+		n.additional, n.unevaluated = key("additionalProperties"), key("unevaluatedProperties")
+		n.prefix, n.items = at(listed(n.m, n.loc, "prefixItems")...), key("items")
+		n.any = slices.Concat(key("contains"), key("unevaluatedItems"))
+		n.about = [][]int{key("propertyNames"), key("contentSchema")}
+	}
+	return out
+}
+
+// together returns for each subschema those that can apply to the same
+// value, itself included. It relates pairs, starting with each subschema
+// and itself, and leaves out those that do not matter, so that its cost
+// does not grow with the number of ways in which they combine.
+func (x *markIndex) together(nodes []*node, matter func(i, j int) bool) [][]int {
 	type pair struct{ a, b int }
 	seen := map[pair]bool{}
 	var queue []pair
 	add := func(a, b int) {
-		if !seen[pair{a, b}] && matter(a, b) {
+		x.steps++
+		if a > b {
+			a, b = b, a
+		}
+		if x.steps <= x.limit && matter(a, b) && !seen[pair{a, b}] {
 			seen[pair{a, b}] = true
-			seen[pair{b, a}] = true
 			queue = append(queue, pair{a, b})
 		}
 	}
-	for i := range x.maps {
+	each := func(as, bs []int) {
+		for _, a := range as {
+			for _, b := range bs {
+				add(a, b)
+			}
+		}
+	}
+	for i := range nodes {
 		add(i, i)
 	}
-	for len(queue) > 0 {
+	for len(queue) > 0 && x.steps <= x.limit {
 		p := queue[0]
 		queue = queue[1:]
-		for _, next := range beside[p.a] {
-			add(next, p.b)
-		}
-		for _, next := range beside[p.b] {
-			add(p.a, next)
-		}
-		x.children(x.maps[p.a], x.maps[p.b], ever, func(a, b []string) {
-			i, ok := to(a)
-			j, also := to(b)
-			switch {
-			case ok && also:
-				add(i, j)
+		a, b := nodes[p.a], nodes[p.b]
+		each(a.beside, []int{p.b})
+		each([]int{p.a}, b.beside)
+		x.properties(a, b, add)
+		x.properties(b, a, add)
+		each(slices.Concat(a.additional, a.unevaluated), slices.Concat(b.additional, b.unevaluated))
+		for _, p := range a.patterns {
+			for _, q := range b.patterns {
+				add(p.to, q.to) // whether both match a common name is not known
 			}
-		})
+		}
+		x.elements(a, b, each)
+		for i := range a.about {
+			each(a.about[i], b.about[i])
+		}
 	}
-	out := make([][]int, len(x.maps))
+	out := make([][]int, len(nodes))
 	for p := range seen {
 		out[p.a] = append(out[p.a], p.b)
+		if p.a != p.b {
+			out[p.b] = append(out[p.b], p.a)
+		}
 	}
 	for _, l := range out {
 		slices.Sort(l)
@@ -178,152 +379,54 @@ func (x *markIndex) together(ever bool, matter func(i, j int) bool) [][]int {
 	return out
 }
 
-// beside returns the subschemas that s applies to its own value: always, or
-// also only sometimes.
-func (x *markIndex) beside(s schemaAt, ever bool) [][]string {
-	if ever {
-		next := x.applied(s.loc, s.m)
-		for _, k := range []string{"if", "not"} {
-			next = append(next, child(s.loc, k))
-		}
-		return next
-	}
-	next := listed(s.m, s.loc, "allOf")
-	if text, ok := s.m["$ref"].(string); ok {
-		next = append(next, x.targets(text)...)
-	}
-	return next
-}
-
-// children calls f with every two subschemas, one of a and one of b, that
-// describe the same property or element of the value of a and b.
-func (x *markIndex) children(a, b schemaAt, ever bool, f func(a, b []string)) {
-	x.properties(a, b, ever, f)
-	x.properties(b, a, ever, func(b, a []string) { f(a, b) })
-	others := []string{"additionalProperties"}
-	elements := []string{"items"}
-	if ever {
-		others = append(others, "unevaluatedProperties")
-		elements = append(elements, "contains", "unevaluatedItems")
-	}
-	each := func(ka, kb []string) {
-		for _, p := range ka {
-			for _, q := range kb {
-				f(child(a.loc, p), child(b.loc, q))
-			}
+// properties relates every property that a names, or a pattern of a, with
+// what b states for it. A pattern that is not valid RE2 matches every name,
+// and additionalProperties still applies to it.
+func (x *markIndex) properties(a, b *node, add func(a, b int)) {
+	each := func(at int, to []int) {
+		for _, j := range to {
+			add(at, j)
 		}
 	}
-	each(others, others)
-	each(elements, elements)
-	pa, _ := a.m["prefixItems"].([]any)
-	pb, _ := b.m["prefixItems"].([]any)
-	at := func(s schemaAt, i int) []string { return child(child(s.loc, "prefixItems"), strconv.Itoa(i)) }
-	for i := range max(len(pa), len(pb)) {
-		switch {
-		case i < len(pa) && i < len(pb):
-			f(at(a, i), at(b, i))
-		case i < len(pa):
-			f(at(a, i), child(b.loc, "items"))
-		default:
-			f(child(a.loc, "items"), at(b, i))
-		}
-		if ever {
-			for _, k := range []string{"contains", "unevaluatedItems"} {
-				if i < len(pa) {
-					f(at(a, i), child(b.loc, k))
-				}
-				if i < len(pb) {
-					f(child(a.loc, k), at(b, i))
-				}
-			}
-		}
-	}
-	if !ever {
-		return
-	}
-	// Whether two patterns match a common name is not known.
-	for _, p := range patternsOf(a) {
-		for _, q := range patternsOf(b) {
-			f(child(child(a.loc, "patternProperties"), p), child(child(b.loc, "patternProperties"), q))
-		}
-	}
-}
-
-// properties calls f with every property that a names, or with ever a
-// pattern of a, and what b states for it.
-func (x *markIndex) properties(a, b schemaAt, ever bool, f func(a, b []string)) {
-	named, _ := a.m["properties"].(map[string]any)
-	theirs, _ := b.m["properties"].(map[string]any)
-	patterns := patternsOf(b)
-	for name := range named {
-		at := child(child(a.loc, "properties"), name)
-		_, matched := theirs[name]
+	for name, at := range a.named {
+		to, matched := b.named[name]
 		if matched {
-			f(at, child(child(b.loc, "properties"), name))
+			add(at, to)
 		}
-		for _, p := range patterns {
-			if re := x.pattern(p); re == nil && ever || re != nil && re.MatchString(name) {
-				f(at, child(child(b.loc, "patternProperties"), p))
-				matched = matched || re != nil
+		for _, p := range b.patterns {
+			x.steps++
+			if p.re == nil || p.re.MatchString(name) {
+				add(at, p.to)
+				matched = matched || p.re != nil
 			}
 		}
 		if !matched {
-			f(at, child(b.loc, "additionalProperties"))
+			each(at, b.additional)
 		}
-		if ever {
-			f(at, child(b.loc, "unevaluatedProperties"))
-		}
+		each(at, b.unevaluated)
 	}
-	if !ever {
-		return
-	}
-	for _, p := range patternsOf(a) {
-		at := child(child(a.loc, "patternProperties"), p)
-		if !slices.Contains(patterns, p) {
-			f(at, child(b.loc, "additionalProperties"))
+	for _, p := range a.patterns {
+		if p.re == nil || !slices.ContainsFunc(b.patterns, func(q patternNode) bool { return p.text == q.text }) {
+			each(p.to, b.additional)
 		}
-		f(at, child(b.loc, "unevaluatedProperties"))
+		each(p.to, b.unevaluated)
 	}
 }
 
-func patternsOf(s schemaAt) []string {
-	patterns, _ := s.m["patternProperties"].(map[string]any)
-	return slices.Sorted(maps.Keys(patterns))
+// elements relates what a and b state for the same element of a list.
+func (x *markIndex) elements(a, b *node, each func(as, bs []int)) {
+	for i := range max(len(a.prefix), len(b.prefix)) {
+		each(a.at(i), b.at(i))
+	}
+	each(append(slices.Clone(a.items), a.any...), append(slices.Clone(b.items), b.any...))
 }
 
-// ids returns the index in x.maps of each subschema, by its location.
-func (x *markIndex) ids() map[string]int {
-	id := make(map[string]int, len(x.maps))
-	for i, s := range x.maps {
-		id[locKey(s.loc)] = i
+// at returns what can describe the element i of a list.
+func (n *node) at(i int) []int {
+	if i < len(n.prefix) {
+		return append([]int{n.prefix[i]}, n.any...)
 	}
-	return id
-}
-
-// edges returns for each subschema those that it applies to its value or to
-// a value inside it.
-func (x *markIndex) edges() [][]int {
-	id := x.ids()
-	out := make([][]int, len(x.maps))
-	for i, s := range x.maps {
-		next := x.beside(s, true)
-		for _, k := range []string{"additionalProperties", "unevaluatedProperties", "items", "contains", "unevaluatedItems"} {
-			next = append(next, child(s.loc, k))
-		}
-		next = append(next, listed(s.m, s.loc, "prefixItems")...)
-		for _, k := range []string{"properties", "patternProperties"} {
-			named, _ := s.m[k].(map[string]any)
-			for name := range named {
-				next = append(next, child(child(s.loc, k), name))
-			}
-		}
-		for _, loc := range next {
-			if j, ok := id[locKey(loc)]; ok {
-				out[i] = append(out[i], j)
-			}
-		}
-	}
-	return out
+	return append(slices.Clone(n.items), n.any...)
 }
 
 // reached returns which nodes can be reached along edges from one for which

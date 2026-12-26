@@ -129,7 +129,11 @@ func listed(s map[string]any, loc []string, keyword string) [][]string {
 // property returns what applies to the property name of a map that a
 // applies to. additionalProperties applies to a name that neither
 // properties nor patternProperties next to it match.
-func (m *mergeView) property(a applied, name string) applied {
+func (m *mergeView) property(a applied, name string) applied { return m.apply(m.stating(a, name)...) }
+
+// stating returns the subschemas that the subschemas a apply to the
+// property name through properties and additionalProperties.
+func (m *mergeView) stating(a applied, name string) [][]string {
 	var next [][]string
 	for _, loc := range a {
 		s := m.at(loc)
@@ -140,25 +144,46 @@ func (m *mergeView) property(a applied, name string) applied {
 			next = append(next, child(loc, "additionalProperties"))
 		}
 	}
-	return m.apply(next...)
+	return next
+}
+
+// matching returns those that they apply to it through patternProperties,
+// which merging does not follow. A pattern that is not valid RE2 matches
+// none here.
+func (m *mergeView) matching(a applied, name string) [][]string {
+	var next [][]string
+	for _, loc := range a {
+		patterns, _ := m.at(loc)["patternProperties"].(map[string]any)
+		for _, p := range slices.Sorted(maps.Keys(patterns)) {
+			if re := m.pattern(p); re != nil && re.MatchString(name) {
+				next = append(next, child(child(loc, "patternProperties"), p))
+			}
+		}
+	}
+	return next
 }
 
 // matched reports whether a key of the patternProperties of s matches name.
 // Which names a pattern matches that is not valid RE2 is not known, so it
 // matches every one; it is DEF_SCHEMA_INVALID.
 func (m *mergeView) matched(s map[string]any, name string) bool {
-	pattern, _ := s["patternProperties"].(map[string]any)
-	for p := range pattern {
-		re, ok := m.patterns[p]
-		if !ok {
-			re, _ = regexp.Compile(p)
-			m.patterns[p] = re
-		}
-		if re == nil || re.MatchString(name) {
+	patterns, _ := s["patternProperties"].(map[string]any)
+	for p := range patterns {
+		if re := m.pattern(p); re == nil || re.MatchString(name) {
 			return true
 		}
 	}
 	return false
+}
+
+// pattern compiles a key of patternProperties, nil if it is not valid RE2.
+func (m *mergeView) pattern(p string) *regexp.Regexp {
+	re, ok := m.patterns[p]
+	if !ok {
+		re, _ = regexp.Compile(p)
+		m.patterns[p] = re
+	}
+	return re
 }
 
 // names returns the property names that a names, sorted.
@@ -182,13 +207,19 @@ func (m *mergeView) others(a applied) applied { return m.below(a, "additionalPro
 func (m *mergeView) items(a applied) applied { return m.below(a, "items") }
 
 func (m *mergeView) below(a applied, keyword string) applied {
+	return m.apply(m.holding(a, keyword)...)
+}
+
+// holding returns the subschemas that the subschemas a hold under a
+// keyword.
+func (m *mergeView) holding(a applied, keyword string) [][]string {
 	var next [][]string
 	for _, loc := range a {
 		if _, ok := m.at(loc)[keyword]; ok {
 			next = append(next, child(loc, keyword))
 		}
 	}
-	return m.apply(next...)
+	return next
 }
 
 // prefixed returns how many elements of a list the longest prefixItems
@@ -204,7 +235,11 @@ func (m *mergeView) prefixed(a applied) int {
 
 // item returns what applies to the element i of a list. items applies to
 // the elements that prefixItems next to it does not describe.
-func (m *mergeView) item(a applied, i int) applied {
+func (m *mergeView) item(a applied, i int) applied { return m.apply(m.behind(a, i)...) }
+
+// behind returns the subschemas under items that the subschemas a apply to
+// the element i of a list.
+func (m *mergeView) behind(a applied, i int) [][]string {
 	var next [][]string
 	for _, loc := range a {
 		s := m.at(loc)
@@ -213,7 +248,7 @@ func (m *mergeView) item(a applied, i int) applied {
 			next = append(next, child(loc, "items"))
 		}
 	}
-	return m.apply(next...)
+	return next
 }
 
 // statement is a keyword of a subschema: its location and its value.

@@ -82,9 +82,9 @@ type checker struct {
 	// code is the code of the findings: SCHEMA for a document, the code of
 	// a rule for a configSchema or a config.
 	code finding.Code
-	// config is the configSchema as written when the checker checks a
-	// value against one, for the field an if tests.
-	config any
+	// config is the configSchema when the checker checks a value against
+	// one, for the field an if tests and the values it may quote.
+	config *ConfigSchema
 	out    []Violation
 }
 
@@ -355,7 +355,7 @@ func (c *checker) leaf(ks *kindSchemas, e *jsonschema.ValidationError) {
 		cond, okIf := ks.thenCondition(e.SchemaURL)
 		field, okNot := ks.notRequired(e.SchemaURL)
 		if !okIf || !okNot {
-			c.add(loc, c.field(loc), "%s: %s", c.path(loc), describe(e.ErrorKind, e.SchemaURL))
+			c.add(loc, c.field(loc), "%s: %s", c.path(loc), c.describe(e))
 			return
 		}
 		c.add(child(loc, field), c.field(loc), "%s%s is not allowed with %s", c.prefix(loc), field, cond.phrase())
@@ -366,12 +366,12 @@ func (c *checker) leaf(ks *kindSchemas, e *jsonschema.ValidationError) {
 			cause = cause.Causes[0]
 		}
 		if cause != e && len(cause.Causes) == 0 {
-			form = describe(cause.ErrorKind, cause.SchemaURL)
+			form = c.describe(cause)
 		}
 		c.add(child(loc, k.Property), c.key(child(loc, k.Property)), "%s: key %q %s", c.path(loc), k.Property, form)
 		c.out[len(c.out)-1].name = true
 	default:
-		c.add(loc, c.value(loc), "%s: %s", c.path(loc), describe(e.ErrorKind, e.SchemaURL))
+		c.add(loc, c.value(loc), "%s: %s", c.path(loc), c.describe(e))
 	}
 }
 

@@ -2,6 +2,7 @@ package schema
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -287,7 +288,18 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		ways.WriteString("}}")
 	}
 	ways.WriteString(", q60: {type: object}}}")
+	// Every subschema refers to others at random, and every one names a
+	// credential value.
+	var secrets strings.Builder
+	random := rand.New(rand.NewPCG(1, 1))
+	secrets.WriteString(`{properties: {root: {allOf: [{$ref: "#/$defs/q0"}, {$ref: "#/$defs/q1"}]}}, $defs: {end: {}`)
+	for i := range 800 {
+		fmt.Fprintf(&secrets, `, q%d: {properties: {a: {$ref: "#/$defs/q%d"}, b: {$ref: "#/$defs/q%d"}, c: {$ref: "#/$defs/q%d"}, t: {x-type: credential, default: {credential: x}}}}`, i, random.IntN(800), random.IntN(800), random.IntN(800))
+	}
+	secrets.WriteString("}}")
+	const tooMany = "s: combines its subschemas in too many ways to find the credential values in it"
 	for name, text := range map[string]string{
+		"credentials in many places": secrets.String(),
 		"a long enum":                `{properties: {code: {enum: [` + strings.Join(enum, ", ") + `]}, key: {x-type: credential}}}`,
 		"a long enum of credentials": `{properties: {code: {x-type: credential, enum: [{credential: ` + strings.Join(enum, "}, {credential: ") + `}]}}}`,
 		"many ways to combine":       ways.String(),
@@ -295,10 +307,14 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		n := configNode(t, text)
 		start := time.Now()
 		cs, problems, err := CompileConfig(n, n, "s", nil, "C")
-		if cs == nil || err != nil {
+		switch {
+		case err == nil && cs != nil:
+			cs.MergeProblems(n, n, "s", nil, "C")
+		case err != nil || len(problems) != 1 || problems[0].Message != tooMany || name != "credentials in many places":
 			t.Fatal(name, len(problems), err)
 		}
-		cs.MergeProblems(n, n, "s", nil, "C")
+		schema, _ := n.Plain()
+		CredentialValues(schema)
 		if d := time.Since(start); d > 10*time.Second {
 			t.Errorf("%s: %s", name, d)
 		}

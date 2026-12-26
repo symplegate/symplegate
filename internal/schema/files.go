@@ -225,20 +225,20 @@ func (cs *ConfigSchema) sub(at []string) (*jsonschema.Schema, error) {
 // that subschema (spec 001, Files). The default of a subschema that marks a
 // credential, or a part of one, holds no path (see CredentialValues).
 func (cs *ConfigSchema) DefaultFiles() ([][]string, error) {
-	secret := hide(cs.marks().secrets())
+	secrets := cs.marks().secrets()
 	var out [][]string
 	var err error
 	walkSchema(cs.raw, []string{}, "", func(v any, loc []string, _ string) {
 		s, ok := v.(map[string]any)
 		d, has := s["default"]
 		at := child(loc, "default")
-		if !ok || !has || secret.covers(at) || err != nil {
+		if !ok || !has || secrets.covers(at) || err != nil {
 			return
 		}
 		var paths [][]string
 		if paths, err = cs.FilesAt(loc, d, false); err == nil {
 			for _, p := range paths {
-				if p = slices.Concat(at, p); !secret.covers(p) {
+				if p = slices.Concat(at, p); !secrets.covers(p) {
 					out = append(out, p)
 				}
 			}
@@ -253,7 +253,7 @@ func (cs *ConfigSchema) DefaultFiles() ([][]string, error) {
 // or below a credential.
 func DefaultFileMarks(schema any) [][]string {
 	x := indexMarks(schema)
-	secret := hide(x.secrets())
+	secrets := x.secrets()
 	var out [][]string
 	walkSchema(schema, []string{}, "", func(v any, loc []string, _ string) {
 		s, ok := v.(map[string]any)
@@ -262,7 +262,7 @@ func DefaultFileMarks(schema any) [][]string {
 			return
 		}
 		for _, p := range x.find(loc, d, "file") {
-			if p = slices.Concat(loc, []string{"default"}, p); !secret.covers(p) {
+			if p = slices.Concat(loc, []string{"default"}, p); !secrets.covers(p) {
 				out = append(out, p)
 			}
 		}

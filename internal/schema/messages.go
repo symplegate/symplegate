@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -63,6 +64,35 @@ var typeNames = map[string]string{
 	"null":    "null",
 }
 
+// describe says what is wrong for an error that points to a value. A const
+// or an enum of a configSchema that may hold a credential value is not
+// quoted.
+func (c *checker) describe(e *jsonschema.ValidationError) string {
+	if c.config != nil {
+		if p, ok := readPointer(strings.TrimPrefix(e.SchemaURL, configURL+"#")); ok {
+			secrets := c.config.marks().secrets()
+			switch k := e.ErrorKind.(type) {
+			case *kind.Enum:
+				for i := range k.Want {
+					if secrets.covers(child(child(p.tokens, "enum"), strconv.Itoa(i))) {
+						return listedValues
+					}
+				}
+			case *kind.Const:
+				if secrets.covers(child(p.tokens, "const")) {
+					return fixedValue
+				}
+			}
+		}
+	}
+	return describe(e.ErrorKind, e.SchemaURL)
+}
+
+const (
+	listedValues = "must be one of the values that the configSchema lists"
+	fixedValue   = "must be the value that the configSchema fixes"
+)
+
 // describe says what is wrong for an error kind that points to a value,
 // reported by the schema at schemaURL. It uses the values of the schema,
 // never those of the resource.
@@ -82,7 +112,7 @@ func describe(k jsonschema.ErrorKind, schemaURL string) string {
 		for _, w := range k.Want {
 			text, ok := scalar(w)
 			if !ok {
-				return "must be one of the values that the configSchema lists"
+				return listedValues
 			}
 			want = append(want, text)
 		}
@@ -90,7 +120,7 @@ func describe(k jsonschema.ErrorKind, schemaURL string) string {
 	case *kind.Const:
 		text, ok := scalar(k.Want)
 		if !ok {
-			return "must be the value that the configSchema fixes"
+			return fixedValue
 		}
 		return "must be " + text
 	case *kind.Format:
@@ -279,7 +309,7 @@ func (c *checker) thenCondition(ks *kindSchemas, schemaURL string, loc []string)
 	if !ok || c.config == nil || !p.endsWithKeyword("then") {
 		return condition{}, false
 	}
-	node, ok := walkTokens(c.config, append(slices.Clip(p.tokens[:len(p.tokens)-1]), "if"))
+	node, ok := walkTokens(c.config.raw, append(slices.Clip(p.tokens[:len(p.tokens)-1]), "if"))
 	if !ok {
 		return condition{}, false
 	}

@@ -174,6 +174,20 @@ func TestCompileConfig(t *testing.T) {
 		{"ref to an anchor in an unknown key", `{definitions: {a: {$anchor: x}}, $ref: "#x"}`, []string{"2 " + d + ".definitions: not a keyword of JSON Schema draft 2020-12; use $defs"}},
 		{"ref to a boolean schema", `{$defs: {t: true, f: false}, properties: {a: {$ref: "#/$defs/t"}, b: {$ref: "#/$defs/f"}}}`, nil},
 		{"pointer escapes in order", `{$defs: {"~1": {}}, $ref: "#/$defs/~01"}`, nil},
+		{"a literal in a branch that another branch marks as a whole", `{properties: {a: {anyOf: [{x-type: credential}, {properties: {t: {x-type: credential}}, default: {t: zx81q}}]}}}`, []string{"102 " + d + ".properties.a.anyOf[1].default.t: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"}},
+		{"literals under patterns for a name stated elsewhere", `{properties: {token: {}}, patternProperties: {"^tok": {default: zx81q}, "^token$": {x-type: credential}}}`, []string{"65 " + d + ".patternProperties.^tok.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"}},
+		{"a literal under a pattern, the mark for the further names", `{properties: {token: {}}, patternProperties: {"^tok": {default: zx81q}, "(?=x": {}}, allOf: [{additionalProperties: {x-type: credential}}]}`, []string{
+			"65 " + d + ".patternProperties.^tok.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
+			"73 " + d + ".patternProperties: key \"(?=x\" must be a regular expression in the syntax of Go's regexp package (RE2)",
+		}},
+		{"a literal under a pattern for no stated name", `{patternProperties: {"^tok": {default: zx81q}, "^token$": {x-type: credential}}}`, nil},
+		{"a mark next to a pattern that may match", `{properties: {token: {default: none}}, allOf: [{patternProperties: {"(?=t)": {}}, additionalProperties: {x-type: credential}}]}`, []string{"69 " + d + ".allOf[0].patternProperties: key \"(?=t)\" must be a regular expression in the syntax of Go's regexp package (RE2)"}},
+		{"a reference that another mark finds a part in", `{properties: {a: {properties: {b: {x-type: credential}}, allOf: [{additionalProperties: {additionalProperties: {x-type: credential}}}], default: {b: {credential: kv/a}}}}}`, nil},
+		{"a value that looks like a schema", `{properties: {a: {default: {type: string, x-type: credential, default: none}}}}`, nil},
+		{"elements that only prefixItems marks", `{properties: {l: {prefixItems: [{x-type: credential}], allOf: [{items: {default: none}}]}}}`, nil},
+		{"elements behind the prefixItems", `{properties: {l: {prefixItems: [{}], items: {default: none}, allOf: [{prefixItems: [{}, {}], items: {x-type: credential}}]}}}`, []string{"55 " + d + ".properties.l.items.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"}},
+		{"a literal that a false schema rules out", `{properties: {a: {default: zx81q}}, allOf: [{properties: {a: {x-type: credential}}}, {properties: {a: false}}]}`, nil},
+		{"properties with the names of keywords", `{properties: {then: {x-type: credential}, default: {type: string, x-type: duration, default: 5 seconds}}}`, []string{"94 " + d + ".properties.default.default: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h"}},
 		{"literal const", `{x-type: credential, const: zx81q}`, []string{"29 " + d + ".const: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"}},
 		{"credential values of a property marked through $ref and allOf", `{$defs: {s: {x-type: credential}}, properties: {a: {$ref: "#/$defs/s", default: zx81q}, b: {anyOf: [{x-type: credential}], examples: [zx81q]}}}`, []string{
 			"135 " + d + ".properties.b.examples[0]: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",
@@ -243,6 +257,13 @@ func TestCheckConfig(t *testing.T) {
 		want                 []string
 	}{
 		{"valid", `{properties: {a: {type: integer}}}`, `{a: 1}`, nil},
+		{"a const and an enum are quoted", `{properties: {a: {const: x}, b: {enum: [x, 1]}, t: {x-type: credential}}}`, `{a: y, b: y}`, []string{"5 " + p + ".a: must be x", "11 " + p + ".b: must be one of x, 1"}},
+		{"a const and an enum of a credential are not", `{$defs: {e: {enum: [y, x]}, k: {properties: {n: {const: x}}}}, properties: {a: {$ref: "#/$defs/e"}, b: {$ref: "#/$defs/k"}, t: {anyOf: [{x-type: credential}, {$ref: "#/$defs/e"}]}, u: {x-type: credential, $ref: "#/$defs/k"}}}`, `{a: z, b: {n: z}}`, []string{
+			"5 " + p + ".a: must be one of the values that the configSchema lists",
+			"15 " + p + ".b.n: must be the value that the configSchema fixes",
+		}},
+		{"an enum that holds a credential", `{properties: {a: {properties: {t: {x-type: credential}}, enum: [1, {t: {credential: x}}]}}}`, `{a: 2}`, []string{"5 " + p + ".a: must be one of the values that the configSchema lists"}},
+		{"a key that may be part of a credential", `{properties: {a: {propertyNames: {$ref: "#/$defs/n"}}, t: {x-type: credential, propertyNames: {$ref: "#/$defs/n"}}}, $defs: {n: {const: x}}}`, `{a: {y: 1}}`, []string{"6 " + p + ".a: key \"y\" must be the value that the configSchema fixes"}},
 		{"required is left out", `{required: [a], dependentRequired: {b: [c]}, properties: {d: {required: [e]}}}`, `{b: 1, d: {}}`, nil},
 		{"an anyOf branch that fails only on required matches", `{properties: {a: {anyOf: [{required: [x]}, {type: string}]}}}`, `{a: {}}`, nil},
 		{"anyOf", `{properties: {a: {anyOf: [{type: string}, {type: integer}]}}}`, `{a: true}`, []string{"5 " + p + ".a: matches none of the forms that the configSchema allows here"}},
@@ -345,14 +366,29 @@ func TestCredentialsInInvalidSchemas(t *testing.T) {
 // values of a configSchema count as credential values.
 func TestCredentialValues(t *testing.T) {
 	for _, c := range []struct{ name, schema, want string }{
-		{"every kind of value", `{x-type: credential, default: 1, const: 1, enum: [1, 2], examples: [3]}`, `[[default] [const] [enum 0] [enum 1] [examples 0]]`},
+		{"every kind of value", `{x-type: credential, default: 1, const: 1, enum: [1, 2], examples: [3]}`, `[[const] [default] [enum 0] [enum 1] [examples 0]]`},
 		{"marked through every applicator", `{$defs: {s: {$dynamicAnchor: s, x-type: credential}}, properties: {d: {dependentSchemas: {x: {x-type: credential}}, default: 1}, e: {else: {x-type: credential}, default: 1}, o: {oneOf: [{x-type: credential}], default: 1}, r: {$dynamicRef: "#s", default: 1}, t: {then: {x-type: credential}, default: 1}}}`,
 			`[[properties d default] [properties e default] [properties o default] [properties r default] [properties t default]]`},
-		{"not marked", `{properties: {p: {type: object, default: {a: 1}}, n: {not: {x-type: credential}, default: 1}}}`, `[]`},
+		{"not marked", `{$defs: {s: {x-type: credential}}, properties: {p: {type: object, default: {a: 1}}}}`, `[]`},
+		{"the mark below not or if", `{$defs: {s: {x-type: credential}}, properties: {n: {not: {$ref: "#/$defs/s"}, default: 1}, i: {if: {properties: {t: {$ref: "#/$defs/s"}}}, default: {t: 1, u: 2}}}}`, `[[properties i default t] [properties n default]]`},
+		{"the mark written below not, reached through a reference", `{properties: {o: {not: {$anchor: o, properties: {t: {x-type: credential}}}}, p: {$ref: "#o", default: {t: 1}}}}`, `[[properties p default t]]`},
+		{"names and content of a mark", `{x-type: credential, propertyNames: {const: 1}, contentSchema: {examples: [2]}}`, `[[contentSchema examples 0] [propertyNames const]]`},
+		{"names and content of the same value", `{propertyNames: {x-type: credential}, contentSchema: {x-type: credential}, allOf: [{propertyNames: {const: 1}, contentSchema: {const: 2}}]}`, `[[allOf 0 contentSchema const] [allOf 0 propertyNames const]]`},
+		{"properties with the names of keywords", `{properties: {then: {x-type: credential}, default: {default: 1}, not: {const: 1}}}`, `[]`},
+		{"a value that looks like a schema", `{properties: {p: {default: {x-type: credential, default: 1}}}, x-type: file}`, `[]`},
+		{"a value that a reference leads to", `{properties: {p: {default: {x-type: credential, default: 1}}, q: {$ref: "#/properties/p/default"}}}`, `[[properties p default default]]`},
+		{"below the names of a key that is not allowed", `{definitions: {default: {properties: {enum: {x-type: credential, const: 1}}}, l: [{x-type: credential, const: 1}]}}`, `[[definitions default properties enum const] [definitions l 0 const]]`},
+		{"parts below each other", `{properties: {p: {properties: {b: {x-type: credential}}, allOf: [{additionalProperties: {additionalProperties: {x-type: credential}}}], default: {b: {c: 1}, d: {c: 1}}}}}`, `[[properties p default b] [properties p default d c]]`},
+		{"two patterns", `{patternProperties: {"^a": {default: 1}, "b$": {x-type: credential}}}`, `[[patternProperties ^a default]]`},
+		{"a pattern and the further names", `{patternProperties: {"^a": {default: 1}, "^b": {default: 2}}, allOf: [{patternProperties: {"^b": {}}, additionalProperties: {x-type: credential}}]}`, `[[patternProperties ^a default]]`},
+		{"a pattern that is not RE2", `{patternProperties: {"(?=a)": {x-type: credential}}, properties: {a: {default: 1}}, additionalProperties: {default: 2}}`, `[[additionalProperties default] [properties a default]]`},
+		{"unevaluated names and elements", `{properties: {a: {default: 1}}, patternProperties: {"^b": {default: 2}}, prefixItems: [{default: 3}], items: {default: 4}, anyOf: [{unevaluatedProperties: {x-type: credential}, unevaluatedItems: {x-type: credential}}]}`,
+			`[[items default] [patternProperties ^b default] [prefixItems 0 default] [properties a default]]`},
+		{"an element that contains describes", `{contains: {x-type: credential}, prefixItems: [{default: 1}], items: {default: 2}}`, `[[items default] [prefixItems 0 default]]`},
 		{"marked inside the value", `{properties: {p: {additionalProperties: true, properties: {t: {x-type: credential}}, default: {t: {k: 1}, u: 1}, examples: [1, {t: 2}]}}}`, `[[properties p default t] [properties p examples 1 t]]`},
 		{"in a cycle, the mark first", `{$defs: {a: {allOf: [{x-type: credential}, {$ref: "#/$defs/b"}]}, b: {$ref: "#/$defs/a", default: 1}}}`, `[[$defs b default]]`},
 		{"in a cycle, the mark last", `{$defs: {a: {allOf: [{$ref: "#/$defs/b"}, {x-type: credential}]}, b: {$ref: "#/$defs/a", default: 1}}}`, `[[$defs b default]]`},
-		{"the mark next to the value, in another branch", `{properties: {p: {default: 1, allOf: [{const: 2}, {enum: [3]}]}}, allOf: [{properties: {p: {x-type: credential}}}]}`, `[[properties p default] [properties p allOf 0 const] [properties p allOf 1 enum 0]]`},
+		{"the mark next to the value, in another branch", `{properties: {p: {default: 1, allOf: [{const: 2}, {enum: [3]}]}}, allOf: [{properties: {p: {x-type: credential}}}]}`, `[[properties p allOf 0 const] [properties p allOf 1 enum 0] [properties p default]]`},
 		{"the value behind a reference next to the mark", `{$defs: {b: {default: 1}}, properties: {p: {x-type: credential, $ref: "#/$defs/b"}, q: {$ref: "#/$defs/b"}}}`, `[[$defs b default]]`},
 		{"the mark and the value in two branches of anyOf", `{properties: {p: {anyOf: [{x-type: credential}, {const: 1}]}, q: {if: {const: 2}, allOf: [{x-type: credential}]}}}`, `[[properties p anyOf 1 const] [properties q if const]]`},
 		{"below a mark", `{properties: {p: {x-type: credential, properties: {k: {default: 1}}, items: {allOf: [{const: 2}]}}}, patternProperties: {"^p$": {additionalProperties: {examples: [3]}}, "^q": {default: 4}}, additionalProperties: {default: 5}}`,
@@ -364,7 +400,9 @@ func TestCredentialValues(t *testing.T) {
 		{"below a key that is not allowed", `{definitions: {k: {x-type: credential, default: {s: 1}}}}`, `[[definitions k default]]`},
 	} {
 		schema, _ := configNode(t, c.schema).Plain()
-		if got := fmt.Sprint(CredentialValues(schema)); got != c.want {
+		values := CredentialValues(schema)
+		slices.SortFunc(values, slices.Compare)
+		if got := fmt.Sprint(values); got != c.want {
 			t.Errorf("%s: got %s, want %s", c.name, got, c.want)
 		}
 	}
