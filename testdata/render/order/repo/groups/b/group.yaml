@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: b }
+spec:
+  owner: team@example.com
+  apis:
+    zeta:
+      host: z.example.com
+      upstream: http://z.internal
+    beta:
+      host: b.example.com
+      upstream: http://b.internal
+      routes:
+        - { path: / }
+        - { path: /v1, methods: [PUT] }
+        - { path: /v2/items, methods: [PATCH, GET, PUT] }
+        - { path: /v1/items, methods: [POST] }
+        - { path: /v1/items, methods: [DELETE, GET] }
+        - { path: /v1, methods: [GET] }
+        - { path: /v3 }

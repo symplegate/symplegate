@@ -1,0 +1,21 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "a-b"
+    "virtual_hosts":
+      - "domains":
+          - "c1.example.com"
+        "name": "a-b---c"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "a-b:c"
+            "name": "a-b:c default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---a-b---c"
+              "host_rewrite_literal": "c.internal"
+              "timeout": "15s"

@@ -1,0 +1,181 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "up"
+    "virtual_hosts":
+      - "domains":
+          - "default-port.example.com"
+        "name": "up---default-port"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:default-port"
+            "name": "up:default-port default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---default-port"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+      - "domains":
+          - "ipv4.example.com"
+        "name": "up---ipv4"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:ipv4"
+            "name": "up:ipv4 default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---ipv4"
+              "host_rewrite_literal": "10.20.0.5:9000"
+              "timeout": "15s"
+      - "domains":
+          - "ipv4-tls.example.com"
+        "name": "up---ipv4-tls"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:ipv4-tls"
+            "name": "up:ipv4-tls default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---ipv4-tls"
+              "host_rewrite_literal": "10.20.0.5"
+              "timeout": "15s"
+      - "domains":
+          - "ipv6-tls.example.com"
+        "name": "up---ipv6-tls"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:ipv6-tls"
+            "name": "up:ipv6-tls default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---ipv6-tls"
+              "host_rewrite_literal": "[2001:db8::1]:8443"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/v1/"
+              "timeout": "15s"
+      - "domains":
+          - "localhost.example.com"
+        "name": "up---localhost"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:localhost"
+            "name": "up:localhost default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---localhost"
+              "host_rewrite_literal": "localhost"
+              "timeout": "15s"
+      - "domains":
+          - "other-default.example.com"
+        "name": "up---other-default"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:other-default"
+            "name": "up:other-default default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---other-default"
+              "host_rewrite_literal": "orders.internal:80"
+              "timeout": "15s"
+      - "domains":
+          - "path.example.com"
+        "name": "up---path"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:path"
+            "name": "up:path default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---path"
+              "host_rewrite_literal": "orders.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/api/v1/"
+              "timeout": "15s"
+      - "domains":
+          - "path-escape.example.com"
+        "name": "up---path-escape"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:path-escape"
+            "name": "up:path-escape default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---path-escape"
+              "host_rewrite_literal": "orders.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/a%20b/$1/(x)/"
+              "timeout": "15s"
+      - "domains":
+          - "path-slashes.example.com"
+        "name": "up---path-slashes"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:path-slashes"
+            "name": "up:path-slashes default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---path-slashes"
+              "host_rewrite_literal": "orders.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/api//v1/"
+              "timeout": "15s"
+      - "domains":
+          - "upper.example.com"
+        "name": "up---upper"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:upper"
+            "name": "up:upper default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---up---upper"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"

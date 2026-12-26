@@ -1,0 +1,276 @@
+package render_test
+
+import (
+	"bytes"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/spf13/pflag"
+	"go.yaml.in/yaml/v4"
+
+	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/gateway"
+	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/andreaseri/gatewright/internal/render"
+	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/andreaseri/gatewright/internal/validate"
+)
+
+const renderRoot = "../../testdata/render"
+
+var updateGolden = os.Getenv("GWR_UPDATE_GOLDEN") != ""
+
+// goldenNow is the date of all cases.
+var goldenNow = time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
+
+// noPolicies is the knowledge of files and credentials for repositories
+// without a policy: nothing asks for it.
+type noPolicies struct{}
+
+func (noPolicies) File(*source.Node) (string, bool) { panic("a file is asked for") }
+func (noPolicies) Credential(*source.Node) bool     { panic("a credential is asked for") }
+
+// TestGolden renders every run below testdata/render, <case>/<run>.args, and
+// compares the files with <run>.out and the bootstrap for the check with
+// Envoy with <run>.check.yaml (spec 003, plan, Testing).
+func TestGolden(t *testing.T) {
+	runs, err := filepath.Glob(renderRoot + "/*/*.args")
+	if err != nil || len(runs) == 0 {
+		t.Fatalf("no runs in %s: %v", renderRoot, err)
+	}
+	known := map[string]bool{}
+	for _, args := range runs {
+		stem := strings.TrimSuffix(args, ".args")
+		known[stem+".args"], known[stem+".out"], known[stem+".check.yaml"] = true, true, true
+		known[filepath.Join(filepath.Dir(stem), "repo")] = true
+		t.Run(filepath.Base(filepath.Dir(stem))+"/"+filepath.Base(stem), func(t *testing.T) {
+			state := slice(t, stem)
+			files, err := state.Encode()
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkReferences(t, files)
+			got := map[string][]byte{}
+			for name, data := range files {
+				got["envoy/"+name] = data
+			}
+			compareDir(t, stem+".out", got)
+			bootstrap, err := state.Bootstrap()
+			if err != nil {
+				t.Fatal(err)
+			}
+			compareFile(t, stem+".check.yaml", bootstrap)
+		})
+	}
+	all, err := filepath.Glob(renderRoot + "/*/*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range all {
+		if !known[f] {
+			t.Errorf("%s belongs to no run", f)
+		}
+	}
+}
+
+// slice renders the first slice of a run, twice, from a repository that has
+// no error.
+func slice(t *testing.T, stem string) *render.State {
+	t.Helper()
+	text, err := os.ReadFile(stem + ".args")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var name, env, bundle string
+	flags := pflag.NewFlagSet(stem, pflag.ContinueOnError)
+	flags.StringVar(&name, "gateway", "", "")
+	flags.StringVar(&env, "env", "", "")
+	flags.StringVar(&bundle, "bundle", "", "")
+	if err := flags.Parse(strings.Fields(string(text))); err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(filepath.Dir(stem), "repo")
+	platform, err := load.ParsePlatform(filepath.Join(repo, "platform"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, err := load.ParseSource(filepath.Join(repo, "groups"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs := []load.Input{platform, groups}
+	result, err := validate.Run(validate.Options{Inputs: inputs, Now: goldenNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range result.Findings {
+		if f.Severity == finding.Error {
+			t.Errorf("the repository has an error: %s:%d %s %s", f.File, f.Line, f.Code, f.Message)
+		}
+	}
+	var states []*render.State
+	for range 2 {
+		built, _, err := index.Build(inputs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ix := variant(t, built, env)
+		g := ix.Gateways[name]
+		if g == nil {
+			t.Fatalf("no gateway %q", name)
+		}
+		b := g.Bundles.V[bundle]
+		if (b == nil) != (bundle == "") {
+			t.Fatalf("no bundle %q", bundle)
+		}
+		first := resolve.New(ix, noPolicies{}, resolve.NewCache(), nil).Slices(goldenNow, gateway.APIs(ix, g, b)...)[0]
+		s, err := render.Slice(render.Model{Gateway: g, APIs: first.APIs})
+		if err != nil {
+			t.Fatal(err)
+		}
+		states = append(states, s)
+	}
+	x, errX := states[0].Encode()
+	y, errY := states[1].Encode()
+	if errX != nil || errY != nil || !maps.EqualFunc(x, y, bytes.Equal) {
+		t.Errorf("two runs give different files (%v, %v)", errX, errY)
+	}
+	return states[0]
+}
+
+func variant(t *testing.T, built *index.Built, env string) *index.Index {
+	t.Helper()
+	for _, ix := range built.Environments {
+		if ix.Env == env {
+			return ix
+		}
+	}
+	t.Fatalf("no environment %q", env)
+	return nil
+}
+
+// checkReferences checks what holds for every state: the form of the names,
+// and that every name that a resource refers to exists.
+func checkReferences(t *testing.T, files map[string][]byte) {
+	t.Helper()
+	valid := regexp.MustCompile(`^[a-z0-9-]{1,200}$`)
+	names := map[string][]string{}
+	refs := map[string][]string{}
+	for file, data := range files {
+		var doc map[string][]map[string]any
+		if err := yaml.Unmarshal(data, &doc); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		if len(doc) != 1 || doc["resources"] == nil {
+			t.Errorf("%s holds something besides resources", file)
+		}
+		for _, r := range doc["resources"] {
+			name, _ := r["name"].(string)
+			if !valid.MatchString(name) {
+				t.Errorf("%s: name %q", file, name)
+			}
+			names[file] = append(names[file], name)
+			walk(r, func(key string, v any) {
+				if s, ok := v.(string); ok {
+					refs[key] = append(refs[key], s)
+				}
+			})
+		}
+		if !slices.IsSorted(names[file]) || len(slices.Compact(slices.Clone(names[file]))) != len(names[file]) {
+			t.Errorf("%s: the names %q are not sorted, or one occurs twice", file, names[file])
+		}
+	}
+	for _, key := range []string{"cluster", "cluster_name"} {
+		for _, name := range refs[key] {
+			if !slices.Contains(names["cds.yaml"], name) {
+				t.Errorf("%s names %q, which is no cluster", key, name)
+			}
+		}
+	}
+	for _, name := range refs["server_listener_name"] {
+		if !slices.Contains(names["lds.yaml"], name) {
+			t.Errorf("a cluster leads to %q, which is no listener", name)
+		}
+	}
+	for _, name := range names["lds.yaml"] {
+		if file := "rds/" + name + ".yaml"; !slices.Equal(names[file], []string{name}) || !slices.Contains(refs["route_config_name"], name) || !slices.Contains(refs["path"], "/etc/envoy/generated/"+file) {
+			t.Errorf("listener %q does not use the only routes of %s, %q", name, file, names[file])
+		}
+	}
+	if len(files) != 2+len(names["lds.yaml"]) {
+		t.Errorf("%d files for %d listeners", len(files), len(names["lds.yaml"]))
+	}
+}
+
+func walk(v any, visit func(key string, v any)) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, y := range x {
+			visit(k, y)
+			walk(y, visit)
+		}
+	case []any:
+		for _, y := range x {
+			walk(y, visit)
+		}
+	}
+}
+
+func compareFile(t *testing.T, path string, got []byte) {
+	t.Helper()
+	if updateGolden {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("%s differs; run with GWR_UPDATE_GOLDEN=1 and compare. Got:\n%s", path, got)
+	}
+}
+
+// compareDir compares files with those of a directory: none may be missing
+// or left over.
+func compareDir(t *testing.T, dir string, got map[string][]byte) {
+	t.Helper()
+	if updateGolden {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(got)) {
+		compareFile(t, filepath.Join(dir, filepath.FromSlash(name)), got[name])
+	}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		if _, ok := got[filepath.ToSlash(rel)]; !ok {
+			t.Errorf("%s is not rendered any more", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

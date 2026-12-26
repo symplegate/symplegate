@@ -1,0 +1,835 @@
+"bootstrap_extensions":
+  - "name": "envoy.bootstrap.internal_listener"
+    "typed_config":
+      "@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"
+"static_resources":
+  "clusters":
+    - "circuit_breakers":
+        "thresholds":
+          - "max_connections": 4294967295
+            "max_pending_requests": 4294967295
+            "max_requests": 4294967295
+      "connect_timeout": "5s"
+      "load_assignment":
+        "cluster_name": "hcm---up"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "envoy_internal_address":
+                      "server_listener_name": "up"
+      "name": "hcm---up"
+      "type": "STATIC"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
+        "cluster_name": "upstream---up---default-port"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "orders.internal"
+                      "port_value": 80
+      "name": "upstream---up---default-port"
+      "type": "STRICT_DNS"
+    - "connect_timeout": "5s"
+      "load_assignment":
+        "cluster_name": "upstream---up---ipv4"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "10.20.0.5"
+                      "port_value": 9000
+      "name": "upstream---up---ipv4"
+      "type": "STATIC"
+    - "connect_timeout": "5s"
+      "load_assignment":
+        "cluster_name": "upstream---up---ipv4-tls"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "10.20.0.5"
+                      "port_value": 443
+      "name": "upstream---up---ipv4-tls"
+      "transport_socket":
+        "name": "envoy.transport_sockets.tls"
+        "typed_config":
+          "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+          "common_tls_context":
+            "validation_context":
+              "match_typed_subject_alt_names":
+                - "matcher":
+                    "exact": "10.20.0.5"
+                  "san_type": "IP_ADDRESS"
+              "trusted_ca":
+                "filename": "/etc/ssl/certs/ca-certificates.crt"
+      "type": "STATIC"
+    - "connect_timeout": "5s"
+      "load_assignment":
+        "cluster_name": "upstream---up---ipv6-tls"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "2001:db8::1"
+                      "port_value": 8443
+      "name": "upstream---up---ipv6-tls"
+      "transport_socket":
+        "name": "envoy.transport_sockets.tls"
+        "typed_config":
+          "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+          "common_tls_context":
+            "validation_context":
+              "match_typed_subject_alt_names":
+                - "matcher":
+                    "exact": "2001:db8::1"
+                  "san_type": "IP_ADDRESS"
+              "trusted_ca":
+                "filename": "/etc/ssl/certs/ca-certificates.crt"
+      "type": "STATIC"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
+        "cluster_name": "upstream---up---localhost"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "localhost"
+                      "port_value": 80
+      "name": "upstream---up---localhost"
+      "type": "STRICT_DNS"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
+        "cluster_name": "upstream---up---other-default"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "orders.internal"
+                      "port_value": 80
+      "name": "upstream---up---other-default"
+      "transport_socket":
+        "name": "envoy.transport_sockets.tls"
+        "typed_config":
+          "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+          "common_tls_context":
+            "validation_context":
+              "match_typed_subject_alt_names":
+                - "matcher":
+                    "exact": "orders.internal"
+                  "san_type": "DNS"
+              "trusted_ca":
+                "filename": "/etc/ssl/certs/ca-certificates.crt"
+          "sni": "orders.internal"
+      "type": "STRICT_DNS"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
+        "cluster_name": "upstream---up---path"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "orders.internal"
+                      "port_value": 80
+      "name": "upstream---up---path"
+      "type": "STRICT_DNS"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
+        "cluster_name": "upstream---up---path-escape"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "orders.internal"
+                      "port_value": 80
+      "name": "upstream---up---path-escape"
+      "type": "STRICT_DNS"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
+        "cluster_name": "upstream---up---path-slashes"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "orders.internal"
+                      "port_value": 80
+      "name": "upstream---up---path-slashes"
+      "type": "STRICT_DNS"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
+        "cluster_name": "upstream---up---upper"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "orders.internal"
+                      "port_value": 443
+      "name": "upstream---up---upper"
+      "transport_socket":
+        "name": "envoy.transport_sockets.tls"
+        "typed_config":
+          "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+          "common_tls_context":
+            "validation_context":
+              "match_typed_subject_alt_names":
+                - "matcher":
+                    "exact": "orders.internal"
+                  "san_type": "DNS"
+              "trusted_ca":
+                "filename": "/etc/ssl/certs/ca-certificates.crt"
+          "sni": "orders.internal"
+      "type": "STRICT_DNS"
+  "listeners":
+    - "address":
+        "socket_address":
+          "address": "0.0.0.0"
+          "port_value": 8080
+      "filter_chains":
+        - "filters":
+            - "name": "envoy.filters.network.http_connection_manager"
+              "typed_config":
+                "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+                "common_http_protocol_options":
+                  "idle_timeout": "3600s"
+                "http2_protocol_options":
+                  "initial_connection_window_size": 1048576
+                  "initial_stream_window_size": 65536
+                  "max_concurrent_streams": 100
+                "http_filters":
+                  - "name": "envoy.filters.http.router"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"
+                      "suppress_envoy_headers": true
+                "local_reply_config":
+                  "body_format":
+                    "content_type": "application/problem+json"
+                    "json_format":
+                      "code": "%LOCAL_REPLY_BODY%"
+                      "requestId": "%REQ(x-request-id)%"
+                      "status": "%RESPONSE_CODE%"
+                    "omit_empty_values": true
+                  "mappers":
+                    - "body":
+                        "inline_string": "unknown_host"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'route_not_found'"
+                    - "body":
+                        "inline_string": "policy_unavailable"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error')"
+                      "status_code": 503
+                    - "body":
+                        "inline_string": "token_invalid"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details.startsWith('jwt_authn_access_denied')"
+                      "status_code": 401
+                    - "body":
+                        "inline_string": "access_denied"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    - "body":
+                        "inline_string": "rate_limited"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'local_rate_limited'"
+                    - "body":
+                        "inline_string": "request_too_large"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'request_payload_too_large'"
+                    - "body":
+                        "inline_string": "upstream_unavailable"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started')"
+                    - "body":
+                        "inline_string": "upstream_timeout"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    - "body":
+                        "inline_string": "idle_timeout"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'stream_idle_timeout'"
+                    - "body":
+                        "inline_string": "gateway_overloaded"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'overload'"
+                    - "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.')"
+                    - "body":
+                        "inline_string": "gateway_error"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "true"
+                "merge_slashes": true
+                "normalize_path": true
+                "path_with_escaped_slashes_action": "REJECT_REQUEST"
+                "request_headers_timeout": "10s"
+                "route_config":
+                  "name": "gwr---ingress"
+                  "request_headers_to_remove":
+                    - "x-forwarded-host"
+                  "virtual_hosts":
+                    - "domains":
+                        - "default-port.example.com"
+                      "name": "up---default-port"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
+                        - "ipv4.example.com"
+                      "name": "up---ipv4"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
+                        - "ipv4-tls.example.com"
+                      "name": "up---ipv4-tls"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
+                        - "ipv6-tls.example.com"
+                      "name": "up---ipv6-tls"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
+                        - "localhost.example.com"
+                      "name": "up---localhost"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
+                        - "other-default.example.com"
+                      "name": "up---other-default"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
+                        - "path.example.com"
+                      "name": "up---path"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
+                        - "path-escape.example.com"
+                      "name": "up---path-escape"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
+                        - "path-slashes.example.com"
+                      "name": "up---path-slashes"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
+                        - "upper.example.com"
+                      "name": "up---upper"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                "server_header_transformation": "PASS_THROUGH"
+                "stat_prefix": "gwr---ingress"
+                "stream_flush_timeout": "300s"
+                "stream_idle_timeout": "0s"
+                "strip_any_host_port": true
+                "use_remote_address": true
+                "xff_num_trusted_hops": 1
+      "name": "gwr---ingress"
+      "per_connection_buffer_limit_bytes": 32768
+    - "filter_chains":
+        - "filters":
+            - "name": "envoy.filters.network.http_connection_manager"
+              "typed_config":
+                "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+                "http_filters":
+                  - "name": "slot-01"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-02"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-03"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-04"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-05"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-06"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-07"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-08"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-09"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-10"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-11"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-12"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-13"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-14"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-15"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-16"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-17"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-18"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-19"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-20"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-21"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-22"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-23"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-24"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-25"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-26"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-27"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-28"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-29"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-30"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-31"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "slot-32"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                  - "name": "envoy.filters.http.router"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"
+                      "suppress_envoy_headers": true
+                "local_reply_config":
+                  "body_format":
+                    "content_type": "application/problem+json"
+                    "json_format":
+                      "code": "%LOCAL_REPLY_BODY%"
+                      "requestId": "%REQ(x-request-id)%"
+                      "status": "%RESPONSE_CODE%"
+                    "omit_empty_values": true
+                  "mappers":
+                    - "body":
+                        "inline_string": "unknown_host"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'route_not_found'"
+                    - "body":
+                        "inline_string": "policy_unavailable"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error')"
+                      "status_code": 503
+                    - "body":
+                        "inline_string": "token_invalid"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details.startsWith('jwt_authn_access_denied')"
+                      "status_code": 401
+                    - "body":
+                        "inline_string": "access_denied"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    - "body":
+                        "inline_string": "rate_limited"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'local_rate_limited'"
+                    - "body":
+                        "inline_string": "request_too_large"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'request_payload_too_large'"
+                    - "body":
+                        "inline_string": "upstream_unavailable"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started')"
+                    - "body":
+                        "inline_string": "upstream_timeout"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    - "body":
+                        "inline_string": "idle_timeout"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'stream_idle_timeout'"
+                    - "body":
+                        "inline_string": "gateway_overloaded"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details == 'overload'"
+                    - "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.')"
+                    - "body":
+                        "inline_string": "gateway_error"
+                      "filter":
+                        "extension_filter":
+                          "name": "envoy.access_loggers.extension_filters.cel"
+                          "typed_config":
+                            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                            "expression": "true"
+                "merge_slashes": true
+                "normalize_path": true
+                "path_with_escaped_slashes_action": "REJECT_REQUEST"
+                "route_config":
+                  "ignore_path_parameters_in_path_matching": true
+                  "name": "up"
+                  "virtual_hosts":
+                    - "domains":
+                        - "default-port.example.com"
+                      "name": "up---default-port"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:default-port"
+                          "name": "up:default-port default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---default-port"
+                            "host_rewrite_literal": "orders.internal"
+                            "timeout": "15s"
+                    - "domains":
+                        - "ipv4.example.com"
+                      "name": "up---ipv4"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:ipv4"
+                          "name": "up:ipv4 default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---ipv4"
+                            "host_rewrite_literal": "10.20.0.5:9000"
+                            "timeout": "15s"
+                    - "domains":
+                        - "ipv4-tls.example.com"
+                      "name": "up---ipv4-tls"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:ipv4-tls"
+                          "name": "up:ipv4-tls default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---ipv4-tls"
+                            "host_rewrite_literal": "10.20.0.5"
+                            "timeout": "15s"
+                    - "domains":
+                        - "ipv6-tls.example.com"
+                      "name": "up---ipv6-tls"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:ipv6-tls"
+                          "name": "up:ipv6-tls default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---ipv6-tls"
+                            "host_rewrite_literal": "[2001:db8::1]:8443"
+                            "regex_rewrite":
+                              "pattern":
+                                "regex": "^/"
+                              "substitution": "/v1/"
+                            "timeout": "15s"
+                    - "domains":
+                        - "localhost.example.com"
+                      "name": "up---localhost"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:localhost"
+                          "name": "up:localhost default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---localhost"
+                            "host_rewrite_literal": "localhost"
+                            "timeout": "15s"
+                    - "domains":
+                        - "other-default.example.com"
+                      "name": "up---other-default"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:other-default"
+                          "name": "up:other-default default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---other-default"
+                            "host_rewrite_literal": "orders.internal:80"
+                            "timeout": "15s"
+                    - "domains":
+                        - "path.example.com"
+                      "name": "up---path"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:path"
+                          "name": "up:path default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---path"
+                            "host_rewrite_literal": "orders.internal"
+                            "regex_rewrite":
+                              "pattern":
+                                "regex": "^/"
+                              "substitution": "/api/v1/"
+                            "timeout": "15s"
+                    - "domains":
+                        - "path-escape.example.com"
+                      "name": "up---path-escape"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:path-escape"
+                          "name": "up:path-escape default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---path-escape"
+                            "host_rewrite_literal": "orders.internal"
+                            "regex_rewrite":
+                              "pattern":
+                                "regex": "^/"
+                              "substitution": "/a%20b/$1/(x)/"
+                            "timeout": "15s"
+                    - "domains":
+                        - "path-slashes.example.com"
+                      "name": "up---path-slashes"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:path-slashes"
+                          "name": "up:path-slashes default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---path-slashes"
+                            "host_rewrite_literal": "orders.internal"
+                            "regex_rewrite":
+                              "pattern":
+                                "regex": "^/"
+                              "substitution": "/api//v1/"
+                            "timeout": "15s"
+                    - "domains":
+                        - "upper.example.com"
+                      "name": "up---upper"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:upper"
+                          "name": "up:upper default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---upper"
+                            "host_rewrite_literal": "orders.internal"
+                            "timeout": "15s"
+                "server_header_transformation": "PASS_THROUGH"
+                "stat_prefix": "up"
+                "stream_idle_timeout": "300s"
+                "strip_any_host_port": true
+                "use_remote_address": false
+                "xff_num_trusted_hops": 1
+      "internal_listener": {}
+      "name": "up"

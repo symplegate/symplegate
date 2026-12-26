@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal/api/v1
+      routes:
+        - { path: /health, methods: [GET] }
+        - { path: /invoices, methods: [PUT, POST] }
+    payments:
+      host: payments.example.com
+      upstream: http://10.20.0.5:9000

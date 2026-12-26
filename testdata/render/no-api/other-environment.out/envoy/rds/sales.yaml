@@ -1,0 +1,21 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "sales"
+    "virtual_hosts":
+      - "domains":
+          - "orders.example.com"
+        "name": "sales---orders"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "sales:orders"
+            "name": "sales:orders default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---sales---orders"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"

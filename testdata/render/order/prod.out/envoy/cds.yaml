@@ -1,0 +1,153 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "circuit_breakers":
+      "thresholds":
+        - "max_connections": 4294967295
+          "max_pending_requests": 4294967295
+          "max_requests": 4294967295
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "hcm---a"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "envoy_internal_address":
+                    "server_listener_name": "a"
+    "name": "hcm---a"
+    "type": "STATIC"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "circuit_breakers":
+      "thresholds":
+        - "max_connections": 4294967295
+          "max_pending_requests": 4294967295
+          "max_requests": 4294967295
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "hcm---a--b"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "envoy_internal_address":
+                    "server_listener_name": "a--b"
+    "name": "hcm---a--b"
+    "type": "STATIC"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "circuit_breakers":
+      "thresholds":
+        - "max_connections": 4294967295
+          "max_pending_requests": 4294967295
+          "max_requests": 4294967295
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "hcm---a-b"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "envoy_internal_address":
+                    "server_listener_name": "a-b"
+    "name": "hcm---a-b"
+    "type": "STATIC"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "circuit_breakers":
+      "thresholds":
+        - "max_connections": 4294967295
+          "max_pending_requests": 4294967295
+          "max_requests": 4294967295
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "hcm---b"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "envoy_internal_address":
+                    "server_listener_name": "b"
+    "name": "hcm---b"
+    "type": "STATIC"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---a---b"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "c.internal"
+                    "port_value": 80
+    "name": "upstream---a---b"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---a---b-c"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "c.internal"
+                    "port_value": 80
+    "name": "upstream---a---b-c"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---a--b---c"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "c.internal"
+                    "port_value": 80
+    "name": "upstream---a--b---c"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---a-b---c"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "c.internal"
+                    "port_value": 80
+    "name": "upstream---a-b---c"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---b---beta"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "b.internal"
+                    "port_value": 80
+    "name": "upstream---b---beta"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---b---zeta"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "z.internal"
+                    "port_value": 80
+    "name": "upstream---b---zeta"
+    "type": "STRICT_DNS"

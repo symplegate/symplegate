@@ -4,24 +4,24 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## Basics
 
-- [ ] `go-control-plane` as dependency, pinned Envoy version in one place, checked against `RENDER_ENVOY_VERSION`
+- [x] `go-control-plane` as dependency, pinned Envoy version in one place, checked against `RENDER_ENVOY_VERSION`
 - [x] Kind `Gateway`: schema, platform kind in spec 001 and `GatewayOverride` (group "Gateway" of the tasks of spec 011)
 - [ ] Defaults of the `Gateway` that the renderer reads
 - [x] Findings `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`
 - [ ] Exit code 2 for an unknown `--gateway` or `--env`
-- [ ] Names: joining, shortening, uniqueness; property test
-- [ ] Canonical YAML from proto messages; determinism test
-- [ ] `API_ROUTE_PATH` in `gwr validate`
-- [ ] Until the adapters, `upstreamTls` and the lifecycle are implemented, the renderer returns an error for an API that needs one of them. `gwr render` is added with the last of them
-- [ ] Field `hostHeader` in spec 001: schema, model, override
+- [x] Names: joining, shortening, uniqueness; property test
+- [x] Canonical YAML from proto messages; determinism test
+- [x] `API_ROUTE_PATH` in `gwr validate`
+- [x] Until the adapters, `upstreamTls` and the lifecycle are implemented, the renderer returns an error for an API that needs one of them. `gwr render` is added with the last of them
+- [x] Field `hostHeader` in spec 001: schema, model, override
 
 ## Listeners, routes, clusters
 
-- [ ] Public listener and `rds/gwr---ingress.yaml` with `404 unknown_host`
-- [ ] Group listeners as internal listeners, hairpin clusters with raised limits, HCM settings
-- [ ] Virtual hosts and routes: matches, order, rewrite, `Host` with `hostHeader`, route names and metadata
-- [ ] Upstream clusters: DNS or static, TLS with SNI and host name check
-- [ ] Error format: mapping table in both HCMs
+- [x] Public listener and `rds/gwr---ingress.yaml` with `404 unknown_host`
+- [x] Group listeners as internal listeners, hairpin clusters with raised limits, HCM settings
+- [x] Virtual hosts and routes: matches, order, rewrite, `Host` with `hostHeader`, route names and metadata
+- [x] Upstream clusters: DNS or static, TLS with SNI and host name check
+- [x] Error format: mapping table in both HCMs
 - [ ] End-to-end fixture with file xDS; tests for client IP, path normalization, error codes, large uploads
 
 ## Policies
@@ -58,7 +58,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 - [ ] `gwr render` with inputs and scope options of spec 001, and `partial`
 - [ ] `--validation-dir` and `--wasm-dir`, no-op module, test values
-- [ ] `make envoy-validate` and a CI job: `envoy --mode validate` on every golden case, and on one with a wrong cluster name, which has to fail
+- [x] `make envoy-validate` and a CI job: `envoy --mode validate` on every golden case, and on one with a wrong cluster name, which has to fail
 
 ## Acceptance
 

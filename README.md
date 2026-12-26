@@ -13,6 +13,7 @@ The Go version is pinned in `.tool-versions`. With [asdf](https://asdf-vm.com):
 asdf plugin add golang   # once
 asdf install             # installs the Go version in .tool-versions
 make check               # gofmt, go vet, staticcheck, go test
+make envoy-validate      # Envoy checks the golden files of the renderer; needs Docker, or the binary in $ENVOY
 make build               # writes bin/gwr
 ```
 
