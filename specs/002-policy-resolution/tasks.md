@@ -83,20 +83,20 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`, and after "
 
 | Criterion | Tests |
 | --- | --- |
-| 1 | `policy-examples`; explain `example/invoices`, `orders`, `invoices-route`, `invoices-default`, `orders-route`, `orders-default`; CI job `smoke` |
+| 1 | `policy-examples`; explain `example/invoices`, `orders`, `invoices-route`, `invoices-default`, `orders-route`, `orders-default` |
 | 2 | `TestEveryDefinedCodeHasACase`, `TestSpecCodesAreDefined`; `resolve-allow-expired`, `resolve-allow-expired-group` |
 | 3 | explain `example/route`; `resolve-loosened` |
 | 4 | explain `limits/levels`; `resolve-loosened`, `resolve-locked` |
-| 5 | explain `limits/bindings`; `resolve-conflict` |
+| 5 | explain `limits/bindings`; `resolve-conflict`; `TestFilesAndOrder` |
 | 6 | `resolve-forbidden` |
 | 7 | `resolve-require-forbid-conflict`; `TestProhibitions` |
-| 8 | `TestMatches`, `TestParse`; explain `example/binding` |
+| 8 | `TestMatches`, `TestParse`; `binding-no-match`; explain `example/binding`, `example/binding-exposure` |
 | 9 | `label-value`, `selector-value`, `resolve-requirement-unmet` |
 | 10 | explain `override-group/group-binding-above`, `example/orders`, `example/invoices` |
 | 11 | explain `findings-policies/api`; `TestNamedPolicyLookup` |
 | 12 | explain `example/invoices`; `policy-phase-outside-binding` |
 | 13 | `TestOrder` |
-| 14 | explain `example/orders`, `example/slices-route`; `policy-examples-expired` |
+| 14 | explain `example/orders`, `example/slices-route`, `example/orders-route-expired`; `TestExempt`; `policy-examples-expired` |
 | 15 | `exemption-not-exemptible`, `exemption-level`, `exemption-scope` |
 | 16 | `TestInstances`, `TestOrder`; explain `config/api`; `resolve-locked` |
 | 17 | explain `place/orders`, `place/invoices`, `place/offers`; `resolve-conflict-phase`, `policy-phase-outside-binding` |
@@ -104,7 +104,7 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`, and after "
 | 19 | `resolve-dependency-replaced` |
 | 20 | `resolve-slice-forbid-capability`, `resolve-slice-pipe-capability` |
 | 21 | explain `contracts/api`, `contracts/one-env`, `changes/slices`; `TestContracts` |
-| 22 | explain `example/binding`, `binding-own/group` |
+| 22 | explain `example/binding`, `example/binding-exposure`, `binding-own/group` |
 | 23 | `TestExplainGolden` (runs every case twice), explain `example/slices` and the other runs with `--slices` |
 | 24 | CI jobs `test-offline` and `smoke`; `TestWithoutGit`; `make guard-imports` |
 | 25 | `TestPerformance` |

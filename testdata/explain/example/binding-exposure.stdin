@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: hr
+spec:
+  owner: team-hr@example.com
+  apis:
+    salaries:
+      host: salaries.example.com
+      upstream: https://salaries.internal
+      labels: { exposure: internal }
+    holidays:
+      host: holidays.example.com
+      upstream: https://holidays.internal

@@ -1,0 +1,24 @@
+{
+  "binding": "prod-baseline",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 3,
+      "apis": [
+        "billing:invoices",
+        "hr:holidays",
+        "sales/orders:orders"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "LABEL_MISSING",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 12,
+      "column": 5,
+      "message": "apis.holidays: label \"exposure\" is required"
+    }
+  ]
+}
