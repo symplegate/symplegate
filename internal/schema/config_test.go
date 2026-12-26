@@ -175,6 +175,8 @@ func TestCompileConfig(t *testing.T) {
 		{"ref to a boolean schema", `{$defs: {t: true, f: false}, properties: {a: {$ref: "#/$defs/t"}, b: {$ref: "#/$defs/f"}}}`, nil},
 		{"pointer escapes in order", `{$defs: {"~1": {}}, $ref: "#/$defs/~01"}`, nil},
 		{"a literal in a branch that another branch marks as a whole", `{properties: {a: {anyOf: [{x-type: credential}, {properties: {t: {x-type: credential}}, default: {t: zx81q}}]}}}`, []string{"102 " + d + ".properties.a.anyOf[1].default.t: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"}},
+		{"a reference in a branch that another branch marks as a whole", `{properties: {a: {anyOf: [{x-type: credential}, {properties: {t: {x-type: credential}}, default: {t: {credential: kv/a}}}]}}}`, nil},
+		{"a part of a reference that another branch asks for", `{properties: {a: {anyOf: [{x-type: credential}, {properties: {credential: {x-type: credential}}, default: {credential: kv/a}}]}}}`, nil},
 		{"literals under patterns for a name stated elsewhere", `{properties: {token: {}}, patternProperties: {"^tok": {default: zx81q}, "^token$": {x-type: credential}}}`, []string{"65 " + d + ".patternProperties.^tok.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"}},
 		{"a literal under a pattern, the mark for the further names", `{properties: {token: {}}, patternProperties: {"^tok": {default: zx81q}, "(?=x": {}}, allOf: [{additionalProperties: {x-type: credential}}]}`, []string{
 			"65 " + d + ".patternProperties.^tok.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential",

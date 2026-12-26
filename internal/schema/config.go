@@ -394,14 +394,19 @@ func (c *checker) precheck(value any) *prechecker {
 
 // credentialValues reports each credential value that the configSchema names
 // and that must be { credential: <path> } but is not: a default, const, or
-// item of enum or examples, or a part of one. One finding at the key says
-// that they cannot be found.
+// item of enum or examples, or a part of one. A part of a reference that
+// stands where a branch marks the whole value is not reported. One finding
+// at the key says that the credential values cannot be found.
 func (p *prechecker) credentialValues(value any, secrets secrets) {
 	if secrets.tooMany {
 		p.add([]string{}, p.start, "%s: combines its subschemas in too many ways to find the credential values in it", p.base)
 	}
 	for _, l := range secrets.certain {
-		if !isCredential(valueAt(value, l)) {
+		reference := isCredential(valueAt(value, l))
+		for n := range l {
+			reference = reference || secrets.at[locKey(l[:n])] && isCredential(valueAt(value, l[:n]))
+		}
+		if !reference {
 			p.add(l, p.value(l), "%s: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential", p.path(l))
 		}
 	}
