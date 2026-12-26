@@ -23,6 +23,15 @@
               "cluster": "hcm---up"
               "timeout": "0s"
       - "domains":
+          - "ipv4-mapped.example.com"
+        "name": "up---ipv4-mapped"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
           - "ipv4-tls.example.com"
         "name": "up---ipv4-tls"
         "routes":
@@ -43,6 +52,15 @@
       - "domains":
           - "localhost.example.com"
         "name": "up---localhost"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "long.example.com"
+        "name": "up---long"
         "routes":
           - "match":
               "prefix": "/"

@@ -7,6 +7,13 @@
           - "invoices.example.com"
         "name": "billing---invoices"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "headers":
                 - "name": ":method"
@@ -69,6 +76,13 @@
           - "payments.example.com"
         "name": "billing---payments"
         "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
           - "match":
               "prefix": "/"
             "metadata":

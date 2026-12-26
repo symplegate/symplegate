@@ -11,6 +11,7 @@ import (
 	internal "github.com/envoyproxy/go-control-plane/envoy/extensions/bootstrap/internal_listener/v3"
 	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/andreaseri/gatewright/internal/canonical"
 )
@@ -45,6 +46,13 @@ func (s *State) Bootstrap() ([]byte, error) {
 	}
 	out := &bootstrap.Bootstrap{
 		StaticResources: static,
+		LayeredRuntime: &bootstrap.LayeredRuntime{Layers: []*bootstrap.RuntimeLayer{{
+			Name: "gwr",
+			LayerSpecifier: &bootstrap.RuntimeLayer_StaticLayer{StaticLayer: &structpb.Struct{Fields: map[string]*structpb.Value{
+				// The methods of a route can need more than Envoy's 100.
+				"re2.max_program_size.error_level": structpb.NewNumberValue(1000),
+			}}},
+		}}},
 		BootstrapExtensions: []*core.TypedExtensionConfig{{
 			Name:        "envoy.bootstrap.internal_listener",
 			TypedConfig: b.pack("bootstrap", "envoy.bootstrap.internal_listener", &internal.InternalListener{}),

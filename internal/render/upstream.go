@@ -34,7 +34,8 @@ func parseUpstream(url string) upstream {
 	}
 	u.host = strings.ToLower(strings.Trim(host, "[]"))
 	if a, err := netip.ParseAddr(u.host); err == nil {
-		u.host, u.ip = a.String(), true
+		// Envoy cannot connect to an IPv4 address in the form of IPv6.
+		u.host, u.ip = a.Unmap().String(), true
 	}
 	return u
 }

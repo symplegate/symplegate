@@ -5,6 +5,8 @@
           - "name": "envoy.filters.network.http_connection_manager"
             "typed_config":
               "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+              "common_http_protocol_options":
+                "max_headers_count": 110
               "http_filters":
                 - "name": "slot-01"
                   "typed_config":
@@ -211,8 +213,15 @@
                         "typed_config":
                           "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
                           "expression": "true"
+              "max_request_headers_kb": 64
               "merge_slashes": true
               "normalize_path": true
+              "original_ip_detection_extensions":
+                - "name": "envoy.http.original_ip_detection.custom_header"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.http.original_ip_detection.custom_header.v3.CustomHeaderConfig"
+                    "allow_extension_to_set_address_as_trusted": true
+                    "header_name": "x-envoy-external-address"
               "path_with_escaped_slashes_action": "REJECT_REQUEST"
               "rds":
                 "config_source":
@@ -225,7 +234,6 @@
               "stream_idle_timeout": "300s"
               "strip_any_host_port": true
               "use_remote_address": false
-              "xff_num_trusted_hops": 1
     "internal_listener": {}
     "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb--ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc-16a5be63da70"
   - "@type": "type.googleapis.com/envoy.config.listener.v3.Listener"
@@ -244,6 +252,7 @@
                 "initial_connection_window_size": 1048576
                 "initial_stream_window_size": 65536
                 "max_concurrent_streams": 100
+                "override_stream_error_on_invalid_http_message": true
               "http_filters":
                 - "name": "envoy.filters.http.router"
                   "typed_config":

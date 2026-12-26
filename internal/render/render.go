@@ -58,13 +58,12 @@ func Slice(m Model) (*State, error) {
 			return nil, fmt.Errorf("api %s cannot be rendered yet: %s", apiRef(a), missing)
 		}
 	}
-	proxies := gateway.TrustedProxies(m.Gateway)
 	b := &builder{State: State{Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}}}
-	b.add(listenersFile, b.publicListener(gateway.Port(m.Gateway), proxies))
+	b.add(listenersFile, b.publicListener(gateway.Port(m.Gateway), gateway.TrustedProxies(m.Gateway)))
 	b.add(routesFile(ingressName), ingressRoutes(m.APIs))
 	for _, apis := range byGroup(m.APIs) {
 		name := groupName(apis[0].Group.Path)
-		b.add(listenersFile, b.groupListener(name, proxies))
+		b.add(listenersFile, b.groupListener(name))
 		b.add(clustersFile, groupCluster(apis[0].Group.Path))
 		b.add(routesFile(name), groupRoutes(name, apis))
 		for _, a := range apis {

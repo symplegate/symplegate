@@ -25,6 +25,12 @@ spec:
     localhost:
       host: localhost.example.com
       upstream: "http://localhost"
+    ipv4-mapped:
+      host: ipv4-mapped.example.com
+      upstream: "https://[::ffff:10.20.0.6]:8443"
+    long:
+      host: long.example.com
+      upstream: "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.long:8443"
     path:
       host: path.example.com
       upstream: "http://orders.internal/api/v1"

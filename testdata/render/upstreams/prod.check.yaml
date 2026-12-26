@@ -2,6 +2,11 @@
   - "name": "envoy.bootstrap.internal_listener"
     "typed_config":
       "@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"
+"layered_runtime":
+  "layers":
+    - "name": "gwr"
+      "static_layer":
+        "re2.max_program_size.error_level": 1000
 "static_resources":
   "clusters":
     - "circuit_breakers":
@@ -44,6 +49,30 @@
                       "address": "10.20.0.5"
                       "port_value": 9000
       "name": "upstream---up---ipv4"
+      "type": "STATIC"
+    - "connect_timeout": "5s"
+      "load_assignment":
+        "cluster_name": "upstream---up---ipv4-mapped"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "10.20.0.6"
+                      "port_value": 8443
+      "name": "upstream---up---ipv4-mapped"
+      "transport_socket":
+        "name": "envoy.transport_sockets.tls"
+        "typed_config":
+          "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+          "common_tls_context":
+            "validation_context":
+              "match_typed_subject_alt_names":
+                - "matcher":
+                    "exact": "10.20.0.6"
+                  "san_type": "IP_ADDRESS"
+              "trusted_ca":
+                "filename": "/etc/ssl/certs/ca-certificates.crt"
       "type": "STATIC"
     - "connect_timeout": "5s"
       "load_assignment":
@@ -105,6 +134,32 @@
                       "address": "localhost"
                       "port_value": 80
       "name": "upstream---up---localhost"
+      "type": "STRICT_DNS"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
+        "cluster_name": "upstream---up---long"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.long"
+                      "port_value": 8443
+      "name": "upstream---up---long"
+      "transport_socket":
+        "name": "envoy.transport_sockets.tls"
+        "typed_config":
+          "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+          "common_tls_context":
+            "validation_context":
+              "match_typed_subject_alt_names":
+                - "matcher":
+                    "exact": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.long"
+                  "san_type": "DNS"
+              "trusted_ca":
+                "filename": "/etc/ssl/certs/ca-certificates.crt"
+          "sni": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.long"
       "type": "STRICT_DNS"
     - "connect_timeout": "5s"
       "dns_lookup_family": "V4_PREFERRED"
@@ -213,6 +268,7 @@
                   "initial_connection_window_size": 1048576
                   "initial_stream_window_size": 65536
                   "max_concurrent_streams": 100
+                  "override_stream_error_on_invalid_http_message": true
                 "http_filters":
                   - "name": "envoy.filters.http.router"
                     "typed_config":
@@ -351,6 +407,15 @@
                             "cluster": "hcm---up"
                             "timeout": "0s"
                     - "domains":
+                        - "ipv4-mapped.example.com"
+                      "name": "up---ipv4-mapped"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
                         - "ipv4-tls.example.com"
                       "name": "up---ipv4-tls"
                       "routes":
@@ -371,6 +436,15 @@
                     - "domains":
                         - "localhost.example.com"
                       "name": "up---localhost"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---up"
+                            "timeout": "0s"
+                    - "domains":
+                        - "long.example.com"
+                      "name": "up---long"
                       "routes":
                         - "match":
                             "prefix": "/"
@@ -436,6 +510,8 @@
             - "name": "envoy.filters.network.http_connection_manager"
               "typed_config":
                 "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+                "common_http_protocol_options":
+                  "max_headers_count": 110
                 "http_filters":
                   - "name": "slot-01"
                     "typed_config":
@@ -642,8 +718,15 @@
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
                             "expression": "true"
+                "max_request_headers_kb": 64
                 "merge_slashes": true
                 "normalize_path": true
+                "original_ip_detection_extensions":
+                  - "name": "envoy.http.original_ip_detection.custom_header"
+                    "typed_config":
+                      "@type": "type.googleapis.com/envoy.extensions.http.original_ip_detection.custom_header.v3.CustomHeaderConfig"
+                      "allow_extension_to_set_address_as_trusted": true
+                      "header_name": "x-envoy-external-address"
                 "path_with_escaped_slashes_action": "REJECT_REQUEST"
                 "route_config":
                   "ignore_path_parameters_in_path_matching": true
@@ -653,6 +736,13 @@
                         - "default-port.example.com"
                       "name": "up---default-port"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
@@ -669,6 +759,13 @@
                         - "ipv4.example.com"
                       "name": "up---ipv4"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
@@ -682,9 +779,39 @@
                             "host_rewrite_literal": "10.20.0.5:9000"
                             "timeout": "15s"
                     - "domains":
+                        - "ipv4-mapped.example.com"
+                      "name": "up---ipv4-mapped"
+                      "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:ipv4-mapped"
+                          "name": "up:ipv4-mapped default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---ipv4-mapped"
+                            "host_rewrite_literal": "10.20.0.6:8443"
+                            "timeout": "15s"
+                    - "domains":
                         - "ipv4-tls.example.com"
                       "name": "up---ipv4-tls"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
@@ -701,6 +828,13 @@
                         - "ipv6-tls.example.com"
                       "name": "up---ipv6-tls"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
@@ -721,6 +855,13 @@
                         - "localhost.example.com"
                       "name": "up---localhost"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
@@ -734,9 +875,39 @@
                             "host_rewrite_literal": "localhost"
                             "timeout": "15s"
                     - "domains":
+                        - "long.example.com"
+                      "name": "up---long"
+                      "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "up:long"
+                          "name": "up:long default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---up---long"
+                            "host_rewrite_literal": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.long:8443"
+                            "timeout": "15s"
+                    - "domains":
                         - "other-default.example.com"
                       "name": "up---other-default"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
@@ -753,6 +924,13 @@
                         - "path.example.com"
                       "name": "up---path"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
@@ -773,6 +951,13 @@
                         - "path-escape.example.com"
                       "name": "up---path-escape"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
@@ -793,6 +978,13 @@
                         - "path-slashes.example.com"
                       "name": "up---path-slashes"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
@@ -813,6 +1005,13 @@
                         - "upper.example.com"
                       "name": "up---upper"
                       "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.*"
                         - "match":
                             "prefix": "/"
                           "metadata":
@@ -830,6 +1029,5 @@
                 "stream_idle_timeout": "300s"
                 "strip_any_host_port": true
                 "use_remote_address": false
-                "xff_num_trusted_hops": 1
       "internal_listener": {}
       "name": "up"
