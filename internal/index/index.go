@@ -60,8 +60,8 @@ type Index struct {
 	// overrides are the groups that have an override in the environment
 	// that the load stage does not leave out, nil for the base.
 	overrides map[string]bool
-	// ungrouped are the groups of the overrides, for any environment, that
-	// have no Group among the inputs (GROUP_MISSING).
+	// ungrouped are the groups of the overrides, for any environment, used
+	// or left out, that have no Group among the inputs.
 	ungrouped map[string]bool
 	// configSchemas caches the compiled configSchema of each definition;
 	// every variant shares it, as it shares the definitions.

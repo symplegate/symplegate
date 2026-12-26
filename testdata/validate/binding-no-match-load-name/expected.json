@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 23,
+      "message": "apis.Invoices.labels.team: must be a string"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 34,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 5,
+      "message": "apis: key \"Invoices\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.prod.yaml",
+      "line": 9,
+      "column": 23,
+      "message": "apis.Orders.labels.team: must be a string"
+    },
+    {
+      "code": "LOAD_NAME",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 10,
+      "column": 5,
+      "message": "apis: key \"Orders\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 1,
+    "files": 6
+  }
+}

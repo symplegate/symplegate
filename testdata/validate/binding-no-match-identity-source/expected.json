@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    },
+    {
+      "code": "SOURCE_GROUP",
+      "severity": "error",
+      "file": "groups/sales/billing.yaml",
+      "line": 4,
+      "column": 10,
+      "message": "group billing lies outside --source sales=groups/sales/"
+    },
+    {
+      "code": "BINDING_NO_MATCH",
+      "severity": "warning",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "policyBindings.all.selector: matches no API in any environment of the binding"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 2,
+    "files": 4
+  }
+}

@@ -239,9 +239,6 @@ func placedDirections(ix *index.Index, p *model.Place) ([]string, bool) {
 // used as data files and have no LOAD_YAML.
 func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Finding {
 	all := b.Base.EnvironmentNames()
-	if len(all) == 0 {
-		return nil
-	}
 	merged := map[string]*index.Index{}
 	for _, ix := range b.Environments {
 		merged[ix.Env] = ix
@@ -251,6 +248,9 @@ func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Findi
 	unnamed := slices.ContainsFunc(b.Loaded.Resources, func(r *load.Resource) bool {
 		return r.Known && r.Kind == model.KindEnvironment && !r.HasID && !r.Replaced
 	})
+	if len(all) == 0 && !unnamed {
+		return nil // no Environment among the inputs
+	}
 	var out []finding.Finding
 	for _, bd := range resolve.Bindings(b.Base) {
 		if bd.LeftOut() {
@@ -315,10 +315,7 @@ func unresolvedInReach(base, ix *index.Index, b *resolve.Binding) bool {
 			return true
 		}
 		for name, a := range g.APIs.V {
-			if !a.Unknown {
-				continue
-			}
-			if on, st := base.API(path + ":" + name); ix.Base || st != index.Found || on.In(ix.Env) {
+			if a.Unknown && (ix.Base || base.Groups[path].APIs.V[name].In(ix.Env)) {
 				return true
 			}
 		}
@@ -387,7 +384,10 @@ func unreadGroups(loaded *load.Result, dropped map[*load.File]bool) []region {
 		switch {
 		case r.Replaced || r.Known && (r.HasID || r.Kind != model.KindGroup && r.Kind != model.KindGroupOverride):
 		case r.Known && r.HasGroup:
-			out = append(out, region{group: r.Group})
+			// A group outside the group of its source cannot be there.
+			if in := r.File.Input; in == nil || in.Group == "" || model.Within(r.Group, in.Group) {
+				out = append(out, region{group: r.Group})
+			}
 		default:
 			add(r.File)
 		}
