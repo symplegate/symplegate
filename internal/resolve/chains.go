@@ -193,7 +193,7 @@ func (c *chains) gone(r *routeEntries) *API {
 // of a group is left out as a whole: a PolicyBinding, a map of the group or
 // of one above it, or a file or document that cannot be read.
 func (r *Resolver) pathComplete(g *model.Group) bool {
-	if r.ix.BindingLeftOut() || slices.ContainsFunc(r.regions, func(x Region) bool { return x.holds(g.Path, r.ix.Env) }) {
+	if r.ix.BindingLeftOut() || slices.ContainsFunc(r.regions, func(x Region) bool { return x.Holds(g.Path, r.ix.Env) }) {
 		return false
 	}
 	for p, ok := g.Path, true; ok; p, ok = model.ParentGroup(p) {

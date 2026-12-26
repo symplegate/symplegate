@@ -37,8 +37,8 @@ func (r Region) Touches(b *Binding) bool {
 	return r.All || b.Reaches(r.Group) || model.Within(b.Group.Path, r.Group)
 }
 
-// holds reports whether a resource for a group or for one above it may be
+// Holds reports whether a resource for a group or for one above it may be
 // in the region, in an environment.
-func (r Region) holds(group, env string) bool {
+func (r Region) Holds(group, env string) bool {
 	return (!r.OneEnv || r.Env == env) && (r.All || model.Within(group, r.Group))
 }

@@ -35,7 +35,7 @@ func Services(ix *index.Index, g *model.Gateway) []string {
 			continue
 		}
 		for _, d := range versions {
-			if s, ok := service(d); ok {
+			if s, ok := Service(d); ok {
 				services[s] = true
 			}
 		}
@@ -43,9 +43,9 @@ func Services(ix *index.Index, g *model.Gateway) []string {
 	return slices.Sorted(maps.Keys(services))
 }
 
-// service returns the name of the local service of a definition, false if it
+// Service returns the name of the local service of a definition, false if it
 // has none or it is not known.
-func service(d *model.PolicyDefinition) (string, bool) {
+func Service(d *model.PolicyDefinition) (string, bool) {
 	i := d.Implementation
 	return i.V.Service.V, i.Set() && i.V.Local.Set() && i.V.Service.Set()
 }
@@ -57,11 +57,10 @@ func AllServices(ix *index.Index) (map[string]bool, bool) {
 	services, all := map[string]bool{}, !ix.DefinitionLeftOut()
 	for _, versions := range ix.Definitions {
 		for _, d := range versions {
-			if s, ok := service(d); ok {
+			if s, ok := Service(d); ok {
 				services[s] = true
-			} else if LocalUnknown(d) || d.Implementation.V.Local.Set() {
-				all = false
 			}
+			all = all && !ServiceUnknown(d)
 		}
 	}
 	return services, all
@@ -71,6 +70,13 @@ func AllServices(ix *index.Index) (map[string]bool, bool) {
 // definition has a local block.
 func LocalUnknown(d *model.PolicyDefinition) bool {
 	return d.Implementation.Unknown || d.Implementation.V.Local.Unknown
+}
+
+// ServiceUnknown reports whether a SCHEMA finding leaves open whether a
+// definition has a local service, or which one.
+func ServiceUnknown(d *model.PolicyDefinition) bool {
+	_, ok := Service(d)
+	return LocalUnknown(d) || d.Implementation.V.Local.Node != nil && !ok
 }
 
 // MinimumEnvoyMemory returns the least memory in bytes that Envoy needs in
@@ -106,7 +112,7 @@ func statedMemory(ix *index.Index) definitionMemory {
 	out := definitionMemory{stated: map[string][]model.Value[any]{}}
 	for _, versions := range ix.Definitions {
 		for _, d := range versions {
-			if s, ok := service(d); ok {
+			if s, ok := Service(d); ok {
 				r := d.Implementation.V.Local.V.Resources
 				m := r.V.Memory
 				m.Unknown = m.Unknown || r.Unknown
