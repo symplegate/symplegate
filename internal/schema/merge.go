@@ -30,15 +30,23 @@ type mergeView struct {
 
 func newMergeView(raw any) *mergeView {
 	m := &mergeView{raw: raw, positions: map[string]bool{}, anchors: map[string][]string{}, patterns: map[string]*regexp.Regexp{}}
+	twice := map[string]bool{}
 	walkSchema(raw, []string{}, "", func(v any, loc []string, _ string) {
 		m.positions[locKey(loc)] = true
 		s, _ := v.(map[string]any)
 		for _, k := range []string{"$anchor", "$dynamicAnchor"} {
-			if name, ok := s[k].(string); ok && m.anchors[name] == nil {
-				m.anchors[name] = child(loc, k)
+			name, ok := s[k].(string)
+			if !ok {
+				continue
 			}
+			if first, ok := m.anchors[name]; ok && !slices.Equal(first[:len(first)-1], loc) {
+				twice[name] = true
+			}
+			m.anchors[name] = child(loc, k)
 		}
 	})
+	// Which subschema an anchor names that two declare is not known.
+	maps.DeleteFunc(m.anchors, func(name string, _ []string) bool { return twice[name] })
 	return m
 }
 
@@ -117,8 +125,8 @@ func (m *mergeView) property(a applied, name string) applied {
 }
 
 // matched reports whether a key of the patternProperties of s matches name.
-// A pattern that is not valid RE2 matches nothing; it is
-// DEF_SCHEMA_INVALID.
+// Which names a pattern matches that is not valid RE2 is not known, so it
+// matches every one; it is DEF_SCHEMA_INVALID.
 func (m *mergeView) matched(s map[string]any, name string) bool {
 	pattern, _ := s["patternProperties"].(map[string]any)
 	for p := range pattern {
@@ -127,7 +135,7 @@ func (m *mergeView) matched(s map[string]any, name string) bool {
 			re, _ = regexp.Compile(p)
 			m.patterns[p] = re
 		}
-		if re != nil && re.MatchString(name) {
+		if re == nil || re.MatchString(name) {
 			return true
 		}
 	}

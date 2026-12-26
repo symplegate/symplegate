@@ -408,11 +408,18 @@ func (p *prechecker) credentialValues(o schemaAt) {
 // examples that has another form than x-type: duration or x-type: cidr
 // demands. The value is checked as one of the schema that holds it, and only
 // against the marks that merging finds (spec 002, Durations and networks).
+// A string at or below a credential in the value is not checked.
 func (p *prechecker) stringForms(view *mergeView, o schemaAt) {
 	a := view.apply(o.loc)
 	eachValue(o, func(l []string, v any) {
+		var secret [][]string
+		for _, loc := range marked(view.raw, o.loc, v, "credential") {
+			secret = append(secret, append(slices.Clone(l), loc...))
+		}
 		view.badValues(a, v, l, func(loc []string, form string) {
-			p.add(loc, p.value(loc), "%s: must be %s", p.path(loc), formats[form])
+			if !atOrBelow(loc, secret) {
+				p.add(loc, p.value(loc), "%s: must be %s", p.path(loc), formats[form])
+			}
 		})
 	})
 }
@@ -1095,30 +1102,25 @@ func (x *markIndex) marked() map[string]bool {
 	return out
 }
 
-// CredentialValues returns the locations in a configSchema of the default,
-// const, and items of enum and examples of the subschemas that mark a
-// credential, as markIndex finds them. They stand for credential values, so
-// the keys below them are masked like those of a config.
+// CredentialValues returns the locations in a configSchema of the
+// credential values that it names itself: the default, const, and items of
+// enum and examples of the subschemas that mark a credential, as markIndex
+// finds them, and what the marks below any other subschema find inside its
+// ones. The keys below them are masked like those of a config.
 func CredentialValues(schema any) [][]string {
 	var out [][]string
 	x := indexMarks(schema)
-	marked := x.marked()
+	whole := x.marked()
 	for _, s := range x.maps {
-		if !marked[locKey(s.loc)] {
-			continue
-		}
-		for _, k := range []string{"default", "const"} {
-			if _, ok := s.m[k]; ok {
-				out = append(out, child(s.loc, k))
+		eachValue(s, func(l []string, v any) {
+			if whole[locKey(s.loc)] {
+				out = append(out, l)
+				return
 			}
-		}
-		for _, k := range []string{"enum", "examples"} {
-			if l, ok := s.m[k].([]any); ok {
-				for i := range l {
-					out = append(out, child(child(s.loc, k), strconv.Itoa(i)))
-				}
+			for _, loc := range marked(schema, s.loc, v, "credential") {
+				out = append(out, append(slices.Clone(l), loc...))
 			}
-		}
+		})
 	}
 	return out
 }

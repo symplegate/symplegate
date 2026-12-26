@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: limit
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        auth:
+          type: object
+          allOf:
+            - properties: { token: { x-type: credential } }
+            - additionalProperties: { type: object, additionalProperties: { type: string, x-type: duration } }
+          default: { token: { s3cr3t: .inf }, other: { wait: .inf } }
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.example

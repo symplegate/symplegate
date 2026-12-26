@@ -162,6 +162,9 @@ func (c *checker) addStart(location []string, format string, args ...any) {
 // value is the converted document; top is nil if it is valid.
 func (c *checker) report(ks *kindSchemas, value any, top *jsonschema.ValidationError, bad []source.Bad) {
 	leaves := collect(top, nil, nil)
+	// The library visits patternProperties and dependentSchemas in random
+	// order, and only the first of several errors of a value is reported.
+	slices.SortStableFunc(leaves, func(a, b *jsonschema.ValidationError) int { return strings.Compare(a.SchemaURL, b.SchemaURL) })
 	var badAt, falseAt, outAt, typeAt, errAt [][]string
 	for _, b := range bad {
 		badAt = append(badAt, b.Location)

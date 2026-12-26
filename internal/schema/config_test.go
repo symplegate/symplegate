@@ -120,6 +120,19 @@ func TestCompileConfig(t *testing.T) {
 			"71 " + d + ".default.c.k: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
 			"91 " + d + ".default.e[1]: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
 		}},
+		{"durations inside lists", `{items: {items: {additionalProperties: {x-type: duration}}}, enum: [[], [[{k: 5s}, {k: x}]]]}`, []string{
+			"88 " + d + ".enum[1][0][1].k: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
+		}},
+		{"durations at and below a credential", `{properties: {a: {additionalProperties: {additionalProperties: {x-type: duration}}, allOf: [{properties: {t: {x-type: credential}}}], default: {t: {credential: kv/app}, u: {k: x}}, examples: [{t: {s3cr3t: x}}]}}}`, []string{
+			"177 " + d + ".properties.a.default.u.k: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
+		}},
+		{"an anchor declared twice is not followed", `{properties: {z: {$anchor: n, x-type: cidr}, b: {$ref: "#n", default: 10.0.0.0/8}, a: {$anchor: n, x-type: duration}, c: {$anchor: m, $dynamicAnchor: m, x-type: duration}, d: {$ref: "#m", default: x}}}`, []string{
+			"198 " + d + ".properties.d.default: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
+			"97 " + d + ".properties.a.$anchor: the same anchor as s.properties.z.$anchor",
+		}},
+		{"a pattern that is not valid matches every name", `{patternProperties: {"^a(?!s)": {}}, additionalProperties: {x-type: duration}, default: {b: x}}`, []string{
+			"22 " + d + ".patternProperties: key \"^a(?!s)\" must be a regular expression in the syntax of Go's regexp package (RE2)",
+		}},
 		{"durations and networks in a schema that applies to nothing", `{$defs: {u: {x-type: duration, default: x}}, not: {x-type: cidr, const: y}}`, []string{
 			"41 " + d + ".$defs.u.default: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h",
 			"73 " + d + ".not.const: must be an IPv4 or IPv6 network whose bits behind the length are zero, such as 10.0.0.0/8 or 10.1.2.3/32",
@@ -326,6 +339,7 @@ func TestCredentialValues(t *testing.T) {
 		{"marked through every applicator", `{$defs: {s: {$dynamicAnchor: s, x-type: credential}}, properties: {d: {dependentSchemas: {x: {x-type: credential}}, default: 1}, e: {else: {x-type: credential}, default: 1}, o: {oneOf: [{x-type: credential}], default: 1}, r: {$dynamicRef: "#s", default: 1}, t: {then: {x-type: credential}, default: 1}}}`,
 			`[[properties d default] [properties e default] [properties o default] [properties r default] [properties t default]]`},
 		{"not marked", `{properties: {p: {type: object, default: {a: 1}}, n: {not: {x-type: credential}, default: 1}}}`, `[]`},
+		{"marked inside the value", `{properties: {p: {additionalProperties: true, properties: {t: {x-type: credential}}, default: {t: {k: 1}, u: 1}, examples: [1, {t: 2}]}}}`, `[[properties p default t] [properties p examples 1 t]]`},
 		{"in a cycle, the mark first", `{$defs: {a: {allOf: [{x-type: credential}, {$ref: "#/$defs/b"}]}, b: {$ref: "#/$defs/a", default: 1}}}`, `[[$defs b default]]`},
 		{"in a cycle, the mark last", `{$defs: {a: {allOf: [{$ref: "#/$defs/b"}, {x-type: credential}]}, b: {$ref: "#/$defs/a", default: 1}}}`, `[[$defs b default]]`},
 		{"below a key that is not allowed", `{definitions: {k: {x-type: credential, default: {s: 1}}}}`, `[[definitions k default]]`},
@@ -356,6 +370,31 @@ func TestCredentialsAreFoundInInvalidConfigs(t *testing.T) {
 // and contracts): required and dependentRequired are kept, a missing
 // property points to the field that makes it required, and a failed anyOf
 // is still one finding at the value.
+// TestSameFindingEveryTime checks that a value which breaks several
+// restrictions gets the same finding in every run, although the library
+// visits patternProperties and dependentSchemas in random order.
+func TestSameFindingEveryTime(t *testing.T) {
+	for _, c := range []struct{ schema, config, want string }{
+		{`{patternProperties: {"^net": {x-type: cidr}, "wait$": {x-type: duration}}}`, `{net-wait: x}`, "must be an IPv4 or IPv6 network"},
+		{`{dependentSchemas: {b: {properties: {p: {maxLength: 2}}}, a: {properties: {p: {x-type: cidr}}}}}`, `{a: 1, b: 1, p: long}`, "must be an IPv4 or IPv6 network"},
+	} {
+		cs, problems := compileConfig(t, c.schema)
+		if cs == nil {
+			t.Fatalf("%s: %q", c.schema, problems)
+		}
+		n := configNode(t, c.config)
+		for range 50 {
+			vs, err := cs.CheckConfig(n, n, "c", nil, ConfigCheck{Config: testCodeConfig, Credential: testCodeCredential})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(vs) != 1 || !strings.Contains(vs[0].Finding.Message, c.want) {
+				t.Fatalf("%s: %v, want one finding with %q", c.schema, vs, c.want)
+			}
+		}
+	}
+}
+
 func TestCheckConfigWithRequired(t *testing.T) {
 	const p = "POLICY_CONFIG c"
 	const then = `{properties: {per: {enum: [1s, 1h]}, burst: {}}, if: %s, then: {required: [burst]}}`

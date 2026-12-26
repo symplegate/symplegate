@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit/1.0.0.yaml",
+      "line": 19,
+      "column": 39,
+      "message": "interface.configSchema.properties.auth.default.token.<key>: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit/1.0.0.yaml",
+      "line": 19,
+      "column": 62,
+      "message": "interface.configSchema.properties.auth.default.other.wait: the value cannot be represented in JSON"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/login/1.0.0.yaml",
+      "line": 19,
+      "column": 65,
+      "message": "interface.configSchema.properties.auth.default.other.wait: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 4
+  }
+}
