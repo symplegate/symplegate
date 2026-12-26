@@ -1122,7 +1122,7 @@ Decided. The bundle and the workload are rendered by separate commands, because 
 - Every container: `readOnlyRootFilesystem`, `runAsNonRoot`, no capabilities, its own UID. All share Envoy's group, which gives access to files and sockets. Validators mount neither the xDS files nor the admin socket, and cannot replace each other's sockets.
 - Limitation: all containers share the pod's network. A `NetworkPolicy` applies to the whole pod, not per container.
 
-**Gateway parameters.** A new platform kind `Gateway` holds what the workload needs and the bundle does not. It also allows several gateways from one repository (R-11). Values such as `replicas` can differ per environment (G-03): a `GatewayOverride` per environment, which works like `GroupOverride` but cannot change which APIs the gateway serves (decided, Andreas, 2026-12-23). All fields, their defaults and how memory limits follow from each other are in [spec 011](../specs/011-workload/spec.md).
+**Gateway parameters.** A new platform kind `Gateway` holds what the workload needs and the bundle does not. It also allows several gateways from one repository (R-11). Values such as `replicas` can differ per environment (G-03): a `GatewayOverride` for an environment, a bundle or both, which works like `GroupOverride` but cannot change which APIs the gateway serves (decided, Andreas, 2026-12-23). All fields, their defaults and how memory limits follow from each other are in [spec 011](../specs/011-workload/spec.md).
 
 ```yaml
 apiVersion: gatewright.org/v1alpha1

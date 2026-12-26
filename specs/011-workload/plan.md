@@ -5,7 +5,8 @@ How `gwr workload render` is built. The spec in [spec.md](spec.md) is authoritat
 ## Packages
 
 ```text
-internal/gateway/      # merged Gateway for one bundle and environment, defaults, quantities, versions, repositories, bundles with their groups and hosts; used by render, workload render and validate
+internal/index/gateways.go # merged Gateway for one bundle and environment
+internal/gateway/      # local services with their memory, defaults, quantities, versions, repositories, bundles with their groups and hosts; used by render, workload render and validate
 internal/workload/
   services.go          # local services from the definitions: image, port, user, resources, byte budget
   pod.go               # the pod as own types: containers, probes, volumes, security contexts
