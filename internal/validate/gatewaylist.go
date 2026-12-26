@@ -67,39 +67,22 @@ func named(l *load.Result, kind model.Kind) bool {
 // name, or one entry without bundles.
 func entries(ix *index.Index, name string) []gateway.Entry {
 	g := ix.Gateways[name]
-	entry := func(bundle string, in func(group string) bool) gateway.Entry {
-		return gateway.Entry{Gateway: name, Environment: ix.Env, Bundle: bundle, Hosts: servedHosts(ix, g, in)}
+	entry := func(bundle string, b *model.Bundle) gateway.Entry {
+		hosts := []string{}
+		for _, a := range gateway.APIs(ix, g, b) {
+			hosts = append(hosts, a.API.Host.V)
+		}
+		slices.Sort(hosts)
+		return gateway.Entry{Gateway: name, Environment: ix.Env, Bundle: bundle, Hosts: slices.Compact(hosts)}
 	}
 	if g.Bundles.Node == nil {
-		return []gateway.Entry{entry("", func(string) bool { return true })}
+		return []gateway.Entry{entry("", nil)}
 	}
 	var out []gateway.Entry
 	for _, bundle := range slices.Sorted(maps.Keys(g.Bundles.V)) {
-		out = append(out, entry(bundle, func(group string) bool { return contains(g.Bundles.V[bundle], group) }))
+		out = append(out, entry(bundle, g.Bundles.V[bundle]))
 	}
 	return out
-}
-
-// servedHosts returns the hosts of the APIs that a gateway serves in an
-// environment, of the groups that in holds.
-func servedHosts(ix *index.Index, g *model.Gateway, in func(group string) bool) []string {
-	hosts := []string{}
-	selector, ok := gatewaySelector(ix, g)
-	if !ok {
-		return hosts
-	}
-	for _, group := range sortedGroups(ix) {
-		if !serves(g, group.Path) || !in(group.Path) {
-			continue
-		}
-		for _, a := range apis(ix, group) {
-			if resolve.Resolvable(ix, group, a) && selector.Matches(resolve.Labels(group.Path, a)) {
-				hosts = append(hosts, a.Host.V)
-			}
-		}
-	}
-	slices.Sort(hosts)
-	return slices.Compact(hosts)
 }
 
 // listConcerns decides which errors can change the list of gateways.

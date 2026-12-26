@@ -50,7 +50,7 @@ type pods struct {
 func servingGateways(ix *index.Index, ctx *index.RuleContext) []*servingGateway {
 	var out []*servingGateway
 	for _, g := range sortedGateways(ix) {
-		s, ok := gatewaySelector(ix, g)
+		s, ok := gateway.Selector(ix, g)
 		if !ok {
 			continue
 		}
@@ -84,21 +84,6 @@ func servingGateways(ix *index.Index, ctx *index.RuleContext) []*servingGateway 
 	return out
 }
 
-// gatewaySelector returns the selector of a gateway, false if it is not
-// known or has a finding.
-func gatewaySelector(ix *index.Index, g *model.Gateway) (resolve.Selector, bool) {
-	if !g.APIs.V.Selector.Set() {
-		return nil, false
-	}
-	for _, x := range g.APIs.V.Selector.V {
-		if x.Unknown {
-			return nil, false
-		}
-	}
-	s, problems := resolve.ReadSelector(ix, g.APIs.V.Selector)
-	return s, len(problems) == 0
-}
-
 // containersKnown reports whether every item of policyContainers names
 // definitions with known services. Without the field every service runs.
 func containersKnown(ix *index.Index, list model.Value[[]model.Value[string]]) bool {
@@ -129,25 +114,6 @@ func sources(v *index.GatewayVariant) []string {
 	return out
 }
 
-// listsGroup returns the index of the first item that names a group or one above
-// it, -1 if there is none.
-func listsGroup(items model.Value[[]model.Value[string]], group string) int {
-	return slices.IndexFunc(items.V, func(v model.Value[string]) bool { return v.Set() && model.Within(group, v.V) })
-}
-
-// contains reports whether a bundle contains the APIs of a group that the
-// gateway serves.
-func contains(b *model.Bundle, group string) bool {
-	return listsGroup(b.Groups, group) >= 0 && listsGroup(b.Except, group) < 0
-}
-
-// serves reports whether a gateway serves the APIs of a group that it
-// selects.
-func serves(g *model.Gateway, group string) bool {
-	groups := g.APIs.V.Groups
-	return groups.Node == nil || listsGroup(groups, group) >= 0
-}
-
 // gatewayProblems judges the gateways that select an API of an environment:
 // whether they serve it and in which bundles, at the validation date, and in
 // every slice whether their pods run the services and may load the modules
@@ -174,11 +140,11 @@ func gatewayProblems(ix *index.Index, ctx *index.RuleContext, visits []visit) []
 					add(chainProblem{Problem: p, group: v.group, api: a, selector: x.selector})
 				}
 			}
-			if v.api.Gone || !serves(x.Gateway, v.group.Path) {
+			if v.api.Gone || !gateway.Serves(x.Gateway, v.group.Path) {
 				continue
 			}
 			for _, p := range x.pods {
-				if p.HasBundle && !contains(x.Bundles.V[p.BundleName], v.group.Path) {
+				if p.HasBundle && !gateway.Contains(x.Bundles.V[p.BundleName], v.group.Path) {
 					continue
 				}
 				for _, c := range v.api.Chains {
@@ -200,7 +166,7 @@ func (x *servingGateway) placement(group string) []*resolve.Problem {
 	problem := func(code finding.Code, place resolve.Place, api string) *resolve.Problem {
 		return &resolve.Problem{Code: code, Severity: finding.Error, Places: []resolve.Place{place}, About: func(*model.Group) string { return api }}
 	}
-	if !serves(x.Gateway, group) {
+	if !gateway.Serves(x.Gateway, group) {
 		if !x.groupsKnown {
 			return nil
 		}
@@ -217,12 +183,12 @@ func (x *servingGateway) placement(group string) []*resolve.Problem {
 	var item model.Value[string]
 	for _, name := range slices.Sorted(maps.Keys(x.Bundles.V)) {
 		b := x.Bundles.V[name]
-		if !contains(b, group) {
+		if !gateway.Contains(b, group) {
 			continue
 		}
 		in = append(in, name)
 		if finding.ComparePosition(pos(b.Key), last) > 0 {
-			last, item = pos(b.Key), b.Groups.V[listsGroup(b.Groups, group)]
+			last, item = pos(b.Key), b.Groups.V[gateway.ListsGroup(b.Groups, group)]
 		}
 	}
 	switch len(in) {
@@ -280,7 +246,7 @@ func apiUnserved(b *index.Built, dropped map[*load.File]bool) []finding.Finding 
 	}
 	var selectors []resolve.Selector
 	for _, g := range b.Base.Gateways {
-		s, ok := gatewaySelector(b.Base, g)
+		s, ok := gateway.Selector(b.Base, g)
 		if !ok {
 			return nil
 		}
