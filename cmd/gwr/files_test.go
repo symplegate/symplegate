@@ -750,21 +750,22 @@ func TestFilesLinkTargets(t *testing.T) {
 			`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/files/lk/x.yaml" goes through the symbolic link "groups/billing/files/lk"`,
 		})
 	})
-	// 41 links are more than macOS (32) and Linux (40) follow, and fewer
-	// than filepath.EvalSymlinks does.
-	chain := func(t *testing.T, dir, target string) {
+	// chain links <prefix>0 to <prefix>n-1 in dir in a row, the last to
+	// target. 41 links are more than macOS (32) and Linux (40) follow, and
+	// fewer than filepath.EvalSymlinks does.
+	chain := func(t *testing.T, dir, prefix string, n int, target string) {
 		t.Helper()
-		for i := 0; i < 41; i++ {
-			next := fmt.Sprintf("c%d", i+1)
-			if i == 40 {
+		for i := 0; i < n; i++ {
+			next := fmt.Sprintf("%s%d", prefix, i+1)
+			if i == n-1 {
 				next = target
 			}
-			symlink(t, next, filepath.Join(dir, fmt.Sprintf("c%d", i)))
+			symlink(t, next, filepath.Join(dir, fmt.Sprintf("%s%d", prefix, i)))
 		}
 	}
 	t.Run("-f value through more links than the system follows", func(t *testing.T) {
 		filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("files/a.yaml"), "groups/billing/files/a.yaml": filesOpenAPI, "drafts/x.yaml": filesOpenAPI, "drafts/b.yaml": draft("c0")})
-		chain(t, "drafts", "x.yaml")
+		chain(t, "drafts", "c", 41, "x.yaml")
 		got, exit := run(t, "", "--platform", "platform/", "--source", "groups/", "-f", "drafts/b.yaml")
 		if want := "drafts/b.yaml:11:16: error POLICY_FILE_NOT_FOUND apis.invoices.openapi: \"drafts/c0\" does not exist\n"; exit != exitFindings || !strings.HasPrefix(got, want) {
 			t.Errorf("exit %d, output\n%s\nwant 1 and %q", exit, got, want)
@@ -773,12 +774,78 @@ func TestFilesLinkTargets(t *testing.T) {
 	t.Run("value into another input through more links than the system follows", func(t *testing.T) {
 		sales := strings.NewReplacer("name: billing", "name: sales", "invoices.example.com", "sales.example.com").Replace(filesGroup("../c0/files/x.yaml"))
 		filesRepo(t, map[string]string{"x/billing/group.yaml": filesGroup("files/a.yaml"), "x/billing/files/a.yaml": filesOpenAPI, "x/billing/files/x.yaml": filesOpenAPI, "x/sales/group.yaml": sales})
-		chain(t, "x", "billing")
+		chain(t, "x", "c", 41, "billing")
 		inputs := []string{"--platform", "platform/", "--source", "billing=x/billing/", "--source", "sales=x/sales/"}
 		equalFindings(t, validateFiles(t, inputs...), []string{
 			`FILE_UNUSED x/billing/files/x.yaml:1:1 no resource names this file, and no document it names refers to it`,
 			`FILE_LOCATION x/sales/group.yaml:11:16 apis.invoices.openapi: "x/c0/files/x.yaml" lies outside --source sales=x/sales/`,
 		})
+	})
+	t.Run("value into another input through links above and below its directory", func(t *testing.T) {
+		sales := strings.NewReplacer("name: billing", "name: sales", "invoices.example.com", "sales.example.com").Replace(filesGroup("../c0/files/l0"))
+		filesRepo(t, map[string]string{"x/billing/group.yaml": filesGroup("files/a.yaml"), "x/billing/files/a.yaml": filesOpenAPI, "x/billing/files/x.yaml": filesOpenAPI, "x/sales/group.yaml": sales})
+		chain(t, "x", "c", 21, "billing")
+		chain(t, "x/billing/files", "l", 20, "x.yaml")
+		inputs := []string{"--platform", "platform/", "--source", "billing=x/billing/", "--source", "sales=x/sales/"}
+		equalFindings(t, validateFiles(t, inputs...), []string{
+			`FILE_UNUSED x/billing/files/x.yaml:1:1 no resource names this file, and no document it names refers to it`,
+			`FILE_LOCATION x/sales/group.yaml:11:16 apis.invoices.openapi: "x/c0/files/l0" lies outside --source sales=x/sales/`,
+		})
+		wantFiles(t, "x/billing/files/x.yaml", changedRun(t, "x/billing/files/x.yaml\n", inputs...), []string{"x/billing/files/x.yaml"})
+	})
+	t.Run("-f value back into its own linked directory", func(t *testing.T) {
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("files/a.yaml"), "groups/billing/files/a.yaml": filesOpenAPI, "drafts/x.yaml": filesOpenAPI,
+			"drafts/b1.yaml": draft("x.yaml"), "drafts/b2.yaml": draft("../dlnk/x.yaml"), "drafts/sub/b3.yaml": draft("../../dlnk/x.yaml")})
+		symlink(t, "Drafts", "dlnk")
+		if _, err := os.Stat("dlnk/x.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		for _, f := range []string{"dlnk/b1.yaml", "dlnk/b2.yaml", "dlnk/sub/b3.yaml"} {
+			if got, exit := run(t, "", "--platform", "platform/", "--source", "groups/", "-f", f); exit != exitOK {
+				t.Errorf("-f %s: exit %d, output\n%s\nwant 0", f, exit, got)
+			}
+		}
+	})
+	t.Run("lines through links the system does not resolve", func(t *testing.T) {
+		owner := func(s string) string {
+			return strings.Replace(s, "owner: team-billing@example.com", "owner: Team <team-billing@example.com>", 1)
+		}
+		filesRepo(t, map[string]string{"groups/billing/group.yaml": owner(filesGroup("files/a.yaml")), "groups/billing/files/a.yaml": filesOpenAPI, "lnk/.keep": "", "a/.keep": "", "d/.keep": "", "ok/.keep": ""})
+		chain(t, "lnk", "c", 41, "../groups/billing")
+		chain(t, "a", "c", 21, "../d")
+		chain(t, "d", "b", 20, "../groups/billing")
+		chain(t, "ok", "c", 29, "../groups/billing")
+		wantFiles(t, "ok/c0/group.yaml", changedRun(t, "ok/c0/group.yaml\n"), []string{"groups/billing/group.yaml"})
+		lines := []string{"lnk/c0/group.yaml", "a/c0/b0/group.yaml"}
+		if err := os.Symlink("", "e"); err == nil {
+			lines = append(lines, "e/groups/billing/group.yaml")
+		}
+		for _, l := range lines {
+			wantFiles(t, l, changedRun(t, l+"\n"), nil)
+		}
+	})
+	t.Run("lines through an input's link in another letter case", func(t *testing.T) {
+		group := func(name, openapi string) string {
+			return strings.NewReplacer("name: billing", "name: "+name, "invoices.example.com", name+".example.com", "owner: team-billing@example.com", "owner: Team <team-"+name+"@example.com>").Replace(filesGroup(openapi))
+		}
+		filesRepo(t, map[string]string{"teams/billing/group.yaml": group("billing", "files/x.yaml"), "teams/billing/files/x.yaml": filesOpenAPI, "teams/billing/files/y.yaml": filesOpenAPI, "teams/sales/group.yaml": group("sales", "files/a.yaml"), "teams/sales/files/a.yaml": filesOpenAPI})
+		symlink(t, "teams/Billing", "lnk")
+		if _, err := os.Stat("lnk/group.yaml"); err != nil {
+			t.Skip("the file system compares letter case")
+		}
+		inputs := []string{"--platform", "platform/", "--source", "teams/", "--source", "billing=lnk/"}
+		billing := []string{"lnk/files/y.yaml", "lnk/group.yaml"}
+		for _, tt := range []struct {
+			line string
+			want []string
+		}{
+			{"lnk/group.yaml", billing},
+			{"lnk/files/x.yaml", billing},
+			{"lnk/files/y.yaml", []string{"lnk/files/y.yaml"}},
+			{"lnk/files/gone.yaml", billing},
+		} {
+			wantFiles(t, tt.line, changedRun(t, tt.line+"\n", inputs...), tt.want)
+		}
 	})
 	t.Run("cycle", func(t *testing.T) {
 		filesRepo(t, map[string]string{"groups/billing/group.yaml": filesGroup("c0/x.yaml")})

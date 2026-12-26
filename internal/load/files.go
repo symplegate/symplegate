@@ -300,6 +300,13 @@ func (t *tree) resolveOpen(o Origin, value string, res Resolved) (Resolved, erro
 		res.File = t.lookup(o.Dir, res.Abs)
 		return res, nil
 	}
+	// The walk starts at the directory that the path shares with the -f
+	// file, so a path back into it does not pass the links on the way to
+	// it again.
+	if anchor := common(o.Dir, res.Abs); anchor != start {
+		rel, _ := below(anchor, res.Abs)
+		start, segs = anchor, segments(rel)
+	}
 	w, err := t.walk(start, segs, strict)
 	if err != nil {
 		return res, err
@@ -467,6 +474,11 @@ func (t *tree) list(dir string) ([]fs.DirEntry, error) {
 // segment is a link finds the file it points to: the inventory lists no
 // links.
 func (t *tree) key(p string) *File {
+	// The system decides what p names: filepath.EvalSymlinks follows more
+	// links than it does.
+	if info, err := os.Stat(p); err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
 	if r, err := filepath.EvalSymlinks(p); err == nil {
 		p = r
 	}
@@ -644,6 +656,52 @@ func common(a, b string) string {
 			return d
 		}
 	}
+}
+
+// stored returns p, a path with its links resolved, with each segment
+// spelled as its directory lists it, or as the file system stores it where
+// the directory cannot be listed: filepath.EvalSymlinks keeps the spelling
+// of a link's target, which a file system that ignores letter case
+// resolves in any case.
+func (t *tree) stored(p string) string {
+	vol := filepath.VolumeName(p)
+	sep := string(filepath.Separator)
+	dir := vol + sep
+	rest := strings.TrimPrefix(p[len(vol):], sep)
+	if rest == "" {
+		return dir
+	}
+	for _, seg := range strings.Split(rest, sep) {
+		if !t.entry(dir, seg) {
+			seg = t.storedSegment(dir, seg)
+		}
+		dir = filepath.Join(dir, seg)
+	}
+	return dir
+}
+
+// storedSegment returns the name of the entry of dir that seg names in
+// another letter case: the one that dir lists and that is the same file,
+// else the name the file system stores, else seg.
+func (t *tree) storedSegment(dir, seg string) string {
+	want, err := os.Lstat(filepath.Join(dir, seg))
+	if err != nil {
+		return seg
+	}
+	if entries, err := t.list(dir); err == nil {
+		for _, e := range entries {
+			if !strings.EqualFold(e.Name(), seg) {
+				continue
+			}
+			if info, err := os.Lstat(filepath.Join(dir, e.Name())); err == nil && os.SameFile(info, want) {
+				return e.Name()
+			}
+		}
+	}
+	if name, ok := storedName(filepath.Join(dir, seg)); ok {
+		return name
+	}
+	return seg
 }
 
 // exact reports whether each segment from the directory anchor down to d
