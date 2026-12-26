@@ -1,0 +1,4 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: validate }
+spec: { selector: { exposure: "In [external]" }, require: [{ ref: gwr-wsdl-validation@1 }], reason: An example }

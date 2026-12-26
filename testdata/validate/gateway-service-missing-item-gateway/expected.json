@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 132,
+      "message": "apis.invoices.policies[0].ref: needs the service \"gwr-oas-validation-1-0-0\", which gateway main does not run on billing:invoices default (in prod)"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 22,
+      "message": "policyContainers[0]: definition \"gwr-wsdl-validaton\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 8
+  }
+}

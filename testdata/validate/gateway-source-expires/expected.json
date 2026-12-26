@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/no-wsdl.yaml",
+      "line": 4,
+      "column": 97,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "GATEWAY_SOURCE",
+      "severity": "error",
+      "file": "platform/exemptions/no-wsdl.yaml",
+      "line": 4,
+      "column": 97,
+      "message": "expires: after this date, the module of definition audit@1.0.0 lies outside the sources of gateway main on billing:invoices default from 2027-07-01 (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 1
+  }
+}

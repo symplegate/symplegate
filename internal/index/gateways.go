@@ -61,11 +61,11 @@ func (ix *Index) UnmergedGateways() *Index {
 	return &out
 }
 
-// FromOverride reports whether a position lies in an override merged into
-// the variant of a gateway.
-func (v *GatewayVariant) FromOverride(p finding.Position) bool {
-	_, ok := v.overridden[p]
-	return ok
+// Override returns the unit of the override merged into the variant of a
+// gateway in which a position lies, false if it lies in none.
+func (v *GatewayVariant) Override(p finding.Position) (finding.Unit, bool) {
+	u, ok := v.overridden[p]
+	return u, ok
 }
 
 // gatewayVariants merges every gateway with its overrides for an

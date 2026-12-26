@@ -185,13 +185,13 @@ type visit struct {
 // record collects the problems of an API in all its slices, each once in the
 // first slice that has it.
 type record struct {
-	found map[string]bool
-	since map[string]string // the first day of a finding, whatever its places
+	found map[cause]bool
+	since map[cause]string // the first day of a finding, whatever its places
 	out   *[]chainProblem
 }
 
 func newRecord(out *[]chainProblem) record {
-	return record{map[string]bool{}, map[string]string{}, out}
+	return record{map[cause]bool{}, map[cause]string{}, out}
 }
 
 func (r record) add(f chainProblem) {
@@ -278,31 +278,48 @@ func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProbl
 }
 
 // cause tells the findings of an API apart in all its slices: by the bundle
-// of a gateway, the route chain, the code and the places.
-func (f chainProblem) cause(places []resolve.Place) string {
-	var k strings.Builder
+// of a gateway, the route chain, the code and the places. A run may have very
+// many of them, so only one with more than two places needs a text of its own.
+type cause struct {
+	bundle       string
+	chained      bool
+	route        resolve.RouteKey
+	code         finding.Code
+	places       [2]seenKey
+	more         string
+	policy, lack string // only in a subject
+}
+
+// cause returns what tells the finding apart, with the given places.
+func (f chainProblem) cause(places []resolve.Place) cause {
+	k := cause{code: f.Code}
 	if f.gateway != nil {
-		k.WriteString(f.gateway.BundleName)
+		k.bundle = f.gateway.BundleName
 	}
 	if f.chain != nil {
-		fmt.Fprintf(&k, "%+v", f.chain.Key)
+		k.chained, k.route = true, f.chain.Key
 	}
-	fmt.Fprintf(&k, "\x00%s", f.Code)
-	for _, pl := range places {
-		fmt.Fprintf(&k, "\x00%v\x00%s", pos(pl.Node), pl.Text)
+	for i, pl := range places {
+		if i < len(k.places) {
+			k.places[i] = placeKey(f.Code, pl)
+		} else {
+			k.more += fmt.Sprintf("\x00%v\x00%s", pos(pl.Node), pl.Text)
+		}
 	}
-	return k.String()
+	return k
 }
 
 // subject tells apart what the findings of an API are about, whatever its
 // slices: by the route chain, the code, the policy, and the first place or
 // what is missing. The further places may differ by slice.
-func (f chainProblem) subject() string {
-	places := f.places()[:1]
-	if f.Lacks != "" {
-		places = nil
+func (f chainProblem) subject() cause {
+	var places []resolve.Place
+	if f.Lacks == "" {
+		places = f.places()[:1]
 	}
-	return f.cause(places) + "\x00" + f.Policy + "\x00" + f.Lacks
+	k := f.cause(places)
+	k.policy, k.lack = f.Policy, f.Lacks
+	return k
 }
 
 // places returns the places of a problem, the key of the API last.
@@ -340,6 +357,14 @@ type mover struct {
 	first map[ownValue]*finding.Position
 	// gateways is where the place in a gateway moves to, per bundle.
 	gateways map[bundleKey]finding.Position
+	// moved holds the places of the problems of gateways, which many route
+	// chains of an API share.
+	moved map[apiProblem][]finding.Finding
+}
+
+type apiProblem struct {
+	*resolve.Problem
+	api *model.API
 }
 
 // bundleKey is a place in a gateway for one of its bundles.
@@ -417,13 +442,22 @@ func (m *mover) gatewayTargets(all, unmerged []chainProblem) {
 	}
 	m.gateways = map[bundleKey]finding.Position{}
 	for _, f := range all {
-		if f.gateway == nil || before[key(f)] || f.gateway.FromOverride(pos(f.Places[1].Node)) {
+		if f.gateway == nil || before[key(f)] {
 			continue
 		}
-		k := key(f)
-		for _, n := range f.Places[1].Parts {
+		k, parts := key(f), f.Places[1].Parts
+		if first, ok := f.gateway.Override(pos(f.Places[1].Node)); ok {
+			// The key is that of the first override that sets the list, the
+			// list that of the last one.
+			parts = parts[len(parts)-1:]
+			if last, _ := f.gateway.Override(pos(parts[0])); last == first {
+				continue
+			}
+		}
+		for _, n := range parts {
 			for _, q := range positions(n) {
-				if to, ok := m.gateways[k]; f.gateway.FromOverride(q) && (!ok || finding.ComparePosition(q, to) < 0) {
+				to, moved := m.gateways[k]
+				if _, ok := f.gateway.Override(q); ok && (!moved || finding.ComparePosition(q, to) < 0) {
 					m.gateways[k] = q
 				}
 			}
@@ -481,18 +515,7 @@ func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Fin
 	if f.gateway != nil {
 		o.bundle, o.of, ix = f.gateway.BundleName, f.gateway.Of, ix.ForGateway(f.gateway)
 	}
-	for n, pl := range f.places() {
-		x := masked(finding.Finding{Code: f.Code, Severity: f.Severity, Position: pos(pl.Node), Message: pl.Text, Units: pl.Units})
-		if to, ok := m.to[placeKey(f.Code, pl)]; ok {
-			x.Position = to
-		}
-		if f.gateway != nil && n == 1 {
-			if to, ok := m.gateways[bundleKey{placeKey(f.Code, pl), o.bundle}]; ok {
-				x.Position = to
-			}
-		}
-		o.places = append(o.places, withOverrideUnits(x, ix))
-	}
+	o.places = m.places(f, ix, masked)
 	for _, x := range f.ended {
 		o.ended = append(o.ended, masked(finding.Finding{
 			Code: f.Code, Severity: f.Severity, Position: pos(x.Expires.Node), Units: x.Units,
@@ -500,6 +523,34 @@ func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Fin
 		}))
 	}
 	return o
+}
+
+// places returns the places of a finding, masked, where they move to.
+func (m *mover) places(f chainProblem, ix *index.Index, masked func(finding.Finding) finding.Finding) []finding.Finding {
+	key := apiProblem{f.Problem, f.api}
+	if out, ok := m.moved[key]; ok {
+		return out
+	}
+	var out []finding.Finding
+	for n, pl := range f.places() {
+		x := masked(finding.Finding{Code: f.Code, Severity: f.Severity, Position: pos(pl.Node), Message: pl.Text, Units: pl.Units})
+		if to, ok := m.to[placeKey(f.Code, pl)]; ok {
+			x.Position = to
+		}
+		if f.gateway != nil && n == 1 {
+			if to, ok := m.gateways[bundleKey{placeKey(f.Code, pl), f.gateway.BundleName}]; ok {
+				x.Position = to
+			}
+		}
+		out = append(out, withOverrideUnits(x, ix))
+	}
+	if f.gateway != nil {
+		if m.moved == nil {
+			m.moved = map[apiProblem][]finding.Finding{}
+		}
+		m.moved[key] = out
+	}
+	return out
 }
 
 // reported is a finding of resolution at the place chosen for it, with

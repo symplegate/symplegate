@@ -43,6 +43,15 @@ type pods struct {
 	// services are the local services, nil if they are not known, and
 	// sources the repositories that the agent loads modules from.
 	services, sources []string
+	// found are the problems of the instances judged so far. One mistake may
+	// be in every route chain of every API.
+	found map[instanceKey][]*resolve.Problem
+}
+
+// instanceKey is what the problems of an instance depend on.
+type instanceKey struct {
+	first      *resolve.Entry
+	definition *model.PolicyDefinition
 }
 
 // servingGateways returns the gateways of an environment, except those whose
@@ -72,7 +81,7 @@ func servingGateways(ix *index.Index, ctx *index.RuleContext) []*servingGateway 
 			if v.ID.Name != g.ID.Name || v.Unsure || g.Bundles.Unknown || v.HasBundle && !entryKnown(g.Bundles.V[v.BundleName]) {
 				continue
 			}
-			p := &pods{GatewayVariant: v}
+			p := &pods{GatewayVariant: v, found: map[instanceKey][]*resolve.Problem{}}
 			if containersKnown(ix, v.PolicyContainers) {
 				p.services = append([]string{}, gateway.Services(ix, v.Gateway)...)
 			}
@@ -240,10 +249,25 @@ func (x *servingGateway) placement(group string) []*resolve.Problem {
 
 // problems judges an instance in a route chain of an API that the pods serve.
 func (p *pods) problems(i *resolve.Instance) []*resolve.Problem {
-	d := i.Definition
+	k := instanceKey{i.Entries[0], i.Definition}
+	out, ok := p.found[k]
+	if !ok {
+		out = p.judge(k.first, k.definition)
+		p.found[k] = out
+	}
+	return out
+}
+
+// judge judges an instance by its first entry and its definition. The places
+// in the gateway hold the list last among their parts.
+func (p *pods) judge(first *resolve.Entry, d *model.PolicyDefinition) []*resolve.Problem {
 	problem := func(code finding.Code, at, about string, in resolve.Place) *resolve.Problem {
 		in.Units = p.Units
-		return &resolve.Problem{Code: code, Severity: finding.Error, Places: []resolve.Place{i.Entries[0].ReferencePlace(at), in}, About: func(*model.Group) string { return about }}
+		out := &resolve.Problem{Code: code, Severity: finding.Error, Places: []resolve.Place{first.ReferencePlace(at), in}, About: func(*model.Group) string { return about }}
+		if first.Binding != nil {
+			out.Bindings = []*resolve.Binding{first.Binding}
+		}
+		return out
 	}
 	var out []*resolve.Problem
 	if s, ok := gateway.Service(d); ok && p.services != nil && !slices.Contains(p.services, s) {
@@ -275,7 +299,7 @@ func (p *pods) problems(i *resolve.Instance) []*resolve.Problem {
 // dropped are the files that are used as data files and have no LOAD_YAML.
 func apiUnserved(b *index.Built, dropped map[*load.File]bool) []finding.Finding {
 	envs := environmentsOf(b)
-	if envs == nil || len(b.Base.Gateways) == 0 || unreadGateway(b.Loaded, dropped) {
+	if envs == nil || len(b.Base.Gateways) == 0 || unreadGateway(b, dropped) {
 		return nil
 	}
 	var selectors []resolve.Selector
@@ -311,15 +335,19 @@ func apiUnserved(b *index.Built, dropped map[*load.File]bool) []finding.Finding 
 }
 
 // unreadGateway reports whether there may be a Gateway that is not known: one
-// that the load stage leaves out or whose name cannot be read, or a file or
-// document that cannot be read and could hold one.
-func unreadGateway(loaded *load.Result, dropped map[*load.File]bool) bool {
-	return slices.ContainsFunc(append(slices.Clone(loaded.Files), loaded.Piped...), func(f *load.File) bool {
+// that the load stage leaves out, unless another of its name is used, or
+// whose name cannot be read, or a file or document that cannot be read and
+// could hold one.
+func unreadGateway(b *index.Built, dropped map[*load.File]bool) bool {
+	return slices.ContainsFunc(append(slices.Clone(b.Loaded.Files), b.Loaded.Piped...), func(f *load.File) bool {
 		return f.Unparsable && !dropped[f] && holdsPlatform(f)
-	}) || slices.ContainsFunc(loaded.Resources, func(r *load.Resource) bool {
+	}) || slices.ContainsFunc(b.Loaded.Resources, func(r *load.Resource) bool {
 		if r.Replaced {
 			return false
 		}
-		return r.Known && r.Kind == model.KindGateway && (r.Left || !r.HasID) || !r.Known && holdsPlatform(r.File)
+		if !r.Known {
+			return holdsPlatform(r.File)
+		}
+		return r.Kind == model.KindGateway && (!r.HasID || r.Left && b.Base.Gateways[r.ID.Name] == nil)
 	})
 }
