@@ -266,7 +266,7 @@ func TestMergeProblemsBound(t *testing.T) {
 // the bound of MergeProblems is reached: each of these took more than 30
 // seconds.
 func TestSchemaChecksStayFast(t *testing.T) {
-	if testing.Short() {
+	if testing.Short() || raceEnabled {
 		t.Skip("measures time")
 	}
 	enum := make([]string, 10_000)
