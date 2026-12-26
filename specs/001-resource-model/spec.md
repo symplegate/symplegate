@@ -737,7 +737,7 @@ Reading the list (decided, Andreas, 2026-12-25):
 
 ### Output
 
-Text, one line per finding:
+Text, one line per finding. A control character or a line separator in a line, for example a line break in the key of a map, is written as an escape such as `\n` (decided, Andreas, 2026-12-26).
 
 ```text
 groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
