@@ -239,7 +239,8 @@ func TestFormsDescribeEveryPattern(t *testing.T) {
 	lengths := 0
 	eachSchema(t, func(file, ptr string, s map[string]any) {
 		if _, ok := s["pattern"]; ok {
-			at := file + "#" + ptr
+			// a value that a not rules out is described by the schema around it
+			at := file + "#" + strings.TrimSuffix(ptr, "/not")
 			used[at] = true
 			if _, ok := forms[at]; !ok {
 				t.Errorf("%s: pattern without an entry in forms", at)
@@ -285,8 +286,9 @@ func TestConditionsCanBeNamed(t *testing.T) {
 			}
 		}
 		if _, ok := s["not"]; ok {
-			if _, ok := ks.notRequired(at); !ok || !strings.HasSuffix(ptr, "/then") {
-				t.Errorf("%s: a not must be {required: [field]} in a then", at)
+			_, form := forms[file+"#"+ptr]
+			if _, ok := ks.notRequired(at); !form && (!ok || !strings.HasSuffix(ptr, "/then")) {
+				t.Errorf("%s: a not must have an entry in forms or be {required: [field]} in a then", at)
 			}
 		}
 		for _, key := range []string{"properties", "patternProperties", "dependentSchemas"} {
