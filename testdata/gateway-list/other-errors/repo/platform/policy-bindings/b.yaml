@@ -1,0 +1,3 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+spec: { selector: {} }

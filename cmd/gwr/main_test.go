@@ -18,6 +18,8 @@ func TestRun(t *testing.T) {
 		{name: "no arguments", args: []string{}, exit: exitOK, stdout: "validate"},
 		{name: "help command", args: []string{"help", "schema"}, exit: exitOK, stdout: "export"},
 		{name: "schema without subcommand", args: []string{"schema"}, exit: exitOK, stdout: "export"},
+		{name: "gateway without subcommand", args: []string{"gateway"}, exit: exitOK, stdout: "list"},
+		{name: "unknown gateway subcommand", args: []string{"gateway", "show"}, exit: exitUsage, stderr: `gwr: unknown command "show"`},
 		{name: "schema export without a directory", args: []string{"schema", "export"}, exit: exitUsage, stderr: "gwr: schema export needs the directory to write to"},
 		{name: "schema export with an empty directory", args: []string{"schema", "export", ""}, exit: exitUsage, stderr: "gwr: schema export needs the directory to write to"},
 		{name: "schema export with two directories", args: []string{"schema", "export", "a", "b"}, exit: exitUsage, stderr: `gwr: unexpected argument "b"`},

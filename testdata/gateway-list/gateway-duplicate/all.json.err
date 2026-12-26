@@ -1,0 +1,1 @@
+platform/gateways/main.yaml:3:19: error LOAD_DUPLICATE Gateway main is already defined at platform/gateways/again.yaml:3:19

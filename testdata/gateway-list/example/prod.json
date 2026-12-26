@@ -1,0 +1,32 @@
+[
+  {
+    "gateway": "internal",
+    "environment": "prod",
+    "hosts": [
+      "ledger.example.com"
+    ]
+  },
+  {
+    "gateway": "main",
+    "environment": "prod",
+    "bundle": "finance",
+    "hosts": [
+      "billing.example.com",
+      "legacy.example.com"
+    ]
+  },
+  {
+    "gateway": "main",
+    "environment": "prod",
+    "bundle": "returns",
+    "hosts": []
+  },
+  {
+    "gateway": "main",
+    "environment": "prod",
+    "bundle": "sales",
+    "hosts": [
+      "invoices.example.com"
+    ]
+  }
+]

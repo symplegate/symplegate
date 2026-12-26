@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: Stage
+spec:
+  secretStore:
+    type: env

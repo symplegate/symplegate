@@ -1,0 +1,3 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gatway
+metadata: { name: edge }

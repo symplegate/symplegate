@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: billing@example.com
+  apis:
+    invoices: { host: invoices.example.com, upstream: https://invoices.internal, labels: { exposure: external } }
+    legacy: { host: legacy.example.com, upstream: https://legacy.internal, labels: { exposure: external }, lifecycle: { deprecated: 2020-01-01, sunset: 2020-06-30, afterSunset: gone } }
+    ledger: { host: ledger.example.com, upstream: https://ledger.internal, labels: { exposure: internal } }
