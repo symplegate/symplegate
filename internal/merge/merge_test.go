@@ -213,29 +213,25 @@ func TestMergeSkipsUnknownParts(t *testing.T) {
 			name:               "a route of the override",
 			override:           "  apis:\n    inv:\n      routes:\n        - { path: /x, methods: [get], drop: [] }\n        - path: /y\n",
 			overUnknown:        []string{"spec.apis.inv.routes.0"},
-			keptFromTheGroup:   []string{"apis.inv.routes.0.path", "apis.inv.routes.0.drop"},
-			mergedFromOverride: []string{"apis.inv.routes.1.path"},
+			mergedFromOverride: []string{"apis.inv.routes.0.path", "apis.inv.routes.1.path"},
 		},
 		{
 			name:               "a route of the group",
 			override:           "  apis:\n    inv:\n      routes:\n        - path: /x\n        - path: /y\n",
 			baseUnknown:        []string{"spec.apis.inv.routes.0"},
-			keptFromTheGroup:   []string{"apis.inv.routes.0.path"},
-			mergedFromOverride: []string{"apis.inv.routes.1.path"},
+			mergedFromOverride: []string{"apis.inv.routes.0.path", "apis.inv.routes.1.path"},
 		},
 		{
 			name:               "a policy entry of the override",
 			override:           "  apis:\n    inv:\n      policies:\n        - { ref: jwt@1, confg: {} }\n",
 			overUnknown:        []string{"spec.apis.inv.policies.0"},
-			keptFromTheGroup:   []string{"apis.inv.policies.0.ref"},
-			mergedFromOverride: []string{"apis.inv.policies"},
+			mergedFromOverride: []string{"apis.inv.policies", "apis.inv.policies.0.ref"},
 		},
 		{
 			name:               "a policy entry of the group",
 			override:           "  apis:\n    inv:\n      policies:\n        - { ref: jwt@1 }\n",
 			baseUnknown:        []string{"spec.apis.inv.policies.0"},
-			keptFromTheGroup:   []string{"apis.inv.policies.0", "apis.inv.policies.0.ref"},
-			mergedFromOverride: []string{"apis.inv.policies"},
+			mergedFromOverride: []string{"apis.inv.policies", "apis.inv.policies.0", "apis.inv.policies.0.ref"},
 		},
 		{
 			// the route replaces the group's route as a whole

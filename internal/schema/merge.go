@@ -442,7 +442,8 @@ func (m *mergeView) next(s map[string]any, loc []string, keyword string) [][]str
 // Its message names the first of its problems in the order place,
 // contradiction, type. A configSchema that applies more than maxApplied sets
 // of subschemas to its values is one finding at key, because their number can
-// grow exponentially with its length.
+// grow exponentially with its length, and so is one more if its defaults are
+// filled in more than maxFilled times.
 func (cs *ConfigSchema) MergeProblems(n, key *source.Node, path string, units []finding.Unit, code finding.Code) []Violation {
 	c := mergeCheck{
 		checker: checker{locator: locator{root: n, start: key, base: path}, units: units, code: code},
@@ -450,6 +451,7 @@ func (cs *ConfigSchema) MergeProblems(n, key *source.Node, path string, units []
 		found:   map[string]mergeProblem{},
 		seen:    map[string]bool{},
 		sets:    map[string]bool{},
+		filled:  map[string]bool{},
 	}
 	c.unfollowed()
 	c.follow(c.view.root(), true, whole{})
@@ -461,12 +463,20 @@ func (cs *ConfigSchema) MergeProblems(n, key *source.Node, path string, units []
 		p := c.found[k]
 		c.add(p.loc, c.field(p.loc), "%s: %s", c.path(p.loc), p.text)
 	}
+	if c.brought > maxFilled {
+		c.add([]string{}, key, "%s: its defaults bring in each other in more than %d ways, so a config cannot be filled in", path, maxFilled)
+	}
 	return c.out
 }
 
 // maxApplied bounds the sets of subschemas that MergeProblems follows. A
 // configSchema needs about one per property.
 const maxApplied = 5_000
+
+// maxFilled bounds how often the defaults of a configSchema are filled in,
+// each one counted with those that are filled in inside it. Defaults that
+// lead to each other can bring in a factorial number of them.
+const maxFilled = 5_000
 
 type mergeCheck struct {
 	checker
@@ -476,6 +486,10 @@ type mergeCheck struct {
 	// seen are the sets of subschemas followed, each once per reason why a
 	// keyword has no effect there; sets are the same without the reasons.
 	seen, sets map[string]bool
+	// filled are the sets of the properties whose default is counted, and
+	// brought is how many defaults they bring in, with themselves.
+	filled  map[string]bool
+	brought int
 }
 
 func (c *mergeCheck) tooMany() bool { return len(c.sets) > maxApplied }
@@ -587,7 +601,12 @@ func (c *mergeCheck) follow(a applied, root bool, in whole) {
 		if c.tooMany() {
 			return
 		}
-		c.follow(c.view.property(a, name), false, in)
+		p := c.view.property(a, name)
+		if k := p.key(); !c.filled[k] {
+			c.filled[k] = true
+			c.fill(p, nil)
+		}
+		c.follow(p, false, in)
 	}
 	c.follow(c.view.others(a), false, in.below(whole{from: "has no effect below additionalProperties, where the keys are free"}))
 	const why = "has no effect below items, because a list is merged as a whole"
@@ -599,6 +618,39 @@ func (c *mergeCheck) follow(a applied, root bool, in whole) {
 		}
 		c.follow(c.view.item(a, i), false, in)
 	}
+}
+
+// fill counts the default of a property that is missing and those that are
+// filled in inside it, as merging fills a config in (spec 002, Filling in).
+// within are the defaults it lies in.
+func (c *mergeCheck) fill(a applied, within []string) {
+	sts := c.view.statements(a, "default")
+	if len(sts) == 0 || slices.Contains(within, locKey(sts[0].loc)) {
+		return
+	}
+	if c.brought++; c.brought > maxFilled {
+		return
+	}
+	within = append(slices.Clone(within), locKey(sts[0].loc))
+	var walk func(a applied, v any)
+	walk = func(a applied, v any) {
+		switch x := v.(type) {
+		case map[string]any:
+			for name, p := range x {
+				walk(c.view.property(a, name), p)
+			}
+			for _, name := range c.view.names(a) {
+				if _, ok := x[name]; !ok && c.brought <= maxFilled {
+					c.fill(c.view.property(a, name), within)
+				}
+			}
+		case []any:
+			for i, item := range x {
+				walk(c.view.item(a, i), item)
+			}
+		}
+	}
+	walk(a, sts[0].value)
 }
 
 // below adds the reasons of w to those that hold already, which stay.

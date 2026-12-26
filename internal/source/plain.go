@@ -132,11 +132,29 @@ func (n *Node) At(location []string) (key, value *Node, ok bool) {
 	return key, value, true
 }
 
+// Number returns the exact value of a number as it is written, false for a
+// node that is no number or one that JSON cannot represent.
+func (n *Node) Number() (*big.Rat, bool) {
+	if n = n.Resolved(); n == nil || n.Kind != Scalar || n.Tag != "!!int" && n.Tag != "!!float" {
+		return nil, false
+	}
+	v, bad := n.Plain()
+	if len(bad) > 0 {
+		return nil, false
+	}
+	if n.Tag == "!!float" {
+		if r, ok := new(big.Rat).SetString(strings.ReplaceAll(n.Value, "_", "")); ok {
+			return r, true
+		}
+	}
+	return Number(v)
+}
+
 // Equal compares two values that Plain returns as JSON Schema does: numbers
 // by value, whether int64, float64 or json.Number.
 func Equal(a, b any) bool {
-	if x, ok := exactNumber(a); ok {
-		y, ok := exactNumber(b)
+	if x, ok := Number(a); ok {
+		y, ok := Number(b)
 		return ok && x.Cmp(y) == 0
 	}
 	switch x := a.(type) {
@@ -166,8 +184,8 @@ func Equal(a, b any) bool {
 	return a == b
 }
 
-// exactNumber returns the exact value of a converted number.
-func exactNumber(v any) (*big.Rat, bool) {
+// Number returns the exact value of a number that Plain returns.
+func Number(v any) (*big.Rat, bool) {
 	switch n := v.(type) {
 	case int64:
 		return new(big.Rat).SetInt64(n), true

@@ -261,6 +261,46 @@ func TestMergeProblemsBound(t *testing.T) {
 	}
 }
 
+// Defaults that bring in each other are bounded as well, before a config is
+// filled in with a factorial number of them. A default inside itself is not
+// filled in.
+func TestMergeProblemsBoundsDefaults(t *testing.T) {
+	leading := func(n int) string {
+		return `{$ref: "#/$defs/n", $defs: {n: {properties: {` + properties(n, `{$ref: "#/$defs/n", default: {}}`) + `}}}}`
+	}
+	for _, tt := range []struct {
+		name, text string
+		tooMany    bool
+	}{
+		{"one", leading(1), false},
+		{"six", leading(6), false},
+		{"seven", leading(7), true},
+		{"two hundred", leading(200), true},
+		{"many without a default inside", `{properties: {` + properties(2000, `{default: 1}`) + `}}`, false},
+		{"many with two inside", `{$defs: {e: {properties: {a: {items: {properties: {x: {default: 1}}}}, b: {default: 2}}}}, properties: {` + properties(1700, `{default: {a: [{}]}, $ref: "#/$defs/e"}`) + `}}`, true},
+	} {
+		cs, invalid := compileConfig(t, tt.text)
+		if cs == nil {
+			t.Fatalf("%s: DEF_SCHEMA_INVALID: %v", tt.name, invalid)
+		}
+		key := &source.Node{File: "f", Line: 7, Column: 3}
+		vs := cs.MergeProblems(configNode(t, tt.text), key, "s", nil, finding.Code("DEF_MERGE"))
+		const want = "s: its defaults bring in each other in more than 5000 ways, so a config cannot be filled in"
+		if got := len(vs) == 1 && vs[0].Message == want && vs[0].Line == 7; got != tt.tooMany || !got && len(vs) != 0 {
+			t.Errorf("%s: %v", tt.name, vs)
+		}
+	}
+}
+
+// properties returns n properties with a schema each.
+func properties(n int, schema string) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "p%d: %s, ", i, schema)
+	}
+	return b.String()
+}
+
 // TestSchemaChecksStayFast checks that the time of the checks of a
 // configSchema does not grow with the square of its length, nor go on after
 // the bound of MergeProblems is reached: each of these took more than 30

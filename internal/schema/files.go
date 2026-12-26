@@ -168,7 +168,7 @@ func (w *fileWalk) matches(at []string, v any, loc []string) bool {
 		}
 	}
 	ve, ok := w.validate(at, v)
-	return ok && prune(ve, creds, w.required) == nil
+	return ok && prune(ve, creds, ConfigCheck{Required: w.required}) == nil
 }
 
 // valid reports whether v is valid against the subschema at at, as an if

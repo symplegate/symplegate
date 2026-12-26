@@ -39,7 +39,20 @@ type Violation struct {
 	// name reports a violation of propertyNames, about the name of the key
 	// at Location rather than its value.
 	name bool
+	// Where is the location of the value whose key or value the position is
+	// that of: for a missing property the map that lacks it, or At. Key is
+	// true if the violation is about that property itself, because it is
+	// unknown, ruled out by false or has a name that is not allowed.
+	Where []string
+	Key   bool
+	// Same is the location of the earlier element that one of a list
+	// equals, nil for any other violation.
+	Same []string
 }
+
+// Missing reports whether the violation is about a property that is missing,
+// which is the last token of Location.
+func (v Violation) Missing() bool { return v.missing }
 
 // owner returns the location a violation belongs to when the errors at or
 // below a location are dropped: that of the map that holds the key for a
@@ -127,13 +140,20 @@ func (c *checker) add(location []string, n *source.Node, format string, args ...
 			Units:    c.units,
 		},
 		Location: location,
+		Where:    location,
 	})
+}
+
+// addTo reports as add does, for a member of the value at where.
+func (c *checker) addTo(where, location []string, n *source.Node, format string, args ...any) {
+	c.add(location, n, format, args...)
+	c.out[len(c.out)-1].Where = where
 }
 
 // addAt reports a missing field at location at the field at, which makes
 // it required: at its value, or at its key if its value is a map.
 func (c *checker) addAt(location, at []string, format string, args ...any) {
-	c.add(location, c.field(at), format, args...)
+	c.addTo(at, location, c.field(at), format, args...)
 	c.out[len(c.out)-1].At = at
 	c.out[len(c.out)-1].missing = true
 }
@@ -245,7 +265,9 @@ func (c *checker) duplicates(location []string, value any, errAt [][]string) {
 		for i := range j {
 			if clean(i) && source.Equal(items[i], items[j]) {
 				later := child(location, strconv.Itoa(j))
-				c.add(later, c.value(later), "%s: the same as %s", c.path(later), c.path(child(location, strconv.Itoa(i))))
+				same := child(location, strconv.Itoa(i))
+				c.add(later, c.value(later), "%s: the same as %s", c.path(later), c.path(same))
+				c.out[len(c.out)-1].Same = same
 				break
 			}
 		}
@@ -331,12 +353,12 @@ func (c *checker) leaf(ks *kindSchemas, e *jsonschema.ValidationError) {
 				for _, cond := range chain {
 					names = append(names, cond.field)
 				}
-				c.add(child(loc, m), at, "%sneeds %s or %s", c.prefix(loc), strings.Join(names, ", "), m)
+				c.addTo(loc, child(loc, m), at, "%sneeds %s or %s", c.prefix(loc), strings.Join(names, ", "), m)
 			}
 			return
 		}
 		for _, m := range k.Missing {
-			c.add(child(loc, m), at, "%s%s is missing", c.prefix(loc), m)
+			c.addTo(loc, child(loc, m), at, "%s%s is missing", c.prefix(loc), m)
 			c.out[len(c.out)-1].missing = true
 		}
 	case *kind.DependentRequired:
@@ -348,9 +370,11 @@ func (c *checker) leaf(ks *kindSchemas, e *jsonschema.ValidationError) {
 		slices.Sort(names)
 		for _, p := range names {
 			c.add(child(loc, p), c.key(child(loc, p)), "%s: unknown field", c.path(child(loc, p)))
+			c.out[len(c.out)-1].Key = true
 		}
 	case *kind.FalseSchema:
 		c.add(loc, c.key(loc), "%s: %s", c.path(loc), ks.falseReason(e.SchemaURL))
+		c.out[len(c.out)-1].Key = true
 	case *kind.Not:
 		cond, okIf := ks.thenCondition(e.SchemaURL)
 		field, okNot := ks.notRequired(e.SchemaURL)
@@ -358,7 +382,7 @@ func (c *checker) leaf(ks *kindSchemas, e *jsonschema.ValidationError) {
 			c.add(loc, c.field(loc), "%s: %s", c.path(loc), c.describe(e))
 			return
 		}
-		c.add(child(loc, field), c.field(loc), "%s%s is not allowed with %s", c.prefix(loc), field, cond.phrase())
+		c.addTo(loc, child(loc, field), c.field(loc), "%s%s is not allowed with %s", c.prefix(loc), field, cond.phrase())
 	case *kind.PropertyNames:
 		form := "does not have the required form"
 		cause := e
@@ -369,7 +393,7 @@ func (c *checker) leaf(ks *kindSchemas, e *jsonschema.ValidationError) {
 			form = c.describe(cause)
 		}
 		c.add(child(loc, k.Property), c.key(child(loc, k.Property)), "%s: key %q %s", c.path(loc), k.Property, form)
-		c.out[len(c.out)-1].name = true
+		c.out[len(c.out)-1].name, c.out[len(c.out)-1].Key = true, true
 	default:
 		c.add(loc, c.value(loc), "%s: %s", c.path(loc), c.describe(e))
 	}

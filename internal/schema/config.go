@@ -717,6 +717,10 @@ type ConfigCheck struct {
 	// policy entry's config leaves out and a plan's rateLimit and a
 	// contract's overrides do not (spec 001, Plans and contracts).
 	Required bool
+	// Partial leaves out the errors of minProperties as well, for a config
+	// that lacks what an entry with an error may set (spec 002, Incomplete
+	// chains).
+	Partial bool
 }
 
 // CheckConfig checks the config at n, the value of the field named path
@@ -800,7 +804,7 @@ func (cs *ConfigSchema) check(s *jsonschema.Schema, value any, n, key *source.No
 		return nil, err
 	}
 	dropped := slices.Concat(credentials, unknown)
-	if top := collapse(prune(ve, dropped, check.Required)); top != nil {
+	if top := collapse(prune(ve, dropped, check)); top != nil {
 		c.report(ks, value, top, nil)
 	}
 	if check.Required {
@@ -845,7 +849,7 @@ func (c *checker) oneMissing() {
 			n := c.entry(loc)
 			out[i].Position = finding.Position{File: n.File, Line: n.Line, Column: n.Column}
 			out[i].Message = fmt.Sprintf("%s%s is missing", c.prefix(loc), m)
-			out[i].At = nil
+			out[i].At, out[i].Where = nil, loc
 		}
 	}
 	c.out = out
@@ -863,18 +867,22 @@ func isCredential(v any) bool {
 }
 
 // prune drops from an error tree every error at or below one of the
-// dropped locations and, unless required, the errors of required and
-// dependentRequired. An anyOf or oneOf that fails is dropped as a whole when
+// dropped locations and, unless check.Required, the errors of required and
+// dependentRequired, with check.Partial also those of minProperties. An anyOf or oneOf that fails is dropped as a whole when
 // one of its branches fails only because of those. contains, minContains
 // and maxContains are kept as the library reports them. A wrapper whose
 // causes are all dropped is dropped too. It returns nil if nothing remains.
-func prune(e *jsonschema.ValidationError, dropped [][]string, required bool) *jsonschema.ValidationError {
+func prune(e *jsonschema.ValidationError, dropped [][]string, check ConfigCheck) *jsonschema.ValidationError {
 	if e == nil {
 		return nil
 	}
 	switch e.ErrorKind.(type) {
 	case *kind.Required, *kind.DependentRequired:
-		if !required {
+		if !check.Required {
+			return nil
+		}
+	case *kind.MinProperties:
+		if check.Partial {
 			return nil
 		}
 	}
@@ -890,7 +898,7 @@ func prune(e *jsonschema.ValidationError, dropped [][]string, required bool) *js
 	}
 	var causes []*jsonschema.ValidationError
 	for _, cause := range e.Causes {
-		if p := prune(cause, dropped, required); p != nil {
+		if p := prune(cause, dropped, check); p != nil {
 			causes = append(causes, p)
 		}
 	}
