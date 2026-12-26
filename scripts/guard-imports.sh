@@ -1,31 +1,42 @@
 #!/bin/sh
-# Checks, for every system gwr is built for, that gwr validate can neither
-# open a socket nor start a program (spec 001, criteria 9 and 19). Imports
-# alone miss a call through os or syscall, so the symbols each binary links
-# are checked as well, the packages outside the standard library that may
-# call the system directly are listed, and the one raw system call in the
-# repository is getattrlist on macOS.
+# Checks, for linux, darwin and windows on amd64 and arm64, and for the
+# binary that make build builds on this machine, that gwr validate can
+# neither open a socket nor start a program (spec 001, criteria 9 and 19):
+# - the packages behind gwr import no package that does either: net/http,
+#   crypto/tls, os/exec, plugin, golang.org/x/sys or golang.org/x/net;
+# - no package outside the standard library holds cgo, assembly, .syso or
+#   SWIG files, code that could call the system unseen;
+# - only internal/load, which reads stored names, and mousetrap, which
+#   comes with cobra, import syscall or unsafe, and the one raw system call
+#   in the non-test Go files below cmd and internal is getattrlist on macOS;
+# - no binary links a function that starts a program or opens a socket.
 set -eu
 
 forbidden='net/http|crypto/tls|os/exec|plugin|golang\.org/x/(sys|net)(/.*)?'
-symbols='(os\.StartProcess|syscall\.(forkExec|Exec|StartProcess|CreateProcess|CreateProcessAsUser|[Ss]ocket|[Cc]onnect|ConnectEx)|syscall\.\(\*(Lazy)?Proc\)\.Call|net\.\(\*Dialer\)\.DialContext)(\.abi0)?'
-# The packages outside the standard library that may import syscall or
-# unsafe: internal/load reads stored names, mousetrap comes with cobra.
+symbols='(os\.[Ss]tartProcess|syscall\.([Ff]orkExec|[Ee]xec|[Ss]tartProcess|[Cc]reateProcess|[Cc]reateProcessAsUser|[Ss]ocket|[Cc]onnect|[Cc]onnectEx)|syscall\.\(\*(Lazy)?Proc\)\.Call|net\.\(\*Dialer\)\.DialContext)(\.abi0)?'
 direct='github\.com/andreaseri/gatewright/internal/load (syscall|unsafe)|github\.com/inconshreveable/mousetrap (syscall|unsafe)'
 
 fail=0
+links() {
+	bad="$(go tool nm "$2" | awk '{print $NF}' | grep -x -E "$symbols" || true)"
+	if [ -n "$bad" ]; then echo "gwr for $1 can start a program or open a socket:"; echo "$bad"; fail=1; fi
+}
 mkdir -p bin/guard
 for os in linux darwin windows; do
-	bad="$(GOOS=$os go list -deps ./... | grep -x -E "$forbidden" || true)"
-	if [ -n "$bad" ]; then echo "gwr for $os depends on:"; echo "$bad"; fail=1; fi
-	bad="$(GOOS=$os CGO_ENABLED=1 go list -deps -f '{{if and (not .Standard) .CgoFiles}}{{.ImportPath}}{{end}}' ./... | grep -v '^$' || true)"
-	if [ -n "$bad" ]; then echo "gwr for $os uses cgo in:"; echo "$bad"; fail=1; fi
-	bad="$(GOOS=$os go list -deps -f '{{if not .Standard}}{{$p := .ImportPath}}{{range .Imports}}{{if or (eq . "syscall") (eq . "unsafe")}}{{$p}} {{.}}{{"\n"}}{{end}}{{end}}{{end}}' ./... | grep -v '^$' | grep -v -x -E "$direct" || true)"
-	if [ -n "$bad" ]; then echo "gwr for $os calls the system directly in:"; echo "$bad"; fail=1; fi
-	GOOS=$os GOARCH=amd64 CGO_ENABLED=0 go build -o "bin/guard/gwr-$os" ./cmd/gwr
-	bad="$(go tool nm "bin/guard/gwr-$os" | awk '{print $NF}' | grep -x -E "$symbols" || true)"
-	if [ -n "$bad" ]; then echo "gwr for $os can start a program or open a socket:"; echo "$bad"; fail=1; fi
+	for arch in amd64 arm64; do
+		t="$os/$arch"
+		bad="$(GOOS=$os GOARCH=$arch go list -deps ./... | grep -x -E "$forbidden" || true)"
+		if [ -n "$bad" ]; then echo "gwr for $t depends on:"; echo "$bad"; fail=1; fi
+		bad="$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f '{{if and (not .Standard) (or .CgoFiles .SFiles .SysoFiles .SwigFiles .SwigCXXFiles)}}{{.ImportPath}}{{end}}' ./... | grep -v '^$' || true)"
+		if [ -n "$bad" ]; then echo "gwr for $t holds cgo or code that is not Go in:"; echo "$bad"; fail=1; fi
+		bad="$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f '{{if not .Standard}}{{$p := .ImportPath}}{{range .Imports}}{{if or (eq . "syscall") (eq . "unsafe")}}{{$p}} {{.}}{{"\n"}}{{end}}{{end}}{{end}}' ./... | grep -v '^$' | grep -v -x -E "$direct" || true)"
+		if [ -n "$bad" ]; then echo "gwr for $t calls the system directly in:"; echo "$bad"; fail=1; fi
+		GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -o "bin/guard/gwr-$os-$arch" ./cmd/gwr
+		links "$t" "bin/guard/gwr-$os-$arch"
+	done
 done
+go build -o bin/guard/gwr-native ./cmd/gwr
+links "this machine, as make build builds it" bin/guard/gwr-native
 bad="$(grep -rn --include='*.go' -E 'Syscall' cmd internal | grep -v '_test\.go:' | grep -v 'syscall\.Syscall6(syscall\.SYS_GETATTRLIST, ' || true)"
 if [ -n "$bad" ]; then echo "gwr makes a raw system call:"; echo "$bad"; fail=1; fi
 exit "$fail"

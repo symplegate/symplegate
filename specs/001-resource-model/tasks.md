@@ -149,7 +149,7 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`; the other n
 | 6 | `plan-rate-limit-override` |
 | 7 | `policy-credential-literal`, `policy-credential-literal-masked` (with `expected.xml`); `TestCredentialValuesNeverAppear` in text, JSON and JUnit |
 | 8 | `contract-expired`, `contract-expired-strict`; `TestValidateExitCodesWithFindings` |
-| 9 | CI job `test-offline` (sandbox without network, and the traced sockets of the tests of `cmd/gwr`); `make guard-imports` for linux, darwin and windows (imports, cgo, direct system calls, and the socket functions each binary links) |
+| 9 | CI job `test-offline` (sandbox without network, and the traced sockets of the tests of `cmd/gwr`); `make guard-imports` for linux, darwin and windows on amd64 and arm64, and for the binary of `make build` (imports, cgo and code that is not Go, direct system calls, and the socket functions each binary links) |
 | 10 | `def-service-image-conflict`, `def-service-image-conflict-schema`, `schema-local-digest` |
 | 11 | `TestExportedSchemasAgreeWithTheGoldenCases`, `TestExportedDatesWithoutFormatAssertion`, `TestSchemaExportWritesTheFiles` |
 | 12 | `TestPerformance` |
@@ -159,7 +159,7 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`; the other n
 | 16 | `scope-pipe-host`, `scope-pipe-host-file`, `scope-pipe-host-group` |
 | 17 | `changed-override`, `changed-deleted-bound` (each with a contract that references neither group) |
 | 18 | `TestValidateExitCode2`, `TestScopeOrderOfExitCode2` |
-| 19 | `TestWithoutGit`; CI job `smoke`; `make guard-imports` for linux, darwin and windows (no `os/exec`, no direct system call, and no function each binary links starts a program); the traced programs of `test-offline` |
+| 19 | `TestWithoutGit`; CI job `smoke`; `make guard-imports` for linux, darwin and windows on amd64 and arm64, and for the binary of `make build` (no `os/exec`, no direct system call, and no function each binary links starts a program); the traced programs of `test-offline` |
 | 20 | `scope-group-env`, `TestScopeListForms` (findings and text summary) |
 | 21 | `group-owner-missing`, `valid-examples` |
 | 22 | `group-depth`, `group-segment`, `group-named-files`, `group-missing` |

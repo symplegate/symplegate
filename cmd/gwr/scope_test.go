@@ -286,9 +286,23 @@ func TestScopeSummaryOfPipedInputs(t *testing.T) {
 			"(scope: files platform/policy-definitions/gwr-jwt/1.0.0.yaml; environments: none)\n"},
 		{"an Environment", "valid-examples", []string{"-f", "platform/environments/prod.yaml"},
 			"(scope: files platform/environments/prod.yaml; environments: none)\n"},
+		{"a Policy", "changed-definition", []string{"-f", "platform/policies/strict-jwt.yaml"},
+			"(scope: files platform/policies/strict-jwt.yaml; environments: none)\n"},
+		{"a PolicyBinding", "scope-group-contracts", []string{"-f", "platform/policy-bindings/all.yaml"},
+			"(scope: files platform/policy-bindings/all.yaml; environments: none)\n"},
+		{"an Exemption", "exemption-replacement", []string{"-f", "platform/exemptions/swap.yaml"},
+			"(scope: files platform/exemptions/swap.yaml; environments: none)\n"},
+		{"a Ruleset", "file-references", []string{"-f", "platform/rulesets/api-style.yaml"},
+			"(scope: files platform/rulesets/api-style.yaml; environments: none)\n"},
+		{"a LabelDefinition", "valid-examples", []string{"-f", "-"},
+			"(scope: files <stdin>; environments: none)\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, _ := runCaseIn(t, "text", caseRepo(t, tt.repo), "", tt.args...)
+			stdin := ""
+			if tt.name == "a LabelDefinition" {
+				stdin = "apiVersion: gatewright.org/v1alpha1\nkind: LabelDefinition\nmetadata:\n  name: tier\nspec:\n  description: Service tier\n  values: [gold, silver]\n"
+			}
+			got, _ := runCaseIn(t, "text", caseRepo(t, tt.repo), stdin, tt.args...)
 			if !strings.HasSuffix(got, tt.want) {
 				t.Errorf("%q: output\n%s\nwant it to end with %q", tt.args, got, tt.want)
 			}

@@ -14,8 +14,9 @@ import (
 // the examples are copied to a directory with no .git above it, and the
 // run gives the result of the golden case. That gwr never starts a program,
 // also by an absolute path, is checked by make guard-imports
-// (scripts/guard-imports.sh) for linux, darwin and windows, and by the
-// trace of the test-offline job in CI.
+// (scripts/guard-imports.sh) for linux, darwin and windows on amd64 and
+// arm64 and for the binary of make build, and by the trace of the
+// test-offline job in CI.
 func TestWithoutGit(t *testing.T) {
 	dir := t.TempDir()
 	for d := dir; ; d = filepath.Dir(d) {

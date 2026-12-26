@@ -25,8 +25,9 @@ lint: go-version
 # gwr must not reach the network or start programs, such as git (spec 001).
 # The guard covers every package; narrow it to the packages behind validate
 # once a later command, such as push, needs the network.
-# gwr validate opens no socket and starts no program, for every system it is
-# built for (spec 001, criteria 9 and 19).
+# gwr validate opens no socket and starts no program: for linux, darwin and
+# windows on amd64 and arm64, and as make build builds it here (spec 001,
+# criteria 9 and 19).
 guard-imports: go-version
 	@sh scripts/guard-imports.sh
 
