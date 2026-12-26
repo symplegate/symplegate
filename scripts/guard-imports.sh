@@ -5,7 +5,9 @@
 # - the packages behind gwr import no package that does either: net/http,
 #   crypto/tls, os/exec, plugin, golang.org/x/sys or golang.org/x/net;
 # - no package outside the standard library holds cgo, assembly, .syso or
-#   SWIG files, code that could call the system unseen;
+#   SWIG files, code that could call the system unseen, or Go files that
+#   only a build with cgo compiles, which the binaries built without cgo
+#   leave out;
 # - only internal/load, which reads stored names, and mousetrap, which
 #   comes with cobra, import syscall or unsafe, and the one raw system call
 #   in the non-test Go files below cmd and internal is getattrlist on macOS;
@@ -29,6 +31,10 @@ for os in linux darwin windows; do
 		if [ -n "$bad" ]; then echo "gwr for $t depends on:"; echo "$bad"; fail=1; fi
 		bad="$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f '{{if and (not .Standard) (or .CgoFiles .SFiles .SysoFiles .SwigFiles .SwigCXXFiles)}}{{.ImportPath}}{{end}}' ./... | grep -v '^$' || true)"
 		if [ -n "$bad" ]; then echo "gwr for $t holds cgo or code that is not Go in:"; echo "$bad"; fail=1; fi
+		files='{{if not .Standard}}{{.ImportPath}} {{join .GoFiles " "}}{{end}}'
+		if [ "$(GOOS=$os GOARCH=$arch CGO_ENABLED=0 go list -deps -f "$files" ./...)" != "$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f "$files" ./...)" ]; then
+			echo "gwr for $t holds Go files that only a build with cgo compiles"; fail=1
+		fi
 		bad="$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f '{{if not .Standard}}{{$p := .ImportPath}}{{range .Imports}}{{if or (eq . "syscall") (eq . "unsafe")}}{{$p}} {{.}}{{"\n"}}{{end}}{{end}}{{end}}' ./... | grep -v '^$' | grep -v -x -E "$direct" || true)"
 		if [ -n "$bad" ]; then echo "gwr for $t calls the system directly in:"; echo "$bad"; fail=1; fi
 		GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -o "bin/guard/gwr-$os-$arch" ./cmd/gwr
