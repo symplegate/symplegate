@@ -156,7 +156,7 @@ func CompileConfig(n, key *source.Node, path string, units []finding.Unit, code 
 	}
 	loc := locator{root: n, start: key, base: path}
 	pre := checker{locator: loc, units: units, code: code}
-	notAllowed := pre.precheck(value).notAllowed
+	p := pre.precheck(value)
 	c := checker{locator: loc, units: units, code: code}
 	var ve *jsonschema.ValidationError
 	if err := m.schema.Validate(value); err != nil && !errors.As(err, &ve) {
@@ -170,7 +170,7 @@ func CompileConfig(n, key *source.Node, path string, units []finding.Unit, code 
 	// reported.
 	c.out = slices.DeleteFunc(c.out, func(v Violation) bool {
 		return slices.ContainsFunc(pre.out, func(p Violation) bool { return slices.Equal(p.Location, v.Location) }) ||
-			atOrBelow(v.Location, notAllowed)
+			atOrBelow(v.Location, p.notAllowed)
 	})
 	if out := append(c.out, pre.out...); len(out) > 0 {
 		return nil, out, nil
@@ -188,7 +188,7 @@ func CompileConfig(n, key *source.Node, path string, units []finding.Unit, code 
 		c.add(nil, c.field(nil), "%s: must be a valid JSON Schema of draft 2020-12", c.path(nil))
 		return nil, c.out, nil
 	}
-	return &ConfigSchema{s: s, raw: value, comp: comp, properties: map[string]*jsonschema.Schema{}}, nil, nil
+	return &ConfigSchema{s: s, raw: value, comp: comp, properties: map[string]*jsonschema.Schema{}, index: p.index}, nil, nil
 }
 
 // anchorPattern is the form of $anchor and $dynamicAnchor in draft 2020-12.
@@ -235,6 +235,7 @@ type schemaAt struct {
 type prechecker struct {
 	*checker
 	notAllowed [][]string
+	index      *markIndex
 }
 
 // precheck reports what draft 2020-12 allows but a configSchema must not
@@ -261,8 +262,8 @@ func (c *checker) precheck(value any) *prechecker {
 		at  finding.Position
 	}
 	declarations := map[string][]declaration{}
-	secrets := indexMarks(value).secrets()
-	p.credentialValues(value, secrets)
+	p.index = indexMarks(value)
+	secrets := p.index.secrets()
 	view := newMergeView(value)
 	for _, o := range objects {
 		for _, k := range slices.Sorted(maps.Keys(o.m)) {
@@ -304,6 +305,7 @@ func (c *checker) precheck(value any) *prechecker {
 			declarations[name] = append(declarations[name], declaration{l, position(c.value(l))})
 		}
 	}
+	p.credentialValues(value, secrets)
 	// A name declared twice is one finding at each later declaration in the
 	// file, except one in the same subschema, where $anchor and
 	// $dynamicAnchor may share it.
@@ -394,9 +396,10 @@ func (c *checker) precheck(value any) *prechecker {
 
 // credentialValues reports each credential value that the configSchema names
 // and that must be { credential: <path> } but is not: a default, const, or
-// item of enum or examples, or a part of one. A part of a reference that
-// stands where a branch marks the whole value is not reported. One finding
-// at the key says that the credential values cannot be found.
+// item of enum or examples, or a part of one. A part of a reference is not
+// reported where any subschema marks the value that is the reference, nor is
+// anything below a key that is not allowed. One finding at the key says that
+// the credential values cannot be found.
 func (p *prechecker) credentialValues(value any, secrets secrets) {
 	if secrets.tooMany {
 		p.add([]string{}, p.start, "%s: combines its subschemas in too many ways to find the credential values in it", p.base)
@@ -404,9 +407,9 @@ func (p *prechecker) credentialValues(value any, secrets secrets) {
 	for _, l := range secrets.certain {
 		reference := isCredential(valueAt(value, l))
 		for n := range l {
-			reference = reference || secrets.at[locKey(l[:n])] && isCredential(valueAt(value, l[:n]))
+			reference = reference || secrets.marked[locKey(l[:n])] && isCredential(valueAt(value, l[:n]))
 		}
-		if !reference {
+		if !reference && !atOrBelow(l, p.notAllowed) {
 			p.add(l, p.value(l), "%s: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential", p.path(l))
 		}
 	}

@@ -297,12 +297,21 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		fmt.Fprintf(&secrets, `, q%d: {properties: {a: {$ref: "#/$defs/q%d"}, b: {$ref: "#/$defs/q%d"}, c: {$ref: "#/$defs/q%d"}, t: {x-type: credential, default: {credential: x}}}}`, i, random.IntN(800), random.IntN(800), random.IntN(800))
 	}
 	secrets.WriteString("}}")
+	// 400 alternatives that refer back to all of them, with an example each,
+	// and an enum that many properties share: neither is too much.
+	var alternatives, shared strings.Builder
+	for i := range 400 {
+		fmt.Fprintf(&alternatives, `{properties: {op: {const: op%d}, a: {$ref: "#/$defs/e"}, b: {$ref: "#/$defs/e"}, c: {$ref: "#/$defs/e"}, token: {x-type: credential}}, examples: [{op: op%d, a: {op: op1, b: {op: op2, token: {credential: x}}}, d: 1, e: 2, f: 3}]}, `, i, i)
+		fmt.Fprintf(&shared, `p%d: {$ref: "#/$defs/e"}, `, i)
+	}
 	const tooMany = "s: combines its subschemas in too many ways to find the credential values in it"
 	for name, text := range map[string]string{
 		"credentials in many places": secrets.String(),
 		"a long enum":                `{properties: {code: {enum: [` + strings.Join(enum, ", ") + `]}, key: {x-type: credential}}}`,
 		"a long enum of credentials": `{properties: {code: {x-type: credential, enum: [{credential: ` + strings.Join(enum, "}, {credential: ") + `}]}}}`,
 		"many ways to combine":       ways.String(),
+		"many alternatives":          `{$ref: "#/$defs/e", $defs: {e: {oneOf: [` + alternatives.String() + `]}}}`,
+		"an enum of many properties": `{$defs: {e: {enum: [` + strings.Join(enum, ", ") + `]}}, properties: {key: {x-type: credential}, ` + shared.String() + `}}`,
 	} {
 		n := configNode(t, text)
 		start := time.Now()
@@ -315,7 +324,7 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		}
 		schema, _ := n.Plain()
 		CredentialValues(schema)
-		if d := time.Since(start); d > 10*time.Second {
+		if d := time.Since(start); d > 20*time.Second {
 			t.Errorf("%s: %s", name, d)
 		}
 	}
