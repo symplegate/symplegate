@@ -221,7 +221,7 @@ func (t *tree) match(abs, written string, paths *[]string) []level {
 				if !filepath.IsAbs(to) {
 					to = filepath.Join(parent, to)
 				}
-				next = filepath.Clean(to)
+				next = to
 			}
 			for i := range levels {
 				levels[i].spelling = true

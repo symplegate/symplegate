@@ -917,6 +917,14 @@ func TestFilesLinkTargets(t *testing.T) {
 		})
 		wantFiles(t, "groups/billing/files/x.yaml", changedRun(t, "groups/billing/files/x.yaml\n"), []string{"groups/billing/group.yaml"})
 	})
+	t.Run("line through a link outside the inputs' paths with an absolute target", func(t *testing.T) {
+		owner := strings.Replace(filesGroup("files/a.yaml"), "owner: team-billing@example.com", "owner: Team <team-billing@example.com>", 1)
+		dir := filesRepo(t, map[string]string{"groups/billing/group.yaml": owner, "groups/billing/files/a.yaml": filesOpenAPI})
+		symlink(t, filepath.Join(dir, "groups", "billing"), "cur")
+		for _, l := range []string{"cur/group.yaml", "cur/files/a.yaml", "cur"} {
+			wantFiles(t, l, changedRun(t, l+"\n"), []string{"groups/billing/group.yaml"})
+		}
+	})
 	t.Run("input path through a link in another letter case", func(t *testing.T) {
 		sales := strings.NewReplacer("name: billing", "name: sales", "invoices.example.com", "sales.example.com", "owner: team-billing@example.com", "owner: Team <team-sales@example.com>").Replace(filesGroup("../../lnk/files/x.yaml"))
 		filesRepo(t, map[string]string{
