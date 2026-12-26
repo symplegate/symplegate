@@ -5,11 +5,13 @@ package canonical
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // YAML writes a tree of map[string]any, []any, string, bool, json.Number and
@@ -22,6 +24,10 @@ func YAML(tree any) ([]byte, error) {
 	}
 	return w.Bytes(), nil
 }
+
+// maxKey is how long a key in quotes may be: YAML reads no longer one that
+// stands on one line with its value.
+const maxKey = 1024
 
 type writer struct {
 	bytes.Buffer
@@ -44,7 +50,12 @@ func (w *writer) value(v any, indent int, inItem bool) {
 		}
 		for i, key := range slices.Sorted(maps.Keys(v)) {
 			pad(i)
-			w.WriteString(quote(key) + ":")
+			k := quote(key)
+			if utf8.RuneCountInString(k) > maxKey {
+				w.err = errors.New("canonical YAML: a key is longer than a line may hold")
+				return
+			}
+			w.WriteString(k + ":")
 			if nested(v[key]) {
 				w.WriteString("\n")
 				w.value(v[key], indent+2, false)

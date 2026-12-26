@@ -132,3 +132,17 @@ func TestYAMLReadsBack(t *testing.T) {
 		}
 	}
 }
+
+// YAML reads no longer key on the line of its value, although the library
+// here does.
+func TestYAMLKeyLength(t *testing.T) {
+	for key, ok := range map[string]bool{
+		strings.Repeat("ä", 1022): true, strings.Repeat("a", 1023): false, strings.Repeat(`"`, 511): true, strings.Repeat(`"`, 512): false,
+	} {
+		if _, err := YAML(map[string]any{key: "v"}); (err == nil) != ok {
+			t.Errorf("a key of %d bytes: %v", len(key), err)
+		} else if err != nil && strings.Contains(err.Error(), key[:20]) {
+			t.Errorf("the error holds the key: %v", err)
+		}
+	}
+}
