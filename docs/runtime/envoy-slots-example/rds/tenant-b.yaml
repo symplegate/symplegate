@@ -1,0 +1,30 @@
+# /etc/envoy/generated/rds/tenant-b.yaml
+#
+# Routes of the group tenant-b with all its policies. A new limit, a new policy or a
+# new route changes only this file.
+resources:
+  - "@type": type.googleapis.com/envoy.config.route.v3.RouteConfiguration
+    name: tenant-b
+    virtual_hosts:
+      - name: app-b
+        domains: [b.example.com]
+        typed_per_filter_config:             # chain of the API, applies to every route
+          slot-01:
+            "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute
+            filter_chain:
+              filters:
+                - name: gwr-rate-limit
+                  typed_config:
+                    "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                    stat_prefix: tenant-b---app-b---gwr-rate-limit
+                    token_bucket: { max_tokens: 100, tokens_per_fill: 100, fill_interval: 1s }
+                    filter_enabled: { default_value: { numerator: 100, denominator: HUNDRED } }
+                    filter_enforced: { default_value: { numerator: 100, denominator: HUNDRED } }
+        routes:
+          - name: "tenant-b:app-b default"
+            match: { prefix: / }
+            route:
+              cluster: upstream---tenant-b---app-b
+              timeout: 15s
+              host_rewrite_literal: httpbin.org
+              append_x_forwarded_host: true

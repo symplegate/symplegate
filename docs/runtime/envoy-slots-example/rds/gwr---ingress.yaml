@@ -1,0 +1,29 @@
+# /etc/envoy/generated/rds/gwr---ingress.yaml
+#
+# Routes of the public listener: one virtual host per API host, which passes the
+# request on to the HCM of the API's group. An unknown host gets 404.
+resources:
+  - "@type": type.googleapis.com/envoy.config.route.v3.RouteConfiguration
+    name: gwr---ingress
+    virtual_hosts:
+      - name: tenant-a---app-a
+        domains: [a.example.com]
+        routes:
+          - match: { prefix: / }
+            route:
+              cluster: hcm---tenant-a
+              timeout: 0s                    # no timeout here, the route of the group decides
+      - name: tenant-b---app-b
+        domains: [b.example.com]
+        routes:
+          - match: { prefix: / }
+            route:
+              cluster: hcm---tenant-b
+              timeout: 0s                    # no timeout here, the route of the group decides
+      - name: tenant-c---app-c
+        domains: [c.example.com]
+        routes:
+          - match: { prefix: / }
+            route:
+              cluster: hcm---tenant-c
+              timeout: 0s                    # no timeout here, the route of the group decides

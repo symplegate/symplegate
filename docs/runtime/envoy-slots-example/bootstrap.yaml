@@ -1,0 +1,24 @@
+# /etc/envoy/generated/bootstrap.yaml
+#
+# Static part of the configuration. Listeners, clusters and routes come from the
+# files next to it, which Envoy watches and reloads when they are replaced.
+node:
+  id: main
+  cluster: main-example
+
+admin:                                       # Unix socket only, never a TCP port
+  address:
+    pipe: { path: /var/run/envoy/admin.sock, mode: 432 }   # 0660
+
+bootstrap_extensions:
+  - name: envoy.bootstrap.internal_listener   # needed for the internal listeners of the groups
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener
+
+dynamic_resources:
+  lds_config:
+    resource_api_version: V3
+    path_config_source: { path: /etc/envoy/generated/lds.yaml }
+  cds_config:
+    resource_api_version: V3
+    path_config_source: { path: /etc/envoy/generated/cds.yaml }
