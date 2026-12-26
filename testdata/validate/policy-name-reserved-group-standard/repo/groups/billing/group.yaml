@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policies:
+    gwr-jwt: { ref: headers@1 }  # the name of a standard policy

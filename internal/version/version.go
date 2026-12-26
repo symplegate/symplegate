@@ -13,19 +13,17 @@ import (
 // version, of go install …@v1.4.0 as well as of a build from the tagged
 // commit.
 func Phrase() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return phrase("")
-	}
-	return phrase(info.Main.Version)
+	info, _ := debug.ReadBuildInfo()
+	return phrase(info)
 }
 
-// phrase reads the version of the main module. That of a build between two
-// releases, a pseudo-version, or from a changed working tree, with
-// +dirty, is no version: it would change the messages with every commit.
-func phrase(v string) string {
-	if !semver.IsValid(v) || module.IsPseudoVersion(v) || semver.Build(v) != "" {
+// phrase reads the version of the main module; info is nil if the build
+// records nothing. That of a build between two releases, a pseudo-version,
+// or from a changed working tree, with +dirty, is no version: it would
+// change the messages with every commit.
+func phrase(info *debug.BuildInfo) string {
+	if info == nil || !semver.IsValid(info.Main.Version) || module.IsPseudoVersion(info.Main.Version) || semver.Build(info.Main.Version) != "" {
 		return "this version of gwr"
 	}
-	return "gwr " + v
+	return "gwr " + info.Main.Version
 }

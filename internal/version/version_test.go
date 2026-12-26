@@ -1,6 +1,9 @@
 package version
 
-import "testing"
+import (
+	"runtime/debug"
+	"testing"
+)
 
 func TestPhrase(t *testing.T) {
 	const none = "this version of gwr"
@@ -15,9 +18,12 @@ func TestPhrase(t *testing.T) {
 		"(devel)": none,
 		"":        none,
 	} {
-		if got := phrase(v); got != want {
+		if got := phrase(&debug.BuildInfo{Main: debug.Module{Version: v, Sum: "v9.9.9"}}); got != want {
 			t.Errorf("%q: %q, want %q", v, got, want)
 		}
+	}
+	if got := phrase(nil); got != none {
+		t.Errorf("without build info: %q, want %q", got, none)
 	}
 	if got := Phrase(); got != none {
 		t.Errorf("in a test: %q, want %q", got, none)
