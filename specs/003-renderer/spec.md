@@ -661,7 +661,8 @@ If the slots prove unsuitable, only the step from adapter output to files change
 | --- | --- | --- |
 | concept | Custom Policy Contract (JSON document, filter state instead of dynamic metadata, no route metadata), delivery and file table without ECDS, `--mode validate`, no `onFailure` for `wasm`, A-02 through `gwr-client-contract`, open decisions 25 and 26 | in this pull request |
 | 001 | pointer to `API_ROUTE_PATH`; the pointer to the values of `needs` and `DEF_NEEDS` is already there | in this pull request |
-| 001 | schemas: `Gateway` and `GatewayOverride` as the eleventh and twelfth kind, both platform kinds (spec 011), `Environment.spec.services` (V1), `apis.<name>.hostHeader`; the findings above are added to `gwr validate` | with the implementation of this spec |
+| 001 | schemas: `Gateway` and `GatewayOverride` as the eleventh and twelfth kind, both platform kinds (spec 011) | in spec 001 |
+| 001 | schemas: `Environment.spec.services` (V1), `apis.<name>.hostHeader`; the findings above are added to `gwr validate` | with the implementation of this spec |
 | 002 | `client-identity` as filter state; `GATEWAY_*` and `RENDER_*` findings that `validate` reports | in this pull request |
 | 004 | JSON inside a scalar when replacing placeholders; Wasm modules referenced by RDS files | in this pull request |
 | 005 | examples with route files instead of ECDS; extended placeholder rule; two open questions answered | in this pull request |

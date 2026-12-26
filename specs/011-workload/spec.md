@@ -108,7 +108,7 @@ spec:
 | `listener.trustedProxies` | no | 1 | see spec 003 (decided) |
 | `listener.maxConnections` | no | 10000 | connections of clients that Envoy accepts at the same time; more are closed at once |
 | `bundle.repository` | yes | – | repository the agent follows (spec 005); `--bundle` appends its name |
-| `bundle.allowedSources` | no | `[]` | prefixes of further repositories, needed for Wasm modules (spec 004) |
+| `bundle.allowedSources` | no | `[]` | further repositories, each with everything below it, needed for Wasm modules (see Agent configuration, Sources) |
 | `envoy.image`, `envoy.digest` | yes | – | official image; its tag is the version (`v1.40.2`) |
 | `envoy.maxSubscriptions` | no | 60 | see File subscriptions |
 | `agent.image`, `agent.digest` | yes | – | its tag is the release version (spec 004) |
@@ -618,7 +618,7 @@ For findings about a gateway, the `Gateway` takes the place of `group.yaml` and 
 - `GATEWAY_SERVICE_MISSING` is not reported for a bundle while an item of its `policyContainers` has a finding, or a definition named there is left out by the load stage or has a `SCHEMA` finding in its `implementation`.
 - A rule that reads a value that a `SCHEMA` finding leaves out is skipped; a default never takes its place. A key of `resources.services` or `logging.policies` whose value has a `SCHEMA` finding is not checked either (decided, Andreas, 2026-12-26).
 - While `bundles` is unknown because of a `SCHEMA` finding, an override that names a bundle is not merged, and no rule that reads the merged result runs for the gateway in the environments to which such an override applies (decided, Andreas, 2026-12-26).
-- If the load stage leaves out an override whose identity can be read, or a `SCHEMA` finding leaves out its `spec`, no rule that reads the merged result runs for the environments and bundles it applies to. The rules on the `Gateway` as it is and those on `apis` and `bundles` still run.
+- If the load stage leaves out an override whose identity can be read, or a `SCHEMA` finding leaves out its `spec`, no rule that reads the merged result runs for the environments and bundles it applies to. As in spec 002, the load stage leaves a resource out only if it leaves out every document with its identity: a copy with `LOAD_DUPLICATE` next to one that is used hides nothing (decided, Andreas, 2026-12-26). The rules on the `Gateway` as it is and those on `apis` and `bundles` still run.
 - `SCOPE_UNCHECKED` hides nothing.
 
 ## Acceptance criteria
