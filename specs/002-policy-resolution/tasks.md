@@ -19,12 +19,12 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 
 ## Labels, selectors and bindings
 
-- [ ] `internal/selector`: parse the short form `<value>`, `In`, `NotIn`, `Exists`, `DoesNotExist`, `Under`; match against a label map; fuzz test
-- [ ] Effective labels per API and environment, built-in labels including `gatewright.org/version`
-- [ ] Findings `LABEL_VALUE`, `LABEL_RESERVED`, `LABEL_MISSING`, `SELECTOR_SYNTAX`, `SELECTOR_VALUE`, also for the selector of a `Ruleset`
-- [ ] Match platform bindings and the bindings of every group on the API's group path per environment
-- [ ] `environments: []` is none in a binding, an exemption and a contract (spec 001 first)
-- [ ] Findings `BINDING_EMPTY`, `BINDING_PHASE`, `BINDING_ONEOF_CATEGORY`, `BINDING_NO_MATCH`
+- [x] `internal/selector`: parse the short form `<value>`, `In`, `NotIn`, `Exists`, `DoesNotExist`, `Under`; match against a label map; fuzz test
+- [x] Effective labels per API and environment, built-in labels including `gatewright.org/version`
+- [x] Findings `LABEL_VALUE`, `LABEL_RESERVED`, `LABEL_MISSING`, `SELECTOR_SYNTAX`, `SELECTOR_VALUE`, also for the selector of a `Ruleset`
+- [x] Match platform bindings and the bindings of every group on the API's group path per environment
+- [x] `environments: []` is none in a binding, an exemption and a contract (spec 001 first)
+- [x] Findings `BINDING_EMPTY`, `BINDING_PHASE`, `BINDING_ONEOF_CATEGORY`, `BINDING_NO_MATCH`
 
 ## Instances
 

@@ -14,7 +14,9 @@ internal/schema/         # spec 001; adds the merge view of a configSchema: whic
 internal/resolve/
   resolve.go             # entry point, one model per environment and slice
   labels.go              # effective labels
-  bindings.go            # binding selection per API and environment, incomplete reach
+  selectors.go           # selectors against the label definitions, with their problems
+  bindings.go            # bindings with their selector, reach and environments
+  unresolved.go          # groups whose APIs cannot be resolved
   entries.go             # collect entries per route chain in the order of the cascade
   instances.go           # group, versions, ids, directions, phases, drop
   xmerge.go              # x-merge engine on configuration values, provenance
