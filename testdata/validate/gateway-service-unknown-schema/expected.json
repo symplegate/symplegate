@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.finance.yaml",
+      "line": 4,
+      "column": 40,
+      "message": "resources.services.nope: must be a map"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 8
+  }
+}

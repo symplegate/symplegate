@@ -8,6 +8,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/merge"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/source"
 )
 
 // GatewayVariant is a Gateway as it is or, in an environment, merged with
@@ -141,7 +142,28 @@ func (bl *builder) mergeGateway(g *load.Resource, overrides []*load.Resource) *m
 		out = append(out, over...)
 	}
 	s := bl.source(g)
-	s.Root = withSpec(g.Doc.Root, spec)
+	s.Root = withSpec(g.Doc.Root, without(spec, "apis", "bundles"))
 	s.Unknown = model.Unknown(out)
-	return model.Decode(s).(*model.Gateway)
+	v := model.Decode(s).(*model.Gateway)
+	// No override can change these two. Decoding the bundles again for every
+	// bundle with an override would take time and memory in the square of
+	// their number.
+	base := bl.base.Gateways[g.ID.Name]
+	v.APIs, v.Bundles = base.APIs, base.Bundles
+	return v
+}
+
+// without returns a copy of a map without some of its keys.
+func without(n *source.Node, keys ...string) *source.Node {
+	if n == nil || n.Kind != source.Mapping {
+		return n
+	}
+	out := *n
+	out.Content = nil
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if !slices.Contains(keys, n.Content[i].Value) {
+			out.Content = append(out.Content, n.Content[i], n.Content[i+1])
+		}
+	}
+	return &out
 }

@@ -268,8 +268,10 @@ func gatewayRepositoryDuplicate(ix *index.Index, _ *index.RuleContext) []finding
 // gatewayCA checks the file that agent.ca of a gateway names.
 func (f *files) gatewayCA(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	ca, units := ix.Gateway.Agent.V.CA, ix.Gateway.Units
-	out := f.check(ca.Node, ca.Path, units, codePolicyFileNotFound)
-	if len(out) > 0 || !ca.Set() {
+	if !ca.Set() {
+		return nil
+	}
+	if out := f.check(ca.Node, ca.Path, units, codePolicyFileNotFound); len(out) > 0 {
 		return out
 	}
 	res, ok := f.lookup(ca.Node)

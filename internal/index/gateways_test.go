@@ -100,6 +100,15 @@ func TestGatewayVariants(t *testing.T) {
 			"e":  gatewayText("edge", "  bundles: {}\n"),
 			"o1": gatewayOverride("gateway: main, environment: prod, bundle: a", "{ replicas: 2 }")},
 			[]string{"edge - -", "main - 1"}, []string{"edge - -", "main - 1 unsure"}, []string{"edge - -", "main - 1"}},
+		{"bundles that are not known, with one for a bundle left out", map[string]string{
+			"m": gatewayText("main", "  bundles: {}\n  replicas: 1\n"),
+			"o": strings.Replace(gatewayOverride("gateway: main, bundle: a", "{ replicas: 2 }"), "v1alpha1", "v1", 1)},
+			[]string{"main - 1"}, []string{"main - 1 unsure"}, []string{"main - 1 unsure"}},
+		{"left out for another gateway", map[string]string{
+			"m": gatewayText("main", "  replicas: 1\n"),
+			"e": gatewayText("edge", ""),
+			"o": strings.Replace(gatewayOverride("gateway: edge, environment: prod", "{ replicas: 2 }"), "v1alpha1", "v1", 1)},
+			[]string{"edge - -", "main - 1"}, []string{"edge - - unsure", "main - 1"}, []string{"edge - -", "main - 1"}},
 		{"a bundle left out by a finding", map[string]string{
 			"m": gatewayText("main", "  bundles: { a: { groups: 5 }, b: { groups: [x] } }\n"),
 			"o": gatewayOverride("gateway: main, bundle: a", "{ replicas: 2 }")},
