@@ -22,11 +22,19 @@
       "file": "platform/gateways/e.yaml",
       "line": 6,
       "column": 25,
+      "message": "bundle.repository: gateway c has the same repository"
+    },
+    {
+      "code": "GATEWAY_REPOSITORY_DUPLICATE",
+      "severity": "error",
+      "file": "platform/gateways/e.yaml",
+      "line": 6,
+      "column": 25,
       "message": "bundle.repository: it lies below the repository of gateway b"
     }
   ],
   "summary": {
-    "errors": 3,
+    "errors": 4,
     "warnings": 0,
     "files": 10
   }

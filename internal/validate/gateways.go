@@ -221,9 +221,9 @@ func gatewayEnvoyMemory(ix *index.Index, _ *index.RuleContext) []finding.Finding
 	return []finding.Finding{f}
 }
 
-// gatewayRepositoryDuplicate reports every gateway whose bundle.repository
-// is that of an earlier one or lies below or above it, naming the first of
-// them. An override for a bundle cannot change it, so it is the same in
+// gatewayRepositoryDuplicate reports every pair of gateways of which one has
+// the bundle.repository of the other or one below it, at the later gateway.
+// An override for a bundle cannot change it, so it is the same in
 // every bundle of the environment.
 func gatewayRepositoryDuplicate(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	type use struct {
@@ -253,13 +253,12 @@ func gatewayRepositoryDuplicate(ix *index.Index, _ *index.RuleContext) []finding
 	}
 	var out []finding.Finding
 	for i, u := range uses {
-		first := slices.IndexFunc(uses[:i], func(e use) bool {
-			return gateway.Covers(e.repository, u.repository) || gateway.Covers(u.repository, e.repository)
-		})
-		if first >= 0 {
-			f, other := message(u, uses[first]), message(uses[first], u)
-			f.Other = &other
-			out = append(out, f)
+		for _, e := range uses[:i] {
+			if gateway.Covers(e.repository, u.repository) || gateway.Covers(u.repository, e.repository) {
+				f, other := message(u, e), message(e, u)
+				f.Other = &other
+				out = append(out, f)
+			}
 		}
 	}
 	return out
