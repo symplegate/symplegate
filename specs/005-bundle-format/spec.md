@@ -222,7 +222,7 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 Signing and verification are optional and set per environment (decided). Details are in [spec 007](../007-artifact-signing/spec.md).
 
 - **Format (decided):** a Sigstore bundle as written by cosign 3 over the digest of the bundle manifest, stored as an OCI 1.1 referrer whose `subject` is the bundle.
-- **Signing (decided):** `gwr` does not sign. The pipeline runs `push --hold`, signs the printed digest with `cosign sign`, using a key file, a KMS key, Vault Transit or keyless, and then runs `push --existing <tag> --platform <path>`. That call verifies the signature against `trust.verify.bundle` of the bundle's `Environment` among the platform inputs and only then moves the environment tag; failure: `PUSH_SIGNATURE_INVALID`.
+- **Signing (decided):** `gwr` does not sign. The pipeline runs `push --hold`, signs the printed digest with `cosign sign`, using a key file, a KMS key, Vault Transit or keyless, and then runs `push --existing <tag> --platform <path>`. That call verifies the signature against `trust.verify.bundle` of the bundle's `Environment` among the platform inputs and only then moves the environment tag; failure: `PUSH_SIGNATURE_INVALID`. Under `warn` it moves the tag and reports the code as a warning; without `--platform`, or without that `Environment` among the inputs, it ends with exit code 2 (proposal, spec 007).
 - **Required:** if the manifest has `signature.required: true`, `push` without `--hold` fails with `PUSH_SIGNATURE_REQUIRED` before uploading anything. Otherwise a single `push` uploads and moves the tag, unsigned.
 - **Verification:** the agent verifies the signature before it reads any other content, against the signers and with the mode of `trust.verify.bundle` in its configuration: `enforce` refuses a bundle without a valid signature, `warn` applies it and reports a warning, and without `trust.verify.bundle` or with `mode: off` nothing is checked.
 - A signed receipt follows later (spec 007, I-11).
@@ -282,7 +282,7 @@ The staged order and the rollback in step 10 are tested (spec 004). File-based x
 | `PUSH_TAG_CONFLICT` | error | `push` | immutable tag exists with a different digest |
 | `PUSH_SIGNATURE_REQUIRED` | error | `push` | `signature.required: true` but no `--hold` |
 | `PUSH_AGENT_VERSION` | error | `push --check-agents` | an agent with a recent presence record is older than the bundle's `agent.minVersion` (optional check, spec 004, Status records) |
-| `PUSH_SIGNATURE_INVALID` | error | `push --existing` | the existing bundle has no valid signature from the environment's bundle signers |
+| `PUSH_SIGNATURE_INVALID` | error, warning under `warn` | `push --existing` | the existing bundle has no valid signature from the environment's bundle signers (spec 007) |
 | `PUSH_STATUS_SIGNATURE` | warning | `push --wait` | a status record has no valid signature from the `status` signers; under `enforce` it does not count (V1, spec 007) |
 | `PROMOTION_REQUIRED` | error | `push` | `promotion.after` set but no `--promoted-from` |
 | `PROMOTION_RECEIPT` | error | `push` | no readable receipt in `--promoted-from` |
