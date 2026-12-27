@@ -298,7 +298,7 @@ spec:
     filter: envoy.filters.http.local_ratelimit
 ```
 
-For custom policies only the `implementation` block changes:
+For custom policies only the `implementation` block changes; one that reads the body also declares it, for the `extProc` example with `capabilities: [reads-body, can-reject]` (`DEF_NEEDS`, spec 003):
 
 ```yaml
 # Wasm module in the gateway

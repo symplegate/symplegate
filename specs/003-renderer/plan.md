@@ -67,7 +67,7 @@ test/e2e/render/       # tests with a running Envoy
 ```go
 // internal/schema: what gwr validate and the resolver need to know
 type Adapter struct {
-    Name       string        // implementation.filter, or wasm, extProc, extAuthz
+    Name       string        // implementation.filter, or wasm, extProc
     Directions []string
     Single     bool          // can act in one of two directions alone
     Config     *ConfigSchema // nil for the types without a filter
@@ -95,7 +95,7 @@ type input struct {
 
 ## Slots
 
-- `sequence(chain) []part` orders and splits the filters of one route, `align(a, b) []int` is the longest common subsequence with the tie rules of the spec, and `assign(routes [][]part)` gives the slots. They work on ids only and know nothing about Envoy, so they are tested with generated chains and against a search through all splits.
+- `sequence(chain) []part` orders and splits the filters of one route, with `align(a, b) []int`, the longest common subsequence with the tie rules of the spec. `assign(routes [][]part)` gives the slots: it keeps a graph of which filter runs before which, adds one route after another and sorts the graph at the end. They know nothing about Envoy, so they are tested with generated chains and against a search through all splits.
 - The number of ids per route is small (under 20), so the quadratic longest common subsequence is sufficient.
 - Whether an instance is split is decided for every route on its own. A whole filter and its halves are different filters for `assign`.
 - Equality of two filters is decided on the deterministic binary encoding of the proto message.
