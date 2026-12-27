@@ -29,6 +29,8 @@
 # - internal/bundle, which the agent links as well, depends on nothing but the
 #   standard library, internal/canonical and the comparison of versions (spec
 #   005, plan);
+# - internal/bundle/sign depends on nothing but the standard library (spec 007,
+#   plan);
 # - only internal/registry and its registry for tests import net/http or
 #   oras-go, and gwr does not depend on the latter (spec 005, plan).
 set -eu
@@ -91,5 +93,6 @@ binaries "this machine, as make build builds it,"
 report "gwr makes a raw system call:" "$(grep -rn --include='*.go' -E 'Syscall' cmd internal | grep -v '_test\.go:' | grep -v 'syscall\.Syscall6(syscall\.SYS_GETATTRLIST, ' || true)"
 report "a program is started in:" "$(grep -rn --include='*.go' -E 'StartProcess|ForkExec|syscall\.Exec' cmd internal | grep -v '_test\.go:' || true)"
 report "internal/bundle depends on:" "$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle | grep -v -x -E "$own/internal/(bundle|canonical)|golang\.org/x/mod/semver" || true)"
-report "gwr depends on the registry for tests:" "$(go list -deps ./cmd/gwr | grep -E "^$own/internal/registry/registrytest$" || true)"
+report "internal/bundle/sign depends on:" "$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle/sign | grep -v -x "$own/internal/bundle/sign" || true)"
+report "gwr depends on a package for tests:" "$(go list -deps ./cmd/gwr | grep -E "^$own/internal/(registry/registrytest|bundle/sign/signtest)$" || true)"
 exit "$fail"
