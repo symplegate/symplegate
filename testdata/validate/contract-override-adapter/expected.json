@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/orders-app.yaml",
+      "line": 7,
+      "column": 26,
+      "message": "overrides.requests: must be at most 4294967295 (adapter envoy.filters.http.local_ratelimit) (in prod, test)"
+    },
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/orders-batch.yaml",
+      "line": 7,
+      "column": 21,
+      "message": "overrides.per: does not have the required form (adapter envoy.filters.http.local_ratelimit) (in prod, test)"
+    },
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "apis.orders.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:orders default (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 1,
+    "files": 7
+  }
+}

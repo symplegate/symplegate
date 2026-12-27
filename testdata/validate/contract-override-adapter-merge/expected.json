@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "apis.orders.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:orders default (in prod)"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-rate-limit.yaml",
+      "line": 9,
+      "column": 187,
+      "message": "interface.configSchema.properties.burst.x-merge: intersect needs type: array"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 4
+  }
+}

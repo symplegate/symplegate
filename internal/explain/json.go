@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/report"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -256,7 +257,7 @@ func (a *API) contract(c *resolve.Contract) jsonContract {
 		}
 	}
 	if c.Limit != nil {
-		out.RateLimit = newConfig(a.Knowledge, resolve.RateLimitName, c.Limit.Value, nil).print()
+		out.RateLimit = newConfig(a.Knowledge, index.RateLimitName, c.Limit.Value, nil).print()
 	}
 	return out
 }

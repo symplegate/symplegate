@@ -1,6 +1,7 @@
 package index
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/andreaseri/gatewright/internal/finding"
@@ -53,8 +54,14 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 		}
 		return nil, out
 	}
+	if a.Name == contractLimit {
+		if l, name := ix.limitAdapter(); l != nil && name != requestLimit {
+			add(schema.CodeDefAdapterSchema, im.Filter.Node, im.Filter.Path+": the adapter "+a.Name+" needs the filter "+requestLimit+" in the definition "+l.ID.Name+", but version "+l.ID.Version+" has "+name)
+			out[0].Units = append(slices.Clone(d.Units), l.Units...)
+		}
+	}
 	if !d.Interface.Set() {
-		return a, nil
+		return a, out
 	}
 	if directions := d.Interface.V.Directions; directions.Set() {
 		seen, unknown := map[string]bool{}, false
@@ -84,4 +91,30 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 		out = append(out, p.Finding)
 	}
 	return a, out
+}
+
+// RateLimitName is the standard policy whose configSchema describes the
+// limits of plans and contracts (spec 001, Plans and contracts).
+const RateLimitName = "gwr-rate-limit"
+
+// The adapter that limits every client by its plan or contract, and the one
+// whose definition describes these limits (spec 003, What DEF_ADAPTER_SCHEMA
+// compares).
+const (
+	contractLimit = "gwr.contract_rate_limit"
+	requestLimit  = "envoy.filters.http.local_ratelimit"
+)
+
+// limitAdapter returns the definition that describes the limits of plans and
+// contracts and the name of its adapter, or nil if either is not known.
+func (ix *Index) limitAdapter() (*model.PolicyDefinition, string) {
+	d, st := ix.HighestDefinition(RateLimitName)
+	if st != Found || !d.Implementation.Set() {
+		return nil, ""
+	}
+	a := schema.AdapterOf(d.Implementation.V.Type.V, d.Implementation.V.Filter.V)
+	if a == nil {
+		return nil, ""
+	}
+	return d, a.Name
 }
