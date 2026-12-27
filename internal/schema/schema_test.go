@@ -204,6 +204,7 @@ var layers = []string{
 	"gatewayoverride.json#/properties/spec",
 	"gatewayoverride.json#/then",
 	"group.json#/$defs/required",
+	"group.json#/properties/metadata",
 	"groupoverride.json#/$defs/notNull",
 	"groupoverride.json#/properties/spec",
 	"policy.json#/properties/spec",

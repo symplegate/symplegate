@@ -1,30 +1,33 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PolicyDefinition",
-  "description": "One version of a policy type: its interface and its implementation (spec 001).",
+  "description": "One version of a policy: what it offers to teams, and how the gateway carries it out.",
+  "$comment": "Spec 001.",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "const": "gatewright.org/v1alpha1" },
-    "kind": { "const": "PolicyDefinition" },
+    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "kind": { "description": "The kind of the resource: PolicyDefinition.", "const": "PolicyDefinition" },
     "metadata": {
+      "description": "The name and the version of the definition, and its labels.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "version"],
       "properties": {
-        "name": { "type": "string" },
-        "version": { "$ref": "#/$defs/version" },
-        "labels": { "$ref": "policy.json#/$defs/labels" }
+        "name": { "description": "The name of the policy: lower-case letters, digits and hyphens, at most 63 characters. Names that start with gwr- belong to the policies that Gatewright ships.", "type": "string" },
+        "version": { "description": "The version of this definition, as MAJOR.MINOR.PATCH without leading zeros. An entry with @1 uses the highest version 1.x.", "$ref": "#/$defs/version" },
+        "labels": { "description": "Labels for information, key to value. Selectors do not read them.", "$ref": "policy.json#/$defs/labels" }
       }
     },
     "spec": {
+      "description": "What the policy offers to teams, and how the gateway carries it out.",
       "type": "object",
       "additionalProperties": false,
       "required": ["interface", "implementation"],
       "properties": {
-        "interface": { "$ref": "#/$defs/interface" },
-        "implementation": { "$ref": "#/$defs/implementation" }
+        "interface": { "description": "What teams see of the policy: its category, directions, phases, capabilities and settings.", "$ref": "#/$defs/interface" },
+        "implementation": { "description": "How the gateway carries out the policy: with a built-in filter, a Wasm module or a service.", "$ref": "#/$defs/implementation" }
       }
     }
   },
@@ -60,39 +63,42 @@
       "additionalProperties": false,
       "required": ["category", "directions", "capabilities", "configSchema"],
       "properties": {
-        "category": { "$ref": "#/$defs/category" },
-        "directions": { "$ref": "#/$defs/directions" },
+        "category": { "description": "What kind of work the policy does. A binding that requires a category accepts only definitions of that category.", "$ref": "#/$defs/category" },
+        "directions": { "description": "The directions in which the policy can run: request, response or both. An entry can limit the policy to some of them.", "$ref": "#/$defs/directions" },
         "defaultPhase": {
-          "description": "Which phases exist is checked by DEF_PHASE.",
+          "description": "The phase in which the policy runs, per direction, unless a platform binding sets another. Without it, the phase is custom.",
+          "$comment": "Which phases exist is checked by DEF_PHASE.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "request": { "type": "string" },
-            "response": { "type": "string" }
+            "request": { "description": "The phase on the request: pre-auth, auth, post-auth, custom or pre-upstream.", "type": "string" },
+            "response": { "description": "The phase on the response: post-upstream, custom or pre-client.", "type": "string" }
           }
         },
         "capabilities": {
+          "description": "What the policy can do with a message, such as reads-body or can-reject. Bindings forbid policies by their capabilities; [] declares none.",
           "type": "array",
           "items": {
-            "description": "A capability name, or { name, when?, directions? }.",
+            "description": "A capability: its name alone, or a map with its name and the optional when and directions.",
             "type": ["string", "object"],
             "additionalProperties": false,
             "required": ["name"],
             "properties": {
-              "name": { "$ref": "#/$defs/capabilityName" },
-              "when": { "type": "string", "pattern": "^config\\..+$" },
-              "directions": { "$ref": "#/$defs/directions" }
+              "name": { "description": "What the policy can do, by one of the fixed names.", "$ref": "#/$defs/capabilityName" },
+              "when": { "description": "Makes the capability count only while a setting is true, written config.<property>. The property must be a boolean at the top of the configSchema.", "type": "string", "pattern": "^config\\..+$" },
+              "directions": { "description": "Makes the capability count only where the policy runs in one of these directions.", "$ref": "#/$defs/directions" }
             },
             "if": { "type": "string" },
             "then": { "$ref": "#/$defs/capabilityName" }
           }
         },
         "configSchema": {
-          "description": "A JSON Schema of draft 2020-12, checked by DEF_SCHEMA_INVALID.",
+          "description": "The settings that the policy accepts, as a JSON Schema of draft 2020-12 with the extensions x-merge, x-type and x-from. gwr checks the config of every entry against it; false means that the policy takes no settings.",
+          "$comment": "A JSON Schema of draft 2020-12, checked by DEF_SCHEMA_INVALID.",
           "type": ["object", "boolean"]
         },
-        "provides": { "$ref": "#/$defs/facts" },
-        "requires": { "$ref": "#/$defs/facts" }
+        "provides": { "description": "Facts that the policy gives to the policies after it, such as client-identity. A fact is a name that the platform chooses.", "$ref": "#/$defs/facts" },
+        "requires": { "description": "Facts that a policy earlier in the request chain must provide, such as client-identity. gwr validate reports every chain in which none does.", "$ref": "#/$defs/facts" }
       }
     },
     "facts": {
@@ -100,27 +106,29 @@
       "items": { "$ref": "group.json#/$defs/name" }
     },
     "implementation": {
-      "description": "What a type requires and allows is narrowed by the conditions below.",
+      "description": "How the gateway carries out the policy. The type decides which of the other fields are required and which are allowed.",
+      "$comment": "What a type requires and allows is narrowed by the conditions below.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["envoy", "wasm", "extProc", "extAuthz"] },
-        "filter": { "type": "string" },
-        "image": { "$ref": "#/$defs/image" },
-        "digest": { "$ref": "#/$defs/digest" },
-        "service": { "$ref": "group.json#/$defs/name" },
-        "timeout": { "type": "string", "pattern": "^0*(?:(?:[1-9][0-9]{0,4}|[12][0-9]{5})ms|(?:[1-9][0-9]?|[12][0-9]{2})s|[1-4]m)$" },
-        "onFailure": { "enum": ["deny", "allow"] },
-        "needs": { "$ref": "policy.json#/$defs/strings" },
+        "type": { "description": "How the policy runs: envoy for a built-in filter, wasm for a Wasm module, extProc or extAuthz for a service. An extProc service handles the message, an extAuthz service only decides whether it may pass.", "enum": ["envoy", "wasm", "extProc", "extAuthz"] },
+        "filter": { "description": "The built-in filter that carries out the policy, by name; only with type envoy. gwr schema export writes the settings that each filter accepts into adapters/<filter>.json.", "type": "string" },
+        "image": { "description": "The OCI image of the Wasm module, as [host[:port]/]path[:tag] without a digest; only with type wasm.", "$ref": "#/$defs/image" },
+        "digest": { "description": "The digest of the module's image, sha256: followed by 64 lower-case hex digits; only with type wasm.", "$ref": "#/$defs/digest" },
+        "service": { "description": "The name of the service that carries out the policy; only with type extProc or extAuthz. Definitions that name the same service must agree on its local block.", "$ref": "group.json#/$defs/name" },
+        "timeout": { "description": "The longest time that the service may take for its answer, as a whole number with ms, s or m, above 0 and below 5m. When it passes, onFailure decides.", "type": "string", "pattern": "^0*(?:(?:[1-9][0-9]{0,4}|[12][0-9]{5})ms|(?:[1-9][0-9]?|[12][0-9]{2})s|[1-4]m)$" },
+        "onFailure": { "description": "What happens when the service fails or misses its timeout: deny answers 503, allow lets the message pass unchecked. If the service fails once part of a body has reached it, the answer is 503 either way.", "enum": ["deny", "allow"] },
+        "needs": { "description": "What the gateway gives the policy besides its settings, not with type envoy: parts of the message for a service, such as requestBody, and contracts for every type. A Wasm module that gets contracts can also get credentialHashes.", "$ref": "policy.json#/$defs/strings" },
         "local": {
+          "description": "Declares that the service runs in the pod of the gateway, from the image given here. Without it, the service is external.",
           "type": "object",
           "additionalProperties": false,
           "required": ["image", "digest"],
           "properties": {
-            "image": { "$ref": "#/$defs/image" },
-            "digest": { "$ref": "#/$defs/digest" },
-            "resources": { "$ref": "#/$defs/resources" }
+            "image": { "description": "The OCI image of the service, as [host[:port]/]path[:tag] without a digest.", "$ref": "#/$defs/image" },
+            "digest": { "description": "The digest of the service's image, sha256: followed by 64 lower-case hex digits.", "$ref": "#/$defs/digest" },
+            "resources": { "description": "The CPU and memory of the service's container.", "$ref": "#/$defs/resources" }
           }
         }
       },
@@ -163,7 +171,7 @@
       ]
     },
     "image": {
-      "description": "An OCI image reference without digest: [host[:port]/]path[:tag].",
+      "description": "An OCI image without a digest: [host[:port]/]path[:tag].",
       "type": "string",
       "pattern": "^(?:[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?)*(?::[0-9]+)?/)?[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*(?::[A-Za-z0-9_][-A-Za-z0-9_.]{0,127})?$"
     },
@@ -172,12 +180,13 @@
       "pattern": "^sha256:[a-f0-9]{64}$"
     },
     "resources": {
-      "description": "The CPU and memory of a container; also used by gateway.json.",
+      "description": "The CPU and memory of a container.",
+      "$comment": "Also used by gateway.json.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "cpu": { "$ref": "#/$defs/quantity" },
-        "memory": { "$ref": "#/$defs/quantity" }
+        "cpu": { "description": "The CPU of the container, as a Kubernetes quantity greater than 0, such as 500m or 1.", "$ref": "#/$defs/quantity" },
+        "memory": { "description": "The memory of the container, as a Kubernetes quantity greater than 0, such as 256Mi or 1Gi.", "$ref": "#/$defs/quantity" }
       }
     },
     "quantity": {

@@ -1,26 +1,28 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "GroupOverride",
-  "description": "Values of a group for one environment: the structure of Group.spec with no field required (spec 001).",
+  "description": "The values of a group that differ in one environment. It changes values that the group sets, but adds no client, API or plan.",
+  "$comment": "The structure of Group.spec with no field required (spec 001).",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "const": "gatewright.org/v1alpha1" },
-    "kind": { "const": "GroupOverride" },
+    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "kind": { "description": "The kind of the resource: GroupOverride.", "const": "GroupOverride" },
     "metadata": {
-      "description": "metadata.group is the path of the group that is changed; an override has no name of its own.",
+      "description": "The group and the environment that the override is for. An override has no name of its own.",
       "type": "object",
       "additionalProperties": false,
       "required": ["group", "environment"],
       "properties": {
         "name": false,
-        "group": { "type": "string" },
-        "environment": { "type": "string" },
-        "labels": { "$ref": "policy.json#/$defs/labels" }
+        "group": { "description": "The group path of the group that the override changes, such as sales/orders.", "type": "string" },
+        "environment": { "description": "The name of the environment in which the values apply, such as prod.", "type": "string" },
+        "labels": { "description": "Labels for information, key to value. Selectors do not read them.", "$ref": "policy.json#/$defs/labels" }
       }
     },
     "spec": {
+      "description": "The values that differ in this environment, in the structure of a group's spec without bindings, exemptions and rulesets. Maps merge, other values replace those of the group, and a list keeps its length.",
       "allOf": [{ "$ref": "group.json#/$defs/spec" }, { "$ref": "#/$defs/notNull" }],
       "properties": {
         "policyBindings": false,
@@ -31,7 +33,7 @@
   },
   "$defs": {
     "notNull": {
-      "description": "An override cannot unset a value, also not inside config and rateLimit.",
+      "description": "Any value but null: an override cannot unset a value, also not inside config and rateLimit.",
       "type": ["boolean", "number", "string", "array", "object"],
       "items": { "$ref": "#/$defs/notNull" },
       "additionalProperties": { "$ref": "#/$defs/notNull" }
