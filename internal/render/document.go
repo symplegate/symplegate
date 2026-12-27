@@ -32,7 +32,7 @@ func (b *builder) document(in input) string {
 	context := map[string]any{
 		"gateway": b.gateway.ID.Name, "environment": b.environment.ID.Name,
 		"group": in.api.Group.Path, "api": apiRef(in.api),
-		"definition": d.ID.Name + "@" + d.ID.Version, "id": in.id, "directions": in.directions,
+		"definition": versioned(d), "id": in.id, "directions": in.directions,
 		"logLevel": gateway.LogLevel(b.gateway, d.ID.Name),
 	}
 	out := map[string]any{"config": config, "context": context}
@@ -51,6 +51,9 @@ func (b *builder) document(in input) string {
 	}
 	return compact(out)
 }
+
+// versioned returns the name of a definition with its version.
+func versioned(d *model.PolicyDefinition) string { return d.ID.Name + "@" + d.ID.Version }
 
 // needs reports whether a definition lists an entry of needs.
 func needs(d *model.PolicyDefinition, entry string) bool {

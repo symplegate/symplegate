@@ -18,12 +18,20 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "acme-audit@1.0.0"
+                    "slot-02": "acme-hmac@1.0.0"
+                    "slot-03": "gwr-client-contract@1.0.0"
           - "match":
               "path_separated_prefix": "/basic"
             "metadata":
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "acme-audit@1.0.0"
+                    "slot-02": "acme-hmac@1.0.0"
+                    "slot-03": "gwr-client-contract@1.0.0"
             "name": "billing:invoices /basic"
             "route":
               "append_x_forwarded_host": true
@@ -59,6 +67,10 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "acme-audit@1.0.0"
+                    "slot-02": "acme-hmac@1.0.0"
+                    "slot-03": "gwr-client-contract@1.0.0"
             "name": "billing:invoices default"
             "route":
               "append_x_forwarded_host": true
@@ -147,20 +159,53 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:payments"
+                  "policies":
+                    "slot-03": "acme-audit@1.0.0"
           - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
               "path_separated_prefix": "/split"
             "metadata":
               "filter_metadata":
                 "gatewright":
                   "api": "billing:payments"
-            "name": "billing:payments /split"
+                  "policies":
+                    "slot-02": "acme-seal@1.0.0"
+                    "slot-03": "acme-audit@1.0.0"
+                    "slot-04": "acme-hmac@1.0.0"
+                    "slot-06": "acme-seal@1.0.0"
+            "name": "billing:payments /split preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
             "route":
               "append_x_forwarded_host": true
               "cluster": "upstream---billing---payments"
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "slot-01":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+              "slot-02":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
@@ -182,7 +227,7 @@
                                 "filename": "/etc/envoy/generated/wasm/acme-seal-61636d652d686d616361636d652d686d616361636d652d686d616361636d652d.wasm"
                             "runtime": "envoy.wasm.runtime.v8"
                             "vm_id": "sha256:61636d652d686d616361636d652d686d616361636d652d686d616361636d652d"
-              "slot-03":
+              "slot-04":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
@@ -204,7 +249,7 @@
                                 "filename": "/etc/envoy/generated/wasm/acme-hmac-61636d652d686d616361636d652d686d616361636d652d686d616361636d652d.wasm"
                             "runtime": "envoy.wasm.runtime.v8"
                             "vm_id": "sha256:61636d652d686d616361636d652d686d616361636d652d686d616361636d652d"
-              "slot-04":
+              "slot-05":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
@@ -227,7 +272,169 @@
                           "fill_interval": "1s"
                           "max_tokens": 5
                           "tokens_per_fill": 5
+              "slot-06":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "acme-seal/request"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                        "config":
+                          "configuration":
+                            "@type": "type.googleapis.com/google.protobuf.StringValue"
+                            "value": "{\"config\":{},\"context\":{\"api\":\"billing:payments\",\"definition\":\"acme-seal@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"acme-seal\",\"logLevel\":\"warning\"}}"
+                          "failure_policy": "FAIL_RELOAD"
+                          "name": "acme-seal"
+                          "reload_config":
+                            "backoff":
+                              "base_interval": "0.100s"
+                          "vm_config":
+                            "code":
+                              "local":
+                                "filename": "/etc/envoy/generated/wasm/acme-seal-61636d652d686d616361636d652d686d616361636d652d686d616361636d652d.wasm"
+                            "runtime": "envoy.wasm.runtime.v8"
+                            "vm_id": "sha256:61636d652d686d616361636d652d686d616361636d652d686d616361636d652d"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+                  "policies":
+                    "slot-03": "acme-audit@1.0.0"
+            "name": "billing:payments default preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---payments"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "path_separated_prefix": "/split"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+                  "policies":
+                    "slot-02": "acme-seal@1.0.0"
+                    "slot-03": "acme-audit@1.0.0"
+                    "slot-04": "acme-hmac@1.0.0"
+                    "slot-06": "acme-seal@1.0.0"
+            "name": "billing:payments /split"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---payments"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+              "slot-02":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "acme-seal/response"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                        "config":
+                          "configuration":
+                            "@type": "type.googleapis.com/google.protobuf.StringValue"
+                            "value": "{\"config\":{},\"context\":{\"api\":\"billing:payments\",\"definition\":\"acme-seal@1.0.0\",\"directions\":[\"response\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"acme-seal\",\"logLevel\":\"warning\"}}"
+                          "failure_policy": "FAIL_RELOAD"
+                          "name": "acme-seal"
+                          "reload_config":
+                            "backoff":
+                              "base_interval": "0.100s"
+                          "vm_config":
+                            "code":
+                              "local":
+                                "filename": "/etc/envoy/generated/wasm/acme-seal-61636d652d686d616361636d652d686d616361636d652d686d616361636d652d.wasm"
+                            "runtime": "envoy.wasm.runtime.v8"
+                            "vm_id": "sha256:61636d652d686d616361636d652d686d616361636d652d686d616361636d652d"
+              "slot-04":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "acme-hmac"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                        "config":
+                          "configuration":
+                            "@type": "type.googleapis.com/google.protobuf.StringValue"
+                            "value": "{\"config\":{},\"context\":{\"api\":\"billing:payments\",\"definition\":\"acme-hmac@1.0.0\",\"directions\":[\"request\",\"response\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"acme-hmac\",\"logLevel\":\"debug\"}}"
+                          "failure_policy": "FAIL_RELOAD"
+                          "name": "acme-hmac"
+                          "reload_config":
+                            "backoff":
+                              "base_interval": "0.100s"
+                          "vm_config":
+                            "code":
+                              "local":
+                                "filename": "/etc/envoy/generated/wasm/acme-hmac-61636d652d686d616361636d652d686d616361636d652d686d616361636d652d.wasm"
+                            "runtime": "envoy.wasm.runtime.v8"
+                            "vm_id": "sha256:61636d652d686d616361636d652d686d616361636d652d686d616361636d652d"
               "slot-05":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "gwr-rate-limit"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                        "filter_enabled":
+                          "default_value":
+                            "numerator": 100
+                        "filter_enforced":
+                          "default_value":
+                            "numerator": 100
+                        "response_headers_to_add":
+                          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                            "header":
+                              "key": "retry-after"
+                              "value": "1"
+                        "stat_prefix": "billing---payments"
+                        "token_bucket":
+                          "fill_interval": "1s"
+                          "max_tokens": 5
+                          "tokens_per_fill": 5
+              "slot-06":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
@@ -255,14 +462,38 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:payments"
+                  "policies":
+                    "slot-03": "acme-audit@1.0.0"
             "name": "billing:payments default"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
             "route":
               "append_x_forwarded_host": true
               "cluster": "upstream---billing---payments"
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
         "typed_per_filter_config":
-          "slot-02":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-cors/cors"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
+          "slot-03":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":

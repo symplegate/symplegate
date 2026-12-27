@@ -3,6 +3,9 @@ package render
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/policylog"
 	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
@@ -123,6 +127,54 @@ func TestPlaceholders(t *testing.T) {
 	b.placeholder("path/e89590c6a388", "another/path")
 	if got := errorText(b.err); got != "internal error: two credentials have the id path/e89590c6a388" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// The package that the policies use knows every field of the documents in the
+// golden files, and reads them.
+func TestDocumentRoundTrip(t *testing.T) {
+	files, err := filepath.Glob("../../testdata/render/*/*.out/envoy/rds/*.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{} // the fields that only some have
+	quoted := regexp.MustCompile(`"value": ("\{\\"config\\":.*")`)
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range quoted.FindAllSubmatch(data, -1) {
+			var text string
+			if err := json.Unmarshal(m[1], &text); err != nil {
+				t.Fatalf("%s: %v in %s", file, err, m[1])
+			}
+			d := json.NewDecoder(strings.NewReader(withTestValues(strings.ReplaceAll(text, "%%", "%"))))
+			d.DisallowUnknownFields()
+			var doc policylog.Document
+			if err := d.Decode(&doc); err != nil {
+				t.Errorf("%s: %v in %s", file, err, text)
+				continue
+			}
+			c := doc.Context
+			if c.Gateway == "" || c.Environment == "" || c.Group == "" || c.API == "" || !strings.Contains(c.Definition, "@") || c.ID == "" || len(c.Directions) == 0 || !c.LogLevel.Valid() || len(doc.Config) == 0 {
+				t.Errorf("%s: a field is missing in %s", file, text)
+			}
+			for field, there := range map[string]bool{
+				"timeoutMs": c.TimeoutMs > 0, "onFailure": c.OnFailure != "", "maxRequestBytes": c.MaxRequestBytes > 0, "maxResponseBytes": c.MaxResponseBytes > 0,
+				"contracts": len(doc.Contracts) > 0, "secretHashes": len(doc.Contracts) > 0 && len(doc.Contracts[0].SecretHashes) > 0,
+			} {
+				seen[field] = seen[field] || there
+			}
+		}
+	}
+	for field, there := range seen {
+		if !there {
+			t.Errorf("no document has the field %s", field)
+		}
+	}
+	if len(seen) == 0 {
+		t.Error("no document was found")
 	}
 }
 

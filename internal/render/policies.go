@@ -10,6 +10,7 @@ import (
 	route "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	filterchain "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/filter_chain/v3"
 	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -81,6 +82,9 @@ func (b *builder) fill(file string, host *route.VirtualHost, routes []*route.Rou
 			})
 		}
 	}
+	for i, c := range chains {
+		namePolicies(routes[i], c.parts, at[i])
+	}
 	base := slices.Clone(configs[len(chains)-1])
 	for i, c := range chains {
 		for k, p := range c.parts {
@@ -104,6 +108,21 @@ func (b *builder) fill(file string, host *route.VirtualHost, routes []*route.Rou
 		}
 	}
 	return count
+}
+
+// namePolicies writes into the metadata of a route which custom policy runs
+// in which slot, for the line of a policy that fails. It names the whole
+// chain, because Envoy does not add what the virtual host states.
+func namePolicies(r *route.Route, parts []part, slots []int) {
+	policies := map[string]*structpb.Value{}
+	for i, p := range parts {
+		if name := p.instance.Adapter.Name; name == model.TypeWasm || name == model.TypeExtProc {
+			policies[slotName(slots[i])] = structpb.NewStringValue(versioned(p.instance.Definition))
+		}
+	}
+	if len(policies) > 0 {
+		r.Metadata.FilterMetadata[metadataKey].Fields["policies"] = structpb.NewStructValue(&structpb.Struct{Fields: policies})
+	}
 }
 
 func set(configs *map[string]*anypb.Any, name string, config *anypb.Any) {

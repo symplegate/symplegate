@@ -17,7 +17,7 @@ spec:
     payments:
       host: payments.example.com
       upstream: http://orders.internal
-      policies: [{ ref: acme-audit@1 }]
+      policies: [{ ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com"] } }, { ref: acme-audit@1 }]
       routes:
         - path: /split
           policies:
