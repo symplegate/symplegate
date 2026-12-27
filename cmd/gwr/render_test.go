@@ -486,3 +486,162 @@ func TestRenderOfEveryValidateCase(t *testing.T) {
 		t.Errorf("only %d bundles were rendered", rendered)
 	}
 }
+
+// exampleCase enters a copy of the repository of testdata/render/example, that
+// of spec 001 with two gateways.
+func exampleCase(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(renderRoot+"/example/repo")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+}
+
+// renderInto renders a bundle of the example in prod and returns its files.
+func renderInto(t *testing.T, dir string, args ...string) map[string][]byte {
+	t.Helper()
+	if exit, got := gwrRender(t, "", slices.Concat([]string{"--env", "prod", "-o", dir}, args)...); exit != exitOK {
+		t.Fatal(got)
+	}
+	return readDir(t, dir)
+}
+
+// differing returns the paths of the files that only one of two bundles has
+// or that differ, sorted.
+func differing(a, b map[string][]byte) []string {
+	var out []string
+	for path, data := range a {
+		if other, ok := b[path]; !ok || !bytes.Equal(data, other) {
+			out = append(out, path)
+		}
+	}
+	for path := range b {
+		if _, ok := a[path]; !ok {
+			out = append(out, path)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// The names of files and directories mean nothing (spec 003, criterion 1).
+func TestRenderFileNames(t *testing.T) {
+	exampleCase(t)
+	want := renderInto(t, "out", "--gateway", "main")
+	join := func(to string, from ...string) {
+		var all []string
+		for _, dir := range from {
+			err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() || !strings.HasSuffix(path, ".yaml") || strings.Contains(path, "/files/") {
+					return err
+				}
+				text, err := os.ReadFile(path)
+				all = append(all, string(text))
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		slices.Reverse(all)
+		write(t, to, strings.Join(all, "\n---\n"))
+	}
+	join("p/x.yaml", "platform")
+	join("g/one/two/x.yaml", "groups")
+	if err := os.CopyFS("g/one/two/files", os.DirFS("groups/billing/files")); err != nil {
+		t.Fatal(err)
+	}
+	exit, got := gwrRun(t, "", "render", "--now", goldenNow, "--platform", "p", "--source", "g", "--gateway", "main", "--env", "prod", "-o", "moved")
+	if exit != exitOK {
+		t.Fatal(got)
+	}
+	if d := differing(want, readDir(t, "moved")); len(want) == 0 || d != nil {
+		t.Errorf("%q differ", d)
+	}
+}
+
+// What a small change changes (spec 003, criterion 5; spec 011, criteria 20
+// and 21).
+func TestRenderSmallChanges(t *testing.T) {
+	exampleCase(t)
+	main := renderInto(t, "main", "--gateway", "main")
+	finance := renderInto(t, "finance", "--gateway", "teams", "--bundle", "finance")
+	sales := renderInto(t, "sales", "--gateway", "teams", "--bundle", "sales")
+
+	if err := os.Remove("platform/gateways/teams.finance.yaml"); err != nil {
+		t.Fatal(err)
+	}
+	if d := differing(finance, renderInto(t, "finance-2", "--gateway", "teams", "--bundle", "finance")); !slices.Equal(d, []string{"bundle.json", "envoy/lds.yaml"}) {
+		t.Errorf("without its override, %q differ in finance", d)
+	}
+	if d := differing(sales, renderInto(t, "sales-2", "--gateway", "teams", "--bundle", "sales")); d != nil {
+		t.Errorf("without the override for finance, %q differ in sales", d)
+	}
+
+	// A group has the same files in the bundle for everything and in its own.
+	const gateway = "platform/gateways/main.yaml"
+	whole, err := os.ReadFile(gateway)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, gateway, string(whole)+"  bundles: { finance: { groups: [billing] }, sales: { groups: [sales] } }\n")
+	parts := []map[string][]byte{
+		renderInto(t, "main-finance", "--gateway", "main", "--bundle", "finance"),
+		renderInto(t, "main-sales", "--gateway", "main", "--bundle", "sales"),
+	}
+	write(t, gateway, string(whole))
+	groups := 0
+	for _, part := range parts {
+		for path, data := range part {
+			if strings.HasPrefix(path, "envoy/rds/") && path != "envoy/rds/gwr---ingress.yaml" || strings.HasPrefix(path, "files/") {
+				groups++
+				if !bytes.Equal(data, main[path]) {
+					t.Errorf("%s differs between the bundles", path)
+				}
+			}
+		}
+	}
+	if groups != 3 {
+		t.Errorf("%d files of groups in the two bundles, want 3", groups)
+	}
+
+	const contract = "groups/billing/contracts/new.yaml"
+	text := "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec: { client: billing:billing-batch, api: billing:invoices, plan: gold }\n"
+	write(t, contract, text)
+	if d := differing(main, renderInto(t, "main-2", "--gateway", "main")); !slices.Equal(d, []string{"bundle.json", "envoy/rds/billing.yaml", "schedule/1/envoy/rds/billing.yaml"}) {
+		t.Errorf("with a contract, %q differ", d)
+	}
+	write(t, contract, strings.Replace(text, "gold", "gold, expires: 2027-08-31", 1))
+	dated := renderInto(t, "main-3", "--gateway", "main")
+	if d := differing(main, dated); !slices.Equal(d, []string{"bundle.json", "envoy/rds/billing.yaml", "schedule/1/envoy/rds/billing.yaml", "schedule/2/envoy/rds/billing.yaml"}) {
+		t.Errorf("with a contract that expires, %q differ", d)
+	}
+	later := renderInto(t, "sales-3", "--gateway", "teams", "--bundle", "sales")
+	if d := differing(sales, later); !slices.Equal(d, []string{"bundle.json"}) || len(manifestOf(t, later).Schedule) != len(manifestOf(t, sales).Schedule)+1 {
+		t.Errorf("with a contract that expires, %q differ in sales", d)
+	}
+}
+
+// A directory in which nothing can be written ends the run with nothing left.
+func TestRenderReadOnly(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a directory without the right to write")
+	}
+	scopeCase(t)
+	if err := os.Mkdir("ro", 0o555); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"--gateway", "internal", "--env", "prod"}
+	for want, dirs := range map[string][]string{
+		"gwr: cannot write ro/x/envoy/cds.yaml: permission denied": {"-o", "ro/x", "--validation-dir", "check"},
+		"gwr: cannot write ro/y/slice-0.yaml: permission denied":   {"-o", "out", "--validation-dir", "ro/y"},
+	} {
+		if exit, got := gwrRender(t, "", append(args, dirs...)...); exit != exitUsage || got != want {
+			t.Errorf("exit code %d, got %s, want %s", exit, got, want)
+		}
+		if exists("out") || exists("check") {
+			t.Errorf("%s: a directory is left", want)
+		}
+	}
+}
