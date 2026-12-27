@@ -1,0 +1,12 @@
+{{- /*
+  Lists the published pages and sections of the current section, in the order
+  of the sidebar, each with its description. A draft is not built, so it is
+  never listed (spec 012, What is published).
+*/ -}}
+{{- with .Page.Pages.ByWeight -}}
+<ul class="gwr-children">
+  {{- range . }}
+  <li><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ with .Description }}<span>{{ . }}</span>{{ end }}</li>
+  {{- end }}
+</ul>
+{{- end -}}

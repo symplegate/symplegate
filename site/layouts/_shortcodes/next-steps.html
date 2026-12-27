@@ -1,0 +1,20 @@
+{{- /*
+  Cards that lead to the next pages, at the end of a page (spec 012, Layout).
+  Each argument is the path of a page below content/; a card shows its title
+  and description. A page that does not exist, or a draft in a build without
+  drafts, fails the build, so no card leads to an outline.
+
+  {{< next-steps "docs/concepts/policies" "docs/guides/platform/labels" >}}
+*/ -}}
+{{- if not .Params -}}
+  {{- errorf "next-steps needs at least one page: %s" .Position -}}
+{{- end -}}
+<div class="hextra-cards hx:mt-4 hx:gap-4 hx:grid not-prose" style="--hextra-cards-grid-cols: {{ cond (gt (len .Params) 2) 3 (len .Params) }};">
+  {{- range .Params }}
+    {{- with site.GetPage . }}
+      {{- partial "shortcodes/card.html" (dict "link" .RelPermalink "title" .LinkTitle "subtitle" .Description) }}
+    {{- else }}
+      {{- errorf "next-steps: %q is no published page: %s" . $.Position }}
+    {{- end }}
+  {{- end }}
+</div>
