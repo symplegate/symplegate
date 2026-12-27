@@ -71,7 +71,7 @@ func (b *builder) contracts(a *resolve.API, hashes bool) []any {
 			x["status"] = "suspended"
 		}
 		if hashes {
-			x["secretHashes"] = b.clientHashes(c.Client.V)
+			x["secretHashes"] = b.clientHashes(c)
 		}
 		out = append(out, x)
 	}
@@ -88,9 +88,12 @@ func metadata(document string) string { return strings.ReplaceAll(document, "%",
 // of the numbers.
 func (b *builder) plain(v *resolve.Value, group string) any {
 	if v.File != "" {
-		at := b.file(v)
+		at, files := b.file(v)
 		if at == "" && b.err == nil {
 			b.err = errors.New("internal error: a policy needs a file that was not read")
+		}
+		for name, data := range files {
+			record(b, b.data, group+"/"+name, data, "files have the path")
 		}
 		return filesDir + group + "/" + at
 	}

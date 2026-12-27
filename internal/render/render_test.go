@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
@@ -150,7 +151,7 @@ func TestSliceReturnsTheFirstError(t *testing.T) {
 	for _, name := range []string{"g", "h", "i", "j"} {
 		apis = append(apis, api(func(a *resolve.API) {
 			a.Group.Path = name
-			a.API.Host = value(name + placeholderStart + "x}")
+			a.API.Host = value(name + bundle.Placeholder("x"))
 		}))
 	}
 	for range 20 {

@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
@@ -68,10 +69,13 @@ func (b *builder) clientCertificate(a *resolve.API) *tls.Secret {
 	if t == nil || !t.ClientCertificate.Set() {
 		return nil
 	}
-	id, path := "upstream/"+a.Group.Path+"/"+a.API.Name, t.ClientCertificate.V.Credential.V
+	c := t.ClientCertificate.V
+	part := func(name, format string) string {
+		return b.placeholder(bundle.Credential{ID: "upstream/" + a.Group.Path + "/" + a.API.Name + "/" + name, Path: c.Credential.V, Version: versionOf(c.Version), Format: format})
+	}
 	return &tls.Secret{Name: upstreamName(a), Type: &tls.Secret_TlsCertificate{TlsCertificate: &tls.TlsCertificate{
-		CertificateChain: inline(b.placeholder(id+"/certificate", path)),
-		PrivateKey:       inline(b.placeholder(id+"/private-key", path)),
+		CertificateChain: inline(part("certificate", bundle.FormatCertificate)),
+		PrivateKey:       inline(part("private-key", bundle.FormatPrivateKey)),
 	}}}
 }
 

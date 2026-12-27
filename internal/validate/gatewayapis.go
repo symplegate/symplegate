@@ -132,7 +132,7 @@ func sources(v *index.GatewayVariant) []string {
 // of its route chains, and whether the services get what they need (spec 011,
 // When a rule runs). packed returns where the file that a value of a config
 // names lies below those of its group.
-func gatewayProblems(ix *index.Index, ctx *index.RuleContext, visits []visit, packed func(*resolve.Value) string) []chainProblem {
+func gatewayProblems(ix *index.Index, ctx *index.RuleContext, visits []visit, packed func(*resolve.Value) (string, map[string][]byte)) []chainProblem {
 	gateways := servingGateways(ix, ctx)
 	if len(gateways) == 0 {
 		return nil
@@ -265,7 +265,7 @@ func (p *pods) judge(first *resolve.Entry, d *model.PolicyDefinition) []*resolve
 
 // serviceProblems judges what a service gets from the pods on a route: its
 // document and the bodies that it reads.
-func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain, i *resolve.Instance, packed func(*resolve.Value) string) []*resolve.Problem {
+func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain, i *resolve.Instance, packed func(*resolve.Value) (string, map[string][]byte)) []*resolve.Problem {
 	if i.Definition.Implementation.V.Type.V != model.TypeExtProc {
 		return nil
 	}

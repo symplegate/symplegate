@@ -77,7 +77,7 @@ type files struct {
 	// name, for namedBy.
 	refs map[followKey][]load.Resolved
 	// packs holds the results of packed.
-	packs map[followKey]string
+	packs map[followKey]pack
 	// namedBy holds the documents that name each file of the inventory,
 	// directly or through documents, and namedAt the same by the absolute
 	// path a value or reference names, also for a file the inventory does
@@ -109,7 +109,7 @@ func collectFiles(b *index.Built) (*files, error) {
 		followed:     map[followKey]bool{},
 		certificates: map[string]trust.CertificatesProblem{},
 		refs:         map[followKey][]load.Resolved{},
-		packs:        map[followKey]string{},
+		packs:        map[followKey]pack{},
 		namedBy:      map[*load.File][]walkDoc{},
 		namedAt:      map[string][]walkDoc{},
 		starts:       map[string][]docStart{},
@@ -396,14 +396,20 @@ func (f *files) lookup(n *source.Node) (load.Resolved, bool) {
 	return res, true
 }
 
-// packed returns where the file that a value of a config names lies below the
-// files of a group (spec 005, Validator data), "" for one that was not read.
-// Which files belong to it depends on the input that the value stands in, as
-// only what lies inside is followed.
-func (f *files) packed(v *resolve.Value) string {
+// pack is where a file and those that it refers to lie below the files of a
+// group (spec 005, Validator data).
+type pack struct {
+	at    string
+	files map[string][]byte
+}
+
+// packed returns the pack of the file that a value of a config names, "" for
+// one that was not read. Which files belong to it depends on the input that
+// the value stands in, as only what lies inside is followed.
+func (f *files) packed(v *resolve.Value) (at string, files map[string][]byte) {
 	from := followKey{v.File, f.origin(v.Node).Input}
-	if at, ok := f.packs[from]; ok {
-		return at
+	if p, ok := f.packs[from]; ok {
+		return p.at, p.files
 	}
 	all := map[string][]byte{}
 	var collect func(string)
@@ -420,12 +426,11 @@ func (f *files) packed(v *resolve.Value) string {
 		}
 	}
 	collect(v.File)
-	at := ""
 	if len(all) > 0 {
-		at, _ = document.Pack(filepath.ToSlash(v.File), all)
+		at, files = document.Pack(filepath.ToSlash(v.File), all)
 	}
-	f.packs[from] = at
-	return at
+	f.packs[from] = pack{at, files}
+	return at, files
 }
 
 // where writes the position of a node for the line of exit code 2, which

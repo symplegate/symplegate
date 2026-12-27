@@ -32,12 +32,14 @@ type input struct {
 	chain      *resolve.Chain
 	// config is merged, and the schema of the adapter accepts it.
 	config *resolve.Value
-	// pack puts a message into a field for any type, remote and service add
-	// the cluster of a host or of a service in the pod that the filter calls
-	// itself, and document returns the JSON document of a custom policy.
+	// pack puts a message into a field for any type, and document returns the
+	// JSON document of a custom policy. remote and service add the cluster of a
+	// host, or of the service of a definition, that the filter calls itself,
+	// and module returns the path of the module of a definition.
 	pack     func(message) *anypb.Any
 	remote   func(upstream)
-	service  func(name string)
+	service  func(*model.PolicyDefinition)
+	module   func(*model.PolicyDefinition) string
 	document func(input) string
 }
 

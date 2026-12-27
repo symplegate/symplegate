@@ -6,11 +6,13 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 
 	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/gateway"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -38,18 +40,27 @@ type Model struct {
 	// sorted by group path and name.
 	APIs []*resolve.API
 	// File returns where the file that a value of a config names lies below
-	// the files of a group, @<digest>/<path> (spec 005, Validator data), "" for
-	// one that was not read.
-	File func(*resolve.Value) string
+	// the files of a group, @<digest>/<path>, "" for one that was not read, and
+	// the content of it and of all that it refers to at their paths there (spec
+	// 005, Validator data).
+	File func(*resolve.Value) (at string, files map[string][]byte)
 	// CA returns the certificates of the file that upstreamTls.ca of an API
 	// names, as PEM.
 	CA func(*model.API) string
 }
 
 // State holds the files of one slice by their path below envoy/, each with
-// its resources sorted by name.
+// its resources sorted by name, and what the manifest says about them.
 type State struct {
 	Files map[string][]Resource
+	// data holds the files that configs name by their path below files/.
+	data map[string][]byte
+	// modules holds by its path the newest definition that uses a module,
+	// services the containers by their name, and credentials what the
+	// placeholders stand for by their id, without the files.
+	modules     map[string]*model.PolicyDefinition
+	services    map[string]bundle.Service
+	credentials map[string]bundle.Credential
 }
 
 // Resource is an Envoy message with a name that can check itself.
@@ -105,7 +116,10 @@ func Slice(m Model) (*State, error) {
 
 func newBuilder(m Model) *builder {
 	return &builder{
-		State:       State{Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}},
+		State: State{
+			Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}, data: map[string][]byte{},
+			modules: map[string]*model.PolicyDefinition{}, services: map[string]bundle.Service{}, credentials: map[string]bundle.Credential{},
+		},
 		gateway:     m.Gateway,
 		environment: m.Environment,
 		file:        m.File,
@@ -161,11 +175,8 @@ type builder struct {
 	err         error
 	gateway     *model.Gateway
 	environment *model.Environment
-	file        func(*resolve.Value) string
+	file        func(*resolve.Value) (string, map[string][]byte)
 	ca          func(*model.API) string
-	// credentials holds, by the id of every placeholder that was written, the
-	// path or the client it stands for.
-	credentials map[string]string
 	// mappers are the same in every listener.
 	mappers []*hcm.ResponseMapper
 }
@@ -193,4 +204,13 @@ func (b *builder) fail(file, name, problem string) {
 	if b.err == nil {
 		b.err = fmt.Errorf("internal error: envoy/%s: resource %s %s", file, name, problem)
 	}
+}
+
+// record adds what the manifest says about something that has a key. Another
+// value for the same key is an error: the last one must not win silently.
+func record[T any](b *builder, to map[string]T, key string, v T, what string) {
+	if other, ok := to[key]; ok && !reflect.DeepEqual(other, v) && b.err == nil {
+		b.err = fmt.Errorf("internal error: two %s %s", what, key)
+	}
+	to[key] = v
 }

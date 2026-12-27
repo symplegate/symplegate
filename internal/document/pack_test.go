@@ -1,7 +1,9 @@
 package document
 
 import (
+	"bytes"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -19,22 +21,23 @@ func TestPack(t *testing.T) {
 		root  string
 		files map[string][]byte
 		at    string
-		paths map[string]string
+		paths []string // one per file, in their order
 	}{
-		{"/r/api/openapi.yaml", files("/r/api/openapi.yaml"), "openapi.yaml", map[string]string{"/r/api/openapi.yaml": "openapi.yaml"}},
-		{"/r/api/openapi.yaml", files("/r/api/openapi.yaml", "/r/api/parts/x.yaml"), "openapi.yaml",
-			map[string]string{"/r/api/openapi.yaml": "openapi.yaml", "/r/api/parts/x.yaml": "parts/x.yaml"}},
-		{"/r/api/openapi.yaml", files("/r/api/openapi.yaml", "/r/common/x.yaml"), "api/openapi.yaml",
-			map[string]string{"/r/api/openapi.yaml": "api/openapi.yaml", "/r/common/x.yaml": "common/x.yaml"}},
-		{"/r/api/openapi.yaml", files("/r/api/openapi.yaml", "/r/api-v2/x.yaml"), "api/openapi.yaml",
-			map[string]string{"/r/api/openapi.yaml": "api/openapi.yaml", "/r/api-v2/x.yaml": "api-v2/x.yaml"}},
-		{"/a/openapi.yaml", files("/a/openapi.yaml", "/x.yaml"), "a/openapi.yaml", map[string]string{"/a/openapi.yaml": "a/openapi.yaml", "/x.yaml": "x.yaml"}},
-		{"C:/a/openapi.yaml", files("C:/a/openapi.yaml", "C:/b/x.yaml"), "a/openapi.yaml", map[string]string{"C:/a/openapi.yaml": "a/openapi.yaml", "C:/b/x.yaml": "b/x.yaml"}},
+		{"/r/api/openapi.yaml", files("/r/api/openapi.yaml"), "openapi.yaml", []string{"openapi.yaml"}},
+		{"/r/api/openapi.yaml", files("/r/api/openapi.yaml", "/r/api/parts/x.yaml"), "openapi.yaml", []string{"openapi.yaml", "parts/x.yaml"}},
+		{"/r/api/openapi.yaml", files("/r/api/openapi.yaml", "/r/common/x.yaml"), "api/openapi.yaml", []string{"api/openapi.yaml", "common/x.yaml"}},
+		{"/r/api/openapi.yaml", files("/r/api/openapi.yaml", "/r/api-v2/x.yaml"), "api/openapi.yaml", []string{"api-v2/x.yaml", "api/openapi.yaml"}},
+		{"/a/openapi.yaml", files("/a/openapi.yaml", "/x.yaml"), "a/openapi.yaml", []string{"a/openapi.yaml", "x.yaml"}},
+		{"C:/a/openapi.yaml", files("C:/a/openapi.yaml", "C:/b/x.yaml"), "a/openapi.yaml", []string{"a/openapi.yaml", "b/x.yaml"}},
 	} {
-		at, paths := Pack(test.root, test.files)
+		at, packed := Pack(test.root, test.files)
 		digest, name, _ := strings.Cut(at, "/")
-		if name != test.at || len(digest) != 13 || digest[0] != '@' || !maps.Equal(paths, test.paths) {
-			t.Errorf("%s: got %s and %v, want %s and %v", test.root, at, paths, test.at, test.paths)
+		want := map[string][]byte{}
+		for i, original := range slices.Sorted(maps.Keys(test.files)) {
+			want[digest+"/"+test.paths[i]] = test.files[original]
+		}
+		if name != test.at || len(digest) != 13 || digest[0] != '@' || !maps.EqualFunc(packed, want, bytes.Equal) {
+			t.Errorf("%s: got %s and %q, want %s and %q", test.root, at, packed, test.at, want)
 		}
 		if other := digests[digest]; other != "" {
 			t.Errorf("%v has the digest of %s", test.paths, other)

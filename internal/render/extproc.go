@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
@@ -43,7 +44,7 @@ var attributes = []string{
 func buildExtProc(in input) message {
 	d := in.instance.Definition
 	i := d.Implementation.V
-	in.service(i.Service.V)
+	in.service(d)
 	mode := &extproc.ProcessingMode{RequestHeaderMode: extproc.ProcessingMode_SKIP, ResponseHeaderMode: extproc.ProcessingMode_SKIP}
 	out := &extproc.ExternalProcessor{
 		GrpcService: &core.GrpcService{
@@ -98,6 +99,17 @@ func timeoutOf(d *model.PolicyDefinition) time.Duration {
 }
 
 func serviceName(service string) string { return resourceName("service", service) }
+
+// service adds the cluster of the service of a definition, and records it.
+func (b *builder) service(d *model.PolicyDefinition) {
+	i := d.Implementation.V
+	s := bundle.Service{Name: i.Service.V}
+	if local := i.Local.V; local != nil {
+		s.Image, s.Digest = local.Image.V, local.Digest.V
+	}
+	record(b, b.services, s.Name, s, "containers have the name")
+	b.add(clustersFile, b.serviceCluster(s.Name))
+}
 
 // serviceCluster returns the cluster of a service in the pod. It limits
 // nothing: the service does that itself.

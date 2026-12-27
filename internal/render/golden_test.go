@@ -51,17 +51,16 @@ func (named) Credential(*source.Node) bool { return false }
 
 // packed returns where the files lie below those of their group. None of them
 // refers to another one.
-func (n named) packed(t *testing.T) func(*resolve.Value) string {
-	return func(v *resolve.Value) string {
+func (n named) packed(t *testing.T) func(*resolve.Value) (string, map[string][]byte) {
+	return func(v *resolve.Value) (string, map[string][]byte) {
 		if !n[v.File] {
-			return ""
+			return "", nil
 		}
 		data, err := os.ReadFile(v.File)
 		if err != nil {
 			t.Fatal(err)
 		}
-		at, _ := document.Pack(filepath.ToSlash(v.File), map[string][]byte{filepath.ToSlash(v.File): data})
-		return at
+		return document.Pack(filepath.ToSlash(v.File), map[string][]byte{filepath.ToSlash(v.File): data})
 	}
 }
 

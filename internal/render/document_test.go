@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/policylog"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -79,22 +81,32 @@ func TestDocumentContracts(t *testing.T) {
 }
 
 func TestPlaceholders(t *testing.T) {
-	b := &builder{}
+	app := func(path string, version model.Value[int64]) *resolve.Contract {
+		return &resolve.Contract{Contract: &model.Contract{Client: value("sales/orders:app")}, Credential: path, CredentialVersion: version}
+	}
+	eight, again := int64(8), int64(8)
+	b := testBuilder()
 	for got, want := range map[string]string{
-		b.credential("billing/hmac"):       "${gwr:credential:path/e89590c6a388}",
-		b.clientHashes("sales/orders:app"): "${gwr:credential:sales.orders.app}",
-		b.credential("billing/hmac") + "2": "${gwr:credential:path/e89590c6a388}2",
+		b.credential("billing/hmac"):                    "${gwr:credential:path/e89590c6a388}",
+		b.clientHashes(app("shared/app", value(eight))): "${gwr:credential:sales.orders.app}",
+		b.credential("billing/hmac") + "2":              "${gwr:credential:path/e89590c6a388}2",
 	} {
 		if got != want {
 			t.Errorf("got %s, want %s", got, want)
 		}
 	}
-	if b.err != nil || len(b.credentials) != 2 {
-		t.Errorf("%v, recorded %v", b.err, b.credentials)
+	if want := map[string]bundle.Credential{
+		"path/e89590c6a388": {ID: "path/e89590c6a388", Path: "billing/hmac", Format: "string"},
+		"sales.orders.app":  {ID: "sales.orders.app", Path: "shared/app", Version: &again, Format: "sha256-hex-list"},
+	}; b.err != nil || !reflect.DeepEqual(b.credentials, want) {
+		t.Errorf("%v, recorded %+v", b.err, b.credentials)
 	}
-	b.placeholder("path/e89590c6a388", "another/path")
-	if got := errorText(b.err); got != "internal error: two credentials have the id path/e89590c6a388" {
-		t.Errorf("got %q", got)
+	for _, other := range []*resolve.Contract{app("another/app", value(eight)), app("shared/app", value(int64(7))), app("shared/app", model.Value[int64]{})} {
+		b := testBuilder()
+		b.clientHashes(app("shared/app", value(eight)))
+		if b.clientHashes(other); errorText(b.err) != "internal error: two credentials have the id sales.orders.app" {
+			t.Errorf("%s: %v", other.Credential, b.err)
+		}
 	}
 }
 
@@ -186,8 +198,8 @@ func TestCheckPlaceholders(t *testing.T) {
 		{packed(`{"` + good + `":1}`), problem},
 		{packed(`{"a":"` + good + `"`), problem},
 	} {
-		b := &builder{}
-		b.clientHashes("g:app")
+		b := testBuilder()
+		b.clientHashes(&resolve.Contract{Contract: &model.Contract{Client: value("g:app")}})
 		if b.checkPlaceholders("f", test.r); errorText(b.err) != test.want {
 			t.Errorf("%v: got %q, want %q", test.r, errorText(b.err), test.want)
 		}

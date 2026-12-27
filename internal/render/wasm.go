@@ -1,7 +1,6 @@
 package render
 
 import (
-	"strings"
 	"time"
 
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
@@ -10,13 +9,19 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/model"
 )
 
-// modulePath returns the path of the module of a definition, below the
-// directory with the generated files.
-func modulePath(d *model.PolicyDefinition) string {
-	return "wasm/" + d.ID.Name + "-" + strings.TrimPrefix(d.Implementation.V.Digest.V, "sha256:") + ".wasm"
+// module records the module of a definition and returns its path below the
+// directory with the generated files. Of several versions with the same
+// module, the manifest names the image of the newest one.
+func (b *builder) module(d *model.PolicyDefinition) string {
+	path := bundle.ModulePath(d.ID.Name, d.Implementation.V.Digest.V)
+	if other := b.modules[path]; other == nil || model.CompareVersions(other.ID.Version, d.ID.Version) < 0 {
+		b.modules[path] = d
+	}
+	return path
 }
 
 // buildWasm runs the module of the definition, in one VM per digest and
@@ -27,7 +32,7 @@ func buildWasm(in input) message {
 		Vm: &wasm.PluginConfig_VmConfig{VmConfig: &wasm.VmConfig{
 			VmId:    in.instance.Definition.Implementation.V.Digest.V,
 			Runtime: "envoy.wasm.runtime.v8",
-			Code:    moduleCode(&core.DataSource{Specifier: &core.DataSource_Filename{Filename: generatedDir + modulePath(in.instance.Definition)}}),
+			Code:    moduleCode(&core.DataSource{Specifier: &core.DataSource_Filename{Filename: generatedDir + in.module(in.instance.Definition)}}),
 		}},
 		// As a Struct the document would reach the module in the binary form of
 		// Protobuf.

@@ -1,6 +1,7 @@
 package render
 
 import (
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	extproc "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/canonical"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -205,13 +207,19 @@ func TestServiceDocument(t *testing.T) {
 
 func TestDocumentFiles(t *testing.T) {
 	b := testBuilder()
-	b.file = func(v *resolve.Value) string {
-		return map[string]string{"/repo/a.yaml": "@0123456789ab/a.yaml"}[v.File]
+	b.file = func(v *resolve.Value) (string, map[string][]byte) {
+		if v.File != "/repo/a.yaml" {
+			return "", nil
+		}
+		return "@0123456789ab/a.yaml", map[string][]byte{"@0123456789ab/a.yaml": []byte("a"), "@0123456789ab/b.yaml": []byte("b")}
 	}
 	v := config(t, "{ spec: a.yaml, other: b.yaml }")
 	v.Props["spec"].File = "/repo/a.yaml"
 	if got := canonical.JSON(b.plain(v, "sales/orders")); got != `{"other":"b.yaml","spec":"/etc/gwr/files/sales/orders/@0123456789ab/a.yaml"}` || b.err != nil {
 		t.Errorf("got %s, %v", got, b.err)
+	}
+	if want := map[string][]byte{"sales/orders/@0123456789ab/a.yaml": []byte("a"), "sales/orders/@0123456789ab/b.yaml": []byte("b")}; !reflect.DeepEqual(b.data, want) {
+		t.Errorf("recorded %q", b.data)
 	}
 	v.Props["other"].File = "/repo/b.yaml"
 	if b.plain(v, "sales/orders"); errorText(b.err) != "internal error: a policy needs a file that was not read" {
@@ -257,13 +265,39 @@ func TestDocumentTooLong(t *testing.T) {
 func TestServiceCluster(t *testing.T) {
 	b := testBuilder()
 	in := b.input("f", api(func(*resolve.API) {}), &resolve.Chain{}, part{instance: serviceInstance(t, nil, nil, "{}")})
-	in.service("acme")
-	in.service("acme")
+	define := func(name, digest string) *model.PolicyDefinition {
+		d := &model.PolicyDefinition{Implementation: value(&model.Implementation{Service: value("acme"), Local: value(&model.Local{Image: value("r.io/acme"), Digest: value(digest)})})}
+		d.ID.Name = name
+		return d
+	}
+	in.service(define("a", "sha256:1"))
+	in.service(define("b", "sha256:1"))
 	if len(b.Files[clustersFile]) != 1 || b.err != nil {
 		t.Fatalf("%v, %v", b.Files[clustersFile], b.err)
 	}
 	c := b.Files[clustersFile][0].(*cluster.Cluster)
 	if got := c.LoadAssignment.Endpoints[0].LbEndpoints[0].GetEndpoint().Address.GetPipe().GetPath(); got != "/var/run/gwr/proc/acme.sock" {
 		t.Errorf("got the socket %s", got)
+	}
+	if want := map[string]bundle.Service{"acme": {Name: "acme", Image: "r.io/acme", Digest: "sha256:1"}}; !reflect.DeepEqual(b.services, want) {
+		t.Errorf("recorded %v", b.services)
+	}
+	if in.service(define("c", "sha256:2")); errorText(b.err) != "internal error: two containers have the name acme" {
+		t.Errorf("another digest: %v", b.err)
+	}
+}
+
+// The newest version of a definition with the same module names the image.
+func TestModule(t *testing.T) {
+	b := testBuilder()
+	for _, version := range []string{"1.9.0", "1.10.0", "1.2.0"} {
+		d := &model.PolicyDefinition{Implementation: value(&model.Implementation{Digest: value("sha256:1a")})}
+		d.ID.Name, d.ID.Version = "acme", version
+		if got := b.module(d); got != "wasm/acme-1a.wasm" {
+			t.Errorf("got %s", got)
+		}
+	}
+	if d := b.modules["wasm/acme-1a.wasm"]; len(b.modules) != 1 || d.ID.Version != "1.10.0" {
+		t.Errorf("recorded %v", b.modules)
 	}
 }
