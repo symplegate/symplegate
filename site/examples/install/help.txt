@@ -1,0 +1,17 @@
+Check Gatewright configurations and render them for Envoy
+
+Usage:
+  gwr [command]
+
+Available Commands:
+  explain     Show the policies of an API and where they come from, or the APIs that a binding matches
+  gateway     Work with the gateways of a configuration
+  help        Help about any command
+  render      Render the Envoy configuration of a gateway in an environment
+  schema      Work with the JSON Schemas of the resource kinds
+  validate    Check a configuration against the resource model
+
+Flags:
+  -h, --help   help for gwr
+
+Use "gwr [command] --help" for more information about a command.

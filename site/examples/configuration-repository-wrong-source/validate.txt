@@ -1,0 +1,2 @@
+groups/sales/orders/contracts/orders-app.invoices.yaml:5:8: error SOURCE_GROUP group billing lies outside --source sales/orders=groups/sales/orders/
+1 error, 0 warnings in 9 files

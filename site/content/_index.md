@@ -1,7 +1,7 @@
 ---
 title: Gatewright
 layout: hextra-home
-description: Describe APIs, clients, contracts and policies as YAML in Git. gwr checks every change and writes the configuration for Envoy.
+description: Describe APIs, clients, contracts and policies as YAML in Git, and let gwr check every change and write the configuration for Envoy.
 ---
 
 <div class="hx:mt-6 hx:mb-6">
@@ -30,9 +30,9 @@ description: Describe APIs, clients, contracts and policies as YAML in Git. gwr 
 {{< hextra/feature-grid >}}
   {{< hextra/feature-card title="Git is the only source of truth" subtitle="Every change goes through a pull request, a check and a merge." >}}
   {{< hextra/feature-card title="You never write Envoy configuration" subtitle="You describe APIs and policies. gwr writes what Envoy needs." >}}
-  {{< hextra/feature-card title="Policies per API" subtitle="Each API chooses its policies, their order and their settings." >}}
-  {{< hextra/feature-card title="Envoy's filters first" subtitle="A policy uses a filter built into Envoy. Own code fills only the gaps." >}}
-  {{< hextra/feature-card title="Fail closed" subtitle="If a security policy fails, the gateway rejects the request." >}}
+  {{< hextra/feature-card title="Policies per API" subtitle="Each API chooses its policies and their settings." >}}
+  {{< hextra/feature-card title="Envoy's own filters first" subtitle="A standard policy uses a filter built into Envoy. A Wasm module or a service fills only the gaps." >}}
+  {{< hextra/feature-card title="Fail closed" subtitle="If a policy cannot run, the gateway rejects the request. Only a policy that runs as a service can choose to let it pass." >}}
   {{< hextra/feature-card title="No secrets in Git" subtitle="Files hold references to secrets, never the secrets themselves." >}}
 {{< /hextra/feature-grid >}}
 

@@ -1,0 +1,30 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  policies:
+    audit-log:
+      ref: message-log@1
+  policyBindings:
+    audit:
+      reason: Billing logs every request
+      selector: {}
+      require:
+        - policy: audit-log
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      labels:
+        exposure: partner
+      policies:
+        - ref: gwr-rate-limit@1
+          config:
+            requests: 2000
+            per: 1s
+        - ref: message-log@1
+          config:
+            includeHeaders: true

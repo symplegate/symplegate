@@ -1,0 +1,34 @@
+billing:invoices in prod from 2027-01-01
+labels
+  exposure                partner
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding client-contract  Plans and contracts need to know the calling client
+exemptions
+  invoices-health  until 2027-03-31  The load balancer checks the health of the backend without a client ID
+route POST /invoices
+request
+  auth    gwr-client-contract@1.3.0  ← platform binding client-contract
+  custom  gwr-rate-limit@1.0.0       ← route; requests narrowed from api
+response
+  none
+route GET /health
+request
+  none
+response
+  none
+dropped gwr-rate-limit ← route
+skipped gwr-client-contract ← exemption invoices-health (until 2027-03-31)
+route default
+request
+  auth    gwr-client-contract@1.3.0  ← platform binding client-contract
+  custom  gwr-rate-limit@1.0.0       ← api
+response
+  none
+contracts
+  sales/orders:orders-app  gold  active  until 2027-06-30
+changes
+  2027-04-01  route GET /health  auth  gwr-client-contract@1.3.0 added  ← exemption invoices-health expires
+  2027-07-01  contract sales/orders:orders-app removed  ← contract expires

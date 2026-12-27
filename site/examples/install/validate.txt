@@ -1,0 +1,18 @@
+Check a configuration against the resource model
+
+Usage:
+  gwr validate --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]... [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--changed-files <file> | --changed-files -] [--context repository|platform] [--base <dir>] [flags]
+
+Flags:
+      --base string                 a directory with the state before the change
+      --changed-files stringArray   a file with the changed paths, one per line, or - for standard input; check what they affect
+      --context string              repository, or platform if the inputs hold only part of the groups (default "repository")
+      --env stringArray             merge and check only this environment; comma-separated, repeatable
+  -f, --file stringArray            a file with resources to check in place of those with the same identity, or - for standard input; repeatable
+      --format string               output format: text, json or junit (default "text")
+      --group stringArray           check the resources of a group, its subgroups and the contracts for their APIs; comma-separated, repeatable
+  -h, --help                        help for validate
+      --now string                  validation date as YYYY-MM-DD (default: today in UTC)
+      --platform stringArray        a file or directory with platform resources; repeatable, at least one
+      --source stringArray          a file or directory with groups, overrides and contracts, as [<group-path>=]<path>; repeatable
+      --strict                      treat warnings as errors for the exit code

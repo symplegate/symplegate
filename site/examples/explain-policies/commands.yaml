@@ -1,0 +1,11 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: explain
+    args: ["explain", "billing:invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: explain-route
+    args: ["explain", "billing:invoices", "POST", "/invoices/7", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: explain-slices
+    args: ["explain", "billing:invoices", "GET", "/health", "--env", "prod", "--slices", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: explain-json
+    args: ["explain", "billing:invoices", "POST", "/invoices", "--env", "prod", "--format", "json", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]

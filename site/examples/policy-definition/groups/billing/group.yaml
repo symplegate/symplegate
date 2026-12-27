@@ -1,0 +1,30 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      policies:
+        - ref: country-allow-list@1
+          config:
+            countries: [AT, CH, DE]
+      routes:
+        - path: /invoices/export
+          policies:
+            - ref: country-allow-list@1
+              config:
+                countries: [DE]
+      plans:
+        basic:
+          rateLimit:
+            requests: 10
+            per: 1s
+        gold:
+          rateLimit:
+            requests: 100
+            per: 1s

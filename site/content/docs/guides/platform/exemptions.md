@@ -1,10 +1,69 @@
 ---
 title: "Grant exemptions"
-description: "Allow one API to deviate from a rule for a limited time."
+description: "Let one API deviate from the rule of a binding until a date."
 weight: 7
-draft: true
 ---
 
-- Type: guide
-- Written: now
-- Sources: spec 002: Exemptions
+Exempt one API from the rule of a binding until a date. Here the payment provider sends its notifications to the route `POST /payments` of `billing:invoices`, but cannot send a client ID. The platform binding `client-contract` requires `gwr-client-contract` on every route, so an exemption puts the custom policy `webhook-signature` in its place until 2027-03-31.
+
+## What you need
+
+- The binding and the policy that the exemption is about. gwr explain names them; see [See which policies apply to an API](/docs/guides/api-teams/explain-policies/).
+- The approval of whoever set the rule. An exemption from a platform binding is a platform resource, which gwr reads only from `--platform`, so the platform team approves it. An exemption from a group binding stands under `exemptions` in the `group.yaml` of that group.
+- For a replacement, the definition of the policy that takes the place, here `webhook-signature`.
+
+## Steps
+
+{{% steps %}}
+
+### Choose the mode
+
+| Mode | Exempts from | Effect |
+| --- | --- | --- |
+| `skip` | a policy that a binding requires | removes the policy |
+| `replace` | a policy that a binding requires | runs another policy in its place, in the same phase |
+| `allow` | a policy that a binding forbids | allows the policy |
+
+Prefer `replace` to `skip`: the route stays protected. A binding that requires a category adds no policy, so no exemption lifts it; change the selector of the binding instead.
+
+### Write the exemption
+
+Write a resource of the kind `Exemption` below `platform/`:
+
+{{< example "exemptions/platform/exemptions/payment-notifications.yaml" >}}
+
+- `ref` names the definition of the policy, without a version.
+- `binding` limits the exemption to one binding. Without it, a platform exemption covers every platform binding, and a group exemption every binding of its group.
+- `scope.api` names the API as `<group-path>:<api>`. `scope.routes` names routes exactly as the API declares them, and gwr validate reports any other as `EXEMPTION_ROUTE_NOT_FOUND`. Without `scope.routes`, the exemption covers every route of the API.
+- `environments`, left out here, limits the exemption to some environments.
+- `mode` is `replace`, and `replacement` is a policy entry with `ref` or `policy`.
+- `reason` says why the API needs the exemption. gwr explain shows it. `ticket` is free text, such as the ticket that approved the exemption.
+- `expires` is the last day on which the exemption applies, in UTC. It may lie at most 180 days after the reference date.
+
+### Check the configuration
+
+{{< output "exemptions/validate" >}}
+
+The result depends on the date, so the command names the reference date with `--now`. Without it, gwr takes today in UTC.
+
+{{% /steps %}}
+
+## Check that it works
+
+gwr explain shows the replacement on the route, and the date on which the exemption ends:
+
+{{< output "exemptions/explain" >}}
+
+`webhook-signature` runs in `auth`, the phase of `gwr-client-contract`. Under `changes`, the route runs `gwr-client-contract` again from 2027-04-01. gwr validate also checks the configuration as it will be from that date: a change that breaks a rule only once the exemption ends fails today, with `from 2027-04-01` in its message.
+
+From 30 days before the end, gwr validate warns:
+
+{{< output "exemptions/validate-later" >}}
+
+After the end, the warning is `EXEMPTION_EXPIRED`: the exemption no longer applies. Delete it, or get a new date approved.
+
+A binding with `exemptible: false` accepts no exemption: gwr validate reports one as `EXEMPTION_NOT_EXEMPTIBLE`.
+
+## Related pages
+
+{{< next-steps "docs/concepts/policy-enforcement" "docs/guides/platform/require-and-forbid" "reference/resources/exemption" >}}

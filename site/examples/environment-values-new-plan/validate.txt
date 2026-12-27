@@ -1,0 +1,2 @@
+groups/billing/group.prod.yaml:14:9: error OVERRIDE_STRUCTURE apis.invoices.plans.platinum: does not exist in the Group; an override cannot add it
+1 error, 0 warnings in 10 files

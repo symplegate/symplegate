@@ -1,0 +1,2 @@
+platform/exemptions/payment-notifications.yaml:18:12: warning EXEMPTION_EXPIRING expires: the exemption expires at the end of 2027-03-31, in 16 days
+0 errors, 1 warning in 12 files

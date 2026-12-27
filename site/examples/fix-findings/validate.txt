@@ -1,0 +1,4 @@
+groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
+groups/billing/contracts/sales/orders/orders-app.invoices.yaml:8:3: error SCHEMA expire: unknown field
+groups/billing/group.prod.yaml:14:18: error PLAN_RATE_LIMIT apis.invoices.plans.gold.rateLimit.per: must be one of 1s, 1m, 1h (in prod)
+3 errors, 0 warnings in 10 files

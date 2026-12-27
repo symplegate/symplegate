@@ -1,5 +1,6 @@
 ---
 title: "Get started"
+description: "Install gwr and check your first configuration."
 weight: 2
 ---
 

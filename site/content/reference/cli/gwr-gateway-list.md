@@ -2,9 +2,85 @@
 title: "gwr gateway list"
 description: "List the bundles of every gateway per environment."
 weight: 3
-draft: true
 ---
 
-- Type: generated
-- Written: now
-- Sources: spec 011
+gwr gateway list prints one line per gateway, environment and bundle. A pipeline can run gwr render once for each line, so a new bundle needs no change to the pipeline.
+
+A bundle is the part of a gateway's APIs that gwr render writes in one run, for one environment. A gateway without `bundles` has one bundle with all the APIs that it serves. With `bundles`, each entry is a bundle and names the groups whose APIs it holds.
+
+## Synopsis
+
+{{< synopsis "gwr-gateway-list" >}}
+
+## Examples
+
+### List the bundles
+
+This gateway serves every API, in the bundles `finance` and `sales`:
+
+{{< example "gwr-gateway-list/platform/gateways/main.yaml" >}}
+
+{{< output "gwr-gateway-list/list" >}}
+
+### List the hosts of each bundle
+
+With `--format json`, each entry also lists the hosts of the APIs in the bundle, which help you set up the load balancer. The hosts stand in the groups, so name them with `--source`:
+
+{{< output "gwr-gateway-list/json" >}}
+
+The bundle `sales` holds no API, so its list of hosts is empty.
+
+## Inputs
+
+- `--platform` names the platform, where gwr finds the gateways and the environments. The text needs no other input, and an error in a group does not stop it.
+- `--source` names the groups, which the JSON needs for the hosts.
+- The command takes no scope options and no `-f`.
+
+gwr reads the files below an input as [gwr validate](/reference/cli/gwr-validate/#inputs) does.
+
+## Options
+
+{{< options "gwr-gateway-list" >}}
+
+`--env` takes a list separated by commas and can be repeated. Without it, gwr lists every environment.
+
+## Output
+
+{{< tabs >}}
+
+{{< tab name="Text" >}}
+One line per gateway, environment and bundle: the names, separated by one space, sorted by gateway, environment and bundle. A gateway without `bundles` has lines with two names, such as `main prod`. A bundle has its line also if it holds no API in the environment. There is no header and no summary, and the text shows no hosts.
+{{< /tab >}}
+
+{{< tab name="JSON" >}}
+An array with one object per line of the text, with the keys `gateway`, `environment`, `bundle` and `hosts`. `bundle` is missing for a gateway without `bundles`. `hosts` holds the host of every API in the bundle, after gwr has merged `group.<env>.yaml`, each once and sorted. It is `[]` if the bundle holds no API there.
+{{< /tab >}}
+
+{{< /tabs >}}
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | the list is complete |
+| 1 | an error that can change the list; gwr writes the findings to standard error and nothing to standard output |
+| 2 | gwr could not run: an unknown option or value, an input that it cannot read, no gateway, no environment, or an unknown `--env` |
+
+These errors stop the list:
+
+- `LOAD_*`, `SOURCE_KIND` and `SCHEMA` in a gateway.
+- An error in a platform file or document that gwr cannot read, because it could hold a gateway, or without `--env` an environment.
+- An error about the name of a listed environment, or one that leaves it out, such as a wrong `apiVersion`.
+- With `--format json`, an error that changes which APIs a bundle holds.
+
+gwr validate reports all others. Here `--source` is missing, so gwr finds none of the groups that `bundles` names:
+
+{{< output "gwr-gateway-list/json-without-groups" >}}
+
+An empty list would look like success, and a pipeline would deliver nothing. So gwr stops with exit code 2 if it finds no gateway, no environment or not the environment that you name:
+
+{{< output "gwr-gateway-list/unknown-env" >}}
+
+## See also
+
+{{< next-steps "reference/cli/gwr-validate" "docs/concepts/environments" "docs/overview/how-it-works" >}}

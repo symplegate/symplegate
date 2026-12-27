@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: invoices-health
+spec:
+  ref: gwr-client-contract
+  binding: client-contract
+  scope:
+    api: billing:invoices
+    routes:
+      - path: /health
+        methods: [GET]
+  mode: skip
+  reason: The load balancer checks the health without a client ID
+  ticket: OPS-1234
+  expires: 2027-03-31

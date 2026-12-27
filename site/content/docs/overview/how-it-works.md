@@ -1,10 +1,56 @@
 ---
 title: "How it works"
-description: "The way of a change from a pull request to a running gateway."
+description: "How a change goes from a pull request to the configuration of a gateway."
 weight: 2
-draft: true
 ---
 
-- Type: concept
-- Written: now
-- Sources: concept: Delivery
+A change to your gateways is a change to YAML files in Git: gwr validate checks it in the pull request, and after the merge gwr render turns it into the configuration that Envoy reads.
+
+```mermaid
+flowchart LR
+  write["Write YAML<br>in a branch"] --> validate["gwr validate<br>in the pull request"]
+  validate -->|errors| write
+  validate -->|no errors| merge["Review<br>and merge"]
+  merge --> render["gwr render<br>per gateway and environment"]
+  render --> files["Files for Envoy"]
+```
+
+Your pipeline runs gwr in the pull request and after the merge. gwr reads only the files that its command line names: it reads no Git and uses no network.
+
+## Write YAML
+
+Each team changes the files of its own group, in a branch of the configuration repository. The platform team changes the files of the platform. Nobody writes Envoy configuration.
+
+Here the team billing renames its plan `gold` to `premium`:
+
+{{< example "how-it-works-finding/groups/billing/group.yaml" >}}
+
+## Check the pull request
+
+The pipeline runs gwr validate on the whole configuration, not only on the changed file, because a change in one file can break another. Here the contract of `orders-app` and the override for `prod` still name `gold`:
+
+{{< output "how-it-works-finding/validate" >}}
+
+Each finding names the file, line and column, a code and the problem. An error makes gwr exit with code 1, so the check of the pull request fails. The team corrects both files in the same pull request, and the next run reports no error. [Fix validation findings](/docs/guides/api-teams/fix-findings/) shows how to read and correct a finding.
+
+gwr validate checks every environment, on the [reference date](/docs/overview/terms/#reference-date) and on each later date when a contract or an exemption ends. Reviewers who want to see which policies an API gets, and where each one comes from, run [gwr explain](/docs/guides/api-teams/explain-policies/).
+
+## Review and merge
+
+Your Git hosting decides who approves a change, for example with a `CODEOWNERS` file that lets the API team approve every contract for its API. If the pipeline names the directory of each team as a bound [source](/docs/concepts/configuration/), gwr reports a group that lies in another team's directory. A team can then change only its own group and the groups below it. After the merge, the main branch holds the configuration of your gateways.
+
+## Render
+
+The platform team describes each gateway in a resource of the kind `Gateway`, which also selects the APIs it serves. After the merge, the pipeline asks gwr gateway list which gateways to render in which environment:
+
+{{< output "how-it-works/gateway-list" >}}
+
+For each line, it runs gwr render. gwr render first repeats the checks of gwr validate and writes nothing if they find an error. Otherwise it resolves the policies of every API that the gateway serves and writes the files that Envoy reads into the directory `out/`:
+
+{{< output "how-it-works/render" >}}
+
+The files hold no secrets. gwr does not bring them to a gateway; [Project status](/docs/overview/status/) shows what works today.
+
+## Related pages
+
+{{< next-steps "docs/get-started/first-configuration" "docs/guides/platform/configuration-repository" "reference/cli/gwr-validate" >}}

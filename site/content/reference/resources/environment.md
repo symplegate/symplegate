@@ -1,10 +1,57 @@
 ---
 title: "Environment"
-description: "An environment with its secret store and its trust."
+description: "A stage such as test or prod, with its secret store."
 weight: 4
-draft: true
 ---
 
-- Type: generated
-- Written: now
-- Sources: specs 001, 007; environment.json
+An `Environment` describes a stage in which your APIs run, such as `test` or `prod`. gwr checks every group once per environment, with the overrides for it. The environment names its secret store, where the secrets of its clients and policies lie. [Environments and overrides](/docs/concepts/environments/) explains how one configuration serves several environments.
+
+| Property | Value |
+| --- | --- |
+| `apiVersion` | `gatewright.org/v1alpha1` |
+| `kind` | `Environment` |
+| Identity | `metadata.name`, such as `prod` |
+| Input | `--platform`; in the arrangement of these pages `platform/environments/<env>.yaml` |
+| Schema | [environment.json](/schemas/v1alpha1/environment.json) |
+
+## Example
+
+The environment `prod` keeps its secrets in a Vault:
+
+{{< example "resource-environment/platform/environments/prod.yaml" >}}
+
+## Fields
+
+The type of the secret store decides which other fields it takes:
+
+| `secretStore.type` | Takes |
+| --- | --- |
+| `vault` | `address`, `auth` and `pathPrefix`, all required |
+| `file` | `pathPrefix`, required |
+| `env` | no other field |
+
+Every credential path in groups and policies is relative to `pathPrefix`, so the same path works in every environment. gwr never connects to the store.
+
+`trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form.
+
+{{% fields "environment" %}}
+
+## Findings
+
+gwr validate reports these codes for an environment. Any resource can also get `SCHEMA`, when it breaks the JSON Schema of its kind, and any file `LOAD_YAML`.
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `LOAD_NAME` | error | `metadata.name` is not a valid name. |
+| `LOAD_DUPLICATE` | error | Another environment has the same name. |
+| `SOURCE_KIND` | error | A source holds the environment; only a platform input may. |
+| `TRUST_SIGNER_INVALID` | error | A signer has both or neither of `publicKey` and `keyless`, a `publicKey` that is no supported public key, both or neither of `subject` and `subjectRegexp`, a `subjectRegexp` that does not compile or does not run from `^` to `$`, or the name of another signer. |
+| `TRUST_ROOT_MISSING` | error | `keyless.trustedRoot` names no file, or the file is no Sigstore trusted root. |
+| `FILE_LOCATION` | error | `keyless.trustedRoot` starts with `/`, holds `://` or a backslash, leads out of the platform input, or goes through a symbolic link or a name that starts with `.`. |
+| `TRUST_SIGNER_UNUSED` | warning | `trust` declares the signer but uses it nowhere. |
+
+Other kinds get a finding when they name an environment that does not exist, such as `OVERRIDE_ENVIRONMENT` and `CONTRACT_ENVIRONMENT`. A `credential.version` in a group needs a `vault` store, or it is `CLIENT_CREDENTIAL_VERSION`.
+
+## Related kinds
+
+{{< next-steps "reference/resources/group-override" "reference/resources/contract" "reference/resources/policy-binding" >}}

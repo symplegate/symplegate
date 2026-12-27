@@ -9,7 +9,7 @@ spec:
     directions: [request]
     defaultPhase:
       request: auth
-    capabilities: [can-reject]
+    capabilities: [can-reject, modifies-headers, reads-secrets]
     provides: [client-identity]
     configSchema:
       type: object
@@ -18,3 +18,4 @@ spec:
     type: wasm
     image: registry.example.com/gateway/policies/gwr-client-contract:1.3.0
     digest: sha256:4b1e0000000000000000000000000000000000000000000000000000000000aa
+    needs: [contracts, credentialHashes]

@@ -1,0 +1,7 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: explain
+    args: ["explain", "billing:invoices", "GET", "/invoices", "--env", "prod,test", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: binding
+    args: ["explain", "--binding", "prod-baseline", "--platform", "platform/", "--source", "groups/"]

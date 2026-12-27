@@ -1,0 +1,25 @@
+billing:invoices in prod from 2027-01-01
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding client-contract  Plans and contracts need to know the calling client
+exemptions
+  none
+route /invoices/export
+request
+  pre-auth  country-allow-list@1.0.0   ← route; countries narrowed from api
+  auth      gwr-client-contract@1.3.0  ← platform binding client-contract
+response
+  none
+route default
+request
+  pre-auth  country-allow-list@1.0.0   ← api
+  auth      gwr-client-contract@1.3.0  ← platform binding client-contract
+response
+  none
+contracts
+  sales/orders:orders-app  gold  active
+changes
+  none

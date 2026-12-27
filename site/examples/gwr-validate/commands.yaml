@@ -1,0 +1,28 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    exit: 1
+  - name: group
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--group", "sales"]
+  - name: file
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "-f", "-"]
+    stdin: contract.yaml
+  - name: changed-files
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--changed-files", "-"]
+    stdin: changed.txt
+    exit: 1
+  - name: context
+    args: ["validate", "--context", "platform", "--platform", "platform/", "--source", "groups/billing/"]
+    exit: 1
+  - name: env
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--env", "prod"]
+    exit: 1
+  - name: json
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--format", "json"]
+    exit: 1
+  - name: junit
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--format", "junit"]
+    exit: 1
+  - name: no-platform
+    args: ["validate", "--source", "groups/"]
+    exit: 2
