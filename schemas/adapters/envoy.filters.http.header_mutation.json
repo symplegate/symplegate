@@ -83,7 +83,7 @@
       "type": "string",
       "maxLength": 256,
       "pattern": "^[a-z0-9!#$%&'*+.^_`|~-]+$",
-      "not": { "pattern": "^(connection|content-length|keep-alive|proxy-connection|te|trailer|transfer-encoding|upgrade)$" }
+      "not": { "pattern": "^(host|connection|content-length|keep-alive|proxy-connection|te|trailer|transfer-encoding|upgrade)$" }
     }
   }
 }

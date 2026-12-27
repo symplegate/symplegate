@@ -116,6 +116,32 @@ func TestAssign(t *testing.T) {
 	}
 }
 
+// A policy that cannot be split and runs in one direction clashes on its own,
+// not with others as well.
+func TestClashes(t *testing.T) {
+	for text, want := range map[string][]string{
+		"a! b! | b! a!":         nil,
+		"a! b! | a! b!":         {"b a"},
+		"a b! | a b!":           nil,
+		"a! b! | b!":            {"a"},
+		"b! a! | b!":            {"a"},
+		"a! b! c! | a! b! c!":   {"b a", "c a", "c b"},
+		"x a! b! | x~ b! a! y!": {"y"},
+	} {
+		var got []string
+		for _, c := range orderClashes(readChains(text)[0]) {
+			ids := c.Later.ID
+			if c.First != nil {
+				ids += " " + c.First.ID
+			}
+			got = append(got, ids)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: got %q, want %q", text, got, want)
+		}
+	}
+}
+
 func TestSlotCount(t *testing.T) {
 	for needed, want := range map[int]int{0: 32, 32: 32, 33: 40, 40: 40, 41: 48} {
 		if got := slotCount(needed); got != want {

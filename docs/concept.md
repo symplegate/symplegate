@@ -1375,9 +1375,7 @@ gatewright/
 │   ├── document/                 # files a document refers to (spec 001, extended by 009)
 │   ├── trust/                    # trust configuration and its checks (spec 001, extended by 007)
 │   ├── resolve/                  # effective policy chain (spec 002)
-│   ├── render/                   # Envoy xDS from the resolved model (spec 003)
-│   │   ├── custom/               # generic adapters for wasm, extProc, extAuthz
-│   │   └── filters/              # one adapter per built-in Envoy filter
+│   ├── render/                   # Envoy xDS from the resolved model, a file per adapter (spec 003)
 │   ├── bundle/                   # bundle format, OCI push and pull, signatures
 │   ├── agent/                    # sync loop, file writer, admin socket (spec 004)
 │   ├── secrets/                  # secret store clients: file, environment, Vault
@@ -1385,6 +1383,7 @@ gatewright/
 │   └── extproc/                  # shared ext_proc server for local validators
 ├── schemas/
 │   ├── v1alpha1/<kind>.json      # one JSON Schema per kind (source of truth)
+│   ├── adapters/<filter>.json    # configuration of each built-in adapter (spec 003)
 │   └── schemas.go                # embeds the files for gwr
 ├── catalog/
 │   ├── policy-definitions/<name>/<version>.yaml   # standard definitions, docs per policy

@@ -54,14 +54,15 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 		return a, nil
 	}
 	if directions := d.Interface.V.Directions; directions.Set() {
-		seen := map[string]bool{}
+		seen, unknown := map[string]bool{}, false
 		for _, item := range directions.V {
 			seen[item.V] = true
+			unknown = unknown || !item.Set()
 			if item.Set() && len(a.Directions) == 1 && item.V != a.Directions[0] {
 				add(schema.CodeDefAdapterSchema, item.Node, item.Path+": the adapter "+a.Name+" acts only on the "+a.Directions[0])
 			}
 		}
-		if len(a.Directions) == 2 && !a.Single && !(seen[model.Request] && seen[model.Response]) {
+		if len(a.Directions) == 2 && !a.Single && !unknown && !(seen[model.Request] && seen[model.Response]) {
 			add(schema.CodeDefAdapterSchema, directions.Key, directions.Path+": the adapter "+a.Name+" needs both request and response")
 		}
 	}

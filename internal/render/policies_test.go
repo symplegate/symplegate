@@ -1,7 +1,9 @@
 package render
 
 import (
+	"fmt"
 	"math/rand/v2"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -254,6 +256,59 @@ func TestSelfCheckDirections(t *testing.T) {
 	}
 }
 
+// A policy without its filter, or without one half of it, is noticed also
+// where the chain has no part for it.
+func TestSelfCheckMissingFilter(t *testing.T) {
+	for text, missing := range map[string][]string{
+		"a b |":         {"a", "b"},
+		"a b | b a":     {"a", "b"},
+		"log b | log b": {"log", "b/request", "b/response"},
+		"a r~ b | b a":  {"a", "b"},
+	} {
+		c := readChains(text)[0]
+		for _, left := range append(missing, "") {
+			b := &builder{}
+			host := map[string]*anypb.Any{}
+			run := chain{Chain: c}
+			var slots []string
+			all := sequence(c)
+			for i, p := range without(all, func(p part) bool { return p.name() == left }) {
+				f := &core.TypedExtensionConfig{Name: p.name()}
+				run.parts, run.filters = append(run.parts, p), append(run.filters, f)
+				slots = append(slots, slotName(i))
+				host[slotName(i)] = b.pack("f", "r", &filterchain.FilterChainConfigPerRoute{FilterChain: &filterchain.FilterChain{Filters: []*core.TypedExtensionConfig{f}}})
+			}
+			if left != "" && len(run.parts) != len(all)-1 {
+				t.Fatalf("%s has no part %s", text, left)
+			}
+			if got := runs(slots, host, nil, run); got != (left == "") {
+				t.Errorf("%s without %q: %v", text, left, got)
+			}
+		}
+	}
+}
+
+// An internal error names the file that a group with many slots has.
+func TestFileOfManySlots(t *testing.T) {
+	build := builds["envoy.filters.http.buffer"]
+	defer func() { builds["envoy.filters.http.buffer"] = build }()
+	builds["envoy.filters.http.buffer"] = func(input) message { return &buffer.Buffer{} }
+	for count, file := range map[int]string{32: "g", 33: "g---40"} {
+		var list []string
+		for i := range count {
+			list = append(list, fmt.Sprintf("p%d buffer { maxRequestBytes: 1 }", i))
+		}
+		_, err := Slice(Model{
+			Gateway:     &model.Gateway{Listener: value(&model.Listener{Port: value(int64(8080))})},
+			Environment: &model.Environment{},
+			APIs:        []*resolve.API{api(func(a *resolve.API) { a.Chains = []*resolve.Chain{policies(t, "", list...)} })},
+		})
+		if want := "internal error: envoy/rds/" + file + ".yaml: resource g:a breaks a rule of Envoy's API at Buffer.MaxRequestBytes"; errorText(err) != want {
+			t.Errorf("got %q, want %q", errorText(err), want)
+		}
+	}
+}
+
 func TestRateLimit(t *testing.T) {
 	for text, want := range map[string][4]int64{ // tokens, per fill, seconds, retry-after
 		"{ requests: 100, per: 1m }":            {100, 100, 60, 1},
@@ -266,6 +321,37 @@ func TestRateLimit(t *testing.T) {
 		if got := [4]int64{int64(b.MaxTokens), int64(b.TokensPerFill.Value), b.FillInterval.Seconds, 0}; got[0] != want[0] || got[1] != want[1] || got[2] != want[2] ||
 			m.ResponseHeadersToAdd[0].Header.Value != strconv.FormatInt(want[3], 10) || m.StatPrefix != "g---a" {
 			t.Errorf("%s: %v", text, m)
+		}
+	}
+}
+
+// An IPv4 address is in the same networks in both of its forms.
+func TestNetworks(t *testing.T) {
+	var fits func(p *rbacconfig.Principal, a netip.Addr) bool
+	fits = func(p *rbacconfig.Principal, a netip.Addr) bool {
+		some := func(p *rbacconfig.Principal) bool { return fits(p, a) }
+		switch {
+		case p.GetAndIds() != nil:
+			return !slices.ContainsFunc(p.GetAndIds().Ids, func(p *rbacconfig.Principal) bool { return !some(p) })
+		case p.GetOrIds() != nil:
+			return slices.ContainsFunc(p.GetOrIds().Ids, some)
+		case p.GetNotId() != nil:
+			return !some(p.GetNotId())
+		}
+		n := p.GetRemoteIp()
+		return netip.PrefixFrom(netip.MustParseAddr(n.AddressPrefix), int(n.PrefixLen.Value)).Contains(a)
+	}
+	for cidr, want := range map[string]string{
+		"::/0": "2001:db8::1", "::/80": "", "::fffe:0:0/95": "", "2001:db8::/32": "2001:db8::1", "0.0.0.0/0": "192.0.2.1 ::ffff:192.0.2.1", "192.0.2.0/24": "192.0.2.1 ::ffff:192.0.2.1", "10.0.0.0/8": "",
+	} {
+		var got []string
+		for _, address := range []string{"192.0.2.1", "::ffff:192.0.2.1", "2001:db8::1"} {
+			if slices.ContainsFunc(networks([]string{cidr}), func(p *rbacconfig.Principal) bool { return fits(p, netip.MustParseAddr(address)) }) {
+				got = append(got, address)
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s holds %q, want %q", cidr, got, want)
 		}
 	}
 }

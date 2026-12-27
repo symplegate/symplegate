@@ -22,7 +22,7 @@
       "file": "groups/billing/group.yaml",
       "line": 21,
       "column": 62,
-      "message": "apis.orders-3.policies[0].config.rewrite.path: has a form that the configSchema rules out (adapter gwr.route) on billing:orders-3 default (in prod)"
+      "message": "apis.orders-3.policies[0].config.rewrite.path: has a form that the adapter rules out (adapter gwr.route) on billing:orders-3 default (in prod)"
     },
     {
       "code": "RESOLVE_CONFIG",
@@ -38,7 +38,7 @@
       "file": "groups/billing/group.yaml",
       "line": 31,
       "column": 45,
-      "message": "apis.orders-5.policies[0].config.redirect: matches none of the forms that the configSchema allows here (adapter gwr.route) on billing:orders-5 default (in prod)"
+      "message": "apis.orders-5.policies[0].config.redirect: matches none of the forms that the adapter allows here (adapter gwr.route) on billing:orders-5 default (in prod)"
     },
     {
       "code": "RESOLVE_CONFIG",

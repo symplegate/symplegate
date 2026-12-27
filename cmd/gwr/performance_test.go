@@ -62,7 +62,7 @@ func TestPerformance(t *testing.T) {
 		for a := range apis {
 			fmt.Fprintf(&b, "    a%d:\n      host: a%d-g%02d.example.com\n      upstream: https://a%d-g%02d.internal\n", a, a, g, a, g)
 			b.WriteString("      plans:\n        basic: { rateLimit: { requests: 10, per: 1s } }\n")
-			b.WriteString("      policies:\n        - ref: gwr-jwt@1\n          config: { issuer: https://login.example.com, audiences: [x] }\n")
+			b.WriteString("      policies:\n        - ref: gwr-jwt@1\n          config: { issuer: https://login.example.com, audiences: [x], jwksUri: https://login.example.com/jwks }\n")
 			b.WriteString("      routes:\n        - path: /items\n          methods: [GET, POST]\n          policies:\n            - ref: gwr-rate-limit@1\n              config: { requests: 5, per: 1s }\n")
 			for k := range contracts {
 				client := (g + 1 + k) % len(paths)

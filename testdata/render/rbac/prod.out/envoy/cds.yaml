@@ -34,6 +34,20 @@
     "connect_timeout": "5s"
     "dns_lookup_family": "V4_PREFERRED"
     "load_assignment":
+      "cluster_name": "upstream---billing---ipv6"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "orders.internal"
+                    "port_value": 80
+    "name": "upstream---billing---ipv6"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
       "cluster_name": "upstream---billing---small"
       "endpoints":
         - "lb_endpoints":

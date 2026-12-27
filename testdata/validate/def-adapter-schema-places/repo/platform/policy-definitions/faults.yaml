@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: faults, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request, response]
+    capabilities: []
+    configSchema: { type: object, properties: { version: { type: string } } }
+  implementation: { type: envoy, filter: gwr.soap_fault }

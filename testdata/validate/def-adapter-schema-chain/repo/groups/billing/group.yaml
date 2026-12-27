@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      policies:
+        - { ref: ip@1, config: { n: 1 } }
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: web@1 }
+        - { ref: pages@1, config: { allowOrigins: ["https://shop.example.com"] } }

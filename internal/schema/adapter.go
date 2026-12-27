@@ -81,6 +81,7 @@ func adapterConfig(name string) *ConfigSchema {
 	if err != nil || cs == nil {
 		panic(fmt.Sprint(name, err, violations))
 	}
+	cs.adapter = true
 	return cs
 }
 
@@ -129,17 +130,8 @@ type fit struct {
 	checker
 	own, its *mergeView
 	filter   string
-	seen     map[string]bool
-}
-
-// once reports a problem at a place in the schema, each only once: several
-// subschemas may lead to it.
-func (f *fit) once(loc []string, n *source.Node, format string, args ...any) {
-	k := locKey(loc) + "\x00" + fmt.Sprintf(format, args...)
-	if !f.seen[k] {
-		f.seen[k] = true
-		f.add(loc, n, format, args...)
-	}
+	// seen are the pairs of values that follow has compared.
+	seen map[string]bool
 }
 
 // follow compares what the two schemas say about one value. at is where the
@@ -151,18 +143,36 @@ func (f *fit) follow(own, its applied, at []string) {
 	}
 	f.seen[k] = true
 	f.types(own, its)
-	for _, name := range f.own.names(own) {
+	names := f.own.names(own)
+	for _, name := range names {
 		f.property(own, its, name)
 	}
+	// additionalProperties describes all other names, also those that only
+	// the adapter knows.
+	for _, name := range f.its.names(its) {
+		if !slices.Contains(names, name) {
+			f.rest(f.own.stating(own, name), f.its.property(its, name))
+		}
+	}
+	f.rest(f.own.holding(own, "additionalProperties"), f.its.others(its))
 	for _, required := range f.its.statements(its, "required") {
 		for _, name := range required.value.([]any) {
 			if name := name.(string); !f.sure(own, name) {
-				f.once(at, f.entry(at), "%s: the adapter %s needs %s, so it must be required or have a default", f.path(at), f.filter, name)
+				f.add(at, f.entry(at), "%s: the adapter %s needs %s, so it must be required or have a default", f.path(at), f.filter, name)
 			}
 		}
 	}
 	if mine := f.own.holding(own, "items"); len(mine) > 0 {
 		f.follow(f.own.apply(mine...), f.its.items(its), mine[0])
+	}
+}
+
+// rest compares what an additionalProperties of the definition says about
+// names that it does not state. true, false and {} say nothing about them.
+func (f *fit) rest(stated [][]string, its applied) {
+	mine := f.own.apply(stated...)
+	if slices.ContainsFunc(mine, func(loc []string) bool { return len(f.own.at(loc)) > 0 }) {
+		f.follow(mine, its, stated[0])
 	}
 }
 
@@ -182,7 +192,7 @@ func (f *fit) property(own, its applied, name string) {
 		}
 		for _, loc := range stated {
 			if loc[len(loc)-2] == "properties" {
-				f.once(loc, f.key(loc), "%s: the adapter %s does not know this property; it knows: %s", f.path(loc), f.filter, known)
+				f.add(loc, f.key(loc), "%s: the adapter %s does not know this property; it knows: %s", f.path(loc), f.filter, known)
 			}
 		}
 	}
@@ -196,9 +206,6 @@ func (f *fit) ruledOut(own applied, name string) bool {
 
 // sure reports whether every complete config has a property.
 func (f *fit) sure(own applied, name string) bool {
-	if f.ruledOut(own, name) {
-		return false
-	}
 	if len(f.own.statements(f.own.property(own, name), "default")) > 0 {
 		return true
 	}
@@ -213,17 +220,15 @@ func (f *fit) types(own, its applied) {
 	if want, ok := f.its.stated(its, "type"); ok {
 		allowed := typeSet(want)
 		for _, s := range f.own.statements(own, "type") {
-			if slices.ContainsFunc(typeSet(s.value), func(t string) bool {
-				return !slices.Contains(allowed, t) && !(t == "integer" && slices.Contains(allowed, "number"))
-			}) {
-				f.once(s.loc, f.value(s.loc), "%s: the adapter %s accepts only %s", f.path(s.loc), f.filter, strings.Join(allowed, " or "))
+			if slices.ContainsFunc(typeSet(s.value), func(t string) bool { return !slices.Contains(allowed, t) }) {
+				f.add(s.loc, f.value(s.loc), "%s: the adapter %s accepts only %s", f.path(s.loc), f.filter, strings.Join(allowed, " or "))
 			}
 		}
 	}
 	mark, _ := f.its.stated(its, "x-type")
 	for _, s := range f.own.statements(own, "x-type") {
 		if (s.value == "file" || s.value == "credential") && s.value != mark {
-			f.once(s.loc, f.value(s.loc), "%s: the adapter %s takes no %s here", f.path(s.loc), f.filter, s.value)
+			f.add(s.loc, f.value(s.loc), "%s: the adapter %s takes no %s here", f.path(s.loc), f.filter, s.value)
 		}
 	}
 }

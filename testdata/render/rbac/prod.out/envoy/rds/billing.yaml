@@ -91,6 +91,68 @@
                           "principals":
                             - "any": true
       - "domains":
+          - "ipv6.example.com"
+        "name": "billing---ipv6"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:ipv6"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:ipv6"
+            "name": "billing:ipv6 default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---ipv6"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-ip-allow-list"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
+                    "rules":
+                      "action": "DENY"
+                      "policies":
+                        "gwr-ip-allow-list/allow":
+                          "permissions":
+                            - "any": true
+                          "principals":
+                            - "not_id":
+                                "or_ids":
+                                  "ids":
+                                    - "remote_ip":
+                                        "address_prefix": "10.0.0.0"
+                                        "prefix_len": 8
+                                    - "remote_ip":
+                                        "address_prefix": "::ffff:10.0.0.0"
+                                        "prefix_len": 104
+                                    - "and_ids":
+                                        "ids":
+                                          - "remote_ip":
+                                              "address_prefix": "::"
+                                              "prefix_len": 0
+                                          - "not_id":
+                                              "or_ids":
+                                                "ids":
+                                                  - "remote_ip":
+                                                      "address_prefix": "::ffff:0.0.0.0"
+                                                      "prefix_len": 96
+      - "domains":
           - "small.example.com"
         "name": "billing---small"
         "routes":

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/headers.yaml",
+      "line": 15,
+      "column": 47,
+      "message": "interface.configSchema.$defs.change.properties.add: the adapter envoy.filters.http.header_mutation does not know this property; it knows: append, remove, set"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/headers.yaml",
+      "line": 15,
+      "column": 86,
+      "message": "interface.configSchema.$defs.change.properties.remove.type: the adapter envoy.filters.http.header_mutation accepts only array"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}
