@@ -33,6 +33,14 @@ The phase column is a proposal.
 | G-09 | Ownership per group and source | group rulesets, owners in the report |
 | C-01 | `validate` | rule findings, `--base` |
 
+**Built so far.** Specs 001 to 003 built what they needed from this spec:
+
+- Spec 001: the API fields, the `Ruleset` schema, and `rule` and `scope.client` in the schema of an `Exemption`.
+- Spec 002: `x-from`, the label `gatewright.org/version` and the sunset as a boundary.
+- Spec 003: the checks, headers and `410` of the lifecycle (decided, Andreas, 2026-12-27). P-08 and P-12 are thus built ahead of their phase.
+
+Of P-02, only `API_DOCUMENT_INVALID` is left; spec 010 builds it for the documents that a validator uses. `gwr` evaluates no rule yet.
+
 ## Which means for which requirement
 
 Governance uses four means. Three of them exist already; this spec adds the last two rows of the table.
@@ -104,7 +112,7 @@ apis:
 | Field | Required | Notes |
 | --- | --- | --- |
 | `description` | no | one or two sentences |
-| `docs` | no | `https` URL for people who use the API |
+| `docs` | no | `https` URL for people who use the API, at most 2048 characters, because a deprecated API sends it in a header (spec 001) |
 | `openapi` | no | path of an OpenAPI 3.x document in YAML or JSON, relative to the file that names it (spec 001, Files) |
 | `wsdl` | no | path of a WSDL document, relative in the same way; only one of `openapi` and `wsdl` |
 | `lifecycle` | no | see API lifecycle |
@@ -173,7 +181,7 @@ spec:
 | `description` | yes | shown in the report |
 | `docs` | no | `https` URL with the reasoning; shown with every finding |
 | `selector` | yes | same form as in `PolicyBinding` (spec 002); `{}` selects all APIs in reach |
-| `environments` | no | default: all; rules run on the merged state of each environment |
+| `environments` | no | default: all; `[]` is none, as for a binding (spec 001); rules run on the merged state of each environment |
 | `enforce` | yes | `warn`, `new` or `all`, see Introducing rules |
 | `exemptible` | no | default `true`; `false` rejects every exemption from this ruleset |
 | `rules.<name>` | yes | at least one rule |
@@ -564,7 +572,7 @@ sales/orders:orders   team-sales@example.com     exposure=partner
 
 ## Standard rulesets
 
-The catalog contains rulesets as a starting point (P-10). Like definitions, they are copied into the configuration repository and adapted there (open decision 12). In a repository without APIs, all of them start with `all`, except for rules the organization wants only as advice.
+The catalog contains rulesets as a starting point (P-10). Like definitions, they are copied into the configuration repository and adapted there. Open decision 12 settles the copy for definitions, with `gwr catalog import` (C-17); whether the command copies rulesets as well is open question 7. In a repository without APIs, all of them start with `all`, except for rules the organization wants only as advice.
 
 | Ruleset | Content | Suggested start with existing APIs |
 | --- | --- | --- |
@@ -589,22 +597,26 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `API_SUNSET_PASSED` | warning | `sunset` lies in the past, but the API still exists |
 | `RULESET_EXPRESSION` | error | `check` does not compile, uses a variable its target does not have, or is not a boolean |
 | `RULESET_OPENAPI` | error | the Spectral file is invalid, extends a URL or uses custom functions |
-| `RULESET_NO_MATCH` | warning | the ruleset matches no API, or, if it has only client rules, no client; only with `--context repository` |
+| `RULESET_NO_MATCH` | warning | the ruleset matches no API in any of its environments, or, if it has only client rules, no client, or its selector names a group that does not exist; only with `--context repository` |
 | `RULE_VIOLATED` | error or warning | a target violates a rule; `info` for OpenAPI rules with severity `info` or `hint` |
 | `RULE_FAILED` | error or warning | a rule could not be evaluated for a target; severity as for `RULE_VIOLATED` |
 | `RULE_NEEDS_BASE` | info | rules of the ruleset were not checked, or only as warnings, because `--base` is missing |
 | `EXEMPTION_FORM` | error | none or both of `ref` and `rule`, or a field that is not allowed with `rule` |
 
 - **Existing codes apply:** a missing document file is `POLICY_FILE_NOT_FOUND`, one named with an absolute path or outside the input of its resource `FILE_LOCATION`, an unknown `successor` or `rule` is `REF_NOT_FOUND`, and `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_UNUSED`, `EXEMPTION_EXPIRES_MISSING`, `EXEMPTION_TOO_LONG`, `EXEMPTION_EXPIRED`, `EXEMPTION_EXPIRING` and `EXEMPTION_WILDCARD` apply to rules as they do to policies. For change rules, `EXEMPTION_UNUSED` is not reported, because after the merge nothing is left to exempt.
+- **Selectors and environments.** The selector of a ruleset gets `SELECTOR_SYNTAX`, `SELECTOR_VALUE` and `LABEL_RESERVED` like the selector of a binding (spec 002). An unknown name in `environments` of a ruleset is `REF_NOT_FOUND` (spec 001).
+- **Exemptions with `rule`.** Spec 001 looks up no reference of an exemption with `rule`. This spec looks up its `scope.api`, `scope.client` and `environments` as spec 001 does for an exemption with `ref`: `REF_FORM`, `REF_NOT_FOUND` and, with `--context platform`, `SCOPE_UNCHECKED`.
+- **Documents.** The loader of the validators decides whether a document is valid (spec 010, The same check in the pipeline). A document thus gets the same verdict with and without a validator policy. Spec 010 builds the check for the documents that a validator uses; this spec extends it to every document that an API names.
+- **`RULESET_NO_MATCH`** follows `BINDING_NO_MATCH` (spec 002, When a rule runs). It is one finding per ruleset, at the key `selector`, judged over all environments of the ruleset together, and it names no environment. A group path in the selector that no loaded `Group` has is the same warning, at the expression, also if the other values match: `gatewright.org/group: Under [sales, biling]` would otherwise leave the APIs of `billing` without the rules. Where spec 002 does not report the warning for a binding, e.g. after an error in its reach, it is not reported for a ruleset either.
 - **Location:** findings point to the target, i.e. the entry of the API, route, plan or client in `group.yaml` (or `group.<env>.yaml`, see Client rules), the contract file or the line in the OpenAPI document. A removed API has no location of its own; the finding points to the start of the group's `group.yaml`, or to its former path if the file is gone.
 - **Lifecycle.** `API_LIFECYCLE_DATES` and `API_SUNSET_PASSED` are reported by `validate` and `render`. They and the check of `successor` run once, on `group.yaml`, because an override cannot change `lifecycle`; the message names no environment. Both point to the value of `sunset`. The same day for `deprecated` and `sunset` is allowed. `API_SUNSET_PASSED` appears from the day after `sunset`, measured with `--now`, for `keep` and for `gone`. A `sunset: 9999-12-31` never passes, forms no boundary and sends no `Sunset` header (decided, Andreas, 2026-12-27).
 - **Rule name:** JSON findings of rules have the additional fields `rule` and, if set, `docs`; the text output shows the rule in brackets:
 
 ```text
-groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain] Hosts of external APIs end with .example.com
+groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain] Hosts of external APIs end with .example.com (in prod, test)
 ```
 
-- **Several environments:** a violation that occurs in every environment is reported once, as in spec 001.
+- **Environments:** a rule runs per environment and never on `group.yaml` alone. A violation is reported once, with the environments in which it occurs as the suffix of spec 001 (Overrides), also when these are all of them, like a finding of resolution (spec 002, When a rule runs). `RULESET_EXPRESSION`, `RULESET_OPENAPI` and `RULE_NEEDS_BASE` name no environment.
 
 ## Changes in other specs
 
@@ -615,8 +627,9 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 | 005 | files named by `x-from` go into the bundle like every `x-type: file`; documents that no policy uses stay out | adopted |
 | 003 | lifecycle headers in the public virtual host; `410` after the sunset with `afterSunset: gone`; no evaluation of rulesets in `render` | adopted in spec 003 |
 | 001, 002 | version derived from the API name; built-in label `gatewright.org/version` | adopted |
-| 002 | `scope.client` in `Exemption` as an alternative to `scope.api`, only with `rule` of a client rule | in pull request #6 |
-| 004 | rotation by pinned versions can be required per environment with a client rule | in pull request #6 |
+| 002 | `scope.client` in `Exemption` as an alternative to `scope.api`, only with `rule` of a client rule | adopted |
+| 004 | rotation by pinned versions can be required per environment with a client rule | adopted |
+| 010 | `API_DOCUMENT_INVALID` for the documents that a validator uses, with the loader of the validators | in spec 010 |
 
 ## Alternatives considered
 
@@ -662,3 +675,7 @@ groups/billing/group.yaml:14:13: error RULE_VIOLATED [external-apis/host-domain]
 2. Should a deprecated API log which clients still use it? The access log contains `client_id` anyway (O-01); an evaluation is a matter of the log system.
 3. Which rules make sense for WSDL documents (P-11)? Spectral reads only JSON and YAML.
 4. How does a platform binding pass a file of its own to all APIs, e.g. WAF rules? Answered by spec 001 (decided, Andreas, 2026-12-22, open decision 27): a path in a policy's config is relative to the file that names it and must lie inside the input of that resource. A platform binding therefore names a file of the platform, e.g. `../files/policy-data/waf/rules.conf` in the example arrangement.
+5. Which options for the scope does `gwr report` take? C-12 gives `--changed-files`, `-f` and `--context` to every command that reads resources; the command above has only `--group` and `--env`. Proposal: add `--context`, because a report over part of the groups needs it, and leave out `--changed-files` and `-f`, because a report describes a state and not a change.
+6. Which time slice do rules see? Spec 002 resolves one state per slice, and `route.policies` and `api.contracts` differ between slices. Proposal: every slice from the validation date on, with the suffix `from <date>` of spec 002, so that a pull request shows today what a rule will report later.
+7. Does `gwr catalog import` (C-17) copy the standard rulesets? The command adds versions of a definition and never changes one that exists (open decision 12). A ruleset has no version, and the platform adapts it after the copy. Proposal: the command copies a ruleset only if no ruleset of that name exists.
+8. What does `--base` read if an input does not exist below `<dir>`, e.g. a source that the pull request adds? Proposal: the input counts as empty there, so every API in it is new.

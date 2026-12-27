@@ -4,7 +4,7 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Library for local services
 
-- [ ] `go 1.27.0` in `go.mod`, `.tool-versions` and CI
+- [x] `go 1.27.0` in `go.mod`, `.tool-versions` and CI
 - [ ] gRPC server on the Unix socket: `GWR_PROC_*` variables, removal of an old socket file, mode 0660, `/ready`, `/healthz`, `/metrics`, `SIGTERM`
 - [ ] Request stream: collect, hold the answer to the headers, return in pieces of 64 KiB with the end on its own, trailers, requests without body
 - [ ] `x-gwr-config` with cache, `context.maxRequestBytes`, `context.timeoutMs`
@@ -42,7 +42,8 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Pipeline and catalog
 
-- [ ] `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints
+- [ ] `API_DOCUMENT_INVALID` (spec 008), `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints
+- [ ] `DOCUMENT_VERSION` (spec 009) in `gwr validate`, for every document that an API names
 - [ ] Images for both validators, release with tag `validators/<name>/v1.0.0`, e.g. `validators/gwr-oas-validation/v1.0.0`
 - [ ] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml` with a page each: options, example, error codes
 

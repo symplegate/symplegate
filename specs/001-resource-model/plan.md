@@ -13,7 +13,7 @@ Go for the whole tool chain: the CLI, the renderer and later the agent and a pos
 | JSON Schema draft 2020-12 | `github.com/santhosh-tekuri/jsonschema/v6` |
 | Semver | `golang.org/x/mod/semver` |
 
-Minimum Go version: 1.26, the oldest release supported upstream in December 2026. The exact tool chain is pinned in `.tool-versions`, which asdf and CI both read.
+Minimum Go version: 1.27, because the XSD library of spec 010 requires it. Before spec 010 it was 1.26, the oldest release supported upstream in December 2026. The exact tool chain is pinned in `.tool-versions`, which asdf and CI both read.
 
 ## Terms
 
