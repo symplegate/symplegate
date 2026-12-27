@@ -39,13 +39,23 @@ internal/render/
   route_options.go     # gwr.route
   access_log.go        # gwr.access_log
   soap.go              # gwr.soap_fault
-  wasm.go, extproc.go, extauthz.go, document.go   # custom policies
+  wasm.go, extproc.go  # custom policies
+  document.go          # the JSON document of a custom policy
+  filter_contracts.go  # gwr.contract_rate_limit
+  policy_failed.go     # the line of Envoy for a policy that failed
   placeholder.go       # ids, formats, collection of places for the manifest
   slices.go            # one state per slice, differences
   manifest.go          # manifest fields; agent.minVersion from the feature table in internal/bundle (spec 004)
   validation.go        # self-contained bootstrap per slice, test values, no-op module
   encode.go            # packs and checks messages, writes them as canonical YAML
 cmd/gwr/render.go      # cobra command, with the last part of the renderer
+internal/policylog/    # fields of the document and of a log line, defined once, with the rules for
+                       # levels, codes and IDs; only the standard library, neither Envoy nor the SDK
+  logtest/             # the common log test of all custom policies
+wasm/                  # Go module of its own, so that gwr does not depend on the SDK
+  policy/              # helper for Wasm policies; policytest/ is its sender for the common test
+  policies/<name>/     # modules of the standard catalog
+  probe/               # module for tests
 testdata/render/       # one directory per test case, see Testing
 test/e2e/render/       # tests with a running Envoy
 ```
@@ -101,7 +111,7 @@ Slices are rendered in parallel. An API whose resolved model is the same object 
 ## Validation variant
 
 - Built from the same messages: `rds` is replaced by `route_config`, SDS references by `tls_certificates`, dynamic by static resources. The bootstrap has the internal listener extension and no admin interface.
-- The no-op module is generated from a small WebAssembly text file in the repository and embedded; it exports `proxy_abi_version_0_2_1`, `proxy_on_vm_start`, `proxy_on_configure` and `proxy_on_memory_allocate`.
+- The no-op module is built from a small WebAssembly text file, `internal/render/noop.wat`, and embedded; it exports `proxy_abi_version_0_2_1`, a memory, `proxy_on_memory_allocate`, `proxy_on_vm_start` and `proxy_on_configure`. Envoy refuses a module without the first three.
 - Test values: 64 zeros for hashes, `test` for strings, an embedded self-signed certificate.
 
 ## Testing
@@ -111,5 +121,6 @@ Slices are rendered in parallel. An API whose resolved model is the same object 
 - **Property tests:** generated chains with `drop`, exemptions and split instances; the self-check must hold, and no slot is used twice on a route. Names: generated group paths and API names never collide.
 - **Escaping:** fuzz test with values that contain `%`, regular expression characters, quotes and line breaks.
 - **`envoy --mode validate`:** the function that builds the self-contained bootstrap is part of the core. `make envoy-validate` runs Envoy over every `*.check.yaml`, with the binary in `$ENVOY` or the pinned image, and over one with a wrong cluster name, which has to fail. It is a CI job of its own, because `make check` needs neither network nor Docker.
+- **`wasm/`:** `make check` covers `wasm/` as well: `go vet`, `staticcheck` and `go test` run there natively, on the emulator of the SDK, and every main package is built once with `GOOS=wasip1 GOARCH=wasm -buildmode=c-shared`. `go vet` does not run for `wasip1`, because the test package of the SDK does not compile for it; no file in `wasm/` may therefore have a build tag. `gofmt` already covers the directory. The import guard stays limited to `gwr`: a module runs in the sandbox of Envoy and is not part of the binary. Built modules are not committed. Tests of a module in a running Envoy use the official image in CI, and locally any Envoy that has Wasm; they belong to the end-to-end tests (decided, Andreas, 2026-12-27).
 - **End-to-end:** running Envoy with file xDS and small fake services (backend, JWKS, `ext_proc`, a Wasm test module). Covers all statements marked "tested" in the spec and acceptance criteria 6 to 15. The bootstrap for these tests is a fixture until spec 011 is implemented.
 - **Benchmark:** acceptance criterion 19.
