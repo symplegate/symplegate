@@ -1,6 +1,7 @@
 package registrytest
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -114,6 +115,11 @@ func (r *Registry) serveManifest(w http.ResponseWriter, q *http.Request, reposit
 	if q.Method != http.MethodPut {
 		m := r.manifests[repository+"/"+ref]
 		serve(w, q, m.mediaType, m.data, "MANIFEST_UNKNOWN")
+		return
+	}
+	var m struct{ MediaType string }
+	if json.Unmarshal(body, &m) == nil && m.MediaType != "" && m.MediaType != q.Header.Get("Content-Type") {
+		Fail(w, http.StatusBadRequest, "MANIFEST_INVALID")
 		return
 	}
 	if strings.HasPrefix(ref, "sha256:") {

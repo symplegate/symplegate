@@ -36,11 +36,19 @@ var (
 	scheduled    = regexp.MustCompile(`^schedule/[1-9][0-9]*/(envoy/.*)$`)
 	dataFile     = regexp.MustCompile(`^(files/(?:[a-z0-9-]+/)+@[0-9a-f]{12})/(.+)$`)
 
-	validName   = regexp.MustCompile(`^[a-z0-9-]+$`)
+	validName = regexp.MustCompile(`^[a-z0-9-]+$`)
+	// resourceName is the form of the names in spec 001.
+	resourceName = regexp.MustCompile(`^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$`)
+	immutable    = regexp.MustCompile(`-[0-9a-f]{12}$`)
+
 	validDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 	validRevision = regexp.MustCompile(`^[0-9a-f]{12,64}$`)
 )
+
+// LikeTag reports whether a name ends like every immutable tag. No environment
+// has such a name: its tag could be the immutable tag of another one.
+func LikeTag(name string) bool { return immutable.MatchString(name) }
 
 // always are the files that every slice has: the bootstrap of Envoy names them.
 var always = []string{"envoy/cds.yaml", "envoy/lds.yaml"}
@@ -121,6 +129,21 @@ func Check(m *Manifest, files map[string][]byte) []Problem {
 	return c.problems
 }
 
+// CheckFields returns what is wrong with what stands once in a manifest, for
+// gwr push, which does not look at the files. The agent does not check the
+// form of the revision, so Check does not either.
+func CheckFields(m *Manifest) []Problem {
+	c := &checker{m: m}
+	c.fields()
+	if m.Revision != "" && !ValidRevision(m.Revision) {
+		c.add(KindFormat, "revision is invalid")
+	}
+	if LikeTag(m.Environment) {
+		c.add(KindFormat, `environment ends like an immutable tag, with "-" and 12 characters 0-9 and a-f`)
+	}
+	return c.problems
+}
+
 type checker struct {
 	m        *Manifest
 	files    map[string][]byte
@@ -145,9 +168,9 @@ func (c *checker) fields() {
 		good bool
 	}{
 		{"formatVersion", m.FormatVersion == FormatVersion},
-		{"gateway", validName.MatchString(m.Gateway)},
-		{"bundle", m.Bundle == "" || validName.MatchString(m.Bundle)},
-		{"environment", validName.MatchString(m.Environment)},
+		{"gateway", resourceName.MatchString(m.Gateway)},
+		{"bundle", m.Bundle == "" || resourceName.MatchString(m.Bundle)},
+		{"environment", resourceName.MatchString(m.Environment)},
 		{"generator.name", m.Generator.Name != ""},
 		{"generator.version", m.Generator.Version == "" || validVersion(m.Generator.Version)},
 		{"agent.minVersion", validVersion(m.Agent.MinVersion)},

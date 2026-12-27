@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,8 +35,21 @@ type Repository struct {
 	sleep func(context.Context, time.Duration) error
 }
 
-// Open returns the repository with a name, <host>[:<port>]/<path>. It sends
-// nothing.
+// form is that of Gateway.spec.bundle.repository (spec 011), with a host.
+var form = regexp.MustCompile(`^([A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?)*)(?::([0-9]+))?/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$`)
+
+// Valid reports whether a text names a repository with its host. As for Docker
+// and cosign, a first segment without a dot or a port is no host.
+func Valid(name string) bool {
+	m := form.FindStringSubmatch(name)
+	if m == nil || m[2] == "" && !strings.Contains(m[1], ".") && m[1] != "localhost" {
+		return false
+	}
+	port, err := strconv.ParseUint(m[2], 10, 16)
+	return m[2] == "" || err == nil && port > 0
+}
+
+// Open returns the repository with a valid name. It sends nothing.
 func Open(name string, cred *Credentials) (*Repository, error) {
 	repo, err := remote.NewRepository(name)
 	if err != nil {

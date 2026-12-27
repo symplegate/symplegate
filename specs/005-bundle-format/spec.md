@@ -222,8 +222,16 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 | environment | `prod` | points to the current bundle of the environment; the agent follows this tag |
 
 - The repository is given by `--to`, one repository per gateway, and one below it per named bundle, e.g. `.../bundles/main/finance` (decided, Andreas, 2026-12-23, spec 011).
-- `push` uploads blobs and the manifest first, then sets the immutable tag and moves the environment tag last. With `--hold` it stops after the immutable tag; the pipeline signs, and `push --existing` moves the environment tag. Agents therefore never see a bundle before its signature.
-- An existing immutable tag with a different digest is an error (`PUSH_TAG_CONFLICT`). With the same digest, nothing is uploaded and only the environment tag is moved.
+- `--to` has the form `<host>[:<port>]/<path>`: that of `Gateway.spec.bundle.repository` (spec 011), but always with the host, and with a port from 1 to 65535. As for Docker and cosign, the first segment is a host only if it has a dot or a port or is `localhost`. A missing host, a scheme, a tag, a digest, an upper-case letter in the path or a `/` at the end is exit code 2. The line does not quote the value, because it can hold a login. If the manifest has `bundle`, the last segment of the path must be this name; otherwise `push` ends with exit code 2 and sends nothing. `push` compares no more, because the manifest does not hold the repository. The agent refuses a bundle of another gateway, name or environment (decided, Andreas, 2026-12-27).
+- `push` first asks for the manifest of the immutable tag and compares its SHA-256 (decided, Andreas, 2026-12-27):
+  - The tag does not exist: `push` uploads the config blob and the layer, each only if the repository lacks it. It asks for the tag once more, sets the manifest under it, and moves the environment tag last.
+  - The tag has the same digest: `push` uploads nothing and only moves the environment tag, also if that points to this bundle already.
+  - The tag has another digest: `PUSH_TAG_CONFLICT`, and `push` sends nothing more.
+- An environment whose name ends with `-` and 12 characters `0-9` and `a-f` would have a tag in the form of an immutable one, and moving it could replace the immutable tag of another environment. `gwr validate` refuses such a name (`LOAD_NAME`, spec 001), and `push` refuses such a bundle (`BUNDLE_FORMAT`) (decided, Andreas, 2026-12-27).
+- With `--hold` it stops after the immutable tag; the pipeline signs, and `push --existing` moves the environment tag. Agents therefore never see a bundle before its signature.
+- A run that ended early can be repeated as it is. Until the last request the environment tag has not moved. If the answer to that request is missing, the tag may have moved, and the line on standard error says so. If a registry refuses the manifest or a media type, `push` ends with exit code 2 and tries no other form (decided, Andreas, 2026-12-27).
+- **Several pushes.** The last push wins. Registries offer no condition for moving a tag, and a revision does not say whether it is newer, so an older pipeline that ends last moves the environment tag back. The pipeline therefore runs the pushes to one environment one after another, in the order of the commits (decided, Andreas, 2026-12-27).
+- `gwr` never overwrites an immutable tag that it finds. If two pushes set the same new tag at the same moment, only the registry can stop the second. Set it to refuse the overwriting of tags, and exclude the names of the environments, which have to move. ECR calls this `IMMUTABLE_WITH_EXCLUSION`, Harbor has an immutability rule that excludes tags (documented) (decided, Andreas, 2026-12-27).
 - **Two revisions with the same first 12 characters** get the same immutable tag. Their manifests differ, so the second push ends with `PUSH_TAG_CONFLICT`. The same holds for one commit that is given once whole and once shortened. A pipeline therefore always passes the hash in the same length (decided, Andreas, 2026-12-27).
 - A revision that was pushed once cannot be pushed with another content, also not with another version of `gwr`. A pipeline that runs again with a newer `gwr` for an old revision gets `PUSH_TAG_CONFLICT`. `push --existing` moves the environment tag to the bundle that exists, and a new commit gets a new tag. There is no option to overwrite, because the immutable tag promises never to move (decided, Andreas, 2026-12-27).
 - **Rollback:** `gwr push --existing prod-<revision> --platform <path>` verifies the already pushed bundle against the bundle signers of the bundle's `Environment` among the platform inputs (specs 001 and 007) and moves the environment tag to it; without `trust.verify.bundle` it moves the tag without checking. The Git revert (G-08) follows as the permanent fix.
@@ -232,7 +240,7 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 
 - **Hosts.** `push` contacts the registry given in `--to` and the hosts that this registry names in its answers: the service that issues its tokens, and the storage to which it redirects a download. If the environment names a proxy, the connections go through it; if `gwr` cannot read its address, that is exit code 2. `push` sends the bundle to no host but the registry. It sends a password or token of the user to none but the registry and its token service. If the registry wants an upload or a changing request at another address, `push` ends with exit code 2 (decided, Andreas, 2026-12-27).
 - **Credentials.** `push` reads them from the file that `docker login` writes and cosign reads: `config.json` in the directory that `DOCKER_CONFIG` names, by default `~/.docker`. It takes the entry of `auths` whose key is the host of `--to` with its port. If there is none, it takes the first one, sorted by key, that names this host with a scheme in front or a path behind it. It reads `auth`, `username` with `password`, `identitytoken` and `registrytoken`. Without the file or the entry it logs in without a name. A file that cannot be read, or an entry that is not valid, is exit code 2, and so is an entry without a user name and a password if the registry asks for them. There is no option and no variable for a password (decided, Andreas, 2026-12-27).
-- **No credential helper.** A helper is a foreign program that reads a secret store and contacts other hosts, so `gwr` starts none. If the registry refuses the login, the line names the file and says whether it has an entry for the host or names a helper. No output holds a credential (decided, Andreas, 2026-12-27).
+- **No credential helper.** A helper is a foreign program that reads a secret store and contacts other hosts, so `gwr` starts none. If the registry refuses the login, the line names the file and says whether it has an entry for the host or names a helper. No output holds a credential. If a slip puts an address with a login into another argument, the line on standard error writes `***@` in its place (decided, Andreas, 2026-12-27).
 - **Connection.** `gwr` speaks TLS with every host and checks its certificate. Only a registry at `localhost` or at an address in `127.0.0.0/8` is contacted without TLS, and then also a token service or a storage at such an address. No option extends this. A request that would go to any other host without TLS is not sent, and `gwr` ends with exit code 2. `gwr` trusts the CA certificates of the system, or those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name instead. `HTTPS_PROXY` and `NO_PROXY` hold as for other programs (decided, Andreas, 2026-12-27).
 - **Limits and repeats.** Connecting may take 30 seconds, the start of TLS as long again and the whole run 10 minutes. A request ends when nothing arrives or leaves for 60 seconds. After `429`, a status from 500 on except `501`, or a request that gets no answer or only a part of it, `gwr` repeats the step up to five times. It treats a proxy, the token service and the storage like the registry. It waits 1, 2, 4, 8 and 16 seconds, or longer if `Retry-After` says so, as a number or as a date. It gives up if the run may not take that long. Before it repeats a step, it looks whether the registry already has the blob or the tag, because a request without an answer can have worked. If it ends without knowing whether a tag moved, the line says so. An unknown host, a refused connection, a certificate that is not trusted and any other refusal end the run at once with exit code 2 (decided, Andreas, 2026-12-27).
 
@@ -248,7 +256,7 @@ Signing and verification are optional and set per environment (decided). Details
 
 ## Receipt and promotion
 
-The call that moves the environment tag, `push` without `--hold` or `push --existing`, writes `push-receipt.json` next to the layout, or in the current directory for `--existing`. It is not part of the bundle and does not change its digest. For a named bundle it also has `bundle` (spec 011).
+The call that moves the environment tag, `push` without `--hold` or `push --existing`, writes `push-receipt.json` next to the layout, in the directory that holds it, or in the current directory for `--existing`. It is not part of the bundle and does not change its digest. For a named bundle it also has `bundle` (spec 011).
 
 ```json
 {
@@ -261,6 +269,9 @@ The call that moves the environment tag, `push` without `--hold` or `push --exis
   "pushedAt": "2026-12-21T17:00:00Z"
 }
 ```
+
+- **Form.** The file has the layout of every JSON output (spec 001), with `bundle` after `gateway`, and the mode 0644 less the umask of the process. `tags` holds the immutable tag and the environment tag. `pushedAt` is the UTC time to the second, taken after the environment tag has moved (decided, Andreas, 2026-12-27).
+- **Writing.** `push` replaces a receipt that is already there as a whole and does not follow a link of this name. Before the first request it makes sure that it can create a file there and that no directory has the name of the receipt; if not, it ends with exit code 2. While it speaks with the registry, no file of it lies in the directory. If the receipt cannot be written later, the environment tag has already moved. `push` then ends with exit code 2 and says so, and the same call writes the receipt once nothing prevents it. After any other error it writes no receipt, and an older one stays (decided, Andreas, 2026-12-27).
 
 `gwr push <bundle> --promoted-from <dir>` checks, without network access, that `<dir>` holds a receipt whose environment is listed in the bundle's `promotion.after`, whose gateway and bundle name are the same and whose revision is the same. If `promotion.after` is set, `--promoted-from` is required.
 
@@ -309,6 +320,27 @@ gwr bundle <dir> --revision <rev> -o <dir> [--format text|json|junit]
 - **Writing.** With exit code 1 or 2 nothing is written. Otherwise the files are written as by `gwr render`, `index.json` as the last one, and removed again if one of them or the report cannot be written (decided, Andreas, 2026-12-27).
 - **Previews.** A directory with `partial: true` is packed like any other, so that two previews can be compared and criterion 4 can be tested; `push` refuses it (decided, Andreas, 2026-12-27).
 
+## Command: gwr push
+
+```text
+gwr push <layout> --to <repository> [--hold] [--format text|json|junit]
+```
+
+`gwr push` uploads the bundle of an OCI image layout and moves the tag of its environment (decided, Andreas, 2026-12-27).
+
+- **Options.** `<layout>` and `--to` are required, and an empty value is invalid. `--status`, `--wait`, `--check-agents` and `--promoted-from` are unknown options until V1: an option that is accepted and does nothing would hide that nobody checks (decided, Andreas, 2026-12-27).
+- **Order of usage errors:** as in spec 001. In step 1 a missing, empty or second `<layout>` comes first, then `--format` and `--to`. The layout follows, and then the findings, which need no request. Only if none of them is an error come a `--to` that does not fit the bundle, a receipt that cannot be written, the file with the credentials and the registry (decided, Andreas, 2026-12-27).
+- **Checks.** Before the first request `push` reads the whole layout (see Reading a layout). It ignores other manifests in the index, e.g. signatures, and does not upload them. Then it checks the manifest of the bundle: its form, its fields and the form of `revision` (`BUNDLE_FORMAT`). If they are right, it reports `BUNDLE_PARTIAL`, `BUNDLE_REVISION_MISSING` and `PUSH_SIGNATURE_REQUIRED` together. With any of them it sends nothing. It does not unpack the layer: `gwr bundle` has checked the files, the digests cover them, and the agent checks them again (decided, Andreas, 2026-12-27).
+- **Places.** A finding points to line 1, column 1 of `<layout>`, written like a path in spec 001. The manifest lies in a blob with a hash as its name, which nobody recognizes (decided, Andreas, 2026-12-27).
+- **Output.** The findings go to standard output as in spec 001, and `files` is 1, the bundle. After a success the summary line states the digest and the tags that this run set or found, the immutable one first:
+
+  ```text
+  0 errors, 0 warnings in 1 file (digest: sha256:e0f0...; tags: prod-3f2c1ab9e0d4, prod)
+  ```
+
+  JSON gets the keys `digest` and `tags` after `summary`; after an error both are missing. The JUnit suite has the name `gwr push` and one test case for the bundle, named like the file of its findings; JUnit does not show the digest. The report comes last. If it cannot be written, `push` ends with exit code 2; the tags and the receipt stay, and the same call prints it again (decided, Andreas, 2026-12-27).
+- **Registry errors.** A registry that cannot be reached or that refuses a request is exit code 2: `gwr: cannot push to <repository>: <reason>`. The reason is in words of `gwr`, with the status and the error code of the registry, or what the operating system says about the connection. It names the host that failed: the registry, its token service, a storage or the proxy. The line quotes no other text of a server and no address, because both can hold a secret (decided, Andreas, 2026-12-27).
+
 ## Findings and exit codes
 
 | Code | Severity | Command | Rule |
@@ -318,7 +350,7 @@ gwr bundle <dir> --revision <rev> -o <dir> [--format text|json|junit]
 | `BUNDLE_UNLISTED_FILE` | error | `bundle` | a file in the directory, wherever it lies, but neither in `files` nor in `schedule` (decided, Andreas, 2026-12-27) |
 | `BUNDLE_DIGEST` | error | `bundle` | a listed file is missing or its content does not match the SHA-256 in `files` or `schedule` (decided, Andreas, 2026-12-27), or the files of a directory `@<digest>` do not give this digest |
 | `BUNDLE_SCHEDULE` | error | `bundle` | entries not numbered 1, 2, … in order; an `at` not after `referenceTime` or not after the previous entry; a file that does not lie below `schedule/<n>/envoy/` of its entry; a target both written and removed in one entry; a removal of a target the previous slice does not have, or of `envoy/cds.yaml` or `envoy/lds.yaml` (decided, Andreas, 2026-12-27) |
-| `BUNDLE_FORMAT` | error | `bundle`, `push` | unknown `formatVersion`, a field that this `gwr` does not know, a missing or invalid field, or a manifest that is not in canonical form; for `bundle` also a manifest whose `files` lack `envoy/cds.yaml` or `envoy/lds.yaml`, that already has a `revision` or that has more than 16 MiB (decided, Andreas, 2026-12-27) |
+| `BUNDLE_FORMAT` | error | `bundle`, `push` | unknown `formatVersion`, a field that this `gwr` does not know, a missing or invalid field, or a manifest that is not in canonical form; for `bundle` also a manifest whose `files` lack `envoy/cds.yaml` or `envoy/lds.yaml`, that already has a `revision` or that has more than 16 MiB; for `push` also an environment whose name ends like an immutable tag (decided, Andreas, 2026-12-27) |
 | `BUNDLE_AGENT_BEHIND` | warning | `render` | `Gateway.spec.agent.image` of the environment is older than `gwr` itself; the pipeline should be upgraded only after all agents (spec 004) |
 | `BUNDLE_AGENT_VERSION` | error | `render` | the bundle needs a newer agent than the version of `Gateway.spec.agent.image` in the environment; the message names the feature and the version it needs |
 | `BUNDLE_SIZE` | error | `render` | the files of the bundle have more than 64 MiB together or are more than 10000, the most that the agent accepts by default (spec 004, `limits`); one finding for each of the two (decided, Andreas, 2026-12-27) |

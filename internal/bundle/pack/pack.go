@@ -16,13 +16,16 @@ import (
 	"github.com/andreaseri/gatewright/internal/finding"
 )
 
+// CodeFormat is reported by gwr push as well.
+var CodeFormat = finding.Define("BUNDLE_FORMAT")
+
 var codes = map[string]finding.Code{
 	bundle.KindPath:     finding.Define("BUNDLE_PATH"),
 	bundle.KindName:     finding.Define("BUNDLE_NAME"),
 	bundle.KindUnlisted: finding.Define("BUNDLE_UNLISTED_FILE"),
 	bundle.KindDigest:   finding.Define("BUNDLE_DIGEST"),
 	bundle.KindSchedule: finding.Define("BUNDLE_SCHEDULE"),
-	bundle.KindFormat:   finding.Define("BUNDLE_FORMAT"),
+	bundle.KindFormat:   CodeFormat,
 }
 
 // Dir is a rendered directory.

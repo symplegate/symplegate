@@ -1,0 +1,83 @@
+== partial
+bundle:1:1: error BUNDLE_PARTIAL a preview cannot be pushed
+1 error, 0 warnings in 1 file
+== no-revision
+bundle:1:1: error BUNDLE_REVISION_MISSING the manifest has no revision
+1 error, 0 warnings in 1 file
+== signature
+bundle:1:1: error PUSH_SIGNATURE_REQUIRED the environment prod requires a signature: push with --hold, sign the digest and move the tag with --existing
+1 error, 0 warnings in 1 file
+== everything
+{
+  "findings": [
+    {
+      "code": "BUNDLE_PARTIAL",
+      "severity": "error",
+      "file": "bundle",
+      "line": 1,
+      "column": 1,
+      "message": "a preview cannot be pushed"
+    },
+    {
+      "code": "BUNDLE_REVISION_MISSING",
+      "severity": "error",
+      "file": "bundle",
+      "line": 1,
+      "column": 1,
+      "message": "the manifest has no revision"
+    },
+    {
+      "code": "PUSH_SIGNATURE_REQUIRED",
+      "severity": "error",
+      "file": "bundle",
+      "line": 1,
+      "column": 1,
+      "message": "the environment prod requires a signature: push with --hold, sign the digest and move the tag with --existing"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 1
+  }
+}
+== junit
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="gwr push" tests="1" failures="1">
+  <testcase name="bundle" classname="gwr push">
+    <failure type="PUSH_SIGNATURE_REQUIRED" message="1:1: the environment prod requires a signature: push with --hold, sign the digest and move the tag with --existing"/>
+  </testcase>
+</testsuite>
+== fields
+bundle:1:1: error BUNDLE_FORMAT environment is missing or invalid
+bundle:1:1: error BUNDLE_FORMAT revision is invalid
+2 errors, 0 warnings in 1 file
+== environment-like-a-tag
+bundle:1:1: error BUNDLE_FORMAT environment ends like an immutable tag, with "-" and 12 characters 0-9 and a-f
+1 error, 0 warnings in 1 file
+== environment-that-is-no-tag
+bundle:1:1: error BUNDLE_FORMAT environment is missing or invalid
+1 error, 0 warnings in 1 file
+== environment-with-a-dash-at-the-end
+bundle:1:1: error BUNDLE_FORMAT environment is missing or invalid
+1 error, 0 warnings in 1 file
+== names-that-are-too-long
+bundle:1:1: error BUNDLE_FORMAT bundle is missing or invalid
+bundle:1:1: error BUNDLE_FORMAT environment is missing or invalid
+bundle:1:1: error BUNDLE_FORMAT gateway is missing or invalid
+3 errors, 0 warnings in 1 file
+== form
+bundle:1:1: error BUNDLE_FORMAT the manifest is not in the form in which gwr writes it
+1 error, 0 warnings in 1 file
+== unknown-field
+bundle:1:1: error BUNDLE_FORMAT unknown fields: a
+1 error, 0 warnings in 1 file
+== no-json
+bundle:1:1: error BUNDLE_FORMAT no valid JSON
+1 error, 0 warnings in 1 file
+== conflict
+bundle:1:1: error PUSH_TAG_CONFLICT the tag prod-3f2c1ab9e0d4 has the digest sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a, this bundle has <digest>: check --to, or commit again if the revision was pushed before with another content
+1 error, 0 warnings in 1 file
+== conflict-with-hold
+bundle:1:1: error PUSH_TAG_CONFLICT the tag prod-3f2c1ab9e0d4 has the digest sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a, this bundle has <digest>: check --to, or commit again if the revision was pushed before with another content
+1 error, 0 warnings in 1 file

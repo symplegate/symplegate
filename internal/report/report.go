@@ -27,6 +27,15 @@ type Summary struct {
 	Scope *Scope
 	// Rendered takes the place of Scope for gwr render and gwr bundle.
 	Rendered *Rendered
+	// Pushed takes the place of both for gwr push.
+	Pushed *Pushed
+}
+
+// Pushed says what gwr push set or found in the registry (spec 005, Command:
+// gwr push, Output).
+type Pushed struct {
+	Digest string // of the bundle
+	Tags   []string
 }
 
 // Rendered says what gwr render rendered (spec 003, Command, Output) or gwr
@@ -87,6 +96,8 @@ func WriteText(w io.Writer, fs []finding.Finding, s Summary) error {
 	line := fmt.Sprintf("%s, %s in %s",
 		count(s.Errors, "error"), count(s.Warnings, "warning"), count(len(s.Files), "file"))
 	switch {
+	case s.Pushed != nil:
+		line += " (digest: " + s.Pushed.Digest + "; tags: " + strings.Join(s.Pushed.Tags, ", ") + ")"
 	case s.Rendered != nil:
 		line += " " + s.Rendered.text()
 	case s.Scope != nil:
@@ -179,6 +190,7 @@ type jsonReport struct {
 	Findings []JSONFinding `json:"findings"`
 	Summary  jsonSummary   `json:"summary"`
 	Digest   string        `json:"digest,omitempty"`
+	Tags     []string      `json:"tags,omitempty"`
 }
 
 // WriteJSON writes the report as JSON: indented by two spaces, keys in the
@@ -191,6 +203,9 @@ func WriteJSON(w io.Writer, fs []finding.Finding, s Summary) error {
 	}
 	if s.Rendered != nil {
 		out.Digest = s.Rendered.Digest
+	}
+	if s.Pushed != nil {
+		out.Digest, out.Tags = s.Pushed.Digest, s.Pushed.Tags
 	}
 	return EncodeJSON(w, out)
 }

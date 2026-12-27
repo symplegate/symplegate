@@ -158,6 +158,10 @@ func ModulePath(definition, digest string) string {
 	return "wasm/" + definition + "-" + strings.TrimPrefix(digest, "sha256:") + ".wasm"
 }
 
+// ImmutableTag returns the tag that names this bundle for good: its environment
+// and the first 12 characters of its revision, which must be valid.
+func (m *Manifest) ImmutableTag() string { return m.Environment + "-" + m.Revision[:12] }
+
 // Encode returns the manifest as canonical JSON. A list without entries is
 // [], never null.
 func (m *Manifest) Encode() []byte {
