@@ -50,6 +50,11 @@ func orderProblem(c render.Clash) *resolve.Problem {
 		p.Places = []resolve.Place{c.Later.Entries[0].ReferencePlace(text), c.First.Entries[0].ReferencePlace(runs(c.First, c.Later))}
 		p.Lacks = c.First.ID
 	}
+	for _, i := range []*resolve.Instance{c.Later, c.First} {
+		if i != nil && i.Entries[0].Binding != nil {
+			p.Bindings = append(p.Bindings, i.Entries[0].Binding)
+		}
+	}
 	p.About = func(*model.Group) string { return text }
 	return p
 }

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 57,
+      "message": "apis.orders.policies[0].config.request.set: key \"host\" has a form that the adapter rules out (adapter envoy.filters.http.header_mutation) on billing:orders default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 34,
+      "message": "apis.invoices.policies[0].config.redirect: matches none of the forms that the adapter allows here (adapter gwr.route) on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

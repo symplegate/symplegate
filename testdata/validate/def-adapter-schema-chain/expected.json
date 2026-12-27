@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/ip.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "interface.configSchema: the adapter envoy.filters.http.buffer needs maxRequestBytes, so it must be required or have a default"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/ip.yaml",
+      "line": 9,
+      "column": 49,
+      "message": "interface.configSchema.properties.n: the adapter envoy.filters.http.buffer does not know this property; it knows: maxRequestBytes"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/web.yaml",
+      "line": 10,
+      "column": 5,
+      "message": "interface.configSchema: the adapter envoy.filters.http.cors needs allowOrigins, so it must be required or have a default"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 5
+  }
+}

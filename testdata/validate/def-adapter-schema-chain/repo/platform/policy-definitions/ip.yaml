@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: ip, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: []
+    configSchema: { type: object, properties: { n: { type: integer } } }
+  implementation: { type: envoy, filter: envoy.filters.http.buffer }

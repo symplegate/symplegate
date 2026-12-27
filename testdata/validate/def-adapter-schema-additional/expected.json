@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/headers.yaml",
+      "line": 9,
+      "column": 155,
+      "message": "interface.configSchema.properties.request.properties.set.additionalProperties.x-type: the adapter envoy.filters.http.header_mutation takes no file here"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/networks.yaml",
+      "line": 9,
+      "column": 103,
+      "message": "interface.configSchema.additionalProperties.items.x-type: the adapter envoy.filters.http.rbac takes no file here"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 5
+  }
+}

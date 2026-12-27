@@ -118,15 +118,17 @@ func filtersOf(config *anypb.Any) (filters []*core.TypedExtensionConfig, off, ok
 }
 
 // names returns the names of the filters that act for the instances of a
-// direction, in their order.
+// direction, in their order, and "" for an instance that lacks its filter.
 func (c chain) names(order []*resolve.Instance, direction string) []string {
 	var out []string
-	for _, i := range order {
+	for _, i := range filtered(order) {
+		name := ""
 		for k, p := range c.parts {
 			if p.instance == i && slices.Contains(p.directions(), direction) {
-				out = append(out, c.filters[k].Name)
+				name = c.filters[k].Name
 			}
 		}
+		out = append(out, name)
 	}
 	return out
 }

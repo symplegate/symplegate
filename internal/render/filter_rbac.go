@@ -66,13 +66,23 @@ func outside(list []*rbacconfig.Principal) *rbacconfig.Principal {
 	}}}
 }
 
+// mapped holds every IPv4 address in the form of IPv6.
+var mapped = netip.MustParsePrefix("::ffff:0:0/96")
+
 // networks fits the clients in the networks. A load balancer may write an
 // IPv4 address in the form of IPv6, which Envoy compares as another one.
 func networks(cidrs []string) []*rbacconfig.Principal {
 	var out []*rbacconfig.Principal
 	for _, cidr := range cidrs {
 		p := netip.MustParsePrefix(cidr)
-		out = append(out, network(p.Addr().String(), p.Bits()))
+		n := network(p.Addr().String(), p.Bits())
+		if p.Overlaps(mapped) {
+			// An IPv6 network fits IPv6 clients only.
+			n = &rbacconfig.Principal{Identifier: &rbacconfig.Principal_AndIds{AndIds: &rbacconfig.Principal_Set{
+				Ids: []*rbacconfig.Principal{n, outside([]*rbacconfig.Principal{network(mapped.Addr().String(), mapped.Bits())})},
+			}}}
+		}
+		out = append(out, n)
 		if p.Addr().Is4() {
 			out = append(out, network("::ffff:"+p.Addr().String(), 96+p.Bits()))
 		}

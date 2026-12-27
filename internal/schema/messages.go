@@ -75,6 +75,9 @@ var typeNames = map[string]string{
 // or an enum of a configSchema that may hold a credential value is not
 // quoted.
 func (c *checker) describe(e *jsonschema.ValidationError) string {
+	if c.config != nil && c.config.adapter { // it marks no credential
+		return strings.ReplaceAll(describe(e.ErrorKind, e.SchemaURL), "the configSchema", "the adapter")
+	}
 	if c.config != nil {
 		if p, ok := readPointer(strings.TrimPrefix(e.SchemaURL, configURL+"#")); ok {
 			secrets := c.config.marks().secrets()

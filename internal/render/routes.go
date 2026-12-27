@@ -17,10 +17,19 @@ import (
 // the number of slots that its listener needs, and for the self-check the
 // chains by the names of the virtual host and of the route.
 func (b *builder) groupRoutes(apis []*resolve.API) (rc *route.RouteConfiguration, slots int, want map[string]map[string]chain) {
-	path := apis[0].Group.Path
-	file := routesFile(groupName(path))
-	want = map[string]map[string]chain{}
 	needed := 0
+	for _, a := range apis {
+		var routes [][]part
+		for _, c := range a.Chains {
+			routes = append(routes, sequence(c))
+		}
+		count, _ := assign(routes)
+		needed = max(needed, count)
+	}
+	slots = slotCount(needed)
+	name := groupRoutesName(apis[0].Group.Path, slots)
+	file := routesFile(name)
+	want = map[string]map[string]chain{}
 	hosts := virtualHosts(apis, func(a *resolve.API, h *route.VirtualHost) {
 		chains := b.chains(file, a)
 		// The route without a name has what the virtual host states.
@@ -31,13 +40,12 @@ func (b *builder) groupRoutes(apis []*resolve.API) (rc *route.RouteConfiguration
 			routes = append(routes, r)
 			named[r.Name] = c
 		}
-		needed = max(needed, b.fill(file, h, routes, chains))
+		b.fill(file, h, routes, chains)
 		h.Routes = append([]*route.Route{emptySegment()}, routes...)
 		want[h.Name] = named
 	})
-	slots = slotCount(needed)
 	return &route.RouteConfiguration{
-		Name: groupRoutesName(path, slots),
+		Name: name,
 		// Many backends treat /admin;x=1 like /admin, so it must use the same
 		// route.
 		IgnorePathParametersInPathMatching: true,

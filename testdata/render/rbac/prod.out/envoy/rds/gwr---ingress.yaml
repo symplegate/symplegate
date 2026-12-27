@@ -14,6 +14,15 @@
               "cluster": "hcm---billing"
               "timeout": "0s"
       - "domains":
+          - "ipv6.example.com"
+        "name": "billing---ipv6"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---billing"
+              "timeout": "0s"
+      - "domains":
           - "small.example.com"
         "name": "billing---small"
         "routes":

@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: place }
+spec:
+  reason: Where pages run
+  selector: {}
+  exemptible: true
+  place:
+    - { ref: pages@1, phase: { request: auth, response: custom } }

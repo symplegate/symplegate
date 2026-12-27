@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_ORDER",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 7,
+      "column": 23,
+      "message": "apis.orders: policy web runs before pages in both directions, but Envoy reverses the order for the response and can split neither of them on billing:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

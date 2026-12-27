@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: web, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request, response]
+    defaultPhase: { request: custom, response: pre-client }
+    capabilities: []
+    configSchema: { type: object, required: [allowOrigins], properties: { allowOrigins: { type: array, items: { type: string } } } }
+  implementation: { type: envoy, filter: envoy.filters.http.cors }

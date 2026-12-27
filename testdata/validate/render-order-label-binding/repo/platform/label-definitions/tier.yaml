@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: LabelDefinition
+metadata: { name: tier }
+spec:
+  description: How important the API is
+  values: [low, high]
