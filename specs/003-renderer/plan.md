@@ -50,6 +50,8 @@ internal/render/
   encode.go            # packs and checks messages, writes them as canonical YAML
 internal/bundle/       # manifest, schedule, effective state and checks of a bundle (spec 005)
 internal/outdir/       # writes into a new or empty directory and can undo it
+internal/validate/render.go, renderconcerns.go
+                       # which gateway and bundle, which findings count, what a preview holds
 cmd/gwr/render.go      # cobra command, with the last part of the renderer
 internal/policylog/    # fields of the document and of a log line, defined once, with the rules for
                        # levels, codes and IDs; only the standard library, neither Envoy nor the SDK
@@ -123,7 +125,7 @@ Slices are rendered one after the other. A slice is put together from the parts 
 
 ## Testing
 
-- **Golden tests:** `testdata/render/<case>/repo/`, and per run `<run>.args` with the options besides the inputs, `-o` and `--validation-dir`. The test in `cmd/gwr` runs `gwr render` twice in `repo/`, with `--now 2027-06-01` in front, and compares standard output with `<run>.txt`, the whole directory `-o` with `<run>.out/` and that of `--validation-dir` with `<run>.check/`, with every slice. A run with an error has only `<run>.txt`. A file too many or too few fails. The test also checks that every name and every path in a file leads to something in the bundle, and that every slice has the files of a run with `--now` on its date. Every code that only `render` reports has a case here. Cases of exit code 2 and of the file system are table tests. `GWR_UPDATE_GOLDEN=1` writes the files (decided, Andreas, 2026-12-27).
+- **Golden tests:** `testdata/render/<case>/repo/`, and per run `<run>.args` with the options besides the inputs, `-o` and `--validation-dir`. The test in `cmd/gwr` runs `gwr render` twice in `repo/`, with `--now 2027-06-01` in front, and compares standard output with `<run>.txt`, the whole directory `-o` with `<run>.out/` and that of `--validation-dir` with `<run>.check/`, with every slice. A run with an error has only `<run>.txt`. A file too many or too few fails. The test also checks that every name and every path in a file leads to something in the bundle, and that every slice has the files of a run with `--now` on its date. Every code that only `render` reports has a case here, except `BUNDLE_SIZE` and `BUNDLE_AGENT_BEHIND`, which have tests in Go. Cases of exit code 2 and of the file system are table tests. `GWR_UPDATE_GOLDEN=1` writes the files (decided, Andreas, 2026-12-27).
 - **Adapter tests:** table tests per adapter against golden filter configurations.
 - **Property tests:** generated chains with `drop`, exemptions and split instances; the self-check must hold, and no slot is used twice on a route. Names: generated group paths and API names never collide.
 - **Escaping:** fuzz test with values that contain `%`, regular expression characters, quotes and line breaks.

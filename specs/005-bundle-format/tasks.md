@@ -15,7 +15,7 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 - [x] `referenceTime` and `schedule`: differences between the slices of spec 002 under `schedule/<n>/`
 - [x] Effective state at an instant, shared with the agent
 - [x] Table of features for `agent.minVersion`
-- [ ] `BUNDLE_AGENT_VERSION`, `BUNDLE_AGENT_BEHIND`, `BUNDLE_SIZE`
+- [x] `BUNDLE_AGENT_VERSION`, `BUNDLE_AGENT_BEHIND`, `BUNDLE_SIZE`
 
 ## Bundle
 
@@ -34,11 +34,11 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 
 ## Acceptance
 
-- [ ] Determinism test of the directories
+- [x] Determinism test of the directories
 - [ ] Determinism test of the manifest digest
 - [x] Slice test against full renders at each boundary date
-- [ ] Golden tests for the spec 001 example repository
+- [x] Golden tests for the spec 001 example repository
 - [ ] Registry tests against an in-memory registry
-- [ ] Tests with networking disabled for `render`
+- [x] Tests with networking disabled for `render`
 - [ ] Tests with networking disabled for `bundle`
 - [ ] Set status in `spec.md` to "implemented"

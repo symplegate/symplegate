@@ -42,6 +42,12 @@ jobs:
           if git rev-parse --git-dir 2>/dev/null; then echo "$dir lies in a Git repository"; exit 1; fi
           env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/gwr" validate --platform platform/ --source groups/ --now 2027-06-01
           env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/gwr" explain billing:invoices --env prod --platform platform/ --source groups/ --now 2027-06-01
+      # Spec 003, acceptance criterion 1, with the binary.
+      - run: |
+          "$GITHUB_WORKSPACE/bin/gwr" render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out" --validation-dir "$RUNNER_TEMP/check"
+          diff -r ../prod.out "$RUNNER_TEMP/out"
+          diff -r ../prod.check "$RUNNER_TEMP/check"
+        working-directory: testdata/render/example/repo
 
   # Spec 003, Validation with Envoy: Envoy accepts what the renderer writes.
   envoy-validate:
@@ -88,6 +94,9 @@ jobs:
             ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01
           sudo unshare --net -- sudo -u "$(id -un)" \
             ../../../../bin/gwr explain billing:invoices --env prod --platform platform/ --source groups/ --now 2027-06-01
+          cd ../../../render/example/repo
+          sudo unshare --net -- sudo -u "$(id -un)" \
+            ../../../../bin/gwr render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out"
       # The sandbox only shows that gwr needs no network; this step also
       # finds an attempt that gwr would tolerate, by tracing the sockets
       # that the tests of cmd/gwr, every golden case among them, open, and
