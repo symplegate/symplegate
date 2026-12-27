@@ -23,11 +23,10 @@ var (
 
 // keyProblems are the messages of TRUST_SIGNER_INVALID for a publicKey.
 var keyProblems = map[trust.KeyProblem]string{
-	trust.NotOneBlock:  "must be one PEM block of type PUBLIC KEY, with nothing but whitespace around it and no header lines",
-	trust.KeyType:      "must hold an ECDSA P-256 or P-384, Ed25519 or RSA public key",
-	trust.RSASize:      "the RSA key must have at least 2048 bits",
-	trust.RSAUnusable:  "the RSA key must have an odd modulus and an odd exponent from 3 to 2147483647",
-	trust.Ed25519Point: "the Ed25519 key must be a canonically encoded point of the curve that is not of small order",
+	trust.NotOneBlock: "must be one PEM block of type PUBLIC KEY, with nothing but whitespace around it and no header lines",
+	trust.KeyType:     "must hold an ECDSA P-256 or P-384 or an RSA public key",
+	trust.RSASize:     "the RSA key must have at least 2048 bits",
+	trust.RSAUnusable: "the RSA key must have an odd modulus and an odd exponent from 3 to 2147483647",
 }
 
 // regexpProblems are the messages of TRUST_SIGNER_INVALID for a
