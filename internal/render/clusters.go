@@ -70,6 +70,8 @@ func (u upstream) tlsContext() *tls.UpstreamTlsContext {
 		kind, sni = tls.SubjectAltNameMatcher_IP_ADDRESS, ""
 	}
 	return &tls.UpstreamTlsContext{Sni: sni, CommonTlsContext: &tls.CommonTlsContext{
+		// Envoy's own maximum towards a backend is TLS 1.2.
+		TlsParams: &tls.TlsParameters{TlsMaximumProtocolVersion: tls.TlsParameters_TLSv1_3},
 		ValidationContextType: &tls.CommonTlsContext_ValidationContext{ValidationContext: &tls.CertificateValidationContext{
 			TrustedCa: &core.DataSource{Specifier: &core.DataSource_Filename{Filename: caBundle}},
 			MatchTypedSubjectAltNames: []*tls.SubjectAltNameMatcher{{
