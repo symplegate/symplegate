@@ -21,7 +21,7 @@ The command prints nothing. It writes into `schemas/`:
 
 ## Inputs
 
-The one argument is the directory. gwr creates it if it does not exist, and the directories above it too. It overwrites the files with these names and leaves every other file as it is. The command reads no configuration.
+The one argument is the directory. If it does not exist, gwr creates it and the directories above it. It overwrites the files with these names. It leaves every other file as it is. The command reads no configuration.
 
 ## Options
 
@@ -29,7 +29,7 @@ The one argument is the directory. gwr creates it if it does not exist, and the 
 
 ## Output
 
-Nothing on standard output. The files follow JSON Schema draft 2020-12 and refer to each other with relative `$ref`, so keep them together. Every field of the kinds has a description, which your editor shows. [JSON Schemas](/reference/schemas/) explains how an editor finds them.
+Nothing on standard output. The files follow JSON Schema draft 2020-12. They refer to each other with relative `$ref`, so keep them together. Every field of the kinds has a description, which your editor shows. [JSON Schemas](/reference/schemas/) explains how an editor finds them.
 
 ## Exit codes
 

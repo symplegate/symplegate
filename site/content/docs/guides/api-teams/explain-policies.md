@@ -29,15 +29,15 @@ The first line names the API, the environment and the day the output starts from
 
 ### Read the route chains
 
-Each route has two lists, `request` and `response`, with the policies in the order in which they run. A line holds the phase, the policy with its version and, behind `←`, the entries it comes from: `platform binding`, `group binding`, `api` for the policies of the API, and `route` for those of the route.
+Each route has two lists, `request` and `response`, with the policies in the order they run. A line holds the phase and the policy with its version. Behind `←` stand the entries it comes from: `platform binding`, `group binding`, `api` for the policies of the API, and `route` for those of the route.
 
-On `POST /invoices`, the API sets `gwr-rate-limit` and the route tightens it: `requests narrowed from api` says that the route lowered the setting `requests`. A request that matches no route takes `route default`, which runs the policies of the bindings and of the API.
+On `POST /invoices`, the API sets `gwr-rate-limit`, and the route tightens it. `requests narrowed from api` says that the route lowered the setting `requests`. A request that matches no route takes `route default`, which runs the policies of the bindings and of the API.
 
-Below a route, `dropped` names a policy of the API that the route leaves out with `drop`, and `skipped` a policy that an exemption removes until it expires. On `GET /health`, the route drops `gwr-rate-limit`, and the exemption `invoices-health` of the platform removes `gwr-client-contract`, so the route runs no policy until 2027-03-31.
+Below a route, `dropped` names a policy of the API that the route leaves out with `drop`. `skipped` names a policy that an exemption removes until it expires. On `GET /health`, the route drops `gwr-rate-limit`, and the exemption `invoices-health` of the platform removes `gwr-client-contract`. Until 2027-03-31, the route runs no policy.
 
 ### Show one route
 
-Add the method and the path of a request, and gwr explain shows only the chain that this request would use. `POST /invoices/7` uses the route `POST /invoices`:
+Add the method and the path of a request. gwr explain then shows only the chain that this request would use. `POST /invoices/7` uses the route `POST /invoices`:
 
 {{< output "explain-policies/explain-route" >}}
 
@@ -51,7 +51,7 @@ To see the whole chain in every later [time slice](/docs/overview/terms/#time-sl
 
 ### See the settings
 
-The text names the settings that a level changed, but not their values. `--format json` prints them. Per policy, `config` holds the merged settings, `sources` the entries they come from with file and line, and `configSources` the entry that set each value, as an index in `sources`:
+The text names the settings that a level changed, but not their values. `--format json` prints them. Per policy, `config` holds the merged settings. `sources` holds the entries they come from, with file and line. `configSources` holds the entry that set each value, as an index in `sources`:
 
 {{< output "explain-policies/explain-json" >}}
 

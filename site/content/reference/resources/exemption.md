@@ -4,7 +4,7 @@ description: "Lets one API deviate from a binding until a date."
 weight: 8
 ---
 
-An `Exemption` lets one API deviate from a binding until a date. With `mode: skip` it removes a policy that a binding requires, with `replace` it puts another policy in its place, and with `allow` it permits a policy that a binding forbids. This kind holds the exemptions from platform bindings. An exemption from a group binding stands under `exemptions` in the `group.yaml` of that group. [Grant exemptions](/docs/guides/platform/exemptions/) shows how to write one.
+An `Exemption` lets one API deviate from a binding until a date. With `mode: skip`, it removes a policy that a binding requires. With `replace`, it puts another policy in its place. With `allow`, it permits a policy that a binding forbids. This kind holds the exemptions from platform bindings. An exemption from a group binding stands under `exemptions` in the `group.yaml` of that group. [Grant exemptions](/docs/guides/platform/exemptions/) shows how to write one.
 
 | Property | Value |
 | --- | --- |
@@ -16,15 +16,15 @@ An `Exemption` lets one API deviate from a binding until a date. With `mode: ski
 
 ## Example
 
-The exemption `invoices-health` removes `gwr-client-contract`, which the binding `client-contract` requires, from the route `GET /health` of `billing:invoices`, through the end of 2027-03-31:
+The binding `client-contract` requires `gwr-client-contract`. The exemption `invoices-health` removes the policy from the route `GET /health` of `billing:invoices`, through the end of 2027-03-31:
 
 {{< example "resource-exemption/platform/exemptions/invoices-health.yaml" >}}
 
 ## Fields
 
-- `ref` names a definition without a version, and the exemption covers the policies of that definition, whatever their version.
+- `ref` names a definition without a version. The exemption covers the policies of that definition, whatever their version.
 - `scope.api` names one API. A platform exemption writes it as `<group-path>:<name>`. A group exemption writes an API of its own group by name, or an API of the group or a group below it as `<group-path>:<name>`.
-- `scope.routes` lists declared routes of the API by `path` and `methods`. Without it, the exemption covers every route, also the default route.
+- `scope.routes` lists declared routes of the API by `path` and `methods`. Without it, the exemption covers every route, including the default route.
 - `expires` lies at most 180 days after the reference date. The exemption applies through the end of that day in UTC.
 - A binding with `exemptible: false` allows no exemption.
 
@@ -32,7 +32,7 @@ The exemption `invoices-health` removes `gwr-client-contract`, which the binding
 
 ## Findings
 
-gwr validate reports these codes for an exemption, on the platform and under `exemptions` of a group. Any resource can also get `SCHEMA`, when it breaks the JSON Schema of its kind, and any file `LOAD_YAML`.
+gwr validate reports these codes for an exemption, on the platform and under `exemptions` of a group. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |

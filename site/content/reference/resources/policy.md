@@ -31,13 +31,13 @@ policies:
 
 `spec` holds only `ref`, `config` and `directions`. A named policy cannot name another one.
 
-An entry looks for the name in its own group, then in each group above it, then on the platform. An entry in a platform binding looks only on the platform. A lower level cannot tighten a named policy: an entry that names it again changes only its directions.
+An entry looks for the name in its own group, then in each group above it, then on the platform. An entry in a platform binding looks only on the platform. A lower level cannot tighten a named policy. An entry that names it again changes only its directions.
 
 {{% fields "policy" %}}
 
 ## Findings
 
-gwr validate reports these codes for a named policy, on the platform and under `policies` of a group. Any resource can also get `SCHEMA`, when it breaks the JSON Schema of its kind, and any file `LOAD_YAML`.
+gwr validate reports these codes for a named policy, on the platform and under `policies` of a group. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |

@@ -4,7 +4,7 @@ description: "Every term of Gatewright on one page, each with the page that expl
 weight: 3
 ---
 
-This page defines the words that Gatewright and these pages use. Each term has one meaning on every page, and each entry links to the page that explains it.
+This page defines the words that Gatewright and these pages use. Each term has one meaning on every page. Each entry links to the page that explains it.
 
 ## API
 
@@ -16,15 +16,15 @@ The team that owns an API. It describes the API in its group, offers plans and a
 
 ## Arrangement
 
-Where a configuration repository puts its files. gwr prescribes none and derives nothing from the name or place of a file; these pages use `platform/` for the platform and `groups/<group-path>/` for each group. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
+Where a configuration repository puts its files. gwr prescribes none. It derives nothing from the name or place of a file. These pages use `platform/` for the platform and `groups/<group-path>/` for each group. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
 
 ## Backend
 
-The service behind the gateway that receives the requests of an API. Files and messages of gwr call it the upstream: the field `upstream` of an API holds its URL. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
+The service behind the gateway that receives the requests of an API. Files and messages of gwr call it the upstream. The field `upstream` of an API holds its URL. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
 
 ## Binding
 
-A rule that requires, forbids or moves policies for every API that its selector matches. A platform binding is a resource of the kind `PolicyBinding` and applies to all groups. A group binding stands under `policyBindings` in its group and applies to the APIs of that group and the groups below it. See [How policies are enforced](/docs/concepts/policy-enforcement/) and [PolicyBinding](/reference/resources/policy-binding/).
+A rule that requires, forbids or moves policies for every API that its selector matches. A platform binding is a resource of the kind `PolicyBinding`. It applies to all groups. A group binding stands under `policyBindings` in its group. It applies to the APIs of that group and the groups below it. See [How policies are enforced](/docs/concepts/policy-enforcement/) and [PolicyBinding](/reference/resources/policy-binding/).
 
 ## Bundle
 
@@ -32,11 +32,11 @@ The part of a gateway's APIs that gwr render writes in one run, for one environm
 
 ## Capability
 
-Something a policy does with a request or a response: `reads-body`, `modifies-headers`, `modifies-body`, `logs-metadata`, `logs-headers`, `logs-body`, `reads-secrets`, `calls-external` or `can-reject`. A policy definition declares its capabilities, and a binding can forbid a capability for many APIs at once. See [Policies](/docs/concepts/policies/).
+Something a policy does with a request or a response: `reads-body`, `modifies-headers`, `modifies-body`, `logs-metadata`, `logs-headers`, `logs-body`, `reads-secrets`, `calls-external` or `can-reject`. A policy definition declares its capabilities. A binding can forbid a capability for many APIs at once. See [Policies](/docs/concepts/policies/).
 
 ## Category
 
-What a policy is for: `authentication`, `authorization`, `validation`, `traffic`, `transformation` or `logging`. Every policy definition has one. A binding can require a category: every route then needs one of the policies that the binding lists, and the API team chooses which. See [Policies](/docs/concepts/policies/).
+What a policy is for: `authentication`, `authorization`, `validation`, `traffic`, `transformation` or `logging`. Every policy definition has one. A binding can require a category. Every route then needs one of the policies that the binding lists. The API team chooses which. See [Policies](/docs/concepts/policies/).
 
 ## Chain
 
@@ -44,11 +44,11 @@ The policies that run on one route, in order: one list for the request, one for 
 
 ## Client
 
-An application that calls APIs through the gateway. A group lists its clients under `clients`, and other resources name a client `<group-path>:<name>`, such as `sales/orders:orders-app`. A contract gives a client access to an API. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/) and [Register a client](/docs/guides/consumers/register-a-client/).
+An application that calls APIs through the gateway. A group lists its clients under `clients`. Other resources name a client `<group-path>:<name>`, such as `sales/orders:orders-app`. A contract gives a client access to an API. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/) and [Register a client](/docs/guides/consumers/register-a-client/).
 
 ## Client ID
 
-The ID that a client sends to the gateway, in the field `clientId`. It defaults to the name of the client and is unique across all groups. See [Register a client](/docs/guides/consumers/register-a-client/).
+The ID that a client sends to the gateway, in the field `clientId`. It defaults to the name of the client. A client ID is unique across all groups. See [Register a client](/docs/guides/consumers/register-a-client/).
 
 ## Client team
 
@@ -60,11 +60,11 @@ Everything that describes your APIs and their rules: the resources of the platfo
 
 ## Configuration repository
 
-The Git repository that holds the configuration. gwr needs no Git: it reads the files that the command line names. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
+The Git repository that holds the configuration. gwr needs no Git. It reads the files that the command line names. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
 
 ## Context
 
-The resources that gwr loads to resolve references: everything that its inputs name. With `--context platform` you tell gwr that the inputs hold only some of the groups, and it reports each reference it cannot check as a finding with severity `info`. See [gwr validate](/reference/cli/gwr-validate/).
+The resources that gwr loads to resolve references: everything that its inputs name. With `--context platform`, you tell gwr that the inputs hold only some of the groups. It then reports each reference that it cannot check as a finding with severity `info`. See [gwr validate](/reference/cli/gwr-validate/).
 
 ## Contract
 
@@ -80,23 +80,23 @@ A policy that your organization builds itself, as a Wasm module or a service, an
 
 ## Data file
 
-A file that a resource names by its path, such as an OpenAPI document. gwr reads it because a resource names it, and warns about a YAML file below an input that nothing names (`FILE_UNUSED`). See [Configuration and inputs](/docs/concepts/configuration/).
+A file that a resource names by its path, such as an OpenAPI document. gwr reads it because a resource names it. gwr warns about a YAML file below an input that nothing names (`FILE_UNUSED`). See [Configuration and inputs](/docs/concepts/configuration/).
 
 ## Direction
 
-Where a policy runs: on the request, on the response, or on both. A policy definition states its directions, and a policy entry can limit a policy to some of them. See [Policies](/docs/concepts/policies/).
+Where a policy runs: on the request, on the response, or on both. A policy definition states its directions. A policy entry can limit a policy to some of them. See [Policies](/docs/concepts/policies/).
 
 ## Drop
 
-Leaving out a policy of an API on one route, with the field `drop` of the route, such as `gwr-jwt` on a health check. A route cannot drop a policy that a binding requires; that takes an exemption. See [Policies](/docs/concepts/policies/).
+Leaving out a policy of an API on one route, with the field `drop` of the route, such as `gwr-jwt` on a health check. A route cannot drop a policy that a binding requires. That takes an exemption. See [Policies](/docs/concepts/policies/).
 
 ## Environment
 
-A stage in which APIs run, such as `test` or `prod`, described by a resource of the kind `Environment` with its secret store. gwr checks every group once per environment, with the overrides for it. See [Environments and overrides](/docs/concepts/environments/) and [Environment](/reference/resources/environment/).
+A stage in which APIs run, such as `test` or `prod`. A resource of the kind `Environment` describes it, with its secret store. gwr checks every group once per environment, with the overrides for it. See [Environments and overrides](/docs/concepts/environments/) and [Environment](/reference/resources/environment/).
 
 ## Exemption
 
-An exemption lets one API deviate from a binding until a date: `skip` removes a required policy, `replace` puts another policy in its place, and `allow` permits a forbidden one. An exemption from a platform binding is a resource of the kind `Exemption`; one from a group binding stands under `exemptions` in that group. Its `expires` lies at most 180 days after the reference date, and a binding with `exemptible: false` allows none. See [Grant exemptions](/docs/guides/platform/exemptions/) and [Exemption](/reference/resources/exemption/).
+An exemption lets one API deviate from a binding until a date: `skip` removes a required policy, `replace` puts another policy in its place, and `allow` permits a forbidden one. An exemption from a platform binding is a resource of the kind `Exemption`. One from a group binding stands under `exemptions` in that group. Its `expires` lies at most 180 days after the reference date. A binding with `exemptible: false` allows none. See [Grant exemptions](/docs/guides/platform/exemptions/) and [Exemption](/reference/resources/exemption/).
 
 ## Expiry
 
@@ -108,7 +108,7 @@ The end of a contract or an exemption: the end of the day in `expires`, in UTC. 
 
 ## Fact
 
-A name that a policy provides to the policies after it, such as `client-identity`. A policy definition lists the facts it provides and those it requires, and gwr reports a chain in which no earlier policy provides a fact that a policy requires. See [Policies](/docs/concepts/policies/).
+A name that a policy provides to the policies after it, such as `client-identity`. A policy definition lists the facts it provides and those it requires. gwr reports a chain in which no earlier policy provides a fact that a policy requires. See [Policies](/docs/concepts/policies/).
 
 ## Finding
 
@@ -120,11 +120,11 @@ An Envoy proxy that receives the requests of clients and passes them to the back
 
 ## Group
 
-A part of your organization that owns clients and APIs, such as `billing` or `sales/orders`. One resource of the kind `Group` holds everything a group owns; these pages call it `group.yaml`, whatever its file is called. Groups nest, and a group inherits the owner, the bindings and the named policies of the groups above it. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/) and [Group](/reference/resources/group/).
+A part of your organization that owns clients and APIs, such as `billing` or `sales/orders`. One resource of the kind `Group` holds everything a group owns. These pages call it `group.yaml`, whatever its file is called. Groups nest. A group inherits the owner, the bindings and the named policies of the groups above it. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/) and [Group](/reference/resources/group/).
 
 ## Group path
 
-The full name of a group, its segments separated by `/`, such as `sales/orders`, with at most four segments. It is the `metadata.name` of the group and the part before `:` in a reference to another group. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
+The full name of a group, such as `sales/orders`. It has at most four segments, separated by `/`. It is the `metadata.name` of the group and the part before `:` in a reference to another group. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
 
 ## Host
 
@@ -132,7 +132,7 @@ The DNS name under which clients reach an API, such as `invoices.example.com`. N
 
 ## Identity
 
-What tells two resources apart: `kind` and `metadata.name`, plus `metadata.version` for a policy definition; `metadata.group` and `metadata.environment` for an override; `client` and `api` for a contract. gwr reads it from the content, never from the file name, and reports two resources with one identity as `LOAD_DUPLICATE`. See [Configuration and inputs](/docs/concepts/configuration/).
+What tells two resources apart: `kind` and `metadata.name`, plus `metadata.version` for a policy definition; `metadata.group` and `metadata.environment` for an override; `client` and `api` for a contract. gwr reads it from the content, never from the file name. gwr reports two resources with one identity as `LOAD_DUPLICATE`. See [Configuration and inputs](/docs/concepts/configuration/).
 
 ## Input
 
@@ -140,7 +140,7 @@ A file or directory that you name with `--platform` or `--source`. gwr reads eve
 
 ## Instance
 
-One policy as it runs on a route: one version of a definition, with the settings of every entry for it merged. Its id is the `id` of its entries, or else the name of its definition or named policy; `drop` and gwr explain name instances by id. See [Policies](/docs/concepts/policies/).
+One policy as it runs on a route: one version of a definition, with the settings of every entry for it merged. Its id is the `id` of its entries, or else the name of its definition or named policy. The field `drop` and gwr explain name instances by id. See [Policies](/docs/concepts/policies/).
 
 ## Kind
 
@@ -148,19 +148,19 @@ The type of a resource, in its field `kind`, such as `Group` or `Contract`. Each
 
 ## Label
 
-A key and a value on an API, under `labels`, such as `exposure: partner`, that selectors match. gwr gives every API the built-in labels `gatewright.org/group`, `gatewright.org/api` and `gatewright.org/version`. The `metadata.labels` of a resource are only information: no selector reads them. See [Restrict labels](/docs/guides/platform/labels/).
+A key and a value under `labels` of an API, such as `exposure: partner`, that selectors match. gwr gives every API the built-in labels `gatewright.org/group`, `gatewright.org/api` and `gatewright.org/version`. The `metadata.labels` of a resource are only information. No selector reads them. See [Restrict labels](/docs/guides/platform/labels/).
 
 ## Label definition
 
-A resource of the kind `LabelDefinition` that lists the allowed values of a label and can require every API to set it. A label without one takes any value. See [Restrict labels](/docs/guides/platform/labels/) and [LabelDefinition](/reference/resources/label-definition/).
+A resource of the kind `LabelDefinition` that lists the allowed values of a label. It can require every API to set the label. A label without one takes any value. See [Restrict labels](/docs/guides/platform/labels/) and [LabelDefinition](/reference/resources/label-definition/).
 
 ## Level
 
-Where a policy entry comes from, from the highest level to the lowest: platform, environment, group, API, route. Platform bindings with `environments` form the environment level, and each group above an API is a level of its own, from the top down. A lower level may only tighten what a higher one set. See [How policies are enforced](/docs/concepts/policy-enforcement/).
+Where a policy entry comes from. The levels, from the highest to the lowest, are platform, environment, group, API and route. Platform bindings with `environments` form the environment level. Each group above an API is a level of its own, from the top down. A lower level may only tighten what a higher one set. See [How policies are enforced](/docs/concepts/policy-enforcement/).
 
 ## Name
 
-The names of clients, APIs, plans, environments, policies and other resources, and each segment of a group path, have lower-case letters, digits and hyphens, at most 63 characters, and start and end with a letter or a digit. A segment of a group path also contains no `--`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
+The names of clients, APIs, plans, environments, policies and other resources, and each segment of a group path, have lower-case letters, digits and hyphens. They have at most 63 characters and start and end with a letter or a digit. A segment of a group path also contains no `--`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
 
 ## Named policy
 
@@ -172,31 +172,31 @@ A resource of the kind `GroupOverride` with the values of one group that differ 
 
 ## Phase
 
-The place of a policy in a chain. The request has the phases `pre-auth`, `auth`, `post-auth`, `custom` and `pre-upstream`; the response has `post-upstream`, `custom` and `pre-client`. A policy runs in the default phase of its definition, and only a platform binding can set another one. See [Policies](/docs/concepts/policies/).
+The place of a policy in a chain. The request has the phases `pre-auth`, `auth`, `post-auth`, `custom` and `pre-upstream`. The response has `post-upstream`, `custom` and `pre-client`. A policy runs in the default phase of its definition. Only a platform binding can set another one. See [Policies](/docs/concepts/policies/).
 
 ## Plan
 
-A service level that an API offers, such as `gold`, with its rate limit. A contract names one plan of its API; `gold` of one API has nothing to do with `gold` of another. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
+A service level that an API offers, such as `gold`, with its rate limit. A contract names one plan of its API. The plan `gold` of one API has nothing to do with `gold` of another. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
 
 ## Platform
 
-The part of a configuration that belongs to no group, such as environments, policy definitions, named policies, bindings, exemptions and label definitions. The platform team owns it, and gwr reads it from the inputs named with `--platform`. See [Configuration and inputs](/docs/concepts/configuration/).
+The part of a configuration that belongs to no group, such as environments, policy definitions, named policies, bindings, exemptions and label definitions. The platform team owns it. gwr reads it from the inputs named with `--platform`. See [Configuration and inputs](/docs/concepts/configuration/).
 
 ## Platform resource
 
-A resource of any kind except `Group`, `GroupOverride` and `Contract`. gwr accepts it only from a platform input and reports one in a source as `SOURCE_KIND`. See [Configuration and inputs](/docs/concepts/configuration/).
+A resource of any kind except `Group`, `GroupOverride` and `Contract`. gwr accepts it only from a platform input. gwr reports one in a source as `SOURCE_KIND`. See [Configuration and inputs](/docs/concepts/configuration/).
 
 ## Platform team
 
-The team that runs the platform: it writes environments, policy definitions, bindings, exemptions and gateways. See [For platform teams](/docs/guides/platform/).
+The team that runs the platform. It writes environments, policy definitions, bindings, exemptions and gateways. See [For platform teams](/docs/guides/platform/).
 
 ## Policy
 
-A step that the gateway carries out for the requests or responses of an API, such as checking a token with `gwr-jwt` or limiting requests with `gwr-rate-limit`. A policy definition describes it, and a policy entry uses it. The kind `Policy` holds a [named policy](#named-policy). See [Policies](/docs/concepts/policies/).
+A step that the gateway carries out for the requests or responses of an API, such as checking a token with `gwr-jwt` or limiting requests with `gwr-rate-limit`. A policy definition describes it. A policy entry uses it. The kind `Policy` holds a [named policy](#named-policy). See [Policies](/docs/concepts/policies/).
 
 ## Policy definition
 
-A resource of the kind `PolicyDefinition`: one version of a policy. Its interface tells teams the category, the directions, the default phase, the capabilities and the settings (`configSchema`); its implementation tells the gateway how to carry it out. See [Write a policy definition](/docs/guides/custom-policies/policy-definition/) and [PolicyDefinition](/reference/resources/policy-definition/).
+A resource of the kind `PolicyDefinition`: one version of a policy. Its interface tells teams the category, the directions, the default phase, the capabilities and the settings (`configSchema`). Its implementation tells the gateway how to carry it out. See [Write a policy definition](/docs/guides/custom-policies/policy-definition/) and [PolicyDefinition](/reference/resources/policy-definition/).
 
 ## Policy developer
 
@@ -208,11 +208,11 @@ One use of a policy in a list: under `policies` of an API or a route, under `req
 
 ## Rate limit
 
-The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one, in `rateLimit`, for each client whose contract names the plan, and the policy `gwr-contract-rate-limit` applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
+The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy `gwr-contract-rate-limit` applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
 
 ## Reference
 
-How one resource names another. Within a group the name is enough. Across groups the form is `<group-path>:<name>`, and only a contract and the `scope` of an exemption may use it. A policy definition is named with a version, such as `gwr-jwt@1`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
+How one resource names another. Within a group the name is enough. Across groups the form is `<group-path>:<name>`. Only a contract and the `scope` of an exemption may use it. A reference names a policy definition with a version, such as `gwr-jwt@1`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
 
 ## Reference date
 
@@ -224,7 +224,7 @@ The date for which gwr checks and resolves the configuration: today in UTC, or t
 
 ## Resolution
 
-What gwr computes for every environment, API and route: which policies apply, in which order, with which settings, and where each one comes from. gwr validate checks the result, and gwr explain prints it. See [How policies are enforced](/docs/concepts/policy-enforcement/).
+What gwr computes for every environment, API and route: which policies apply, in which order, with which settings, and where each one comes from. gwr validate checks the result. gwr explain prints it. See [How policies are enforced](/docs/concepts/policy-enforcement/).
 
 ## Resource
 
@@ -240,11 +240,11 @@ The resources whose findings gwr validate reports: everything it reads, or what 
 
 ## Secret store
 
-Where the secrets of an environment lie, such as a Vault, named in the field `secretStore` of the environment. gwr never connects to it: files hold only paths in it. See [Environments and overrides](/docs/concepts/environments/).
+Where the secrets of an environment lie, such as a Vault. The field `secretStore` of the environment names it. gwr never connects to it. Files hold only paths in it. See [Environments and overrides](/docs/concepts/environments/).
 
 ## Selector
 
-The labels that an API must have for a binding to apply to it, such as `exposure: NotIn [internal]`. All keys must match, and `{}` matches every API in reach of the binding. See [How policies are enforced](/docs/concepts/policy-enforcement/).
+The labels that an API must have for a binding to apply to it, such as `exposure: NotIn [internal]`. All keys must match. The selector `{}` matches every API in reach of the binding. See [How policies are enforced](/docs/concepts/policy-enforcement/).
 
 ## Settings
 
@@ -256,24 +256,24 @@ How serious a finding is: `error`, `warning` or `info`. An error makes gwr exit 
 
 ## Source
 
-An input for groups, overrides and contracts, named with `--source`. A bound source, `--source <group-path>=<path>`, accepts only the resources of that group and the groups below it, so a team can change nothing but its own. See [Configuration and inputs](/docs/concepts/configuration/).
+An input for groups, overrides and contracts, named with `--source`. A bound source, `--source <group-path>=<path>`, accepts only the resources of that group and the groups below it. So a team can change nothing but its own. See [Configuration and inputs](/docs/concepts/configuration/).
 
 ## Standard policy
 
-A policy that Gatewright provides, such as `gwr-jwt` or `gwr-rate-limit`. Your platform team writes its definition. The prefix `gwr-` is reserved for standard policies, and gwr reports it in any other name. See [Policies](/docs/concepts/policies/) and [Project status](/docs/overview/status/#policies).
+A policy that Gatewright provides, such as `gwr-jwt` or `gwr-rate-limit`. Your platform team writes its definition. Gatewright reserves the prefix `gwr-` for standard policies. gwr reports it in any other name. See [Policies](/docs/concepts/policies/) and [Project status](/docs/overview/status/#policies).
 
 ## Tighten
 
-To make a setting stricter than a higher level set it, such as a lower rate limit. The definition says for each setting what stricter means, with `x-merge`: `min`, `max` or `intersect`, or `override` for any value; a setting without it is locked. gwr explain writes "narrowed from" behind a tightened setting. See [How policies are enforced](/docs/concepts/policy-enforcement/).
+To make a setting stricter than a higher level set it, such as a lower rate limit. The definition says for each setting what stricter means, with `x-merge`: `min`, `max` or `intersect`, or `override` for any value. A setting without `x-merge` is locked. gwr explain writes "narrowed from" behind a tightened setting. See [How policies are enforced](/docs/concepts/policy-enforcement/).
 
 ## Time slice
 
-A period in which the policies and contracts of an environment stay the same. The next one starts when a contract or an exemption expires. gwr validate checks every slice from the reference date on, and gwr explain lists the changes at later dates. See [Contracts and plans](/docs/concepts/contracts-and-plans/#time-slices) and [See which policies apply to an API](/docs/guides/api-teams/explain-policies/).
+A period in which the policies and contracts of an environment stay the same. The next one starts when a contract or an exemption expires. gwr validate checks every slice from the reference date on. gwr explain lists the changes at later dates. See [Contracts and plans](/docs/concepts/contracts-and-plans/#time-slices) and [See which policies apply to an API](/docs/guides/api-teams/explain-policies/).
 
 ## Validate
 
-`gwr validate` checks a configuration against the resource model and the rules of the platform, without network access, and reports every finding in one run. See [gwr validate](/reference/cli/gwr-validate/) and [Fix validation findings](/docs/guides/api-teams/fix-findings/).
+`gwr validate` checks a configuration against the resource model and the rules of the platform, without network access. It reports every finding in one run. See [gwr validate](/reference/cli/gwr-validate/) and [Fix validation findings](/docs/guides/api-teams/fix-findings/).
 
 ## Version
 
-The version of a policy definition, `MAJOR.MINOR.PATCH` in `metadata.version`, such as `1.3.0`. The reference `gwr-jwt@1` takes the highest version 1.x, and `gwr-jwt@1.2.3` exactly that one. The version of an API is part of its name: an incompatible version is an API of its own, such as `invoices-v2`. gwr puts it into the built-in label `gatewright.org/version`: `v2` for `invoices-v2`, `v1` for a name without suffix. See [Policies](/docs/concepts/policies/).
+The version of a policy definition, `MAJOR.MINOR.PATCH` in `metadata.version`, such as `1.3.0`. The reference `gwr-jwt@1` takes the highest version 1.x, and `gwr-jwt@1.2.3` exactly that one. The version of an API is part of its name. An incompatible version is an API of its own, such as `invoices-v2`. gwr puts the version into the built-in label `gatewright.org/version`: `v2` for `invoices-v2`, `v1` for a name without suffix. See [Policies](/docs/concepts/policies/).

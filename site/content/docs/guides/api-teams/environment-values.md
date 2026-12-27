@@ -9,10 +9,10 @@ Give the API `invoices` another backend and a higher limit in `prod`. When you a
 ## What you need
 
 - An API with plans, such as `invoices` of `billing` with `basic` and `gold`. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
-- The definition of `gwr-rate-limit` among the resources of the platform. Without it, plans give `PLAN_NO_DEFINITION`.
+- The definition of `gwr-rate-limit` on the platform. Without it, plans give `PLAN_NO_DEFINITION`.
 - The policy `gwr-client-contract` on every route of the API. Without it, plans give the warning `RESOLVE_CONTRACTS_UNENFORCED`.
-- The policy `gwr-contract-rate-limit` on every route, if the plans are to limit clients. Without it, a plan limits nothing, and gwr validate does not warn.
-- The environment, such as `prod`, among the resources of the platform.
+- The policy `gwr-contract-rate-limit` on every route, if the plans are to limit clients. Without it, a plan limits nothing. gwr validate does not warn.
+- The environment, such as `prod`, on the platform.
 - For the check, a contract that names `gold`, such as that of `orders-app`. See [Approve and manage access](/docs/guides/api-teams/approve-access/).
 - gwr on your machine. See [Install gwr](/docs/get-started/install/).
 
@@ -22,19 +22,19 @@ Give the API `invoices` another backend and a higher limit in `prod`. When you a
 
 ### Find the values that differ
 
-`group.yaml` holds the values for every environment. Here the backend is `https://backend.example.com`, and the plan `gold` has a rate limit of 100 requests per second.
+`group.yaml` holds the values for every environment. Here the backend is `https://backend.example.com`. The plan `gold` has a rate limit of 100 requests per second.
 
 {{< example "environment-values/groups/billing/group.yaml" >}}
 
 ### Write the override
 
-Create a file for the [override](/docs/concepts/environments/#overrides) next to `group.yaml`, such as `group.prod.yaml`. gwr does not read the name of the file: `metadata.group` names the group, and `metadata.environment` the environment.
+Create a file for the [override](/docs/concepts/environments/#overrides) next to `group.yaml`, such as `group.prod.yaml`. gwr ignores the file name. `metadata.group` names the group, and `metadata.environment` the environment.
 
-Under `spec`, write only the keys that differ, at the same place as in `group.yaml`:
+Under `spec`, write only the keys that differ, in the same place as in `group.yaml`:
 
 {{< example "environment-values/groups/billing/group.prod.yaml" >}}
 
-gwr merges maps key by key, so `per` of the plan `gold` stays `1s`. A list, such as the policies of an API, replaces the list as a whole: write each item in full, and keep the number of items.
+gwr merges maps key by key, so `per` of the plan `gold` stays `1s`. A list, such as the policies of an API, replaces the whole list. Write each item in full, and keep the number of items.
 
 ### Validate
 

@@ -4,7 +4,7 @@ description: "Check a configuration against the resource model and the platform'
 weight: 1
 ---
 
-gwr validate checks a configuration against the resource model and the rules of the platform, and reports every finding in one run. It reads only the files that you name and needs no network and no Git.
+gwr validate checks a configuration against the resource model and the rules of the platform. It reports every finding in one run. It reads only the files that you name. It needs no network and no Git.
 
 ## Synopsis
 
@@ -20,7 +20,7 @@ This contract names a plan that the API `invoices` does not offer:
 
 {{< output "gwr-validate/validate" >}}
 
-gwr found an error, so it exits with code 1.
+gwr finds an error, so it exits with code 1.
 
 ### Check one group
 
@@ -30,7 +30,7 @@ gwr found an error, so it exits with code 1.
 
 ### Check a file before you add it
 
-`-f -` reads resources from standard input. Here `contract.yaml` holds the same contract with the plan `gold`. It takes the place of the contract with the same client and API, and gwr reports only its findings:
+`-f -` reads resources from standard input. Here `contract.yaml` holds the same contract with the plan `gold`. It takes the place of the contract with the same client and API. gwr reports only its findings:
 
 {{< output "gwr-validate/file" >}}
 
@@ -44,13 +44,13 @@ In a pipeline, pass the output of `git diff --name-only --no-renames origin/main
 
 ### Check a repository that holds only some groups
 
-`--context platform` tells gwr that the inputs hold the platform and only some of the groups. gwr cannot check a reference into a group that it has not loaded, and reports each one with the severity `info`:
+`--context platform` tells gwr that the inputs hold the platform and only some of the groups. gwr cannot check a reference into a group that it has not loaded. It reports each such reference with the severity `info`:
 
 {{< output "gwr-validate/context" >}}
 
 ## Inputs
 
-gwr reads the files that you name with these options, and no others. Paths are relative to the working directory.
+gwr reads only the files that you name with these options. Paths are relative to the working directory.
 
 | Option | Reads | May define |
 | --- | --- | --- |
@@ -59,11 +59,11 @@ gwr reads the files that you name with these options, and no others. Paths are r
 | `--source <group-path>=<path>` | a file or a directory | groups, overrides and contracts of this group and the groups below it |
 | `-f <file>`, `-f -` | a file, or standard input | resources of every kind |
 
-- Below a directory, gwr reads every file that ends in `.yaml` or `.yml`. A file whose first document has the key `apiVersion` holds resources. Any other such file is a [data file](/docs/overview/terms/#data-file), such as an OpenAPI document. If no resource names it, gwr warns with `FILE_UNUSED`, which also catches a misspelt `apiVersion`. gwr reads a file with another ending only if a resource names it. It skips files and directories whose names start with `.` and follows no symbolic links.
+- Below a directory, gwr reads every file that ends in `.yaml` or `.yml`. A file whose first document has the key `apiVersion` holds resources. Any other such file is a [data file](/docs/overview/terms/#data-file), such as an OpenAPI document. If no resource names it, gwr warns with `FILE_UNUSED`. This warning also catches a misspelt `apiVersion`. gwr reads a file with another ending only if a resource names it. It skips files and directories whose names start with `.` and follows no symbolic links.
 - gwr reads the identity of a resource from its content, never from the name or the place of its file.
 - A platform resource in a source is the error `SOURCE_KIND`. A resource in a bound source that belongs to another group is the error `SOURCE_GROUP`.
 - A file that several inputs reach belongs to the input with the longest path. The same path in two inputs is exit code 2.
-- A resource from `-f` takes the place of the resource with the same identity, or adds one. `SOURCE_KIND` and `SOURCE_GROUP` do not apply to it. `-f -` can be given once, and not together with `--changed-files -`.
+- A resource from `-f` takes the place of the resource with the same identity, or adds one. `SOURCE_KIND` and `SOURCE_GROUP` do not apply to it. You can give `-f -` once, but not together with `--changed-files -`.
 - With `--context platform`, the inputs must still hold the `group.yaml` of every group above a group that they hold.
 
 [Configuration and inputs](/docs/concepts/configuration/) explains the inputs.
@@ -75,12 +75,12 @@ gwr reads the files that you name with these options, and no others. Paths are r
 gwr reports the findings of the resources in scope. `--group`, `--changed-files` and `-f` each add resources to it. Without them, the scope is everything that gwr reads. gwr loads every input either way, to resolve references.
 
 - `--group` adds a group, the groups below it and the contracts for their APIs.
-- `--changed-files` adds what each path affects. A group adds itself, the groups below it and every contract for their clients and APIs. An override adds the same, for its environment only. A contract adds itself. A platform resource adds the groups that it can affect. A path that does not exist counts as deleted and adds everything that its input may define. A file that gwr does not read, such as a `README.md`, adds nothing.
+- `--changed-files` adds what each path affects. A group adds itself, the groups below it and every contract for their clients and APIs. An override adds the same, for its environment only. A contract adds itself. A platform resource adds the groups that it can affect. A path that does not exist counts as deleted. It adds everything that its input may define. A file that gwr does not read, such as a `README.md`, adds nothing.
 - `--env` checks only these environments. The checks on `group.yaml` itself always run.
-- `--group` and `--env` take a list separated by commas and can be repeated. gwr takes each item as written and removes no spaces.
+- gwr takes each item of `--group` and `--env` as written and removes no spaces.
 - `--strict` makes a warning count as an error for the exit code. A finding with the severity `info` never counts.
-- `--now` sets the [reference date](/docs/overview/terms/#reference-date), which the help of gwr validate calls the validation date. It decides whether a contract or an exemption has expired. Without it, the date is today in UTC.
-- `--changed-files` can be given once. Every other option that takes one value keeps the last value given.
+- `--now` sets the [reference date](/docs/overview/terms/#reference-date), which the help of gwr validate calls the validation date. It decides whether a contract or an exemption has expired.
+- You can give `--changed-files` once. Every other option that takes one value keeps the last value given.
 
 ## Output
 
@@ -112,7 +112,7 @@ One `testsuite` named `gwr validate`, with one `testcase` per file and one `fail
 
 {{< /tabs >}}
 
-A message names fields by their path and never shows the value of a secret.
+A message names fields by their path. It never shows the value of a secret.
 
 ## Exit codes
 

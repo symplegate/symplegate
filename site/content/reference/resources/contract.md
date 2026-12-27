@@ -4,7 +4,7 @@ description: "Gives one client access to one API with one plan."
 weight: 3
 ---
 
-A `Contract` gives one client access to one API with one plan. It belongs to the group of the API, whose team approves it. It has no name: its `client` and `api` identify it. [Contracts and plans](/docs/concepts/contracts-and-plans/) explains how a client gets access, and [Approve and manage access](/docs/guides/api-teams/approve-access/) shows how to suspend, revoke and end a contract.
+A `Contract` gives one client access to one API with one plan. It belongs to the group of the API, whose team approves it. [Contracts and plans](/docs/concepts/contracts-and-plans/) explains how a client gets access. [Approve and manage access](/docs/guides/api-teams/approve-access/) shows how to suspend, revoke and end a contract.
 
 | Property | Value |
 | --- | --- |
@@ -26,7 +26,7 @@ The client `orders-app` of `sales/orders` may call the API `invoices` of `billin
 
 ## Findings
 
-gwr validate reports these codes for a contract. Any resource can also get `SCHEMA`, when it breaks the JSON Schema of its kind, and any file `LOAD_YAML`.
+gwr validate reports these codes for a contract. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |

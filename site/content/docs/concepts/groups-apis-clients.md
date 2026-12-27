@@ -4,11 +4,11 @@ description: "How a configuration is divided among teams and how its parts refer
 weight: 2
 ---
 
-A group is a part of your organization that owns clients and APIs, such as `billing` or `sales/orders`. Groups nest, and across groups only a contract connects a client with an API.
+A group is a part of your organization that owns clients and APIs, such as `billing` or `sales/orders`. Groups nest. Across groups, only a contract connects a client with an API.
 
 ## A group holds what its team owns
 
-One resource of the kind `Group` holds everything that a group owns. These pages call it `group.yaml`, whatever its file is called.
+One resource of the kind `Group` holds everything a group owns. These pages call it `group.yaml`, whatever its file is called.
 
 {{< example "groups-apis-clients/groups/billing/group.yaml" >}}
 
@@ -42,21 +42,21 @@ flowchart TD
 *The owner, the bindings and the named policies pass down the tree. A contract connects a client with an API across it.*
 
 - Every group has a `group.yaml`, also one that only structures, such as `sales`.
-- A group path has at most four segments, and no segment contains `--`.
-- A top-level group must set `owner`. A group below inherits the owner unless it sets its own, so the owner of `sales/orders` is `team-sales@example.com`.
+- A group path has at most four segments. No segment contains `--`.
+- A top-level group must set `owner`. A group below inherits the owner unless it sets its own. So the owner of `sales/orders` is `team-sales@example.com`.
 - A group inherits the bindings and the named policies of the groups above it. The team of `sales` can thus set rules for every API of `sales/orders`.
 
 Because a group inherits from the groups above it, gwr needs them to check it. Without `groups/sales/` among the inputs, gwr cannot check `sales/orders`:
 
 {{< output "groups-apis-clients/validate-without-sales" >}}
 
-To check only some groups, keep every input and select the groups with `--group`; see [gwr validate](/reference/cli/gwr-validate/).
+To check only some groups, keep every input and select the groups with the option `--group` of [gwr validate](/reference/cli/gwr-validate/).
 
 ## Clients
 
 A client is an application that calls APIs through the gateway, such as `orders-app` of `sales/orders`. It is an entry under `clients`, and `{}` is enough.
 
-- Its client ID is the ID that it sends to the gateway. It defaults to the name of the client, and `clientId` sets another one.
+- Its client ID is the ID that it sends to the gateway. It defaults to the name of the client. `clientId` sets another one.
 - A client ID is unique across all groups (`CLIENT_ID_DUPLICATE`), so the gateway tells every client apart.
 
 A contract gives a client access to an API. [Register a client](/docs/guides/consumers/register-a-client/) shows how to add one.
@@ -93,7 +93,7 @@ Only a contract and the scope of an exemption may use this form. In a policy ent
 
 {{< example "groups-apis-clients/groups/billing/contracts/sales/orders/orders-app.invoices.yaml" >}}
 
-Access thus always goes through a contract that names the client and the API. A binding selects APIs by their labels, but it never grants access.
+Access always goes through a contract that names the client and the API. A binding selects APIs by their labels, but it never grants access.
 
 ## Related pages
 

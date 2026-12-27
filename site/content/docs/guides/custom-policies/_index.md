@@ -4,6 +4,6 @@ description: "Choose how to build a policy that the standard policies do not cov
 weight: 5
 ---
 
-Choose how to build a policy that the standard policies do not cover, and describe it in a policy definition.
+Choose how to build a policy that the standard policies do not cover. Describe it in a policy definition.
 
 {{< children >}}
