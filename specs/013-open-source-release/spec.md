@@ -1,0 +1,327 @@
+# 013 Open-Source Release
+
+Status: draft
+
+Gatewright becomes an open-source project once the first runnable version with policies exists (open decision 8). This spec states what must be settled and present before the repository becomes public: the license, the name, the home of the project, the rules for contributions and for security reports, and the settings of the repository. It also states the order of the steps.
+
+Background: [docs/concept.md](../../docs/concept.md), section "Open-Source Project" of the platform wishlist, and open decision 8. The documentation site ([spec 012](../012-documentation-site/spec.md)) goes online with this release.
+
+Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Everything here is a proposal until he decides it. The license and the name are his decisions. Nothing is published by this spec; the repository stays private until he switches it.
+
+Statements are marked. **Tested** means checked on 2026-12-27 with the tool named. **Documented** refers to the documentation, the license text or the source of a project. **Assessed** is neither. The assessments of trademark and copyright law are not legal advice.
+
+## Requirements covered
+
+| ID | Requirement | Covered here | Phase |
+| --- | --- | --- | --- |
+| F-01 | One open-source license for the whole repository, with `LICENSE` and `NOTICE` in its root | License | MVP |
+| F-02 | Every release artifact carries the licenses of the third-party code it contains | Third-party code | MVP |
+| F-03 | CI fails if a dependency has a license that is not on the allowed list | Third-party code | MVP |
+| F-04 | Rules for contributions in `CONTRIBUTING.md`; every commit is signed off | Contributions | MVP |
+| F-05 | Security reports through a private channel; `SECURITY.md` states the channel, the answer times and the supported versions | Security reports | MVP |
+| F-06 | A code of conduct | Code of conduct | MVP |
+| F-07 | Forms for issues and a template for pull requests | Contributions | MVP |
+| F-08 | The tree and the history hold no secret; CI scans every pull request | What becomes public | MVP |
+| F-09 | Name, owner, module path, image names and site address are final before the first public release | Name, Home of the project | MVP |
+| F-10 | A statement of who decides and how someone becomes a maintainer | Contributions | Later |
+
+## Scope
+
+In scope:
+
+- The license and what it needs in the repository.
+- The check of the name and what a new name changes.
+- Where the project lives: owner, module path, image names, domain.
+- What becomes public with the repository, and what was found in it.
+- The rules for contributions and for security reports. Their texts are drafts in [drafts/](drafts/).
+- The settings of the repository and the order of the steps.
+
+Out of scope:
+
+- When the release happens. Open decision 8 ties it to the first runnable version with policies.
+- The release pipeline and its signatures ([spec 007](../007-artifact-signing/spec.md)).
+- The documentation site ([spec 012](../012-documentation-site/spec.md)). It gets pages for contributors after the release.
+- Announcements, a logo, funding and a foundation.
+
+## State on 2026-12-27
+
+Tested, with Git and the GitHub API:
+
+- The repository `andreaseri/gatewright` is private and belongs to a user account. It has no `LICENSE`, `NOTICE`, `CONTRIBUTING.md`, `SECURITY.md` or code of conduct.
+- `main` has 446 commits. The owner wrote 338 of them under a personal e-mail address, and 108 carry `Claude <noreply@anthropic.com>` as author.
+- There are 65 pull requests, all opened by the owner, 64 of them merged. There are no issues and no comments. The pull request texts link to Claude sessions, which only the owner can open.
+- CI runs five jobs with read-only permissions and without stored credentials.
+
+## License
+
+### Proposal: Apache License 2.0
+
+The whole repository is under the Apache License 2.0: code, schemas, catalog, documentation and specs.
+
+- **It is the license of everything around Gatewright.** Envoy is under it (documented, its `LICENSE` and `NOTICE`). So are 9 of the 13 modules that `gwr` links; the other 4 are under BSD licenses (tested, see Third-party code). A company that has approved Envoy's license has approved this one.
+- **It grants patent rights.** Every contributor licenses the patents that the contribution needs, and loses that license by suing over the work (documented, section 3). A gateway runs inside companies, and their legal departments ask for this. The MIT license has no such clause.
+- **It leaves own policies private.** Organizations write their own Wasm modules and `ext_proc` services against the custom policy contract and may keep them internal (concept, Repositories). A permissive license asks nothing of them.
+- **It needs no contributor agreement.** A contribution is under the license of the project unless its author says otherwise (documented, section 5).
+- **It keeps a foundation possible.** The CNCF wants all its projects under this license (documented, [CNCF](https://cncf.io/blog/2017/02/01/cncf-recommends-aslv2)).
+
+Accepted drawback: anyone may build a closed product or a hosted service from Gatewright and give nothing back.
+
+### Not chosen
+
+| License | What speaks for it | Why not |
+| --- | --- | --- |
+| MIT | the shortest text; no `NOTICE` | no patent grant; differs from Envoy without a gain |
+| MPL 2.0 | changes to Gatewright's own files must be published; own policies stay private | less known in the Envoy ecosystem; the border between a changed file and an own file needs explaining for catalog files that `gwr catalog import` copies |
+| AGPL 3.0 | a changed Gatewright that serves users over a network must be published | many companies forbid AGPL software, and a gateway handles all their traffic; it raises the question whether own policies are covered (assessed) |
+| Business Source License and similar | forbids competing services | not an open-source license, so it contradicts open decision 8 (assessed) |
+
+All four are compatible with the dependencies (assessed).
+
+### What the license needs in the repository
+
+- `LICENSE`: the unchanged text of the Apache License 2.0.
+- `NOTICE`: the name of the project and the line `Copyright 2026 The Gatewright Authors`. Git records who the authors are. Whoever redistributes Gatewright must pass the file on (documented, section 4).
+- No header in each file. The license does not require one (assessed), and almost 12,000 test files would each need it. A release archive and every image contain `LICENSE` and `NOTICE`.
+- `README.md` names the license and says that Envoy is a trademark of The Linux Foundation. Its guidelines ask third parties not to make a mark part of a product name, to prefer forms such as "for Envoy", and to acknowledge the owner (documented, [trademark usage](https://www.linuxfoundation.org/legal/trademark-usage)). "Built on Envoy" in running text describes a fact and stays (assessed). The Envoy logo is not used.
+- The catalog files that `gwr catalog import` copies into a configuration repository stay under the license. An organization may use and change them freely.
+
+### Third-party code
+
+Tested with `go list -deps` on commit `26112195`:
+
+| Module | License | In |
+| --- | --- | --- |
+| `cel.dev/expr`, `github.com/cncf/xds/go`, `github.com/envoyproxy/go-control-plane/envoy`, `github.com/envoyproxy/protoc-gen-validate`, `github.com/santhosh-tekuri/jsonschema/v6`, `github.com/spf13/cobra`, `go.yaml.in/yaml/v4`, `google.golang.org/genproto/googleapis/api`, `google.golang.org/genproto/googleapis/rpc` | Apache 2.0 | `gwr` |
+| `github.com/spf13/pflag`, `golang.org/x/mod`, `golang.org/x/text`, `google.golang.org/protobuf` | BSD | `gwr` |
+| `google.golang.org/grpc` | Apache 2.0 | tests |
+| `golang.org/x/net`, `golang.org/x/sys` | BSD | tests |
+| `github.com/proxy-wasm/proxy-wasm-go-sdk` | Apache 2.0 | Wasm modules |
+| `github.com/tetratelabs/wazero` | Apache 2.0 | tests of the Wasm modules |
+
+Planned by other specs, read from the latest release of each module:
+
+| Module | License | Spec |
+| --- | --- | --- |
+| `github.com/sigstore/sigstore-go`, `github.com/google/go-containerregistry`, `github.com/google/cel-go`, `github.com/oasdiff/oasdiff`, `github.com/prometheus/client_golang` | Apache 2.0 | 004, 005, 007, 008, 009 |
+| `github.com/jacoelho/xsd`, `github.com/pb33f/libopenapi`, `github.com/pb33f/libopenapi-validator`, `github.com/getkin/kin-openapi`, `github.com/daveshanley/vacuum`, `github.com/imfing/hextra` | MIT | 008, 010, 012 |
+| `github.com/hashicorp/vault/api` | MPL 2.0 | 004 |
+
+Copies in the tree:
+
+- `third_party/jsonschema/`: Apache 2.0, with its `LICENSE`; `third_party/README.md` and a comment at each changed place state the change, as section 4 requires.
+- `.claude/skills/`: MIT, with `LICENSE.mattpocock-skills`.
+- FlexSearch and Mermaid come into `site/assets/js/vendor/` with spec 012. Each needs its license file next to it.
+
+Rules:
+
+- **Allowed licenses** for dependencies: Apache 2.0, BSD 2-clause and 3-clause, MIT, ISC and MPL 2.0. Anything else needs a decision. The Vault API module is under MPL 2.0, which permits linking unchanged files into a program under another license (assessed).
+- **CI checks the list (F-03).** A job reads the license of every module that a binary links and fails on one that is not allowed.
+- **Releases carry the notices (F-02).** Each binary archive and each image contains a file with the license texts of the linked modules. The BSD and MIT licenses require their text to accompany a binary (documented, their texts).
+- **Copied code** goes into `third_party/` with its license and a note of every change.
+- **Test documents** need a license that permits redistribution. BiPRO documents have none and stay out of the repository (spec 010, plan). The W3C test suite for XSD needs the same check before it is stored.
+
+### Rights to the code
+
+Two questions that only Andreas can answer, and one note:
+
+1. **Was any part written as part of a job or for a client?** Then the employer or client holds the rights of use and must agree to the license in writing (assessed: in Germany, § 69b UrhG gives the employer the economic rights to software an employee writes in the course of the job).
+2. **Do the examples come from real systems?** The tree names only invented hosts (`*.internal`, `example.com`) and addresses at `example.com` (tested with `git grep`). The description of BiPRO in spec 010 rests on an interface that an insurer published.
+3. **Code written with a language model.** Most of the code was written with Claude Code and reviewed by Andreas. Whether such text is protected by copyright is unsettled (assessed). The license grants whatever rights exist, so this does not block the release.
+
+## Name
+
+### What was checked
+
+Tested on 2026-12-27. The sources are the registers and registries themselves.
+
+| Where | Finding for "Gatewright" |
+| --- | --- |
+| Trade marks | [TMview](https://www.tmdn.org/tmview/), the search of the European trade mark offices, finds no mark whose name contains "gatewright". Searches of the same day returned marks of the EUIPO, the German DPMA, the French INPI and the USPTO. TMview is not an official register. |
+| GitHub, repositories | 20 public repositories have the name in theirs, all created in 2026. |
+| GitHub, [pgourlain/Gatewright](https://github.com/pgourlain/Gatewright) | "API Management and reverse proxy (YARP) for Kubernetes", MIT, C#. Created 2026-11-05. The NuGet package `Gatewright.Sdk` and the Helm chart `ghcr.io/pgourlain/charts/gatewright` reached 1.0.0 on 2026-11-26. |
+| GitHub, `Ghostzy0/gatewright` | "go api gateway. reverse proxy, six rate-limiter strategies, jwt auth, circuit breaker, admin dashboard", MIT, Go. Created 2026-08-22. |
+| GitHub, `gatewright-hq` | an organization with a gateway that turns OpenAPI documents into tools for language models; its repositories date from 2026-12-23 |
+| GitHub, [rahilp/gatewright](https://github.com/rahilp/gatewright) | a task tracker for coding agents, MIT. It owns the npm package `gatewright` (0.14.0, about 300 downloads a month, since 2026-09-14). |
+| GitHub, others | among them a control plane for AI agents (2026-05-09), [project controls for capital programmes](https://www.automatiqa.io/gatewright/) (2026-10-23), a DevSecOps pipeline and a tool that sets up monorepos |
+| GitHub, organization `gatewright` | taken since 2026-06-29; no public repository, no public member |
+| `gatewright.com` | an IT and R&D services firm in San Francisco: cloud and platform engineering, AI. Registered 2025-06-19. |
+| `gatewright.app` | registered 2026-12-20 |
+| `gatewright.org` | registered 2026-12-21 through united-domains. The API group and the error types of Gatewright use it. Who holds it is not public. |
+| `gatewright.dev`, `.io`, `.net`, `.de` | not registered. The npm package names `gatewright.dev` as its site. |
+| PyPI, crates.io, RubyGems, Hex, pub.dev | no package `gatewright` |
+
+For the short name `gwr`: npm has a package `gwr` that installs a command of that name, a tool to open projects, last changed in 2022. PyPI has a library `gwr` for geographically weighted regression, crates.io a placeholder, Hex an experimental WebAssembly runtime. Homebrew's core tap has no formula `gwr`, and no package of Ubuntu 24.04 contains a file of that name.
+
+### Assessment
+
+No registered mark stands in the way. Three things speak against the name all the same.
+
+- **Two other API gateways carry it.** One of them published version 1.0.0, with a package and a Helm chart, four weeks before the first commit of this repository. A user who searches for "Gatewright Helm chart" finds that one.
+- **The names are gone.** The GitHub organization, the npm package, `.com` and `.app` belong to others.
+- **Rights can exist without a register (assessed).** In Germany the title of a software product is protected from its first use (§ 5 (3) MarkenG). In the United States a mark is protected by use in commerce. Under both, the earlier user comes first. Whether any of the others would object is unknown; their projects are small. Any of them can also register the mark tomorrow.
+
+The name was a common choice in 2026, and more projects may take it.
+
+### Proposal: a new name before the release
+
+Today a new name costs one commit. After the release it costs every user a migration: the API group in every file, the module path, the image names and the identity that signs the releases.
+
+The new name should keep the letters g, w and r in order, so that `gwr`, the prefix `gwr-` of the policies (decision 29) and the variables `GWR_*` stay.
+
+| Candidate | Keeps `gwr` | GitHub repositories | GitHub account | npm, PyPI, crates.io | `.org`, `.dev`, `.io` | `.com` | TMview |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Gatewrap | yes | 0 | free | free | free | free | no mark |
+| Gatewarrant | yes | 0 | free | free | free | free | no mark |
+| Gatewrit | yes | 0 | free | free | free | taken | no mark |
+| Gatewrought | yes | 0 | free | free | free | taken | not checked |
+| Gatewrench | yes | 0 | free | free | free | free | not checked |
+| Zollwerk | no | 0 | free | free | free | taken | ZOLLWERK, DPMA, classes 6, 12 and 35, held by PB Schrauben GmbH |
+
+- **Gatewrap** says what the gateway does: it wraps an API in policies. It is short and does not sound like Gatewright.
+- **Gatewarrant** fits contracts and approvals: a warrant is the document that authorizes. It is long.
+- **Gatewrit** is one syllable away from today's name, which is its weakness: a search engine corrects it to "gatewright", and it would not escape a mark "Gatewright" (assessed).
+- **Zollwerk** is free everywhere that matters, but `gwr` would go.
+
+Rejected after the check: Torwerk (a registered German mark in class 9, among others), Gateward and Gatewarden (30 repositories, among them a gateway for agents), Gatewerk (an organization with a product), Gateweaver, Gitwright, Sluicegate, Legation, Torwart.
+
+The check of a candidate is a search for the exact word. Before a mark is registered, or if the project grows, a search for similar marks by a trade mark attorney is worth its price.
+
+### What a new name changes
+
+- The word appears 36,443 times in 9,425 files (tested, `git grep -i`). Nearly all are the API group `gatewright.org/v1alpha1` and the error types `https://gatewright.org/error/...` in test files. A script replaces them in one commit, in the CLI, at a moment when no other branch is open.
+- The domain of the API group changes with the name, so the new `.org` domain is registered first. An API group should be a domain that the project controls (assessed, as for Kubernetes API groups).
+- The repository, the Go module path, the JSON Schema addresses, the project instructions and the project memory follow.
+- `gwr`, `gwr-` and `GWR_*` stay if the name keeps the three letters.
+
+If the name stays: the organization needs another name, such as `gatewright-gateway`, and the README says in its first lines that the project is not related to the others.
+
+## Home of the project
+
+Proposal. A name that appears in what users configure must not change after the first release.
+
+- **Owner:** a GitHub organization named like the project, with the repository transferred to it. A user account in the path ties the project to one person in every address below.
+- **Go module:** `github.com/<organization>/<name>`. The path is written in `go.mod` and in every import, so it changes with the owner.
+- **Images and charts:** `ghcr.io/<organization>/...`.
+- **Release identity:** the keyless identity that signs releases contains the path of the repository (spec 007, `subjectRegexp`). Platform teams copy it into `trust.signers`. A later move would break their verification.
+- **Site and schemas:** the `.org` domain of the project, served by GitHub Pages. The addresses of the JSON Schemas and of the error types must not change later (spec 012, open question 2).
+
+## What becomes public
+
+When a private repository becomes public, everyone sees the code, and the history and logs of GitHub Actions; anyone can fork it (documented, [GitHub Docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)). The history and the pull requests are part of the repository and become public too (assessed).
+
+Tested:
+
+- **Secrets:** gitleaks 8.30.1 scanned all 380 commits that are not merges, the open pull request included. It reported 24 places, all of them test data: the key in `internal/render/test-key.pem` that exists only for `envoy --mode validate`, its copies in three golden files, a key in `internal/trust/certificates_test.go`, and the literal credentials of the test cases that check for literal credentials.
+- **Pull requests:** their texts contain no e-mail address and no host other than `claude.ai`, `claude.com` and `github.com`.
+- **Names:** the docs and specs name Andreas 657 times, as the person who decided.
+
+Proposal:
+
+- **Keep the history.** It shows how each decision led to a spec and to code, and nothing in it is secret. The alternative is a new repository with one first commit and the old one as a private archive. It is the only way to remove the personal e-mail address from the commits, and it removes the old name from public view.
+- **Keep the name of the decider** in the docs. A public project may say who decided.
+- **Scan in CI (F-08).** A job runs gitleaks on every pull request, with the 24 places on an allow list in `.gitleaks.toml`.
+
+## Contributions
+
+The text is [drafts/CONTRIBUTING.md](drafts/CONTRIBUTING.md). Its rules:
+
+- **Issue first.** A change other than a small fix starts as an issue, so nobody builds what does not fit.
+- **Spec before code.** A change in behaviour changes `spec.md` in the same pull request. This is the rule the project follows itself.
+- **One topic per pull request,** with tests, and `make check` green. CI runs the Envoy checks.
+- **Sign-off (F-04).** Every commit carries `Signed-off-by`, which certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/): the author has the right to submit the change under the license. Envoy does the same (documented, its `DCO` file). A CI job checks every commit of a pull request. GitHub's own setting covers only commits made in the browser (documented, [GitHub Docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-the-commit-signoff-policy-for-your-repository)).
+- **No contributor license agreement.** It would only be needed to change the license later without asking every contributor. It keeps contributors away, and Apache 2.0 already permits commercial products.
+- **Language models are allowed.** The contributor has read and tested the change, signs it off and names the tool in the pull request.
+- **Dependencies** need a reason and an allowed license.
+- **Statements about Envoy** say whether they are documented, tested or assessed.
+- **Own policies stay outside.** A policy for one organization belongs in its own repository; the catalog takes policies of general use.
+- **Review:** Andreas reviews and merges. He answers within seven days. Decisions are recorded in `docs/concept.md`.
+- **Questions** go to GitHub Discussions, bugs and agreed work to issues.
+
+Forms (F-07), in `.github/`:
+
+- Bug report: version of `gwr`, of the agent and of Envoy; what was done, expected and seen; a small configuration.
+- Feature request: the problem, who has it, a proposal.
+- `config.yml` switches blank issues off and points to Discussions and to the security policy.
+- Pull request template: what changes and why, the spec that changed, how it was tested, a box for the sign-off.
+
+Governance (F-10) follows when a second maintainer joins. Until then `CONTRIBUTING.md` says that one person decides.
+
+## Security reports
+
+The text is [drafts/SECURITY.md](drafts/SECURITY.md). Its rules:
+
+- **Channel:** GitHub's private vulnerability reporting. The reporter clicks "Report a vulnerability" on the Security tab; only the maintainers see the report (documented, [GitHub Docs](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository)). It is available for public repositories and is switched on in the settings. Envoy names the same channel as its preferred one (documented, its `SECURITY.md`). No e-mail address is published at first.
+- **Never in public:** no issue, discussion or pull request for a vulnerability.
+- **Answer times:** a first answer within five working days, an assessment within fourteen days, a fix or a plan within ninety days. One maintainer cannot promise more.
+- **Supported versions:** until 1.0, the latest release only.
+- **In scope:** everything this repository releases, and the Envoy configuration that `gwr` renders. Examples: a request that passes a policy it should not pass, a policy that fails open, a secret that reaches the bundle, a log or `config_dump`, an agent that applies a bundle against `enforce`, one group that reaches into another, one request that stops a validator.
+- **Out of scope:** Envoy itself and other dependencies, which have their own channels; a configuration that ignores a documented warning; the limits the concept accepts, such as Envoy's rating of its Wasm extension.
+- **Tests** only against the reporter's own installation. There is no hosted service.
+- **Disclosure:** the fix is prepared in private, released, and then the advisory is published with credit to the reporter. No reward is paid.
+
+Handling a report, for the maintainer:
+
+1. Confirm receipt. Reproduce.
+2. Rate the severity with CVSS.
+3. Fix in the private fork that GitHub attaches to the advisory, with a test.
+4. Release. Publish the advisory; request a CVE through it if users are affected (assessed: GitHub offers this in an advisory).
+5. Add the case to the end-to-end tests.
+
+## Code of conduct
+
+Proposal (F-06): the [Contributor Covenant](https://www.contributor-covenant.org/) 3.0, the latest version (documented), unchanged, as `CODE_OF_CONDUCT.md`. It needs a way to report a breach. Until the project has a mail address at its domain, this is a private message to the maintainer on GitHub.
+
+## Repository settings
+
+Set by the owner; not code. Proposal:
+
+- **Before the switch:** private vulnerability reporting, secret scanning with push protection, Dependabot alerts and security updates, Discussions on; the wiki off. A description, topics and the address of the site.
+- **After the switch:** a ruleset for `main`: changes only by pull request, the CI jobs required, no force push. Push rulesets are disabled by the switch (documented, same page as above), so the rules are checked again.
+- **Workflows from forks** run only after a maintainer approves them; a setting of the repository says for whom (documented, [GitHub Docs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)). No workflow uses `pull_request_target`. Actions are pinned by commit, and Dependabot updates them.
+- **GitHub Pages** as in spec 012.
+
+## Order of the steps
+
+1. Decide the license, the name and the owner.
+2. Answer the two questions on rights.
+3. If the name changes: register the domain, create the organization, rename in one commit.
+4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the CI jobs for sign-off, licenses and secrets.
+5. Reach the first runnable version with policies (open decision 8).
+6. Transfer the repository. Set the settings. Repeat the scan for secrets.
+7. Switch the repository to public. Set the ruleset.
+8. Tag the first release. Switch GitHub Pages on.
+
+Steps 1 to 4 can happen now. The documentation site goes online with step 8, so its address depends on step 1.
+
+## Changes to other specs
+
+They follow the decisions and are not part of this pull request.
+
+- **Spec 007:** the release identity in the examples names the final owner and repository.
+- **Spec 012:** the address of the site and of the schemas (open question 2); pages for contributors; the license in the footer.
+- **Spec 001 and all test data:** the API group and the module path, if the name changes.
+- **Concept:** open decisions 8 and 30, the layout of the tool repository.
+
+## Acceptance criteria
+
+1. `LICENSE` holds the unchanged license text, and `NOTICE` exists. Every release archive and image contains both.
+2. CI fails on a pull request that adds a dependency under a license that is not allowed.
+3. Every release archive and image contains the license texts of the modules its binary links.
+4. CI fails on a pull request with a commit that lacks `Signed-off-by`.
+5. CI fails on a pull request that adds a secret that gitleaks knows; the test data on the allow list passes.
+6. `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` are in the root, and GitHub's community profile lists them.
+7. The Security tab offers "Report a vulnerability".
+8. A new issue offers the forms and no blank issue.
+9. After a rename or a transfer, no file names the old name, owner, module path or domain. A test searches for them.
+10. A direct push to `main` is refused.
+
+## Open questions
+
+1. **License.** Apache 2.0, as proposed?
+2. **Name.** Keep Gatewright, or choose a new name before the release? If new: which?
+3. **Rights.** Is any part work for an employer or a client?
+4. **`gatewright.org`.** Is the domain yours? The same question arises for the new name.
+5. **Owner.** An organization, as proposed, or the user account?
+6. **History.** Keep it, as proposed, or start a new repository?
+7. **Sign-off.** Require it, as proposed? It adds a step for every contributor.
+8. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports?
