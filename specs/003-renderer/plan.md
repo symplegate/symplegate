@@ -33,7 +33,8 @@ internal/render/
   selfcheck.go         # computes from the messages what runs on every route and compares with the model
   clusters.go          # hairpin, upstreams, TLS, services, remote hosts
   errors.go            # local reply mappers
-  adapter.go           # interface and registry of the adapters; Clashes for RENDER_ORDER and RENDER_CONFLICT
+  adapter.go           # which function builds the filter of which adapter
+  clash.go             # Clashes for RENDER_ORDER and RENDER_CONFLICT
   filter_<name>.go     # one built-in filter each
   route_options.go     # gwr.route
   access_log.go        # gwr.access_log
@@ -54,40 +55,28 @@ test/e2e/render/       # tests with a running Envoy
 ## Adapter interface
 
 ```go
-// by implementation.filter, or wasm, extProc, extAuthz
-var adapters map[string]*adapter
-
-type adapter struct {
-    directions []string
-    single     bool                          // can act in one of two directions alone
-    fields     func(*resolve.Value) []string // route fields that a configuration sets, nil for none
-    build      func(input) output            // nil: known to gwr validate, but not rendered yet
+// internal/schema: what gwr validate and the resolver need to know
+type Adapter struct {
+    Name       string        // implementation.filter, or wasm, extProc, extAuthz
+    Directions []string
+    Single     bool          // can act in one of two directions alone
+    Config     *ConfigSchema // nil for the types without a filter
 }
+
+// internal/render: by the name of the adapter
+var builds map[string]func(input) message
 
 type input struct {
-    id         string
-    directions []string        // fewer than those of the instance for a half of it
-    config     *resolve.Value  // merged and checked
-    api        *resolve.API
-    pack       func(proto.Message) *anypb.Any
-}
-
-type output struct {
-    filter    proto.Message        // goes into the slot; nil for a route feature
-    suffix    string               // "/cors"
-    perRoute  proto.Message        // under the name of the filter on every route
-    preflight bool                 // routes with methods need a copy for OPTIONS
-    vary      []string             // values for the response header vary
-    clusters  []*clusterv3.Cluster // merged by name, must be equal
-    route     func(*routev3.Route) // called after the defaults are set
-    log       *[]string            // headers of the access log line, nil without one
-    soap      bool
+    id     string
+    api    *resolve.API
+    config *resolve.Value // merged and checked
 }
 ```
 
-- Adapters are pure functions without access to files, time or environment variables. Whatever the schema of an adapter accepts can be built, so `build` returns no error.
-- `Slice` refuses an API that uses an adapter without `build`.
-- `Clashes(api)` returns what is `RENDER_ORDER` or `RENDER_CONFLICT` in the chains of an API. It needs only `directions`, `single` and `fields`, so `gwr validate` needs neither a gateway nor a valid configuration for it.
+- Adapters are pure functions without access to files, time or environment variables. Whatever the schema of an adapter accepts can be built, so they return no error.
+- An adapter without an entry in `builds` is known to `gwr validate`, but not rendered yet: `Slice` refuses an API that uses it and names the policy.
+- `Clashes(api)` returns what is `RENDER_ORDER` in the chains of an API. It needs only `Directions` and `Single`, so `gwr validate` needs neither a gateway nor a valid configuration for it.
+- The route features and `cors` need more than one message in a slot: clusters, a policy on the route itself, values for `vary`, the route fields for `RENDER_CONFLICT`. They bring a result with these fields when they are added.
 
 ## Slots
 
