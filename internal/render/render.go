@@ -53,6 +53,8 @@ type Model struct {
 // its resources sorted by name, and what the manifest says about them.
 type State struct {
 	Files map[string][]Resource
+	// text holds every resource as it stands in its file.
+	text map[Resource][]byte
 	// data holds the files that configs name by their path below files/.
 	data map[string][]byte
 	// modules holds by its path the newest definition that uses a module,
@@ -77,33 +79,62 @@ type message interface {
 // Slice renders one slice. The result depends on nothing but m. An error
 // means a bug in gwr, and that nothing may be written.
 func Slice(m Model) (*State, error) {
-	for _, a := range served(m.APIs) {
+	var groups []*State
+	for _, apis := range byGroup(served(m.APIs)) {
+		g, err := group(m, apis)
+		if err != nil {
+			return nil, err
+		}
+		groups = append(groups, g)
+	}
+	return compose(m, groups)
+}
+
+// group renders what a slice holds of the APIs of one group: its listener,
+// its routes and every cluster and secret that they need. It depends on
+// nothing else in the slice.
+func group(m Model, apis []*resolve.API) (*State, error) {
+	for _, a := range apis {
 		if problem := faulty(a); problem != "" {
 			return nil, fmt.Errorf("internal error: api %s cannot be rendered: %s", apiRef(a), problem)
 		}
 	}
 	b := newBuilder(m)
-	b.add(listenersFile, b.publicListener(gateway.Port(m.Gateway), gateway.TrustedProxies(m.Gateway)))
-	b.add(routesFile(ingressName), b.ingressRoutes(m.APIs))
-	for _, apis := range byGroup(served(m.APIs)) {
-		routes, slots, chains := b.groupRoutes(apis)
-		l := b.groupListener(apis, routes.Name, slots)
-		b.selfCheck(l, routes, chains)
-		b.add(listenersFile, l)
-		b.add(clustersFile, b.groupCluster(apis[0].Group.Path))
-		b.add(routesFile(routes.Name), routes)
-		for _, a := range apis {
-			b.add(clustersFile, b.upstreamCluster(a))
-			if secret := b.clientCertificate(a); secret != nil {
-				b.add(secretsFile(secret.Name), secret)
-			}
+	routes, slots, chains := b.groupRoutes(apis)
+	l := b.groupListener(apis, routes.Name, slots)
+	b.selfCheck(l, routes, chains)
+	b.add(listenersFile, l)
+	b.add(clustersFile, b.groupCluster(apis[0].Group.Path))
+	b.add(routesFile(routes.Name), routes)
+	for _, a := range apis {
+		b.add(clustersFile, b.upstreamCluster(a))
+		if secret := b.clientCertificate(a); secret != nil {
+			b.add(secretsFile(secret.Name), secret)
 		}
 	}
-	b.checkClusters()
+	return b.finish(nil)
+}
+
+// compose adds the public listener and its routes to what the groups have.
+func compose(m Model, groups []*State) (*State, error) {
+	b := newBuilder(m)
+	b.add(listenersFile, b.publicListener(gateway.Port(m.Gateway), gateway.TrustedProxies(m.Gateway)))
+	b.add(routesFile(ingressName), b.ingressRoutes(m.APIs))
+	return b.finish(groups)
+}
+
+// finish checks what was added, writes it as text and puts it together with
+// the groups, which have been through this before.
+func (b *builder) finish(groups []*State) (*State, error) {
+	b.checkClusters(groups)
 	for _, file := range slices.Sorted(maps.Keys(b.Files)) {
 		for _, r := range b.Files[file] {
 			b.checkPlaceholders(file, r)
+			b.write(file, r)
 		}
+	}
+	for _, g := range groups {
+		b.join(g)
 	}
 	if b.err != nil {
 		return nil, b.err
@@ -117,7 +148,7 @@ func Slice(m Model) (*State, error) {
 func newBuilder(m Model) *builder {
 	return &builder{
 		State: State{
-			Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}, data: map[string][]byte{},
+			Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}, text: map[Resource][]byte{}, data: map[string][]byte{},
 			modules: map[string]*model.PolicyDefinition{}, services: map[string]bundle.Service{}, credentials: map[string]bundle.Credential{},
 		},
 		gateway:     m.Gateway,
@@ -187,6 +218,11 @@ func (b *builder) add(file string, r Resource) {
 	if err := r.ValidateAll(); err != nil {
 		b.fail(file, r.GetName(), "breaks a rule of Envoy's API at "+fieldOf(err))
 	}
+	b.put(file, r)
+}
+
+// put adds a resource that has checked itself.
+func (b *builder) put(file string, r Resource) {
 	for _, other := range b.Files[file] {
 		if other.GetName() != r.GetName() {
 			continue
@@ -197,6 +233,28 @@ func (b *builder) add(file string, r Resource) {
 		return
 	}
 	b.Files[file] = append(b.Files[file], r)
+}
+
+// join adds what a group of the slice has.
+func (b *builder) join(g *State) {
+	for _, file := range slices.Sorted(maps.Keys(g.Files)) {
+		for _, r := range g.Files[file] {
+			b.put(file, r)
+		}
+	}
+	maps.Copy(b.text, g.text)
+	for _, path := range slices.Sorted(maps.Keys(g.data)) {
+		record(b, b.data, path, g.data[path], "files have the path")
+	}
+	for _, d := range g.modules {
+		b.module(d)
+	}
+	for _, name := range slices.Sorted(maps.Keys(g.services)) {
+		record(b, b.services, name, g.services[name], "containers have the name")
+	}
+	for _, id := range slices.Sorted(maps.Keys(g.credentials)) {
+		record(b, b.credentials, id, g.credentials[id], "credentials have the id")
+	}
 }
 
 // fail records an error that only a bug in gwr can cause.

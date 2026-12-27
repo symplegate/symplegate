@@ -91,10 +91,7 @@ func TestGolden(t *testing.T) {
 		known[filepath.Join(filepath.Dir(stem), "repo")] = true
 		t.Run(filepath.Base(filepath.Dir(stem))+"/"+filepath.Base(stem), func(t *testing.T) {
 			state := slice(t, stem)
-			files, err := state.Encode()
-			if err != nil {
-				t.Fatal(err)
-			}
+			files := state.Encode()
 			checkReferences(t, files)
 			got := map[string][]byte{}
 			for name, data := range files {
@@ -182,10 +179,8 @@ func slice(t *testing.T, stem string) *render.State {
 		}
 		states = append(states, s)
 	}
-	x, errX := states[0].Encode()
-	y, errY := states[1].Encode()
-	if errX != nil || errY != nil || !maps.EqualFunc(x, y, bytes.Equal) {
-		t.Errorf("two runs give different files (%v, %v)", errX, errY)
+	if !maps.EqualFunc(states[0].Encode(), states[1].Encode(), bytes.Equal) {
+		t.Error("two runs give different files")
 	}
 	return states[0]
 }

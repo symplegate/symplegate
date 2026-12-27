@@ -3,9 +3,6 @@ package render
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
-	"maps"
-	"slices"
 	"strings"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -18,27 +15,40 @@ import (
 // typePrefix stands in front of the name of a message type in a type URL.
 const typePrefix = "type.googleapis.com/"
 
-// Encode returns the files as canonical YAML. The errors hold no text of the
-// Protobuf library, which varies it between builds.
-func (s *State) Encode() (map[string][]byte, error) {
+// listStart is the line in front of the resources of a file.
+const listStart = "\"resources\":\n"
+
+// Encode returns the files as canonical YAML.
+func (s *State) Encode() map[string][]byte {
 	out := map[string][]byte{}
-	for _, file := range slices.Sorted(maps.Keys(s.Files)) {
-		list := []any{}
-		for _, r := range s.Files[file] {
-			t, err := tree(r)
-			if err != nil {
-				return nil, fmt.Errorf("internal error: envoy/%s: resource %s cannot be written", file, r.GetName())
-			}
-			t["@type"] = typePrefix + string(r.ProtoReflect().Descriptor().FullName())
-			list = append(list, t)
+	for file, rs := range s.Files {
+		if len(rs) == 0 {
+			out[file] = []byte("\"resources\": []\n")
+			continue
 		}
-		data, err := canonical.YAML(map[string]any{"resources": list})
-		if err != nil {
-			return nil, fmt.Errorf("internal error: envoy/%s: %w", file, err)
+		data := []byte(listStart)
+		for _, r := range rs {
+			data = append(data, s.text[r]...)
 		}
 		out[file] = data
 	}
-	return out, nil
+	return out
+}
+
+// write keeps a resource as the item of a list in canonical YAML. The errors
+// hold no text of the Protobuf library, which varies it between builds.
+func (b *builder) write(file string, r Resource) {
+	t, err := tree(r)
+	if err != nil {
+		b.fail(file, r.GetName(), "cannot be written")
+		return
+	}
+	t["@type"] = typePrefix + string(r.ProtoReflect().Descriptor().FullName())
+	data, err := canonical.YAML(map[string]any{"resources": []any{t}})
+	if err != nil {
+		b.fail(file, r.GetName(), "cannot be written: "+err.Error())
+	}
+	b.text[r] = bytes.TrimPrefix(data, []byte(listStart))
 }
 
 // tree returns the JSON form of a message, with the field names of the proto

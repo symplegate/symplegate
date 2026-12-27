@@ -171,11 +171,14 @@ func (c chain) names(order []*resolve.Instance, direction string) []string {
 }
 
 // checkClusters makes sure that every cluster that a resource names is there.
-// Envoy accepts a filter that names a missing one.
-func (b *builder) checkClusters() {
+// Envoy accepts a filter that names a missing one. The groups of the slice have
+// checked their own.
+func (b *builder) checkClusters(groups []*State) {
 	known := map[string]bool{}
-	for _, c := range b.Files[clustersFile] {
-		known[c.GetName()] = true
+	for _, s := range append([]*State{&b.State}, groups...) {
+		for _, c := range s.Files[clustersFile] {
+			known[c.GetName()] = true
+		}
 	}
 	for _, file := range slices.Sorted(maps.Keys(b.Files)) {
 		for _, r := range b.Files[file] {

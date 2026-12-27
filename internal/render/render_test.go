@@ -232,15 +232,25 @@ func (e *fieldError) Field() string { return e.field }
 func (e *fieldError) Cause() error  { return e.cause }
 
 func TestEncodeErrors(t *testing.T) {
-	s := &State{Files: map[string][]Resource{clustersFile: {&cluster.Cluster{Name: "\xff"}}}}
-	if _, err := s.Encode(); err == nil || !strings.HasPrefix(err.Error(), "internal error: envoy/cds.yaml: resource ") {
-		t.Errorf("Encode: %v", err)
+	for name, want := range map[string]string{
+		"\xff":                    "internal error: envoy/cds.yaml: resource \xff cannot be written",
+		strings.Repeat("a", 1023): "",
+	} {
+		b := testBuilder()
+		b.Files[clustersFile] = []Resource{&cluster.Cluster{Name: name}}
+		if s, err := b.finish(nil); errorText(err) != want || (s == nil) != (want != "") {
+			t.Errorf("%q: %v", name, err)
+		}
 	}
-	s = &State{Files: map[string][]Resource{listenersFile: {&listener.Listener{Name: "l", FilterChains: []*listener.FilterChain{{Filters: []*listener.Filter{{Name: "x"}}}}}}}}
+	b := testBuilder()
+	b.Files[clustersFile] = []Resource{&cluster.Cluster{Name: "c", TypedExtensionProtocolOptions: map[string]*anypb.Any{strings.Repeat("a", 1023): {}}}}
+	if _, err := b.finish(nil); errorText(err) != "internal error: envoy/cds.yaml: resource c cannot be written: canonical YAML: a key is longer than a line may hold" {
+		t.Errorf("a long key: %v", err)
+	}
+	s := &State{Files: map[string][]Resource{listenersFile: {&listener.Listener{Name: "l", FilterChains: []*listener.FilterChain{{Filters: []*listener.Filter{{Name: "x"}}}}}}}}
 	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: listener l holds a filter that is no connection manager" {
 		t.Errorf("Bootstrap with another filter: %v", err)
 	}
-	b := &builder{}
 	s = &State{Files: map[string][]Resource{listenersFile: {b.publicListener(8080, 1)}}}
 	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: listener gwr---ingress has no routes" {
 		t.Errorf("Bootstrap without the routes: %v", err)
