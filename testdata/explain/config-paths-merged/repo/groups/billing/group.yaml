@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies: [{ ref: acme@1, config: { rules: data/rules.json } }]
+    inline:
+      host: inline.example.com
+      upstream: https://inline.internal
+      policies: [{ ref: acme@1, config: { rules: data/rules.json } }]

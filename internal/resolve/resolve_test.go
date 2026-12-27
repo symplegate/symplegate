@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -989,6 +990,94 @@ func TestConfigInIncompleteChain(t *testing.T) {
 					problems[i] = p[strings.LastIndex(p, "policy p: ")+len("policy p: "):]
 				}
 				same(t, "problems with "+more, problems, want)
+			}
+		})
+	}
+}
+
+// namedFiles knows of findings: a name that starts with "none" is that of a
+// missing file, one that starts with "/" names none, and "secret" stands at a
+// credential of another version.
+type namedFiles struct{ noRules }
+
+func (k namedFiles) File(n *source.Node) (string, bool) {
+	if k.Credential(n) {
+		return "", true
+	}
+	if text, _ := n.Text(); strings.HasPrefix(text, "/") {
+		return "", false
+	}
+	file, _ := k.noRules.File(n)
+	return file, !strings.HasPrefix(filepath.Base(file), "none")
+}
+
+func (namedFiles) Credential(n *source.Node) bool {
+	text, _ := n.Text()
+	return text == "secret"
+}
+
+// Which strings are paths is decided once more in the merged and filled in
+// config (spec 002, Files).
+func TestPaths(t *testing.T) {
+	const (
+		kind    = "{ properties: { kind: { type: string, default: file }, n: { type: string } }, if: { required: [kind], properties: { kind: { const: file } } }, then: { properties: { n: { x-type: file } } } }"
+		own     = "{ properties: { kind: { type: string, default: file }, n: { type: string } }, if: { properties: { kind: { const: file } } }, then: { properties: { n: { x-type: file } } } }"
+		missing = ": must name an existing file, because the merged configuration makes it a path"
+	)
+	for _, tt := range []struct {
+		name, schema, binding, api string
+		want                       map[string]string
+		complete, incomplete       []string
+	}{
+		{"a default makes it one", kind, "{ n: a.json }", "{}", map[string]string{"n": "bindings/a.json"}, nil, nil},
+		{"another entry makes it one", strings.Replace(kind, "default: file", "x-merge: override", 1), "{ n: a.json }", "{ kind: file }", map[string]string{"n": "bindings/a.json"}, nil, nil},
+		{"it is none any more", own, "{ n: a.json }", "{ kind: text }", map[string]string{"n": ""}, nil, nil},
+		{"it stays one", own, "{ n: a.json }", "{}", map[string]string{"n": "bindings/a.json"}, nil, nil},
+		{"without a file", kind, "{ n: none.json }", "{}", map[string]string{"n": "bindings/none.json"}, []string{"config.n" + missing}, nil},
+		{"without a file, and reported before", own, "{ n: none.json }", "{}", nil, nil, nil},
+		{"without a file, next to an error", strings.Replace(kind, "n: {", "m: { type: integer, default: x }, n: {", 1), "{ n: none.json }", "{}", map[string]string{"n": "bindings/none.json"},
+			[]string{"config.m: must be an integer"}, []string{"config.m: must be an integer"}},
+		{"a credential of another version", kind, "{ n: secret }", "{}", map[string]string{"n": ""}, nil, nil},
+		{"a branch that lacks a property", "{ properties: { kind: {}, n: { type: string } }, anyOf: [{ required: [kind], properties: { n: { x-type: file } } }, { properties: { n: { type: string } } }] }", "{ n: a.json }", "{}", map[string]string{"n": ""}, nil, nil},
+		{"in a list and a map", "{ properties: { kind: { default: file }, n: { items: { type: string } }, m: {} }, if: { required: [kind] }, then: { properties: { n: { items: { x-type: file } }, m: { additionalProperties: { x-type: file } } } } }",
+			"{ n: [a, b], m: { k: c } }", "{}", map[string]string{"n.0": "bindings/a", "n.1": "bindings/b", "m.k": "bindings/c"}, nil, nil},
+		{"a default that is one only now", "{ properties: { kind: { default: file }, n: { type: string, default: a.json }, o: { type: string, default: none } }, if: { required: [kind] }, then: { properties: { n: { x-type: file }, o: { x-type: file } } } }",
+			"{}", "{}", map[string]string{"n": "definitions/a.json", "o": "definitions/none"}, []string{"config.o" + missing}, nil},
+		{"a default that is one, and reported before", "{ properties: { n: { type: string, x-type: file, default: /none } } }", "{}", "{}", map[string]string{"n": ""}, nil, nil},
+		{"the field of the API", "{ properties: { n: { type: string, x-type: file, x-from: api.openapi } } }", "{}", "{}", map[string]string{"n": "billing/api.yaml"}, nil, nil},
+		{"the field of the API without a file", "{ properties: { n: { type: string, x-type: file, x-from: api.wsdl } } }", "{}", "{}", map[string]string{"n": ""}, nil, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, more := range []string{"", ", { ref: nope@1 }"} {
+				problems := tt.complete
+				if more != "" {
+					problems = tt.incomplete
+				}
+				fields := "      openapi: api.yaml\n"
+				if strings.Contains(tt.schema, "wsdl") {
+					fields = "      wsdl: /none.wsdl\n"
+				}
+				r, _ := resolverWith(t, "prod", one("    directions: [request]\n    capabilities: []\n    configSchema: "+tt.schema+"\n",
+					"[{ ref: p@1, config: "+tt.binding+" }]", fields+"      policies: [{ ref: p@1, config: "+tt.api+" }"+more+"]\n"))
+				r = New(r.ix, namedFiles{}, NewCache(), nil)
+				_, got, chain := chainOf(t, r, "billing:x", "default")
+				for i, p := range got {
+					got[i] = p[strings.LastIndex(p, "policy p: ")+len("policy p: "):]
+				}
+				same(t, "problems with "+more, got, problems)
+				for at, want := range tt.want {
+					v := chain.Instances[0].Config
+					for _, step := range strings.Split(at, ".") {
+						if i, err := strconv.Atoi(step); err == nil {
+							v = v.Items[i]
+						} else {
+							v = v.Props[step]
+						}
+					}
+					if !strings.HasSuffix(v.File, want) || (v.File == "") != (want == "") {
+						t.Errorf("%s%s: names %q, want %q", at, more, v.File, want)
+					}
+				}
 			}
 		})
 	}

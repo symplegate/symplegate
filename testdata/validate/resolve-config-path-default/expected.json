@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 50,
+      "message": "apis.invoices.policies[0].config.rules: \"groups/billing/data/rules.json\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

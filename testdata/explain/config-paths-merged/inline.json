@@ -1,0 +1,72 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:inline",
+          "labels": {
+            "gatewright.org/api": "inline",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "text"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "acme",
+                  "definition": "acme@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "kind": "text",
+                    "more": "more.json",
+                    "rules": "data/rules.json"
+                  },
+                  "capabilities": [],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "text",
+                      "file": "platform/bindings/text.yaml",
+                      "line": 7
+                    },
+                    {
+                      "level": "api",
+                      "resource": "billing:inline",
+                      "file": "groups/billing/group.yaml",
+                      "line": 14
+                    }
+                  ],
+                  "configSources": {
+                    "kind": 0,
+                    "more": "default",
+                    "rules": 1
+                  }
+                }
+              ],
+              "request": [
+                "acme"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

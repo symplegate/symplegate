@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
@@ -86,6 +87,11 @@ func (m *merger) verify(d *definition, config *Value, entries []*Entry) {
 	var whole []schema.Violation
 	if !d.schema.NoOptions() { // then no entry has a config, or its check would have failed
 		whole = check(true)
+		if lost := m.paths(d, c); len(whole) == 0 {
+			for _, v := range lost {
+				m.violation(d, c, v, entries, true, false)
+			}
+		}
 	}
 	if len(whole) == 0 && d.adapter != nil && d.adapter.Config != nil {
 		by, c.adapter = d.adapter.Config, d.adapter.Name
@@ -109,6 +115,38 @@ func (m *merger) verify(d *definition, config *Value, entries []*Entry) {
 			m.violation(d, c, v, entries, false, true)
 		}
 	}
+}
+
+// paths decides once more which strings are paths, for the merged and filled
+// in config: a default or another entry can turn a string into one, or end
+// that it is one (spec 002, Files). It returns those that are paths only now
+// and whose file does not exist or may not be used; no rule of spec 001 has
+// reported them.
+func (m *merger) paths(d *definition, c *checked) []schema.Violation {
+	locations, err := d.schema.Files(c.values[0].Plain(), true)
+	must(err)
+	marked := map[int]bool{}
+	var out []schema.Violation
+	for _, at := range locations {
+		i := c.at[locationKey(at)]
+		marked[i] = true
+		v := c.values[i]
+		if v.File != "" || v.Origin == FromAPI || d.paths[v.Node] {
+			continue
+		}
+		file, ok := m.know.File(v.Node)
+		if !ok {
+			out = append(out, schema.Violation{Location: at, Where: at, Finding: finding.Finding{
+				Message: c.paths[i] + ": must name an existing file, because the merged configuration makes it a path"}})
+		}
+		v.File = file
+	}
+	for i, v := range c.values {
+		if v.File != "" && !marked[i] {
+			v.File = ""
+		}
+	}
+	return out
 }
 
 // violation reports a violation of the configSchema, missing or partial as
