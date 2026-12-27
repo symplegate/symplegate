@@ -1022,7 +1022,7 @@ func TestPaths(t *testing.T) {
 	const (
 		kind    = "{ properties: { kind: { type: string, default: file }, n: { type: string } }, if: { required: [kind], properties: { kind: { const: file } } }, then: { properties: { n: { x-type: file } } } }"
 		own     = "{ properties: { kind: { type: string, default: file }, n: { type: string } }, if: { properties: { kind: { const: file } } }, then: { properties: { n: { x-type: file } } } }"
-		missing = ": must name an existing file, because the merged configuration makes it a path"
+		missing = ": must name an existing file that may be used here, because the merged configuration makes it a path"
 	)
 	for _, tt := range []struct {
 		name, schema, binding, api string
@@ -1036,7 +1036,7 @@ func TestPaths(t *testing.T) {
 		{"without a file", kind, "{ n: none.json }", "{}", map[string]string{"n": "bindings/none.json"}, []string{"config.n" + missing}, nil},
 		{"without a file, and reported before", own, "{ n: none.json }", "{}", nil, nil, nil},
 		{"without a file, next to an error", strings.Replace(kind, "n: {", "m: { type: integer, default: x }, n: {", 1), "{ n: none.json }", "{}", map[string]string{"n": "bindings/none.json"},
-			[]string{"config.m: must be an integer"}, []string{"config.m: must be an integer"}},
+			[]string{"config.n" + missing, "config.m: must be an integer"}, []string{"config.m: must be an integer"}},
 		{"a credential of another version", kind, "{ n: secret }", "{}", map[string]string{"n": ""}, nil, nil},
 		{"a branch that lacks a property", "{ properties: { kind: {}, n: { type: string } }, anyOf: [{ required: [kind], properties: { n: { x-type: file } } }, { properties: { n: { type: string } } }] }", "{ n: a.json }", "{}", map[string]string{"n": ""}, nil, nil},
 		{"in a list and a map", "{ properties: { kind: { default: file }, n: { items: { type: string } }, m: {} }, if: { required: [kind] }, then: { properties: { n: { items: { x-type: file } }, m: { additionalProperties: { x-type: file } } } } }",

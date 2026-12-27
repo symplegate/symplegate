@@ -6,7 +6,7 @@
       "file": "platform/policy-definitions/acme.yaml",
       "line": 14,
       "column": 40,
-      "message": "interface.configSchema.properties.more.default: must name an existing file, because the merged configuration makes it a path on billing:invoices default (in prod)"
+      "message": "interface.configSchema.properties.more.default: must name an existing file that may be used here, because the merged configuration makes it a path on billing:invoices default (in prod)"
     }
   ],
   "summary": {

@@ -87,10 +87,8 @@ func (m *merger) verify(d *definition, config *Value, entries []*Entry) {
 	var whole []schema.Violation
 	if !d.schema.NoOptions() { // then no entry has a config, or its check would have failed
 		whole = check(true)
-		if lost := m.paths(d, c); len(whole) == 0 {
-			for _, v := range lost {
-				m.violation(d, c, v, entries, true, false)
-			}
+		for _, v := range m.paths(d, c) {
+			m.violation(d, c, v, entries, true, false)
 		}
 	}
 	if len(whole) == 0 && d.adapter != nil && d.adapter.Config != nil {
@@ -137,7 +135,7 @@ func (m *merger) paths(d *definition, c *checked) []schema.Violation {
 		file, ok := m.know.File(v.Node)
 		if !ok {
 			out = append(out, schema.Violation{Location: at, Where: at, Finding: finding.Finding{
-				Message: c.paths[i] + ": must name an existing file, because the merged configuration makes it a path"}})
+				Message: c.paths[i] + ": must name an existing file that may be used here, because the merged configuration makes it a path"}})
 		}
 		v.File = file
 	}
