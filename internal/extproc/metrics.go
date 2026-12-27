@@ -4,8 +4,6 @@ import (
 	"strings"
 
 	"github.com/prometheus/client_golang/prometheus"
-
-	"github.com/andreaseri/gatewright/internal/policylog"
 )
 
 // metrics are what the library counts per request (spec 010, Logs and
@@ -21,7 +19,7 @@ func newMetrics() *metrics {
 			Name: "gwr_proc_requests_total", Help: "Requests by what became of them.",
 		}, []string{"policy", "api", "mode", "result", "code"}),
 		duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: "gwr_proc_check_duration_seconds", Help: "Time from the end of the body to the verdict, with the wait for memory.",
+			Name: "gwr_proc_check_duration_seconds", Help: "Time from the end of the body, or from the headers for an answer before it, to the line, with the wait for memory.",
 			Buckets: prometheus.DefBuckets,
 		}, []string{"policy", "api"}),
 	}
@@ -41,26 +39,4 @@ func (m *metrics) count(r record) {
 	}
 	m.requests.WithLabelValues(name, c.API, mode, string(r.verdict.Result), r.verdict.Code).Inc()
 	m.duration.WithLabelValues(name, c.API).Observe(r.took.Seconds())
-}
-
-// write writes the line of a request and counts it. Neither may hold or
-// change what becomes of the request.
-func (s *server) write(r record) {
-	defer func() { _ = recover() }()
-	if r.config.log != nil {
-		r.config.log.Verdict(r.facts, r.verdict, r.effect, r.took)
-	}
-	s.metrics.count(r)
-}
-
-// event writes a line of the service, whatever the level of the instances
-// (spec 003, Logging of custom policies).
-func (s *server) event(level policylog.Level, event, message string, data any) {
-	l := &policylog.Log{Context: policylog.Context{LogLevel: policylog.Debug}, Type: "extProc", Runtime: s.service, Write: s.logs.write, Now: s.now}
-	l.Event(level, event, message, data)
-}
-
-// instanceLog returns the log of an instance, filtered by its level.
-func (s *server) instanceLog(c policylog.Context) *policylog.Log {
-	return &policylog.Log{Context: c, Type: "extProc", Runtime: s.service, Write: s.logs.write, Now: s.now}
 }

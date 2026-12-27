@@ -183,7 +183,7 @@ const maxViolations = 10
 
 // data is the field data of the line of a request.
 type data struct {
-	Mode            string      `json:"mode"`
+	Mode            string      `json:"mode,omitempty"`
 	Document        string      `json:"document,omitempty"`
 	Operation       string      `json:"operation,omitempty"`
 	BodyBytes       int64       `json:"bodyBytes"`

@@ -152,6 +152,15 @@ func TestService(t *testing.T) {
 		t.Errorf("%d bytes came back, want %d", len(got), len(large))
 	}
 	_ = stream.CloseSend()
+	_, metrics = s.get(t, "/metrics")
+	for _, want := range []string{
+		`gwr_proc_requests_total{api="billing:invoices",code="",mode="reject",policy="gwr-oas-validation",result="passed"} 1`,
+		`gwr_proc_check_duration_seconds_count{api="billing:invoices",policy="gwr-oas-validation"} 1`,
+	} {
+		if !strings.Contains(metrics, want) {
+			t.Errorf("/metrics has no %s:\n%s", want, metrics)
+		}
+	}
 
 	s.stop()
 	select {
@@ -189,13 +198,18 @@ func TestSocketPathTaken(t *testing.T) {
 	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: path}
+	out := &output{}
+	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: path, Log: out}
 	web, err := net.Listen("unix", filepath.Join(dir, "web.sock"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := run(context.Background(), o, nil, web); err == nil || !strings.Contains(err.Error(), "no socket") {
 		t.Errorf("a file at the path of the socket: %v", err)
+	}
+	time.Sleep(50 * time.Millisecond) // the writer would have written a line by now
+	if got := decoded(t, out); len(got) != 0 {
+		t.Errorf("lines without a socket: %v", got)
 	}
 	if b, _ := os.ReadFile(path); string(b) != "x" {
 		t.Error("the file was changed")

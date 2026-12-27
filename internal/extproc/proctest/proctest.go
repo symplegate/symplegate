@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -80,14 +81,16 @@ func messages(c logtest.Case, r policylog.Request) []*procv3.ProcessingRequest {
 		"xds.route_name": r.Route, "request.id": r.RequestID,
 		"request.headers['x-correlation-id']": r.CorrelationID, "request.headers['traceparent']": r.Traceparent,
 	})
+	// Envoy states the body mode of the filter in the first message of
+	// every stream, also for a request without a body.
 	first := &procv3.ProcessingRequest{
-		Request:    &procv3.ProcessingRequest_RequestHeaders{RequestHeaders: &procv3.HttpHeaders{Headers: h, EndOfStream: c.Body == ""}},
-		Attributes: map[string]*structpb.Struct{"envoy.filters.http.ext_proc": attributes},
+		Request:        &procv3.ProcessingRequest_RequestHeaders{RequestHeaders: &procv3.HttpHeaders{Headers: h, EndOfStream: c.Body == ""}},
+		Attributes:     map[string]*structpb.Struct{"envoy.filters.http.ext_proc": attributes},
+		ProtocolConfig: &procv3.ProtocolConfiguration{RequestBodyMode: filterv3.ProcessingMode_FULL_DUPLEX_STREAMED},
 	}
 	if c.Body == "" {
 		return []*procv3.ProcessingRequest{first}
 	}
-	first.ProtocolConfig = &procv3.ProtocolConfiguration{RequestBodyMode: filterv3.ProcessingMode_FULL_DUPLEX_STREAMED}
 	out := []*procv3.ProcessingRequest{first}
 	for body := []byte(c.Body); len(body) > 0; {
 		n := min(len(body), readPiece)
@@ -101,29 +104,48 @@ func bodyMessage(data []byte, end bool) *procv3.ProcessingRequest {
 	return &procv3.ProcessingRequest{Request: &procv3.ProcessingRequest_RequestBody{RequestBody: &procv3.HttpBody{Body: data, EndOfStream: end}}}
 }
 
-// call sends the messages on one stream and returns the answers once the
-// service has ended it.
+// call sends the messages on one stream and returns the answers. As Envoy
+// does, it closes the stream only after the last answer. Before that, the
+// service may end the stream only with an error, and after a rejection,
+// which Envoy no longer reads the stream for (spec 003, What onFailure: deny
+// does not cover).
 func call(service *extproc.Service, document []byte, messages []*procv3.ProcessingRequest) ([]*procv3.ProcessingResponse, error) {
+	return callWith(service.Process, document, messages)
+}
+
+func callWith(process func(procv3.ExternalProcessor_ProcessServer) error, document []byte, messages []*procv3.ProcessingRequest) ([]*procv3.ProcessingResponse, error) {
 	ctx, cancel := context.WithCancel(metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-gwr-config", string(document))))
 	defer cancel()
-	s := &stream{ctx: ctx, in: make(chan *procv3.ProcessingRequest, len(messages))}
+	s := &stream{ctx: ctx, in: make(chan *procv3.ProcessingRequest, len(messages)), waits: make(chan struct{})}
 	for _, m := range messages {
 		s.in <- m
 	}
-	close(s.in)
 	ended := make(chan error, 1)
-	go func() { ended <- service.Process(s) }()
+	go func() { ended <- process(s) }()
+	timeout := time.After(10 * time.Second)
+	select {
+	case err := <-ended:
+		switch {
+		case err != nil:
+			return nil, fmt.Errorf("the service ended the stream with %v", err)
+		case !s.rejected():
+			return nil, errors.New("the service broke the protocol: it ended the stream without an error before Envoy closed it")
+		}
+		return s.answers(), nil
+	case <-s.waits: // after its last answer, the service waits for the end
+	case <-timeout:
+		return nil, errors.New("the service did not answer")
+	}
+	close(s.in)
 	select {
 	case err := <-ended:
 		if err != nil {
 			return nil, fmt.Errorf("the service ended the stream with %v", err)
 		}
-	case <-time.After(10 * time.Second):
+	case <-timeout:
 		return nil, errors.New("the service did not end the stream")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.out, nil
+	return s.answers(), nil
 }
 
 // judge checks that the answers keep the protocol of spec 003 and returns
@@ -181,13 +203,28 @@ type stream struct {
 	grpc.ServerStream // the library calls none of its methods
 	ctx               context.Context
 	in                chan *procv3.ProcessingRequest
-	mu                sync.Mutex
-	out               []*procv3.ProcessingResponse
+	// waits is closed once the service reads after the last message.
+	waits chan struct{}
+	once  sync.Once
+	mu    sync.Mutex
+	out   []*procv3.ProcessingResponse
 }
 
 func (s *stream) Context() context.Context { return s.ctx }
 
+// Recv returns the messages of the request. Once they are all read, it
+// tells call that the service waits, and returns the end when call closes
+// the stream.
 func (s *stream) Recv() (*procv3.ProcessingRequest, error) {
+	select {
+	case m, ok := <-s.in:
+		if !ok {
+			return nil, io.EOF
+		}
+		return m, nil
+	default:
+	}
+	s.once.Do(func() { close(s.waits) })
 	m, ok := <-s.in
 	if !ok {
 		return nil, io.EOF
@@ -200,6 +237,19 @@ func (s *stream) Send(m *procv3.ProcessingResponse) error {
 	defer s.mu.Unlock()
 	s.out = append(s.out, m)
 	return nil
+}
+
+func (s *stream) answers() []*procv3.ProcessingResponse {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.out)
+}
+
+// rejected is true if the last answer is a rejection.
+func (s *stream) rejected() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.out) > 0 && s.out[len(s.out)-1].GetImmediateResponse() != nil
 }
 
 // lines keeps what the service writes.

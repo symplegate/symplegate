@@ -49,9 +49,9 @@ type Send func(document []byte, c Case, r policylog.Request) (log []byte, answer
 // levels is the table of the spec, on purpose not taken from policylog.
 var levels = map[policylog.Result]policylog.Level{"passed": "info", "rejected": "warning", "reported": "warning", "unchecked": "warning", "failed": "error"}
 
-// lifeCycle are the events of the lines that belong to no message, service
-// those of them that belong to a service and not to an instance, whatever its
-// level, and types the kinds of custom policies.
+// lifeCycle are the events of the lines that belong to no message. service
+// are those of them that belong to the service, not to an instance; the test
+// does not compare their level. types are the kinds of custom policies.
 var (
 	lifeCycle = []string{"started", "config_loaded", "config_failed", "document_loaded", "document_failed", "stopped"}
 	service   = []string{"started", "document_loaded", "document_failed", "stopped"}

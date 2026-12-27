@@ -118,10 +118,7 @@ type steps struct {
 
 // write writes a step for the request as the stream knows it.
 func (s *steps) write(facts policylog.Request, message string, data any) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.facts = facts
-	s.writeLocked(message, data)
+	s.writeWith(&facts, message, data)
 }
 
 // begin keeps the facts of the request for the steps of its check.
@@ -132,17 +129,31 @@ func (s *steps) begin(facts policylog.Request) {
 }
 
 // add writes a step of the check, with the facts known when it began.
-func (s *steps) add(message string, data any) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.writeLocked(message, data)
-}
+func (s *steps) add(message string, data any) { s.writeWith(nil, message, data) }
 
-func (s *steps) writeLocked(message string, data any) {
+// writeWith encodes a step outside the lock, so that data that is slow to
+// encode, or that writes a step itself, holds no answer. The line is handed
+// over under the lock, so that no step follows the line of its request.
+func (s *steps) writeWith(facts *policylog.Request, message string, data any) {
+	s.mu.Lock()
+	if facts != nil {
+		s.facts = *facts
+	}
 	if s.ended || s.log == nil {
+		s.mu.Unlock()
 		return
 	}
-	s.log.Step(s.facts, message, data)
+	l, f := *s.log, s.facts
+	s.mu.Unlock()
+	write := l.Write
+	l.Write = func(level policylog.Level, line []byte) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if !s.ended {
+			write(level, line)
+		}
+	}
+	l.Step(f, message, data)
 }
 
 // end drops every later step.
@@ -154,3 +165,25 @@ func (s *steps) end() {
 
 // ms is a duration in milliseconds, as durationMs gives it.
 func ms(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
+
+// write writes the line of a request and counts it. Neither may hold or
+// change what becomes of the request.
+func (s *server) write(r record) {
+	defer func() { _ = recover() }()
+	if r.config.log != nil {
+		r.config.log.Verdict(r.facts, r.verdict, r.effect, r.took)
+	}
+	s.metrics.count(r)
+}
+
+// event writes a line of the service, whatever the level of the instances
+// (spec 003, Logging of custom policies).
+func (s *server) event(level policylog.Level, event, message string, data any) {
+	l := &policylog.Log{Context: policylog.Context{LogLevel: policylog.Debug}, Type: "extProc", Runtime: s.service, Write: s.logs.write, Now: s.now}
+	l.Event(level, event, message, data)
+}
+
+// instanceLog returns the log of an instance, filtered by its level.
+func (s *server) instanceLog(c policylog.Context) *policylog.Log {
+	return &policylog.Log{Context: c, Type: "extProc", Runtime: s.service, Write: s.logs.write, Now: s.now}
+}

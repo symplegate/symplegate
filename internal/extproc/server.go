@@ -167,10 +167,15 @@ func (v *Service) Stop() {
 	}()
 	select {
 	case <-done:
-	case <-time.After(time.Until(deadline)):
+	case <-time.After(time.Until(flushFrom(deadline))):
 	}
 	v.s.stop(deadline)
 }
+
+// flushFrom is when the stop gives up on running checks, so that a tenth
+// of stopTime is left to write stopped and the buffer (spec 010, Logs and
+// metrics).
+func flushFrom(deadline time.Time) time.Time { return deadline.Add(-stopTime / 10) }
 
 // stop writes stopped and empties the buffer of the lines until the
 // deadline.
@@ -186,6 +191,7 @@ func run(ctx context.Context, o Options, configure Configure, web net.Listener) 
 		return err
 	}
 	s := v.s
+	defer s.logs.close(time.Now()) // ends the writer after an error; after a stop, nothing
 	registry := prometheus.NewRegistry()
 	s.register(registry, o)
 
@@ -233,7 +239,7 @@ func run(ctx context.Context, o Options, configure Configure, web net.Listener) 
 	}()
 	select {
 	case <-stopped:
-	case <-time.After(time.Until(deadline)):
+	case <-time.After(time.Until(flushFrom(deadline))):
 		g.Stop()
 	}
 	s.stop(deadline)

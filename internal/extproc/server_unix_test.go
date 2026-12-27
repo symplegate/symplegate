@@ -4,9 +4,11 @@ package extproc
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -34,7 +36,8 @@ func TestStop(t *testing.T) {
 		<-release[r.Values("x-test")[0]] // ignores ctx, as kin-openapi does
 		return Outcome{}, nil
 	}}
-	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: s.socket, Log: &output{}}
+	out := &output{}
+	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: s.socket, Log: out}
 	go func() {
 		defer close(s.done)
 		s.err = serve(o, func(*policylog.Document) (Instance, error) { return p, nil }, web)
@@ -89,6 +92,14 @@ func TestStop(t *testing.T) {
 	}
 	if _, err := os.Lstat(s.socket); err == nil {
 		t.Error("the socket is still there after the stop")
+	}
+	// stopped comes after the line of a, which was answered after SIGTERM.
+	var got []string
+	for _, l := range decoded(t, out) {
+		got = append(got, l["event"].(string)+":"+fmt.Sprint(l["result"]))
+	}
+	if e := strings.Join(got, " "); e != "started:<nil> policy:failed policy:passed stopped:<nil>" {
+		t.Errorf("events %s", e)
 	}
 }
 

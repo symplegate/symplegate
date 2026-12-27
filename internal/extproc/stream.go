@@ -103,6 +103,9 @@ func (s *server) process(stream conn) (err error) {
 	x.body = held{budget: s.bodies}
 	x.body.users.Store(1)
 	defer x.releaseBody()
+	// A request that ends without its line, e.g. one that Envoy ended,
+	// takes no more steps either.
+	defer x.steps.end()
 	return x.run()
 }
 
@@ -200,12 +203,14 @@ func (x *exchange) run() error {
 		case *procv3.ProcessingRequest_RequestBody:
 			x.add(r.RequestBody.GetBody())
 			x.ended = r.RequestBody.GetEndOfStream()
+			if x.ended {
+				x.startLimit(waited, free)
+			}
 			if x.size > limit {
 				return x.tooLarge()
 			}
 			var deadline time.Time
 			if x.ended {
-				x.startLimit(waited, free)
 				deadline = x.complete.Add(x.config.timeout)
 			}
 			if need := x.size - x.body.n; need > 0 {
@@ -442,11 +447,16 @@ func (x *exchange) fail(message, code string) error {
 	return x.reject(v.Status, code, "", code == policylog.OverloadedCode)
 }
 
-// data is the field data of a line without a check.
+// data is the field data of a line without a check. A configuration that
+// the policy or the library refused has no mode, as in the metrics.
 func (x *exchange) data() data {
-	d := data{Mode: "reject", BodyBytes: x.size}
-	if x.config.report {
+	d := data{BodyBytes: x.size}
+	switch {
+	case x.config.instance == nil:
+	case x.config.report:
 		d.Mode = "report"
+	default:
+		d.Mode = "reject"
 	}
 	return d
 }

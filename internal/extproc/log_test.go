@@ -5,6 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"os"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -54,6 +58,22 @@ func logged(t *testing.T, p *policy) (*tested, func() []map[string]any) {
 	}
 }
 
+// decoded returns the lines that an output holds.
+func decoded(t *testing.T, out *output) []map[string]any {
+	t.Helper()
+	out.mu.Lock()
+	defer out.mu.Unlock()
+	var lines []map[string]any
+	for raw := range bytes.Lines(out.buf.Bytes()) {
+		line := map[string]any{}
+		if err := json.Unmarshal(raw, &line); err != nil {
+			t.Fatalf("no JSON: %s", raw)
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
 // events returns the events of the lines, in order.
 func events(lines []map[string]any) []string {
 	var out []string
@@ -88,7 +108,7 @@ func TestLogBuffer(t *testing.T) {
 		for range 1000 {
 			b.write(policylog.Info, []byte(strings.Repeat("x", 9))) // 10 bytes with the line feed
 		}
-		if took := time.Since(start); took > time.Second {
+		if took := time.Since(start); took > 200*time.Millisecond {
 			t.Errorf("writing took %v", took)
 		}
 		// The writer holds the first line; nine more fit around it.
@@ -101,6 +121,30 @@ func TestLogBuffer(t *testing.T) {
 		b.write(policylog.Info, []byte("late"))
 		close(blocked)
 		<-b.done
+	})
+	t.Run("after close", func(t *testing.T) {
+		out := &output{}
+		b := newLogBuffer(out, logSize)
+		if !b.close(time.Now().Add(5 * time.Second)) {
+			t.Fatal("not emptied")
+		}
+		b.write(policylog.Info, []byte("late"))
+		if b.dropped.Load() != 1 || out.buf.Len() != 0 {
+			t.Errorf("a line after close: %d dropped, %q written", b.dropped.Load(), out.buf.String())
+		}
+	})
+	t.Run("while it runs", func(t *testing.T) {
+		out := &output{}
+		b := newLogBuffer(out, logSize)
+		defer b.close(time.Now().Add(5 * time.Second))
+		for _, line := range []string{"one", "two"} {
+			b.write(policylog.Info, []byte(line))
+			eventually(t, "the line "+line+" is written", func() bool {
+				out.mu.Lock()
+				defer out.mu.Unlock()
+				return strings.HasSuffix(out.buf.String(), line+"\n")
+			})
+		}
 	})
 	t.Run("too large", func(t *testing.T) {
 		out := &output{}
@@ -175,7 +219,11 @@ func TestLateSteps(t *testing.T) {
 	call.send(requestHeaders(false), requestBody([]byte("{}"), true))
 	rejected(t, []*procv3.ProcessingResponse{call.next()}, 503, "policy_unavailable", "")
 	close(release)
-	<-stepped
+	select {
+	case <-stepped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the check did not end")
+	}
 	for _, l := range lines() {
 		if l["message"] == "late" {
 			t.Error("a step after the line")
@@ -183,25 +231,102 @@ func TestLateSteps(t *testing.T) {
 	}
 }
 
-// TestDurationFromTheHeaders checks durationMs of an answer before the body
-// is complete: it counts from the headers.
-func TestDurationFromTheHeaders(t *testing.T) {
-	ts, lines := logged(t, &policy{})
-	var mu sync.Mutex
-	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
-	ts.now = func() time.Time {
-		mu.Lock()
-		defer mu.Unlock()
-		now = now.Add(time.Second) // every reading of the clock is a second later
-		return now
+// TestDuration checks durationMs and the histogram: from the end of the
+// body, with the wait for memory as the time limit counts it, and from the
+// headers for an answer before the body is complete.
+func TestDuration(t *testing.T) {
+	const pause = 300 * time.Millisecond
+	large := body(2 << 20)
+	for _, c := range []struct {
+		name     string
+		send     func(*call)
+		min, max time.Duration
+	}{
+		{"from the end of the body", func(c *call) {
+			c.send(requestHeaders(false))
+			time.Sleep(pause)
+			c.send(requestBody([]byte("{}"), true))
+		}, 0, pause - 50*time.Millisecond},
+		{"too large with the end", func(c *call) {
+			c.send(requestHeaders(false))
+			time.Sleep(pause)
+			c.send(requestBody(large, true))
+		}, 0, pause - 50*time.Millisecond},
+		{"too large before the end", func(c *call) {
+			c.send(requestHeaders(false))
+			time.Sleep(pause)
+			c.send(requestBody(large, false))
+		}, pause - 50*time.Millisecond, time.Hour},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ts := newTested(&policy{}, limit)
+			call := ts.open(t, document(nil))
+			c.send(call)
+			call.close()
+			if _, err := call.wait(); err != nil {
+				t.Fatal(err)
+			}
+			r := ts.recorded()
+			if len(r) != 1 || r[0].took < c.min || r[0].took > c.max {
+				t.Fatalf("took %v, want between %v and %v", r[0].took, c.min, c.max)
+			}
+			if sum := histogramSum(t, ts.metrics.duration); sum != r[0].took.Seconds() {
+				t.Errorf("the histogram observed %v, the line %v", sum, r[0].took.Seconds())
+			}
+		})
 	}
-	call := ts.open(t, document(nil))
-	call.send(requestHeaders(false, length(2<<20)...))
-	rejected(t, []*procv3.ProcessingResponse{call.next()}, 413, "request_too_large", "")
-	got := lines()
-	if d := got[len(got)-1]["durationMs"]; d != 1000.0 {
-		t.Errorf("durationMs is %v, want 1000", d)
+	t.Run("with the wait for memory", func(t *testing.T) {
+		ts := newTested(&policy{}, limit)
+		if ts.bodies.reserve(context.Background(), ts.bodies.size) != nil {
+			t.Fatal("the budget cannot be filled")
+		}
+		call := ts.open(t, document(nil))
+		call.send(requestHeaders(false, length(2)...), requestBody([]byte("{}"), true))
+		call.close()
+		waiting(t, ts.bodies)
+		time.Sleep(100 * time.Millisecond)
+		ts.bodies.release(ts.bodies.size)
+		if _, err := call.wait(); err != nil {
+			t.Fatal(err)
+		}
+		if took := ts.recorded()[0].took; took < 100*time.Millisecond {
+			t.Errorf("took %v without the wait", took)
+		}
+	})
+}
+
+// waiting waits until a request waits for the budget.
+func waiting(t *testing.T, b *budget) {
+	t.Helper()
+	eventually(t, "a request waits for the budget", func() bool {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		return len(b.waiting) > 0
+	})
+}
+
+func histogramSum(t *testing.T, h *prometheus.HistogramVec) float64 {
+	t.Helper()
+	r := prometheus.NewRegistry()
+	r.MustRegister(h)
+	families, err := r.Gather()
+	if err != nil {
+		t.Fatal(err)
 	}
+	var sum float64
+	for _, f := range families {
+		for _, m := range f.GetMetric() {
+			sum += m.GetHistogram().GetSampleSum()
+			var bounds []float64
+			for _, b := range m.GetHistogram().GetBucket() {
+				bounds = append(bounds, b.GetUpperBound())
+			}
+			if !slices.Equal(bounds, prometheus.DefBuckets) {
+				t.Errorf("the buckets are %v", bounds)
+			}
+		}
+	}
+	return sum
 }
 
 // TestConfigLines checks config_loaded and config_failed: once per read of a
@@ -280,6 +405,81 @@ func TestServiceLines(t *testing.T) {
 	}
 }
 
+// TestServiceStop checks Service.Stop: it waits for a running check, and
+// for one that never ends it gives up in time to write stopped.
+func TestServiceStop(t *testing.T) {
+	start := func(t *testing.T, release chan struct{}) (*Service, *output) {
+		out := &output{}
+		p := &policy{check: func(context.Context, *Request) (Outcome, error) { <-release; return Outcome{}, nil }}
+		s, err := NewService(Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Log: out}, func(*policylog.Document) (Instance, error) { return p, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		ts := &tested{server: s.s, policy: p}
+		call := ts.open(t, document(func(c *policylog.Context) { c.TimeoutMs = 50 }))
+		call.send(requestHeaders(true))
+		call.close()
+		if _, err := call.wait(); err != nil {
+			t.Fatal(err)
+		}
+		return s, out
+	}
+	t.Run("a check that ends", func(t *testing.T) {
+		release := make(chan struct{})
+		s, out := start(t, release)
+		stopped := make(chan struct{})
+		go func() {
+			s.Stop()
+			close(stopped)
+		}()
+		select {
+		case <-stopped:
+			t.Fatal("Stop returned while a check was running")
+		case <-time.After(100 * time.Millisecond):
+		}
+		close(release)
+		<-stopped
+		if e := strings.Join(events(decoded(t, out)), " "); e != "policy stopped" {
+			t.Errorf("events %s", e)
+		}
+	})
+	t.Run("a check that never ends", func(t *testing.T) {
+		old := stopTime
+		stopTime = 300 * time.Millisecond
+		t.Cleanup(func() { stopTime = old })
+		release := make(chan struct{})
+		t.Cleanup(func() { close(release) })
+		s, out := start(t, release)
+		begin := time.Now()
+		s.Stop()
+		if took := time.Since(begin); took > stopTime+200*time.Millisecond {
+			t.Errorf("Stop took %v", took)
+		}
+		if e := strings.Join(events(decoded(t, out)), " "); e != "policy stopped" {
+			t.Errorf("events %s", e)
+		}
+	})
+	t.Run("standard output", func(t *testing.T) {
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := os.Stdout
+		os.Stdout = w
+		s, err := NewService(Options{Service: "gwr-test-1-0-0", MemoryLimit: limit}, func(*policylog.Document) (Instance, error) { return &policy{}, nil })
+		os.Stdout = old
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Stop()
+		_ = w.Close()
+		got, _ := io.ReadAll(r)
+		if !bytes.Contains(got, []byte(`"event":"stopped"`)) {
+			t.Errorf("standard output got %q", got)
+		}
+	})
+}
+
 // TestMetrics checks the counter and the histogram per request, with the
 // code of a failure that lets the request pass.
 func TestMetrics(t *testing.T) {
@@ -324,6 +524,9 @@ func TestMetrics(t *testing.T) {
 		}
 		if got := counted(t, ts.metrics.requests); got["gwr-oas-validation|billing:invoices||failed|policy_unavailable"] != 1 {
 			t.Errorf("the counter is %v", got)
+		}
+		if mode := ts.recorded()[0].verdict.Data.(data).Mode; mode != "" {
+			t.Errorf("the line has the mode %q", mode)
 		}
 	})
 }
@@ -378,7 +581,19 @@ func TestBlockedOutput(t *testing.T) {
 	ts.logs = newLogBuffer(writerFunc(func(p []byte) (int, error) { <-blocked; return len(p), nil }), logSize)
 	doc := document(func(x *policylog.Context) { x.LogLevel = policylog.Debug })
 	start := time.Now()
-	const requests = 2000 // with debug about 4 lines of 700 bytes each: more than 1 MiB
+	const requests = 2000 // with debug 3 lines of about 500 bytes each: about 3 MB
+	free := newTested(&policy{}, limit)
+	free.logs = newLogBuffer(io.Discard, logSize)
+	for range requests {
+		call := free.open(t, doc)
+		call.send(requestHeaders(false), requestBody([]byte("{}"), true))
+		call.close()
+		if _, err := call.wait(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	baseline := time.Since(start)
+	start = time.Now()
 	for range requests {
 		call := ts.open(t, doc)
 		call.send(requestHeaders(false), requestBody([]byte("{}"), true))
@@ -387,8 +602,8 @@ func TestBlockedOutput(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if took := time.Since(start); took > 20*time.Second {
-		t.Errorf("%d requests took %v", requests, took)
+	if took := time.Since(start); took > 2*baseline+500*time.Millisecond {
+		t.Errorf("%d requests took %v, %v with an output that does not block", requests, took, baseline)
 	}
 	if ts.logs.dropped.Load() == 0 {
 		t.Error("no line was dropped")
@@ -430,17 +645,22 @@ func TestWaitSteps(t *testing.T) {
 			if b.reserve(context.Background(), b.size) != nil {
 				t.Fatal("the budget cannot be filled")
 			}
-			time.AfterFunc(50*time.Millisecond, func() { b.release(b.size) })
 			call := ts.open(t, document(func(x *policylog.Context) { x.LogLevel, x.TimeoutMs = policylog.Debug, 2000 }))
 			call.send(requestHeaders(false, length(2)...), requestBody([]byte("{}"), true))
 			call.close()
+			waiting(t, b)
+			time.Sleep(50 * time.Millisecond)
+			b.release(b.size)
 			if _, err := call.wait(); err != nil {
 				t.Fatal(err)
 			}
 			for _, l := range lines() {
 				if l["message"] == c.step {
-					if ms := l["data"].(map[string]any)["ms"].(float64); ms < 40 {
+					if ms := l["data"].(map[string]any)["ms"].(float64); ms < 50 {
 						t.Errorf("the wait took %vms", ms)
+					}
+					if l["level"] != "debug" || l["requestId"] != "1e639755-0000-4000-8000-000000000000" || l["route"] != "billing:invoices POST /invoices" {
+						t.Errorf("the step %v", l)
 					}
 					return
 				}
@@ -463,4 +683,84 @@ func TestLineCannotFailARequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	passed(t, out, []byte("{}"), true, false)
+}
+
+// slowData takes a second to encode; with nested it writes a step itself.
+type slowData struct {
+	r      *Request
+	nested bool
+}
+
+func (d slowData) MarshalJSON() ([]byte, error) {
+	if d.nested {
+		d.r.Step("nested", nil)
+	} else {
+		time.Sleep(time.Second)
+	}
+	return []byte(`{}`), nil
+}
+
+// TestSlowStep checks that a step whose data is slow to encode, or writes
+// a step itself, holds no answer.
+func TestSlowStep(t *testing.T) {
+	for _, nested := range []bool{false, true} {
+		p := &policy{check: func(_ context.Context, r *Request) (Outcome, error) {
+			r.Step("slow", slowData{r: r, nested: nested})
+			time.Sleep(200 * time.Millisecond)
+			return Outcome{}, nil
+		}}
+		ts, lines := logged(t, p)
+		call := ts.open(t, document(func(c *policylog.Context) { c.LogLevel, c.TimeoutMs = policylog.Debug, 50 }))
+		call.send(requestHeaders(false), requestBody([]byte("{}"), true))
+		start := time.Now()
+		rejected(t, []*procv3.ProcessingResponse{call.next()}, 503, "policy_unavailable", "")
+		if took := time.Since(start); took > 500*time.Millisecond {
+			t.Errorf("nested %v: the answer took %v", nested, took)
+		}
+		ts.running.Wait()
+		for _, l := range lines() {
+			if !nested && l["message"] == "slow" {
+				t.Error("a step that was encoded after the line of its request")
+			}
+		}
+	}
+}
+
+// TestStepsAfterEnvoyEnds checks that a check whose stream Envoy ended
+// writes no more steps.
+func TestStepsAfterEnvoyEnds(t *testing.T) {
+	release, entered := make(chan struct{}), make(chan struct{})
+	p := &policy{check: func(_ context.Context, r *Request) (Outcome, error) {
+		close(entered)
+		<-release // ignores ctx, as kin-openapi does
+		r.Step("after the end of the stream", nil)
+		return Outcome{}, nil
+	}}
+	ts, lines := logged(t, p)
+	call := ts.open(t, document(func(c *policylog.Context) { c.LogLevel = policylog.Debug }))
+	call.send(requestHeaders(false), requestBody([]byte("{}"), true))
+	<-entered
+	call.cancel()
+	if _, err := call.wait(); err == nil {
+		t.Fatal("the stream ended without an error")
+	}
+	close(release)
+	ts.running.Wait()
+	for _, l := range lines() {
+		if l["event"] == "policy" || l["message"] == "after the end of the stream" || l["message"] == "checked the request" {
+			t.Errorf("a line after the end of the stream: %v", l)
+		}
+	}
+}
+
+// TestFailedStart checks that a start that fails leaves no goroutine of
+// the buffer behind.
+func TestFailedStart(t *testing.T) {
+	before := runtime.NumGoroutine()
+	for range 20 {
+		if err := Run(context.Background(), Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Listen: "no address", Log: &output{}}, nil); err == nil {
+			t.Fatal("Run started without an address")
+		}
+	}
+	eventually(t, "the writers end", func() bool { return runtime.NumGoroutine() < before+5 })
 }
