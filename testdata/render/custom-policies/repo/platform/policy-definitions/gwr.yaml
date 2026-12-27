@@ -154,3 +154,17 @@ spec:
     needs: [requestHeaders, responseHeaders]
     timeout: 500ms
     onFailure: deny
+---
+# Nothing uses it, so its service gets no cluster.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-idle, version: 1.0.0 }
+spec:
+  interface: { category: validation, directions: [request], capabilities: [], configSchema: false }
+  implementation:
+    type: extProc
+    service: acme-idle
+    local: { image: registry.internal/gateway/validators/acme-idle:1.0.0, digest: "sha256:7777777777777777777777777777777777777777777777777777777777777777" }
+    needs: [requestHeaders]
+    timeout: 500ms
+    onFailure: deny

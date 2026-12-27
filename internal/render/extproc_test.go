@@ -70,6 +70,7 @@ func TestExtProcModes(t *testing.T) {
 		{headers, nil, []string{model.Response}, "SKIP" + none + "SEND NONE DEFAULT", "0 6", false},
 		{headers, nil, []string{model.Request, model.Response}, "SEND" + none + "SEND NONE DEFAULT", "6 6", false},
 		{all, nil, []string{model.Request, model.Response}, "SEND" + streamed + "SEND" + strings.TrimSuffix(streamed, " "), "6 6", true},
+		{append([]string{"responseBody"}, headers...), nil, []string{model.Request, model.Response}, "SEND" + none + "SEND" + strings.TrimSuffix(streamed, " "), "6 6", true},
 		{all, nil, []string{model.Request}, "SEND" + streamed + "SKIP NONE DEFAULT", "6 0", true},
 		{all, []string{"modifies-body"}, []string{model.Response}, "SKIP" + none + "SEND" + strings.TrimSuffix(streamed, " "), "0 6", false},
 		{all, []string{"modifies-body/request"}, []string{model.Response}, "SKIP" + none + "SEND" + strings.TrimSuffix(streamed, " "), "0 6", true},
@@ -188,13 +189,14 @@ func TestServiceDocument(t *testing.T) {
 	}{
 		{[]string{"requestHeaders"}, []string{model.Request}, limits, `"onFailure":"deny","timeoutMs":2000}`},
 		{[]string{"requestBody", "responseBody"}, []string{model.Request, model.Response}, limits, `"maxRequestBytes":10,"maxResponseBytes":1048576,"onFailure":"deny","timeoutMs":2000}`},
+		{[]string{"requestHeaders", "responseHeaders", "responseBody"}, []string{model.Request, model.Response}, limits, `"maxResponseBytes":1048576,"onFailure":"deny","timeoutMs":2000}`},
 		{[]string{"requestBody", "responseBody"}, []string{model.Request}, nil, `"maxRequestBytes":1048576,"onFailure":"deny","timeoutMs":2000}`},
 		{[]string{"requestBody", "responseBody"}, []string{model.Response}, limits, `"maxResponseBytes":1048576,"onFailure":"deny","timeoutMs":2000}`},
 	} {
 		b := testBuilder()
 		in := b.input("f", api(func(*resolve.API) {}), policies(t, "", test.limits...), part{instance: serviceInstance(t, test.needs, nil, "{}")})
 		in.directions = test.directions
-		if got := b.document(in); !strings.Contains(got, test.want) {
+		if got := b.document(in); !strings.Contains(got, `"logLevel":"info",`+test.want) {
 			t.Errorf("%v on %v: got %s, want %s", test.needs, test.directions, got, test.want)
 		}
 	}

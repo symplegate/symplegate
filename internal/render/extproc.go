@@ -138,6 +138,14 @@ func SizeLimit(c *resolve.Chain) (int64, *resolve.Instance) {
 	return least, by
 }
 
+// SizeLimitKnown reports whether SizeLimit sees every size limit of a route:
+// none is left out or has a finding, and every adapter is known.
+func SizeLimitKnown(c *resolve.Chain) bool {
+	return c.Complete() && !slices.ContainsFunc(c.Instances, func(i *resolve.Instance) bool {
+		return i.Adapter == nil || i.Adapter.Name == sizeAdapter && i.Config == nil
+	})
+}
+
 // ReadsRequests reports whether the service of an instance collects the
 // bodies of requests.
 func ReadsRequests(i *resolve.Instance) bool {
@@ -145,7 +153,9 @@ func ReadsRequests(i *resolve.Instance) bool {
 }
 
 // DocumentTooLong reports whether Envoy would refuse the document that the
-// service of an instance gets on a route.
+// service of an instance gets on a route. It is false for a chain whose
+// filters cannot be put in order: one with RENDER_ORDER or with a policy whose
+// adapter is not known.
 func DocumentTooLong(m Model, a *resolve.API, c *resolve.Chain, i *resolve.Instance) bool {
 	if i.Definition.Implementation.V.Type.V != model.TypeExtProc || i.Config == nil || len(orderClashes(c)) > 0 ||
 		slices.ContainsFunc(c.Instances, func(x *resolve.Instance) bool { return x.Adapter == nil }) {

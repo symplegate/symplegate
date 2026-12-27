@@ -284,17 +284,19 @@ func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain
 		m.Files[file] = packed(file)
 	}
 	if m.Environment != nil && render.DocumentTooLong(m, a, c, i) {
-		out = append(out, problem(codeRenderConfigSize, i.Entries[0],
-			"the document that gateway "+p.ID.Name+" passes to policy "+i.ID+" is longer than 16 KiB",
-			apis("the document for definition "+i.Definition.ID.Name+"@"+i.Definition.ID.Version+" is longer than 16 KiB")))
+		at := apis("the document for definition " + i.Definition.ID.Name + "@" + i.Definition.ID.Version + " is longer than 16 KiB")
+		if level := gateway.StatedLogLevel(p.Gateway, i.Definition.ID.Name); level.Set() {
+			at.Parts = append(at.Parts, level.Node)
+		}
+		out = append(out, problem(codeRenderConfigSize, i.Entries[0], "the document that gateway "+p.ID.Name+" passes to policy "+i.ID+" is longer than 16 KiB", at))
 	}
 	s, ok := gateway.Service(i.Definition)
 	if !ok || !slices.Contains(p.services, s) || !render.ReadsRequests(i) {
 		return out
 	}
-	budget := gateway.Budget(ix, p.Gateway, s)
+	budget, known := gateway.Budget(ix, p.Gateway, s)
 	limit, by := render.SizeLimit(c)
-	if budget == 0 || limit <= budget {
+	if !known || limit <= budget || !render.SizeLimitKnown(c) {
 		return out
 	}
 	first, than := i.Entries[0], "the 1 MiB that a route without a size limit lets through"

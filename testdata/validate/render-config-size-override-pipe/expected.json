@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_CONFIG_SIZE",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.yaml",
+      "line": 5,
+      "column": 32,
+      "message": "apis: the document for definition acme@1.0.0 is longer than 16 KiB on billing:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

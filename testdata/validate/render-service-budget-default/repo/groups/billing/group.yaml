@@ -7,5 +7,7 @@ spec:
     orders:
       host: orders.example.com
       upstream: https://orders.internal
+      routes:
+        - { path: /documents, policies: [{ ref: gwr-size-limit@1, config: { maxRequestBytes: 209715200 } }] }
       policies:
         - { ref: acme@1 }

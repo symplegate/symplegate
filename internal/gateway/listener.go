@@ -23,14 +23,21 @@ func TrustedProxies(g *model.Gateway) uint32 {
 // LogLevel returns the level at which the instances of a definition write
 // lines (spec 003, Logging of custom policies).
 func LogLevel(g *model.Gateway, definition string) string {
+	if v := StatedLogLevel(g, definition); v.Set() {
+		return v.V
+	}
+	return "info"
+}
+
+// StatedLogLevel returns the value of a gateway that sets that level, one
+// that is not set if it has none.
+func StatedLogLevel(g *model.Gateway, definition string) model.Value[string] {
 	l := g.Logging.V
 	switch {
 	case l == nil:
-		return "info"
+		return model.Value[string]{}
 	case l.Policies.V[definition].Set():
-		return l.Policies.V[definition].V
-	case l.Level.Set():
-		return l.Level.V
+		return l.Policies.V[definition]
 	}
-	return "info"
+	return l.Level
 }

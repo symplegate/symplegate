@@ -32,7 +32,8 @@ type API struct {
 	Uses     []*Use
 	Problems []*Problem
 	// Plans are its plans, sorted by name, and Contracts those that grant
-	// access to it. Only Slices fills them in.
+	// access to it. Slices fills them in; gwr validate sets Contracts itself,
+	// for the document of a service.
 	Plans     []*Plan
 	Contracts []*Contract
 }
@@ -62,6 +63,10 @@ type Chain struct {
 	// out because of an error (spec 002, Incomplete chains).
 	complete bool
 }
+
+// Complete reports whether nothing that could belong to the chain is left out
+// because of an error (spec 002, Incomplete chains).
+func (c *Chain) Complete() bool { return c.complete }
 
 // OrderKnown reports whether it is certain in which order the instances run:
 // nothing that could belong to the chain is left out, and no phase has an
