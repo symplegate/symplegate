@@ -58,6 +58,7 @@ func (b *builder) groupListener(apis []*resolve.API, routes string, count int) *
 	for _, headers := range lists {
 		m.AccessLog = append(m.AccessLog, b.accessLog(name, path, headers, lists))
 	}
+	m.AccessLog = append(m.AccessLog, b.policyFailed(name, path, count))
 	m.UseRemoteAddress = wrapperspb.Bool(false)
 	m.OriginalIpDetectionExtensions = []*core.TypedExtensionConfig{{
 		Name: addressExtension,

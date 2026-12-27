@@ -18,12 +18,20 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "acme-audit@1.0.0"
+                    "slot-02": "acme-hmac@1.0.0"
+                    "slot-03": "gwr-client-contract@1.0.0"
           - "match":
               "path_separated_prefix": "/basic"
             "metadata":
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "acme-audit@1.0.0"
+                    "slot-02": "acme-hmac@1.0.0"
+                    "slot-03": "gwr-client-contract@1.0.0"
             "name": "billing:invoices /basic"
             "route":
               "append_x_forwarded_host": true
@@ -59,6 +67,10 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "acme-audit@1.0.0"
+                    "slot-02": "acme-hmac@1.0.0"
+                    "slot-03": "gwr-client-contract@1.0.0"
             "name": "billing:invoices default"
             "route":
               "append_x_forwarded_host": true
@@ -147,12 +159,19 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:payments"
+                  "policies":
+                    "slot-02": "acme-audit@1.0.0"
           - "match":
               "path_separated_prefix": "/split"
             "metadata":
               "filter_metadata":
                 "gatewright":
                   "api": "billing:payments"
+                  "policies":
+                    "slot-01": "acme-seal@1.0.0"
+                    "slot-02": "acme-audit@1.0.0"
+                    "slot-03": "acme-hmac@1.0.0"
+                    "slot-05": "acme-seal@1.0.0"
             "name": "billing:payments /split"
             "route":
               "append_x_forwarded_host": true
@@ -255,6 +274,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:payments"
+                  "policies":
+                    "slot-02": "acme-audit@1.0.0"
             "name": "billing:payments default"
             "route":
               "append_x_forwarded_host": true

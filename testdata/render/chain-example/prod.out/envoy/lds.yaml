@@ -34,6 +34,97 @@
                         "status": "%RESPONSE_CODE%"
                         "time": "%START_TIME%"
                       "omit_empty_values": true
+                - "filter":
+                    "extension_filter":
+                      "name": "envoy.access_loggers.extension_filters.cel"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                        "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_') || 'slot-01' in filter_state && (filter_state['slot-01'].failed_open == 1 || filter_state['slot-01'].request_header_call_status > 0 || filter_state['slot-01'].request_body_last_call_status > 0 || filter_state['slot-01'].response_header_call_status > 0 || filter_state['slot-01'].response_body_last_call_status > 0) || 'slot-02' in filter_state && (filter_state['slot-02'].failed_open == 1 || filter_state['slot-02'].request_header_call_status > 0 || filter_state['slot-02'].request_body_last_call_status > 0 || filter_state['slot-02'].response_header_call_status > 0 || filter_state['slot-02'].response_body_last_call_status > 0) || 'slot-03' in filter_state && (filter_state['slot-03'].failed_open == 1 || filter_state['slot-03'].request_header_call_status > 0 || filter_state['slot-03'].request_body_last_call_status > 0 || filter_state['slot-03'].response_header_call_status > 0 || filter_state['slot-03'].response_body_last_call_status > 0) || 'slot-04' in filter_state && (filter_state['slot-04'].failed_open == 1 || filter_state['slot-04'].request_header_call_status > 0 || filter_state['slot-04'].request_body_last_call_status > 0 || filter_state['slot-04'].response_header_call_status > 0 || filter_state['slot-04'].response_body_last_call_status > 0) || 'slot-05' in filter_state && (filter_state['slot-05'].failed_open == 1 || filter_state['slot-05'].request_header_call_status > 0 || filter_state['slot-05'].request_body_last_call_status > 0 || filter_state['slot-05'].response_header_call_status > 0 || filter_state['slot-05'].response_body_last_call_status > 0) || 'slot-06' in filter_state && (filter_state['slot-06'].failed_open == 1 || filter_state['slot-06'].request_header_call_status > 0 || filter_state['slot-06'].request_body_last_call_status > 0 || filter_state['slot-06'].response_header_call_status > 0 || filter_state['slot-06'].response_body_last_call_status > 0) || 'slot-07' in filter_state && (filter_state['slot-07'].failed_open == 1 || filter_state['slot-07'].request_header_call_status > 0 || filter_state['slot-07'].request_body_last_call_status > 0 || filter_state['slot-07'].response_header_call_status > 0 || filter_state['slot-07'].response_body_last_call_status > 0) || 'slot-08' in filter_state && (filter_state['slot-08'].failed_open == 1 || filter_state['slot-08'].request_header_call_status > 0 || filter_state['slot-08'].request_body_last_call_status > 0 || filter_state['slot-08'].response_header_call_status > 0 || filter_state['slot-08'].response_body_last_call_status > 0) || 'slot-09' in filter_state && (filter_state['slot-09'].failed_open == 1 || filter_state['slot-09'].request_header_call_status > 0 || filter_state['slot-09'].request_body_last_call_status > 0 || filter_state['slot-09'].response_header_call_status > 0 || filter_state['slot-09'].response_body_last_call_status > 0) || 'slot-10' in filter_state && (filter_state['slot-10'].failed_open == 1 || filter_state['slot-10'].request_header_call_status > 0 || filter_state['slot-10'].request_body_last_call_status > 0 || filter_state['slot-10'].response_header_call_status > 0 || filter_state['slot-10'].response_body_last_call_status > 0) || 'slot-11' in filter_state && (filter_state['slot-11'].failed_open == 1 || filter_state['slot-11'].request_header_call_status > 0 || filter_state['slot-11'].request_body_last_call_status > 0 || filter_state['slot-11'].response_header_call_status > 0 || filter_state['slot-11'].response_body_last_call_status > 0) || 'slot-12' in filter_state && (filter_state['slot-12'].failed_open == 1 || filter_state['slot-12'].request_header_call_status > 0 || filter_state['slot-12'].request_body_last_call_status > 0 || filter_state['slot-12'].response_header_call_status > 0 || filter_state['slot-12'].response_body_last_call_status > 0) || 'slot-13' in filter_state && (filter_state['slot-13'].failed_open == 1 || filter_state['slot-13'].request_header_call_status > 0 || filter_state['slot-13'].request_body_last_call_status > 0 || filter_state['slot-13'].response_header_call_status > 0 || filter_state['slot-13'].response_body_last_call_status > 0) || 'slot-14' in filter_state && (filter_state['slot-14'].failed_open == 1 || filter_state['slot-14'].request_header_call_status > 0 || filter_state['slot-14'].request_body_last_call_status > 0 || filter_state['slot-14'].response_header_call_status > 0 || filter_state['slot-14'].response_body_last_call_status > 0) || 'slot-15' in filter_state && (filter_state['slot-15'].failed_open == 1 || filter_state['slot-15'].request_header_call_status > 0 || filter_state['slot-15'].request_body_last_call_status > 0 || filter_state['slot-15'].response_header_call_status > 0 || filter_state['slot-15'].response_body_last_call_status > 0) || 'slot-16' in filter_state && (filter_state['slot-16'].failed_open == 1 || filter_state['slot-16'].request_header_call_status > 0 || filter_state['slot-16'].request_body_last_call_status > 0 || filter_state['slot-16'].response_header_call_status > 0 || filter_state['slot-16'].response_body_last_call_status > 0) || 'slot-17' in filter_state && (filter_state['slot-17'].failed_open == 1 || filter_state['slot-17'].request_header_call_status > 0 || filter_state['slot-17'].request_body_last_call_status > 0 || filter_state['slot-17'].response_header_call_status > 0 || filter_state['slot-17'].response_body_last_call_status > 0) || 'slot-18' in filter_state && (filter_state['slot-18'].failed_open == 1 || filter_state['slot-18'].request_header_call_status > 0 || filter_state['slot-18'].request_body_last_call_status > 0 || filter_state['slot-18'].response_header_call_status > 0 || filter_state['slot-18'].response_body_last_call_status > 0) || 'slot-19' in filter_state && (filter_state['slot-19'].failed_open == 1 || filter_state['slot-19'].request_header_call_status > 0 || filter_state['slot-19'].request_body_last_call_status > 0 || filter_state['slot-19'].response_header_call_status > 0 || filter_state['slot-19'].response_body_last_call_status > 0) || 'slot-20' in filter_state && (filter_state['slot-20'].failed_open == 1 || filter_state['slot-20'].request_header_call_status > 0 || filter_state['slot-20'].request_body_last_call_status > 0 || filter_state['slot-20'].response_header_call_status > 0 || filter_state['slot-20'].response_body_last_call_status > 0) || 'slot-21' in filter_state && (filter_state['slot-21'].failed_open == 1 || filter_state['slot-21'].request_header_call_status > 0 || filter_state['slot-21'].request_body_last_call_status > 0 || filter_state['slot-21'].response_header_call_status > 0 || filter_state['slot-21'].response_body_last_call_status > 0) || 'slot-22' in filter_state && (filter_state['slot-22'].failed_open == 1 || filter_state['slot-22'].request_header_call_status > 0 || filter_state['slot-22'].request_body_last_call_status > 0 || filter_state['slot-22'].response_header_call_status > 0 || filter_state['slot-22'].response_body_last_call_status > 0) || 'slot-23' in filter_state && (filter_state['slot-23'].failed_open == 1 || filter_state['slot-23'].request_header_call_status > 0 || filter_state['slot-23'].request_body_last_call_status > 0 || filter_state['slot-23'].response_header_call_status > 0 || filter_state['slot-23'].response_body_last_call_status > 0) || 'slot-24' in filter_state && (filter_state['slot-24'].failed_open == 1 || filter_state['slot-24'].request_header_call_status > 0 || filter_state['slot-24'].request_body_last_call_status > 0 || filter_state['slot-24'].response_header_call_status > 0 || filter_state['slot-24'].response_body_last_call_status > 0) || 'slot-25' in filter_state && (filter_state['slot-25'].failed_open == 1 || filter_state['slot-25'].request_header_call_status > 0 || filter_state['slot-25'].request_body_last_call_status > 0 || filter_state['slot-25'].response_header_call_status > 0 || filter_state['slot-25'].response_body_last_call_status > 0) || 'slot-26' in filter_state && (filter_state['slot-26'].failed_open == 1 || filter_state['slot-26'].request_header_call_status > 0 || filter_state['slot-26'].request_body_last_call_status > 0 || filter_state['slot-26'].response_header_call_status > 0 || filter_state['slot-26'].response_body_last_call_status > 0) || 'slot-27' in filter_state && (filter_state['slot-27'].failed_open == 1 || filter_state['slot-27'].request_header_call_status > 0 || filter_state['slot-27'].request_body_last_call_status > 0 || filter_state['slot-27'].response_header_call_status > 0 || filter_state['slot-27'].response_body_last_call_status > 0) || 'slot-28' in filter_state && (filter_state['slot-28'].failed_open == 1 || filter_state['slot-28'].request_header_call_status > 0 || filter_state['slot-28'].request_body_last_call_status > 0 || filter_state['slot-28'].response_header_call_status > 0 || filter_state['slot-28'].response_body_last_call_status > 0) || 'slot-29' in filter_state && (filter_state['slot-29'].failed_open == 1 || filter_state['slot-29'].request_header_call_status > 0 || filter_state['slot-29'].request_body_last_call_status > 0 || filter_state['slot-29'].response_header_call_status > 0 || filter_state['slot-29'].response_body_last_call_status > 0) || 'slot-30' in filter_state && (filter_state['slot-30'].failed_open == 1 || filter_state['slot-30'].request_header_call_status > 0 || filter_state['slot-30'].request_body_last_call_status > 0 || filter_state['slot-30'].response_header_call_status > 0 || filter_state['slot-30'].response_body_last_call_status > 0) || 'slot-31' in filter_state && (filter_state['slot-31'].failed_open == 1 || filter_state['slot-31'].request_header_call_status > 0 || filter_state['slot-31'].request_body_last_call_status > 0 || filter_state['slot-31'].response_header_call_status > 0 || filter_state['slot-31'].response_body_last_call_status > 0) || 'slot-32' in filter_state && (filter_state['slot-32'].failed_open == 1 || filter_state['slot-32'].request_header_call_status > 0 || filter_state['slot-32'].request_body_last_call_status > 0 || filter_state['slot-32'].response_header_call_status > 0 || filter_state['slot-32'].response_body_last_call_status > 0)"
+                  "name": "envoy.access_loggers.stdout"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog"
+                    "log_format":
+                      "json_format":
+                        "api": "%METADATA(ROUTE:gatewright:api)%"
+                        "calls":
+                          "slot-01": "%FILTER_STATE(slot-01:PLAIN)%"
+                          "slot-02": "%FILTER_STATE(slot-02:PLAIN)%"
+                          "slot-03": "%FILTER_STATE(slot-03:PLAIN)%"
+                          "slot-04": "%FILTER_STATE(slot-04:PLAIN)%"
+                          "slot-05": "%FILTER_STATE(slot-05:PLAIN)%"
+                          "slot-06": "%FILTER_STATE(slot-06:PLAIN)%"
+                          "slot-07": "%FILTER_STATE(slot-07:PLAIN)%"
+                          "slot-08": "%FILTER_STATE(slot-08:PLAIN)%"
+                          "slot-09": "%FILTER_STATE(slot-09:PLAIN)%"
+                          "slot-10": "%FILTER_STATE(slot-10:PLAIN)%"
+                          "slot-11": "%FILTER_STATE(slot-11:PLAIN)%"
+                          "slot-12": "%FILTER_STATE(slot-12:PLAIN)%"
+                          "slot-13": "%FILTER_STATE(slot-13:PLAIN)%"
+                          "slot-14": "%FILTER_STATE(slot-14:PLAIN)%"
+                          "slot-15": "%FILTER_STATE(slot-15:PLAIN)%"
+                          "slot-16": "%FILTER_STATE(slot-16:PLAIN)%"
+                          "slot-17": "%FILTER_STATE(slot-17:PLAIN)%"
+                          "slot-18": "%FILTER_STATE(slot-18:PLAIN)%"
+                          "slot-19": "%FILTER_STATE(slot-19:PLAIN)%"
+                          "slot-20": "%FILTER_STATE(slot-20:PLAIN)%"
+                          "slot-21": "%FILTER_STATE(slot-21:PLAIN)%"
+                          "slot-22": "%FILTER_STATE(slot-22:PLAIN)%"
+                          "slot-23": "%FILTER_STATE(slot-23:PLAIN)%"
+                          "slot-24": "%FILTER_STATE(slot-24:PLAIN)%"
+                          "slot-25": "%FILTER_STATE(slot-25:PLAIN)%"
+                          "slot-26": "%FILTER_STATE(slot-26:PLAIN)%"
+                          "slot-27": "%FILTER_STATE(slot-27:PLAIN)%"
+                          "slot-28": "%FILTER_STATE(slot-28:PLAIN)%"
+                          "slot-29": "%FILTER_STATE(slot-29:PLAIN)%"
+                          "slot-30": "%FILTER_STATE(slot-30:PLAIN)%"
+                          "slot-31": "%FILTER_STATE(slot-31:PLAIN)%"
+                          "slot-32": "%FILTER_STATE(slot-32:PLAIN)%"
+                        "details": "%CEL(re.extract(response.code_details, '^([^{]*)', '\\\\1'))%"
+                        "environment": "prod"
+                        "event": "policy_failed"
+                        "failedOpen":
+                          "slot-01": "%FILTER_STATE(slot-01:FIELD:failed_open)%"
+                          "slot-02": "%FILTER_STATE(slot-02:FIELD:failed_open)%"
+                          "slot-03": "%FILTER_STATE(slot-03:FIELD:failed_open)%"
+                          "slot-04": "%FILTER_STATE(slot-04:FIELD:failed_open)%"
+                          "slot-05": "%FILTER_STATE(slot-05:FIELD:failed_open)%"
+                          "slot-06": "%FILTER_STATE(slot-06:FIELD:failed_open)%"
+                          "slot-07": "%FILTER_STATE(slot-07:FIELD:failed_open)%"
+                          "slot-08": "%FILTER_STATE(slot-08:FIELD:failed_open)%"
+                          "slot-09": "%FILTER_STATE(slot-09:FIELD:failed_open)%"
+                          "slot-10": "%FILTER_STATE(slot-10:FIELD:failed_open)%"
+                          "slot-11": "%FILTER_STATE(slot-11:FIELD:failed_open)%"
+                          "slot-12": "%FILTER_STATE(slot-12:FIELD:failed_open)%"
+                          "slot-13": "%FILTER_STATE(slot-13:FIELD:failed_open)%"
+                          "slot-14": "%FILTER_STATE(slot-14:FIELD:failed_open)%"
+                          "slot-15": "%FILTER_STATE(slot-15:FIELD:failed_open)%"
+                          "slot-16": "%FILTER_STATE(slot-16:FIELD:failed_open)%"
+                          "slot-17": "%FILTER_STATE(slot-17:FIELD:failed_open)%"
+                          "slot-18": "%FILTER_STATE(slot-18:FIELD:failed_open)%"
+                          "slot-19": "%FILTER_STATE(slot-19:FIELD:failed_open)%"
+                          "slot-20": "%FILTER_STATE(slot-20:FIELD:failed_open)%"
+                          "slot-21": "%FILTER_STATE(slot-21:FIELD:failed_open)%"
+                          "slot-22": "%FILTER_STATE(slot-22:FIELD:failed_open)%"
+                          "slot-23": "%FILTER_STATE(slot-23:FIELD:failed_open)%"
+                          "slot-24": "%FILTER_STATE(slot-24:FIELD:failed_open)%"
+                          "slot-25": "%FILTER_STATE(slot-25:FIELD:failed_open)%"
+                          "slot-26": "%FILTER_STATE(slot-26:FIELD:failed_open)%"
+                          "slot-27": "%FILTER_STATE(slot-27:FIELD:failed_open)%"
+                          "slot-28": "%FILTER_STATE(slot-28:FIELD:failed_open)%"
+                          "slot-29": "%FILTER_STATE(slot-29:FIELD:failed_open)%"
+                          "slot-30": "%FILTER_STATE(slot-30:FIELD:failed_open)%"
+                          "slot-31": "%FILTER_STATE(slot-31:FIELD:failed_open)%"
+                          "slot-32": "%FILTER_STATE(slot-32:FIELD:failed_open)%"
+                        "gateway": "main"
+                        "group": "billing"
+                        "level": "error"
+                        "policies": "%METADATA(ROUTE:gatewright:policies)%"
+                        "requestId": "%REQ(x-request-id)%"
+                        "route": "%ROUTE_NAME%"
+                        "status": "%RESPONSE_CODE%"
+                        "time": "%START_TIME%"
+                        "traceId": "%CEL(re.extract(request.headers['traceparent'], '^[0-9a-f]{2}-([0-9a-f]{32})-', '\\\\1'))%"
+                      "omit_empty_values": true
               "common_http_protocol_options":
                 "max_headers_count": 110
               "http_filters":
@@ -176,7 +267,7 @@
                         "name": "envoy.access_loggers.extension_filters.cel"
                         "typed_config":
                           "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                     "status_code": 500
                   - "body_format_override":
                       "content_type": "application/soap+xml; charset=utf-8"
@@ -452,7 +543,7 @@
                         "name": "envoy.access_loggers.extension_filters.cel"
                         "typed_config":
                           "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                     "status_code": 500
                   - "body_format_override":
                       "content_type": "text/xml; charset=utf-8"
@@ -733,7 +824,7 @@
                         "name": "envoy.access_loggers.extension_filters.cel"
                         "typed_config":
                           "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                          "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
+                          "expression": "response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
                     "status_code": 503
                   - "body":
                       "inline_string": "token_invalid"
@@ -903,7 +994,7 @@
                         "name": "envoy.access_loggers.extension_filters.cel"
                         "typed_config":
                           "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                     "status_code": 500
                   - "body_format_override":
                       "content_type": "application/soap+xml; charset=utf-8"
@@ -1179,7 +1270,7 @@
                         "name": "envoy.access_loggers.extension_filters.cel"
                         "typed_config":
                           "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                     "status_code": 500
                   - "body_format_override":
                       "content_type": "text/xml; charset=utf-8"
@@ -1460,7 +1551,7 @@
                         "name": "envoy.access_loggers.extension_filters.cel"
                         "typed_config":
                           "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                          "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
+                          "expression": "response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
                     "status_code": 503
                   - "body":
                       "inline_string": "token_invalid"
@@ -1609,6 +1700,97 @@
                         "status": "%RESPONSE_CODE%"
                         "time": "%START_TIME%"
                       "omit_empty_values": true
+                - "filter":
+                    "extension_filter":
+                      "name": "envoy.access_loggers.extension_filters.cel"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                        "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_') || 'slot-01' in filter_state && (filter_state['slot-01'].failed_open == 1 || filter_state['slot-01'].request_header_call_status > 0 || filter_state['slot-01'].request_body_last_call_status > 0 || filter_state['slot-01'].response_header_call_status > 0 || filter_state['slot-01'].response_body_last_call_status > 0) || 'slot-02' in filter_state && (filter_state['slot-02'].failed_open == 1 || filter_state['slot-02'].request_header_call_status > 0 || filter_state['slot-02'].request_body_last_call_status > 0 || filter_state['slot-02'].response_header_call_status > 0 || filter_state['slot-02'].response_body_last_call_status > 0) || 'slot-03' in filter_state && (filter_state['slot-03'].failed_open == 1 || filter_state['slot-03'].request_header_call_status > 0 || filter_state['slot-03'].request_body_last_call_status > 0 || filter_state['slot-03'].response_header_call_status > 0 || filter_state['slot-03'].response_body_last_call_status > 0) || 'slot-04' in filter_state && (filter_state['slot-04'].failed_open == 1 || filter_state['slot-04'].request_header_call_status > 0 || filter_state['slot-04'].request_body_last_call_status > 0 || filter_state['slot-04'].response_header_call_status > 0 || filter_state['slot-04'].response_body_last_call_status > 0) || 'slot-05' in filter_state && (filter_state['slot-05'].failed_open == 1 || filter_state['slot-05'].request_header_call_status > 0 || filter_state['slot-05'].request_body_last_call_status > 0 || filter_state['slot-05'].response_header_call_status > 0 || filter_state['slot-05'].response_body_last_call_status > 0) || 'slot-06' in filter_state && (filter_state['slot-06'].failed_open == 1 || filter_state['slot-06'].request_header_call_status > 0 || filter_state['slot-06'].request_body_last_call_status > 0 || filter_state['slot-06'].response_header_call_status > 0 || filter_state['slot-06'].response_body_last_call_status > 0) || 'slot-07' in filter_state && (filter_state['slot-07'].failed_open == 1 || filter_state['slot-07'].request_header_call_status > 0 || filter_state['slot-07'].request_body_last_call_status > 0 || filter_state['slot-07'].response_header_call_status > 0 || filter_state['slot-07'].response_body_last_call_status > 0) || 'slot-08' in filter_state && (filter_state['slot-08'].failed_open == 1 || filter_state['slot-08'].request_header_call_status > 0 || filter_state['slot-08'].request_body_last_call_status > 0 || filter_state['slot-08'].response_header_call_status > 0 || filter_state['slot-08'].response_body_last_call_status > 0) || 'slot-09' in filter_state && (filter_state['slot-09'].failed_open == 1 || filter_state['slot-09'].request_header_call_status > 0 || filter_state['slot-09'].request_body_last_call_status > 0 || filter_state['slot-09'].response_header_call_status > 0 || filter_state['slot-09'].response_body_last_call_status > 0) || 'slot-10' in filter_state && (filter_state['slot-10'].failed_open == 1 || filter_state['slot-10'].request_header_call_status > 0 || filter_state['slot-10'].request_body_last_call_status > 0 || filter_state['slot-10'].response_header_call_status > 0 || filter_state['slot-10'].response_body_last_call_status > 0) || 'slot-11' in filter_state && (filter_state['slot-11'].failed_open == 1 || filter_state['slot-11'].request_header_call_status > 0 || filter_state['slot-11'].request_body_last_call_status > 0 || filter_state['slot-11'].response_header_call_status > 0 || filter_state['slot-11'].response_body_last_call_status > 0) || 'slot-12' in filter_state && (filter_state['slot-12'].failed_open == 1 || filter_state['slot-12'].request_header_call_status > 0 || filter_state['slot-12'].request_body_last_call_status > 0 || filter_state['slot-12'].response_header_call_status > 0 || filter_state['slot-12'].response_body_last_call_status > 0) || 'slot-13' in filter_state && (filter_state['slot-13'].failed_open == 1 || filter_state['slot-13'].request_header_call_status > 0 || filter_state['slot-13'].request_body_last_call_status > 0 || filter_state['slot-13'].response_header_call_status > 0 || filter_state['slot-13'].response_body_last_call_status > 0) || 'slot-14' in filter_state && (filter_state['slot-14'].failed_open == 1 || filter_state['slot-14'].request_header_call_status > 0 || filter_state['slot-14'].request_body_last_call_status > 0 || filter_state['slot-14'].response_header_call_status > 0 || filter_state['slot-14'].response_body_last_call_status > 0) || 'slot-15' in filter_state && (filter_state['slot-15'].failed_open == 1 || filter_state['slot-15'].request_header_call_status > 0 || filter_state['slot-15'].request_body_last_call_status > 0 || filter_state['slot-15'].response_header_call_status > 0 || filter_state['slot-15'].response_body_last_call_status > 0) || 'slot-16' in filter_state && (filter_state['slot-16'].failed_open == 1 || filter_state['slot-16'].request_header_call_status > 0 || filter_state['slot-16'].request_body_last_call_status > 0 || filter_state['slot-16'].response_header_call_status > 0 || filter_state['slot-16'].response_body_last_call_status > 0) || 'slot-17' in filter_state && (filter_state['slot-17'].failed_open == 1 || filter_state['slot-17'].request_header_call_status > 0 || filter_state['slot-17'].request_body_last_call_status > 0 || filter_state['slot-17'].response_header_call_status > 0 || filter_state['slot-17'].response_body_last_call_status > 0) || 'slot-18' in filter_state && (filter_state['slot-18'].failed_open == 1 || filter_state['slot-18'].request_header_call_status > 0 || filter_state['slot-18'].request_body_last_call_status > 0 || filter_state['slot-18'].response_header_call_status > 0 || filter_state['slot-18'].response_body_last_call_status > 0) || 'slot-19' in filter_state && (filter_state['slot-19'].failed_open == 1 || filter_state['slot-19'].request_header_call_status > 0 || filter_state['slot-19'].request_body_last_call_status > 0 || filter_state['slot-19'].response_header_call_status > 0 || filter_state['slot-19'].response_body_last_call_status > 0) || 'slot-20' in filter_state && (filter_state['slot-20'].failed_open == 1 || filter_state['slot-20'].request_header_call_status > 0 || filter_state['slot-20'].request_body_last_call_status > 0 || filter_state['slot-20'].response_header_call_status > 0 || filter_state['slot-20'].response_body_last_call_status > 0) || 'slot-21' in filter_state && (filter_state['slot-21'].failed_open == 1 || filter_state['slot-21'].request_header_call_status > 0 || filter_state['slot-21'].request_body_last_call_status > 0 || filter_state['slot-21'].response_header_call_status > 0 || filter_state['slot-21'].response_body_last_call_status > 0) || 'slot-22' in filter_state && (filter_state['slot-22'].failed_open == 1 || filter_state['slot-22'].request_header_call_status > 0 || filter_state['slot-22'].request_body_last_call_status > 0 || filter_state['slot-22'].response_header_call_status > 0 || filter_state['slot-22'].response_body_last_call_status > 0) || 'slot-23' in filter_state && (filter_state['slot-23'].failed_open == 1 || filter_state['slot-23'].request_header_call_status > 0 || filter_state['slot-23'].request_body_last_call_status > 0 || filter_state['slot-23'].response_header_call_status > 0 || filter_state['slot-23'].response_body_last_call_status > 0) || 'slot-24' in filter_state && (filter_state['slot-24'].failed_open == 1 || filter_state['slot-24'].request_header_call_status > 0 || filter_state['slot-24'].request_body_last_call_status > 0 || filter_state['slot-24'].response_header_call_status > 0 || filter_state['slot-24'].response_body_last_call_status > 0) || 'slot-25' in filter_state && (filter_state['slot-25'].failed_open == 1 || filter_state['slot-25'].request_header_call_status > 0 || filter_state['slot-25'].request_body_last_call_status > 0 || filter_state['slot-25'].response_header_call_status > 0 || filter_state['slot-25'].response_body_last_call_status > 0) || 'slot-26' in filter_state && (filter_state['slot-26'].failed_open == 1 || filter_state['slot-26'].request_header_call_status > 0 || filter_state['slot-26'].request_body_last_call_status > 0 || filter_state['slot-26'].response_header_call_status > 0 || filter_state['slot-26'].response_body_last_call_status > 0) || 'slot-27' in filter_state && (filter_state['slot-27'].failed_open == 1 || filter_state['slot-27'].request_header_call_status > 0 || filter_state['slot-27'].request_body_last_call_status > 0 || filter_state['slot-27'].response_header_call_status > 0 || filter_state['slot-27'].response_body_last_call_status > 0) || 'slot-28' in filter_state && (filter_state['slot-28'].failed_open == 1 || filter_state['slot-28'].request_header_call_status > 0 || filter_state['slot-28'].request_body_last_call_status > 0 || filter_state['slot-28'].response_header_call_status > 0 || filter_state['slot-28'].response_body_last_call_status > 0) || 'slot-29' in filter_state && (filter_state['slot-29'].failed_open == 1 || filter_state['slot-29'].request_header_call_status > 0 || filter_state['slot-29'].request_body_last_call_status > 0 || filter_state['slot-29'].response_header_call_status > 0 || filter_state['slot-29'].response_body_last_call_status > 0) || 'slot-30' in filter_state && (filter_state['slot-30'].failed_open == 1 || filter_state['slot-30'].request_header_call_status > 0 || filter_state['slot-30'].request_body_last_call_status > 0 || filter_state['slot-30'].response_header_call_status > 0 || filter_state['slot-30'].response_body_last_call_status > 0) || 'slot-31' in filter_state && (filter_state['slot-31'].failed_open == 1 || filter_state['slot-31'].request_header_call_status > 0 || filter_state['slot-31'].request_body_last_call_status > 0 || filter_state['slot-31'].response_header_call_status > 0 || filter_state['slot-31'].response_body_last_call_status > 0) || 'slot-32' in filter_state && (filter_state['slot-32'].failed_open == 1 || filter_state['slot-32'].request_header_call_status > 0 || filter_state['slot-32'].request_body_last_call_status > 0 || filter_state['slot-32'].response_header_call_status > 0 || filter_state['slot-32'].response_body_last_call_status > 0)"
+                  "name": "envoy.access_loggers.stdout"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog"
+                    "log_format":
+                      "json_format":
+                        "api": "%METADATA(ROUTE:gatewright:api)%"
+                        "calls":
+                          "slot-01": "%FILTER_STATE(slot-01:PLAIN)%"
+                          "slot-02": "%FILTER_STATE(slot-02:PLAIN)%"
+                          "slot-03": "%FILTER_STATE(slot-03:PLAIN)%"
+                          "slot-04": "%FILTER_STATE(slot-04:PLAIN)%"
+                          "slot-05": "%FILTER_STATE(slot-05:PLAIN)%"
+                          "slot-06": "%FILTER_STATE(slot-06:PLAIN)%"
+                          "slot-07": "%FILTER_STATE(slot-07:PLAIN)%"
+                          "slot-08": "%FILTER_STATE(slot-08:PLAIN)%"
+                          "slot-09": "%FILTER_STATE(slot-09:PLAIN)%"
+                          "slot-10": "%FILTER_STATE(slot-10:PLAIN)%"
+                          "slot-11": "%FILTER_STATE(slot-11:PLAIN)%"
+                          "slot-12": "%FILTER_STATE(slot-12:PLAIN)%"
+                          "slot-13": "%FILTER_STATE(slot-13:PLAIN)%"
+                          "slot-14": "%FILTER_STATE(slot-14:PLAIN)%"
+                          "slot-15": "%FILTER_STATE(slot-15:PLAIN)%"
+                          "slot-16": "%FILTER_STATE(slot-16:PLAIN)%"
+                          "slot-17": "%FILTER_STATE(slot-17:PLAIN)%"
+                          "slot-18": "%FILTER_STATE(slot-18:PLAIN)%"
+                          "slot-19": "%FILTER_STATE(slot-19:PLAIN)%"
+                          "slot-20": "%FILTER_STATE(slot-20:PLAIN)%"
+                          "slot-21": "%FILTER_STATE(slot-21:PLAIN)%"
+                          "slot-22": "%FILTER_STATE(slot-22:PLAIN)%"
+                          "slot-23": "%FILTER_STATE(slot-23:PLAIN)%"
+                          "slot-24": "%FILTER_STATE(slot-24:PLAIN)%"
+                          "slot-25": "%FILTER_STATE(slot-25:PLAIN)%"
+                          "slot-26": "%FILTER_STATE(slot-26:PLAIN)%"
+                          "slot-27": "%FILTER_STATE(slot-27:PLAIN)%"
+                          "slot-28": "%FILTER_STATE(slot-28:PLAIN)%"
+                          "slot-29": "%FILTER_STATE(slot-29:PLAIN)%"
+                          "slot-30": "%FILTER_STATE(slot-30:PLAIN)%"
+                          "slot-31": "%FILTER_STATE(slot-31:PLAIN)%"
+                          "slot-32": "%FILTER_STATE(slot-32:PLAIN)%"
+                        "details": "%CEL(re.extract(response.code_details, '^([^{]*)', '\\\\1'))%"
+                        "environment": "prod"
+                        "event": "policy_failed"
+                        "failedOpen":
+                          "slot-01": "%FILTER_STATE(slot-01:FIELD:failed_open)%"
+                          "slot-02": "%FILTER_STATE(slot-02:FIELD:failed_open)%"
+                          "slot-03": "%FILTER_STATE(slot-03:FIELD:failed_open)%"
+                          "slot-04": "%FILTER_STATE(slot-04:FIELD:failed_open)%"
+                          "slot-05": "%FILTER_STATE(slot-05:FIELD:failed_open)%"
+                          "slot-06": "%FILTER_STATE(slot-06:FIELD:failed_open)%"
+                          "slot-07": "%FILTER_STATE(slot-07:FIELD:failed_open)%"
+                          "slot-08": "%FILTER_STATE(slot-08:FIELD:failed_open)%"
+                          "slot-09": "%FILTER_STATE(slot-09:FIELD:failed_open)%"
+                          "slot-10": "%FILTER_STATE(slot-10:FIELD:failed_open)%"
+                          "slot-11": "%FILTER_STATE(slot-11:FIELD:failed_open)%"
+                          "slot-12": "%FILTER_STATE(slot-12:FIELD:failed_open)%"
+                          "slot-13": "%FILTER_STATE(slot-13:FIELD:failed_open)%"
+                          "slot-14": "%FILTER_STATE(slot-14:FIELD:failed_open)%"
+                          "slot-15": "%FILTER_STATE(slot-15:FIELD:failed_open)%"
+                          "slot-16": "%FILTER_STATE(slot-16:FIELD:failed_open)%"
+                          "slot-17": "%FILTER_STATE(slot-17:FIELD:failed_open)%"
+                          "slot-18": "%FILTER_STATE(slot-18:FIELD:failed_open)%"
+                          "slot-19": "%FILTER_STATE(slot-19:FIELD:failed_open)%"
+                          "slot-20": "%FILTER_STATE(slot-20:FIELD:failed_open)%"
+                          "slot-21": "%FILTER_STATE(slot-21:FIELD:failed_open)%"
+                          "slot-22": "%FILTER_STATE(slot-22:FIELD:failed_open)%"
+                          "slot-23": "%FILTER_STATE(slot-23:FIELD:failed_open)%"
+                          "slot-24": "%FILTER_STATE(slot-24:FIELD:failed_open)%"
+                          "slot-25": "%FILTER_STATE(slot-25:FIELD:failed_open)%"
+                          "slot-26": "%FILTER_STATE(slot-26:FIELD:failed_open)%"
+                          "slot-27": "%FILTER_STATE(slot-27:FIELD:failed_open)%"
+                          "slot-28": "%FILTER_STATE(slot-28:FIELD:failed_open)%"
+                          "slot-29": "%FILTER_STATE(slot-29:FIELD:failed_open)%"
+                          "slot-30": "%FILTER_STATE(slot-30:FIELD:failed_open)%"
+                          "slot-31": "%FILTER_STATE(slot-31:FIELD:failed_open)%"
+                          "slot-32": "%FILTER_STATE(slot-32:FIELD:failed_open)%"
+                        "gateway": "main"
+                        "group": "open"
+                        "level": "error"
+                        "policies": "%METADATA(ROUTE:gatewright:policies)%"
+                        "requestId": "%REQ(x-request-id)%"
+                        "route": "%ROUTE_NAME%"
+                        "status": "%RESPONSE_CODE%"
+                        "time": "%START_TIME%"
+                        "traceId": "%CEL(re.extract(request.headers['traceparent'], '^[0-9a-f]{2}-([0-9a-f]{32})-', '\\\\1'))%"
+                      "omit_empty_values": true
               "common_http_protocol_options":
                 "max_headers_count": 110
               "http_filters":
@@ -1751,7 +1933,7 @@
                         "name": "envoy.access_loggers.extension_filters.cel"
                         "typed_config":
                           "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                     "status_code": 500
                   - "body_format_override":
                       "content_type": "application/soap+xml; charset=utf-8"
@@ -2027,7 +2209,7 @@
                         "name": "envoy.access_loggers.extension_filters.cel"
                         "typed_config":
                           "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                     "status_code": 500
                   - "body_format_override":
                       "content_type": "text/xml; charset=utf-8"
@@ -2308,7 +2490,7 @@
                         "name": "envoy.access_loggers.extension_filters.cel"
                         "typed_config":
                           "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                          "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
+                          "expression": "response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
                     "status_code": 503
                   - "body":
                       "inline_string": "token_invalid"

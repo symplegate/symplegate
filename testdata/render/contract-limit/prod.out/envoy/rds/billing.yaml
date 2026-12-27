@@ -18,6 +18,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
           - "match":
               "headers":
                 - "name": ":method"
@@ -29,6 +31,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:invoices POST /invoices"
             "route":
               "append_x_forwarded_host": true
@@ -41,6 +45,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:invoices /health"
             "route":
               "append_x_forwarded_host": true
@@ -57,6 +63,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:invoices default"
             "route":
               "append_x_forwarded_host": true
@@ -177,12 +185,16 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:no-plans"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
                 "gatewright":
                   "api": "billing:no-plans"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:no-plans default"
             "route":
               "append_x_forwarded_host": true
@@ -260,12 +272,16 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:places"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
           - "match":
               "path_separated_prefix": "/a-hook"
             "metadata":
               "filter_metadata":
                 "gatewright":
                   "api": "billing:places"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:places /a-hook"
             "route":
               "append_x_forwarded_host": true
@@ -311,6 +327,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:places"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:places /orders"
             "route":
               "append_x_forwarded_host": true
@@ -353,6 +371,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:places"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:places default"
             "route":
               "append_x_forwarded_host": true
@@ -439,6 +459,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:some-routes"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "typed_per_filter_config":
               "slot-02":
                 "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
@@ -452,6 +474,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:some-routes"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:some-routes /a"
             "route":
               "append_x_forwarded_host": true
@@ -468,6 +492,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:some-routes"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:some-routes /b"
             "route":
               "append_x_forwarded_host": true
@@ -484,6 +510,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:some-routes"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:some-routes /c"
             "route":
               "append_x_forwarded_host": true
@@ -500,6 +528,8 @@
               "filter_metadata":
                 "gatewright":
                   "api": "billing:some-routes"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.0.0"
             "name": "billing:some-routes default"
             "route":
               "append_x_forwarded_host": true

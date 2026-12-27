@@ -187,8 +187,11 @@ func chainMetadata(a *resolve.API, c *resolve.Chain) *core.Metadata {
 	return routeMetadata(fields)
 }
 
+// metadataKey is the name under which gwr keeps metadata of its own.
+const metadataKey = "gatewright"
+
 func routeMetadata(fields map[string]*structpb.Value) *core.Metadata {
-	return &core.Metadata{FilterMetadata: map[string]*structpb.Struct{"gatewright": {Fields: fields}}}
+	return &core.Metadata{FilterMetadata: map[string]*structpb.Struct{metadataKey: {Fields: fields}}}
 }
 
 // match returns which requests use a route.

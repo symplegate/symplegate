@@ -1,6 +1,7 @@
 package render
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -72,40 +73,50 @@ func logCondition(headers string, lists []string) string {
 // accessLog returns what writes the line for the routes that log these
 // headers, one of the lists of the group.
 func (b *builder) accessLog(listener, group, headers string, lists []string) *accesslog.AccessLog {
-	fields := map[string]*structpb.Value{}
-	for name, format := range map[string]string{
+	fields := map[string]any{
+		"level":      "info",
+		"event":      "access",
+		"method":     "%REQ(:METHOD)%",
+		"path":       "%FILTER_STATE(gwr.path:PLAIN)%",
+		"details":    "%RESPONSE_CODE_DETAILS%",
+		"durationMs": "%DURATION%",
+		"clientIp":   "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%",
+		"clientId":   "%FILTER_STATE(wasm.client_id:PLAIN)%",
+	}
+	if headers != "" {
+		values := map[string]any{}
+		for _, name := range strings.Split(headers, ",") {
+			values[name] = "%REQ(" + name + "):256%"
+		}
+		fields["headers"] = values
+	}
+	return b.logLine(listener, group, logCondition(headers, lists), fields)
+}
+
+// logLine returns what writes a JSON line for the requests for which a CEL
+// expression is true. A value is a format string of Envoy or a map of them;
+// a field that has no value for a request is left out.
+func (b *builder) logLine(listener, group, condition string, values map[string]any) *accesslog.AccessLog {
+	maps.Copy(values, map[string]any{
 		"time":        "%START_TIME%",
-		"level":       "info",
-		"event":       "access",
 		"gateway":     b.gateway.ID.Name,
 		"environment": b.environment.ID.Name,
 		"group":       group,
 		"api":         "%METADATA(ROUTE:gatewright:api)%",
 		"route":       "%ROUTE_NAME%",
-		"method":      "%REQ(:METHOD)%",
-		"path":        "%FILTER_STATE(gwr.path:PLAIN)%",
 		"status":      "%RESPONSE_CODE%",
-		"details":     "%RESPONSE_CODE_DETAILS%",
-		"durationMs":  "%DURATION%",
-		"clientIp":    "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%",
-		"clientId":    "%FILTER_STATE(wasm.client_id:PLAIN)%",
 		"requestId":   "%REQ(x-request-id)%",
-	} {
-		fields[name] = structpb.NewStringValue(format)
-	}
-	if headers != "" {
-		values := map[string]*structpb.Value{}
-		for _, name := range strings.Split(headers, ",") {
-			values[name] = structpb.NewStringValue("%REQ(" + name + "):256%")
-		}
-		fields["headers"] = structpb.NewStructValue(&structpb.Struct{Fields: values})
+	})
+	fields, err := structpb.NewStruct(values)
+	if err != nil {
+		b.fail(listenersFile, listener, "has a log line that is no text")
 	}
 	return &accesslog.AccessLog{
 		Name:   "envoy.access_loggers.stdout",
-		Filter: b.condition(listener, logCondition(headers, lists)),
+		Filter: b.condition(listener, condition),
 		ConfigType: &accesslog.AccessLog_TypedConfig{TypedConfig: b.pack(listenersFile, listener, &stream.StdoutAccessLog{
 			AccessLogFormat: &stream.StdoutAccessLog_LogFormat{LogFormat: &core.SubstitutionFormatString{
-				Format:          &core.SubstitutionFormatString_JsonFormat{JsonFormat: &structpb.Struct{Fields: fields}},
+				Format:          &core.SubstitutionFormatString_JsonFormat{JsonFormat: fields},
 				OmitEmptyValues: true,
 			}},
 		})},

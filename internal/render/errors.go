@@ -35,15 +35,21 @@ type errorRow struct {
 	notSOAP, onlySOAP bool
 }
 
+// policyFailures has the details of an answer that Envoy gives because a
+// custom policy did not run or its service answered what it may not.
+var policyFailures = errorRow{
+	exact: []string{"wasm_fail_stream", "ext_authz_error", "ext_authz_invalid", "unhandled_message",
+		"unhandled_immediate_response_due_to_config_disabled_it", "mismatch_between_content_length_and_the_length_of_the_mutated_body"},
+	prefixes: []string{"ext_proc_error", "spurious_message", "header_mutation_"},
+}
+
 // errorRows are in the order in which Envoy tries them. The details are those
 // in the source of the pinned Envoy version.
 var errorRows = []errorRow{
 	{code: "unknown_host", exact: []string{"route_not_found"}, notSOAP: true},
 	{code: "policy_unavailable", status: 503,
-		exact: []string{"wasm_fail_stream", "ext_authz_error", "ext_authz_invalid", "jwt_authn_access_denied{Jwks_remote_fetch_is_failed}",
-			"unhandled_message", "unhandled_immediate_response_due_to_config_disabled_it",
-			"mismatch_between_content_length_and_the_length_of_the_mutated_body"},
-		prefixes: []string{"ext_proc_error", "spurious_message", "header_mutation_"}},
+		exact:    append([]string{"jwt_authn_access_denied{Jwks_remote_fetch_is_failed}"}, policyFailures.exact...),
+		prefixes: policyFailures.prefixes},
 	{code: tokenInvalid, prefixes: []string{"jwt_authn_access_denied"}, status: 401},
 	{code: "access_denied", prefixes: []string{"rbac_access_denied_matched_policy"}},
 	{code: "rate_limited", exact: []string{"local_rate_limited"}},
