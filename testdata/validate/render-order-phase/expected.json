@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_PHASE_OUTSIDE_BINDING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 27,
+      "message": "apis.orders.policies[0].phase: allowed only in a platform PolicyBinding"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

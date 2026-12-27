@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 102,
+      "message": "apis.orders-1.policies[0].config.jwksUri: does not have the required form (adapter envoy.filters.http.jwt_authn) on billing:orders-1 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 102,
+      "message": "apis.orders-2.policies[0].config.jwksUri: does not have the required form (adapter envoy.filters.http.jwt_authn) on billing:orders-2 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 21,
+      "column": 102,
+      "message": "apis.orders-3.policies[0].config.jwksUri: does not have the required form (adapter envoy.filters.http.jwt_authn) on billing:orders-3 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 102,
+      "message": "apis.orders-4.policies[0].config.jwksUri: does not have the required form (adapter envoy.filters.http.jwt_authn) on billing:orders-4 default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 3
+  }
+}

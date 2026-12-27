@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 41,
+      "message": "apis.orders.policies[0].config.mode: must be one of detect, block"
+    },
+    {
+      "code": "DEF_ADAPTER_UNKNOWN",
+      "severity": "error",
+      "file": "platform/policy-definitions/waf.yaml",
+      "line": 10,
+      "column": 42,
+      "message": "implementation.filter: no adapter has this name; gwr knows: envoy.filters.http.buffer, envoy.filters.http.cors, envoy.filters.http.header_mutation, envoy.filters.http.jwt_authn, envoy.filters.http.local_ratelimit, envoy.filters.http.rbac, gwr.access_log, gwr.contract_rate_limit, gwr.route, gwr.soap_fault"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

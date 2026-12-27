@@ -157,7 +157,7 @@ func (f *fit) follow(own, its applied, at []string) {
 	for _, required := range f.its.statements(its, "required") {
 		for _, name := range required.value.([]any) {
 			if name := name.(string); !f.sure(own, name) {
-				f.once(at, f.field(at), "%s: the adapter %s needs %s, so it must be required or have a default", f.path(at), f.filter, name)
+				f.once(at, f.entry(at), "%s: the adapter %s needs %s, so it must be required or have a default", f.path(at), f.filter, name)
 			}
 		}
 	}

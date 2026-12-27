@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit.yaml",
+      "line": 17,
+      "column": 27,
+      "message": "interface.configSchema.allOf[1].properties.bursts: the adapter envoy.filters.http.local_ratelimit does not know this property; it knows: burst, per, requests"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit.yaml",
+      "line": 19,
+      "column": 31,
+      "message": "interface.configSchema.$defs.more.properties.burstt: the adapter envoy.filters.http.local_ratelimit does not know this property; it knows: burst, per, requests"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

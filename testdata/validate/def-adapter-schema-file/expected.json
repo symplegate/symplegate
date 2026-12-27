@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/networks.yaml",
+      "line": 9,
+      "column": 102,
+      "message": "interface.configSchema.properties.allow.items.x-type: the adapter envoy.filters.http.rbac takes no file here"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

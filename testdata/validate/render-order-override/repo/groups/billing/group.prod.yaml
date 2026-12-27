@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata: { group: billing, environment: prod }
+spec:
+  apis:
+    orders:
+      policies:
+        - { ref: pages@1, config: { allowOrigins: ["https://shop.example.com"] } }

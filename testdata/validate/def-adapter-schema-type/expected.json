@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit.yaml",
+      "line": 9,
+      "column": 94,
+      "message": "interface.configSchema.properties.requests.type: the adapter envoy.filters.http.local_ratelimit accepts only integer"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit.yaml",
+      "line": 9,
+      "column": 128,
+      "message": "interface.configSchema.properties.per.type: the adapter envoy.filters.http.local_ratelimit accepts only string"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

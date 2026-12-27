@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/size.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "interface.configSchema: the adapter envoy.filters.http.buffer needs maxRequestBytes, so it must be required or have a default"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}
