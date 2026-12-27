@@ -548,6 +548,7 @@ func (c *chains) build(i *Instance) *built {
 	b.Adapter = c.definition(b.Definition).adapter
 	config, problems := c.config(&b.Instance)
 	b.Config, b.problems = config, append(b.problems, problems...)
+	b.ConfigFault = len(problems) > 0 || b.ambiguous || b.conflict
 	for _, p := range b.problems {
 		p.Policy = i.ID
 	}

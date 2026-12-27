@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_AMBIGUOUS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 18,
+      "message": "apis.orders.policies[0].ref: could belong to several instances of its definition, see binding a; an id solves this on billing:orders default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/bindings/a.yaml",
+      "line": 7,
+      "column": 15,
+      "message": "require[0].config: maxRequestBytes is missing on billing:orders default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/bindings/a.yaml",
+      "line": 7,
+      "column": 42,
+      "message": "require[1].config: maxRequestBytes is missing on billing:orders default (in prod)"
+    },
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "platform/bindings/a.yaml",
+      "line": 7,
+      "column": 47,
+      "message": "require[1].ref: definition \"gwr-size-limit\" is also in require[0], and neither has an id"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 1,
+    "files": 6
+  }
+}

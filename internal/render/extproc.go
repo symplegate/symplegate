@@ -124,11 +124,12 @@ func unlimited() *cluster.CircuitBreakers {
 
 // SizeLimit returns the largest body that a route lets through to a policy
 // that reads it, and the instance that sets it: the smallest of the size
-// limits of the route, wherever they stand, else 1 MiB and nil.
+// limits of the route, wherever they stand, else 1 MiB and nil. One whose
+// config is unknown or has a finding does not count.
 func SizeLimit(c *resolve.Chain) (int64, *resolve.Instance) {
 	least, by := int64(defaultMaxBytes), (*resolve.Instance)(nil)
 	for _, i := range c.Instances {
-		if i.Adapter == nil || i.Adapter.Name != sizeAdapter || i.Config == nil {
+		if i.Adapter == nil || i.Adapter.Name != sizeAdapter || i.Config == nil || i.ConfigFault {
 			continue
 		}
 		if n := decode[struct{ MaxRequestBytes int64 }](i.Config).MaxRequestBytes; by == nil || n < least {
@@ -144,7 +145,7 @@ func SizeLimitKnown(c *resolve.Chain) bool {
 	return c.Complete() && !slices.ContainsFunc(c.Instances, func(i *resolve.Instance) bool {
 		im := i.Definition.Implementation.V
 		a := schema.AdapterOf(im.Type.V, im.Filter.V)
-		return a == nil || a.Name == sizeAdapter && (i.Adapter == nil || i.Config == nil)
+		return a == nil || a.Name == sizeAdapter && (i.Adapter == nil || i.Config == nil || i.ConfigFault)
 	})
 }
 

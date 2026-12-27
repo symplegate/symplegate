@@ -32,6 +32,10 @@ type Instance struct {
 	// Config is the merged config, filled in, nil if it is unknown because
 	// of an error.
 	Config *Value
+	// ConfigFault is set if the merged config has a finding or, after
+	// RESOLVE_AMBIGUOUS or RESOLVE_VERSION_CONFLICT, was not checked as a
+	// whole, so that the schema of the adapter may not accept it.
+	ConfigFault bool
 	// ambiguous is set after RESOLVE_AMBIGUOUS, conflict after
 	// RESOLVE_VERSION_CONFLICT: its config is not checked as a whole.
 	ambiguous, conflict bool
