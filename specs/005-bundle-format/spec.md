@@ -15,7 +15,7 @@ Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "C
 | C-11 | `bundle` | packing into an OCI image layout |
 | C-12 | Scope selection | partial bundles |
 | G-08 | Rollback | immutable tags, moving the environment tag back |
-| G-12 | Promotion rules | receipt and `--promoted-from` |
+| G-12 | Promotion rules | receipt; `--promoted-from` in V1 |
 | E-06 | Checksums are mandatory | digests for every file and artifact |
 | E-07 | Verify signatures | signature on the bundle; whether it is required and verified is set per environment (spec 007) |
 | R-05 | Last valid configuration stays active | apply rules of the agent |
@@ -48,8 +48,8 @@ Out of scope:
 gwr render --platform platform/ --source groups/ \
            --gateway main --env prod --now 2027-01-15 -o out/   # directory, no network
 gwr bundle out/ --revision 3f2c1ab9e0d4 -o bundle/              # OCI image layout, no network
-gwr push bundle/ --to registry.internal/gatewright/bundles/main [--hold] [--promoted-from <dir>] \
-         [--status <repository> [--wait] [--check-agents]]
+gwr push bundle/ --to registry.internal/gatewright/bundles/main [--hold]
+         # V1: [--promoted-from <dir>] [--status <repository> [--wait] [--check-agents]]
 cosign sign --yes --key "$KEY" registry.internal/gatewright/bundles/main@sha256:...   # only with --hold
 gwr push --existing prod-3f2c1ab9e0d4 --to registry.internal/gatewright/bundles/main --platform platform/
 ```
@@ -141,7 +141,7 @@ out/
 | `partial` | `true` if rendered with `--group`, `--changed-files`, `-f` or `--context platform` (spec 001); `push` and the agent refuse partial bundles |
 | `generator` | informational |
 | `envoy` | `version`: the Envoy version the bundle was rendered and validated for, from `Gateway.spec.envoy`. The agent refuses a bundle for a newer minor version than its own Envoy (proposal, spec 004) |
-| `promotion` | copied from the `Environment`; lets `push` check promotion without reading the repository |
+| `promotion` | V1: copied from the `Environment`; lets `push` check promotion without reading the repository |
 | `signature.required` | `true` if the environment's `trust.verify.bundle.mode` is `enforce` (spec 007); `push` then uploads only with `--hold`, and the environment tag moves only through `push --existing`, which verifies the signature |
 | `status` | only if the environment lists `status` under `trust.verify`: its `mode` and the public material of its signers (spec 007, I-14), so `push --wait` verifies status records without reading the repository |
 | `referenceTime` | midnight UTC of the reference date (`gwr render --now`, spec 002); slice 0 holds from then on; informational |
@@ -245,6 +245,8 @@ The call that moves the environment tag, `push` without `--hold` or `push --exis
 
 `gwr push <bundle> --promoted-from <dir>` checks, without network access, that `<dir>` holds a receipt whose environment is listed in the bundle's `promotion.after`, whose gateway and bundle name are the same and whose revision is the same. If `promotion.after` is set, `--promoted-from` is required.
 
+**V1.** The check follows in V1 (G-12), together with `promotion` in the `Environment` (spec 001). Until then `push` does not have the option, no manifest has `promotion`, and none of the codes `PROMOTION_*` is reported. The receipt is written from the start (decided, Andreas, 2026-12-27).
+
 ## Applying a bundle
 
 The agent (spec 004) applies a bundle in this order. Any failure before step 8 leaves the gateway unchanged.
@@ -306,7 +308,7 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 5. The OCI layout has `artifactType`, the config media type and exactly one layer, carries `org.opencontainers.image.revision` and has no creation timestamp.
 6. Against a local test registry, `push` sets `prod-<revision>` and `prod`. Pushing the same bundle again uploads no blob. Pushing a different bundle under the same immutable tag fails with `PUSH_TAG_CONFLICT`.
 7. `push --existing prod-<revision> --platform <path>` moves `prod` to the earlier bundle after verifying its signature against the bundle signers of `prod`; a bundle without a valid signature fails with `PUSH_SIGNATURE_INVALID` and no tag moves.
-8. With `promotion.after: [test]`, `--promoted-from` a test receipt with the same revision passes; another revision fails with `PROMOTION_REVISION`, a receipt from `dev` with `PROMOTION_ENVIRONMENT`, no option with `PROMOTION_REQUIRED`.
+8. V1: with `promotion.after: [test]`, `--promoted-from` a test receipt with the same revision passes; another revision fails with `PROMOTION_REVISION`, a receipt from `dev` with `PROMOTION_ENVIRONMENT`, no option with `PROMOTION_REQUIRED`.
 9. `render` and `bundle` pass with networking disabled; `push`, also with `--hold` and `--existing`, contacts no host other than the registry in `--to`.
 10. Together with spec 004: a bundle with an invalid signature under `enforce`, another gateway, bundle name or environment, `partial: true`, an unknown `formatVersion`, a newer `agent.minVersion` than the agent, a newer minor version of Envoy, a missing socket or a missing credential other than a client hash is not applied, and the files on the gateway stay unchanged. A missing client hash denies only that client, and the rest of the bundle is applied.
 11. For the example in spec 002, section "Time slices" (reference date 2027-01-15), `schedule` has two entries with `at` `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`, each holding only the files that differ from the previous slice. The effective state at `2027-07-01T00:00:00Z` has the same files as `envoy/` rendered with `--now 2027-07-01`.

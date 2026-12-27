@@ -234,7 +234,7 @@ gwr push --existing prod-3f2c1ab9e0d4 --to $REPO --platform platform/   # verify
 | `hashivault://<key>` | Vault Transit key | Vault |
 | none (keyless) | none; a short-lived certificate for the CI job's identity | Fulcio and a timestamp authority or transparency log |
 
-- **`push --hold`** runs every check of spec 005 (partial bundle, revision, tag conflict, promotion), uploads blobs and manifest and sets the immutable tag. It does not move the environment tag and writes no receipt. It prints the digest and the immutable tag.
+- **`push --hold`** runs every check of spec 005 (partial bundle, revision, tag conflict; promotion in V1), uploads blobs and manifest and sets the immutable tag. It does not move the environment tag and writes no receipt. It prints the digest and the immutable tag.
 - **cosign** signs the digest, never a tag, so nothing can be swapped in between the steps. It stores the Sigstore bundle as a referrer in the same repository.
 - **`push --existing <tag> --platform <path>...`** resolves the tag and reads the environment from the bundle's manifest. It reads `trust.verify.bundle` from the `Environment` of that name among the platform inputs (spec 001) and verifies the referrers against its signers. Only if one signature is valid does it move the environment tag and write the receipt; otherwise `PUSH_SIGNATURE_INVALID`. Without `verify.bundle`, or with `mode: off`, it moves the tag without checking. The same call serves rollback (spec 005).
 - **Under `warn`** `push --existing` moves the tag also without a valid signature and reports `PUSH_SIGNATURE_INVALID` as a warning, as the agent does with `AGENT_SIGNATURE`. Otherwise an environment in `warn` could not roll back to a bundle from the time before signatures (proposal).
