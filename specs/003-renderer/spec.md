@@ -512,7 +512,7 @@ Policies do not write lines themselves. They hand result and reason to the helpe
 | `correlationId` | header `x-correlation-id` of the client, if it has at most 128 characters from `A-Z a-z 0-9 . _ : -`; otherwise the request ID |
 | `traceId` | the 32 hexadecimal digits of the trace ID in the header `traceparent` ([W3C Trace Context](https://www.w3.org/TR/trace-context/)), if the header has the form `<2>-<32>-<16>-<2>` of lower-case hexadecimal digits, possibly with more behind a further `-`, the version is not `ff` and the trace ID is not zero; otherwise the field is missing. Once Envoy takes part in tracing (O-06, V1), every request has one (decided, Andreas, 2026-12-27) |
 | `clientId`, `plan` | filter state, if a policy before it has identified the client |
-| `result`, `code`, `message`, `data` | the policy. `data` holds what is specific to it; its page in the catalog describes the fields |
+| `result`, `code`, `status`, `message`, `data` | the policy. `code` and `status` are its answer to the client, so a failure that lets the message pass has neither (decided, Andreas, 2026-12-27). `data` holds what is specific to it; its page in the catalog describes the fields |
 
 **One line per request and policy instance**, written when the policy is done, plus lines for its life cycle (`started`, `config_loaded`, `document_loaded`, `document_failed`, `stopped`):
 
