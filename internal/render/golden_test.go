@@ -92,11 +92,11 @@ func trusted(t *testing.T) func(*model.API) string {
 
 // TestGolden renders every run below testdata/render, <case>/<run>.args, and
 // compares the bundle with <run>.out and the bootstrap for the check of its
-// first slice with Envoy with <run>.check.yaml (spec 003, plan, Testing).
+// first slice with Envoy with <run>.check/slice-0.yaml (spec 003, plan, Testing).
 func TestGolden(t *testing.T) {
 	known := map[string]bool{}
 	for _, stem := range stems(t) {
-		known[stem+".args"], known[stem+".out"], known[stem+".check.yaml"] = true, true, true
+		known[stem+".args"], known[stem+".out"], known[stem+".check"] = true, true, true
 		known[filepath.Join(filepath.Dir(stem), "repo")] = true
 		t.Run(nameOf(stem), func(t *testing.T) {
 			r := readRun(t, stem)
@@ -114,7 +114,7 @@ func TestGolden(t *testing.T) {
 				t.Error("two runs give different files")
 			}
 			compareDir(t, stem+".out", got)
-			compareFile(t, stem+".check.yaml", bootstrap)
+			compareFile(t, filepath.Join(stem+".check", "slice-0.yaml"), bootstrap)
 		})
 	}
 	all, err := filepath.Glob(renderRoot + "/*/*")

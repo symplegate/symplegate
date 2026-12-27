@@ -34,7 +34,7 @@ validate() {
 "$ENVOY" --version
 fail=0
 count=0
-for f in testdata/render/*/*.check.yaml; do
+for f in testdata/render/*/*.check/slice-*.yaml; do
 	count=$((count + 1))
 	if ! validate "$f"; then
 		echo "envoy-validate: Envoy rejects $f:"
@@ -45,8 +45,8 @@ done
 
 # refuses makes a change to a bootstrap that Envoy has to reject with a text.
 refuses() {
-	sed "$2" "testdata/render/$1/prod.check.yaml" >"$dir/wrong.yaml"
-	if cmp -s "$dir/wrong.yaml" "testdata/render/$1/prod.check.yaml"; then
+	sed "$2" "testdata/render/$1/prod.check/slice-0.yaml" >"$dir/wrong.yaml"
+	if cmp -s "$dir/wrong.yaml" "testdata/render/$1/prod.check/slice-0.yaml"; then
 		echo "envoy-validate: $2 changes nothing in testdata/render/$1"
 		fail=1
 	elif validate "$dir/wrong.yaml"; then
