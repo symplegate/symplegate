@@ -139,10 +139,12 @@ func SizeLimit(c *resolve.Chain) (int64, *resolve.Instance) {
 }
 
 // SizeLimitKnown reports whether SizeLimit sees every size limit of a route:
-// none is left out or has a finding, and every adapter is known.
+// none is left out or has a finding, and no other policy could be one.
 func SizeLimitKnown(c *resolve.Chain) bool {
 	return c.Complete() && !slices.ContainsFunc(c.Instances, func(i *resolve.Instance) bool {
-		return i.Adapter == nil || i.Adapter.Name == sizeAdapter && i.Config == nil
+		im := i.Definition.Implementation.V
+		a := schema.AdapterOf(im.Type.V, im.Filter.V)
+		return a == nil || a.Name == sizeAdapter && (i.Adapter == nil || i.Config == nil)
 	})
 }
 
