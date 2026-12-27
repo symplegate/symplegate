@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/load"
 )
 
@@ -614,5 +615,55 @@ func TestRenderFiles(t *testing.T) {
 	}
 	if r.Gateway != "external" || r.Bundle != "finance" || r.Environment != "prod" || !r.Partial {
 		t.Errorf("got %+v", r)
+	}
+}
+
+// What a gateway does not take of a finished bundle, with the names, the
+// position and the suffix of each message.
+func TestLimits(t *testing.T) {
+	files := renderRepo(t)
+	files["platform/external.yaml"] = strings.Replace(files["platform/external.yaml"], "  envoy: { ", "  envoy: { maxSubscriptions: 60, ", 1)
+	files["platform/internal.prod.yaml"] = header + "kind: GatewayOverride\nmetadata: { gateway: internal, environment: prod }\nspec: { agent: { image: \"registry.example.com/agent:0.3.9\", digest: \"sha256:" + strings.Repeat("b", 64) + "\" } }\n"
+	writeRepo(t, files)
+	format := bundle.Feature{Name: "formatVersion 1", Since: "0.1.0"}
+	for _, c := range []struct {
+		name, gateway, bundle string
+		b                     Finished
+		want                  string
+	}{
+		{"all at their limit", "external", "finance", Finished{Files: 10000, Bytes: 67108864, Watched: 60, Needs: format, Version: "0.1.0"}, ""},
+		{"no version", "internal", "", Finished{Needs: format}, ""},
+		{"bytes", "external", "finance", Finished{Bytes: 67108865, Needs: format},
+			"platform/external.yaml:10:5 error BUNDLE_SIZE bundles.finance: the files of the bundle have 67108865 bytes, the agent accepts 67108864 (in prod/finance)"},
+		{"files", "internal", "", Finished{Files: 10001, Needs: format},
+			"platform/internal.yaml:5:3 error BUNDLE_SIZE apis: the bundle has 10001 files, the agent accepts 10000 (in prod)"},
+		{"both", "internal", "", Finished{Files: 10001, Bytes: 67108865, Needs: format},
+			"platform/internal.yaml:5:3 error BUNDLE_SIZE apis: the bundle has 10001 files, the agent accepts 10000 (in prod)\n" +
+				"platform/internal.yaml:5:3 error BUNDLE_SIZE apis: the files of the bundle have 67108865 bytes, the agent accepts 67108864 (in prod)"},
+		{"watched files", "external", "finance", Finished{Watched: 61, Needs: format},
+			"platform/external.yaml:7:30 error RENDER_SUBSCRIPTIONS envoy.maxSubscriptions: too low for the 61 xDS files that Envoy reads (in prod/finance)"},
+		{"watched files by default", "internal", "", Finished{Watched: 61, Needs: format},
+			"platform/internal.yaml:7:3 error RENDER_SUBSCRIPTIONS envoy: the default of maxSubscriptions is too low for the 61 xDS files that Envoy reads (in prod)"},
+		{"a later feature", "external", "trade", Finished{Needs: bundle.Feature{Name: "x", Since: "0.10.0"}, Version: "0.10.0"},
+			"platform/external.yaml:8:19 error BUNDLE_AGENT_VERSION agent.image: agent 0.1.0 is too old, x needs at least 0.10.0 (in prod/trade)"},
+		{"a later gwr", "external", "trade", Finished{Needs: format, Version: "0.3.0"},
+			"platform/external.yaml:8:19 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.1.0 is older than gwr 0.3.0, upgrade the agents first (in prod/trade)"},
+		{"a pre-release of a later gwr", "internal", "", Finished{Needs: format, Version: "0.4.0-rc.1"},
+			"platform/internal.prod.yaml:4:25 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.3.9 is older than gwr 0.4.0-rc.1, upgrade the agents first (in prod)"},
+		{"an earlier gwr", "internal", "", Finished{Needs: format, Version: "0.3.0"}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r, err := Render(renderOptions(t, []string{"groups"}), Target{Gateway: c.gateway, Bundle: c.bundle})
+			if err != nil || len(r.Slices) == 0 {
+				t.Fatal(err, r)
+			}
+			var got []string
+			for _, f := range r.Limits(c.b) {
+				got = append(got, fmt.Sprintf("%s:%d:%d %s %s %s", f.File, f.Line, f.Column, f.Severity, f.Code, f.Message))
+			}
+			if s := strings.Join(got, "\n"); s != c.want {
+				t.Errorf("got\n%s\nwant\n%s", s, c.want)
+			}
+		})
 	}
 }

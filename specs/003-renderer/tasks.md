@@ -8,7 +8,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [x] Kind `Gateway`: schema, platform kind in spec 001 and `GatewayOverride` (group "Gateway" of the tasks of spec 011)
 - [x] Defaults of the `Gateway` that the renderer reads
 - [x] Findings `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`
-- [ ] Exit code 2 for an unknown `--gateway` or `--env`
+- [x] Exit code 2 for an unknown `--gateway` or `--env`
 - [x] Names: joining, shortening, uniqueness; property test
 - [x] Canonical YAML from proto messages; determinism test
 - [x] `API_ROUTE_PATH` in `gwr validate`
@@ -55,8 +55,8 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [x] Lifecycle headers and `410 api_sunset`, as a SOAP fault if the default route has `gwr-soap-fault`; an API that is gone leaves nothing else in the slice
 - [x] All slices, differences, `schedule`; consistency test against runs with `--now`
 - [x] Manifest: artifacts (Wasm modules), services, credentials, `agent.minVersion`, fields from `Environment`
-- [ ] `BUNDLE_AGENT_VERSION` and `BUNDLE_AGENT_BEHIND`
-- [ ] `RENDER_SUBSCRIPTIONS`, `BUNDLE_SIZE`
+- [x] `BUNDLE_AGENT_VERSION` and `BUNDLE_AGENT_BEHIND`
+- [x] `RENDER_SUBSCRIPTIONS`, `BUNDLE_SIZE`
 
 ## Command and validation
 

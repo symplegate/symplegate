@@ -247,6 +247,11 @@ func TestGolden(t *testing.T) {
 	}
 }
 
+// withoutCase are the codes of gwr render that no case can hold: a test
+// binary has no version, and the smallest bundle that is too large has 64 MiB.
+// TestLimits and TestRenderSize cover them.
+var withoutCase = []finding.Code{"BUNDLE_AGENT_BEHIND", "BUNDLE_SIZE"}
+
 // Every code that gwr defines has a case whose report contains that code
 // and no other (acceptance criterion 2 of specs 001 and 002).
 func TestEveryDefinedCodeHasACase(t *testing.T) {
@@ -268,33 +273,52 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 			}
 		}
 	}
+	line := regexp.MustCompile(`(?m)^\S+:\d+:\d+: (?:error|warning|info) ([A-Z0-9_]+) `)
+	for _, r := range renderRuns(t) {
+		text, err := os.ReadFile(r.stem + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		codes := map[string]bool{}
+		for _, m := range line.FindAllStringSubmatch(string(text), -1) {
+			codes[m[1]] = true
+		}
+		if len(codes) == 1 {
+			for code := range codes {
+				covered[finding.Code(code)] = true
+			}
+		}
+	}
 	for _, code := range finding.Defined() {
-		if !covered[code] {
+		if !covered[code] && !slices.Contains(withoutCase, code) {
 			t.Errorf("%s has no case whose expected.json contains only that code", code)
 		}
 	}
 }
 
-// later are the codes in the tables of specs 003, 008 and 011 that a later
-// part of the renderer, of the rulesets or of the workload adds.
+// later are the codes in the tables of specs 005, 008 and 011 that a later
+// command or a later part of the rulesets or of the workload adds.
 var later = []finding.Code{
-	"RENDER_SUBSCRIPTIONS",
+	"BUNDLE_PATH", "BUNDLE_NAME", "BUNDLE_UNLISTED_FILE", "BUNDLE_DIGEST", "BUNDLE_SCHEDULE", "BUNDLE_FORMAT",
+	"BUNDLE_PARTIAL", "BUNDLE_REVISION_MISSING",
+	"PUSH_TAG_CONFLICT", "PUSH_SIGNATURE_REQUIRED", "PUSH_AGENT_VERSION", "PUSH_SIGNATURE_INVALID", "PUSH_STATUS_SIGNATURE",
+	"PROMOTION_REQUIRED", "PROMOTION_RECEIPT", "PROMOTION_ENVIRONMENT", "PROMOTION_REVISION",
 	"API_DOCUMENT_INVALID", "API_VERSION_DUPLICATE", "RULESET_EXPRESSION", "RULESET_OPENAPI", "RULESET_NO_MATCH",
 	"RULE_VIOLATED", "RULE_FAILED", "RULE_NEEDS_BASE", "EXEMPTION_FORM",
 	"WORKLOAD_SECRET_STORE", "WORKLOAD_ENV_SIZE",
 }
 
-// The codes in the tables of specs 001, 002, 003, 008 and 011 are the codes gwr
-// defines, except those that come later, so a code that a spec names but no
-// rule reports, or one that gwr reports but no spec lists, fails (acceptance
-// criterion 2 of specs 001 and 002).
+// The codes in the tables of specs 001, 002, 003, 005, 008 and 011 are the
+// codes gwr defines, except those that come later, so a code that a spec
+// names but no rule reports, or one that gwr reports but no spec lists, fails
+// (acceptance criterion 2 of specs 001 and 002).
 func TestSpecCodesAreDefined(t *testing.T) {
 	row := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| (?:error|warning|info|error or warning) \\|")
 	inSpec := map[finding.Code]string{}
 	for _, spec := range []struct {
 		dir   string
 		codes int
-	}{{"001-resource-model", 56}, {"002-policy-resolution", 32}, {"003-renderer", 14}, {"008-api-governance", 11}, {"011-workload", 14}} {
+	}{{"001-resource-model", 56}, {"002-policy-resolution", 32}, {"003-renderer", 14}, {"005-bundle-format", 20}, {"008-api-governance", 11}, {"011-workload", 14}} {
 		data, err := os.ReadFile("../../specs/" + spec.dir + "/spec.md")
 		if err != nil {
 			t.Fatal(err)

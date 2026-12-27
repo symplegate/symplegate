@@ -7,8 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/changed"
 	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/gateway"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
@@ -172,4 +174,71 @@ func listOf(noun string, names []string) string {
 		noun += "s"
 	}
 	return noun + " " + strings.Join(names, ", ")
+}
+
+// The codes that only gwr render reports, because they need the finished
+// bundle.
+var (
+	codeRenderSubscriptions = finding.Define("RENDER_SUBSCRIPTIONS")
+	codeBundleSize          = finding.Define("BUNDLE_SIZE")
+	codeBundleAgentVersion  = finding.Define("BUNDLE_AGENT_VERSION")
+	codeBundleAgentBehind   = finding.Define("BUNDLE_AGENT_BEHIND")
+)
+
+// Finished is what Limits needs to know of a finished bundle.
+type Finished struct {
+	// Files is how many files the bundle has besides its manifest, which is
+	// not in the layer that the agent unpacks, and Bytes how many bytes they
+	// have together.
+	Files, Bytes int
+	// Watched is the most files that Envoy watches at once.
+	Watched int
+	// Needs is the feature that needs the newest agent.
+	Needs bundle.Feature
+	// Version is the release of gwr, "" for another build.
+	Version string
+}
+
+// Limits returns what the gateway does not take of a finished bundle (spec
+// 003, File subscriptions; spec 005, Findings).
+func (r *Rendering) Limits(b Finished) []finding.Finding {
+	g := r.gateway
+	in := " (in " + r.Environment
+	if g.HasBundle {
+		in += "/" + r.Bundle
+	}
+	in += ")"
+	var out []finding.Finding
+	add := func(code finding.Code, n *source.Node, format string, args ...any) {
+		f := at(code, n, nil, format, args...)
+		f.Message += in
+		out = append(out, f)
+	}
+	if v := g.Envoy.V.MaxSubscriptions; int64(b.Watched) > gateway.MaxSubscriptions(g.Gateway) {
+		if v.Set() {
+			add(codeRenderSubscriptions, v.Node, "%s: too low for the %d xDS files that Envoy reads", v.Path, b.Watched)
+		} else {
+			add(codeRenderSubscriptions, g.Envoy.Key, "%s: the default of maxSubscriptions is too low for the %d xDS files that Envoy reads", g.Envoy.Path, b.Watched)
+		}
+	}
+	key, path := g.APIs.Key, g.APIs.Path
+	if g.HasBundle {
+		x := g.Bundles.V[r.Bundle]
+		key, path = x.Key, x.Path
+	}
+	if b.Bytes > bundle.MaxBytes {
+		add(codeBundleSize, key, "%s: the files of the bundle have %d bytes, the agent accepts %d", path, b.Bytes, bundle.MaxBytes)
+	}
+	if b.Files > bundle.MaxFiles {
+		add(codeBundleSize, key, "%s: the bundle has %d files, the agent accepts %d", path, b.Files, bundle.MaxFiles)
+	}
+	image := g.Agent.V.Image
+	switch agent := gateway.Tag(image.V); {
+	case bundle.Compare(agent, b.Needs.Since) < 0:
+		add(codeBundleAgentVersion, image.Node, "%s: agent %s is too old, %s needs at least %s", image.Path, agent, b.Needs.Name, b.Needs.Since)
+	case b.Version != "" && bundle.Compare(agent, b.Version) < 0:
+		add(codeBundleAgentBehind, image.Node, "%s: agent %s is older than gwr %s, upgrade the agents first", image.Path, agent, b.Version)
+		out[len(out)-1].Severity = finding.Warning
+	}
+	return finding.Sort(out)
 }

@@ -1,0 +1,2 @@
+platform/gateways/main.yaml:7:148: error RENDER_SUBSCRIPTIONS envoy.maxSubscriptions: too low for the 4 xDS files that Envoy reads (in prod)
+1 error, 0 warnings in 3 files (gateway: main; environment: prod)

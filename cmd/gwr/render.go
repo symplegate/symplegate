@@ -193,6 +193,16 @@ func writeBundle(r *validate.Rendering, out, checks *outdir.Dir, finish func() e
 	if err != nil {
 		return err
 	}
+	size := 0
+	for _, data := range b.Files {
+		size += len(data)
+	}
+	r.Findings = finding.Sort(append(r.Findings, r.Limits(validate.Finished{
+		Files: len(b.Files), Bytes: size, Watched: b.Watched, Needs: bundle.MinAgent(b.Manifest), Version: release,
+	})...))
+	if fails(finding.Count(r.Findings), false) {
+		return finish()
+	}
 	for _, path := range slices.Sorted(maps.Keys(b.Files)) {
 		if err := out.Write(path, b.Files[path]); err != nil {
 			return err

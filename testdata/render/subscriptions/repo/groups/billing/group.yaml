@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: billing@example.com
+  apis:
+    main: { host: billing.example.com, upstream: http://10.0.0.1 }

@@ -272,3 +272,30 @@ func TestRenderPreviewFiles(t *testing.T) {
 		}
 	}
 }
+
+// A bundle that no agent accepts is not written, and one mistake more is
+// reported before.
+func TestRenderSize(t *testing.T) {
+	if testing.Short() {
+		t.Skip("reads 68 MiB")
+	}
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(renderRoot+"/schedule/repo")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	document, err := os.ReadFile("groups/billing/api/pfade.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := "# " + strings.Repeat("x", 1021) + "\n"
+	write(t, "groups/billing/api/pfade.yaml", string(document)+strings.Repeat(line, 68<<10))
+	exit, got := gwrRender(t, "", "--gateway", "main", "--bundle", "billing", "--env", "prod", "-o", "out", "--validation-dir", "check")
+	if exit != exitFindings || !strings.Contains(got, ": error BUNDLE_SIZE bundles.billing: the files of the bundle have 71") ||
+		!strings.Contains(got, " bytes, the agent accepts 67108864 (in prod/billing)\n1 error, ") {
+		t.Errorf("exit code %d, got\n%s", exit, got)
+	}
+	if exists("out") || exists("check") {
+		t.Errorf("out exists: %t, check exists: %t", exists("out"), exists("check"))
+	}
+}
