@@ -1,0 +1,184 @@
+# /etc/envoy/generated/lds.yaml
+#
+# All listeners of the gateway. This file changes when a group with APIs is added
+# or removed, not when a policy, a limit or a route changes.
+resources:
+
+  # Public listener: one HCM without policies. Its routes select the group by Host.
+  - "@type": type.googleapis.com/envoy.config.listener.v3.Listener
+    name: gwr---ingress
+    address:
+      socket_address: { address: 0.0.0.0, port_value: 8080 }
+    filter_chains:
+      - filters:
+          - name: envoy.filters.network.http_connection_manager
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+              stat_prefix: gwr---ingress
+              rds:
+                route_config_name: gwr---ingress
+                config_source:
+                  resource_api_version: V3
+                  path_config_source: { path: /etc/envoy/generated/rds/gwr---ingress.yaml }
+              http_filters:
+                - name: envoy.filters.http.router
+                  typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router }
+
+  # Group tenant-a: an internal listener. It has no port and is reached only through
+  # the cluster hcm---tenant-a. Its HCM holds 32 empty slots and the router. What runs
+  # in a slot is set per virtual host and route in rds/tenant-a.yaml.
+  - "@type": type.googleapis.com/envoy.config.listener.v3.Listener
+    name: tenant-a
+    internal_listener: {}
+    filter_chains:
+      - filters:
+          - name: envoy.filters.network.http_connection_manager
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+              stat_prefix: tenant-a
+              rds:
+                route_config_name: tenant-a
+                config_source:
+                  resource_api_version: V3
+                  path_config_source: { path: /etc/envoy/generated/rds/tenant-a.yaml }
+              http_filters:
+                - { name: slot-01, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-02, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-03, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-04, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-05, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-06, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-07, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-08, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-09, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-10, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-11, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-12, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-13, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-14, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-15, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-16, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-17, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-18, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-19, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-20, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-21, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-22, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-23, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-24, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-25, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-26, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-27, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-28, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-29, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-30, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-31, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-32, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - name: envoy.filters.http.router
+                  typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router }
+
+  # Group tenant-b: an internal listener. It has no port and is reached only through
+  # the cluster hcm---tenant-b. Its HCM holds 32 empty slots and the router. What runs
+  # in a slot is set per virtual host and route in rds/tenant-b.yaml.
+  - "@type": type.googleapis.com/envoy.config.listener.v3.Listener
+    name: tenant-b
+    internal_listener: {}
+    filter_chains:
+      - filters:
+          - name: envoy.filters.network.http_connection_manager
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+              stat_prefix: tenant-b
+              rds:
+                route_config_name: tenant-b
+                config_source:
+                  resource_api_version: V3
+                  path_config_source: { path: /etc/envoy/generated/rds/tenant-b.yaml }
+              http_filters:
+                - { name: slot-01, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-02, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-03, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-04, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-05, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-06, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-07, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-08, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-09, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-10, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-11, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-12, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-13, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-14, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-15, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-16, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-17, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-18, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-19, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-20, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-21, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-22, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-23, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-24, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-25, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-26, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-27, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-28, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-29, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-30, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-31, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-32, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - name: envoy.filters.http.router
+                  typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router }
+
+  # Group tenant-c: an internal listener. It has no port and is reached only through
+  # the cluster hcm---tenant-c. Its HCM holds 32 empty slots and the router. What runs
+  # in a slot is set per virtual host and route in rds/tenant-c.yaml.
+  - "@type": type.googleapis.com/envoy.config.listener.v3.Listener
+    name: tenant-c
+    internal_listener: {}
+    filter_chains:
+      - filters:
+          - name: envoy.filters.network.http_connection_manager
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+              stat_prefix: tenant-c
+              rds:
+                route_config_name: tenant-c
+                config_source:
+                  resource_api_version: V3
+                  path_config_source: { path: /etc/envoy/generated/rds/tenant-c.yaml }
+              http_filters:
+                - { name: slot-01, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-02, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-03, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-04, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-05, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-06, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-07, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-08, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-09, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-10, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-11, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-12, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-13, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-14, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-15, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-16, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-17, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-18, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-19, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-20, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-21, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-22, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-23, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-24, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-25, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-26, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-27, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-28, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-29, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-30, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-31, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - { name: slot-32, typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig } }
+                - name: envoy.filters.http.router
+                  typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router }

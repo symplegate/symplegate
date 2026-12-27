@@ -5,6 +5,7 @@
 | [concept.md](concept.md) | feature wishlist, policy format, resource model, policy enforcement, API governance, delivery, components and repository structure, open decisions |
 | [runtime/TECHNICAL_SPECIFICATION.md](runtime/TECHNICAL_SPECIFICATION.md) | runtime model: one Envoy, public listener, one HCM per domain via loopback (hairpin), file-based xDS |
 | [runtime/envoy-two-stage-multi-hcm-example.yaml](runtime/envoy-two-stage-multi-hcm-example.yaml) | working example of the two-stage setup |
+| [runtime/envoy-slots-example/](runtime/envoy-slots-example/README.md) | the same example in the design of spec 003: internal listeners, slots, one file per route configuration |
 
 `concept.md` is the authoritative version of the concept. Changes are made here in the repository via pull request.
 

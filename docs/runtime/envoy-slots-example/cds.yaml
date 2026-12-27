@@ -1,0 +1,73 @@
+# /etc/envoy/generated/cds.yaml
+#
+# Clusters: one hairpin cluster per group and one upstream cluster per API.
+resources:
+
+  # Hairpin: from the public listener to the internal listener of a group. The
+  # address is the name of the listener, not a port. Envoy limits a cluster to 1024
+  # connections and requests by default; the hairpin lifts that, so only the limits
+  # of the upstream cluster count.
+  - "@type": type.googleapis.com/envoy.config.cluster.v3.Cluster
+    name: hcm---tenant-a
+    type: STATIC
+    circuit_breakers:
+      thresholds: [{ max_connections: 4294967295, max_pending_requests: 4294967295, max_requests: 4294967295 }]
+    load_assignment:
+      cluster_name: hcm---tenant-a
+      endpoints:
+        - lb_endpoints:
+            - endpoint: { address: { envoy_internal_address: { server_listener_name: tenant-a } } }
+
+  - "@type": type.googleapis.com/envoy.config.cluster.v3.Cluster
+    name: hcm---tenant-b
+    type: STATIC
+    circuit_breakers:
+      thresholds: [{ max_connections: 4294967295, max_pending_requests: 4294967295, max_requests: 4294967295 }]
+    load_assignment:
+      cluster_name: hcm---tenant-b
+      endpoints:
+        - lb_endpoints:
+            - endpoint: { address: { envoy_internal_address: { server_listener_name: tenant-b } } }
+
+  - "@type": type.googleapis.com/envoy.config.cluster.v3.Cluster
+    name: hcm---tenant-c
+    type: STATIC
+    circuit_breakers:
+      thresholds: [{ max_connections: 4294967295, max_pending_requests: 4294967295, max_requests: 4294967295 }]
+    load_assignment:
+      cluster_name: hcm---tenant-c
+      endpoints:
+        - lb_endpoints:
+            - endpoint: { address: { envoy_internal_address: { server_listener_name: tenant-c } } }
+
+  # Upstreams: one cluster per API, named after group and API. Two APIs with the
+  # same upstream still have two clusters.
+  - "@type": type.googleapis.com/envoy.config.cluster.v3.Cluster
+    name: upstream---tenant-a---app-a
+    type: STRICT_DNS
+    connect_timeout: 5s
+    load_assignment:
+      cluster_name: upstream---tenant-a---app-a
+      endpoints:
+        - lb_endpoints:
+            - endpoint: { address: { socket_address: { address: httpbin.org, port_value: 80 } } }
+
+  - "@type": type.googleapis.com/envoy.config.cluster.v3.Cluster
+    name: upstream---tenant-b---app-b
+    type: STRICT_DNS
+    connect_timeout: 5s
+    load_assignment:
+      cluster_name: upstream---tenant-b---app-b
+      endpoints:
+        - lb_endpoints:
+            - endpoint: { address: { socket_address: { address: httpbin.org, port_value: 80 } } }
+
+  - "@type": type.googleapis.com/envoy.config.cluster.v3.Cluster
+    name: upstream---tenant-c---app-c
+    type: STRICT_DNS
+    connect_timeout: 5s
+    load_assignment:
+      cluster_name: upstream---tenant-c---app-c
+      endpoints:
+        - lb_endpoints:
+            - endpoint: { address: { socket_address: { address: httpbin.org, port_value: 80 } } }
