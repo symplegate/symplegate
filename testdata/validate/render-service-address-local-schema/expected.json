@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 16,
+      "column": 5,
+      "message": "implementation.local: digest is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 16,
+      "column": 21,
+      "message": "implementation.local.image: must be a string"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

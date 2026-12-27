@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/gateway"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/render"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -12,8 +13,9 @@ import (
 // The codes of what cannot be rendered whatever gateway serves an API (spec
 // 003, Findings).
 var (
-	codeRenderOrder    = finding.Define("RENDER_ORDER")
-	codeRenderConflict = finding.Define("RENDER_CONFLICT")
+	codeRenderOrder          = finding.Define("RENDER_ORDER")
+	codeRenderConflict       = finding.Define("RENDER_CONFLICT")
+	codeRenderServiceAddress = finding.Define("RENDER_SERVICE_ADDRESS")
 )
 
 // renderProblems returns what keeps the route chains of the APIs from being
@@ -27,6 +29,13 @@ func renderProblems(visits []visit) []chainProblem {
 		}
 		if v.api.Gone {
 			continue
+		}
+		for _, c := range v.api.Chains {
+			for _, i := range c.Instances {
+				if p := addressProblem(i); p != nil {
+					add(chainProblem{Problem: p, group: v.group, api: v.api.API, chain: c, from: v.from, ended: v.ended(c)})
+				}
+			}
 		}
 		for _, c := range render.Clashes(v.api) {
 			problem := orderProblem
@@ -81,6 +90,20 @@ func conflictProblem(c render.Clash) *resolve.Problem {
 		Places:   []resolve.Place{later.ReferencePlace(text(c.Later, c.First)), first.ReferencePlace(text(c.First, c.Later))},
 		About:    func(*model.Group) string { return text(c.Later, c.First) },
 		Bindings: bindingsOf(later, first),
+	}
+}
+
+// addressProblem reports a policy whose service runs outside the pods: no
+// environment can state the address of one yet.
+func addressProblem(i *resolve.Instance) *resolve.Problem {
+	d := i.Definition.Implementation
+	if d.V.Type.V != model.TypeExtProc || gateway.LocalUnknown(i.Definition) || d.V.Local.Node != nil || !d.V.Service.Set() {
+		return nil
+	}
+	text := "policy " + i.ID + " calls the service " + quote(d.V.Service.V) + ", which has no local block and no address in the environment"
+	return &resolve.Problem{
+		Code: codeRenderServiceAddress, Severity: finding.Error, Policy: i.ID, Bindings: bindingsOf(i.Entries[0]),
+		Places: []resolve.Place{i.Entries[0].ReferencePlace(text)}, About: func(*model.Group) string { return text },
 	}
 }
 

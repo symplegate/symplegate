@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: log, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request, response]
+    defaultPhase: { request: custom, response: post-upstream }
+    capabilities: []
+    configSchema: { type: object, properties: { note: { type: string } } }
+  implementation: 
+    type: extProc
+    service: log
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders, responseHeaders]
+    local: { image: registry.internal/log:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

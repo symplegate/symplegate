@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata: { group: billing, environment: prod }
+spec:
+  apis:
+    orders:
+      policies:
+        - { ref: gwr-size-limit@1, config: { maxRequestBytes: 209715200 } }
+        - { ref: acme@1 }

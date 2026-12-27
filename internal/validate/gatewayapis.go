@@ -10,12 +10,13 @@ import (
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/render"
 	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
 // The codes of the rules on the APIs behind a gateway (spec 003, Selecting
-// the APIs, and spec 011, Findings).
+// the APIs and Findings, and spec 011, Findings).
 var (
 	codeGatewayGroupNotListed = finding.Define("GATEWAY_GROUP_NOT_LISTED")
 	codeGatewayAPIUnserved    = finding.Define("GATEWAY_API_UNSERVED")
@@ -23,6 +24,8 @@ var (
 	codeGatewayBundleOverlap  = finding.Define("GATEWAY_BUNDLE_OVERLAP")
 	codeGatewayServiceMissing = finding.Define("GATEWAY_SERVICE_MISSING")
 	codeGatewaySource         = finding.Define("GATEWAY_SOURCE")
+	codeRenderConfigSize      = finding.Define("RENDER_CONFIG_SIZE")
+	codeRenderServiceBudget   = finding.Define("RENDER_SERVICE_BUDGET")
 )
 
 // servingGateway is a gateway that selects a known set of APIs, in one
@@ -126,8 +129,9 @@ func sources(v *index.GatewayVariant) []string {
 // gatewayProblems judges the gateways that select an API of an environment:
 // whether they serve it and in which bundles, at the validation date, and in
 // every slice whether their pods run the services and may load the modules
-// of its route chains (spec 011, When a rule runs).
-func gatewayProblems(ix *index.Index, ctx *index.RuleContext, visits []visit) []chainProblem {
+// of its route chains, and whether the services get what they need (spec 011,
+// When a rule runs). packed is where a file lies below those of its group.
+func gatewayProblems(ix *index.Index, ctx *index.RuleContext, visits []visit, packed func(string) string) []chainProblem {
 	gateways := servingGateways(ix, ctx)
 	if len(gateways) == 0 {
 		return nil
@@ -158,7 +162,7 @@ func gatewayProblems(ix *index.Index, ctx *index.RuleContext, visits []visit) []
 				}
 				for _, c := range v.api.Chains {
 					for _, i := range c.Instances {
-						for _, problem := range p.problems(i) {
+						for _, problem := range slices.Concat(p.problems(i), p.serviceProblems(ix, v.api, c, i, packed)) {
 							add(chainProblem{Problem: problem, group: v.group, api: a, chain: c, from: v.from, ended: v.ended(c), selector: x.selector, gateway: p.GatewayVariant})
 						}
 					}
@@ -256,6 +260,75 @@ func (p *pods) judge(first *resolve.Entry, d *model.PolicyDefinition) []*resolve
 	}
 	outside := "the module of definition " + name + " lies outside the sources of gateway " + p.ID.Name
 	return append(out, problem(codeGatewaySource, outside, outside, at))
+}
+
+// serviceProblems judges what a service gets from the pods on a route: its
+// document and the bodies that it reads.
+func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain, i *resolve.Instance, packed func(string) string) []*resolve.Problem {
+	if i.Definition.Implementation.V.Type.V != model.TypeExtProc {
+		return nil
+	}
+	problem := func(code finding.Code, first *resolve.Entry, text string, in resolve.Place) *resolve.Problem {
+		in.Units = p.Units
+		return &resolve.Problem{
+			Code: code, Severity: finding.Error, Bindings: bindingsOf(first),
+			Places: []resolve.Place{first.ReferencePlace(text), in}, About: func(*model.Group) string { return text },
+		}
+	}
+	apis := func(text string) resolve.Place {
+		return resolve.Place{Node: p.APIs.Key, Text: p.APIs.Path + ": " + text, Parts: []*source.Node{p.APIs.Node}}
+	}
+	var out []*resolve.Problem
+	m := render.Model{Gateway: p.Gateway, Environment: ix.Environments[ix.Env], Files: map[string]string{}}
+	for _, file := range filesOf(i.Config) {
+		m.Files[file] = packed(file)
+	}
+	if m.Environment != nil && render.DocumentTooLong(m, a, c, i) {
+		out = append(out, problem(codeRenderConfigSize, i.Entries[0],
+			"the document that gateway "+p.ID.Name+" passes to policy "+i.ID+" is longer than 16 KiB",
+			apis("the document for definition "+i.Definition.ID.Name+"@"+i.Definition.ID.Version+" is longer than 16 KiB")))
+	}
+	s, ok := gateway.Service(i.Definition)
+	if !ok || !slices.Contains(p.services, s) || !render.ReadsRequests(i) {
+		return out
+	}
+	budget := gateway.Budget(ix, p.Gateway, s)
+	limit, by := render.SizeLimit(c)
+	if budget == 0 || limit <= budget {
+		return out
+	}
+	first, than := i.Entries[0], "the 1 MiB that a route without a size limit lets through"
+	if by != nil {
+		first, than = by.Entries[0], "the size limit of the route"
+		if v := by.Config.Props["maxRequestBytes"]; v != nil && v.Entry != nil {
+			first = v.Entry
+		}
+	}
+	const large = "a policy of an API lets through larger bodies than the service "
+	at := apis(large + quote(s) + " can hold")
+	if own := p.Resources.V.Services.V[s]; own.V != nil && own.V.Memory.Node != nil {
+		at = resolve.Place{Node: own.V.Memory.Node, Text: own.V.Memory.Path + ": " + large + "can hold", Parts: []*source.Node{own.V.Memory.Node}}
+	}
+	return append(out, problem(codeRenderServiceBudget, first,
+		"the service "+quote(s)+" of gateway "+p.ID.Name+" can hold a quarter of its memory, which is less than "+than, at))
+}
+
+// filesOf returns the files that a config names, nil for one with an error.
+func filesOf(v *resolve.Value) []string {
+	if v == nil {
+		return nil
+	}
+	var out []string
+	if v.File != "" {
+		out = append(out, v.File)
+	}
+	for _, p := range v.Props {
+		out = append(out, filesOf(p)...)
+	}
+	for _, item := range v.Items {
+		out = append(out, filesOf(item)...)
+	}
+	return out
 }
 
 // apiUnserved warns about an API that no gateway selects in any environment

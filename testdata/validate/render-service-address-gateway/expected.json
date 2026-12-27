@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_SERVICE_ADDRESS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 18,
+      "message": "apis.orders.policies[0].ref: policy acme calls the service \"acme\", which has no local block and no address in the environment on billing:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

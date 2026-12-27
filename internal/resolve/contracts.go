@@ -29,9 +29,9 @@ type Contract struct {
 	Limit *Limit
 }
 
-// contractsAt returns the contracts that grant access to an API at a date,
+// Granted returns the contracts that grant access to an API at a date,
 // in the order of their clients.
-func (r *Resolver) contractsAt(a *model.API, at time.Time) []*Contract {
+func (r *Resolver) Granted(a *model.API, at time.Time) []*Contract {
 	if r.contracts == nil {
 		r.contracts = map[*model.API][]*Contract{}
 		for _, c := range r.ix.Contracts {

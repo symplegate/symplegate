@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_CONFIG_SIZE",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 11,
+      "column": 18,
+      "message": "apis.offers.policies[0].ref: the document that gateway main passes to policy acme is longer than 16 KiB on sales:offers default (in prod/sales)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 6
+  }
+}

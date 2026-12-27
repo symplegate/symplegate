@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_SERVICE_BUDGET",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 18,
+      "message": "apis.orders.policies[0].ref: the service \"acme\" of gateway main can hold a quarter of its memory, which is less than the 1 MiB that a route without a size limit lets through on billing:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

@@ -75,6 +75,8 @@ type files struct {
 	// refs holds the paths that the references of each followed document
 	// name, for namedBy.
 	refs map[followKey][]load.Resolved
+	// packs holds the results of packed.
+	packs map[string]string
 	// namedBy holds the documents that name each file of the inventory,
 	// directly or through documents, and namedAt the same by the absolute
 	// path a value or reference names, also for a file the inventory does
@@ -106,6 +108,7 @@ func collectFiles(b *index.Built) (*files, error) {
 		followed:     map[followKey]bool{},
 		certificates: map[string]trust.CertificatesProblem{},
 		refs:         map[followKey][]load.Resolved{},
+		packs:        map[string]string{},
 		namedBy:      map[*load.File][]walkDoc{},
 		namedAt:      map[string][]walkDoc{},
 		starts:       map[string][]docStart{},
@@ -390,6 +393,43 @@ func (f *files) lookup(n *source.Node) (load.Resolved, bool) {
 		return res, false
 	}
 	return res, true
+}
+
+// packed returns where a file that a config names lies below the files of a
+// group (spec 005, Validator data), "" for one that was not read.
+func (f *files) packed(abs string) string {
+	if at, ok := f.packs[abs]; ok {
+		return at
+	}
+	var from followKey
+	for k := range f.followed {
+		// A piped resource may name the file as well, which follows it further
+		// than an input does.
+		if k.abs == abs && (from.abs == "" || k.in != nil) {
+			from = k
+		}
+	}
+	all := map[string][]byte{}
+	var collect func(followKey)
+	collect = func(k followKey) {
+		name := filepath.ToSlash(k.abs)
+		if _, ok := all[name]; ok || !f.followed[k] {
+			return
+		}
+		all[name] = f.content[k.abs]
+		for _, r := range f.refs[k] {
+			if r.Problem == load.PathOK {
+				collect(followKey{r.Abs, k.in})
+			}
+		}
+	}
+	collect(from)
+	at := ""
+	if len(all) > 0 {
+		at, _ = document.Pack(filepath.ToSlash(abs), all)
+	}
+	f.packs[abs] = at
+	return at
 }
 
 // where writes the position of a node for the line of exit code 2, which

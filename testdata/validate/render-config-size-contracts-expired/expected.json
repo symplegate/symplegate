@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "CONTRACT_EXPIRED",
+      "severity": "warning",
+      "file": "groups/billing/contracts/app-0.yaml",
+      "line": 3,
+      "column": 78,
+      "message": "expires: the contract expired at the end of 2027-05-31 and grants no access"
+    },
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "apis.orders.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 2,
+    "files": 6
+  }
+}
