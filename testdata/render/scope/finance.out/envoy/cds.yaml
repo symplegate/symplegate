@@ -1,0 +1,39 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "circuit_breakers":
+      "thresholds":
+        - "max_connections": 4294967295
+          "max_pending_requests": 4294967295
+          "max_requests": 4294967295
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "hcm---billing"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "envoy_internal_address":
+                    "server_listener_name": "billing"
+    "name": "hcm---billing"
+    "type": "STATIC"
+    "typed_extension_protocol_options":
+      "envoy.extensions.upstreams.http.v3.HttpProtocolOptions":
+        "@type": "type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions"
+        "common_http_protocol_options":
+          "max_headers_count": 1000
+          "max_response_headers_kb": 8192
+        "explicit_http_config":
+          "http_protocol_options": {}
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "upstream---billing---main"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "10.0.0.1"
+                    "port_value": 80
+    "name": "upstream---billing---main"
+    "type": "STATIC"

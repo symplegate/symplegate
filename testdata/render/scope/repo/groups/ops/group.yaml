@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: ops }
+spec:
+  owner: ops@example.com
+  clients: { ops-app: {} }
+  apis:
+    main:
+      host: ops.example.com
+      upstream: http://10.0.0.3
+      labels: { exposure: internal }
+      policies: [{ ref: gwr-ip-allow-list@1, config: { allow: [10.0.0.0/8] } }]
