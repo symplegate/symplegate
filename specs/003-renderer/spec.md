@@ -607,9 +607,9 @@ A crashed module or an unreachable service writes nothing. Envoy therefore write
 
 ## API lifecycle
 
-The headers of spec 008 (`Deprecation`, `Sunset`, `Link`) are set with `response_headers_to_add` at the API's virtual host **on the public listener**. There they also appear on answers that a policy creates, e.g. `401` (tested); spec 008 had assumed that they would be missing.
+The headers of spec 008 (`Deprecation`, `Sunset`, `Link`) are set with `response_headers_to_add` at the API's virtual host **on the public listener**. They appear on every answer for which Envoy found the API by its host: answers of the backend with any status, of policies, redirects, preflight answers, `503 upstream_unavailable`, SOAP faults and `410`. They are missing where Envoy answers before it looks for the API, e.g. `400` for `%2F` in the path, `431` for headers that are too large and `503 gateway_overloaded`, and on `404 unknown_host`. Scripts in a browser see them only if `exposeHeaders` of `gwr-cors` names them; `gwr` does not add them there (tested, except for the browser; decided, Andreas, 2026-12-27).
 
-An API with `gone: true` has no virtual host in its group. Its public virtual host answers `410` with the code `api_sunset` through a `direct_response`, with the same headers. No policy runs and no backend is contacted (tested). The model still contains the chain of the API's default route (spec 002), which decides only about the format of the answer (see SOAP faults).
+An API with `gone: true` has no virtual host in its group. Its public virtual host answers `410` with the code `api_sunset` through a `direct_response`, with the same headers. No policy runs and no backend is contacted (tested). The model still contains the chain of the API's default route (spec 002), which decides only about the format of the answer (see SOAP faults). It has no cluster for its upstream and no SDS file either, and none of its policies adds a cluster, module, service, file or credential to this slice. If it was the last API of its group, the group has no listener, no hairpin cluster and no route file. The only route of its public virtual host matches the prefix `/` and has the metadata for SOAP faults if the default route has `gwr-soap-fault` (decided, Andreas, 2026-12-27).
 
 ## Error format
 
@@ -717,7 +717,7 @@ The gateway itself always answers with JSON, also on routes with WSDL validation
 The files are canonical YAML (spec 005) (decided, Andreas, 2026-12-26):
 
 - A resource is written with the field names of the proto files (`filter_chains`, not `filterChains`), its type as `"@type"`, enum values by name and durations as seconds, e.g. `15s`.
-- A field that `gwr` does not set is left out. Every value that this spec states is written, also if it is Envoy's default, e.g. `connect_timeout: 5s` on every cluster, `timeout: 15s` and `use_remote_address: false`. The exceptions are fields for which Protobuf does not tell unset from zero: `xff_num_trusted_hops` is missing with `trustedProxies: 0`, `response_code` with a redirect of the status `301`, and `max_tokens` in the default bucket of `gwr.contract_rate_limit`, where it is `0`.
+- A field that `gwr` does not set is left out. Every value that this spec states is written, also if it is Envoy's default, e.g. `connect_timeout: 5s` on every cluster, `timeout: 15s` and `use_remote_address: false`. The exceptions are fields for which Protobuf does not tell unset from zero: `xff_num_trusted_hops` is missing with `trustedProxies: 0`, `response_code` with a redirect of the status `301`, `max_tokens` in the default bucket of `gwr.contract_rate_limit`, where it is `0`, and `append_action` where it is `APPEND_IF_EXISTS_OR_ADD`.
 - An xDS file has the single key `resources`, also with an empty list. `version_info`, `type_url` and `nonce` are never written.
 
 ## Names
