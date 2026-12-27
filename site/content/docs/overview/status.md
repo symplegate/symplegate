@@ -4,7 +4,7 @@ description: "What works today, what is being built and what is planned."
 weight: 4
 ---
 
-This page lists what Gatewright does today, what is being built and what is planned. Today gwr checks a configuration and writes the files for Envoy, but nothing brings these files to a gateway yet. There is no release: you build gwr from its source, as [Install gwr](/docs/get-started/install/) shows.
+This page lists what Gatewright does today, what is being built and what is planned. Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry, but nothing loads them into a gateway yet. There is no release: you build gwr from its source, as [Install gwr](/docs/get-started/install/) shows.
 
 ## Works today
 
@@ -16,9 +16,11 @@ This page lists what Gatewright does today, what is being built and what is plan
 | [gwr explain](/reference/cli/gwr-explain/) | Shows the policies of an API on each route and where each one comes from, or the APIs that a binding matches. |
 | gwr render | Writes the configuration of one gateway in one environment as files for Envoy, without secrets. |
 | [gwr gateway list](/reference/cli/gwr-gateway-list/) | Lists the gateways per environment, and with `--format json` the hosts they serve. |
+| gwr bundle | Packs the files of gwr render into a bundle, an OCI image layout. |
+| gwr push | Uploads a bundle to an OCI registry and moves the tag of its environment to it. |
 | [gwr schema export](/reference/cli/gwr-schema-export/) | Writes the JSON Schemas of the kinds into a directory, for editors and other tools. |
 
-No command needs Git or network access.
+No command needs Git. Only gwr push needs network access.
 
 ### Resources
 
@@ -47,7 +49,7 @@ gwr render also renders custom policies, built as a Wasm module or as a service 
 
 ## Being built
 
-- **Delivery.** gwr bundle packs the files of gwr render, and gwr push uploads them to an OCI registry. An agent next to Envoy loads them, inserts the secrets from the secret store and lets Envoy take them over without a restart. A rollback returns a gateway to the previous files without rendering again.
+- **Delivery.** An agent next to Envoy loads a bundle from the registry, inserts the secrets from the secret store and lets Envoy take them over without a restart. A rollback returns a gateway to the previous files without rendering again.
 - **Gateways in Kubernetes.** gwr workload render writes what a cluster needs to run a gateway: its containers, as Helm values, as a Kustomize patch or as complete manifests.
 - **Signatures.** Your pipeline signs what it pushes, and the gateway checks the signature before it loads the files, in every environment that requires it.
 - **Request validation.** `gwr-oas-validation` checks requests against the OpenAPI document of an API, and `gwr-wsdl-validation` checks SOAP messages against its WSDL, also those with MTOM attachments. Each runs as a service next to Envoy.

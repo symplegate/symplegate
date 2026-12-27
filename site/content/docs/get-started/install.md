@@ -58,7 +58,7 @@ To build for the system of your runners, set `GOOS` and `GOARCH`:
 GOOS=linux GOARCH=amd64 make build
 ```
 
-To run gwr, a job needs only the binary and the files of your configuration: no network, no Git, no other program.
+To check and render, a job needs only the binary and the files of your configuration: no network, no Git, no other program.
 {{< /tab >}}
 {{< /tabs >}}
 

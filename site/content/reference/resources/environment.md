@@ -42,7 +42,7 @@ gwr validate reports these codes for an environment. Any resource can also get `
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
-| `LOAD_NAME` | error | `metadata.name` is not a valid name. |
+| `LOAD_NAME` | error | `metadata.name` is not a valid name, or it ends like the tag of a bundle: `-` and 12 characters from `0-9` and `a-f`. |
 | `LOAD_DUPLICATE` | error | Another environment has the same name. |
 | `SOURCE_KIND` | error | A source holds the environment; only a platform input may. |
 | `TRUST_SIGNER_INVALID` | error | A signer has both or neither of `publicKey` and `keyless`, a `publicKey` that is no supported public key, both or neither of `subject` and `subjectRegexp`, a `subjectRegexp` that does not compile or does not run from `^` to `$`, or the name of another signer. |

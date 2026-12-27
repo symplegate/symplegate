@@ -15,7 +15,7 @@ flowchart LR
   render --> files["Files for Envoy"]
 ```
 
-Your pipeline runs gwr, which reads only the files that its command line names: no Git, no network.
+Your pipeline runs gwr, which reads only the files that its command line names. To check and render, it needs no Git and no network.
 
 ## Write YAML
 
@@ -49,7 +49,7 @@ For each line, it runs gwr render. gwr render first repeats the checks of gwr va
 
 {{< output "how-it-works/render" >}}
 
-The files hold no secrets. gwr does not bring them to a gateway; [Project status](/docs/overview/status/) shows what works today.
+The files hold no secrets. gwr bundle packs them, and gwr push uploads them to a registry. [Project status](/docs/overview/status/) shows how far the way to a gateway works today.
 
 ## Related pages
 
