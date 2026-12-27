@@ -39,7 +39,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] Rollback in reverse order, rejected digests
 - [ ] First apply without Envoy, later confirmation
 - [ ] Wasm modules by digest in the CNCF layout; validator data under `<group-path>/@<digest>/`, never replaced in place
-- [ ] Removal of files no longer listed, unreferenced modules and unreferenced validator data directories
+- [ ] Removal of xDS files outside the effective state, and of modules and data directories that the applied bundle does not list (spec, Removals)
 
 ## Upgrades and versions
 

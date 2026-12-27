@@ -26,7 +26,8 @@ internal/render/
   names.go             # resource names and shortening
   upstream.go          # host, port, Host header and rewrite of an upstream URL
   listeners.go         # public listener and group listeners, HCM settings
-  ingress.go           # public route configuration, lifecycle headers, 410
+  ingress.go           # public route configuration
+  lifecycle.go         # lifecycle headers and the answer 410
   routes.go            # virtual hosts of a group, matches, rewrites, preflight routes
   slots.go             # filter sequence, splitting, slot assignment; knows nothing about Envoy
   policies.go          # filters of a chain, per-route differences
@@ -44,10 +45,13 @@ internal/render/
   filter_contracts.go  # gwr.contract_rate_limit
   policy_failed.go     # the line of Envoy for a policy that failed
   placeholder.go       # ids, formats, collection of places for the manifest
-  slices.go            # one state per slice, differences
-  manifest.go          # manifest fields; agent.minVersion from the feature table in internal/bundle (spec 004)
+  parts.go             # the part of a group, and how a slice is put together from the parts
+  slices.go            # the files of every slice, one after the other
+  manifest.go          # Assemble: files, schedule and manifest of a bundle with internal/bundle
   validation.go        # self-contained bootstrap per slice, test values, no-op module
   encode.go            # packs and checks messages, writes them as canonical YAML
+internal/bundle/       # manifest, schedule, effective state and checks of a bundle (spec 005)
+internal/outdir/       # writes into a new or empty directory and can undo it
 cmd/gwr/render.go      # cobra command, with the last part of the renderer
 internal/policylog/    # fields of the document and of a log line, defined once, with the rules for
                        # levels, codes and IDs; only the standard library, neither Envoy nor the SDK
@@ -108,23 +112,23 @@ type input struct {
 2. Run the self-check on the messages.
 3. Encode: `protojson` → generic tree → canonical YAML. `protojson` output is not stable by itself (spec 005), the generic tree removes the differences.
 4. Compare slices by encoded bytes and fill `schedule`.
-5. Write to a temporary directory next to the target and rename it, so an aborted run leaves nothing behind.
+5. Write into the directory, `bundle.json` last; remove everything again after an error.
 
-Slices are rendered in parallel. An API whose resolved model is the same object as in the previous slice reuses the generated virtual host.
+Slices are rendered one after the other. A slice is put together from the parts of its groups and the public listener. The part of a group (listener, routes, clusters, secrets and what the manifest lists for them) depends only on its APIs, the `Gateway` and the `Environment`. If the APIs of a group are the same objects as in the slice before, its part is used again with its text. Only the files of the previous slice stay in memory, for the comparison; `internal/bundle` compares and finds the effective state. The test of acceptance criterion 19 measures the whole command with `-o` and `--validation-dir`; like that of spec 001, it is skipped with `-short` and under the race detector (decided, Andreas, 2026-12-27).
 
 ## Validation variant
 
-- Built from the same messages: `rds` is replaced by `route_config`, SDS references by `tls_certificates`, dynamic by static resources. The bootstrap has the internal listener extension and no admin interface.
+- Built from the same messages: `rds` is replaced by `route_config`, SDS secrets by `static_resources.secrets`, dynamic by static resources. The bootstrap has the internal listener extension and no admin interface.
 - The no-op module is built from a small WebAssembly text file, `internal/render/noop.wat`, and embedded; it exports `proxy_abi_version_0_2_1`, a memory, `proxy_on_memory_allocate`, `proxy_on_vm_start` and `proxy_on_configure`. Envoy refuses a module without the first three.
-- Test values: 64 zeros for hashes, `test` for strings, an embedded self-signed certificate.
+- Test values: 64 zeros for hashes, `test` for strings, an embedded self-signed certificate with its key.
 
 ## Testing
 
-- **Golden tests:** `testdata/render/<case>/repo/`, and per run `<run>.args` with gateway, environment, bundle and date (`--now`, 2027-06-01 without it), `<run>.out/` with the rendered directory and `<run>.check.yaml` with the self-contained bootstrap. A file too many or too few fails, and so does a repository for which `gwr validate` reports an error. `GWR_UPDATE_GOLDEN=1` writes them. Until `gwr render` exists, the test calls the packages directly.
+- **Golden tests:** `testdata/render/<case>/repo/`, and per run `<run>.args` with the options besides the inputs, `-o` and `--validation-dir`. The test in `cmd/gwr` runs `gwr render` twice in `repo/`, with `--now 2027-06-01` in front, and compares standard output with `<run>.txt`, the whole directory `-o` with `<run>.out/` and that of `--validation-dir` with `<run>.check/`, with every slice. A run with an error has only `<run>.txt`. A file too many or too few fails. The test also checks that every name and every path in a file leads to something in the bundle, and that every slice has the files of a run with `--now` on its date. Every code that only `render` reports has a case here. Cases of exit code 2 and of the file system are table tests. `GWR_UPDATE_GOLDEN=1` writes the files. Until `gwr render` exists, the test calls the packages directly, for slice 0, and keeps the bootstrap in `<run>.check.yaml` (decided, Andreas, 2026-12-27).
 - **Adapter tests:** table tests per adapter against golden filter configurations.
 - **Property tests:** generated chains with `drop`, exemptions and split instances; the self-check must hold, and no slot is used twice on a route. Names: generated group paths and API names never collide.
 - **Escaping:** fuzz test with values that contain `%`, regular expression characters, quotes and line breaks.
-- **`envoy --mode validate`:** the function that builds the self-contained bootstrap is part of the core. `make envoy-validate` runs Envoy over every `*.check.yaml`, with the binary in `$ENVOY` or the pinned image, and over one with a wrong cluster name, which has to fail. It is a CI job of its own, because `make check` needs neither network nor Docker.
+- **`envoy --mode validate`:** the function that builds the self-contained bootstrap is part of the core. `make envoy-validate` runs Envoy over every `testdata/render/*/*.check/slice-*.yaml`, with the binary in `$ENVOY` or the pinned image, and over two files that Envoy must refuse: one with a wrong cluster, one with a wrong name of a secret (decided, Andreas, 2026-12-27). It is a CI job of its own, because `make check` needs neither network nor Docker.
 - **`wasm/`:** `make check` covers `wasm/` as well: `go vet`, `staticcheck` and `go test` run there natively, on the emulator of the SDK, and every main package is built once with `GOOS=wasip1 GOARCH=wasm -buildmode=c-shared`. `go vet` does not run for `wasip1`, because the test package of the SDK does not compile for it; no file in `wasm/` may therefore have a build tag. `gofmt` already covers the directory. The import guard stays limited to `gwr`: a module runs in the sandbox of Envoy and is not part of the binary. Built modules are not committed. Tests of a module in a running Envoy use the official image in CI, and locally any Envoy that has Wasm; they belong to the end-to-end tests (decided, Andreas, 2026-12-27).
 - **End-to-end:** running Envoy with file xDS and small fake services (backend, JWKS, `ext_proc`, a Wasm test module). Covers all statements marked "tested" in the spec and acceptance criteria 6 to 15. The bootstrap for these tests is a fixture until spec 011 is implemented.
 - **Benchmark:** acceptance criterion 19.

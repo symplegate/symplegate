@@ -2,22 +2,25 @@
 
 Work through in order. Tick off each task when its tests pass.
 
+The group Manifest and directory is built with `gwr render` (spec 003), including the effective state at an instant, because the test of the slices needs it. The rules for paths, names, the schedule and placeholders are functions of `internal/bundle`; in `render` a violation is an internal error, and the codes `BUNDLE_PATH`, `BUNDLE_NAME`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_SCHEDULE` and `BUNDLE_FORMAT` come with `gwr bundle`. The groups Bundle and Push follow as their own milestone, directly after it. They read a rendered directory and change nothing in it but `revision`. The agent takes `Decode`, `Check`, `Effective`, the table of features and the reader of a layout from the same package (decided, Andreas, 2026-12-27).
+
 ## Manifest and directory
 
 - [ ] Manifest types, canonical JSON, `formatVersion` 1
 - [ ] Path rules and complete, sorted file list with SHA-256
 - [ ] Validator data with all referenced files under a path with digest (spec 009)
 - [x] Canonical YAML writer for Envoy resources, as `DiscoveryResponse` without `version_info` (`internal/canonical` and `internal/render/encode.go`, with spec 003)
-- [ ] Name rule `a-z`, `0-9`, `-` for resources and files; finding `BUNDLE_NAME`
+- [ ] Name rule `a-z`, `0-9`, `-` for resources and files
 - [ ] Placeholder syntax and `credentials` entries; check that placeholders are whole scalars
-- [ ] `referenceTime` and `schedule`: differences between the slices of spec 002 under `schedule/<n>/`, finding `BUNDLE_SCHEDULE`
+- [ ] `referenceTime` and `schedule`: differences between the slices of spec 002 under `schedule/<n>/`
 - [ ] Effective state at an instant, shared with the agent
+- [ ] Table of features for `agent.minVersion`, `BUNDLE_AGENT_VERSION`, `BUNDLE_AGENT_BEHIND`, `BUNDLE_SIZE`
 
 ## Bundle
 
 - [ ] `gwr bundle <dir> --revision <rev> -o <dir>`: verify directory, set revision, write OCI image layout
 - [ ] Deterministic tar+gzip, no timestamps
-- [ ] Findings `BUNDLE_PATH`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_FORMAT`
+- [ ] Findings `BUNDLE_PATH`, `BUNDLE_NAME`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_SCHEDULE`, `BUNDLE_FORMAT`
 
 ## Push
 
@@ -26,13 +29,15 @@ Work through in order. Tick off each task when its tests pass.
 - [ ] `--existing --platform <dir>` verifies the cosign signature against the environment's bundle signers, then moves the tag and writes the receipt; `PUSH_SIGNATURE_INVALID`
 - [ ] Receipt `push-receipt.json`
 - [ ] `--promoted-from` and findings `PROMOTION_REQUIRED`, `PROMOTION_RECEIPT`, `PROMOTION_ENVIRONMENT`, `PROMOTION_REVISION`
-- [ ] Refuse `partial: true` (`BUNDLE_PARTIAL`) and empty revision (`BUNDLE_REVISION_MISSING`)
+- [ ] Refuse `partial: true` (`BUNDLE_PARTIAL`) and a missing revision (`BUNDLE_REVISION_MISSING`)
 
 ## Acceptance
 
-- [ ] Determinism test
+- [ ] Determinism test of the directories
+- [ ] Determinism test of the manifest digest
 - [ ] Slice test against full renders at each boundary date
 - [ ] Golden tests for the spec 001 example repository
 - [ ] Registry tests against an in-memory registry
-- [ ] Tests with networking disabled for `render` and `bundle`
+- [ ] Tests with networking disabled for `render`
+- [ ] Tests with networking disabled for `bundle`
 - [ ] Set status in `spec.md` to "implemented"

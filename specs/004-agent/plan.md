@@ -73,7 +73,7 @@ The encoding must be stable for the same input, so that an unchanged file is not
 
 ## Confirmation
 
-- One request per check: `GET /stats?format=json&filter=<regex>` with a regex over the roots of the subscriptions in the stage, the counters `update_rejected` and `update_failure`, `version_text`, `cluster_manager.warming_clusters`, `listener_manager.total_listeners_warming` and `server.uptime`.
+- One request per check: `GET /stats?format=json&filter=<regex>` with a regex over the roots of the subscriptions in the stage, the counters `update_success`, `update_rejected` and `update_failure`, `version_text`, `cluster_manager.warming_clusters`, `listener_manager.total_listeners_warming` and `server.uptime`.
 - Counters are read once before the stage and compared afterwards.
 - RDS statistics carry the HCM's `stat_prefix`. The agent matches `http\.[^.]+\.rds\.<name>\.` and requires exactly one match per route configuration.
 - Poll every 200 ms until confirmed, rejected or `confirmTimeout`.
@@ -124,9 +124,12 @@ How the newest agent keeps applying every older bundle with the same result (spe
 - **Leak test:** every test that uses credentials checks logs, `/status`, `/metrics` and status records for the test values (acceptance criterion 14).
 - **End-to-end tests** with the pinned Envoy, a local registry and a Vault dev server. They close the gaps marked as assessed in the spec:
   - `version_text` per subscription for file-based LDS, CDS, RDS and SDS;
-  - a rejected file keeps the previous configuration of its subscription;
+  - a rejected route or SDS file keeps its previous version, a rejected `cds.yaml` or `lds.yaml` is applied in part;
   - a rejected first LDS file leaves Envoy LIVE without listeners;
   - a changed route file with other policies applies to new streams without dropping existing connections (E-08);
   - an Envoy restart reads the files and reports the same versions;
+  - one bundle that changes the slot count of a group and the release of a service it uses, with requests all the time on open connections, once with `onFailure: deny` and once with `allow`: only `200` and no line `policy_failed`, also when `rds/gwr---ingress.yaml` is rejected and the agent rolls back;
+  - a changed `upstream`: the new backend sees the old path and `Host` only until the route file is confirmed;
+  - a stop of the agent after every single write of an apply, which settles the open question on the order of writing back;
   - a readiness probe of the Envoy container on the agent's port.
 - **No Kubernetes API:** the end-to-end setup runs the agent without a route to the Kubernetes API (acceptance criterion 15).

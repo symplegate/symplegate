@@ -17,7 +17,7 @@ The agent (spec 004) uses `internal/bundle` and `internal/bundle/ocilayout` to r
 
 ## Schedule
 
-The renderer gets the resolved slices from spec 002 and renders each one completely in memory. The bundle writer compares each slice with the previous one file by file: new or changed files go to `schedule/<n>/`, missing ones to `remove`. Only the effective-state function is needed on both sides; it takes the manifest, the files and an instant and returns the target files.
+The renderer gets the resolved slices from spec 002 and renders them one after the other (plan of spec 003, Output). `internal/bundle` compares each slice with the previous one file by file: new or changed files go to `schedule/<n>/`, missing ones to `remove`. Only the effective-state function is needed on both sides; it takes the manifest, the files and an instant and returns the target files.
 
 ## Libraries
 
@@ -32,7 +32,7 @@ Assessed, to be confirmed before implementation:
 ## Canonical encoding
 
 - Envoy resources: proto → `protojson` → generic value → canonical YAML with `internal/canonical` (plan of spec 003). The detour removes the deliberate instability of `protojson` output.
-- `bundle.json`: marshal the struct, decode into a generic map and marshal again; `encoding/json` writes map keys sorted. No indentation.
+- `bundle.json`: the canonical JSON of `internal/canonical`, the same writer as for the document of a custom policy (spec 003, Form).
 - Tar: entries sorted by path, `ModTime` zero, `Uid`/`Gid` 0, mode 0644/0755, a fixed tar format. Gzip with empty `Name` and zero `ModTime`.
 
 ## Testing

@@ -193,7 +193,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | S-04 | Rotation without restart | V1 |
 | S-05 | Client management with ID, secret hash and contract | V1 |
 | S-06 | No secrets in logs, diffs and error messages | MVP |
-| S-07 | Client certificates towards backends (mTLS), with rotation and expiry metric (proposal, spec 004) | V1 |
+| S-07 | Client certificates towards backends (mTLS), with rotation and expiry metric (spec 004) | V1 |
 
 ### Integrity and Signatures
 
@@ -949,15 +949,15 @@ The YAML resources become Envoy configuration in two steps. The renderer in the 
 
 Decided. The three steps are separate commands. `render` and `bundle` need neither network nor credentials and run in every pull request, so `diff` (C-03) can compare two bundles. Only `push` needs registry credentials, and it runs only after the merge. Signing is done by cosign in the pipeline; `gwr` holds no private key (spec 007). Each bundle is pushed with an immutable version tag; the environment's tag, e.g. `prod`, points to the current version and is what the agent follows. A rollback moves this tag back without rendering again; the Git revert (G-08) follows as the permanent fix. Decided: `push --wait` reads optional status records that the agents write to a separate repository of the same registry (spec 004, open decision 14).
 
-Proposal. `render` accepts the same scope options as `validate` (C-12), but works on exactly one gateway and one environment, because a bundle belongs to one of each. `--gateway` can be left out if there is only one `Gateway`. With `--group`, `--changed-files` or `-f` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other groups from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles.
+Decided. `render` accepts the same scope options as `validate` (C-12), but works on exactly one gateway and one environment, because a bundle belongs to one of each. `--gateway` can be left out if there is only one `Gateway`. With `--group`, `--changed-files`, `-f` or `--context platform` the result is a preview: the manifest marks it as partial, and `push` refuses it. The agent replaces the whole configuration, so a partial bundle would remove all other groups from the gateway, and a piped platform resource could weaken a binding. `push` therefore accepts only complete bundles.
 
 Decided. `gwr` does not read Git: no branches, no history. The pipeline checks out the state to process and passes what `gwr` cannot see as options: changed paths (`--changed-files`) and the source revision for the manifest (`gwr bundle --revision`, stored as the OCI annotation `org.opencontainers.image.revision`). `diff` compares two rendered bundles, e.g. from the target branch and the pull request. In pull requests the pipeline should validate the whole repository anyway: it takes under 2 seconds and also finds errors a change causes in other groups. No command touches Git hosting or Vault: `gwr access request` and the other team commands (spec 006) only write files, the pipeline opens pull requests, and secrets are created outside Gatewright (decided).
 
-Proposal (G-12). Promotion between environments is checked on the file system as well, neither against Git nor against the registry. An `Environment` can require that a revision went through another environment first, e.g. `promotion: { after: [test] }` in `prod`. `gwr render` copies the rule into the bundle manifest. The pipeline provides the bundle of the earlier stage as a file, usually an artifact of the same pipeline run, and `gwr push --promoted-from <test bundle>` checks the receipt that `push` wrote next to the test bundle: environment `test`, same gateway, same revision (details in spec 005). `push` thus stays the only command with network access, and only for uploading.
+Proposal (G-12). Promotion between environments is checked on the file system as well, neither against Git nor against the registry. An `Environment` can require that a revision went through another environment first, e.g. `promotion: { after: [test] }` in `prod`. `gwr render` copies the rule into the bundle manifest once `push --promoted-from` exists (spec 005). The pipeline provides the bundle of the earlier stage as a file, usually an artifact of the same pipeline run, and `gwr push --promoted-from <test bundle>` checks the receipt that `push` wrote next to the test bundle: environment `test`, same gateway, same revision (details in spec 005). `push` thus stays the only command with network access, and only for uploading.
 
 `envoy --mode validate` does not load files referenced via `path_config_source`: it reports success even with a broken `lds.yaml` (tested with 1.36.2 and 1.40.2). `gwr render --validation-dir` therefore also writes one self-contained configuration per time slice for this check, with everything inline and test values instead of placeholders (spec 003).
 
-In the pipeline Envoy validates with placeholders only. An error caused by real values shows up on the gateway. Envoy then rejects the update and keeps the previous configuration; the agent reports it.
+In the pipeline Envoy validates with test values instead of the credentials (spec 003). An error caused by real values shows up on the gateway. Envoy then rejects the update and keeps the previous configuration; the agent reports it.
 
 ### Agent as Sidecar
 
@@ -965,7 +965,7 @@ Decided: the agent runs as a native sidecar in the same pod as the official Envo
 
 1. **Startup:** it writes the bootstrap, authenticates to Vault with the pod's ServiceAccount, loads bundle and artifacts, verifies signatures and digests, and writes all files. Only then does Envoy start.
 2. **Running:** it checks the environment tag every 30 seconds and the credential values every 15 minutes by default; both can be set per gateway and environment (decided). It renews its Vault token and rewrites only affected files. At every time slice boundary of the bundle it switches to the next slice, so contracts and exemptions expire on time without a pipeline run (decided, spec 002).
-3. **After every change:** it writes in stages, so that clusters exist before routes and route files before the listeners that reference them. After each stage it checks via the Unix socket that Envoy reports the version it wrote for every file (`version_text`, set from `version_info`; documented in the source). If Envoy rejects a file, the agent writes back the previous files, so disk and running configuration match again. It reports version and result as metrics and in a status endpoint.
+3. **After every change:** it writes in stages: clusters before the routes that use them, route files before the listeners that reference them, the public route file after the listeners, and clusters that the new state no longer has go last (spec 004). After each stage it checks via the Unix socket that Envoy reports the version it wrote for every file (`version_text`, set from `version_info`; documented in the source). If Envoy rejects `cds.yaml` or `lds.yaml`, it has already applied a part of it. The agent writes back the previous files, so disk and running configuration match again. It reports version and result as metrics and in a status endpoint.
 4. **On demand:** an endpoint triggers an immediate update, e.g. to suspend a client.
 5. **Shutdown:** Envoy's `preStop` hook calls the agent's `/envoy/drain`. The agent starts Envoy's graceful drain via the admin socket, stops writing files and answers once the drain time has passed; only then does Kubernetes send `SIGTERM` to Envoy (decided, Andreas, 2026-12-22). A NetworkPolicy keeps other pods away from the drain port.
 
@@ -1019,7 +1019,7 @@ implementation:
   digest: sha256:4b1e...
 ```
 
-The agent puts the module into the shared volume and only then writes the route file whose policies point to it via `vm_config.code.local`. Envoy thus never sees a reference to a missing module. The agent deletes old modules only once no configuration points to them anymore.
+The agent puts the module into the shared volume and only then writes the route file whose policies point to it via `vm_config.code.local`. Envoy thus never sees a reference to a missing module. The agent deletes a module only once the applied bundle no longer lists it, so one that only a later time slice uses stays (spec 004).
 
 ### Local ext_proc Services
 
@@ -1159,7 +1159,7 @@ spec:
 - **Fail closed, in the other direction than bindings.** A binding selects broadly (`NotIn [internal]`), so an unlabeled API gets the stricter policies. A gateway selects narrowly (`In [external]`), so an unlabeled API is never exposed by accident.
 - **Several gateways per API** are allowed, e.g. internal and external. Hosts are unique anyway (`API_HOST_DUPLICATE`). An API that needs another host name or other policies inside than outside is defined twice with the same `upstream`.
 - **Not served anywhere** is a warning, so a forgotten label shows up in the pull request.
-- **Rendering:** `gwr render --gateway external` renders one HCM per group with at least one selected API, containing only the selected APIs and their contracts.
+- **Rendering:** `gwr render --gateway external` renders one HCM per group with at least one selected API that is not gone, containing only the selected APIs and their contracts, and the public one, which also answers `410` after a sunset.
 
 Rejected alternatives: a list of groups alone puts all APIs of a group on the same gateway, so an internal API of an exposed group would be exposed as well. A `gateways` field in the API couples group files to gateway names, which may differ by region or environment; labels describe the API, the gateway decides.
 
@@ -1179,7 +1179,7 @@ gwr workload verify <manifest.yaml | ->
 
 | Part | Rendered by | Reaches the pod via | Changes take effect |
 | --- | --- | --- | --- |
-| Bootstrap: node, admin socket, `path_config_source` for `lds.yaml` and `cds.yaml`, overload manager | `gwr workload render` | environment variable `GWR_ENVOY_BOOTSTRAP` of the agent container; the agent writes it to `/etc/envoy/generated/bootstrap.yaml` before Envoy starts | by a rollout: a changed bootstrap changes the pod spec, and Envoy reads the bootstrap only at startup |
+| Bootstrap: node, admin socket, internal listeners, runtime value for regular expressions, `path_config_source` for `lds.yaml` and `cds.yaml`, overload manager | `gwr workload render` | environment variable `GWR_ENVOY_BOOTSTRAP` of the agent container; the agent writes it to `/etc/envoy/generated/bootstrap.yaml` before Envoy starts | by a rollout: a changed bootstrap changes the pod spec, and Envoy reads the bootstrap only at startup |
 | LDS, CDS, RDS, SDS | `gwr render` | bundle in the OCI registry, written by the agent into the `generated` volume | at runtime, without restart |
 
 The bootstrap does not go into a ConfigMap, because a changed ConfigMap alone does not restart the pod and would need a hash annotation, the fragment and the Kustomize patch would need one more resource, and Compose and VMs would need a different path. With the agent, the same mechanism works everywhere.
@@ -1219,7 +1219,7 @@ A chart can ignore parts of the fragment, e.g. pod-level settings such as `autom
 ├── bootstrap.yaml         # written once at startup
 ├── lds.yaml               # listeners, filter chains
 ├── cds.yaml               # upstreams
-├── rds/<hcm>.yaml         # routes with their policies and hashes, one file per HCM
+├── rds/<route-config>.yaml  # routes with their policies and hashes, one file per HCM
 ├── sds/<secret>.yaml      # mTLS to the backend
 └── wasm/<artifact>.wasm   # modules loaded by the agent
 /var/run/envoy/admin.sock  # admin interface

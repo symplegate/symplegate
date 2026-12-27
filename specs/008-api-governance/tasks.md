@@ -4,6 +4,8 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## API metadata
 
+The three tasks on `lifecycle` are built with spec 003 (decided, Andreas, 2026-12-27).
+
 - [ ] API fields `description`, `docs`, `openapi`, `wsdl` in schema and model; finding `API_DOCUMENT_INVALID` (spec 001 built the fields; `API_DOCUMENT_INVALID` is left)
 - [ ] `x-from` in `configSchema`: allowed sources, applied after merging, source shown in `gwr explain` (spec 001 checks the values of `x-from` with `DEF_SCHEMA_INVALID`; applying them is left)
 - [ ] `lifecycle`: schema, no override per environment, findings `API_LIFECYCLE_DATES`, `API_SUNSET_PASSED`, unknown successor (spec 001 built the schema and `OVERRIDE_STRUCTURE` for an override; the findings and the successor check are left)
