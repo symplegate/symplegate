@@ -18,8 +18,5 @@ spec:
           -----END PUBLIC KEY-----
     verify:
       bundle: {}
-      wasm:
-        mode: warn
       image: { mode: off }
-      status: { signers: [] }
-      receipt: { signers: [config-pipeline-prod] }
+      status: { mode: off, signers: [config-pipeline-prod] }

@@ -41,6 +41,14 @@
       "message": "trust.verify: must be a map"
     },
     {
+      "code": "TRUST_CLASS_UNVERIFIED",
+      "severity": "warning",
+      "file": "platform/environments/test.yaml",
+      "line": 27,
+      "column": 7,
+      "message": "trust.verify.image: nothing in this release verifies this class; set mode: off until a release does"
+    },
+    {
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/environments/test.yaml",
@@ -51,7 +59,7 @@
   ],
   "summary": {
     "errors": 6,
-    "warnings": 0,
+    "warnings": 1,
     "files": 5
   }
 }

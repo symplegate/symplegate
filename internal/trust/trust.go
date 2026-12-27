@@ -1,6 +1,7 @@
 // Package trust holds the checks of an environment's trust configuration
 // that need no index (spec 001, Trust; spec 007): whether a public key is
-// one an agent can verify with, and whether a subject regexp is anchored.
+// one an agent can verify with, whether a subject regexp is anchored, and
+// which classes of artifacts this release verifies.
 // It uses only the standard library; gwr has no Sigstore library.
 package trust
 
@@ -13,6 +14,7 @@ import (
 	"encoding/pem"
 	"regexp"
 	"regexp/syntax"
+	"slices"
 	"strings"
 )
 
@@ -71,6 +73,15 @@ func CheckPublicKey(s string) KeyProblem {
 	}
 	return None
 }
+
+// verified are the classes of artifacts that a component of this release
+// verifies (spec 007, Who reads a class). Whatever builds the reader of
+// another class adds it here.
+var verified = []string{"bundle"}
+
+// Verified reports whether a component of this release verifies the
+// artifacts of a class.
+func Verified(class string) bool { return slices.Contains(verified, class) }
 
 // RegexpProblem is what is wrong with a subjectRegexp, RegexpOK if
 // nothing is.

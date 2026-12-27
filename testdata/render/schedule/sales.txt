@@ -1,1 +1,2 @@
-0 errors, 0 warnings in 6 files (gateway: main; bundle: sales; environment: prod)
+platform/environments/prod.yaml:16:7: warning TRUST_CLASS_UNVERIFIED trust.verify.status: nothing in this release verifies this class; set mode: off until a release does
+0 errors, 1 warning in 6 files (gateway: main; bundle: sales; environment: prod)

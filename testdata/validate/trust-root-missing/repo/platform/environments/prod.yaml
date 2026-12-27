@@ -61,4 +61,4 @@ spec:
           subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
           trustedRoot: ../files/trusted-roots/github.json
     verify:
-      image: { signers: [missing, directory, yaml, duplicate, media-type, no-authorities, bom, trailing, array, valid] }
+      image: { mode: off, signers: [missing, directory, yaml, duplicate, media-type, no-authorities, bom, trailing, array, valid] }

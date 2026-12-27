@@ -11,23 +11,23 @@
     {
       "code": "TRUST_SIGNERS_MISSING",
       "severity": "error",
-      "file": "platform/environments/prod.yaml",
-      "line": 21,
+      "file": "platform/environments/staging.yaml",
+      "line": 20,
       "column": 7,
-      "message": "trust.verify.wasm: signers is missing; mode warn needs at least one signer"
+      "message": "trust.verify.bundle: signers is missing; mode warn needs at least one signer"
     },
     {
       "code": "TRUST_SIGNERS_MISSING",
       "severity": "error",
-      "file": "platform/environments/prod.yaml",
-      "line": 24,
+      "file": "platform/environments/test.yaml",
+      "line": 20,
       "column": 26,
-      "message": "trust.verify.status.signers: lists no signer; mode enforce needs at least one"
+      "message": "trust.verify.bundle.signers: lists no signer; mode enforce needs at least one"
     }
   ],
   "summary": {
     "errors": 3,
     "warnings": 0,
-    "files": 1
+    "files": 3
   }
 }

@@ -15,10 +15,11 @@ import (
 // The codes of the rules on an environment's trust (spec 001, Trust; spec
 // 007). TRUST_ROOT_MISSING belongs to the rules on files.
 var (
-	codeTrustSignerInvalid  = finding.Define("TRUST_SIGNER_INVALID")
-	codeTrustSignerUnknown  = finding.Define("TRUST_SIGNER_UNKNOWN")
-	codeTrustSignersMissing = finding.Define("TRUST_SIGNERS_MISSING")
-	codeTrustSignerUnused   = finding.Define("TRUST_SIGNER_UNUSED")
+	codeTrustSignerInvalid   = finding.Define("TRUST_SIGNER_INVALID")
+	codeTrustSignerUnknown   = finding.Define("TRUST_SIGNER_UNKNOWN")
+	codeTrustSignersMissing  = finding.Define("TRUST_SIGNERS_MISSING")
+	codeTrustSignerUnused    = finding.Define("TRUST_SIGNER_UNUSED")
+	codeTrustClassUnverified = finding.Define("TRUST_CLASS_UNVERIFIED")
 )
 
 // keyProblems are the messages of TRUST_SIGNER_INVALID for a publicKey.
@@ -145,10 +146,12 @@ func targets(t *model.Trust) map[string]bool {
 
 // classChecks reports each item of a known class's signers that names no
 // signer (TRUST_SIGNER_UNKNOWN), in every class, also with mode: off, and
-// skipped when trust.signers is unknown; and a class whose mode is enforce
-// or warn, also by default, without signers (TRUST_SIGNERS_MISSING), at
-// the class key if signers is missing and at the list if it is empty,
-// skipped when the class's mode or signers is unknown.
+// skipped when trust.signers is unknown. A class whose mode is enforce or
+// warn, also by default, gets two more checks, skipped when the mode is
+// unknown: whether it has signers (TRUST_SIGNERS_MISSING), at the class key
+// if signers is missing and at the list if it is empty, skipped when signers
+// is unknown; and whether this release verifies it (TRUST_CLASS_UNVERIFIED),
+// a warning at the class key.
 func classChecks(t *model.Trust, units []finding.Unit) []finding.Finding {
 	var out []finding.Finding
 	names := targets(t)
@@ -176,8 +179,13 @@ func classChecks(t *model.Trust, units []finding.Unit) []finding.Finding {
 			}
 			mode = c.Mode.V
 		}
+		if mode == "off" {
+			continue
+		}
+		if !trust.Verified(c.Key.Value) {
+			out = append(out, warning(codeTrustClassUnverified, c.Key, units, "%s: nothing in this release verifies this class; set mode: off until a release does", c.Path))
+		}
 		switch {
-		case mode == "off":
 		case c.Signers.Node == nil:
 			out = append(out, at(codeTrustSignersMissing, c.Key, units, "%s: signers is missing; mode %s needs at least one signer", c.Path, mode))
 		case c.Signers.Set() && len(c.Signers.V) == 0:
