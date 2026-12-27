@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 13,
+      "message": "apis.payments.docs: must have at most 2048 characters"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}

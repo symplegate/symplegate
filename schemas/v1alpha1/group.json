@@ -94,7 +94,11 @@
       "additionalProperties": false,
       "properties": {
         "description": { "type": "string" },
-        "docs": { "$ref": "#/$defs/httpsUrl" },
+        "docs": {
+          "description": "Sent in a header of an API with a lifecycle, so its length is limited.",
+          "$ref": "#/$defs/httpsUrl",
+          "maxLength": 2048
+        },
         "openapi": { "type": "string" },
         "wsdl": { "type": "string" },
         "wsdlVersion": { "type": "string" },
