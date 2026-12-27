@@ -21,8 +21,8 @@
       "severity": "error",
       "file": "platform/environments/prod.yaml",
       "line": 24,
-      "column": 27,
-      "message": "trust.verify.release.signers: lists no signer; mode enforce needs at least one"
+      "column": 26,
+      "message": "trust.verify.status.signers: lists no signer; mode enforce needs at least one"
     }
   ],
   "summary": {

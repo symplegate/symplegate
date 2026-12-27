@@ -30,7 +30,7 @@
       "file": "platform/environments/qa.yaml",
       "line": 27,
       "column": 16,
-      "message": "trust.verify.release: must be a map"
+      "message": "trust.verify.receipt: must be a map"
     },
     {
       "code": "SCHEMA",

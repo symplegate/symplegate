@@ -24,4 +24,4 @@ spec:
           -----END PUBLIC KEY-----
     verify:
       bundle: { signers: [config-pipeline-qa] }
-      release: null
+      receipt: null
