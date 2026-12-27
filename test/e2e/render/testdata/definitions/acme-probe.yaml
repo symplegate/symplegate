@@ -1,0 +1,15 @@
+# The Wasm module wasm/probe: it does what the header x-mode says.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-probe, version: 1.0.0 }
+spec:
+  interface:
+    category: validation
+    directions: [request, response]
+    capabilities: [can-reject]
+    configSchema: { type: object }
+  implementation:
+    type: wasm
+    image: registry.internal/acme-probe:1.0.0
+    digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
+    needs: []

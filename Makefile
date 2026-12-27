@@ -6,7 +6,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint wasm guard-imports envoy-validate golden-update check
+.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e golden-update check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -45,6 +45,11 @@ guard-imports: go-version
 # it needs the binary in $ENVOY, or Docker and the pinned image.
 envoy-validate:
 	@sh scripts/envoy-validate.sh
+
+# Sends requests through an Envoy that runs what the renderer writes. Like
+# envoy-validate it needs Envoy, and it takes about a minute.
+e2e: go-version
+	@sh scripts/e2e.sh
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version

@@ -22,7 +22,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [x] Virtual hosts and routes: matches, order, rewrite, `Host` with `hostHeader`, route names and metadata
 - [x] Upstream clusters: DNS or static, TLS with SNI and host name check
 - [x] Error format: mapping table in both HCMs
-- [ ] End-to-end fixture with file xDS; tests for client IP, path normalization, error codes, large uploads
+- [x] End-to-end fixture with file xDS; tests for client IP, path normalization, error codes, large uploads
 
 ## Policies
 
@@ -68,7 +68,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 ## Acceptance
 
 - [x] One golden test case per finding
-- [ ] Wasm module `gwr-client-contract` in `wasm/policies/`, with the log test; needed for acceptance criteria 6 to 8
-- [ ] End-to-end tests for acceptance criteria 6 to 15, every adapter inside a slot
+- [x] Wasm module `gwr-client-contract` in `wasm/policies/`, with the log test; needed for acceptance criteria 6 to 8
+- [x] End-to-end tests for acceptance criteria 6 to 15 and 20 to 26, every adapter inside a slot
 - [x] Benchmark of acceptance criterion 19
-- [ ] Set status in `spec.md` to "implemented"
+- [x] Set status in `spec.md` to "implemented"

@@ -22,7 +22,7 @@ func TestPinnedEnvoy(t *testing.T) {
 		}
 		return string(m[1])
 	}
-	version, ok := EnvoyVersion(find("scripts/envoy-validate.sh", `(?m)^image='([^'@]+)@sha256:[0-9a-f]{64}'$`))
+	version, ok := EnvoyVersion(find("scripts/envoy-image.txt", `^([^@]+)@sha256:[0-9a-f]{64}\n$`))
 	if !ok || !SupportedEnvoy(version) {
 		t.Errorf("the pinned Envoy %q is not supported", version)
 	}

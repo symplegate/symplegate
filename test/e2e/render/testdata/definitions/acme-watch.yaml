@@ -1,0 +1,17 @@
+# Sees the headers in both directions and never stops a request.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-watch, version: 1.0.0 }
+spec:
+  interface:
+    category: validation
+    directions: [request, response]
+    capabilities: [modifies-headers]
+    configSchema: { type: object }
+  implementation:
+    type: extProc
+    service: acme-watch
+    local: { image: "registry.internal/acme-watch:1.0.0", digest: "sha256:3333333333333333333333333333333333333333333333333333333333333333" }
+    needs: [requestHeaders, responseHeaders]
+    timeout: 2s
+    onFailure: allow

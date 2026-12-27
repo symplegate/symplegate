@@ -5,11 +5,9 @@
 # a cluster or of a secret have to fail: otherwise the check proves nothing.
 set -eu
 
-image='envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb'
-
 if [ -z "${ENVOY:-}" ]; then
 	exec docker run --rm --network none --volume "$PWD:/repo:ro" --workdir /repo \
-		--env ENVOY=envoy --entrypoint sh "$image" scripts/envoy-validate.sh
+		--env ENVOY=envoy --entrypoint sh "$(cat scripts/envoy-image.txt)" scripts/envoy-validate.sh
 fi
 
 # The certificates of the public CAs in the image. Another system keeps them
