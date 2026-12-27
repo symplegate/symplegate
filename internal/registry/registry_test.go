@@ -41,6 +41,24 @@ var (
 	theOther = []byte(`{"schemaVersion":2}`)
 )
 
+func TestValid(t *testing.T) {
+	for name, want := range map[string]bool{
+		"registry.internal/a": true, "registry.internal/gatewright/bundles/main": true, "REGISTRY:5000/a": true, "localhost/a": true,
+		"127.0.0.1:1/a": true, "a.b:65535/x__y/z.a-b--c": true,
+		"": false, "a": false, "bundles/main": false, "localhost": false, "registry.internal": false, "registry.internal/": false, "/a": false,
+		"a.b:0/a": false, "a.b:65536/a": false, "a.b:99999999999999999999/a": false, "a.b:/a": false, "a.b:x/a": false,
+		"registry.internal/A": false, "registry.internal/a/": false, "registry.internal/a//b": false, "registry.internal/a_": false, "registry.internal/a...b": false,
+		"registry.internal/a:tag": false, "registry.internal/a@sha256:00": false, "https://registry.internal/a": false, "user@registry.internal/a": false,
+		"registry.internal/a\n": false, "registry.internal/a?b": false, "registry..internal/a": false, "-a.b/a": false, "[::1]:5000/a": false,
+	} {
+		if got := registry.Valid(name); got != want {
+			t.Errorf("%q: %t, want %t", name, got, want)
+		} else if _, err := registry.Open(name, nil); want && err != nil {
+			t.Errorf("%q: %v", name, err)
+		}
+	}
+}
+
 // credentials writes a file with an entry for registry.test and reads it.
 func credentials(t *testing.T, host string) *registry.Credentials {
 	t.Helper()
