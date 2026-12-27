@@ -1,6 +1,6 @@
 # 005 Bundle Format
 
-Status: draft
+Status: implemented
 
 A bundle is the complete Envoy configuration of one gateway in one environment, without secrets, as an OCI artifact that can be signed. `gwr render` writes it as a directory, `gwr bundle` packs it, `gwr push` uploads it, cosign in the pipeline signs it if the environment requires it, and the agent loads and applies it. This spec defines the rendered directory, the manifest, the schedule of later time slices, placeholders for credentials, the OCI mapping, tags, the push receipt and the rules the agent follows when it applies a bundle. It is the contract between the renderer (spec 003) and the agent (spec 004).
 

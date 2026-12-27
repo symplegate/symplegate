@@ -40,7 +40,7 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 - [x] Registry tests against an in-memory registry
 - [x] Tests with networking disabled for `render`
 - [x] Tests with networking disabled for `bundle`
-- [ ] Set status in `spec.md` to "implemented"
+- [x] Set status in `spec.md` to "implemented". Criteria 10 and 13 need the agent and are tested with spec 004
 
 ## V1
 
