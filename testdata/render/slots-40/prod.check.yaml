@@ -171,7 +171,7 @@
                             "slot-38": "%FILTER_STATE(slot-38:PLAIN)%"
                             "slot-39": "%FILTER_STATE(slot-39:PLAIN)%"
                             "slot-40": "%FILTER_STATE(slot-40:PLAIN)%"
-                          "details": "%CEL(re.extract(response.code_details, '^([^{]*)', '\\\\1'))%"
+                          "details": "%CEL(re.extract(response.code_details, '^([^{]+)', '\\\\1'))%"
                           "environment": "prod"
                           "event": "policy_failed"
                           "failedOpen":
@@ -2681,7 +2681,7 @@
                             "slot-30": "%FILTER_STATE(slot-30:PLAIN)%"
                             "slot-31": "%FILTER_STATE(slot-31:PLAIN)%"
                             "slot-32": "%FILTER_STATE(slot-32:PLAIN)%"
-                          "details": "%CEL(re.extract(response.code_details, '^([^{]*)', '\\\\1'))%"
+                          "details": "%CEL(re.extract(response.code_details, '^([^{]+)', '\\\\1'))%"
                           "environment": "prod"
                           "event": "policy_failed"
                           "failedOpen":

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	accesslog "github.com/envoyproxy/go-control-plane/envoy/config/accesslog/v3"
+	cel "github.com/envoyproxy/go-control-plane/envoy/extensions/access_loggers/filters/cel/v3"
 	stream "github.com/envoyproxy/go-control-plane/envoy/extensions/access_loggers/stream/v3"
 
 	"github.com/andreaseri/gatewright/internal/model"
@@ -12,7 +14,7 @@ import (
 
 // The condition names every slot, each behind the check that it has a state.
 func TestFailedCondition(t *testing.T) {
-	terms := strings.Split(failedCondition(40), " || '")
+	terms := strings.Split(strings.Join(failedTerms(40), " || "), " || '")
 	if len(terms) != 41 || terms[0] != policyFailures.expression() {
 		t.Fatalf("got %d terms, the first one %s", len(terms), terms[0])
 	}
@@ -26,6 +28,39 @@ func TestFailedCondition(t *testing.T) {
 		if strings.Contains(terms[0], details) {
 			t.Errorf("the condition names %s", details)
 		}
+	}
+}
+
+// Envoy takes an expression of at most 100,000 characters, however many slots
+// a listener has.
+func TestPolicyFailedExpressionLength(t *testing.T) {
+	b := &builder{gateway: &model.Gateway{}, environment: &model.Environment{}}
+	for slots, want := range map[int]int{32: 1, 120: 1, 128: 2, 320: 3, 1000: 8} {
+		filter := b.policyFailed("l", "g", slots).Filter
+		filters := filter.GetOrFilter().GetFilters()
+		if filters == nil {
+			filters = []*accesslog.AccessLogFilter{filter}
+		}
+		named := 0
+		for i, f := range filters {
+			e := &cel.ExpressionFilter{}
+			if err := f.GetExtensionFilter().GetTypedConfig().UnmarshalTo(e); err != nil {
+				t.Fatal(err)
+			}
+			if len(e.Expression) > 100_000 {
+				t.Errorf("%d slots: an expression has %d characters", slots, len(e.Expression))
+			}
+			if i == 0 != strings.HasPrefix(e.Expression, policyFailures.expression()) {
+				t.Errorf("%d slots: expression %d starts with %.60s", slots, i, e.Expression)
+			}
+			named += strings.Count(e.Expression, " in filter_state && ")
+		}
+		if len(filters) != want || named != slots {
+			t.Errorf("%d slots: %d expressions name %d slots, want %d", slots, len(filters), named, want)
+		}
+	}
+	if b.err != nil {
+		t.Error(b.err)
 	}
 }
 
@@ -52,6 +87,9 @@ func TestPolicyFailedHasNoText(t *testing.T) {
 		parts := cel.FindStringSubmatch(fields[field].GetStringValue())
 		if parts == nil {
 			t.Fatalf("%s is %s", field, fields[field])
+		}
+		if regexp.MustCompile(parts[2]).MatchString("") {
+			t.Errorf("%s is an empty text instead of missing if there is no value", field)
 		}
 		for text, want := range values {
 			got := ""

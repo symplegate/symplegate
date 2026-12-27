@@ -90,13 +90,13 @@ func (b *builder) accessLog(listener, group, headers string, lists []string) *ac
 		}
 		fields["headers"] = values
 	}
-	return b.logLine(listener, group, logCondition(headers, lists), fields)
+	return b.logLine(listener, group, b.condition(listener, logCondition(headers, lists)), fields)
 }
 
-// logLine returns what writes a JSON line for the requests for which a CEL
-// expression is true. A value is a format string of Envoy or a map of them;
+// logLine returns what writes a JSON line for the requests for which a filter
+// is true. A value is a format string of Envoy or a map of them;
 // a field that has no value for a request is left out.
-func (b *builder) logLine(listener, group, condition string, values map[string]any) *accesslog.AccessLog {
+func (b *builder) logLine(listener, group string, filter *accesslog.AccessLogFilter, values map[string]any) *accesslog.AccessLog {
 	maps.Copy(values, map[string]any{
 		"time":        "%START_TIME%",
 		"gateway":     b.gateway.ID.Name,
@@ -113,7 +113,7 @@ func (b *builder) logLine(listener, group, condition string, values map[string]a
 	}
 	return &accesslog.AccessLog{
 		Name:   "envoy.access_loggers.stdout",
-		Filter: b.condition(listener, condition),
+		Filter: filter,
 		ConfigType: &accesslog.AccessLog_TypedConfig{TypedConfig: b.pack(listenersFile, listener, &stream.StdoutAccessLog{
 			AccessLogFormat: &stream.StdoutAccessLog_LogFormat{LogFormat: &core.SubstitutionFormatString{
 				Format:          &core.SubstitutionFormatString_JsonFormat{JsonFormat: fields},

@@ -130,8 +130,6 @@ func TestPlaceholders(t *testing.T) {
 	}
 }
 
-// The agent replaces only whole values, so a placeholder anywhere else, or
-// one that nothing recorded, must not leave gwr.
 // The package that the policies use knows every field of the documents in the
 // golden files, and reads them.
 func TestDocumentRoundTrip(t *testing.T) {
@@ -180,6 +178,8 @@ func TestDocumentRoundTrip(t *testing.T) {
 	}
 }
 
+// The agent replaces only whole values, so a placeholder anywhere else, or
+// one that nothing recorded, must not leave gwr.
 func TestCheckPlaceholders(t *testing.T) {
 	const good, unknown = "${gwr:credential:g.app}", "${gwr:credential:g.other}"
 	const problem = "internal error: envoy/f: resource r has text that looks like a placeholder"
