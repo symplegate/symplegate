@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -20,9 +22,9 @@ const typePrefix = "type.googleapis.com/"
 // Protobuf library, which varies it between builds.
 func (s *State) Encode() (map[string][]byte, error) {
 	out := map[string][]byte{}
-	for file, resources := range s.Files {
+	for _, file := range slices.Sorted(maps.Keys(s.Files)) {
 		list := []any{}
-		for _, r := range resources {
+		for _, r := range s.Files[file] {
 			t, err := tree(r)
 			if err != nil {
 				return nil, fmt.Errorf("internal error: envoy/%s: resource %s cannot be written", file, r.GetName())

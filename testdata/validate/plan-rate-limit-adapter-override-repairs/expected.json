@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "apis.orders.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:orders default (in prod, test)"
+    },
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 40,
+      "message": "apis.orders.plans.gold.rateLimit.requests: must be at most 4294967295 (adapter envoy.filters.http.local_ratelimit) (in test)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 5
+  }
+}

@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: hashes-service, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [reads-body, can-reject]
+    configSchema: { type: object }
+  implementation: 
+    type: extProc
+    service: hashes-service
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders, contracts, credentialHashes]
+    local: { image: registry.internal/hashes-service:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

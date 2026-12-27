@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: missing, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request, response]
+    capabilities: [reads-body, can-reject]
+    configSchema: { type: object }
+  implementation: 
+    type: extProc
+    service: missing
+    timeout: 200ms
+    onFailure: deny
+    local: { image: registry.internal/missing:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

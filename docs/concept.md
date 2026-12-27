@@ -298,7 +298,7 @@ spec:
     filter: envoy.filters.http.local_ratelimit
 ```
 
-For custom policies only the `implementation` block changes:
+For custom policies only the `implementation` block changes; one that reads the body also declares it, for the `extProc` example with `capabilities: [reads-body, can-reject]` (`DEF_NEEDS`, spec 003):
 
 ```yaml
 # Wasm module in the gateway
@@ -501,7 +501,7 @@ The consuming team requests access with `gwr access request`, which only writes 
 | Revoke | delete the contract file | permanently; history stays in Git, new access needs a new request |
 | Expire | `expires` | automatically at the end of that day (UTC), without a new push |
 
-In Envoy all three remove the client from the `gwr-client-contract` filter configuration. A suspended contract answers `403 contract_suspended` instead of `403 no_contract`, so the consuming team can tell it was blocked, not forgotten. For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so time passing never blocks unrelated pull requests.
+Revoking and expiring remove the client from the document of `gwr-client-contract`; a suspended contract stays there with its status, so the client gets `403 contract_suspended` and not `403 no_contract` (decided, Andreas, 2026-12-27). For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so time passing never blocks unrelated pull requests.
 
 Expiry takes effect on the gateway without a pipeline run, so a failed pipeline cannot keep access open. Decided: the bundle carries, for every upcoming expiry, the files that change and the instant, and the agent replaces them at that instant. The agent needs no knowledge of contracts or policies, and every future state is validated in the pull request (spec 002, "Time slices"; bundle and agent in specs 005 and 004).
 
@@ -1380,6 +1380,7 @@ gatewright/
 │   ├── agent/                    # sync loop, file writer, admin socket (spec 004)
 │   ├── secrets/                  # secret store clients: file, environment, Vault
 │   ├── workload/                 # workload render and verify, Envoy bootstrap template
+│   ├── policylog/                # document and log lines of custom policies, and their common test (spec 003)
 │   └── extproc/                  # shared ext_proc server for local validators
 ├── schemas/
 │   ├── v1alpha1/<kind>.json      # one JSON Schema per kind (source of truth)
@@ -1388,8 +1389,10 @@ gatewright/
 ├── catalog/
 │   ├── policy-definitions/<name>/<version>.yaml   # standard definitions, docs per policy
 │   └── rulesets/<name>.yaml                       # standard rulesets (spec 008, proposal)
-├── wasm/                         # own Go module or Cargo workspace
+├── wasm/                         # Go module of its own
+│   ├── policy/                   # helper for Wasm policies, policy/policytest/ its sender for the common test
 │   ├── policies/<name>/          # platform Wasm modules
+│   ├── probe/                    # module for tests
 │   └── harness/                  # test harness and fuzzing (E-10)
 ├── deploy/
 │   ├── helm/gatewright/          # reference chart (R-03)
@@ -1408,7 +1411,7 @@ gatewright/
 └── Makefile
 ```
 
-- **One Go module** `github.com/andreaseri/gatewright` for everything except `wasm/`. `wasm/` has its own module or Cargo workspace because it builds for a different target (`GOOS=wasip1`) and needs different dependencies.
+- **One Go module** `github.com/andreaseri/gatewright` for everything except `wasm/`. `wasm/` is the module `github.com/andreaseri/gatewright/wasm` with a `replace` to the root, because it builds for a different target (`GOOS=wasip1`) and `gwr` must not depend on the Wasm SDK. `internal/` works across the two modules, so both use `internal/policylog`, which needs only the standard library and knows neither Envoy nor the SDK (decided, Andreas, 2026-12-27).
 - **Tool chain:** decided (Andreas, 2026-12-22): `go 1.26.0` in `go.mod`, the oldest Go release supported upstream in December 2026; the exact tool chain is pinned in `.tool-versions` for local runs and CI. YAML is read with `go.yaml.in/yaml/v4`, because it reports the column of syntax errors; `go.yaml.in/yaml/v3`, the continuation of the archived `gopkg.in/yaml.v3`, receives security fixes only and is the fallback. With the implementation of spec 010 the minimum becomes `go 1.27.0`, because the chosen XSD library requires it (documented, its `go.mod`).
 - **Changed copy of the JSON Schema library:** decided (Andreas, 2026-12-24). `third_party/jsonschema/` holds `github.com/santhosh-tekuri/jsonschema/v6` v6.0.3, the latest release, and `go.mod` replaces the module with it. The one change: the location of a `propertyNames` error, and of a `contentSchema` error, is a copy, as for every other error. In the release it is the validator's own slice, which validating later properties overwrites, so the error can name another map. `gwr` cannot rebuild the location from outside for every schema: with an `if`, `then` or `else` that tests the same key, or the same schema reached twice, a finding was lost, reported twice, or dropped below a credential. A fork was rejected because it lives outside the repository. An update of the library means copying the new release and applying the change again; a test fails if the change is missing. `third_party/README.md` describes the change. Because `go.mod` holds a `replace`, `go install github.com/andreaseri/gatewright/cmd/gwr@<version>` does not work; `gwr` is built from a checkout or taken from a release (spec 007).
 - **`internal/`** because there is no public Go API yet.

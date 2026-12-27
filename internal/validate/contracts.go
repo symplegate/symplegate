@@ -2,6 +2,7 @@ package validate
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
@@ -122,11 +123,15 @@ func overrideFindings(cs *schema.ConfigSchema, d *model.PolicyDefinition, c *mod
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		k, v := n.Content[i], n.Content[i+1]
 		path := c.Overrides.Path + "." + k.Value
-		if _, bad := v.Plain(); len(bad) > 0 && len(bad[0].Location) == 0 {
-			continue // SCHEMA reports the value, and the field is left out
+		whole, leftOut := c.OverridesOut[k.Value]
+		if whole {
+			continue
 		}
 		if !cs.Declared(k.Value) {
 			out = append(out, at(codeContractOverride, k, c.Units, "%s: not declared under properties of the configSchema of %s %s", path, rateLimitName, d.ID.Version))
+			continue
+		}
+		if leftOut {
 			continue
 		}
 		vs, err := cs.CheckProperty(k.Value, v, k, path, c.Units, schema.ConfigCheck{Config: codeContractOverride, Credential: codePolicyCredential, Required: true}, marks)
@@ -140,10 +145,13 @@ func overrideFindings(cs *schema.ConfigSchema, d *model.PolicyDefinition, c *mod
 	return out
 }
 
-// effectiveLimits checks the effective rate limit of every contract against
-// the whole configSchema in one environment, for what neither the plan nor a
-// key of the overrides shows on its own (spec 002, Effective rate limit).
-// Without overrides only a default can cause it.
+// effectiveLimits checks the rate limits in one environment, with the
+// defaults filled in: every plan against the schema of the adapter (spec 001,
+// Limits and the adapter), and the effective rate limit of every contract
+// first against the whole configSchema, for what neither the plan nor a key
+// of the overrides shows on its own (spec 002, Effective rate limit), and
+// then against the schema of the adapter as well. Without overrides only a
+// default can cause a finding about a contract.
 func effectiveLimits(ix *index.Index, r *resolve.Resolver, masked func(finding.Finding) finding.Finding) []seen {
 	cs, d := rateLimitSchema(ix)
 	if cs == nil {
@@ -153,6 +161,35 @@ func effectiveLimits(ix *index.Index, r *resolve.Resolver, masked func(finding.F
 		return func(f finding.Finding) bool { return f.Code == code }
 	}
 	var out []seen
+	add := func(f finding.Finding) {
+		out = append(out, seen{Finding: withOverrideUnits(masked(f), ix), envs: []string{ix.Env}})
+	}
+	wrong := map[*model.Plan]bool{} // the plans with a finding
+	for _, g := range sortedGroups(ix) {
+		if ix.OverrideLeftOut(g.Path) {
+			continue // the rateLimit of a plan in this environment is not known
+		}
+		for _, a := range apis(ix, g) {
+			for _, p := range sortedValues(a.Plans) {
+				l := r.PlanLimit(p)
+				if l == nil {
+					continue
+				}
+				if slices.ContainsFunc(planViolations(cs, p, nil), func(v schema.Violation) bool { return v.Code == codePlanRateLimit }) {
+					wrong[p] = true
+					continue
+				}
+				for _, m := range r.Misfits(l) {
+					wrong[p] = true
+					if m.At != nil {
+						add(at(codePlanRateLimit, m.At, g.Units, "%s%s", p.RateLimit.Path, strings.TrimPrefix(m.Text, "rateLimit")))
+					} else {
+						add(at(codePlanRateLimit, p.RateLimit.Key, g.Units, "%s: with the defaults of the configSchema, %s", p.RateLimit.Path, m.Text))
+					}
+				}
+			}
+		}
+	}
 	for _, c := range ix.Contracts {
 		a := r.ContractAPI(c)
 		if a == nil || slices.ContainsFunc(overrideFindings(cs, d, c), of(codeContractOverride)) {
@@ -162,15 +199,28 @@ func effectiveLimits(ix *index.Index, r *resolve.Resolver, masked func(finding.F
 			continue // the rateLimit of the plan in this environment is not known
 		}
 		l := r.Limit(c, a)
-		if l == nil || slices.ContainsFunc(planViolations(cs, a.Plans.V[c.Plan.V], nil), func(v schema.Violation) bool { return v.Code == codePlanRateLimit }) {
+		if l == nil || wrong[a.Plans.V[c.Plan.V]] {
 			continue
 		}
-		for _, text := range r.Violations(l) {
-			f := at(codeContractOverride, c.Plan.Node, c.Units, "%s: with the defaults of the configSchema, %s", c.Plan.Path, text)
+		whole := func(text string) finding.Finding {
 			if k := c.Overrides.Key; k != nil {
-				f = at(codeContractOverride, k, c.Units, "%s: with plan %s, %s", c.Overrides.Path, c.Plan.V, text)
+				return at(codeContractOverride, k, c.Units, "%s: with plan %s, %s", c.Overrides.Path, c.Plan.V, text)
 			}
-			out = append(out, seen{Finding: masked(f), envs: []string{ix.Env}})
+			return at(codeContractOverride, c.Plan.Node, c.Units, "%s: with the defaults of the configSchema, %s", c.Plan.Path, text)
+		}
+		violations := r.Violations(l)
+		for _, text := range violations {
+			add(whole(text))
+		}
+		if len(violations) > 0 {
+			continue
+		}
+		for _, m := range r.Misfits(l) {
+			if m.At != nil { // in the overrides, since the plan fits
+				add(at(codeContractOverride, m.At, c.Units, "%s%s", c.Overrides.Path, strings.TrimPrefix(m.Text, "rateLimit")))
+			} else {
+				add(whole(m.Text))
+			}
 		}
 	}
 	return out

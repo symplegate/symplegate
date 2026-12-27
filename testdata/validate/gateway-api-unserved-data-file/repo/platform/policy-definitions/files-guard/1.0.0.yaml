@@ -12,6 +12,11 @@ spec:
       type: object
       properties: { rules: { type: string, x-type: file } }
   implementation:
-    type: wasm
-    image: registry.internal/files-guard:1.0.0
-    digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    type: extProc
+    service: files-guard
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders]
+    local:
+      image: registry.internal/files-guard:1.0.0
+      digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

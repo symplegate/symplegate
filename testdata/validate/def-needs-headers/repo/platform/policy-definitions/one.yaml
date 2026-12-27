@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: one, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request, response]
+    capabilities: [reads-body, can-reject]
+    configSchema: { type: object }
+  implementation: 
+    type: extProc
+    service: one
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders, contracts]
+    local: { image: registry.internal/one:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

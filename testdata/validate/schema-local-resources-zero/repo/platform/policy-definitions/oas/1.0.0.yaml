@@ -19,3 +19,4 @@ spec:
       image: registry.internal/oas:1.0.0
       digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
       resources: { cpu: 0, memory: 0Mi }
+    needs: [requestHeaders]

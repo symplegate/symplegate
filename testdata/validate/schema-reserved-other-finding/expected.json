@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 7,
+      "column": 29,
+      "message": "clients.orders-app.clientId: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 7,
+      "column": 54,
+      "message": "clients.orders-app.unknown: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 7,
+      "column": 86,
+      "message": "clients.orders-app.${gwr:credential:y}: unknown field"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 2
+  }
+}

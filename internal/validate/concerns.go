@@ -244,7 +244,7 @@ func (c *apiConcerns) collect(ix *index.Index, r *resolve.Resolver, g *model.Gro
 		}
 	}
 	if len(a.Plans.V) > 0 {
-		c.version(resolve.RateLimitName, model.ValidVersion)
+		c.version(index.RateLimitName, model.ValidVersion)
 	}
 }
 

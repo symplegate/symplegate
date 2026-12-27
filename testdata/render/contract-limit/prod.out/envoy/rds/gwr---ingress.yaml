@@ -1,0 +1,42 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "name": "gwr---ingress"
+    "request_headers_to_remove":
+      - "x-forwarded-host"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---billing"
+              "timeout": "0s"
+      - "domains":
+          - "none.example.com"
+        "name": "billing---no-plans"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---billing"
+              "timeout": "0s"
+      - "domains":
+          - "places.example.com"
+        "name": "billing---places"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---billing"
+              "timeout": "0s"
+      - "domains":
+          - "some.example.com"
+        "name": "billing---some-routes"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---billing"
+              "timeout": "0s"

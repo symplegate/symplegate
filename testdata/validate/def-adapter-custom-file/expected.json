@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/filter.yaml",
+      "line": 12,
+      "column": 40,
+      "message": "interface.configSchema.properties.rules.x-type: the adapter wasm takes no file here"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/filter.yaml",
+      "line": 13,
+      "column": 49,
+      "message": "interface.configSchema.properties.more.anyOf[0].x-type: the adapter wasm takes no file here"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/filter.yaml",
+      "line": 15,
+      "column": 43,
+      "message": "interface.configSchema.properties.document.x-type: the adapter wasm takes no file here"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/filter.yaml",
+      "line": 18,
+      "column": 39,
+      "message": "interface.configSchema.$defs.path.x-type: the adapter wasm takes no file here"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 3
+  }
+}

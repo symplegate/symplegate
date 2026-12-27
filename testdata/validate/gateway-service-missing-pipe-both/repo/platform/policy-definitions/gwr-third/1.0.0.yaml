@@ -18,3 +18,4 @@ spec:
     local:
       image: registry.internal/gwr-third:1.0.0
       digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    needs: [requestHeaders]

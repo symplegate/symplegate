@@ -1,6 +1,7 @@
 package index
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/andreaseri/gatewright/internal/finding"
@@ -45,13 +46,22 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 	}
 	a := schema.AdapterOf(im.Type.V, im.Filter.V)
 	if a == nil {
-		if im.Type.V == model.TypeEnvoy {
+		switch im.Type.V {
+		case model.TypeExtAuthz:
+			add(schema.CodeDefAdapterUnknown, im.Type.Node, im.Type.Path+": gwr cannot render extAuthz yet; use extProc")
+		case model.TypeEnvoy:
 			add(schema.CodeDefAdapterUnknown, im.Filter.Node, im.Filter.Path+": no adapter has this name; gwr knows: "+strings.Join(schema.Filters(), ", "))
 		}
 		return nil, out
 	}
+	if a.Name == contractLimit {
+		if l, name := ix.limitAdapter(); l != nil && name != requestLimit {
+			add(schema.CodeDefAdapterSchema, im.Filter.Node, im.Filter.Path+": the adapter "+a.Name+" needs the filter "+requestLimit+" in the definition "+l.ID.Name+", but version "+l.ID.Version+" has "+name)
+			out[0].Units = append(slices.Clone(d.Units), l.Units...)
+		}
+	}
 	if !d.Interface.Set() {
-		return a, nil
+		return a, out
 	}
 	if directions := d.Interface.V.Directions; directions.Set() {
 		seen, unknown := map[string]bool{}, false
@@ -65,9 +75,6 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 		if len(a.Directions) == 2 && !a.Single && !unknown && !(seen[model.Request] && seen[model.Response]) {
 			add(schema.CodeDefAdapterSchema, directions.Key, directions.Path+": the adapter "+a.Name+" needs both request and response")
 		}
-	}
-	if a.Config == nil {
-		return a, out
 	}
 	cs, _, err := ix.ConfigSchema(d)
 	if err != nil {
@@ -84,4 +91,30 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 		out = append(out, p.Finding)
 	}
 	return a, out
+}
+
+// RateLimitName is the standard policy whose configSchema describes the
+// limits of plans and contracts (spec 001, Plans and contracts).
+const RateLimitName = "gwr-rate-limit"
+
+// The adapter that limits every client by its plan or contract, and the one
+// whose definition describes these limits (spec 003, What DEF_ADAPTER_SCHEMA
+// compares).
+const (
+	contractLimit = "gwr.contract_rate_limit"
+	requestLimit  = "envoy.filters.http.local_ratelimit"
+)
+
+// limitAdapter returns the definition that describes the limits of plans and
+// contracts and the name of its adapter, or nil if either is not known.
+func (ix *Index) limitAdapter() (*model.PolicyDefinition, string) {
+	d, st := ix.HighestDefinition(RateLimitName)
+	if st != Found || !d.Implementation.Set() {
+		return nil, ""
+	}
+	a := schema.AdapterOf(d.Implementation.V.Type.V, d.Implementation.V.Filter.V)
+	if a == nil {
+		return nil, ""
+	}
+	return d, a.Name
 }

@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/none.yaml",
+      "line": 15,
+      "column": 29,
+      "message": "implementation.needs[1]: needs the capability reads-body for the request, without when"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/response.yaml",
+      "line": 15,
+      "column": 29,
+      "message": "implementation.needs[1]: needs the capability reads-body for the request, without when"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/when.yaml",
+      "line": 15,
+      "column": 29,
+      "message": "implementation.needs[1]: needs the capability reads-body for the request, without when"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 4
+  }
+}

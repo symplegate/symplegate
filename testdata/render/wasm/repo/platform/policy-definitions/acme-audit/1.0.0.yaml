@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-audit, version: 1.0.0 }
+spec:
+  interface:
+    category: logging
+    directions: [response]
+    defaultPhase: { response: custom }
+    capabilities: [logs-metadata]
+    configSchema: false
+  implementation: { type: wasm, image: registry.internal/policies/acme-audit:1.0.0, digest: "sha256:61636d652d617564697461636d652d617564697461636d652d61756469746163", needs: [contracts] }

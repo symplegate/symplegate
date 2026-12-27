@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: one-direction, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [response]
+    capabilities: [reads-body, can-reject]
+    configSchema: { type: object }
+  implementation: 
+    type: extProc
+    service: one-direction
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders, responseHeaders]
+    local: { image: registry.internal/one-direction:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

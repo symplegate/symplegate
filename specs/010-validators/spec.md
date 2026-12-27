@@ -105,12 +105,12 @@ spec:
 | body above `context.maxRequestBytes` | `413 request_too_large` | logged, passes unchecked |
 | no memory free within `timeout` | `503 policy_overloaded` | logged, passes unchecked |
 | `timeout` exceeded, document cannot be loaded | `503 policy_unavailable`, or passes with `onFailure: allow` | logged, passes unchecked |
-| service not running | Envoy decides by `onFailure` | the same |
+| service not running | `503 policy_unavailable`; with `onFailure: allow` the request passes if nothing of a body had arrived | the same |
 
 - Once the limit is exceeded, the library sends what it has collected and passes the rest on as it arrives. A body of 20 MB with a limit of 1 MiB reached the backend completely, with `Content-Length` and chunked (tested).
 - Without this exception, a platform binding with `mode: report` would break every upload above 1 MiB. Spec 003 describes it as well.
 - In the log, a body above the limit is `unchecked`. The rows on memory, `timeout` and documents are `failed` with `effect: passed`, because there the check itself did not work (see Logs and metrics).
-- The last row cannot be avoided: Envoy does not know the mode. A definition for `report` only can set `onFailure: allow`.
+- The last row cannot be avoided: Envoy does not know the mode. A definition for `report` only can set `onFailure: allow`, which helps only for requests of whose body nothing has arrived (spec 003) (decided, Andreas, 2026-12-27).
 
 ## Checking OpenAPI requests
 
@@ -220,7 +220,7 @@ SOAP messages are sent with `POST`. Any other method is a violation, with one ex
 
   The place contains no `<`, `>` or `&`, so it can be inserted into XML as well. Further examples are `query limit: maximum`, `header X-Tenant: pattern` and `/Envelope/Body/setShipment/Id: facet`. Without it, a client learns only that something is wrong and has to ask the provider. The service sends `detail` as dynamic metadata together with the rejection, and `local_reply_config` inserts it (tested).
 - **No values, no foreign names.** The messages of both libraries can contain values of the request (tested), so they are never used. A property or element that the document does not declare is not named; the place is its parent, e.g. `body /amount: additionalProperties`.
-- `405` has no `Allow` header, although RFC 9110 requires it: Envoy drops headers of a service without `modifies-headers` (tested).
+- `405` has no `Allow` header, although RFC 9110 requires it: Envoy drops every header except `Retry-After` of a service without `modifies-headers` (tested) (decided, Andreas, 2026-12-27).
 - **Both validators always answer in the uniform format, i.e. JSON** (decided, Andreas, 2026-12-23, open decision 28), also the WSDL validator. SOAP libraries do not read `application/problem+json`; for their clients a policy of its own, `gwr-soap-fault`, turns every error response of a route into a SOAP fault (O-09, [spec 003](../003-renderer/spec.md), section Error format). The validator does not know whether it is active.
 
 ## Library for local services
@@ -228,10 +228,13 @@ SOAP messages are sent with `POST`. Any other method is a violation, with one ex
 The package `internal/extproc` implements the service side of spec 003. A policy implements one function that receives the configuration, the request headers and the complete body, and returns a verdict. The library does the rest:
 
 - **Protocol:** collect the body, hold the answer to the headers until the verdict, return the body in pieces of 64 KiB, trailers (all spec 003).
-- **Unchanged bodies keep their `Content-Length`.** In the mode `FULL_DUPLEX_STREAMED` Envoy removes `content-length` and sends the body chunked, which older SOAP servers may not accept (assessed). With `allow_content_length_header: true` the backend receives the same `Content-Length` as sent by the client (tested). Envoy warns that a wrong length can lead to request smuggling (documented, [ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto)). The renderer therefore sets it only for definitions without `modifies-body`, and for them the library offers no way to change the body.
+- **Unchanged bodies keep their `Content-Length`.** In the mode `FULL_DUPLEX_STREAMED` Envoy removes `content-length` and sends the body chunked, which older SOAP servers may not accept (assessed). With `allow_content_length_header: true` the backend receives the same `Content-Length` as sent by the client (tested). Envoy warns that a wrong length can lead to request smuggling (documented, [ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto)). The renderer therefore sets it only for definitions without `modifies-body`, and for them the library offers no way to change the body. The library returns the collected bytes unchanged and does not touch `Content-Length` (decided, Andreas, 2026-12-27).
 - **`Expect: 100-continue`**, which .NET clients send, works: Envoy answers it before the service is called (tested).
 - **Configuration:** reads the JSON document from `x-gwr-config` (spec 003) and keeps it by its hash, so it is parsed once.
 - **Time limit:** `context.timeoutMs`, see spec 003. A check that is still running keeps its memory reserved until it ends.
+- The gRPC server accepts messages of any size (`MaxRecvMsgSize`); without this a body above 4 MiB behind a size limit policy fails (tested) (decided, Andreas, 2026-12-27).
+- The library compares `Content-Length` with `context.maxRequestBytes` and reserves the size in its budget before it receives the first piece of the body (decided, Andreas, 2026-12-27).
+- **Never an end without an answer:** the library ends a stream before its last answer only with an error status and a fixed text, also after a panic (spec 003, What `onFailure: deny` does not cover) (decided, Andreas, 2026-12-27).
 
 ### Memory
 

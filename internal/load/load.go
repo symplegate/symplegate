@@ -99,7 +99,12 @@ type Resource struct {
 	// loaded resource and for a piped one that replaces none: its paths are
 	// resolved from the file of Takes, inside its input.
 	Takes *Resource
+	// badNames are the names and keys that are LOAD_NAME.
+	badNames []*source.Node
 }
+
+// BadName reports whether a name or a key of the resource is LOAD_NAME.
+func (r *Resource) BadName(n *source.Node) bool { return slices.Contains(r.badNames, n) }
 
 // Piped reports whether the resource comes from an -f input.
 func (r *Resource) Piped() bool { return r.File.Piped }
@@ -754,6 +759,10 @@ func (l *loader) checkNames() {
 			continue
 		}
 		units := []finding.Unit{r.Unit()}
+		add := func(n *source.Node, format string, args ...any) {
+			l.addOf(r, at(CodeLoadName, n, units, format, args...))
+			r.badNames = append(r.badNames, n)
+		}
 		meta := r.Doc.Root.Get("metadata")
 		// A Contract, a GroupOverride and a GatewayOverride have no name of
 		// their own; a metadata.name there is SCHEMA only.
@@ -762,11 +771,11 @@ func (l *loader) checkNames() {
 				if r.Kind == model.KindGroup || r.Kind == model.KindGroupOverride {
 					for _, seg := range strings.Split(name, "/") {
 						if !model.ValidName(seg) {
-							l.addOf(r, at(CodeLoadName, n, units, "metadata.%s: segment %q is not a valid name (%s)", groupField(r.Kind), seg, nameRule))
+							add(n, "metadata.%s: segment %q is not a valid name (%s)", groupField(r.Kind), seg, nameRule)
 						}
 					}
 				} else if !model.ValidName(name) {
-					l.addOf(r, at(CodeLoadName, n, units, "metadata.name: %q is not a valid name (%s)", name, nameRule))
+					add(n, "metadata.name: %q is not a valid name (%s)", name, nameRule)
 				}
 			}
 		}
@@ -780,7 +789,7 @@ func (l *loader) checkNames() {
 		for _, field := range refers {
 			n := meta.Get(field)
 			if name, ok := n.Text(); ok && !model.ValidName(name) {
-				l.addOf(r, at(CodeLoadName, n, units, "metadata.%s: %q is not a valid name (%s)", field, name, nameRule))
+				add(n, "metadata.%s: %q is not a valid name (%s)", field, name, nameRule)
 			}
 		}
 		spec := r.Doc.Root.Get("spec")
@@ -789,7 +798,7 @@ func (l *loader) checkNames() {
 				for i := 0; i+1 < len(m.node.Content); i += 2 {
 					k := m.node.Content[i]
 					if !model.ValidName(k.Value) {
-						l.addOf(r, at(CodeLoadName, k, units, "%s: key %q is not a valid name (%s)", m.path, k.Value, nameRule))
+						add(k, "%s: key %q is not a valid name (%s)", m.path, k.Value, nameRule)
 					}
 				}
 			}

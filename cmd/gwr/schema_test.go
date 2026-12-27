@@ -138,7 +138,8 @@ func (d dirLoader) Load(url string) (any, error) {
 
 // Acceptance criterion 11: the exported schemas accept every valid test
 // resource and reject every SCHEMA test case, except those for an unknown or
-// missing kind and for a value that cannot be represented in JSON.
+// missing kind, for a value that cannot be represented in JSON and for text
+// that only gwr writes.
 func TestExportedSchemasAgreeWithTheGoldenCases(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -198,6 +199,9 @@ func TestExportedSchemasAgreeWithTheGoldenCases(t *testing.T) {
 						t.Errorf("%s: %s:%d has no kind gwr knows, but no SCHEMA finding", gc.name, rel, doc.Line)
 					}
 					continue // the exceptions of criterion 11
+				}
+				if len(msgs) > 0 && !slices.ContainsFunc(msgs, func(m string) bool { return !strings.HasSuffix(m, "which only gwr writes") }) {
+					continue // another of the exceptions
 				}
 				value, _ := doc.Root.Plain()
 				err := s.Validate(value)

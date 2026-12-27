@@ -4,6 +4,14 @@
       "code": "POLICY_CREDENTIAL_LITERAL",
       "severity": "error",
       "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 26,
+      "message": "apis.invoices.policies[1].config.key: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
       "line": 19,
       "column": 26,
       "message": "apis.invoices.policies[2].config.key: must be a reference { credential: <path> } to the secret store"
@@ -26,7 +34,7 @@
     }
   ],
   "summary": {
-    "errors": 3,
+    "errors": 4,
     "warnings": 0,
     "files": 4
   }

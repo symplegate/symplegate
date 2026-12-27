@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 42,
+      "message": "apis.orders.policies[0].config.text: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 56,
+      "message": "apis.orders.policies[0].config.small: the value cannot be represented in JSON"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 74,
+      "message": "apis.orders.policies[0].config.list[0]: the value cannot be represented in JSON"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 3
+  }
+}

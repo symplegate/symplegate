@@ -4,8 +4,8 @@ import "slices"
 
 // parts are the locations of the parts that a SCHEMA finding leaves out as
 // a whole (spec 001, Follow-up findings): clients, APIs, plans, routes,
-// policy entries, signers and named entries. "*" stands for any key or
-// index.
+// policy entries, signers, named entries and the configSchema of a
+// definition. "*" stands for any key or index.
 var groupParts = [][]string{
 	{"spec", "clients", "*"},
 	{"spec", "apis", "*"},
@@ -23,14 +23,15 @@ var groupParts = [][]string{
 }
 
 var parts = map[Kind][][]string{
-	KindGroup:         groupParts,
-	KindGroupOverride: groupParts,
-	KindEnvironment:   {{"spec", "trust", "signers", "*"}},
-	KindPolicy:        {{"spec"}},
-	KindPolicyBinding: {{"spec"}, {"spec", "require", "*"}},
-	KindExemption:     {{"spec"}, {"spec", "replacement"}},
-	KindRuleset:       {{"spec"}, {"spec", "rules", "*"}},
-	KindGateway:       {{"spec", "bundles", "*"}},
+	KindGroup:            groupParts,
+	KindGroupOverride:    groupParts,
+	KindEnvironment:      {{"spec", "trust", "signers", "*"}},
+	KindPolicyDefinition: {{"spec", "interface", "configSchema"}},
+	KindPolicy:           {{"spec"}},
+	KindPolicyBinding:    {{"spec"}, {"spec", "require", "*"}},
+	KindExemption:        {{"spec"}, {"spec", "replacement"}},
+	KindRuleset:          {{"spec"}, {"spec", "rules", "*"}},
+	KindGateway:          {{"spec", "bundles", "*"}},
 }
 
 // LeftOut returns the location of what a SCHEMA finding at location leaves

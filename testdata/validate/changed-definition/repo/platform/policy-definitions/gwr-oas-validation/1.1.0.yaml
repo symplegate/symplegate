@@ -22,6 +22,6 @@ spec:
       image: registry.internal/gateway/validators/gwr-oas-validation:1.0.0
       digest: sha256:6b9aa91d3d1c8d02c61d28df29a57100eb7ca4189d17ea8b36165520233aaf58
       resources: { cpu: 500m, memory: 256Mi }
-    needs: [requestHeaders, requestBody]
+    needs: [requestHeaders, requestBody, responseHeaders]
     timeout: 5s
     onFailure: deny

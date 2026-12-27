@@ -19,3 +19,4 @@ spec:
       image: registry.internal/gwr-wsdl-validation:1.0.0
       digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
       resources: { memory: none }
+    needs: [requestHeaders]

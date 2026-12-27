@@ -16,3 +16,4 @@ spec:
       image: registry.internal/gateway/validators/gwr-oas-validation:1.0.0
     timeout: 200ms
     onFailure: deny
+    needs: [requestHeaders]

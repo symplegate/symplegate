@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/body-only.yaml",
+      "line": 15,
+      "column": 5,
+      "message": "implementation.needs: needs requestHeaders, because the policy runs on the request"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/empty.yaml",
+      "line": 15,
+      "column": 5,
+      "message": "implementation.needs: needs requestHeaders, because the policy runs on the request"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/missing.yaml",
+      "line": 10,
+      "column": 3,
+      "message": "implementation: needs requestHeaders, because the policy runs on the request"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/missing.yaml",
+      "line": 10,
+      "column": 3,
+      "message": "implementation: needs responseHeaders, because the policy runs on the response"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/one.yaml",
+      "line": 15,
+      "column": 5,
+      "message": "implementation.needs: needs responseHeaders, because the policy runs on the response"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 5
+  }
+}

@@ -3,6 +3,7 @@ package render
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"strconv"
 
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
@@ -32,7 +33,10 @@ func (b *builder) chains(file string, a *resolve.API) []chain {
 			i := p.instance
 			pack := func(m message) *anypb.Any { return b.pack(file, apiRef(a), m) }
 			remote := func(u upstream) { b.add(clustersFile, b.hostCluster(u.remoteName(), u)) }
-			m := builds[i.Adapter.Name](input{id: i.ID, directions: p.directions(), api: a, config: i.Config, pack: pack, remote: remote})
+			m := builds[i.Adapter.Name](input{
+				id: i.ID, directions: p.directions(), api: a, instance: i, config: i.Config,
+				pack: pack, remote: remote, document: b.document,
+			})
 			r.filters = append(r.filters, &core.TypedExtensionConfig{Name: p.name(), TypedConfig: pack(m)})
 			if i.Adapter.Name == corsAdapter {
 				set(&r.settings, p.name(), pack(corsPolicy(i.Config)))
@@ -47,6 +51,9 @@ func (b *builder) chains(file string, a *resolve.API) []chain {
 // slots they need. The virtual host gets the chain of the default route, the
 // last one, and every route, in the order of the chains, only what differs
 // from it. A route that states nothing therefore has the policies of the API.
+// The limit of the clients stands at the virtual host whichever route has it:
+// a filter that a route states has counters of its own, but a client has one
+// quota for all routes together.
 func (b *builder) fill(file string, host *route.VirtualHost, routes []*route.Route, chains []chain) int {
 	parts := make([][]part, len(chains))
 	for i, c := range chains {
@@ -63,7 +70,14 @@ func (b *builder) fill(file string, host *route.VirtualHost, routes []*route.Rou
 			})
 		}
 	}
-	base := configs[len(chains)-1]
+	base := slices.Clone(configs[len(chains)-1])
+	for i, c := range chains {
+		for k, p := range c.parts {
+			if slot := at[i][k]; base[slot] == nil && p.instance.Adapter.Name == contractAdapter {
+				base[slot] = configs[i][slot]
+			}
+		}
+	}
 	for slot := range count {
 		name := slotName(slot)
 		if base[slot] != nil {

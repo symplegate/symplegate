@@ -1,6 +1,7 @@
 package render
 
 import (
+	_ "embed"
 	"errors"
 
 	bootstrap "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
@@ -9,12 +10,48 @@ import (
 	listener "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	route "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	internal "github.com/envoyproxy/go-control-plane/envoy/extensions/bootstrap/internal_listener/v3"
+	filterchain "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/filter_chain/v3"
+	wasmfilter "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/wasm/v3"
 	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/andreaseri/gatewright/internal/canonical"
 )
+
+// noopModule is the policy of noop.wat.
+//
+//go:embed noop.wasm
+var noopModule []byte
+
+// withoutModules puts noopModule in the place of every module and test values
+// in that of every placeholder. The modules are not at hand, and Envoy loads
+// them when it checks a configuration.
+func (b *builder) withoutModules(listener string, configs map[string]*anypb.Any) {
+	for name, config := range configs {
+		filters, off, ok := filtersOf(config)
+		if !ok || off {
+			continue // the settings that a filter reads from the route
+		}
+		for _, f := range filters {
+			w := &wasmfilter.Wasm{}
+			if !f.GetTypedConfig().MessageIs(w) {
+				continue
+			}
+			document := &wrapperspb.StringValue{}
+			if f.GetTypedConfig().UnmarshalTo(w) != nil || w.GetConfig().GetConfiguration().UnmarshalTo(document) != nil {
+				b.fail(listenersFile, listener, "holds a Wasm filter that cannot be read")
+				return
+			}
+			w.Config.GetVmConfig().Code = moduleCode(&core.DataSource{Specifier: &core.DataSource_InlineBytes{InlineBytes: noopModule}})
+			w.Config.Configuration = b.pack(listenersFile, listener, stringValue{wrapperspb.String(withTestValues(document.Value))})
+			f.TypedConfig = b.pack(listenersFile, listener, w)
+		}
+		configs[name] = b.pack(listenersFile, listener, &filterchain.FilterChainConfigPerRoute{FilterChain: &filterchain.FilterChain{Filters: filters}})
+	}
+}
 
 // Bootstrap returns a bootstrap that holds the whole state, as canonical
 // YAML: envoy --mode validate does not read the files that a listener refers
@@ -34,7 +71,14 @@ func (s *State) Bootstrap() ([]byte, error) {
 					return nil, errors.New("internal error: listener " + l.Name + " holds a filter that is no connection manager")
 				}
 				for _, routes := range s.Files[routesFile(m.GetRds().GetRouteConfigName())] {
-					m.RouteSpecifier = &hcm.HttpConnectionManager_RouteConfig{RouteConfig: routes.(*route.RouteConfiguration)}
+					rc := proto.Clone(routes).(*route.RouteConfiguration)
+					for _, host := range rc.VirtualHosts {
+						b.withoutModules(l.Name, host.TypedPerFilterConfig)
+						for _, r := range host.Routes {
+							b.withoutModules(l.Name, r.TypedPerFilterConfig)
+						}
+					}
+					m.RouteSpecifier = &hcm.HttpConnectionManager_RouteConfig{RouteConfig: rc}
 				}
 				if m.GetRouteConfig() == nil {
 					return nil, errors.New("internal error: listener " + l.Name + " has no routes")

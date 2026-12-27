@@ -26,7 +26,6 @@ spec:
         strict: { type: boolean, x-merge: max }
         allow: { type: array, items: { type: string, x-type: cidr }, x-merge: intersect }
         tree: { $ref: "#/$defs/node" }
-        document: { type: string, x-type: file, x-from: api.openapi }
         secret: { x-type: credential, x-merge: override }
         labels: { type: object, additionalProperties: { type: string, x-merge: override } }
       patternProperties:
@@ -35,3 +34,27 @@ spec:
     type: wasm
     image: registry.internal/gateway/policies/example:1.0.0
     digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+---
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: document
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        document: { type: string, x-type: file, x-from: api.openapi }
+  implementation:
+    type: extProc
+    service: document
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders]
+    local:
+      image: registry.internal/gateway/policies/example:1.0.0
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: unused, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: []
+    configSchema: { type: object, properties: { key: { x-type: credential } } }
+  implementation: 
+    type: extProc
+    service: unused
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders]
+    local: { image: registry.internal/unused:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

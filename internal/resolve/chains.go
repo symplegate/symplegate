@@ -31,7 +31,9 @@ type API struct {
 	// the findings about its exemptions, which belong to no route chain.
 	Uses     []*Use
 	Problems []*Problem
-	// Contracts are those that grant access to it. Only Slices fills them in.
+	// Plans are its plans, sorted by name, and Contracts those that grant
+	// access to it. Only Slices fills them in.
+	Plans     []*Plan
 	Contracts []*Contract
 }
 

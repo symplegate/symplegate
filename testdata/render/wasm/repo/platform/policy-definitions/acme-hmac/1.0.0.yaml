@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-hmac, version: 1.0.0 }
+spec:
+  interface:
+    category: authentication
+    directions: [request, response]
+    defaultPhase: { request: pre-auth, response: post-upstream }
+    capabilities: [can-reject]
+    configSchema: 
+      type: object
+      additionalProperties: false
+      properties:
+        key: { x-type: credential }
+        note: { type: string }
+        factor: { type: number }
+        limit: { type: integer }
+        rules: { type: array, items: { type: object, properties: { secret: { x-type: credential } } } }
+  implementation: { type: wasm, image: registry.internal/policies/acme-hmac:1.0.0, digest: "sha256:61636d652d686d616361636d652d686d616361636d652d686d616361636d652d" }

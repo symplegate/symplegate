@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v9
+kind: GroupOverride
+metadata: { group: billing, environment: prod }
+spec:
+  apis:
+    orders:
+      plans:
+        gold: { rateLimit: { requests: 5 } }

@@ -35,6 +35,13 @@ func api(change func(*resolve.API)) *resolve.API {
 	return a
 }
 
+// newBuilder returns the builder for the gateway main in prod.
+func newBuilder() *builder {
+	b := &builder{State: State{Files: map[string][]Resource{}}, gateway: &model.Gateway{}, environment: &model.Environment{}}
+	b.gateway.ID.Name, b.environment.ID.Name = "main", "prod"
+	return b
+}
+
 // Slice returns an error for what no code renders yet, so that nothing is
 // left out silently.
 func TestSliceRefuses(t *testing.T) {
@@ -49,6 +56,10 @@ func TestSliceRefuses(t *testing.T) {
 		"api g:a cannot be rendered yet: the policy gwr-size-limit of route default has an error": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-size-limit", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.buffer")}}
 		},
+		"api g:a cannot be rendered yet: the plan gold has an error": func(a *resolve.API) { a.Plans = []*resolve.Plan{{Name: "gold"}} },
+		"api g:a cannot be rendered yet: the contract of g:client has an error": func(a *resolve.API) {
+			a.Contracts = []*resolve.Contract{{Contract: &model.Contract{Client: value("g:client")}}}
+		},
 		"api g:a cannot be rendered yet: the policies of route default exclude each other": func(a *resolve.API) {
 			clash := readChains("web! pages! | web! pages!")[0]
 			a.Chains[0].Instances, a.Chains[0].Request, a.Chains[0].Response = clash.Instances, clash.Request, clash.Response
@@ -56,8 +67,8 @@ func TestSliceRefuses(t *testing.T) {
 		"api g:a cannot be rendered yet: the policies of route /x exclude each other": func(a *resolve.API) {
 			a.Chains = append([]*resolve.Chain{policies(t, "/x", "a gwr.route { timeout: 1s }", "b gwr.route { timeout: 1s }")}, a.Chains...)
 		},
-		"api g:a cannot be rendered yet: the policy acme-geo of route default needs wasm": func(a *resolve.API) {
-			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Adapter: schema.AdapterOf(model.TypeWasm, ""), Config: &resolve.Value{}}}
+		"api g:a cannot be rendered yet: the policy acme-geo of route default needs extProc": func(a *resolve.API) {
+			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Adapter: schema.AdapterOf(model.TypeExtProc, ""), Config: &resolve.Value{}}}
 		},
 	} {
 		gateway := &model.Gateway{Listener: value(&model.Listener{})}
@@ -99,7 +110,7 @@ func TestBuilderErrors(t *testing.T) {
 			b.pack(listenersFile, "l", socket("\xff", 80))
 		},
 	} {
-		b := &builder{State: State{Files: map[string][]Resource{}}}
+		b := newBuilder()
 		build(b)
 		if got := errorText(b.err); got != want {
 			t.Errorf("got  %q\nwant %q", got, want)
@@ -116,6 +127,23 @@ func TestSliceReturnsErrors(t *testing.T) {
 	s, err := Slice(Model{Gateway: gateway, Environment: &model.Environment{}})
 	if want := "internal error: envoy/lds.yaml: resource gwr---ingress breaks a rule of Envoy's API at Address.SocketAddress.PortValue"; s != nil || errorText(err) != want {
 		t.Errorf("got %v, %v, want %q", s, err, want)
+	}
+}
+
+// The same input always gives the same error, whatever else is wrong.
+func TestSliceReturnsTheFirstError(t *testing.T) {
+	var apis []*resolve.API
+	for _, name := range []string{"g", "h", "i", "j"} {
+		apis = append(apis, api(func(a *resolve.API) {
+			a.Group.Path = name
+			a.API.Host = value(name + placeholderStart + "x}")
+		}))
+	}
+	for range 20 {
+		_, err := Slice(Model{Gateway: &model.Gateway{Listener: value(&model.Listener{})}, Environment: &model.Environment{}, APIs: apis})
+		if want := "internal error: envoy/rds/g.yaml: resource g has text that looks like a placeholder"; errorText(err) != want {
+			t.Fatalf("got %q, want %q", errorText(err), want)
+		}
 	}
 }
 

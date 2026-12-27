@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: billing:orders-more
+  api: billing:orders
+  plan: gold
+  overrides: { requests: 3 }

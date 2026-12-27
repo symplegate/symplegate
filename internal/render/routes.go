@@ -40,7 +40,7 @@ func (b *builder) groupRoutes(apis []*resolve.API) (rc *route.RouteConfiguration
 			routes = append(routes, apiRoute(a, c))
 		}
 		b.fill(file, h, routes, chains)
-		h.Routes = []*route.Route{emptySegment(a, byDefault)}
+		h.Routes = []*route.Route{emptySegment(routes[len(routes)-1])}
 		// A preflight uses the chain of the method that it asks for, also if a
 		// route lists OPTIONS or has no policy for CORS itself.
 		if slices.ContainsFunc(chains, func(c chain) bool { return len(c.settings) > 0 }) {
@@ -48,7 +48,7 @@ func (b *builder) groupRoutes(apis []*resolve.API) (rc *route.RouteConfiguration
 				h.Routes = append(h.Routes, preflight(r, chains[i].Chain))
 			}
 		}
-		byDefault.settings = nil // Envoy reads none for an answer of its own
+		byDefault.settings = nil // see emptySegment
 		named := map[string]chain{"": byDefault}
 		for i, r := range routes {
 			named[r.Name] = chains[i]
@@ -68,15 +68,23 @@ func (b *builder) groupRoutes(apis []*resolve.API) (rc *route.RouteConfiguration
 // emptySegment refuses a path with a segment that holds only path parameters:
 // many backends read /;x/admin as /admin, but Envoy compares it as //admin. A
 // path of nothing but slashes is no such one: Envoy leaves two of them.
-// The policies of the default route run before it answers.
-func emptySegment(a *resolve.API, byDefault chain) *route.Route {
-	return &route.Route{
+// The policies of the default route run before it answers. What a filter reads
+// from the route itself is left out, because Envoy reads none of it for an
+// answer of its own.
+func emptySegment(byDefault *route.Route) *route.Route {
+	out := &route.Route{
 		Match:    &route.RouteMatch{PathSpecifier: &route.RouteMatch_SafeRegex{SafeRegex: &matcher.RegexMatcher{Regex: ".*//.+|.+//"}}},
-		Metadata: chainMetadata(a, byDefault.Chain),
+		Metadata: byDefault.Metadata,
 		Action: &route.Route_DirectResponse{DirectResponse: &route.DirectResponseAction{
 			Status: 400, Body: inline("gateway_error"),
 		}},
 	}
+	for name, config := range byDefault.TypedPerFilterConfig {
+		if _, off, ok := filtersOf(config); ok && off {
+			set(&out.TypedPerFilterConfig, name, config)
+		}
+	}
+	return out
 }
 
 // preflightSuffix ends the name of the copy of a route for the question of a

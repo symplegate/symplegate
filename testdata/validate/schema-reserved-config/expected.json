@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 39,
+      "message": "apis.orders.policies[0].config.a: must not contain ${gwr:credential:, which only gwr writes"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 62,
+      "message": "apis.orders.policies[0].config: the name must not contain ${gwr:credential:, which only gwr writes"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 100,
+      "message": "apis.orders.policies[0].config.list[1]: must not contain ${gwr:credential:, which only gwr writes"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 3
+  }
+}

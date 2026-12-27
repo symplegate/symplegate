@@ -234,6 +234,10 @@ type Contract struct {
 	// Overrides is known unless a SCHEMA finding leaves out the field; a
 	// value inside it that JSON cannot represent is a placeholder.
 	Overrides Value[any]
+	// OverridesOut holds the keys of Overrides at or below which a SCHEMA
+	// finding lies, with true if it is about the key or its whole value. No
+	// rule uses their values.
+	OverridesOut map[string]bool
 }
 
 // Environment is an Environment.

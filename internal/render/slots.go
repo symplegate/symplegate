@@ -145,37 +145,137 @@ func align[T comparable](a, b []T) []int {
 }
 
 // assign gives every filter of every route of an API a slot and returns how
-// many there are. The filters of the default route are the last ones.
+// many there are. The filters of the default route are the last ones. A
+// filter has the same slot on all routes, unless two of them contradict each
+// other in the order of the filters.
 func assign(routes [][]part) (count int, at [][]int) {
-	var slots []slotKey
+	var g slotGraph
 	at = make([][]int, len(routes))
-	last := len(routes) - 1
 	for n := range routes {
-		r := (n + last) % len(routes) // the default route, then the others in their order
-		keys := make([]slotKey, len(routes[r]))
-		for i, p := range routes[r] {
-			keys[i] = p.key()
-		}
-		at[r] = align(slots, keys)
-		next := len(slots) // the slot of the next filter that has one
-		for i, slot := range slices.Backward(at[r]) {
-			if slot >= 0 {
-				next = slot
-				continue
-			}
-			// A new slot directly in front of it moves those behind it.
-			slots = slices.Insert(slots, next, keys[i])
-			for _, row := range at {
-				for k := range row {
-					if row[k] >= next {
-						row[k]++
-					}
-				}
-			}
-			at[r][i] = next
+		r := (n + len(routes) - 1) % len(routes) // the default route, then the others in their order
+		at[r] = g.add(routes[r])
+	}
+	slots := g.order()
+	for _, row := range at {
+		for i, n := range row {
+			row[i] = slices.Index(slots, n)
 		}
 	}
 	return len(slots), at
+}
+
+// slotGraph holds the filters that need a slot of their own, in the order in
+// which they appear first, and which of them run before which.
+type slotGraph struct {
+	keys  []slotKey
+	after [][]int // the filters that run after each one
+}
+
+// counts says how much depends on a filter having one slot: a counter exists
+// once per slot, and that of the clients is a promise to them.
+func (p part) counts() int {
+	switch p.instance.Adapter.Name {
+	case contractAdapter:
+		return 2
+	case limitAdapter:
+		return 1
+	}
+	return 0
+}
+
+// add adds the filters of a route and returns the numbers they have in the
+// graph: for each one the first with its key that fits the order of all
+// routes so far, or a new one. Filters with counters choose first, so the
+// limit of the clients always has the same.
+func (g *slotGraph) add(route []part) []int {
+	known := len(g.keys)
+	at, order := make([]int, len(route)), make([]int, len(route))
+	for i := range route {
+		at[i], order[i] = known+i, i // as if all were new
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return route[b].counts() - route[a].counts() })
+	for _, i := range order {
+		for n, key := range g.keys {
+			if key != route[i].key() {
+				continue
+			}
+			if at[i] = n; !reaches(g.with(route, at), n, n) {
+				break
+			}
+			at[i] = known + i
+		}
+	}
+	for i, n := range at {
+		if n >= known {
+			g.keys = append(g.keys, route[i].key())
+			at[i] = len(g.keys) - 1
+		}
+	}
+	g.after = g.with(route, at)
+	return at
+}
+
+// with returns after with the order of the filters of a route that have some
+// numbers.
+func (g *slotGraph) with(route []part, at []int) [][]int {
+	out := make([][]int, len(g.keys)+len(route))
+	for n, list := range g.after[:min(len(g.after), len(g.keys))] {
+		out[n] = slices.Clip(list)
+	}
+	for j := range route {
+		for i := range j {
+			if ordered(route[i], route[j]) && !slices.Contains(out[at[i]], at[j]) {
+				out[at[i]] = append(out[at[i]], at[j])
+			}
+		}
+	}
+	return out
+}
+
+// ordered reports whether it matters which of two filters stands first.
+func ordered(a, b part) bool {
+	return slices.ContainsFunc(a.directions(), func(d string) bool { return slices.Contains(b.directions(), d) })
+}
+
+// reaches reports whether one filter runs before another, directly or
+// through others.
+func reaches(after [][]int, from, to int) bool {
+	seen := make([]bool, len(after))
+	var visit func(int) bool
+	visit = func(n int) bool {
+		return slices.ContainsFunc(after[n], func(m int) bool {
+			if m == to {
+				return true
+			}
+			if seen[m] {
+				return false
+			}
+			seen[m] = true
+			return visit(m)
+		})
+	}
+	return visit(from)
+}
+
+// order returns the filters in an order that fits all routes: of those that
+// can be next always the one that appears first.
+func (g *slotGraph) order() []int {
+	waits := make([]int, len(g.keys)) // for how many others
+	for _, list := range g.after {
+		for _, n := range list {
+			waits[n]++
+		}
+	}
+	var out []int
+	for range g.keys {
+		n := slices.Index(waits, 0)
+		out = append(out, n)
+		waits[n] = -1
+		for _, m := range g.after[n] {
+			waits[m]--
+		}
+	}
+	return out
 }
 
 // minSlots is the number of slots in the listener of every group.

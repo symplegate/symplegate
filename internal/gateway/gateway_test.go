@@ -12,6 +12,8 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/source"
 )
 
 func TestBytes(t *testing.T) {
@@ -218,6 +220,28 @@ func TestRepository(t *testing.T) {
 	} {
 		if got := Repository(image); got != want {
 			t.Errorf("Repository(%q) = %q, want %q", image, got, want)
+		}
+	}
+}
+
+// An exception for a definition stays in force under another level.
+func TestLogLevel(t *testing.T) {
+	text := func(s string) model.Value[string] { return model.Value[string]{V: s, Node: &source.Node{}} }
+	logging := func(l *model.Logging) *model.Gateway {
+		return &model.Gateway{Logging: model.Value[*model.Logging]{V: l, Node: &source.Node{}}}
+	}
+	policies := model.Value[map[string]model.Value[string]]{V: map[string]model.Value[string]{"probe": text("debug")}, Node: &source.Node{}}
+	for _, test := range []struct {
+		g            *model.Gateway
+		probe, other string
+	}{
+		{&model.Gateway{}, "info", "info"},
+		{logging(&model.Logging{Level: text("error")}), "error", "error"},
+		{logging(&model.Logging{Policies: policies}), "debug", "info"},
+		{logging(&model.Logging{Level: text("error"), Policies: policies}), "debug", "error"},
+	} {
+		if probe, other := LogLevel(test.g, "probe"), LogLevel(test.g, "other"); probe != test.probe || other != test.other {
+			t.Errorf("got %s and %s, want %s and %s", probe, other, test.probe, test.other)
 		}
 	}
 }

@@ -1,0 +1,89 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/orders-app.yaml",
+      "line": 7,
+      "column": 43,
+      "message": "overrides.per: must not contain ${gwr:credential:, which only gwr writes"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/orders-batch.yaml",
+      "line": 7,
+      "column": 23,
+      "message": "overrides.rules: must not contain ${gwr:credential:, which only gwr writes"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/orders-batch.yaml",
+      "line": 7,
+      "column": 46,
+      "message": "overrides: the name must not contain ${gwr:credential:, which only gwr writes"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/orders-batch.yaml",
+      "line": 7,
+      "column": 85,
+      "message": "overrides.nested.a: must not contain ${gwr:credential:, which only gwr writes"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/orders-more.yaml",
+      "line": 7,
+      "column": 34,
+      "message": "overrides.per: must not contain ${gwr:credential:, which only gwr writes"
+    },
+    {
+      "code": "CONTRACT_OVERRIDE",
+      "severity": "error",
+      "file": "groups/billing/contracts/orders-more.yaml",
+      "line": 7,
+      "column": 57,
+      "message": "overrides.nowhere: not declared under properties of the configSchema of gwr-rate-limit 1.0.0"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/contracts/orders-more.yaml",
+      "line": 7,
+      "column": 67,
+      "message": "overrides.nowhere[0]: must not contain ${gwr:credential:, which only gwr writes"
+    },
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "apis.orders.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:orders default (in prod)"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-rate-limit.yaml",
+      "line": 9,
+      "column": 180,
+      "message": "interface.configSchema.properties.rules: the adapter envoy.filters.http.local_ratelimit does not know this property; it knows: burst, per, requests"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/gwr-rate-limit.yaml",
+      "line": 9,
+      "column": 219,
+      "message": "interface.configSchema.properties.nested: the adapter envoy.filters.http.local_ratelimit does not know this property; it knows: burst, per, requests"
+    }
+  ],
+  "summary": {
+    "errors": 9,
+    "warnings": 1,
+    "files": 6
+  }
+}

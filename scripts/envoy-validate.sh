@@ -21,8 +21,13 @@ local=$bundle
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 
+# The official image runs Wasm with V8. Builds for other systems have another
+# engine, which Envoy takes if the file names none.
+runtime='"runtime": "envoy.wasm.runtime.v8"'
+[ "$(uname)" != Linux ] || runtime='nothing to leave out'
+
 validate() {
-	sed "s#\"$bundle\"#\"$local\"#" "$1" >"$dir/bootstrap.yaml"
+	sed -e "s#\"$bundle\"#\"$local\"#" -e "/$runtime/d" "$1" >"$dir/bootstrap.yaml"
 	"$ENVOY" --mode validate --log-level error -c "$dir/bootstrap.yaml" >"$dir/log" 2>&1
 }
 

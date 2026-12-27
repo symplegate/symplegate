@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-acl, version: 1.0.0 }
+spec:
+  interface:
+    category: authorization
+    directions: [request]
+    defaultPhase: { request: auth }
+    capabilities: [can-reject]
+    configSchema: { type: object, additionalProperties: false, properties: { deny: { type: array, items: { type: string }, default: [192.0.2.0/24] } } }
+  implementation: { type: envoy, filter: envoy.filters.http.rbac }

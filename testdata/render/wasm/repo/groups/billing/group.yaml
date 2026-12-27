@@ -1,0 +1,26 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: http://orders.internal
+      plans: { gold: { rateLimit: { requests: 100 } } }
+      policies:
+        - { ref: gwr-client-contract@1 }
+        - { ref: acme-hmac@1, config: { key: { credential: billing/hmac }, note: "Zürich <b> \"x\" 😀 100%\n\u2028", factor: 2.50, limit: 9007199254740993, rules: [{ secret: { credential: billing/hmac } }, { secret: { credential: shared/batch } }] } }
+        - { ref: acme-audit@1 }
+      routes:
+        - { path: /basic, policies: [{ ref: gwr-client-contract@1, config: { header: x-other } }] }
+    payments:
+      host: payments.example.com
+      upstream: http://orders.internal
+      policies: [{ ref: acme-audit@1 }]
+      routes:
+        - path: /split
+          policies:
+            - { ref: acme-hmac@1 }
+            - { ref: acme-seal@1 }
+            - { ref: gwr-rate-limit@1, config: { requests: 5 } }

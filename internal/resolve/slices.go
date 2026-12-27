@@ -95,7 +95,7 @@ func (r *Resolver) Slices(at time.Time, apis ...*API) []*Slice {
 	first := &Slice{From: at}
 	for _, x := range apis {
 		a := r.API(x.Group, x.API, at)
-		a.Contracts = r.contractsOf(a, at)
+		a.Plans, a.Contracts = r.plansOf(a.API), r.contractsOf(a, at)
 		first.APIs = append(first.APIs, a)
 	}
 	out := []*Slice{first}
@@ -107,7 +107,7 @@ func (r *Resolver) Slices(at time.Time, apis ...*API) []*Slice {
 			x := r.Next(a, b)
 			if x != a || b.Contracts[a.API] {
 				changed := *x
-				changed.Contracts = r.contractsOf(x, b.At)
+				changed.Plans, changed.Contracts = a.Plans, r.contractsOf(x, b.At)
 				next.APIs[i] = &changed
 			}
 		}

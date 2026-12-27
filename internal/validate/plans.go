@@ -4,7 +4,6 @@ import (
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
 )
 
@@ -14,8 +13,8 @@ var (
 )
 
 // rateLimitName is the standard policy that plans and contract overrides
-// are checked against (spec 001, Plans and contracts).
-const rateLimitName = resolve.RateLimitName
+// are checked against.
+const rateLimitName = index.RateLimitName
 
 // rateLimitSchema returns the configSchema of the gwr-rate-limit definition
 // with the highest version and the definition, or nil if the checks against

@@ -3,6 +3,7 @@ package source
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -50,6 +51,30 @@ func TestPlainUnrepresentable(t *testing.T) {
 	_, bad = plainOf(t, "l: [1, {x: .nan}]\n")
 	if len(bad) != 1 || !reflect.DeepEqual(bad[0].Location, []string{"l", "1", "x"}) {
 		t.Errorf("nested: got %+v", bad)
+	}
+}
+
+// A number that float64 cannot hold is one that JSON cannot represent, and
+// a text that looks similar stays a text.
+func TestPlainRange(t *testing.T) {
+	for _, text := range []string{"1e400", "-1.5e999", "+1_0.5E+400", ".5e400", "1.e400", "1e-400", "-0.01e-999999", "1e-99999999999",
+		"0x10000000000000000", "-0x1_0000_0000_0000_0000", "0o7777777777777777777777777", "0b1" + strings.Repeat("0", 70), "1" + strings.Repeat("0", 400)} {
+		if v, bad := plainOf(t, "a: "+text+"\n"); len(bad) != 1 || bad[0].Node.Value != text {
+			t.Errorf("%s: got %v", text, v)
+		}
+	}
+	for text, want := range map[string]any{
+		"1e308": nil, "5e-324": 5e-324, "0e-999999": int64(0), "0.000": int64(0), "-0.0": int64(0), "0e400": int64(0),
+		"'1e400'": "1e400", `"1e-400"`: "1e-400", "0x1p9999": "0x1p9999", "1e400x": "1e400x", "infinity": "infinity",
+		"_1e400": "_1e400", "._1e400": "._1e400", "_99999999999999999999": "_99999999999999999999", "1e": "1e", "+": "+", "0xg": "0xg", "2027-06-01": "2027-06-01", "0x1p-9999": "0x1p-9999",
+	} {
+		v, bad := plainOf(t, "a: "+text+"\n")
+		if got := v.(map[string]any)["a"]; (want == nil) != (len(bad) == 1) || want != nil && got != want {
+			t.Errorf("%s: got %#v, want %#v", text, got, want)
+		}
+	}
+	if v, _ := plainOf(t, "a: |-\n  1e400\nb: >-\n  1e400\n"); !reflect.DeepEqual(v, map[string]any{"a": "1e400", "b": "1e400"}) {
+		t.Errorf("block scalars: got %#v", v)
 	}
 }
 

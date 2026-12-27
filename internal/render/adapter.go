@@ -8,15 +8,18 @@ import (
 	cors "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/cors/v3"
 	"google.golang.org/protobuf/types/known/anypb"
 
+	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
 // The adapters that are more than a filter in a slot.
 const (
-	corsAdapter  = "envoy.filters.http.cors"
-	routeAdapter = "gwr.route"
-	logAdapter   = "gwr.access_log"
-	soapAdapter  = "gwr.soap_fault"
+	corsAdapter     = "envoy.filters.http.cors"
+	routeAdapter    = "gwr.route"
+	logAdapter      = "gwr.access_log"
+	soapAdapter     = "gwr.soap_fault"
+	contractAdapter = "gwr.contract_rate_limit"
+	limitAdapter    = "envoy.filters.http.local_ratelimit"
 )
 
 // input is what an adapter builds the filter of an instance from.
@@ -25,12 +28,15 @@ type input struct {
 	// directions are those in which the filter acts.
 	directions []string
 	api        *resolve.API
+	instance   *resolve.Instance
 	// config is merged, and the schema of the adapter accepts it.
 	config *resolve.Value
-	// pack puts a message into a field for any type, and remote adds the
-	// cluster of a host that the filter calls itself.
-	pack   func(message) *anypb.Any
-	remote func(upstream)
+	// pack puts a message into a field for any type, remote adds the cluster
+	// of a host that the filter calls itself, and document returns the JSON
+	// document of a custom policy.
+	pack     func(message) *anypb.Any
+	remote   func(upstream)
+	document func(input) string
 }
 
 // builds are the functions that build the message of a filter, by the name of
@@ -40,10 +46,12 @@ var builds = map[string]func(input) message{
 	"envoy.filters.http.buffer":          buildBuffer,
 	"envoy.filters.http.header_mutation": buildHeaders,
 	"envoy.filters.http.jwt_authn":       buildJWT,
-	"envoy.filters.http.local_ratelimit": buildRateLimit,
+	limitAdapter:                         buildRateLimit,
 	"envoy.filters.http.rbac":            buildRBAC,
 	corsAdapter:                          func(input) message { return &cors.Cors{} },
 	soapAdapter:                          buildSOAP,
+	contractAdapter:                      buildContractLimit,
+	model.TypeWasm:                       buildWasm,
 }
 
 // rendered reports whether an adapter is more than known to gwr validate.

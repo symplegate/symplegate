@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "PLAN_RATE_LIMIT",
+      "severity": "error",
+      "file": "<stdin>",
+      "line": 8,
+      "column": 40,
+      "message": "apis.orders.plans.gold.rateLimit.requests: must be at most 4294967295 (adapter envoy.filters.http.local_ratelimit) (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}
