@@ -10,8 +10,8 @@ The three tasks on `lifecycle` are built with spec 003 (decided, Andreas, 2026-1
 - [ ] `x-from` in `configSchema`: allowed sources, applied after merging, source shown in `gwr explain` (spec 001 checks the values of `x-from` with `DEF_SCHEMA_INVALID`; applying them is left)
 - [x] `lifecycle`: schema, no override per environment, findings `API_LIFECYCLE_DATES`, `API_SUNSET_PASSED`, unknown successor
 - [ ] API versions: family, version and `gatewright.org/version` from the name; finding `API_VERSION_DUPLICATE`
-- [ ] Header values from `lifecycle` for the renderer
-- [ ] `afterSunset`: sunset as a boundary of time slices with `gone`, `410` with `api_sunset` in the resolved model
+- [x] Header values from `lifecycle` for the renderer
+- [x] `afterSunset`: sunset as a boundary of time slices with `gone`, `410` with `api_sunset` in the resolved model
 
 ## Rulesets
 

@@ -64,18 +64,17 @@ type message interface {
 }
 
 // Slice renders one slice. The result depends on nothing but m. An error
-// means that nothing may be written: a bug in gwr, or a part of an API that
-// is not implemented yet.
+// means a bug in gwr, and that nothing may be written.
 func Slice(m Model) (*State, error) {
-	for _, a := range m.APIs {
-		if missing := unsupported(a); missing != "" {
-			return nil, fmt.Errorf("api %s cannot be rendered yet: %s", apiRef(a), missing)
+	for _, a := range served(m.APIs) {
+		if problem := faulty(a); problem != "" {
+			return nil, fmt.Errorf("internal error: api %s cannot be rendered: %s", apiRef(a), problem)
 		}
 	}
 	b := newBuilder(m)
 	b.add(listenersFile, b.publicListener(gateway.Port(m.Gateway), gateway.TrustedProxies(m.Gateway)))
-	b.add(routesFile(ingressName), ingressRoutes(m.APIs))
-	for _, apis := range byGroup(m.APIs) {
+	b.add(routesFile(ingressName), b.ingressRoutes(m.APIs))
+	for _, apis := range byGroup(served(m.APIs)) {
 		routes, slots, chains := b.groupRoutes(apis)
 		l := b.groupListener(apis, routes.Name, slots)
 		b.selfCheck(l, routes, chains)
@@ -114,16 +113,9 @@ func newBuilder(m Model) *builder {
 	}
 }
 
-// unsupported names the first part of an API that no code turns into Envoy
-// configuration yet, "" if there is none. Without it, a policy would be left
-// out silently.
-func unsupported(a *resolve.API) string {
-	switch {
-	case a.Gone:
-		return "it is after its sunset"
-	case a.API.Lifecycle.Node != nil:
-		return "it has a lifecycle"
-	}
+// faulty names the first part of an API that has an error, "" if there is
+// none. Without it, a policy would be left out silently.
+func faulty(a *resolve.API) string {
 	for _, p := range a.Plans {
 		if p.Limit == nil {
 			return "the plan " + p.Name + " has an error"

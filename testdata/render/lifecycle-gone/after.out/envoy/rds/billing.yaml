@@ -1,0 +1,32 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "payments.example.com"
+        "name": "billing---payments"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+            "name": "billing:payments default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---payments"
+              "host_rewrite_literal": "payments.internal"
+              "timeout": "15s"

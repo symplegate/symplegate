@@ -1,0 +1,48 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "name": "gwr---ingress"
+    "request_headers_to_remove":
+      - "x-forwarded-host"
+    "virtual_hosts":
+      - "domains":
+          - "incomplete.example.com"
+        "name": "legacy---incomplete"
+        "response_headers_to_add":
+          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+            "header":
+              "key": "deprecation"
+              "value": "@1767225600"
+          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+            "header":
+              "key": "sunset"
+              "value": "Fri, 01 Jan 2027 00:00:00 GMT"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "api_sunset"
+              "status": 410
+            "match":
+              "prefix": "/"
+      - "domains":
+          - "shipping.example.com"
+        "name": "legacy---shipping"
+        "response_headers_to_add":
+          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+            "header":
+              "key": "deprecation"
+              "value": "@1798761600"
+          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+            "header":
+              "key": "sunset"
+              "value": "Tue, 01 Jun 2027 00:00:00 GMT"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "api_sunset"
+              "status": 410
+            "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "soap": true

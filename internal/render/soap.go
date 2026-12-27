@@ -70,9 +70,11 @@ func (v soapVersion) mapper(r errorRow, client bool, filter *accesslog.AccessLog
 	return &hcm.ResponseMapper{Filter: filter, StatusCode: wrapperspb.UInt32(status), BodyFormatOverride: format}
 }
 
-// soapFaults reports whether the errors of a route chain are faults.
+// soapFaults reports whether the errors of a route chain are faults. In the
+// chain of an API that is gone, a policy may have an error, which nobody
+// reports, and no adapter.
 func soapFaults(c *resolve.Chain) bool {
-	return slices.ContainsFunc(c.Instances, func(i *resolve.Instance) bool { return i.Adapter.Name == soapAdapter })
+	return slices.ContainsFunc(c.Instances, func(i *resolve.Instance) bool { return i.Adapter != nil && i.Adapter.Name == soapAdapter })
 }
 
 // buildSOAP returns a filter that replaces an error of the backend that is

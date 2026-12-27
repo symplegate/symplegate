@@ -18,10 +18,10 @@ type Boundary struct {
 	Chains, Contracts map[*model.API]bool
 }
 
-// expiry returns the instant at which a date is over: the following midnight
+// Expiry returns the instant at which a date is over: the following midnight
 // UTC. It is false for a date that is missing or invalid, and after the year
 // 9999, which has no form in RFC 3339.
-func expiry(v model.Value[string]) (time.Time, bool) {
+func Expiry(v model.Value[string]) (time.Time, bool) {
 	date, err := time.Parse(time.DateOnly, v.V)
 	if err != nil {
 		return time.Time{}, false
@@ -36,7 +36,7 @@ func Sunset(a *model.API) (time.Time, bool) {
 	if l == nil || l.AfterSunset.V != "gone" {
 		return time.Time{}, false
 	}
-	return expiry(l.Sunset)
+	return Expiry(l.Sunset)
 }
 
 // Boundaries returns the boundaries of the environment after a date, in
@@ -65,12 +65,12 @@ func (r *Resolver) Boundaries(after time.Time) []Boundary {
 	}
 	for _, x := range r.exemptions {
 		if a := r.api(x.Path, x.API); resolved[a] && x.Effect && x.In(r.ix.Env) {
-			at(expiry(x.Expires)).Chains[a] = true
+			at(Expiry(x.Expires)).Chains[a] = true
 		}
 	}
 	for _, c := range r.ix.Contracts {
 		if a := r.ContractAPI(c); resolved[a] {
-			at(expiry(c.Expires)).Contracts[a] = true
+			at(Expiry(c.Expires)).Contracts[a] = true
 		}
 	}
 	out := make([]Boundary, 0, len(byTime))

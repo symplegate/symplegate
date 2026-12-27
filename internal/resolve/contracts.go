@@ -47,7 +47,7 @@ func (r *Resolver) Granted(a *model.API, at time.Time) []*Contract {
 		}
 	}
 	return slices.DeleteFunc(slices.Clone(r.contracts[a]), func(c *Contract) bool {
-		end, ok := expiry(c.Expires)
+		end, ok := Expiry(c.Expires)
 		return ok && !at.Before(end)
 	})
 }

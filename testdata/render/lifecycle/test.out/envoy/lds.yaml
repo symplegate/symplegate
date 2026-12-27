@@ -1,0 +1,1667 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.listener.v3.Listener"
+    "filter_chains":
+      - "filters":
+          - "name": "envoy.filters.network.http_connection_manager"
+            "typed_config":
+              "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+              "access_log":
+                - "filter":
+                    "extension_filter":
+                      "name": "envoy.access_loggers.extension_filters.cel"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                        "expression": "!(xds.route_metadata.filter_metadata['gatewright']['log'] in [])"
+                  "name": "envoy.access_loggers.stdout"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog"
+                    "log_format":
+                      "json_format":
+                        "api": "%METADATA(ROUTE:gatewright:api)%"
+                        "clientId": "%FILTER_STATE(wasm.client_id:PLAIN)%"
+                        "clientIp": "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+                        "details": "%RESPONSE_CODE_DETAILS%"
+                        "durationMs": "%DURATION%"
+                        "environment": "test"
+                        "event": "access"
+                        "gateway": "main"
+                        "group": "billing"
+                        "level": "info"
+                        "method": "%REQ(:METHOD)%"
+                        "path": "%FILTER_STATE(gwr.path:PLAIN)%"
+                        "requestId": "%REQ(x-request-id)%"
+                        "route": "%ROUTE_NAME%"
+                        "status": "%RESPONSE_CODE%"
+                        "time": "%START_TIME%"
+                      "omit_empty_values": true
+                - "filter":
+                    "extension_filter":
+                      "name": "envoy.access_loggers.extension_filters.cel"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                        "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_') || 'slot-01' in filter_state && (filter_state['slot-01'].failed_open == 1 || filter_state['slot-01'].request_header_call_status > 0 || filter_state['slot-01'].request_body_last_call_status > 0 || filter_state['slot-01'].response_header_call_status > 0 || filter_state['slot-01'].response_body_last_call_status > 0) || 'slot-02' in filter_state && (filter_state['slot-02'].failed_open == 1 || filter_state['slot-02'].request_header_call_status > 0 || filter_state['slot-02'].request_body_last_call_status > 0 || filter_state['slot-02'].response_header_call_status > 0 || filter_state['slot-02'].response_body_last_call_status > 0) || 'slot-03' in filter_state && (filter_state['slot-03'].failed_open == 1 || filter_state['slot-03'].request_header_call_status > 0 || filter_state['slot-03'].request_body_last_call_status > 0 || filter_state['slot-03'].response_header_call_status > 0 || filter_state['slot-03'].response_body_last_call_status > 0) || 'slot-04' in filter_state && (filter_state['slot-04'].failed_open == 1 || filter_state['slot-04'].request_header_call_status > 0 || filter_state['slot-04'].request_body_last_call_status > 0 || filter_state['slot-04'].response_header_call_status > 0 || filter_state['slot-04'].response_body_last_call_status > 0) || 'slot-05' in filter_state && (filter_state['slot-05'].failed_open == 1 || filter_state['slot-05'].request_header_call_status > 0 || filter_state['slot-05'].request_body_last_call_status > 0 || filter_state['slot-05'].response_header_call_status > 0 || filter_state['slot-05'].response_body_last_call_status > 0) || 'slot-06' in filter_state && (filter_state['slot-06'].failed_open == 1 || filter_state['slot-06'].request_header_call_status > 0 || filter_state['slot-06'].request_body_last_call_status > 0 || filter_state['slot-06'].response_header_call_status > 0 || filter_state['slot-06'].response_body_last_call_status > 0) || 'slot-07' in filter_state && (filter_state['slot-07'].failed_open == 1 || filter_state['slot-07'].request_header_call_status > 0 || filter_state['slot-07'].request_body_last_call_status > 0 || filter_state['slot-07'].response_header_call_status > 0 || filter_state['slot-07'].response_body_last_call_status > 0) || 'slot-08' in filter_state && (filter_state['slot-08'].failed_open == 1 || filter_state['slot-08'].request_header_call_status > 0 || filter_state['slot-08'].request_body_last_call_status > 0 || filter_state['slot-08'].response_header_call_status > 0 || filter_state['slot-08'].response_body_last_call_status > 0) || 'slot-09' in filter_state && (filter_state['slot-09'].failed_open == 1 || filter_state['slot-09'].request_header_call_status > 0 || filter_state['slot-09'].request_body_last_call_status > 0 || filter_state['slot-09'].response_header_call_status > 0 || filter_state['slot-09'].response_body_last_call_status > 0) || 'slot-10' in filter_state && (filter_state['slot-10'].failed_open == 1 || filter_state['slot-10'].request_header_call_status > 0 || filter_state['slot-10'].request_body_last_call_status > 0 || filter_state['slot-10'].response_header_call_status > 0 || filter_state['slot-10'].response_body_last_call_status > 0) || 'slot-11' in filter_state && (filter_state['slot-11'].failed_open == 1 || filter_state['slot-11'].request_header_call_status > 0 || filter_state['slot-11'].request_body_last_call_status > 0 || filter_state['slot-11'].response_header_call_status > 0 || filter_state['slot-11'].response_body_last_call_status > 0) || 'slot-12' in filter_state && (filter_state['slot-12'].failed_open == 1 || filter_state['slot-12'].request_header_call_status > 0 || filter_state['slot-12'].request_body_last_call_status > 0 || filter_state['slot-12'].response_header_call_status > 0 || filter_state['slot-12'].response_body_last_call_status > 0) || 'slot-13' in filter_state && (filter_state['slot-13'].failed_open == 1 || filter_state['slot-13'].request_header_call_status > 0 || filter_state['slot-13'].request_body_last_call_status > 0 || filter_state['slot-13'].response_header_call_status > 0 || filter_state['slot-13'].response_body_last_call_status > 0) || 'slot-14' in filter_state && (filter_state['slot-14'].failed_open == 1 || filter_state['slot-14'].request_header_call_status > 0 || filter_state['slot-14'].request_body_last_call_status > 0 || filter_state['slot-14'].response_header_call_status > 0 || filter_state['slot-14'].response_body_last_call_status > 0) || 'slot-15' in filter_state && (filter_state['slot-15'].failed_open == 1 || filter_state['slot-15'].request_header_call_status > 0 || filter_state['slot-15'].request_body_last_call_status > 0 || filter_state['slot-15'].response_header_call_status > 0 || filter_state['slot-15'].response_body_last_call_status > 0) || 'slot-16' in filter_state && (filter_state['slot-16'].failed_open == 1 || filter_state['slot-16'].request_header_call_status > 0 || filter_state['slot-16'].request_body_last_call_status > 0 || filter_state['slot-16'].response_header_call_status > 0 || filter_state['slot-16'].response_body_last_call_status > 0) || 'slot-17' in filter_state && (filter_state['slot-17'].failed_open == 1 || filter_state['slot-17'].request_header_call_status > 0 || filter_state['slot-17'].request_body_last_call_status > 0 || filter_state['slot-17'].response_header_call_status > 0 || filter_state['slot-17'].response_body_last_call_status > 0) || 'slot-18' in filter_state && (filter_state['slot-18'].failed_open == 1 || filter_state['slot-18'].request_header_call_status > 0 || filter_state['slot-18'].request_body_last_call_status > 0 || filter_state['slot-18'].response_header_call_status > 0 || filter_state['slot-18'].response_body_last_call_status > 0) || 'slot-19' in filter_state && (filter_state['slot-19'].failed_open == 1 || filter_state['slot-19'].request_header_call_status > 0 || filter_state['slot-19'].request_body_last_call_status > 0 || filter_state['slot-19'].response_header_call_status > 0 || filter_state['slot-19'].response_body_last_call_status > 0) || 'slot-20' in filter_state && (filter_state['slot-20'].failed_open == 1 || filter_state['slot-20'].request_header_call_status > 0 || filter_state['slot-20'].request_body_last_call_status > 0 || filter_state['slot-20'].response_header_call_status > 0 || filter_state['slot-20'].response_body_last_call_status > 0) || 'slot-21' in filter_state && (filter_state['slot-21'].failed_open == 1 || filter_state['slot-21'].request_header_call_status > 0 || filter_state['slot-21'].request_body_last_call_status > 0 || filter_state['slot-21'].response_header_call_status > 0 || filter_state['slot-21'].response_body_last_call_status > 0) || 'slot-22' in filter_state && (filter_state['slot-22'].failed_open == 1 || filter_state['slot-22'].request_header_call_status > 0 || filter_state['slot-22'].request_body_last_call_status > 0 || filter_state['slot-22'].response_header_call_status > 0 || filter_state['slot-22'].response_body_last_call_status > 0) || 'slot-23' in filter_state && (filter_state['slot-23'].failed_open == 1 || filter_state['slot-23'].request_header_call_status > 0 || filter_state['slot-23'].request_body_last_call_status > 0 || filter_state['slot-23'].response_header_call_status > 0 || filter_state['slot-23'].response_body_last_call_status > 0) || 'slot-24' in filter_state && (filter_state['slot-24'].failed_open == 1 || filter_state['slot-24'].request_header_call_status > 0 || filter_state['slot-24'].request_body_last_call_status > 0 || filter_state['slot-24'].response_header_call_status > 0 || filter_state['slot-24'].response_body_last_call_status > 0) || 'slot-25' in filter_state && (filter_state['slot-25'].failed_open == 1 || filter_state['slot-25'].request_header_call_status > 0 || filter_state['slot-25'].request_body_last_call_status > 0 || filter_state['slot-25'].response_header_call_status > 0 || filter_state['slot-25'].response_body_last_call_status > 0) || 'slot-26' in filter_state && (filter_state['slot-26'].failed_open == 1 || filter_state['slot-26'].request_header_call_status > 0 || filter_state['slot-26'].request_body_last_call_status > 0 || filter_state['slot-26'].response_header_call_status > 0 || filter_state['slot-26'].response_body_last_call_status > 0) || 'slot-27' in filter_state && (filter_state['slot-27'].failed_open == 1 || filter_state['slot-27'].request_header_call_status > 0 || filter_state['slot-27'].request_body_last_call_status > 0 || filter_state['slot-27'].response_header_call_status > 0 || filter_state['slot-27'].response_body_last_call_status > 0) || 'slot-28' in filter_state && (filter_state['slot-28'].failed_open == 1 || filter_state['slot-28'].request_header_call_status > 0 || filter_state['slot-28'].request_body_last_call_status > 0 || filter_state['slot-28'].response_header_call_status > 0 || filter_state['slot-28'].response_body_last_call_status > 0) || 'slot-29' in filter_state && (filter_state['slot-29'].failed_open == 1 || filter_state['slot-29'].request_header_call_status > 0 || filter_state['slot-29'].request_body_last_call_status > 0 || filter_state['slot-29'].response_header_call_status > 0 || filter_state['slot-29'].response_body_last_call_status > 0) || 'slot-30' in filter_state && (filter_state['slot-30'].failed_open == 1 || filter_state['slot-30'].request_header_call_status > 0 || filter_state['slot-30'].request_body_last_call_status > 0 || filter_state['slot-30'].response_header_call_status > 0 || filter_state['slot-30'].response_body_last_call_status > 0) || 'slot-31' in filter_state && (filter_state['slot-31'].failed_open == 1 || filter_state['slot-31'].request_header_call_status > 0 || filter_state['slot-31'].request_body_last_call_status > 0 || filter_state['slot-31'].response_header_call_status > 0 || filter_state['slot-31'].response_body_last_call_status > 0) || 'slot-32' in filter_state && (filter_state['slot-32'].failed_open == 1 || filter_state['slot-32'].request_header_call_status > 0 || filter_state['slot-32'].request_body_last_call_status > 0 || filter_state['slot-32'].response_header_call_status > 0 || filter_state['slot-32'].response_body_last_call_status > 0)"
+                  "name": "envoy.access_loggers.stdout"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog"
+                    "log_format":
+                      "json_format":
+                        "api": "%METADATA(ROUTE:gatewright:api)%"
+                        "calls":
+                          "slot-01": "%FILTER_STATE(slot-01:PLAIN)%"
+                          "slot-02": "%FILTER_STATE(slot-02:PLAIN)%"
+                          "slot-03": "%FILTER_STATE(slot-03:PLAIN)%"
+                          "slot-04": "%FILTER_STATE(slot-04:PLAIN)%"
+                          "slot-05": "%FILTER_STATE(slot-05:PLAIN)%"
+                          "slot-06": "%FILTER_STATE(slot-06:PLAIN)%"
+                          "slot-07": "%FILTER_STATE(slot-07:PLAIN)%"
+                          "slot-08": "%FILTER_STATE(slot-08:PLAIN)%"
+                          "slot-09": "%FILTER_STATE(slot-09:PLAIN)%"
+                          "slot-10": "%FILTER_STATE(slot-10:PLAIN)%"
+                          "slot-11": "%FILTER_STATE(slot-11:PLAIN)%"
+                          "slot-12": "%FILTER_STATE(slot-12:PLAIN)%"
+                          "slot-13": "%FILTER_STATE(slot-13:PLAIN)%"
+                          "slot-14": "%FILTER_STATE(slot-14:PLAIN)%"
+                          "slot-15": "%FILTER_STATE(slot-15:PLAIN)%"
+                          "slot-16": "%FILTER_STATE(slot-16:PLAIN)%"
+                          "slot-17": "%FILTER_STATE(slot-17:PLAIN)%"
+                          "slot-18": "%FILTER_STATE(slot-18:PLAIN)%"
+                          "slot-19": "%FILTER_STATE(slot-19:PLAIN)%"
+                          "slot-20": "%FILTER_STATE(slot-20:PLAIN)%"
+                          "slot-21": "%FILTER_STATE(slot-21:PLAIN)%"
+                          "slot-22": "%FILTER_STATE(slot-22:PLAIN)%"
+                          "slot-23": "%FILTER_STATE(slot-23:PLAIN)%"
+                          "slot-24": "%FILTER_STATE(slot-24:PLAIN)%"
+                          "slot-25": "%FILTER_STATE(slot-25:PLAIN)%"
+                          "slot-26": "%FILTER_STATE(slot-26:PLAIN)%"
+                          "slot-27": "%FILTER_STATE(slot-27:PLAIN)%"
+                          "slot-28": "%FILTER_STATE(slot-28:PLAIN)%"
+                          "slot-29": "%FILTER_STATE(slot-29:PLAIN)%"
+                          "slot-30": "%FILTER_STATE(slot-30:PLAIN)%"
+                          "slot-31": "%FILTER_STATE(slot-31:PLAIN)%"
+                          "slot-32": "%FILTER_STATE(slot-32:PLAIN)%"
+                        "details": "%CEL(re.extract(response.code_details, '^([^{]+)', '\\\\1'))%"
+                        "environment": "test"
+                        "event": "policy_failed"
+                        "failedOpen":
+                          "slot-01": "%FILTER_STATE(slot-01:FIELD:failed_open)%"
+                          "slot-02": "%FILTER_STATE(slot-02:FIELD:failed_open)%"
+                          "slot-03": "%FILTER_STATE(slot-03:FIELD:failed_open)%"
+                          "slot-04": "%FILTER_STATE(slot-04:FIELD:failed_open)%"
+                          "slot-05": "%FILTER_STATE(slot-05:FIELD:failed_open)%"
+                          "slot-06": "%FILTER_STATE(slot-06:FIELD:failed_open)%"
+                          "slot-07": "%FILTER_STATE(slot-07:FIELD:failed_open)%"
+                          "slot-08": "%FILTER_STATE(slot-08:FIELD:failed_open)%"
+                          "slot-09": "%FILTER_STATE(slot-09:FIELD:failed_open)%"
+                          "slot-10": "%FILTER_STATE(slot-10:FIELD:failed_open)%"
+                          "slot-11": "%FILTER_STATE(slot-11:FIELD:failed_open)%"
+                          "slot-12": "%FILTER_STATE(slot-12:FIELD:failed_open)%"
+                          "slot-13": "%FILTER_STATE(slot-13:FIELD:failed_open)%"
+                          "slot-14": "%FILTER_STATE(slot-14:FIELD:failed_open)%"
+                          "slot-15": "%FILTER_STATE(slot-15:FIELD:failed_open)%"
+                          "slot-16": "%FILTER_STATE(slot-16:FIELD:failed_open)%"
+                          "slot-17": "%FILTER_STATE(slot-17:FIELD:failed_open)%"
+                          "slot-18": "%FILTER_STATE(slot-18:FIELD:failed_open)%"
+                          "slot-19": "%FILTER_STATE(slot-19:FIELD:failed_open)%"
+                          "slot-20": "%FILTER_STATE(slot-20:FIELD:failed_open)%"
+                          "slot-21": "%FILTER_STATE(slot-21:FIELD:failed_open)%"
+                          "slot-22": "%FILTER_STATE(slot-22:FIELD:failed_open)%"
+                          "slot-23": "%FILTER_STATE(slot-23:FIELD:failed_open)%"
+                          "slot-24": "%FILTER_STATE(slot-24:FIELD:failed_open)%"
+                          "slot-25": "%FILTER_STATE(slot-25:FIELD:failed_open)%"
+                          "slot-26": "%FILTER_STATE(slot-26:FIELD:failed_open)%"
+                          "slot-27": "%FILTER_STATE(slot-27:FIELD:failed_open)%"
+                          "slot-28": "%FILTER_STATE(slot-28:FIELD:failed_open)%"
+                          "slot-29": "%FILTER_STATE(slot-29:FIELD:failed_open)%"
+                          "slot-30": "%FILTER_STATE(slot-30:FIELD:failed_open)%"
+                          "slot-31": "%FILTER_STATE(slot-31:FIELD:failed_open)%"
+                          "slot-32": "%FILTER_STATE(slot-32:FIELD:failed_open)%"
+                        "gateway": "main"
+                        "group": "billing"
+                        "level": "error"
+                        "policies": "%METADATA(ROUTE:gatewright:policies)%"
+                        "requestId": "%REQ(x-request-id)%"
+                        "route": "%ROUTE_NAME%"
+                        "status": "%RESPONSE_CODE%"
+                        "time": "%START_TIME%"
+                        "traceId": "%CEL(re.extract(request.headers['traceparent'], '^[0-9a-f]{2}-([0-9a-f]{32})-', '\\\\1'))%"
+                      "omit_empty_values": true
+              "common_http_protocol_options":
+                "max_headers_count": 110
+              "http_filters":
+                - "name": "gwr-path"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.set_filter_state.v3.Config"
+                    "on_request_headers":
+                      - "factory_key": "envoy.string"
+                        "format_string":
+                          "text_format_source":
+                            "inline_string": "%PATH(NQ:PATH):1024%"
+                        "object_key": "gwr.path"
+                - "name": "slot-01"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-02"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-03"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-04"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-05"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-06"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-07"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-08"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-09"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-10"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-11"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-12"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-13"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-14"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-15"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-16"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-17"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-18"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-19"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-20"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-21"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-22"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-23"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-24"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-25"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-26"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-27"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-28"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-29"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-30"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-31"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "slot-32"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfig"
+                - "name": "envoy.filters.http.router"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"
+                    "suppress_envoy_headers": true
+              "local_reply_config":
+                "body_format":
+                  "content_type": "application/problem+json"
+                  "json_format":
+                    "code": "%LOCAL_REPLY_BODY%"
+                    "detail": "%DYNAMIC_METADATA(gatewright:detail)%"
+                    "requestId": "%REQ(x-request-id)%"
+                    "status": "%RESPONSE_CODE%"
+                  "omit_empty_values": true
+                "mappers":
+                  - "body_format_override":
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "%LOCAL_REPLY_BODY%"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code < 400"
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">policy_unavailable</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>policy_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">token_invalid</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>token_invalid</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code_details.startsWith('jwt_authn_access_denied')"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">access_denied</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>access_denied</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">access_denied</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>access_denied</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">rate_limited</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>rate_limited</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details == 'local_rate_limited'"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">rate_limited</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>rate_limited</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details == 'local_rate_limited'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">request_too_large</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>request_too_large</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details == 'request_payload_too_large'"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">request_too_large</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>request_too_large</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details == 'request_payload_too_large'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_unavailable</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && (response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started'))"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_unavailable</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && (response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_unavailable</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code_details == 'request_payload_exceeded_retry_buffer_limit'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_timeout</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_timeout</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">idle_timeout</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>idle_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details == 'stream_idle_timeout'"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">idle_timeout</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>idle_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details == 'stream_idle_timeout'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">gateway_overloaded</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_overloaded</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details == 'overload'"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">gateway_overloaded</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_overloaded</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details == 'overload'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_error</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail>%LOCAL_REPLY_BODY%</e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details in ['upstream_error_4xx', 'upstream_error_5xx']"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_error</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail>%LOCAL_REPLY_BODY%</e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details in ['upstream_error_4xx', 'upstream_error_5xx']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\"><![CDATA[%LOCAL_REPLY_BODY%]]></s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code><![CDATA[%LOCAL_REPLY_BODY%]]></e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && (response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.'))"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\"><![CDATA[%LOCAL_REPLY_BODY%]]></s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code><![CDATA[%LOCAL_REPLY_BODY%]]></e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && (response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">gateway_error</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">gateway_error</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>policy_unavailable</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>policy_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>token_invalid</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>token_invalid</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code_details.startsWith('jwt_authn_access_denied')"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>access_denied</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>access_denied</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>access_denied</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>access_denied</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>rate_limited</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>rate_limited</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details == 'local_rate_limited'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>rate_limited</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>rate_limited</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details == 'local_rate_limited'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>request_too_large</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>request_too_large</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details == 'request_payload_too_large'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>request_too_large</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>request_too_large</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details == 'request_payload_too_large'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>upstream_unavailable</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && (response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>upstream_unavailable</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && (response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>upstream_unavailable</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code_details == 'request_payload_exceeded_retry_buffer_limit'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>upstream_timeout</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>upstream_timeout</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>idle_timeout</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>idle_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details == 'stream_idle_timeout'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>idle_timeout</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>idle_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details == 'stream_idle_timeout'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>gateway_overloaded</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_overloaded</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details == 'overload'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>gateway_overloaded</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_overloaded</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details == 'overload'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>upstream_error</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail>%LOCAL_REPLY_BODY%</e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details in ['upstream_error_4xx', 'upstream_error_5xx']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>upstream_error</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail>%LOCAL_REPLY_BODY%</e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details in ['upstream_error_4xx', 'upstream_error_5xx']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring><![CDATA[%LOCAL_REPLY_BODY%]]></faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code><![CDATA[%LOCAL_REPLY_BODY%]]></e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && (response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring><![CDATA[%LOCAL_REPLY_BODY%]]></faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code><![CDATA[%LOCAL_REPLY_BODY%]]></e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && (response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>gateway_error</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>gateway_error</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500"
+                    "status_code": 500
+                  - "body":
+                      "inline_string": "unknown_host"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'route_not_found'"
+                  - "body":
+                      "inline_string": "policy_unavailable"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
+                    "status_code": 503
+                  - "body":
+                      "inline_string": "token_invalid"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details.startsWith('jwt_authn_access_denied')"
+                    "headers_to_add":
+                      - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                        "header":
+                          "key": "www-authenticate"
+                          "value": "Bearer realm=\"gateway\""
+                    "status_code": 401
+                  - "body":
+                      "inline_string": "access_denied"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                  - "body":
+                      "inline_string": "rate_limited"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'local_rate_limited'"
+                  - "body":
+                      "inline_string": "request_too_large"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'request_payload_too_large'"
+                  - "body":
+                      "inline_string": "upstream_unavailable"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started')"
+                  - "body":
+                      "inline_string": "upstream_unavailable"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'request_payload_exceeded_retry_buffer_limit'"
+                    "status_code": 503
+                  - "body":
+                      "inline_string": "upstream_timeout"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                  - "body":
+                      "inline_string": "idle_timeout"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'stream_idle_timeout'"
+                  - "body":
+                      "inline_string": "gateway_overloaded"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'overload'"
+                  - "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.')"
+                  - "body":
+                      "inline_string": "gateway_error"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "true"
+              "max_request_headers_kb": 64
+              "merge_slashes": true
+              "normalize_path": true
+              "original_ip_detection_extensions":
+                - "name": "envoy.http.original_ip_detection.custom_header"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.http.original_ip_detection.custom_header.v3.CustomHeaderConfig"
+                    "allow_extension_to_set_address_as_trusted": true
+                    "header_name": "x-envoy-external-address"
+              "path_with_escaped_slashes_action": "REJECT_REQUEST"
+              "rds":
+                "config_source":
+                  "path_config_source":
+                    "path": "/etc/envoy/generated/rds/billing.yaml"
+                  "resource_api_version": "V3"
+                "route_config_name": "billing"
+              "server_header_transformation": "PASS_THROUGH"
+              "stat_prefix": "billing"
+              "stream_idle_timeout": "300s"
+              "strip_any_host_port": true
+              "use_remote_address": false
+    "internal_listener": {}
+    "name": "billing"
+  - "@type": "type.googleapis.com/envoy.config.listener.v3.Listener"
+    "address":
+      "socket_address":
+        "address": "0.0.0.0"
+        "port_value": 8080
+    "filter_chains":
+      - "filters":
+          - "name": "envoy.filters.network.http_connection_manager"
+            "typed_config":
+              "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+              "common_http_protocol_options":
+                "idle_timeout": "3600s"
+              "http2_protocol_options":
+                "initial_connection_window_size": 1048576
+                "initial_stream_window_size": 65536
+                "max_concurrent_streams": 100
+                "override_stream_error_on_invalid_http_message": true
+              "http_filters":
+                - "name": "envoy.filters.http.router"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"
+                    "suppress_envoy_headers": true
+              "local_reply_config":
+                "body_format":
+                  "content_type": "application/problem+json"
+                  "json_format":
+                    "code": "%LOCAL_REPLY_BODY%"
+                    "detail": "%DYNAMIC_METADATA(gatewright:detail)%"
+                    "requestId": "%REQ(x-request-id)%"
+                    "status": "%RESPONSE_CODE%"
+                  "omit_empty_values": true
+                "mappers":
+                  - "body_format_override":
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "%LOCAL_REPLY_BODY%"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code < 400"
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">policy_unavailable</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>policy_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">token_invalid</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>token_invalid</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code_details.startsWith('jwt_authn_access_denied')"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">access_denied</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>access_denied</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">access_denied</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>access_denied</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">rate_limited</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>rate_limited</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details == 'local_rate_limited'"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">rate_limited</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>rate_limited</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details == 'local_rate_limited'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">request_too_large</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>request_too_large</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details == 'request_payload_too_large'"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">request_too_large</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>request_too_large</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details == 'request_payload_too_large'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_unavailable</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && (response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started'))"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_unavailable</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && (response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_unavailable</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code_details == 'request_payload_exceeded_retry_buffer_limit'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_timeout</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_timeout</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">idle_timeout</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>idle_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details == 'stream_idle_timeout'"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">idle_timeout</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>idle_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details == 'stream_idle_timeout'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">gateway_overloaded</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_overloaded</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details == 'overload'"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">gateway_overloaded</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_overloaded</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details == 'overload'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_error</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail>%LOCAL_REPLY_BODY%</e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && response.code_details in ['upstream_error_4xx', 'upstream_error_5xx']"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">upstream_error</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail>%LOCAL_REPLY_BODY%</e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && response.code_details in ['upstream_error_4xx', 'upstream_error_5xx']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\"><![CDATA[%LOCAL_REPLY_BODY%]]></s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code><![CDATA[%LOCAL_REPLY_BODY%]]></e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && (response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.'))"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\"><![CDATA[%LOCAL_REPLY_BODY%]]></s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code><![CDATA[%LOCAL_REPLY_BODY%]]></e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500 && (response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">gateway_error</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code < 500"
+                    "status_code": 400
+                  - "body_format_override":
+                      "content_type": "application/soap+xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\"><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang=\"en\">gateway_error</s:Text></s:Reason><s:Detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></s:Detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && response.code >= 500"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>policy_unavailable</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>policy_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>token_invalid</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>token_invalid</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code_details.startsWith('jwt_authn_access_denied')"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>access_denied</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>access_denied</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>access_denied</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>access_denied</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>rate_limited</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>rate_limited</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details == 'local_rate_limited'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>rate_limited</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>rate_limited</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details == 'local_rate_limited'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>request_too_large</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>request_too_large</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details == 'request_payload_too_large'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>request_too_large</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>request_too_large</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details == 'request_payload_too_large'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>upstream_unavailable</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && (response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>upstream_unavailable</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && (response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>upstream_unavailable</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_unavailable</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code_details == 'request_payload_exceeded_retry_buffer_limit'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>upstream_timeout</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>upstream_timeout</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>idle_timeout</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>idle_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details == 'stream_idle_timeout'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>idle_timeout</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>idle_timeout</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details == 'stream_idle_timeout'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>gateway_overloaded</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_overloaded</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details == 'overload'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>gateway_overloaded</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_overloaded</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details == 'overload'"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>upstream_error</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail>%LOCAL_REPLY_BODY%</e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && response.code_details in ['upstream_error_4xx', 'upstream_error_5xx']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>upstream_error</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>upstream_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail>%LOCAL_REPLY_BODY%</e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && response.code_details in ['upstream_error_4xx', 'upstream_error_5xx']"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring><![CDATA[%LOCAL_REPLY_BODY%]]></faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code><![CDATA[%LOCAL_REPLY_BODY%]]></e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500 && (response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring><![CDATA[%LOCAL_REPLY_BODY%]]></faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code><![CDATA[%LOCAL_REPLY_BODY%]]></e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500 && (response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.'))"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>gateway_error</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code < 500"
+                    "status_code": 500
+                  - "body_format_override":
+                      "content_type": "text/xml; charset=utf-8"
+                      "omit_empty_values": true
+                      "text_format_source":
+                        "inline_string": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>gateway_error</faultstring><detail><e:error xmlns:e=\"https://gatewright.org/error\"><e:code>gateway_error</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail><![CDATA[%DYNAMIC_METADATA(gatewright:detail)%]]></e:detail></e:error></detail></s:Fault></s:Body></s:Envelope>"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && response.code >= 500"
+                    "status_code": 500
+                  - "body":
+                      "inline_string": "unknown_host"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'route_not_found'"
+                  - "body":
+                      "inline_string": "policy_unavailable"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details in ['jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
+                    "status_code": 503
+                  - "body":
+                      "inline_string": "token_invalid"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details.startsWith('jwt_authn_access_denied')"
+                    "headers_to_add":
+                      - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                        "header":
+                          "key": "www-authenticate"
+                          "value": "Bearer realm=\"gateway\""
+                    "status_code": 401
+                  - "body":
+                      "inline_string": "access_denied"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details.startsWith('rbac_access_denied_matched_policy')"
+                  - "body":
+                      "inline_string": "rate_limited"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'local_rate_limited'"
+                  - "body":
+                      "inline_string": "request_too_large"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'request_payload_too_large'"
+                  - "body":
+                      "inline_string": "upstream_unavailable"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details in ['no_healthy_upstream', 'cluster_not_found'] || response.code_details.startsWith('upstream_reset_before_response_started')"
+                  - "body":
+                      "inline_string": "upstream_unavailable"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'request_payload_exceeded_retry_buffer_limit'"
+                    "status_code": 503
+                  - "body":
+                      "inline_string": "upstream_timeout"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details in ['response_timeout', 'upstream_per_try_timeout']"
+                  - "body":
+                      "inline_string": "idle_timeout"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'stream_idle_timeout'"
+                  - "body":
+                      "inline_string": "gateway_overloaded"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details == 'overload'"
+                  - "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "response.code_details in ['', 'direct_response', 'ext_authz_denied'] || response.code_details.startsWith('gwr.')"
+                  - "body":
+                      "inline_string": "gateway_error"
+                    "filter":
+                      "extension_filter":
+                        "name": "envoy.access_loggers.extension_filters.cel"
+                        "typed_config":
+                          "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
+                          "expression": "true"
+              "merge_slashes": true
+              "normalize_path": true
+              "path_with_escaped_slashes_action": "REJECT_REQUEST"
+              "rds":
+                "config_source":
+                  "path_config_source":
+                    "path": "/etc/envoy/generated/rds/gwr---ingress.yaml"
+                  "resource_api_version": "V3"
+                "route_config_name": "gwr---ingress"
+              "request_headers_timeout": "10s"
+              "server_header_transformation": "PASS_THROUGH"
+              "stat_prefix": "gwr---ingress"
+              "stream_flush_timeout": "300s"
+              "stream_idle_timeout": "0s"
+              "strip_any_host_port": true
+              "use_remote_address": true
+              "xff_num_trusted_hops": 1
+    "name": "gwr---ingress"
+    "per_connection_buffer_limit_bytes": 32768

@@ -45,28 +45,26 @@ func testBuilder() *builder {
 	return b
 }
 
-// Slice returns an error for what no code renders yet, so that nothing is
-// left out silently.
+// Slice returns an error for an API that has one, so that nothing is left out
+// silently.
 func TestSliceRefuses(t *testing.T) {
 	for want, change := range map[string]func(*resolve.API){
 		"": func(*resolve.API) {},
-		"api g:a cannot be rendered yet: it is after its sunset": func(a *resolve.API) { a.Gone, a.Chains = true, nil },
-		"api g:a cannot be rendered yet: it has a lifecycle":     func(a *resolve.API) { a.API.Lifecycle = value(&model.Lifecycle{}) },
-		"api g:a cannot be rendered yet: the policy acme-geo of route default has an error": func(a *resolve.API) {
+		"internal error: api g:a cannot be rendered: the policy acme-geo of route default has an error": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Config: &resolve.Value{}}}
 		},
-		"api g:a cannot be rendered yet: the policy gwr-size-limit of route default has an error": func(a *resolve.API) {
+		"internal error: api g:a cannot be rendered: the policy gwr-size-limit of route default has an error": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-size-limit", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.buffer")}}
 		},
-		"api g:a cannot be rendered yet: the plan gold has an error": func(a *resolve.API) { a.Plans = []*resolve.Plan{{Name: "gold"}} },
-		"api g:a cannot be rendered yet: the contract of g:client has an error": func(a *resolve.API) {
+		"internal error: api g:a cannot be rendered: the plan gold has an error": func(a *resolve.API) { a.Plans = []*resolve.Plan{{Name: "gold"}} },
+		"internal error: api g:a cannot be rendered: the contract of g:client has an error": func(a *resolve.API) {
 			a.Contracts = []*resolve.Contract{{Contract: &model.Contract{Client: value("g:client")}}}
 		},
-		"api g:a cannot be rendered yet: the policies of route default exclude each other": func(a *resolve.API) {
+		"internal error: api g:a cannot be rendered: the policies of route default exclude each other": func(a *resolve.API) {
 			clash := readChains("web! pages! | web! pages!")[0]
 			a.Chains[0].Instances, a.Chains[0].Request, a.Chains[0].Response = clash.Instances, clash.Request, clash.Response
 		},
-		"api g:a cannot be rendered yet: the policies of route /x exclude each other": func(a *resolve.API) {
+		"internal error: api g:a cannot be rendered: the policies of route /x exclude each other": func(a *resolve.API) {
 			a.Chains = append([]*resolve.Chain{policies(t, "/x", "a gwr.route { timeout: 1s }", "b gwr.route { timeout: 1s }")}, a.Chains...)
 		},
 	} {
@@ -186,6 +184,28 @@ func TestTestCertificate(t *testing.T) {
 	}
 	if c.Subject.String() != "CN=gwr-test" || !c.NotBefore.Equal(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) || !c.NotAfter.Equal(time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)) {
 		t.Errorf("%s from %s to %s", c.Subject, c.NotBefore, c.NotAfter)
+	}
+}
+
+// The chain of an API that is gone decides only about the form of its answer,
+// also if a policy in it has an error.
+func TestSliceOfGoneAPI(t *testing.T) {
+	broken := &resolve.Instance{ID: "acme-geo"}
+	for _, soap := range []bool{false, true} {
+		a := api(func(a *resolve.API) {
+			a.Gone, a.Chains[0].Instances = true, []*resolve.Instance{broken}
+			if soap {
+				a.Chains[0].Instances = append(a.Chains[0].Instances, &resolve.Instance{ID: "faults", Adapter: schema.AdapterOf(model.TypeEnvoy, soapAdapter)})
+			}
+		})
+		s, err := Slice(Model{Gateway: &model.Gateway{Listener: value(&model.Listener{})}, Environment: &model.Environment{}, APIs: []*resolve.API{a}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := s.Files[routesFile(ingressName)][0].(*route.RouteConfiguration).VirtualHosts[0].Routes[0]
+		if r.GetDirectResponse().GetStatus() != 410 || (r.Metadata != nil) != soap || len(s.Files) != 3 || len(s.Files[listenersFile]) != 1 || len(s.Files[clustersFile]) != 0 {
+			t.Errorf("soap %v: route %v, files %v", soap, r, s.Files)
+		}
 	}
 }
 
