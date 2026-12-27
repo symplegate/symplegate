@@ -103,7 +103,7 @@ spec:
 | --- | --- | --- |
 | violation | error to the client | logged, passes |
 | body above `context.maxRequestBytes` | `413 request_too_large` | logged, passes unchecked |
-| no memory free within `timeout` | `503 policy_overloaded` | logged, passes unchecked |
+| no memory free within `timeout` | `503 policy_overloaded`, also with `onFailure: allow` (decided, Andreas, 2026-12-27) | logged, passes unchecked |
 | `timeout` exceeded, document cannot be loaded | `503 policy_unavailable`, or passes with `onFailure: allow` | logged, passes unchecked |
 | service not running | `503 policy_unavailable`; with `onFailure: allow` the request passes if nothing of a body had arrived | the same |
 
@@ -212,7 +212,7 @@ SOAP messages are sent with `POST`. Any other method is a violation, with one ex
 | `request_too_complex` | 400 | both | nesting, number of values or parts above the limits, see Memory |
 | `request_too_large`, `policy_overloaded`, `policy_unavailable` | 413, 503, 503 | library | spec 003 |
 
-- **`detail`:** the error format of spec 003 gets the optional field `detail`. It names the first violation: the place and the rule, never a value.
+- **`detail`:** the error format of spec 003 gets the optional field `detail`. It names the first violation: the place and the rule, never a value. A detail that breaks the limits of spec 003 or contains `<`, `>` or `&` is left out, and the code stays. The codes of the library have none.
 
   ```json
   { "status": 400, "code": "request_invalid", "requestId": "1e639755-…", "detail": "body /amount/currency: enum" }
@@ -225,12 +225,13 @@ SOAP messages are sent with `POST`. Any other method is a violation, with one ex
 
 ## Library for local services
 
-The package `internal/extproc` implements the service side of spec 003. A policy implements one function that receives the configuration, the request headers and the complete body, and returns a verdict. The library does the rest:
+The package `internal/extproc` implements the service side of spec 003, for policies that act on requests. A policy reads its configuration once per document, states how much memory the check of a request needs, and decides about the complete request: headers and body. The library does the rest:
 
 - **Protocol:** collect the body, hold the answer to the headers until the verdict, return the body in pieces of 64 KiB and, without trailers, its end as an empty piece of its own (all spec 003). A policy cannot send `StreamedImmediateResponse`, end the stream itself or answer the trailers before the headers and the body (spec 003, Custom policies) (decided, Andreas, 2026-12-27).
 - **Unchanged bodies keep their `Content-Length`.** In the mode `FULL_DUPLEX_STREAMED` Envoy removes `content-length` and sends the body chunked, which older SOAP servers may not accept (assessed). With `allow_content_length_header: true` the backend receives the same `Content-Length` as sent by the client (tested). Envoy warns that a wrong length can lead to request smuggling (documented, [ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto)). The renderer therefore sets it only for definitions without `modifies-body`, and for them the library offers no way to change the body. The library returns the collected bytes unchanged and does not touch `Content-Length` (decided, Andreas, 2026-12-27).
 - **`Expect: 100-continue`**, which .NET clients send, works: Envoy answers it before the service is called (tested).
 - **Configuration:** reads the JSON document from `x-gwr-config` (spec 003) and keeps it by its hash, so it is parsed once.
+- **A document the library cannot use:** if the stream has no or several `x-gwr-config`, or the library cannot read the document, or its `logLevel`, `timeoutMs` or `onFailure` is invalid, the library ends the stream at once with a gRPC error and a fixed text. Envoy then answers `503 policy_unavailable`, or with `onFailure: allow` lets the request pass if nothing of its body had arrived (spec 003, What `onFailure: allow` covers). A document without `config`, a configuration that the policy refuses, a direction other than `request` and a missing `maxRequestBytes` for a policy with `requestBody` are failures of the request, answered by `onFailure`.
 - **Time limit:** `context.timeoutMs`, see spec 003. A check that is still running keeps its memory reserved until it ends.
 - The gRPC server accepts messages of any size (`MaxRecvMsgSize`); without this a body above 4 MiB behind a size limit policy fails (tested) (decided, Andreas, 2026-12-27).
 - The library compares `Content-Length` with `context.maxRequestBytes` and reserves the size in its budget before it receives the first piece of the body (decided, Andreas, 2026-12-27).
@@ -257,7 +258,12 @@ One number controls everything: the memory limit of the container. Spec 003 deci
 
 - **JSON** is scanned once before it is parsed. The scan builds nothing, takes 13 to 91 ms for 8 MB (tested), counts the values and finds all syntax violations. Counted are names, scalars and brackets.
 - **XML** is checked as a stream: a message of 2.9 MB with 60,000 elements needed less than 1 MB (tested). Only single long values are held: an attachment of 10 or 40 MB needed 5 times its size, five of 10 MB together 2.5 times (tested).
-- If the memory is in use, the request waits up to `timeout`, then `policy_overloaded`. If a request alone needs more than the whole share, it is `request_too_complex`. With 512 MiB these are about 1.3 million JSON values or 25 MB of attachments per request.
+- If the memory is in use, the request waits up to `timeout`, then `policy_overloaded`. If the check of a request alone needs more than the whole share for checks, it is `request_too_complex`. With 512 MiB these are about 1.3 million JSON values or 25 MB of attachments per request.
+- **Waiting for the body budget** lasts at most `timeout` each time; the upload itself has no limit. Once the end of the body has arrived, one `timeout` covers the wait and the check. If the end arrives within 50 ms after a wait, the time limit counts from the start of that wait, because the rest of the body was already on its way. Without a size limit Envoy sends the end as an empty piece of its own right after the last bytes (documented in the source, `http1/codec_impl.cc` and `ext_proc.cc` of Envoy v1.40.2).
+- **A body larger than the whole share for bodies** could never be checked. It is a failure of the service: `policy_unavailable` without `Retry-After`, answered by `onFailure`. `RENDER_SERVICE_BUDGET` keeps the case rare (spec 003).
+- **A fixed gRPC window of 64 KiB per stream.** A stream that waits for the budget reads nothing, so gRPC holds at most its window for it, outside the budget. Without a fixed window gRPC grows it up to 16 MiB per stream (documented in the source, `bdp_estimator.go` of grpc-go v1.84.0).
+- **`Retry-After: 1`** on `policy_overloaded`: a check takes well below a second, so memory is soon free again (decided, Andreas, 2026-12-27).
+- **A body that passes unchecked**, in report mode or after a failure with `onFailure: allow`, counts in the body budget while the library holds a piece of it. A piece waits at most `timeout` for the budget and then passes all the same, because the request has already been let through.
 - The library also sets Go's soft memory limit to 90 % of the container's limit.
 
 **Fixed limits:** 100 levels of nesting in JSON and XML, 256 attributes per element, 100 parts per message, 16 KiB of headers per part. A body of 100,000 nested brackets or elements is refused within milliseconds (tested).
@@ -317,7 +323,7 @@ Agreed with the workload spec (011). It applies to every local service, not only
 
 - **Start:** the service removes a socket file that an earlier container left behind, opens the socket and then answers `/ready` with 200. Services start before the agent, because the agent checks the sockets before it applies a bundle (spec 004), so there are no documents yet at the first start.
 - **Endpoints:** `/ready` for the startup probe, `/healthz` for the liveness probe, `/metrics`. There is no readiness probe, because it would take the whole pod out of service if one document cannot be loaded.
-- **Stop:** on `SIGTERM` the service accepts no new streams, finishes running checks and exits.
+- **Stop:** on `SIGTERM` the service accepts no new streams, finishes running checks and exits. It waits at most 10 seconds, because Kubernetes stops Envoy first (spec 011).
 
 ### Releases
 
