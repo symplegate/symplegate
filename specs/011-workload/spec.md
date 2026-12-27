@@ -436,7 +436,7 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 | Field | Source |
 | --- | --- |
 | `gateway`, `environment` | `--gateway`, `--env` |
-| `bundle.name` | `--bundle`, if given |
+| `bundle.name` | the name of the bundle if the gateway has `bundles`, also if `--bundle` is left out; the same holds for the repository, the names of the resources and the field `bundle` of the manifest (decided, Andreas, 2026-12-27) |
 | `envoy.version` | tag of `envoy.image`, without `v` |
 | `bundle.repository`, `bundle.pollInterval` | `bundle.repository` with the name of the bundle appended, `agent.pollInterval` |
 | `registry.authFile` | `/var/run/secrets/gwr/registry/config.json` with `kubernetes.registrySecret` |

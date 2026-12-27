@@ -137,7 +137,7 @@ status:                          # V1, optional
 | `trust` | no | copy of `Environment.spec.trust` (spec 007), reduced to the classes the agent verifies (`bundle`, `wasm`) and their signers, with the trusted roots of keyless signers embedded by `gwr workload render` (spec 011); without it, or for a class not listed under `verify`, nothing is verified (decided) |
 | `secretStore` | yes | copy of `Environment.spec.secretStore` (spec 001), passed through by the workload |
 | `credentials.refreshInterval` | no | default `15m`, from `1m` to `24h`; see Load on registry and secret store |
-| `confirmTimeout` | no | default `30s`, per stage |
+| `confirmTimeout` | no | default `30s`, for each wait |
 | `status.repository` | no | V1, optional; without it the agent writes no status records, see Status records |
 | `status.presenceInterval` | no | V1, with status records: default `10m`; how often the agent renews its presence record, see Status records |
 | `status.signingKey` | no | V1, with status records: full path of the private signing key in the secret store; without it records are unsigned (spec 007, I-14) |
@@ -255,17 +255,21 @@ The agent writes in stages, so that a resource exists before anything references
 | Stage | Writes | Then waits until |
 | --- | --- | --- |
 | 1 | Wasm modules and validator data under new paths, never overwriting an existing one | – |
-| 2 | SDS, CDS | all written versions are confirmed and `cluster_manager.warming_clusters` is 0 |
-| 3 | ECDS, RDS | all written versions are confirmed whose subscription already exists |
-| 4 | LDS | the LDS version and all versions still open from stage 3 are confirmed, and `listener_manager.total_listeners_warming` is 0 |
-| 5 | removes files that are no longer listed, Wasm modules that no configuration references and validator data directories that no configuration references | – |
+| 2 | the SDS files, then `cds.yaml` with the clusters of the new state and those of the current file whose name the new state lacks | all written versions are confirmed and `cluster_manager.warming_clusters` is 0 |
+| 3 | ECDS files, and the route files except those of stage 4 | all written versions are confirmed whose subscription already exists |
+| 4 | `lds.yaml`, then `rds/gwr---ingress.yaml`, then the route files that lose a host; each of the three steps is confirmed before the next | after `lds.yaml` also the versions still open from stage 3 are confirmed and `listener_manager.total_listeners_warming` is 0 |
+| 5 | `cds.yaml` without the kept clusters; once it is confirmed, removes files, see Removals | – |
+
+**Removals:** stage 5 removes xDS files that are not in the effective state, Wasm modules that `artifacts` of the applied bundle does not list, and data directories that its `files` do not list. A module that only a later slice uses thus stays, because the agent fetches nothing at a boundary. `bootstrap.yaml` is never removed (decided, Andreas, 2026-12-27).
 
 - **Why this order:** routes and filter configurations reference clusters (e.g. `ext_authz`, the JWKS cluster of `jwt_authn`), clusters reference SDS secrets, listeners reference RDS and ECDS files. An HTTP filter whose ECDS configuration is missing answers `500` (documented, [extension configuration](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/extension)). Both gauges are documented ([cluster manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/upstream/cluster_manager/cluster_stats), [listener manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/stats)).
 - **Same order in spec 005:** spec 005, step 8 of "Applying a bundle", uses these stages; this section adds what the agent waits for.
 - **ECDS** is part of the bundle format, but the renderer generates no such files at present (spec 003).
 - **New subscriptions:** an RDS or ECDS file of a new HCM has no subscription until LDS references it. Its version is confirmed in stage 4.
-- **New groups:** the public route file names the hosts of a new group in stage 3, its internal listener follows in stage 4. In between, requests to these hosts get `503` instead of `404` (assessed). Only hosts that did not work before are concerned.
-- **Removals:** a cluster removed in stage 2 is gone before stage 3 removes the routes that still point to it. Those routes answer `503` for that short time, but they are being removed anyway. This is why the renderer must keep cluster names stable while an upstream exists, so a changed upstream changes a cluster instead of replacing it (spec 003).
+- **SDS files come before `cds.yaml`,** because Envoy refuses a cluster whose SDS file does not exist and does not try again when the file appears (tested). A new SDS file has no subscription until `cds.yaml` names it, so both are confirmed together (decided, Andreas, 2026-12-27).
+- **Removed clusters go last.** A route thus never points to a cluster that is already gone. This concerns hosts that stay as well: an API that moves to another group and a local service with a new release get clusters with new names. If nothing is kept, stage 5 writes no `cds.yaml`. Requests that still run on a removed cluster end normally (tested) (decided, Andreas, 2026-12-27). A changed upstream changes a cluster instead of replacing it, because its name stays the same (spec 003).
+- **Listeners need no such rule.** Envoy lets the listener of a removed group take requests until `drainTime` is over (tested), and `rds/gwr---ingress.yaml` follows in the same stage. A request that still runs then is cut (decided, Andreas, 2026-12-27).
+- **Order of the route files:** `rds/gwr---ingress.yaml` sends each host to its group. It is written once every listener it points to is confirmed. A route file loses a host if its current version has a domain that the new one does not have; it is written after `rds/gwr---ingress.yaml`. So a group can serve a host before requests reach it, and does so until they go elsewhere. A host that is served before and after a change is thus served all the time, also if its API moves to another group or its group gets another name, and an API that is gone changes from its answers to `410` directly (tested). In two cases requests can get `404 unknown_host` for a moment, until the next file is confirmed (tested): an API moves to a group that loses another host in the same change, or a host leaves a group whose slot count changes in the same change (spec 003, Slot count), also after a sunset. A team that wants to avoid it makes the two changes one after the other (decided, Andreas, 2026-12-27).
 - **Writing a file:** write to a temporary file in the same directory, `fsync`, then rename it over the target. Without `watched_directory`, Envoy watches the path of each file for moves onto it (documented in the source, [filesystem_subscription_impl.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/extensions/config_subscription/filesystem/filesystem_subscription_impl.cc)). Files are never edited in place.
 
 ### Confirmation
@@ -276,9 +280,11 @@ File-based xDS has no acknowledgement. The agent reads the statistics of each su
 | --- | --- |
 | `lds.yaml` | `listener_manager.lds.` |
 | `cds.yaml` | `cluster_manager.cds.` |
-| `rds/<name>.yaml` | `http.<stat_prefix>.rds.<name>.` |
+| `rds/<name>.yaml` | the statistics that match `^http\.[a-z0-9-]+\.rds\.<name>\.` |
 | `ecds/<name>.yaml` | `extension_config_discovery.http_filter.<name>.` |
 | `sds/<name>.yaml` | `sds.<name>.` |
+
+The `stat_prefix` of a route file is that of the group and can differ from `<name>`, e.g. `http.billing.rds.billing---40.` for a group with more than 32 slots. The manifest does not name it; the name of the route configuration is unique (spec 003) (decided, Andreas, 2026-12-27).
 
 The roots are documented in Envoy's configuration reference for LDS, CDS, RDS, ECDS and SDS; the counters below are documented as [xDS subscription statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/mgmt_server#xds-subscription-statistics).
 
@@ -292,12 +298,12 @@ Resource names, and therefore file names, consist only of `a-z`, `0-9` and `-`, 
 
 When a stage is rejected or times out, the agent:
 
-1. writes back the previous content of every file it wrote in this apply, in reverse order (LDS first, SDS and CDS last), and removes the files this apply created;
+1. writes back the previous content of every file it wrote in this apply, in the reverse of the order in which it first wrote them, so `cds.yaml` and the SDS files come last, and removes the files this apply created (decided, Andreas, 2026-12-27);
 2. confirms the previous versions;
 3. marks the digest as rejected and does not apply it again until the environment tag points to another digest or a credential value changes;
 4. reports `AGENT_ENVOY_REJECTED` or `AGENT_ENVOY_TIMEOUT` with the applied and the rejected digest and the file that failed.
 
-Files on disk and Envoy's running configuration then match again. This matters because Envoy reads the files again when it restarts. That a rejected update leaves the subscription's previous configuration active is assessed from the source, not tested. A bundle still cannot be switched atomically as a whole: between stages Envoy runs a mix of both bundles (spec 005).
+Files on disk and Envoy's running configuration then match again. This matters because Envoy reads the files again when it restarts. A rejected route or SDS file leaves its previous version active. A rejected `cds.yaml` or `lds.yaml` does not: Envoy takes over every resource it accepts, keeps a known one whose new version it refuses, and removes every one that the file lacks. Only a file that it cannot read changes nothing. Writing back the previous file restores all of them, so the rollback is always needed. `version_text` shows the previous version all the time, so for these two files the agent waits until `update_success` is higher than before it wrote the file back (tested with 1.40.2) (decided, Andreas, 2026-12-27). A bundle still cannot be switched atomically as a whole: between stages Envoy runs a mix of both bundles (spec 005).
 
 ### First apply
 
@@ -392,9 +398,9 @@ Decided (S-07, Andreas, 2026-12-27), except for the mounted Kubernetes TLS Secre
 ```
 
 - **Two entries, one value:** the manifest has one `pem-certificate` and one `pem-private-key` entry with the same `path` and `version` (spec 005). The agent reads such a path once per load or refresh and fills both from that one answer, so certificate and key always come from the same version of the secret.
-- **Checks before writing:** both parse as PEM, the chain starts with the leaf, and the key matches the leaf's public key. Otherwise the change is refused with `AGENT_CREDENTIAL_MALFORMED` and the previous files stay. A missing value refuses the bundle, as for every format other than client hashes.
+- **Checks before writing:** both parse as PEM, the chain starts with the leaf, and the key matches the leaf's public key. The key of the leaf is one that Envoy takes: RSA with at least 2048 bits, ECDSA with P-256, P-384 or P-521, or Ed25519 (tested; decided, Andreas, 2026-12-27). Otherwise the change is refused with `AGENT_CREDENTIAL_MALFORMED` and the previous files stay. A missing value refuses the bundle, as for every format other than client hashes.
 - **Expiry:** `gwr_agent_certificate_expiry_timestamp_seconds` and `/status` show `notAfter` of every applied leaf. A leaf past `notAfter` is still applied and reported as `AGENT_CERTIFICATE_EXPIRED`, because refusing it would not keep the connection to the backend working either.
-- **Rotation:** without `version`, the process that issues certificates writes the new pair into the store, and the agent picks it up within `credentials.refreshInterval`. No overlap is needed, because the backend trusts the issuing CA, not the single certificate; the new pair only has to be written at least `refreshInterval` before the old one expires. With `version`, a rotation is a commit, as for client hashes. The agent rewrites only the SDS file, with the same confirmation and rollback as any other file. Envoy uses the new certificate for new connections, and existing connections keep the old one (assessed).
+- **Rotation:** without `version`, the process that issues certificates writes the new pair into the store, and the agent picks it up within `credentials.refreshInterval`. No overlap is needed, because the backend trusts the issuing CA, not the single certificate; the new pair only has to be written at least `refreshInterval` before the old one expires. With `version`, a rotation is a commit, as for client hashes. The agent rewrites only the SDS file, with the same confirmation and rollback as any other file. Envoy uses the new certificate for new connections, and existing connections keep the old one (tested). If Envoy refuses a pair, the old one stays in use (tested); for the agent this is a rejected file like any other. A backend with OpenSSL accepts a client certificate with a P-384 or P-521 key only over TLS 1.3 (tested; decided, Andreas, 2026-12-27).
 - **Mounted Kubernetes TLS Secret (proposal):** with the `file` store, a path that is a directory is read as one field per file, and the keys `tls.crt` and `tls.key` of a Kubernetes TLS Secret count as `certificate` and `privateKey`. A certificate from cert-manager can thus be mounted directly, without the agent talking to the Kubernetes API.
 - **Not covered:** issuing certificates, e.g. from the Vault PKI secrets engine, which would mean writing to Vault; encrypted private keys; certificates for the listeners, because TLS terminates at the load balancer (concept).
 
@@ -402,7 +408,7 @@ Decided (S-07, Andreas, 2026-12-27), except for the mounted Kubernetes TLS Secre
 
 - **Wasm modules:** pulled as `image@digest`. The image must match `allowedSources`. The agent accepts OCI artifacts in the [Wasm OCI artifact layout](https://tag-runtime.cncf.io/wgs/wasm/deliverables/wasm-oci-artifact/) of the CNCF with exactly one layer of media type `application/wasm` (documented there); other formats are refused (decided). It checks the layer digest and `limits.wasmBytes` and writes the module to the path from the manifest (`wasm/<definition>-<digest>.wasm`, spec 003), which is never overwritten.
 - **Module signatures (spec 007, V1):** the signed manifest pins the module's digest, which covers integrity. Unless `verify.wasm.mode` is `off`, the agent also verifies the module's referrers against the `wasm` signers after checking the digest and before writing the file, which proves origin. Under `enforce` a failure refuses the whole bundle with `AGENT_ARTIFACT_SIGNATURE`, under `warn` the module is written and the warning reported. The result is kept in the state per module digest and trust configuration, so a module is verified once, not on every poll.
-- **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/@<digest>/<path>` in stage 1, before the configuration that points to it. `<digest>` changes with the content (spec 005), so changed data always gets a new directory and an existing file is never replaced in place; a document and the files it references switch together. Old directories are removed in stage 5, once no configuration references them. Each file is still written by atomic rename, so a validator never reads a partly written file.
+- **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/@<digest>/<path>` in stage 1, before the configuration that points to it. `<digest>` changes with the content (spec 005), so changed data always gets a new directory and an existing file is never replaced in place; a document and the files it references switch together. Old directories are removed in stage 5, once the applied bundle does not list them. Each file is still written by atomic rename, so a validator never reads a partly written file.
 - **State in `/var/lib/gwr/`:** `state.json` (applied and previous digest, the valid signature of the applied bundle, Wasm verification results, applied time slice, version and SHA-256 of every written file, rejected digests and slices), the rendered content of the applied and the previous bundle with placeholders, and Wasm modules by digest. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
 - **Registry unreachable:** running pods are not affected (R-05). An agent restart continues from the state without the registry, and an Envoy restart reads the files from its volume. A new pod needs the registry. For that case the installation runs a registry mirror or pull-through cache in the cluster, which also covers the container images; the agent does not change and has no persistent cache volume (E-09, decided, Andreas, 2026-12-22). A persistent volume would not help a new pod on another node anyway.
 
@@ -607,11 +613,11 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 
 1. With a valid bundle, the agent writes the bootstrap and all files before `/ready` returns 200. After Envoy starts, `version_text` of every subscription equals the version in the state, and `/envoy/ready` returns 200.
 2. A bundle with an invalid signature under `enforce`, another gateway, bundle name or environment, `partial: true`, an unknown `formatVersion`, a source outside `allowedSources`, a missing socket or an unreachable secret store is not applied, the matching status code is reported, and no file on the gateway changes (together with spec 005, acceptance criterion 10).
-3. A recording file writer shows the order Wasm and data, SDS and CDS, ECDS and RDS, LDS, removals; every write is a rename in the same directory, and no reader ever sees a partly written file.
+3. A recording file writer shows the order Wasm and data, SDS, CDS, ECDS and the route files that lose no host, LDS, `rds/gwr---ingress.yaml`, the route files that lose a host, CDS without the kept clusters, removals; every write is a rename in the same directory, and no reader ever sees a partly written file.
 4. A bundle that changes only one contract rewrites exactly one RDS file; `listener_manager.lds.update_attempt` does not change.
 5. A bundle with an RDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
 6. If Envoy rejects the LDS file of the first bundle, Envoy's `/ready` returns 200 but `/envoy/ready` returns 503.
-7. A group removed in a new bundle: the RDS file of its HCM is deleted only after LDS is confirmed; a Wasm module or a validator data directory is deleted only once no configuration references it.
+7. A group removed in a new bundle: the RDS file of its HCM is deleted only after LDS is confirmed; a Wasm module or a validator data directory is deleted only once the applied bundle does not list it.
 8. Changing a client's hash in the store changes the RDS file of the group within `refreshInterval` plus confirmation; no other file is written and Envoy does not restart. With `sha256Previous` set, requests with the old and the new secret succeed.
 9. With the secret store unreachable, no file changes, `AGENT_SECRET_STORE` is reported, and the gateway keeps serving; when the store is back, the pending bundle is applied.
 10. A client whose hash is not found is denied, all other clients work, and `/status` lists its credential id.
