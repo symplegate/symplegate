@@ -5,9 +5,9 @@ Work through in order, after the tasks of specs 001, 002 and 008. Tick off each 
 ## Version and stage
 
 - [x] Adopt the change in spec 004 (see "Changes in other specs")
-- [ ] Version and stage from `info.version` or the version directory, which must match for OpenAPI; finding `DOCUMENT_VERSION`
-- [ ] `api.document.stage` in CEL, built-in label `gatewright.org/stage`
-- [ ] Field `environments` of an API; findings `API_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT` (spec 001 built the field and both findings)
+- [ ] Version and stage from `info.version`, for WSDL from `wsdlVersion`; the name of a directory is not read; finding `DOCUMENT_VERSION`
+- [ ] `api.document.stage` in CEL, built-in label `gatewright.org/stage`: a selector with the key is no longer `LABEL_RESERVED`, a version that cannot be read makes the label unknown, and the golden files of `gwr explain` get the label (spec 002)
+- [x] Field `environments` of an API; findings `API_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT` (built with spec 001; spec 002 leaves the API out of the resolved model)
 
 ## Rules
 
