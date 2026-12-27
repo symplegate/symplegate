@@ -158,7 +158,7 @@ func TestWriteJUnit(t *testing.T) {
 	}
 	files := []string{"<stdin>", "groups/billing/contracts/x.yaml", "groups/billing/group.yaml"}
 	var b bytes.Buffer
-	if err := WriteJUnit(&b, finding.Sort(fs), NewSummary(fs, files, nil)); err != nil {
+	if err := WriteJUnit(&b, "gwr validate", finding.Sort(fs), NewSummary(fs, files, nil)); err != nil {
 		t.Fatal(err)
 	}
 	want := `<?xml version="1.0" encoding="UTF-8"?>
@@ -181,10 +181,10 @@ func TestWriteJUnit(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
 	}
 	b.Reset()
-	if err := WriteJUnit(&b, nil, Summary{}); err != nil {
+	if err := WriteJUnit(&b, "gwr render", nil, Summary{}); err != nil {
 		t.Fatal(err)
 	}
-	if want := "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"gwr validate\" tests=\"0\" failures=\"0\"/>\n"; b.String() != want {
+	if want := "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"gwr render\" tests=\"0\" failures=\"0\"/>\n"; b.String() != want {
 		t.Errorf("no files: got %q, want %q", b.String(), want)
 	}
 }
@@ -200,13 +200,13 @@ func TestWriteJUnitEscapesEveryValue(t *testing.T) {
 		{Code: "FILE_UNUSED", Severity: finding.Warning, Position: finding.Position{File: file, Line: 2, Column: 1}, Message: "nul\x00 fffe\uFFFE ffff\uFFFF cr\r"},
 	}
 	var b bytes.Buffer
-	if err := WriteJUnit(&b, finding.Sort(fs), NewSummary(fs, nil, nil)); err != nil {
+	if err := WriteJUnit(&b, "gwr render", finding.Sort(fs), NewSummary(fs, nil, nil)); err != nil {
 		t.Fatal(err)
 	}
 	r := "\uFFFD"
 	want := `<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="gwr validate" tests="1" failures="1">
-  <testcase name="a` + r + `b` + r + r + r + `.yaml" classname="gwr validate">
+<testsuite name="gwr render" tests="1" failures="1">
+  <testcase name="a` + r + `b` + r + r + r + `.yaml" classname="gwr render">
     <failure type="LOAD_YAML" message="1:1: carriage&#xD;return"/>
     <system-out>2:1: warning FILE_UNUSED nul` + r + ` fffe` + r + ` ffff` + r + ` cr&#xD;</system-out>
   </testcase>

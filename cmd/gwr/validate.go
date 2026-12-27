@@ -83,7 +83,7 @@ func runValidate(cmd *cobra.Command, fl validateFlags) error {
 		}
 	case "junit":
 		write = func(c *cobra.Command, fs []finding.Finding, s report.Summary) error {
-			return report.WriteJUnit(c.OutOrStdout(), fs, s)
+			return report.WriteJUnit(c.OutOrStdout(), "gwr validate", fs, s)
 		}
 	default:
 		return fmt.Errorf("invalid value %q for --format: want text, json or junit", fl.format)
