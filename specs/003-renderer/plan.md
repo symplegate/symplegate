@@ -67,16 +67,19 @@ type Adapter struct {
 var builds map[string]func(input) message
 
 type input struct {
-    id     string
-    api    *resolve.API
-    config *resolve.Value // merged and checked
+    id         string
+    directions []string // those in which the filter acts
+    api        *resolve.API
+    config     *resolve.Value // merged and checked
+    pack       func(message) *anypb.Any
+    remote     func(upstream) // adds the cluster of a host that the filter calls itself
 }
 ```
 
 - Adapters are pure functions without access to files, time or environment variables. Whatever the schema of an adapter accepts can be built, so they return no error.
 - An adapter without an entry in `builds` is known to `gwr validate`, but not rendered yet: `Slice` refuses an API that uses it and names the policy.
-- `Clashes(api)` returns what is `RENDER_ORDER` in the chains of an API. It needs only `Directions` and `Single`, so `gwr validate` needs neither a gateway nor a valid configuration for it.
-- The route features and `cors` need more than one message in a slot: clusters, a policy on the route itself, values for `vary`, the route fields for `RENDER_CONFLICT`. They bring a result with these fields when they are added.
+- `Clashes(api)` returns what is `RENDER_ORDER` or `RENDER_CONFLICT` in the chains of an API. It needs only `Directions`, `Single` and the names of the configured options, so `gwr validate` needs neither a gateway nor a valid configuration for it.
+- `gwr.route` and `gwr.access_log` have no filter and no entry in `builds`. The code for the routes asks the chain for their options (`options`, `logged`) and for the metadata of `gwr.soap_fault` (`soapFaults`). Only `cors` has a message on the route itself, `corsPolicy`.
 
 ## Slots
 
