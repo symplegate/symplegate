@@ -1,0 +1,2 @@
+groups/billing/group.yaml:36:52: warning API_SUNSET_PASSED apis.status.lifecycle.sunset: the last day of the API was 2026-12-31, but it still exists
+0 errors, 1 warning in 3 files (gateway: main; environment: test)
