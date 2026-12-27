@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: billing@example.com
+  apis:
+    admin: { host: admin.example.com, upstream: https://admin.internal, labels: { exposure: internal } }

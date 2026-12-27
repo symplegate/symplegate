@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 3,
+      "message": "apis: selector is missing"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

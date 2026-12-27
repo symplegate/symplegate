@@ -1,0 +1,1 @@
+platform/environments/upper.yaml:4:9: error LOAD_NAME metadata.name: "Stage" is not a valid name (lower-case letters, digits and "-", at most 63 characters)

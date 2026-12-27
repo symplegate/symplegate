@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_GROUP_NOT_LISTED",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 25,
+      "message": "apis.groups: does not list group \"support\", of which the selector matches an API (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_MISSING",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 3,
+      "message": "bundles: no bundle contains group \"sales\", of which the gateway serves an API (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_EXCEPT",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 11,
+      "column": 38,
+      "message": "bundles.all.except[0]: group \"sales\" lies below none of the groups of the bundle"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 7
+  }
+}

@@ -1,0 +1,1 @@
+platform/environments/prod.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1

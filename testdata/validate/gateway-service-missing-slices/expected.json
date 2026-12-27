@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 132,
+      "message": "apis.invoices.policies[0].ref: needs the service \"gwr-oas-validation-1-0-0\", which gateway main does not run on billing:invoices default (in prod, test)"
+    },
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/no-wsdl.yaml",
+      "line": 4,
+      "column": 111,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 10
+  }
+}

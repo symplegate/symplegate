@@ -1,0 +1,3 @@
+groups/billing/group.prdo.yaml:3:42: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
+groups/billing/group.prod.yaml:4:50: error SCHEMA apis.invoices.extra: unknown field
+platform/label-definitions/exposure.yaml:4:55: error SCHEMA values[1]: must be a string

@@ -1,0 +1,89 @@
+{
+  "findings": [
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 21,
+      "message": "apis.offers.host: api sales:offers is not compared with the hosts of the groups that are not loaded"
+    },
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 126,
+      "message": "apis.offers.policies[0].ref: needs the service \"gwr-oas-validation-1-0-0\", which gateway three does not run on sales:offers default (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_GROUP_NOT_LISTED",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 25,
+      "message": "apis.groups: does not list group \"sales\", of which the selector matches an API (in prod, test)"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 34,
+      "message": "apis.groups[0]: group \"billing\" is not loaded, so it is not checked"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 43,
+      "message": "apis.groups[1]: group \"support\" is not loaded, so it is not checked"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "platform/gateways/three.yaml",
+      "line": 10,
+      "column": 26,
+      "message": "bundles.a.groups[1]: group \"billing\" is not loaded, so it is not checked"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_OVERLAP",
+      "severity": "warning",
+      "file": "platform/gateways/three.yaml",
+      "line": 11,
+      "column": 19,
+      "message": "bundles.b.groups[0]: the APIs of group \"sales\" are in several bundles: a, b (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_MISSING",
+      "severity": "error",
+      "file": "platform/gateways/two.yaml",
+      "line": 9,
+      "column": 3,
+      "message": "bundles: no bundle contains group \"sales\", of which the gateway serves an API (in prod, test)"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "platform/gateways/two.yaml",
+      "line": 10,
+      "column": 19,
+      "message": "bundles.a.groups[0]: group \"billing\" is not loaded, so it is not checked"
+    },
+    {
+      "code": "SCOPE_UNCHECKED",
+      "severity": "info",
+      "file": "platform/gateways/two.yaml",
+      "line": 10,
+      "column": 28,
+      "message": "bundles.a.groups[1]: group \"support\" is not loaded, so it is not checked"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 1,
+    "files": 8
+  }
+}

@@ -178,7 +178,7 @@ func Run(o Options) (Result, error) {
 		}
 		s.selectChanged(lines, dir, a.built, a.files)
 	}
-	res := Result{Findings: finding.Sort(append(s.report(a.found), s.resolved(a.resolved.findings)...)), Files: s.files(loaded, a.dropped)}
+	res := Result{Findings: finding.Sort(append(s.report(a.found), s.resolved(slices.Concat(a.resolved.findings, a.resolved.gateways))...)), Files: s.files(loaded, a.dropped)}
 	for _, f := range loaded.Piped {
 		res.Piped = append(res.Piped, f.Path)
 	}
@@ -239,11 +239,11 @@ func analyse(o Options, loaded *load.Result) (*analysis, error) {
 	}
 	ctx := index.RuleContext{Now: o.Now, Platform: o.Platform}
 	found = append(found, collectRules(built.Variants(), append(slices.Clone(rules), files.rules()...), ctx, masked)...)
-	resolved := resolveAll(built, files, unreadBindings(loaded, dropped), o.Now, masked)
+	resolved := resolveAll(built, files, unreadBindings(loaded, dropped), ctx, masked)
 	if files.err != nil {
 		return nil, files.err
 	}
-	together := exemptionUse(built, resolved, o.Now)
+	together := append(exemptionUse(built, resolved, o.Now), apiUnserved(built, dropped)...)
 	if !o.Platform {
 		together = append(together, bindingNoMatch(built, dropped)...)
 	}
@@ -515,20 +515,26 @@ func (c *collector) findings() []seen {
 	return out
 }
 
+// where lists the environments, each with the bundles if they are only some.
+func (s seen) where() string {
+	envs := slices.Clone(s.envs)
+	slices.Sort(envs)
+	for i, env := range envs {
+		if some := slices.Clone(s.bundles[env]); some != nil {
+			slices.Sort(some)
+			envs[i] = env + "/" + strings.Join(some, ", "+env+"/")
+		}
+	}
+	return strings.Join(envs, ", ")
+}
+
 // suffixed is a finding as it is reported: one that does not occur on the
 // base ends with the environments it occurs in, each with the bundles if it
 // occurs only for some.
 func (s seen) suffixed() finding.Finding {
 	f := s.Finding
 	if !s.base {
-		envs := slices.Clone(s.envs)
-		slices.Sort(envs)
-		for i, env := range envs {
-			if some := s.bundles[env]; some != nil {
-				envs[i] = bundleSuffix(env, some)
-			}
-		}
-		f.Message += " (in " + strings.Join(envs, ", ") + ")"
+		f.Message += " (in " + s.where() + ")"
 	}
 	return f
 }

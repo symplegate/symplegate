@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 4,
+      "column": 49,
+      "message": "apis.invoices.policies[0].ref: needs the service \"gwr-oas-validation-1-0-0\", which gateway main does not run on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 10
+  }
+}

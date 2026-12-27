@@ -194,3 +194,13 @@ func TestAllServices(t *testing.T) {
 		})
 	}
 }
+
+func TestRepository(t *testing.T) {
+	for image, want := range map[string]string{
+		"r.io:5000/a/b:1.0.0": "r.io:5000/a/b", "r.io:5000/a/b": "r.io:5000/a/b", "r.io/a:1": "r.io/a", "a:1": "a", "a": "a",
+	} {
+		if got := Repository(image); got != want {
+			t.Errorf("Repository(%q) = %q, want %q", image, got, want)
+		}
+	}
+}

@@ -49,6 +49,25 @@ func (ix *Index) GatewayNamed(name string) (*model.Gateway, Status) {
 	return nil, NotFound
 }
 
+// UnmergedGateways returns the variant of an environment with every Gateway
+// as it is, also for its bundles: what holds in the environment without any
+// GatewayOverride.
+func (ix *Index) UnmergedGateways() *Index {
+	out := *ix
+	out.GatewayVariants = nil
+	for _, v := range ix.GatewayVariants {
+		out.GatewayVariants = append(out.GatewayVariants, &GatewayVariant{Gateway: ix.Gateways[v.ID.Name], BundleName: v.BundleName, HasBundle: v.HasBundle, Of: v.Of})
+	}
+	return &out
+}
+
+// Override returns the unit of the override merged into the variant of a
+// gateway in which a position lies, false if it lies in none.
+func (v *GatewayVariant) Override(p finding.Position) (finding.Unit, bool) {
+	u, ok := v.overridden[p]
+	return u, ok
+}
+
 // gatewayVariants merges every gateway with its overrides for an
 // environment, once per bundle, in the order Gateway, override for the
 // environment, for the bundle, for both. It adds the nodes of the overrides

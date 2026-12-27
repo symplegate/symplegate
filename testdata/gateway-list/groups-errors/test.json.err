@@ -1,0 +1,2 @@
+groups/billing/group.prdo.yaml:3:42: error OVERRIDE_ENVIRONMENT metadata.environment: environment "prdo" does not exist
+platform/label-definitions/exposure.yaml:4:55: error SCHEMA values[1]: must be a string

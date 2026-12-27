@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_API_UNSERVED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 8,
+      "column": 5,
+      "message": "apis.invoices: no gateway selects this API"
+    },
+    {
+      "code": "API_ENVIRONMENT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 120,
+      "message": "apis.batch.environments[0]: environment \"tset\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 5
+  }
+}

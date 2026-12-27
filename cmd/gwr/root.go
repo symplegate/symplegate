@@ -17,7 +17,7 @@ func newRootCommand() *cobra.Command {
 		CompletionOptions:  cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
 	root.SetHelpCommand(newHelpCommand())
-	root.AddCommand(newValidateCommand(), newExplainCommand(), newSchemaCommand())
+	root.AddCommand(newValidateCommand(), newExplainCommand(), newGatewayCommand(), newSchemaCommand())
 	return root
 }
 
@@ -35,4 +35,26 @@ func newHelpCommand() *cobra.Command {
 			return target.Help()
 		},
 	}
+}
+
+// newParentCommand returns a command that only holds subcommands. An unknown
+// one is reported as such, also with options behind it, which cobra would
+// reject first (spec 001, Exit codes).
+func newParentCommand(use, short string) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   use,
+		Short: short,
+		// Runnable with no arguments, so that cobra rejects unknown subcommands.
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			return c.Help()
+		},
+	}
+	cmd.SetFlagErrorFunc(func(c *cobra.Command, err error) error {
+		if c == cmd && c.Flags().NArg() > 0 {
+			return cobra.NoArgs(c, c.Flags().Args())
+		}
+		return err
+	})
+	return cmd
 }

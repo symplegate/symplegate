@@ -1,0 +1,2 @@
+platform/gateways/main.yaml:11:5: error LOAD_NAME bundles: key "Sales" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
+platform/gateways/main.yaml:12:14: error SCHEMA drainTime: must be a whole number of s, m or h, such as 30s, of at most 24h

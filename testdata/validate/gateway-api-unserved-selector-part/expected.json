@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SELECTOR_SYNTAX",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 5,
+      "column": 56,
+      "message": "apis.selector.team: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

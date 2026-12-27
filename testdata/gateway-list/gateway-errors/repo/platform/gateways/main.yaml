@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata: { name: main }
+spec:
+  apis: { selector: { exposure: "In [", gatewright.org/owner: x }, groups: [billing, biling] }
+  bundle: { repository: registry.internal/bundles/main }
+  envoy: { image: envoyproxy/envoy:v1.40.2, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }
+  agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }
+  bundles:
+    finance: { groups: [billing] }
+    Sales: { groups: [sales] }
+  drainTime: 1500ms
+  policyContainers: [missing]

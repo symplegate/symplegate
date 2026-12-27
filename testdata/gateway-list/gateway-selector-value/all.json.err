@@ -1,0 +1,1 @@
+platform/gateways/main.yaml:5:33: error SELECTOR_VALUE apis.selector.exposure: may name only values of the LabelDefinition: internal, partner, external

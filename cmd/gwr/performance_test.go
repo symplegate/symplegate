@@ -95,6 +95,18 @@ func TestPerformance(t *testing.T) {
 	for i := range 5 {
 		write(fmt.Sprintf("platform/exemptions/e%d.yaml", i), fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: Exemption\nmetadata: { name: e%d }\nspec:\n  ref: networks\n  mode: skip\n  scope: { api: t%d/s0:a0 }\n  expires: %s\n  reason: An example\n", i, 2*i, day(20*i+1)))
 	}
+	// A gateway with a bundle per top group, an override per environment and
+	// one per bundle.
+	var bundles strings.Builder
+	for i := range 10 {
+		fmt.Fprintf(&bundles, "    b%d: { groups: [t%d] }\n", i, i)
+		write(fmt.Sprintf("platform/gateways/main.b%d.yaml", i), fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: GatewayOverride\nmetadata: { gateway: main, bundle: b%d }\nspec: { replicas: 3 }\n", i))
+	}
+	image := "{ image: registry.example.com/x:1.0.0, digest: \"sha256:" + strings.Repeat("a", 64) + "\" }"
+	write("platform/gateways/main.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Gateway\nmetadata: { name: main }\nspec:\n  apis: { selector: {} }\n  bundle: { repository: registry.example.com/bundles, allowedSources: [registry.internal] }\n  envoy: "+image+"\n  agent: "+image+"\n  bundles:\n"+bundles.String())
+	for _, env := range []string{"prod", "stage", "test"} {
+		write("platform/gateways/main."+env+".yaml", "apiVersion: gatewright.org/v1alpha1\nkind: GatewayOverride\nmetadata: { gateway: main, environment: "+env+" }\nspec: { resources: { envoy: { memory: 2Gi } } }\n")
+	}
 	t.Chdir(dir)
 	var stdout, stderr bytes.Buffer
 	start := time.Now()
@@ -103,7 +115,7 @@ func TestPerformance(t *testing.T) {
 	if exit != 0 {
 		t.Fatalf("exit %d, want 0\n%s%s", exit, stdout.String(), stderr.String())
 	}
-	if want := "0 errors, 0 warnings in 624 files\n"; stdout.String() != want {
+	if want := "0 errors, 0 warnings in 638 files\n"; stdout.String() != want {
 		t.Errorf("got %q, want %q", stdout.String(), want)
 	}
 	t.Logf("validated in %v", elapsed)

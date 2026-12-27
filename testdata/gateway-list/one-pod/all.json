@@ -1,0 +1,16 @@
+[
+  {
+    "gateway": "main",
+    "environment": "prod",
+    "hosts": [
+      "invoices.example.com"
+    ]
+  },
+  {
+    "gateway": "main",
+    "environment": "test",
+    "hosts": [
+      "invoices.example.com"
+    ]
+  }
+]

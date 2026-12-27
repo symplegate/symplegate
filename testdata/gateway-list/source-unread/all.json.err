@@ -1,0 +1,3 @@
+groups/broken.yaml:2:1: error LOAD_YAML the file is not valid YAML
+groups/unknown.yaml:2:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Gateway, GatewayOverride, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset
+groups/unnamed.yaml:1:1: error SCHEMA metadata is missing

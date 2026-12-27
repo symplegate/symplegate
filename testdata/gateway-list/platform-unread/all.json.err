@@ -1,0 +1,4 @@
+groups/gateway.yaml:2:7: error SOURCE_KIND a Gateway is a platform resource and is read only from --platform
+platform/broken.yaml:2:1: error LOAD_YAML the file is not valid YAML
+platform/gateways/unnamed.yaml:3:19: error SCHEMA metadata.name: must be a string
+platform/unknown.yaml:2:7: error SCHEMA kind: must be one of Contract, Environment, Exemption, Gateway, GatewayOverride, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset

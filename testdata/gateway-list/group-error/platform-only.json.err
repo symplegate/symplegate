@@ -1,0 +1,2 @@
+platform/gateways/main.yaml:10:25: error REF_NOT_FOUND bundles.finance.groups[0]: group "billing" does not exist
+platform/gateways/main.yaml:11:23: error REF_NOT_FOUND bundles.sales.groups[0]: group "sales" does not exist

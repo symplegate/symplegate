@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: billing@example.com
+  apis:
+    invoices: { host: invoices.example.com, upstream: https://invoices.internal, labels: { exposure: internal }, environments: [test] }
+    admin: { host: admin.example.com, upstream: https://admin.internal, labels: { exposure: internal }, environments: [] }
+    batch: { host: batch.example.com, upstream: https://batch.internal, labels: { exposure: internal }, environments: [tset] }

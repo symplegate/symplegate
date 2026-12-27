@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SOURCE",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.finance.yaml",
+      "line": 4,
+      "column": 35,
+      "message": "bundle.allowedSources: the module of definition audit@1.0.0 lies outside these sources and the repository of the bundle on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

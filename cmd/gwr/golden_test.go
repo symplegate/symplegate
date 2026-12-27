@@ -310,14 +310,9 @@ func TestSpecCodesAreDefined(t *testing.T) {
 			t.Errorf("%s is defined but listed in no spec", code)
 		}
 	}
-	// later are the rules on the APIs behind a gateway, which follow.
-	later := map[finding.Code]bool{
-		"GATEWAY_GROUP_NOT_LISTED": true, "GATEWAY_API_UNSERVED": true, "GATEWAY_BUNDLE_MISSING": true,
-		"GATEWAY_BUNDLE_OVERLAP": true, "GATEWAY_SERVICE_MISSING": true, "GATEWAY_SOURCE": true,
-	}
 	for code, spec := range inSpec {
-		if defined[code] == later[code] {
-			t.Errorf("%s of %s: defined %t", code, spec, defined[code])
+		if !defined[code] {
+			t.Errorf("%s of %s is not defined", code, spec)
 		}
 	}
 }

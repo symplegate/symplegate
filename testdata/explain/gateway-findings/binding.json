@@ -1,0 +1,22 @@
+{
+  "binding": "validate",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 2,
+      "apis": [
+        "billing:credits",
+        "billing:invoices"
+      ]
+    },
+    {
+      "environment": "test",
+      "count": 2,
+      "apis": [
+        "billing:credits",
+        "billing:invoices"
+      ]
+    }
+  ],
+  "findings": []
+}

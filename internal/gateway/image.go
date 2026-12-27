@@ -14,6 +14,9 @@ func Tag(image string) string {
 	return tag
 }
 
+// Repository returns an image reference without digest and without its tag.
+func Repository(image string) string { return strings.TrimSuffix(image, ":"+Tag(image)) }
+
 // ReleaseTag reports whether the tag of an image is a release version,
 // MAJOR.MINOR.PATCH.
 func ReleaseTag(image string) bool { return model.ValidVersion(Tag(image)) }

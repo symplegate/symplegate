@@ -1,0 +1,18 @@
+[
+  {
+    "gateway": "main",
+    "environment": "prod",
+    "bundle": "finance",
+    "hosts": [
+      "invoices.example.com"
+    ]
+  },
+  {
+    "gateway": "main",
+    "environment": "test",
+    "bundle": "finance",
+    "hosts": [
+      "invoices.example.com"
+    ]
+  }
+]

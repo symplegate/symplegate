@@ -97,6 +97,13 @@ func (e *Entry) target() model.Value[string] {
 	return e.Entry.Policy
 }
 
+// ReferencePlace is a place at the reference of the entry, its ref or its
+// policy, in the resource that holds it.
+func (e *Entry) ReferencePlace(text string) Place {
+	t := e.target()
+	return e.place(t.Node, "%s: %s", t.Path, text)
+}
+
 // settings is the entry that holds the config: the named policy for a
 // policy entry.
 func (e *Entry) settings() *model.Entry {

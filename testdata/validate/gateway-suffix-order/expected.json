@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "platform/policy-bindings/validate.yaml",
+      "line": 4,
+      "column": 40,
+      "message": "require[0].ref: needs the service \"gwr-oas-validation-1-0-0\", which gateway main does not run on 2 routes (first: sales:offers default) (in prod/a, prod/b, test/a, test/b)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 9
+  }
+}

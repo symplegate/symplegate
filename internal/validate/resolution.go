@@ -47,11 +47,19 @@ type chainFinding struct {
 	ended []finding.Finding
 	known bool // see chainProblem
 	env   string
-	chain chainKey
+	// bundle is one of the of bundles of the gateway that the finding is
+	// about, "" with of 0 for every other finding.
+	bundle string
+	of     int
+	chain  chainKey
 	// route is the name of the route in this environment, "" for a finding
 	// that does not depend on a route chain.
 	route string
 }
+
+// where tells apart the places in which a finding begins on a day of its own:
+// the environments and, for one about a gateway, its bundles.
+func (o chainFinding) where() string { return o.env + "/" + o.bundle }
 
 // chainKey identifies a route chain in every environment.
 type chainKey struct {
@@ -62,6 +70,9 @@ type chainKey struct {
 // resolution is what resolving every API in every environment gives.
 type resolution struct {
 	findings []chainFinding
+	// gateways are those about the APIs behind a gateway, which gwr explain
+	// does not list.
+	gateways []chainFinding
 	// uses are what each exemption meets, and noEffect the exemptions that an
 	// error leaves without effect.
 	uses     map[useKey][]datedUse
@@ -91,10 +102,12 @@ func compareChains(a, b chainKey) int {
 }
 
 // resolveAll resolves every API in every environment that is checked, at the
-// validation date and at every later boundary. Its findings are masked, with every place already moved
-// to the override that causes it. unread says where a resource may be that
-// cannot be read.
-func resolveAll(b *index.Built, files *files, unread []resolve.Region, now time.Time, masked func(finding.Finding) finding.Finding) *resolution {
+// validation date and at every later boundary, and judges the gateways that
+// serve it. Its findings are masked, with every place already moved to the
+// override that causes it. unread says where a resource may be that cannot
+// be read.
+func resolveAll(b *index.Built, files *files, unread []resolve.Region, base index.RuleContext, masked func(finding.Finding) finding.Finding) *resolution {
+	now := base.Now
 	know, cache := knowledge{files}, resolve.NewCache()
 	out := &resolution{uses: map[useKey][]datedUse{}, noEffect: map[useKey]bool{}, resolvers: map[string]*resolve.Resolver{}}
 	for _, ix := range b.Environments {
@@ -105,21 +118,30 @@ func resolveAll(b *index.Built, files *files, unread []resolve.Region, now time.
 				out.noEffect[useKey{pos(x.Ref.Node), ix.Env}] = true
 			}
 		}
-		found, uses := problems(ix, r, now)
+		ctx := base
+		ctx.Environment = ix.Env
+		found, uses, visits := problems(ix, r, now)
+		gateways := gatewayProblems(ix, &ctx, visits)
 		for _, u := range uses {
 			k := useKey{pos(u.Ref.Node), ix.Env}
 			out.uses[k] = append(out.uses[k], u)
 		}
 		out.limits = append(out.limits, effectiveLimits(ix, r, masked)...)
 		m := mover{ix: ix, base: b.Base}
-		if slices.ContainsFunc(found, func(f chainProblem) bool { return overridden(ix, f.group.Path) }) {
+		if all := slices.Concat(found, gateways); slices.ContainsFunc(all, func(f chainProblem) bool { return overridden(ix, f.group.Path) }) {
 			unmerged := ix.Unmerged(b.Base)
-			before, _ := problems(unmerged, resolve.New(unmerged, know, cache, unread), now)
-			m.compare(before)
-			m.targets(found)
+			before, _, visits := problems(unmerged, resolve.New(unmerged, know, cache, unread), now)
+			m.compare(append(before, gatewayProblems(unmerged, &ctx, visits)...))
+			m.targets(all)
+		}
+		if slices.ContainsFunc(gateways, func(f chainProblem) bool { return f.gateway != nil }) {
+			m.gatewayTargets(gateways, gatewayProblems(ix.UnmergedGateways(), &ctx, visits))
 		}
 		for _, f := range found {
 			out.findings = append(out.findings, m.finding(f, masked))
+		}
+		for _, f := range gateways {
+			out.gateways = append(out.gateways, m.finding(f, masked))
 		}
 	}
 	return out
@@ -140,15 +162,65 @@ type chainProblem struct {
 	// known is set if the chain has the finding in an earlier slice as well,
 	// there with another place. It does not begin with this slice then.
 	known bool
+	// selector is that of the gateway that a finding is about, nil for one of
+	// resolution.
+	selector resolve.Selector
+	// gateway is set for a finding about what the pods of a gateway run or
+	// load: the gateway as it is merged for one bundle, to which the second
+	// place belongs.
+	gateway *index.GatewayVariant
+}
+
+// visit is an API as it is resolved in a slice.
+type visit struct {
+	group *model.Group
+	api   *resolve.API
+	// from is the first day of the slice, "" for the validation date, and
+	// ended returns the exemptions that end there and applied to a chain
+	// before.
+	from  string
+	ended func(*resolve.Chain) []*resolve.Exemption
+}
+
+// record collects the problems of an API in all its slices, each once in the
+// first slice that has it.
+type record struct {
+	found map[cause]bool
+	since map[cause]string // the first day of a finding, whatever its places
+	out   *[]chainProblem
+}
+
+func newRecord(out *[]chainProblem) record {
+	return record{map[cause]bool{}, map[cause]string{}, out}
+}
+
+func (r record) add(f chainProblem) {
+	k := f.cause(f.Places)
+	if r.found[k] {
+		return
+	}
+	r.found[k] = true
+	k = f.subject()
+	if day, ok := r.since[k]; !ok {
+		r.since[k] = f.from
+	} else if day != f.from {
+		if f.Lacks != "" && f.Policy == "" {
+			return // a requirement: only the place moves
+		}
+		f.known, f.ended = true, nil
+	}
+	*r.out = append(*r.out, f)
 }
 
 // problems resolves every API of a variant that can be resolved, in the
 // order of the resolved model, at the validation date and at every later
 // date on which its route chains may change (spec 002, Validation of all
-// slices). It also returns what exemptions meet in each of these slices.
-func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProblem, []datedUse) {
+// slices). It also returns what exemptions meet in each of these slices, and
+// every API in each slice that changes it.
+func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProblem, []datedUse, []visit) {
 	var out []chainProblem
 	var uses []datedUse
+	var visits []visit
 	boundaries := r.Boundaries(now)
 	for _, g := range sortedGroups(ix) {
 		for _, a := range apis(ix, g) {
@@ -156,25 +228,7 @@ func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProbl
 				continue
 			}
 			api := r.API(g, a, now)
-			found := map[string]bool{}
-			since := map[string]string{} // the first day of a finding, whatever its places
-			add := func(f chainProblem) {
-				k := f.cause(f.Places)
-				if found[k] {
-					return
-				}
-				found[k] = true
-				k = f.subject()
-				if day, ok := since[k]; !ok {
-					since[k] = f.from
-				} else if day != f.from {
-					if f.Lacks != "" && f.Policy == "" {
-						return // a requirement: only the place moves
-					}
-					f.known, f.ended = true, nil
-				}
-				out = append(out, f)
-			}
+			add := newRecord(&out).add
 			meets := func(a *resolve.API, from string) {
 				for _, u := range a.Uses {
 					uses = append(uses, datedUse{from, u})
@@ -189,6 +243,7 @@ func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProbl
 				}
 			}
 			meets(api, "")
+			visits = append(visits, visit{g, api, "", func(*resolve.Chain) []*resolve.Exemption { return nil }})
 			for _, b := range boundaries {
 				next := r.Next(api, b)
 				if next == api {
@@ -202,47 +257,69 @@ func problems(ix *index.Index, r *resolve.Resolver, now time.Time) ([]chainProbl
 					})
 				}
 				from := b.At.Format(time.DateOnly)
+				ended := func(c *resolve.Chain) []*resolve.Exemption { return before[c.Key] }
 				api = next
 				meets(api, from)
+				visits = append(visits, visit{g, api, from, ended})
 				for _, p := range api.Problems {
 					add(chainProblem{Problem: p, group: g, api: a})
 				}
 				for _, c := range api.Chains {
 					for _, p := range c.Problems {
 						if p.Later() {
-							add(chainProblem{Problem: p, group: g, api: a, chain: c, from: from, ended: before[c.Key]})
+							add(chainProblem{Problem: p, group: g, api: a, chain: c, from: from, ended: ended(c)})
 						}
 					}
 				}
 			}
 		}
 	}
-	return out, uses
+	return out, uses, visits
 }
 
-// cause tells the findings of an API apart in all its slices: by the route
-// chain, the code and the places.
-func (f chainProblem) cause(places []resolve.Place) string {
-	var k strings.Builder
+// cause tells the findings of an API apart in all its slices: by the bundle
+// of a gateway, the route chain, the code and the places. A run may have very
+// many of them, so only one with more than two places needs a text of its own.
+type cause struct {
+	bundle       string
+	chained      bool
+	route        resolve.RouteKey
+	code         finding.Code
+	places       [2]seenKey
+	more         string
+	policy, lack string // only in a subject
+}
+
+// cause returns what tells the finding apart, with the given places.
+func (f chainProblem) cause(places []resolve.Place) cause {
+	k := cause{code: f.Code}
+	if f.gateway != nil {
+		k.bundle = f.gateway.BundleName
+	}
 	if f.chain != nil {
-		fmt.Fprintf(&k, "%+v", f.chain.Key)
+		k.chained, k.route = true, f.chain.Key
 	}
-	fmt.Fprintf(&k, "\x00%s", f.Code)
-	for _, pl := range places {
-		fmt.Fprintf(&k, "\x00%v\x00%s", pos(pl.Node), pl.Text)
+	for i, pl := range places {
+		if i < len(k.places) {
+			k.places[i] = placeKey(f.Code, pl)
+		} else {
+			k.more += fmt.Sprintf("\x00%v\x00%s", pos(pl.Node), pl.Text)
+		}
 	}
-	return k.String()
+	return k
 }
 
 // subject tells apart what the findings of an API are about, whatever its
 // slices: by the route chain, the code, the policy, and the first place or
 // what is missing. The further places may differ by slice.
-func (f chainProblem) subject() string {
-	places := f.places()[:1]
-	if f.Lacks != "" {
-		places = nil
+func (f chainProblem) subject() cause {
+	var places []resolve.Place
+	if f.Lacks == "" {
+		places = f.places()[:1]
 	}
-	return f.cause(places) + "\x00" + f.Policy + "\x00" + f.Lacks
+	k := f.cause(places)
+	k.policy, k.lack = f.Policy, f.Lacks
+	return k
 }
 
 // places returns the places of a problem, the key of the API last.
@@ -278,6 +355,22 @@ type mover struct {
 	// first holds the first position from an override of a group in a value,
 	// nil if there is none.
 	first map[ownValue]*finding.Position
+	// gateways is where the place in a gateway moves to, per bundle.
+	gateways map[bundleKey]finding.Position
+	// moved holds the places of the problems of gateways, which many route
+	// chains of an API share.
+	moved map[apiProblem][]finding.Finding
+}
+
+type apiProblem struct {
+	*resolve.Problem
+	api *model.API
+}
+
+// bundleKey is a place in a gateway for one of its bundles.
+type bundleKey struct {
+	seenKey
+	bundle string
 }
 
 // ownValue is a value that takes part in a finding at a place in a group.
@@ -334,6 +427,44 @@ func (m *mover) targets(all []chainProblem) {
 	}
 }
 
+// gatewayTargets decides where the places in a gateway move to: like those in
+// a group, but compared with the findings of the environment that has every
+// Gateway as it is, and for each bundle on its own, because its overrides
+// may be others. The days need no comparison: what a gateway runs and loads
+// is the same in every slice.
+func (m *mover) gatewayTargets(all, unmerged []chainProblem) {
+	key := func(f chainProblem) bundleKey { return bundleKey{placeKey(f.Code, f.Places[1]), f.gateway.BundleName} }
+	before := map[bundleKey]bool{}
+	for _, f := range unmerged {
+		if f.gateway != nil {
+			before[key(f)] = true
+		}
+	}
+	m.gateways = map[bundleKey]finding.Position{}
+	for _, f := range all {
+		if f.gateway == nil || before[key(f)] {
+			continue
+		}
+		k, parts := key(f), f.Places[1].Parts
+		if first, ok := f.gateway.Override(pos(f.Places[1].Node)); ok {
+			// The key is that of the first override that sets the list, the
+			// list that of the last one.
+			parts = parts[len(parts)-1:]
+			if last, _ := f.gateway.Override(pos(parts[0])); last == first {
+				continue
+			}
+		}
+		for _, n := range parts {
+			for _, q := range positions(n) {
+				to, moved := m.gateways[k]
+				if _, ok := f.gateway.Override(q); ok && (!moved || finding.ComparePosition(q, to) < 0) {
+					m.gateways[k] = q
+				}
+			}
+		}
+	}
+}
+
 // overriding returns the first position in a value that the override of the
 // group sets, nil if it sets none.
 func (m *mover) overriding(v ownValue) *finding.Position {
@@ -350,13 +481,17 @@ func (m *mover) overriding(v ownValue) *finding.Position {
 }
 
 // labels returns the labels of the API that the selector of a binding in
-// the problem reads and that the binding would not match with the values of
-// group.yaml.
+// the problem, or of its gateway, reads and that it would not match with the
+// values of group.yaml.
 func (m *mover) labels(f chainProblem) []*source.Node {
 	var out []*source.Node
 	before := resolve.Labels(f.group.Path, m.base.Groups[f.group.Path].APIs.V[f.api.Name])
+	selectors := []resolve.Selector{f.selector}
 	for _, b := range f.Bindings {
-		for key, e := range b.Expressions {
+		selectors = append(selectors, b.Expressions)
+	}
+	for _, s := range selectors {
+		for key, e := range s {
 			if (resolve.Selector{key: e}).Matches(before) {
 				continue
 			}
@@ -369,6 +504,7 @@ func (m *mover) labels(f chainProblem) []*source.Node {
 }
 
 func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Finding) chainFinding {
+	ix := m.ix
 	o := chainFinding{
 		code: f.Code, severity: f.Severity, env: m.ix.Env, from: f.from, ownAPI: f.About != nil && !f.Placed,
 		known: f.known, chain: chainKey{group: f.group.Path, api: f.api.Name},
@@ -376,13 +512,10 @@ func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Fin
 	if f.chain != nil {
 		o.chain.route, o.route = f.chain.Key, f.chain.Name()
 	}
-	for _, pl := range f.places() {
-		x := masked(finding.Finding{Code: f.Code, Severity: f.Severity, Position: pos(pl.Node), Message: pl.Text, Units: pl.Units})
-		if to, ok := m.to[placeKey(f.Code, pl)]; ok {
-			x.Position = to
-		}
-		o.places = append(o.places, withOverrideUnits(x, m.ix))
+	if f.gateway != nil {
+		o.bundle, o.of, ix = f.gateway.BundleName, f.gateway.Of, ix.ForGateway(f.gateway)
 	}
+	o.places = m.places(f, ix, masked)
 	for _, x := range f.ended {
 		o.ended = append(o.ended, masked(finding.Finding{
 			Code: f.Code, Severity: f.Severity, Position: pos(x.Expires.Node), Units: x.Units,
@@ -390,6 +523,34 @@ func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Fin
 		}))
 	}
 	return o
+}
+
+// places returns the places of a finding, masked, where they move to.
+func (m *mover) places(f chainProblem, ix *index.Index, masked func(finding.Finding) finding.Finding) []finding.Finding {
+	key := apiProblem{f.Problem, f.api}
+	if out, ok := m.moved[key]; ok {
+		return out
+	}
+	var out []finding.Finding
+	for n, pl := range f.places() {
+		x := masked(finding.Finding{Code: f.Code, Severity: f.Severity, Position: pos(pl.Node), Message: pl.Text, Units: pl.Units})
+		if to, ok := m.to[placeKey(f.Code, pl)]; ok {
+			x.Position = to
+		}
+		if f.gateway != nil && n == 1 {
+			if to, ok := m.gateways[bundleKey{placeKey(f.Code, pl), f.gateway.BundleName}]; ok {
+				x.Position = to
+			}
+		}
+		out = append(out, withOverrideUnits(x, ix))
+	}
+	if f.gateway != nil {
+		if m.moved == nil {
+			m.moved = map[apiProblem][]finding.Finding{}
+		}
+		m.moved[key] = out
+	}
+	return out
 }
 
 // reported is a finding of resolution at the place chosen for it, with
@@ -500,32 +661,34 @@ func (s *scope) keysInScope(cause []chainFinding) func(chainFinding) bool {
 	in := map[onDay]bool{}
 	days := map[seenKey]map[string]string{}
 	for k, all := range byAPI {
-		days[k] = firstByEnv(all)
+		days[k] = firstDay(all)
 		for _, o := range all {
 			if s.inEnv(o.places[len(o.places)-1].Units, o.env) {
-				in[onDay{k, days[k][o.env]}] = true
+				in[onDay{k, days[k][o.where()]}] = true
 			}
 		}
 	}
-	return func(o chainFinding) bool { return o.ownAPI && in[onDay{key(o), days[key(o)][o.env]}] }
+	return func(o chainFinding) bool { return o.ownAPI && in[onDay{key(o), days[key(o)][o.where()]}] }
 }
 
-// byFirstDay splits a cause by the day on which an environment has it first.
+// byFirstDay splits a cause by the day on which an environment, or a bundle
+// of a gateway there, has it first.
 func byFirstDay(cause []chainFinding) [][]chainFinding {
 	var out [][]chainFinding
-	first := firstByEnv(cause)
+	first := firstDay(cause)
 	for _, day := range slices.Compact(slices.Sorted(maps.Values(first))) {
-		out = append(out, slices.DeleteFunc(slices.Clone(cause), func(o chainFinding) bool { return first[o.env] != day }))
+		out = append(out, slices.DeleteFunc(slices.Clone(cause), func(o chainFinding) bool { return first[o.where()] != day }))
 	}
 	return out
 }
 
-// firstByEnv returns the first day of the findings in each environment.
-func firstByEnv(all []chainFinding) map[string]string {
+// firstDay returns the first day of the findings in each environment, for
+// those about a gateway in each of its bundles there.
+func firstDay(all []chainFinding) map[string]string {
 	first := map[string]string{}
 	for _, o := range all {
-		if from, ok := first[o.env]; !ok || o.from < from {
-			first[o.env] = o.from
+		if from, ok := first[o.where()]; !ok || o.from < from {
+			first[o.where()] = o.from
 		}
 	}
 	return first
@@ -536,36 +699,38 @@ func firstByEnv(all []chainFinding) map[string]string {
 // environment does not count; only those for an environment in which it has
 // an occurrence that is shown.
 func (r *reported) bySlice(shown func(chainFinding) bool) []finding.Finding {
-	first := firstByEnv(r.in)
+	first := firstDay(r.in)
 	days := map[string]bool{}
 	for _, o := range r.in {
 		if shown(o) {
-			days[first[o.env]] = true
+			days[first[o.where()]] = true
 		}
 	}
 	var out []finding.Finding
 	for _, from := range slices.Sorted(maps.Keys(days)) {
-		var envs []string
+		var in seen                     // where it occurs from this day on
 		chains := map[chainKey]string{} // the name of the route
 		for _, o := range r.in {
-			if o.from != from || first[o.env] != from {
+			if o.from != from || first[o.where()] != from {
 				continue
 			}
-			if !slices.Contains(envs, o.env) {
-				envs = append(envs, o.env)
+			var bundles []string
+			if o.of > 0 {
+				bundles = []string{o.bundle}
 			}
+			in.occurs(o.env, bundles, o.of)
 			if _, ok := chains[o.chain]; !ok {
 				chains[o.chain] = o.route
 			}
 		}
-		out = append(out, r.suffixed(chains, from, envs))
+		out = append(out, r.suffixed(chains, from, in.where()))
 	}
 	return out
 }
 
 // suffixed is the finding with its route chains, if it depends on them, the
 // date from which on it occurs, and its environments.
-func (r *reported) suffixed(chains map[chainKey]string, from string, envs []string) finding.Finding {
+func (r *reported) suffixed(chains map[chainKey]string, from, environments string) finding.Finding {
 	f := r.Finding
 	f.Units, f.Parts, f.Other = nil, nil, nil
 	first := slices.MinFunc(slices.Collect(maps.Keys(chains)), compareChains)
@@ -580,7 +745,6 @@ func (r *reported) suffixed(chains map[chainKey]string, from string, envs []stri
 	if from != "" {
 		f.Message += " from " + from
 	}
-	slices.Sort(envs)
-	f.Message += " (in " + strings.Join(envs, ", ") + ")"
+	f.Message += " (in " + environments + ")"
 	return f
 }

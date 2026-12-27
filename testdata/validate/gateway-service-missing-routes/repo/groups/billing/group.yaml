@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: billing@example.com
+  apis:
+    invoices: { host: invoices.example.com, upstream: https://invoices.internal, labels: { exposure: external }, routes: [{ path: /a, policies: [{ ref: gwr-wsdl-validation@1 }] }, { path: /b, policies: [{ ref: gwr-oas-validation@1 }] }] }
+    credits: { host: credits.example.com, upstream: https://credits.internal, labels: { exposure: external }, policies: [{ ref: gwr-wsdl-validation@1 }], routes: [{ path: /a }] }

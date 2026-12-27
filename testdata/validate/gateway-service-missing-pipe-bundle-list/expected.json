@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "platform/gateways/main.sales.yaml",
+      "line": 4,
+      "column": 27,
+      "message": "policyContainers: names no definition with the service \"gwr-wsdl-validation-1-0-0\", which a policy of an API needs on sales:offers default (in prod/sales, test/sales)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

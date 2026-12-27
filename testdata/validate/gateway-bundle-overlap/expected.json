@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_BUNDLE_OVERLAP",
+      "severity": "warning",
+      "file": "platform/gateways/main.yaml",
+      "line": 11,
+      "column": 24,
+      "message": "bundles.orders.groups[0]: the APIs of group \"billing\" are in several bundles: finance, orders (in prod, test)"
+    },
+    {
+      "code": "GATEWAY_BUNDLE_OVERLAP",
+      "severity": "warning",
+      "file": "platform/gateways/main.yaml",
+      "line": 12,
+      "column": 21,
+      "message": "bundles.all.groups[0]: the APIs of group \"sales/orders\" are in several bundles: all, orders (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 2,
+    "files": 7
+  }
+}

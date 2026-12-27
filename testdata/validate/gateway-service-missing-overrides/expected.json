@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "GATEWAY_SERVICE_MISSING",
+      "severity": "error",
+      "file": "platform/gateways/main.prod.finance.yaml",
+      "line": 4,
+      "column": 27,
+      "message": "policyContainers: names no definition with the service \"gwr-oas-validation-1-0-0\", which a policy of an API needs on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}
