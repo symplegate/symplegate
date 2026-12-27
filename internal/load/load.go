@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/source"
@@ -752,6 +753,8 @@ func (l *loader) checkNames() {
 					}
 				} else if !model.ValidName(name) {
 					add(n, "metadata.name: %q is not a valid name (%s)", name, nameRule)
+				} else if r.Kind == model.KindEnvironment && bundle.LikeTag(name) {
+					add(n, `metadata.name: %q ends like the tag of a bundle, with "-" and 12 characters 0-9 and a-f`, name)
 				}
 			}
 		}

@@ -1,0 +1,43 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod-3f2c1ab9e0d
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod-3f2c1ab9e0d45
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod-3f2c1ab9e0dg
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: 3f2c1ab9e0d4
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
