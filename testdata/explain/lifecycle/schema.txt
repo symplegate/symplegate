@@ -1,0 +1,5 @@
+billing:payments in prod from 2027-01-15
+not resolved, see findings
+
+findings
+groups/billing/group.yaml:14:52: error SCHEMA apis.payments.lifecycle.sunset: must be a string

@@ -1,0 +1,19 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": []
+    }
+  ],
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 52,
+      "message": "apis.payments.lifecycle.sunset: must be a string"
+    }
+  ]
+}

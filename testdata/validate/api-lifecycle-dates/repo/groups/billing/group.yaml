@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    before:
+      host: before.example.com
+      upstream: https://before.internal
+      lifecycle: { deprecated: 2028-04-01, sunset: 2028-03-31 }
+    same-day:
+      host: same-day.example.com
+      upstream: https://same-day.internal
+      lifecycle: { deprecated: 2028-04-01, sunset: 2028-04-01 }
+    no-sunset:
+      host: no-sunset.example.com
+      upstream: https://no-sunset.internal
+      lifecycle: { deprecated: 2028-04-01 }

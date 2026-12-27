@@ -1,6 +1,14 @@
 {
   "findings": [
     {
+      "code": "API_SUNSET_PASSED",
+      "severity": "warning",
+      "file": "groups/sales/group.yaml",
+      "line": 8,
+      "column": 153,
+      "message": "apis.offers.lifecycle.sunset: the last day of the API was 2027-05-31, but it still exists"
+    },
+    {
       "code": "GATEWAY_GROUP_NOT_LISTED",
       "severity": "error",
       "file": "platform/gateways/main.yaml",
@@ -11,7 +19,7 @@
   ],
   "summary": {
     "errors": 1,
-    "warnings": 0,
+    "warnings": 1,
     "files": 6
   }
 }

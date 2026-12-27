@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_LIFECYCLE_DATES",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 52,
+      "message": "apis.before.lifecycle.sunset: 2028-03-31 lies before 2028-04-01, the first day on which the API is deprecated"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "API_SUNSET_PASSED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 52,
+      "message": "apis.gone.lifecycle.sunset: the last day of the API was 2027-05-31, but it still exists"
+    },
+    {
+      "code": "API_SUNSET_PASSED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 52,
+      "message": "apis.keep.lifecycle.sunset: the last day of the API was 2027-05-31, but it still exists"
+    },
+    {
+      "code": "API_SUNSET_PASSED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 52,
+      "message": "apis.default.lifecycle.sunset: the last day of the API was 2027-05-31, but it still exists"
+    },
+    {
+      "code": "API_SUNSET_PASSED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 28,
+      "column": 52,
+      "message": "apis.test-only.lifecycle.sunset: the last day of the API was 2027-05-31, but it still exists"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 4,
+    "files": 4
+  }
+}

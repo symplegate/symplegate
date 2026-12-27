@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata: { group: billing, environment: prod }
+spec:
+  apis:
+    before: { host: before-prod.example.com }

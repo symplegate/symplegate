@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      lifecycle: { deprecated: 2027-01-01, successor: invoices-v2 }
+    payments:
+      host: payments.example.com
+      upstream: https://payments.internal
+      lifecycle: { deprecated: 2027-01-01, successor: Payments_V2 }
+    invoices-v2:
+      host: 5
+      upstream: https://invoices-v2.internal
+    Payments_V2:
+      host: payments-v2.example.com
+      upstream: https://payments-v2.internal

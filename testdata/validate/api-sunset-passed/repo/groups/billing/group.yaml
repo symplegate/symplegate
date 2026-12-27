@@ -1,0 +1,32 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    gone:
+      host: gone.example.com
+      upstream: https://gone.internal
+      lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31, afterSunset: gone }
+    keep:
+      host: keep.example.com
+      upstream: https://keep.internal
+      lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31, afterSunset: keep }
+    default:
+      host: default.example.com
+      upstream: https://default.internal
+      lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31 }
+    last-day:
+      host: last-day.example.com
+      upstream: https://last-day.internal
+      lifecycle: { deprecated: 2027-01-01, sunset: 2027-06-01, afterSunset: gone }
+    test-only:
+      host: test-only.example.com
+      upstream: https://test-only.internal
+      environments: [test]
+      lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31 }
+    never:
+      host: never.example.com
+      upstream: https://never.internal
+      lifecycle: { deprecated: 2027-01-01, sunset: 9999-12-31, afterSunset: gone }

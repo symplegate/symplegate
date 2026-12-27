@@ -391,7 +391,7 @@ func (c *apiConcerns) inGroup(r *load.Resource, at []string, x seen) bool {
 	case "clients", "rulesets":
 		return false
 	case "apis":
-		return r.Group == c.group && name == c.api && c.inRoutes(r, at[3:], x)
+		return r.Group == c.group && name == c.api && c.inRoutes(r, at[3:], x) && !ofLifecycle(at[3:], x.Code)
 	case "policies":
 		// What an override changes applies in its environment only.
 		envs := c.policies[memberKey{group: r.Group, name: name}]
@@ -400,6 +400,12 @@ func (c *apiConcerns) inGroup(r *load.Resource, at []string, x seen) bool {
 		return c.bindings[memberKey{group: r.Group, name: name}]
 	}
 	return c.exemption(r, at[:3]...)
+}
+
+// ofLifecycle reports whether an error at a place in an API is one of spec
+// 008, which only gwr validate lists: the dates or the successor.
+func ofLifecycle(at []string, code finding.Code) bool {
+	return has(at, "lifecycle") && (code == codeAPILifecycleDates || code == codeRefNotFound)
 }
 
 // inRoutes reports whether a place in the API lies outside the routes that
