@@ -6,7 +6,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint guard-imports envoy-validate golden-update check
+.PHONY: go-version build test lint wasm guard-imports envoy-validate golden-update check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -21,6 +21,16 @@ lint: go-version
 	@unformatted="$$(gofmt -l .)"; if [ -n "$$unformatted" ]; then echo "gofmt needed:"; echo "$$unformatted"; exit 1; fi
 	go vet ./...
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
+
+# The Wasm policies are a module of their own, which the targets above do not
+# reach. Its tests run natively, on the emulator of the SDK; every policy is
+# then built once as Envoy loads it (spec 003, plan).
+wasm: go-version
+	cd wasm && go vet ./...
+	cd wasm && go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
+	cd wasm && go test ./...
+	@cd wasm && set -e; for p in $$(go list -f '{{if eq .Name "main"}}{{.ImportPath}}{{end}}' ./...); do \
+		echo "build $$p for wasip1"; GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o /dev/null $$p; done
 
 # gwr must not reach the network or start programs, such as git (spec 001).
 # The guard covers every package; narrow it to the packages behind validate
@@ -40,4 +50,4 @@ envoy-validate:
 golden-update: go-version
 	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Explain|GatewayList)?Golden$$' ./cmd/gwr ./internal/render
 
-check: lint test guard-imports
+check: lint test wasm guard-imports
