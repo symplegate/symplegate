@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_CREDENTIAL_TARGET",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 9,
+      "column": 64,
+      "message": "interface.configSchema.properties.key.x-type: a policy of type extProc receives no credentials"
+    },
+    {
+      "code": "RENDER_CREDENTIAL_TARGET",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 9,
+      "column": 116,
+      "message": "interface.configSchema.properties.list.items.x-type: a policy of type extProc receives no credentials"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

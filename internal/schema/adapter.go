@@ -20,6 +20,9 @@ import (
 var (
 	CodeDefAdapterUnknown = finding.Define("DEF_ADAPTER_UNKNOWN")
 	CodeDefAdapterSchema  = finding.Define("DEF_ADAPTER_SCHEMA")
+	// A credential in a policy that must not receive one (spec 003,
+	// Placeholders).
+	CodeRenderCredentialTarget = finding.Define("RENDER_CREDENTIAL_TARGET")
 )
 
 // Adapter is what a definition must fit to be rendered.
@@ -58,7 +61,6 @@ var adapters = sync.OnceValue(func() map[string]*Adapter {
 	for _, a := range []*Adapter{
 		{Name: model.TypeWasm, Directions: both, Single: true},
 		{Name: model.TypeExtProc, Directions: both, Single: true},
-		{Name: model.TypeExtAuthz, Directions: request},
 	} {
 		out[a.Name] = a
 	}
@@ -113,11 +115,26 @@ func Filters() []string {
 
 // Misfits returns where the configSchema of a definition offers what the
 // adapter does not accept, or leaves open what it needs (spec 003, What
-// DEF_ADAPTER_SCHEMA compares). It reads both schemas as merging does. n is
-// the value of the field path, whose key is key.
+// DEF_ADAPTER_SCHEMA compares). It reads both schemas as merging does. A
+// custom policy defines its own schema, and only the marks of what it cannot
+// receive are reported. n is the value of the field path, whose key is key.
 func (a *Adapter) Misfits(cs *ConfigSchema, n, key *source.Node, path string, units []finding.Unit) []Violation {
+	c := checker{locator: locator{root: n, start: key, base: path}, units: units, code: CodeDefAdapterSchema}
+	if a.Config == nil {
+		mark, text := "file", "the adapter wasm takes no file here"
+		if a.Name == model.TypeExtProc {
+			mark, text, c.code = "credential", "a policy of type extProc receives no credentials", CodeRenderCredentialTarget
+		}
+		walkSchema(cs.raw, []string{}, "", func(v any, loc []string, _ string) {
+			if s, _ := v.(map[string]any); s["x-type"] == mark {
+				at := child(loc, "x-type")
+				c.add(at, c.value(at), "%s: %s", c.path(at), text)
+			}
+		})
+		return c.out
+	}
 	f := &fit{
-		checker: checker{locator: locator{root: n, start: key, base: path}, units: units, code: CodeDefAdapterSchema},
+		checker: c,
 		own:     newMergeView(cs.raw), its: newMergeView(a.Config.raw),
 		filter: a.Name, seen: map[string]bool{},
 	}

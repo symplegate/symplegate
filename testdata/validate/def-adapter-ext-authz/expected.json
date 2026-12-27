@@ -1,12 +1,12 @@
 {
   "findings": [
     {
-      "code": "DEF_ADAPTER_SCHEMA",
+      "code": "DEF_ADAPTER_UNKNOWN",
       "severity": "error",
       "file": "platform/policy-definitions/answer.yaml",
-      "line": 7,
-      "column": 18,
-      "message": "interface.directions[0]: the adapter extAuthz acts only on the request"
+      "line": 10,
+      "column": 27,
+      "message": "implementation.type: gwr cannot render extAuthz yet; use extProc"
     }
   ],
   "summary": {

@@ -1,0 +1,25 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: extended, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: []
+    configSchema:
+      type: object
+      properties:
+        rules: { type: string, x-type: file }
+        more: { anyOf: [{ type: string, x-type: file }, { type: "null" }] }
+        list: { type: array, items: { $ref: "#/$defs/path" } }
+        document: { type: string, x-type: file, x-from: api.openapi }
+        x-type: { type: string, enum: [file] }
+      $defs:
+        path: { type: string, x-type: file }
+  implementation: 
+    type: extProc
+    service: extended
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders]
+    local: { image: registry.internal/extended:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

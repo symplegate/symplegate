@@ -7,3 +7,5 @@ spec:
     orders:
       host: orders.example.com
       upstream: https://orders.internal
+      policies:
+        - { ref: answer@1 }

@@ -45,7 +45,10 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 	}
 	a := schema.AdapterOf(im.Type.V, im.Filter.V)
 	if a == nil {
-		if im.Type.V == model.TypeEnvoy {
+		switch im.Type.V {
+		case model.TypeExtAuthz:
+			add(schema.CodeDefAdapterUnknown, im.Type.Node, im.Type.Path+": gwr cannot render extAuthz yet; use extProc")
+		case model.TypeEnvoy:
 			add(schema.CodeDefAdapterUnknown, im.Filter.Node, im.Filter.Path+": no adapter has this name; gwr knows: "+strings.Join(schema.Filters(), ", "))
 		}
 		return nil, out
@@ -65,9 +68,6 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 		if len(a.Directions) == 2 && !a.Single && !unknown && !(seen[model.Request] && seen[model.Response]) {
 			add(schema.CodeDefAdapterSchema, directions.Key, directions.Path+": the adapter "+a.Name+" needs both request and response")
 		}
-	}
-	if a.Config == nil {
-		return a, out
 	}
 	cs, _, err := ix.ConfigSchema(d)
 	if err != nil {

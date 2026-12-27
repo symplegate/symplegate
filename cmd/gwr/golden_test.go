@@ -279,7 +279,7 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 // the renderer or of the workload adds.
 var later = []finding.Code{
 	"DEF_NEEDS",
-	"RENDER_CREDENTIAL_TARGET", "RENDER_CONFIG_SIZE", "RENDER_SERVICE_ADDRESS",
+	"RENDER_CONFIG_SIZE", "RENDER_SERVICE_ADDRESS",
 	"RENDER_SUBSCRIPTIONS", "RENDER_SERVICE_BUDGET",
 	"WORKLOAD_SECRET_STORE", "WORKLOAD_ENV_SIZE",
 }

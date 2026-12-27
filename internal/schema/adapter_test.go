@@ -83,7 +83,7 @@ func TestAdapterOf(t *testing.T) {
 		want        bool
 	}{
 		{"envoy", "gwr.route", true}, {"envoy", "envoy.filters.http.waf", false}, {"envoy", "wasm", false}, {"envoy", "", false},
-		{"wasm", "", true}, {"extProc", "", true}, {"extAuthz", "", true}, {"gwr.route", "", false}, {"", "", false},
+		{"wasm", "", true}, {"extProc", "", true}, {"extAuthz", "", false}, {"gwr.route", "", false}, {"", "", false},
 	} {
 		if a := AdapterOf(c.typ, c.filter); (a != nil) != c.want {
 			t.Errorf("AdapterOf(%q, %q) = %v", c.typ, c.filter, a)

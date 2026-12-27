@@ -7,4 +7,4 @@ spec:
     directions: [response]
     capabilities: []
     configSchema: { type: object }
-  implementation: { type: wasm, image: registry.example.com/page, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }
+  implementation: { type: wasm, image: registry.internal/page:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

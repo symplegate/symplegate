@@ -6,5 +6,5 @@ spec:
     category: traffic
     directions: [response]
     capabilities: []
-    configSchema: { type: object }
-  implementation: { type: extAuthz, service: answer, timeout: 200ms, onFailure: deny }
+    configSchema: { type: object, properties: { key: { x-type: credential } } }
+  implementation: { type: extAuthz, service: answer, timeout: 200ms, onFailure: deny, needs: [foo] }
