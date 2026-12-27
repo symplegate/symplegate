@@ -22,9 +22,9 @@ Assessed, to be confirmed before implementation:
 | Purpose | Candidate |
 | --- | --- |
 | Sigstore bundle verification | `github.com/sigstore/sigstore-go`; for key signatures the standard library is enough, see below |
-| OCI referrers in a registry | `oras.land/oras-go/v2` (already planned for spec 005) |
+| OCI referrers in a registry | none of its own: `internal/registry` (spec 005, plan) (decided, Andreas, 2026-12-27) |
 | OCI referrers in a layout | none: `internal/bundle/ocilayout` reads it (spec 005, plan) (decided, Andreas, 2026-12-27) |
-| In-memory registry with referrers for tests | `github.com/google/go-containerregistry/pkg/registry`, if its referrers support is sufficient; otherwise a `zot` binary in the end-to-end tests |
+| Registry with referrers for tests | none: `internal/registry/registrytest` (spec 005, plan). The registry of go-containerregistry 0.22.1 lists signatures under a wrong type (tested) (decided, Andreas, 2026-12-27) |
 | Interoperability tests | `cosign` CLI in a pinned version 3.x, 3.1.7 or later |
 
 **A key signature needs no Sigstore library.** The bundle is JSON. The signed bytes are the pre-authentication encoding of DSSE: `DSSEv1`, the length of the payload type, the payload type, the length of the payload and the payload, separated by one space each. `crypto/ecdsa` and `crypto/rsa` verify them with the hash of the key type (spec, What cosign writes). This was tested with `openssl` against the bundles of cosign 3.1.7. Whether the MVP uses `sigstore-go` or this code is decided at implementation; keyless verification needs `sigstore-go` (assessed).
@@ -38,7 +38,6 @@ Checked on 2026-12-27 with cosign 3.1.7, zot 2.1.24 and oras 1.5.0; the results 
 Still to check:
 
 - In `sigstore-go`: verification of a key-based signature without a transparency log entry or a signed timestamp (assessed only).
-- Whether the registry of `go-containerregistry` serves referrers.
 
 ## Trust in the agent
 

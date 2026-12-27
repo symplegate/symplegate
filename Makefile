@@ -34,7 +34,8 @@ wasm: go-version
 
 # gwr opens no socket and starts no program, such as git: for linux, darwin
 # and windows on amd64 and arm64, and as make build builds it here (spec 001,
-# criteria 9 and 19).
+# criteria 9 and 19). Of its packages, only internal/registry, which push will
+# need, may import net/http (spec 005, plan).
 guard-imports: go-version
 	@sh scripts/guard-imports.sh
 
