@@ -150,3 +150,10 @@ func (d definitionMemory) of(g *model.Gateway, name string) int64 {
 	}
 	return largest
 }
+
+// Budget returns how many bytes of bodies a local service of a gateway may
+// hold at the same time: a quarter of its memory (spec 003, Request bodies),
+// or 0 if a finding leaves that open.
+func Budget(ix *index.Index, g *model.Gateway, service string) int64 {
+	return statedMemory(ix).of(g, service) / 4
+}

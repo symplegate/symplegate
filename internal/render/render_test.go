@@ -3,6 +3,7 @@ package render
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,9 +36,9 @@ func api(change func(*resolve.API)) *resolve.API {
 	return a
 }
 
-// newBuilder returns the builder for the gateway main in prod.
-func newBuilder() *builder {
-	b := &builder{State: State{Files: map[string][]Resource{}}, gateway: &model.Gateway{}, environment: &model.Environment{}}
+// testBuilder returns the builder for the gateway main in prod.
+func testBuilder() *builder {
+	b := newBuilder(Model{Gateway: &model.Gateway{}, Environment: &model.Environment{}})
 	b.gateway.ID.Name, b.environment.ID.Name = "main", "prod"
 	return b
 }
@@ -67,9 +68,6 @@ func TestSliceRefuses(t *testing.T) {
 		"api g:a cannot be rendered yet: the policies of route /x exclude each other": func(a *resolve.API) {
 			a.Chains = append([]*resolve.Chain{policies(t, "/x", "a gwr.route { timeout: 1s }", "b gwr.route { timeout: 1s }")}, a.Chains...)
 		},
-		"api g:a cannot be rendered yet: the policy acme-geo of route default needs extProc": func(a *resolve.API) {
-			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Adapter: schema.AdapterOf(model.TypeExtProc, ""), Config: &resolve.Value{}}}
-		},
 	} {
 		gateway := &model.Gateway{Listener: value(&model.Listener{})}
 		s, err := Slice(Model{Gateway: gateway, Environment: &model.Environment{}, APIs: []*resolve.API{api(change)}})
@@ -84,6 +82,15 @@ func errorText(err error) string {
 		return ""
 	}
 	return err.Error()
+}
+
+// Every adapter that gwr validate knows can be rendered.
+func TestAdaptersRendered(t *testing.T) {
+	for _, name := range append(schema.Filters(), model.TypeWasm, model.TypeExtProc) {
+		if (builds[name] != nil) == slices.Contains(routeFeatures, name) {
+			t.Errorf("%s has no code that renders it, or two", name)
+		}
+	}
 }
 
 // What only a bug can cause stops the run instead of reaching a file.
@@ -110,7 +117,7 @@ func TestBuilderErrors(t *testing.T) {
 			b.pack(listenersFile, "l", socket("\xff", 80))
 		},
 	} {
-		b := newBuilder()
+		b := testBuilder()
 		build(b)
 		if got := errorText(b.err); got != want {
 			t.Errorf("got  %q\nwant %q", got, want)

@@ -30,21 +30,26 @@ func (b *builder) chains(file string, a *resolve.API) []chain {
 	for _, c := range a.Chains {
 		r := chain{Chain: c, parts: sequence(c)}
 		for _, p := range r.parts {
-			i := p.instance
-			pack := func(m message) *anypb.Any { return b.pack(file, apiRef(a), m) }
-			remote := func(u upstream) { b.add(clustersFile, b.hostCluster(u.remoteName(), u)) }
-			m := builds[i.Adapter.Name](input{
-				id: i.ID, directions: p.directions(), api: a, instance: i, config: i.Config,
-				pack: pack, remote: remote, document: b.document,
-			})
-			r.filters = append(r.filters, &core.TypedExtensionConfig{Name: p.name(), TypedConfig: pack(m)})
+			i, in := p.instance, b.input(file, a, c, p)
+			r.filters = append(r.filters, &core.TypedExtensionConfig{Name: p.name(), TypedConfig: in.pack(builds[i.Adapter.Name](in))})
 			if i.Adapter.Name == corsAdapter {
-				set(&r.settings, p.name(), pack(corsPolicy(i.Config)))
+				set(&r.settings, p.name(), in.pack(corsPolicy(i.Config)))
 			}
 		}
 		out = append(out, r)
 	}
 	return out
+}
+
+// input returns what the adapter of a part of a route chain works with.
+func (b *builder) input(file string, a *resolve.API, c *resolve.Chain, p part) input {
+	return input{
+		id: p.instance.ID, directions: p.directions(), api: a, instance: p.instance, chain: c, config: p.instance.Config,
+		pack:     func(m message) *anypb.Any { return b.pack(file, apiRef(a), m) },
+		remote:   func(u upstream) { b.add(clustersFile, b.hostCluster(u.remoteName(), u)) },
+		service:  func(name string) { b.add(clustersFile, b.serviceCluster(name)) },
+		document: b.document,
+	}
 }
 
 // fill writes the chains into the virtual host of an API and returns how many

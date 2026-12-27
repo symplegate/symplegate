@@ -2,7 +2,6 @@ package render
 
 import (
 	"encoding/json"
-	"slices"
 
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	cors "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/cors/v3"
@@ -20,6 +19,7 @@ const (
 	soapAdapter     = "gwr.soap_fault"
 	contractAdapter = "gwr.contract_rate_limit"
 	limitAdapter    = "envoy.filters.http.local_ratelimit"
+	sizeAdapter     = "envoy.filters.http.buffer"
 )
 
 // input is what an adapter builds the filter of an instance from.
@@ -29,13 +29,15 @@ type input struct {
 	directions []string
 	api        *resolve.API
 	instance   *resolve.Instance
+	chain      *resolve.Chain
 	// config is merged, and the schema of the adapter accepts it.
 	config *resolve.Value
-	// pack puts a message into a field for any type, remote adds the cluster
-	// of a host that the filter calls itself, and document returns the JSON
-	// document of a custom policy.
+	// pack puts a message into a field for any type, remote and service add
+	// the cluster of a host or of a service in the pod that the filter calls
+	// itself, and document returns the JSON document of a custom policy.
 	pack     func(message) *anypb.Any
 	remote   func(upstream)
+	service  func(name string)
 	document func(input) string
 }
 
@@ -43,7 +45,7 @@ type input struct {
 // the adapter. They depend on nothing but their input. Whatever the schema of
 // the adapter accepts can be built, and Envoy accepts it.
 var builds = map[string]func(input) message{
-	"envoy.filters.http.buffer":          buildBuffer,
+	sizeAdapter:                          buildBuffer,
 	"envoy.filters.http.header_mutation": buildHeaders,
 	"envoy.filters.http.jwt_authn":       buildJWT,
 	limitAdapter:                         buildRateLimit,
@@ -52,11 +54,7 @@ var builds = map[string]func(input) message{
 	soapAdapter:                          buildSOAP,
 	contractAdapter:                      buildContractLimit,
 	model.TypeWasm:                       buildWasm,
-}
-
-// rendered reports whether an adapter is more than known to gwr validate.
-func rendered(adapter string) bool {
-	return builds[adapter] != nil || slices.Contains(routeFeatures, adapter)
+	model.TypeExtProc:                    buildExtProc,
 }
 
 // decode reads configurations that the schema of the adapter accepts into

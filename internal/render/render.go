@@ -34,6 +34,10 @@ type Model struct {
 	// APIs are those that the bundle contains, resolved for the slice and
 	// sorted by group path and name.
 	APIs []*resolve.API
+	// Files holds where every file that a config names lies below the files
+	// of a group, <digest>/<path>, by its absolute path (spec 005, Validator
+	// data).
+	Files map[string]string
 }
 
 // State holds the files of one slice by their path below envoy/, each with
@@ -62,11 +66,7 @@ func Slice(m Model) (*State, error) {
 			return nil, fmt.Errorf("api %s cannot be rendered yet: %s", apiRef(a), missing)
 		}
 	}
-	b := &builder{
-		State:       State{Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}},
-		gateway:     m.Gateway,
-		environment: m.Environment,
-	}
+	b := newBuilder(m)
 	b.add(listenersFile, b.publicListener(gateway.Port(m.Gateway), gateway.TrustedProxies(m.Gateway)))
 	b.add(routesFile(ingressName), ingressRoutes(m.APIs))
 	for _, apis := range byGroup(m.APIs) {
@@ -93,6 +93,15 @@ func Slice(m Model) (*State, error) {
 		slices.SortFunc(rs, func(x, y Resource) int { return cmp.Compare(x.GetName(), y.GetName()) })
 	}
 	return &b.State, nil
+}
+
+func newBuilder(m Model) *builder {
+	return &builder{
+		State:       State{Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}},
+		gateway:     m.Gateway,
+		environment: m.Environment,
+		files:       m.Files,
+	}
 }
 
 // unsupported names the first part of an API that no code turns into Envoy
@@ -126,9 +135,6 @@ func unsupported(a *resolve.API) string {
 				// The errors of the configuration stop a run before this one.
 				return "the policy " + i.ID + " of route " + c.Name() + " has an error"
 			}
-			if !rendered(i.Adapter.Name) {
-				return "the policy " + i.ID + " of route " + c.Name() + " needs " + i.Adapter.Name
-			}
 		}
 	}
 	return ""
@@ -152,6 +158,7 @@ type builder struct {
 	err         error
 	gateway     *model.Gateway
 	environment *model.Environment
+	files       map[string]string
 	// credentials holds, by the id of every placeholder that was written, the
 	// path or the client it stands for.
 	credentials map[string]string

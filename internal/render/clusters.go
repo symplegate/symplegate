@@ -1,8 +1,6 @@
 package render
 
 import (
-	"math"
-
 	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	endpoint "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
@@ -27,13 +25,10 @@ func upstreamName(a *resolve.API) string { return resourceName("upstream", a.Gro
 // groupCluster returns the cluster that leads to the listener of a group. It
 // limits nothing, so that only the limits of the upstreams count.
 func (b *builder) groupCluster(path string) *cluster.Cluster {
-	unlimited := wrapperspb.UInt32(math.MaxUint32)
 	c := newCluster(resourceName(hairpin, path), &core.Address{Address: &core.Address_EnvoyInternalAddress{EnvoyInternalAddress: &core.EnvoyInternalAddress{
 		AddressNameSpecifier: &core.EnvoyInternalAddress_ServerListenerName{ServerListenerName: groupName(path)},
 	}}})
-	c.CircuitBreakers = &cluster.CircuitBreakers{Thresholds: []*cluster.CircuitBreakers_Thresholds{{
-		MaxConnections: unlimited, MaxPendingRequests: unlimited, MaxRequests: unlimited,
-	}}}
+	c.CircuitBreakers = unlimited()
 	c.TypedExtensionProtocolOptions = map[string]*anypb.Any{
 		"envoy.extensions.upstreams.http.v3.HttpProtocolOptions": b.pack(clustersFile, c.Name, &upstreams.HttpProtocolOptions{
 			// The group adds headers to an answer that it has accepted.

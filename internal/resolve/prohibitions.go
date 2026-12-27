@@ -359,3 +359,22 @@ func allowExpired(p prohibition, x *Exemption) *Problem {
 		today:    true,
 	}
 }
+
+// Can reports whether an instance without errors has a capability in one of
+// some directions.
+func (i *Instance) Can(name string, directions []string) bool {
+	return slices.ContainsFunc(i.Definition.Interface.V.Capabilities.V, func(c *model.Capability) bool {
+		if c.CapabilityName.V != name || c.Directions.Node != nil && !slices.ContainsFunc(c.Directions.V, func(d model.Value[string]) bool { return slices.Contains(directions, d.V) }) {
+			return false
+		}
+		if c.When.Node == nil {
+			return true
+		}
+		v := i.Config.Props[whenProperty(c)]
+		if v == nil {
+			return false
+		}
+		on, _ := v.Node.Plain()
+		return on == true
+	})
+}

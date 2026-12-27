@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec: { client: "sales:orders-app", api: "billing:invoices", plan: basic }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec: { client: "sales:orders-batch", api: "billing:invoices", plan: gold, suspended: true, reason: unpaid, overrides: { requests: 250 } }

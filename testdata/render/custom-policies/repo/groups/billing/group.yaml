@@ -1,0 +1,31 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    payments:
+      host: payments.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: acme-tag@1, config: { text: "100% %CEL(1/0)% \"é\"" } }
+        - { ref: acme-watch@1 }
+      routes:
+        - { path: /add, policies: [{ ref: acme-tag@1, config: { add: true } }] }
+        - { path: /split, policies: [{ ref: acme-seal@1 }] }
+    invoices:
+      host: invoices.example.com
+      upstream: http://orders.internal
+      openapi: api/invoices.yaml
+      plans:
+        basic: { rateLimit: { requests: 10 } }
+        gold: { rateLimit: { requests: 100, burst: 150 } }
+      policies:
+        - { ref: gwr-client-contract@1 }
+        - { ref: gwr-contract-rate-limit@1 }
+        - { ref: gwr-oas-validation@1 }
+      routes:
+        - path: /documents
+          methods: [POST]
+          policies:
+            - { ref: gwr-size-limit@1, config: { maxRequestBytes: 20971520 } }
