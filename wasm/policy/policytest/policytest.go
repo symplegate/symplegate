@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm"
 	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm/proxytest"
 	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm/types"
 
@@ -28,8 +29,8 @@ func sender(configure policy.Configure) logtest.Send {
 			return nil, logtest.Answer{}, errors.New("a Wasm policy does not read bodies")
 		}
 		headers := map[string]string{
-			":path": "/invoices?q=" + logtest.Marker, ":method": "POST", ":authority": "invoices.example.com",
-			"cookie": logtest.Marker, "x-other": logtest.Marker,
+			":path": "/invoices/" + logtest.Marker + "?q=" + logtest.Marker, ":method": "POST", ":authority": logtest.Marker,
+			"x-correlation-id": r.CorrelationID, "traceparent": r.Traceparent, "cookie": logtest.Marker, "x-other": logtest.Marker,
 		}
 		maps.Copy(headers, c.Headers)
 		var list [][2]string
@@ -45,6 +46,9 @@ func sender(configure policy.Configure) logtest.Send {
 		host.CallOnRequestHeaders(id, list, true)
 		if c.Direction == "response" && host.GetSentLocalResponse(id) == nil {
 			// Envoy no longer has them.
+			if err := proxywasm.ReplaceHttpRequestHeaders(nil); err != nil {
+				return nil, logtest.Answer{}, err
+			}
 			for _, path := range [][]string{{"request", "id"}, {"request", "headers", "x-correlation-id"}, {"request", "headers", "traceparent"}} {
 				if err := host.SetProperty(path, []byte(logtest.Marker)); err != nil {
 					return nil, logtest.Answer{}, err

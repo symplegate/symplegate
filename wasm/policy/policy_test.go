@@ -58,10 +58,12 @@ func TestStart(t *testing.T) {
 		document  []byte
 		want      string
 	}{
-		"no document":      {handler(pass), nil, "the document is none of gwr"},
-		"no JSON":          {handler(pass), []byte(`{"config":MARKER}`), "the document is none of gwr"},
-		"another document": {handler(pass), []byte(`{"a":"MARKER"}`), "the document is none of gwr"},
-		"unknown level":    {handler(pass), document(t, "trace", "request"), "the document is none of gwr"},
+		"no document":       {handler(pass), nil, "the document is none of gwr"},
+		"no JSON":           {handler(pass), []byte(`{"config":MARKER}`), "the document is none of gwr"},
+		"another document":  {handler(pass), []byte(`{"a":"MARKER"}`), "the document is none of gwr"},
+		"unknown level":     {handler(pass), document(t, "trace", "request"), "the document is none of gwr"},
+		"no direction":      {handler(pass), document(t, "error"), "the document is none of gwr"},
+		"unknown direction": {handler(pass), document(t, "error", "request", "MARKER"), "the module does not know a direction of the document"},
 		"refused": {func(*policylog.Document) (policy.Policy, error) {
 			return policy.Policy{}, errors.New("no document of the API")
 		}, both, "no document of the API"},
@@ -79,6 +81,34 @@ func TestStart(t *testing.T) {
 			t.Errorf("%s: a value of the document is in the log: %s", name, h.Lines())
 		}
 		h.Close()
+	}
+}
+
+// A policy starts with the document of a newer gwr.
+func TestUnknownFields(t *testing.T) {
+	h := policytest.Start(handler(pass), []byte(`{"new":1,"config":{},"context":{"new":{},"definition":"tested@1.2.3","directions":["request"],"logLevel":"info"}}`), policylog.Request{})
+	defer h.Close()
+	if h.Status != types.OnPluginStartStatusOK {
+		t.Errorf("status %v, lines %s", h.Status, h.Lines())
+	}
+}
+
+// The lines have the IDs of the client, and Envoy gets a line of the level
+// debug at its own level info.
+func TestIDs(t *testing.T) {
+	h := policytest.Start(handler(pass), document(t, "debug", "request", "response"), policylog.Request{RequestID: "r-1", CorrelationID: "order-4711"})
+	defer h.Close()
+	id := h.InitializeHttpContext()
+	h.CallOnRequestHeaders(id, nil, true)
+	h.CallOnResponseHeaders(id, nil, true)
+	got := lines(t, h)
+	if len(got) != 3 || len(h.GetInfoLogs()) != 3 || got[0].Type != "wasm" {
+		t.Fatalf("%d lines at info, all lines %+v", len(h.GetInfoLogs()), got)
+	}
+	for _, l := range got[1:] {
+		if l.CorrelationID != "order-4711" || l.RequestID != "r-1" {
+			t.Errorf("wrong IDs: %+v", l)
+		}
 	}
 }
 
@@ -183,14 +213,17 @@ func TestHeaders(t *testing.T) {
 	h := policytest.Start(handler(func(m *policy.Message) policylog.Verdict {
 		got = append(got, m.Header("x-a"), m.Header("x-none"))
 		m.RemoveHeader("x-a")
-		got = append(got, m.Header("x-a"))
+		got = append(got, m.Header("x-a"), m.Header("x-b"), strings.Join(m.Headers("X-B"), ","))
+		if m.Headers("x-none") != nil {
+			t.Error("a header that is not there has values")
+		}
 		return policylog.Pass("", nil)
 	}), document(t, "info", "request", "response"), policylog.Request{})
 	defer h.Close()
 	id := h.InitializeHttpContext()
-	h.CallOnRequestHeaders(id, [][2]string{{"x-a", "1"}, {"x-b", "1"}}, true)
-	h.CallOnResponseHeaders(id, [][2]string{{"x-a", "2"}, {"x-b", "2"}}, true)
-	if !slices.Equal(got, []string{"1", "", "", "2", "", ""}) || len(h.GetCurrentRequestHeaders(id)) != 1 || len(h.GetCurrentResponseHeaders(id)) != 1 {
+	h.CallOnRequestHeaders(id, [][2]string{{"x-a", "1"}, {"x-b", "1"}, {"x-b", "3"}}, true)
+	h.CallOnResponseHeaders(id, [][2]string{{"x-a", "2"}, {"x-b", "2"}, {"x-b", "3"}}, true)
+	if !slices.Equal(got, []string{"1", "", "", "1", "1,3", "2", "", "", "2", "2,3"}) || len(h.GetCurrentRequestHeaders(id)) != 2 || len(h.GetCurrentResponseHeaders(id)) != 2 {
 		t.Errorf("got %q, left %v and %v", got, h.GetCurrentRequestHeaders(id), h.GetCurrentResponseHeaders(id))
 	}
 }

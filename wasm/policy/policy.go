@@ -9,7 +9,7 @@ package policy
 
 import (
 	"encoding/json"
-	"slices"
+	"strings"
 	"time"
 
 	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm"
@@ -58,7 +58,25 @@ type Message struct {
 	ids       ids
 }
 
-// Header returns a header of the message, "" without one.
+// Headers returns every value of a header, in the order of the message.
+func (m *Message) Headers(name string) []string {
+	get := proxywasm.GetHttpRequestHeaders
+	if m.direction == response {
+		get = proxywasm.GetHttpResponseHeaders
+	}
+	var out []string
+	all, _ := get()
+	for _, h := range all {
+		if strings.EqualFold(h[0], name) {
+			out = append(out, h[1])
+		}
+	}
+	return out
+}
+
+// Header returns a header of the message, "" without one. If the header is
+// there more than once, it is the first value, while the backend gets all of
+// them: a policy that decides by the header reads Headers.
 func (m *Message) Header(name string) string {
 	get := proxywasm.GetHttpRequestHeader
 	if m.direction == response {
@@ -154,7 +172,7 @@ func (p *plugin) OnPluginStart(int) (status types.OnPluginStartStatus) {
 	}()
 	raw, _ := proxywasm.GetPluginConfiguration()
 	d := &policylog.Document{}
-	if json.Unmarshal(raw, d) != nil || !d.Context.LogLevel.Valid() {
+	if json.Unmarshal(raw, d) != nil || !d.Context.LogLevel.Valid() || len(d.Context.Directions) == 0 {
 		panic(failure("the document is none of gwr")) // the error could name a value
 	}
 	p.log.Context = d.Context
@@ -163,11 +181,16 @@ func (p *plugin) OnPluginStart(int) (status types.OnPluginStartStatus) {
 		panic(failure(err.Error()))
 	}
 	p.policy, p.acts = policy, map[string]bool{}
-	for direction, handler := range map[string]Handler{request: policy.Request, response: policy.Response} {
-		p.acts[direction] = slices.Contains(d.Context.Directions, direction)
-		if p.acts[direction] && handler == nil {
+	handlers := map[string]Handler{request: policy.Request, response: policy.Response}
+	for _, direction := range d.Context.Directions {
+		handler, known := handlers[direction]
+		if !known {
+			panic(failure("the module does not know a direction of the document"))
+		}
+		if handler == nil {
 			panic(failure("the module does not act on the " + direction))
 		}
+		p.acts[direction] = true
 	}
 	if policy.Identifies {
 		declare(clientProperty)

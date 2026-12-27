@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm"
+
 	"github.com/andreaseri/gatewright/internal/policylog"
 	"github.com/andreaseri/gatewright/internal/policylog/logtest"
 	"github.com/andreaseri/gatewright/wasm/policy"
@@ -14,17 +16,15 @@ import (
 // testing something else.
 func TestSenderRefuses(t *testing.T) {
 	broken := func(*policylog.Document) (policy.Policy, error) { return policy.Policy{}, errors.New("no document") }
-	passes := func(*policylog.Document) (policy.Policy, error) {
-		return policy.Policy{Request: func(*policy.Message) policylog.Verdict { return policylog.Pass("", nil) }}, nil
-	}
+	starts := func(*policylog.Document) (policy.Policy, error) { return policy.Policy{Request: passes}, nil }
 	document := []byte(`{"config":{},"context":{"definition":"tested@1.0.0","directions":["request"],"logLevel":"info"}}`)
 	for _, c := range []struct {
 		configure policy.Configure
 		c         logtest.Case
 		want      string
 	}{
-		{passes, logtest.Case{Direction: "request"}, ""},
-		{passes, logtest.Case{Direction: "request", Body: "x"}, "a Wasm policy does not read bodies"},
+		{starts, logtest.Case{Direction: "request"}, ""},
+		{starts, logtest.Case{Direction: "request", Body: "x"}, "a Wasm policy does not read bodies"},
 		{broken, logtest.Case{Direction: "request"}, "the policy does not start: "},
 	} {
 		_, _, err := sender(c.configure)(document, c.c, policylog.Request{})
@@ -33,3 +33,35 @@ func TestSenderRefuses(t *testing.T) {
 		}
 	}
 }
+
+// A policy that logs a header of the client is found, whichever it is.
+func TestSenderMarksHeaders(t *testing.T) {
+	document := []byte(`{"config":{},"context":{"definition":"tested@1.0.0","directions":["request","response"],"logLevel":"info"}}`)
+	r := policylog.Request{RequestID: "r-1", CorrelationID: logtest.Marker, Traceparent: "00-" + logtest.Marker}
+	for _, name := range []string{":path", ":authority", "x-correlation-id", "traceparent", "cookie", "x-other"} {
+		log, _, err := sender(func(*policylog.Document) (policy.Policy, error) {
+			return policy.Policy{Request: func(m *policy.Message) policylog.Verdict { return policylog.Pass(m.Header(name), nil) }, Response: passes}, nil
+		})(document, logtest.Case{Direction: "request"}, r)
+		if err != nil || !strings.Contains(string(log), "MARKER") {
+			t.Errorf("%s: %v, no marker in %s", name, err, log)
+		}
+	}
+}
+
+// Behind Envoy, a policy no longer finds the headers of the request when the
+// response passes.
+func TestSenderTakesRequestAway(t *testing.T) {
+	document := []byte(`{"config":{},"context":{"definition":"tested@1.0.0","directions":["response"],"logLevel":"info"}}`)
+	found := "not called"
+	_, _, err := sender(func(*policylog.Document) (policy.Policy, error) {
+		return policy.Policy{Response: func(*policy.Message) policylog.Verdict {
+			found, _ = proxywasm.GetHttpRequestHeader("x-mode")
+			return policylog.Pass("", nil)
+		}}, nil
+	})(document, logtest.Case{Direction: "response", Headers: map[string]string{"x-mode": "x"}}, policylog.Request{})
+	if err != nil || found != "" {
+		t.Errorf("%v, the policy found %q", err, found)
+	}
+}
+
+func passes(*policy.Message) policylog.Verdict { return policylog.Pass("", nil) }
