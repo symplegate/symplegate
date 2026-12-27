@@ -212,7 +212,7 @@ The command is a convenience. Teams that maintain the document in the configurat
 ## On the gateway
 
 - **All files of a document belong together.** `gwr render` puts the document and every file it references, directly or indirectly, into the bundle: `$ref` in OpenAPI, `import` and `include` in WSDL and XSD. Otherwise a WSDL would arrive without its XSD files.
-- **One directory per content.** The path in the bundle is `files/<group-path>/<digest>/<path>` (spec 005), where `<digest>` is the start of a SHA-256 over all files of the document. A changed document gets a new path, like a Wasm module. The agent writes it first, then the configuration that points to it, and deletes the old directory last. No request then sees a mix of old and new files, and a rollback of the configuration also brings back the old document (assessed, to be tested with the validator).
+- **One directory per content.** The path in the bundle is `files/<group-path>/@<digest>/<path>` (spec 005), where `<digest>` is the start of a SHA-256 over all files of the document. A changed document gets a new path, like a Wasm module. The agent writes it first, then the configuration that points to it, and deletes the old directory last. No request then sees a mix of old and new files, and a rollback of the configuration also brings back the old document (assessed, to be tested with the validator).
 - **Version and stage are not needed on the gateway.** The path alone decides which document applies. The validator writes `info.version` into its log entries, so a rejected request can be traced to a version.
 - **Origin:** the documents are part of the bundle and therefore covered by its signature (spec 007).
 
@@ -257,7 +257,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 6. A binding with `gatewright.org/stage: stable` matches `invoices` in `prod` and not in `test`. An API without a document does not match.
 7. `gwr document import` with 1.5.0 changes `group.yaml` in exactly one line, removes the override with 1.5.0-dev.3 and keeps one with 1.6.0-dev.1. A second run changes nothing.
 8. `gwr document import` with 1.4.2 and other content fails with `DOCUMENT_CHANGED` and exit code 1, and no file changes. It works with networking disabled and without a `.git` directory.
-9. A WSDL document that imports an XSD, which includes a second one, leads to three files below the same `<digest>` in the bundle. If only the second XSD changes, the path changes.
+9. A WSDL document that imports an XSD, which includes a second one, leads to three files below the same `@<digest>` in the bundle. If only the second XSD changes, the path changes.
 10. An API with `environments: [test]` appears in no file of the `prod` bundle. A contract for it with `environments: [prod]` is `CONTRACT_API_ENVIRONMENT`.
 
 ## Open questions

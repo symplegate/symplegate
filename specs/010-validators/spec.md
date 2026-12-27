@@ -264,11 +264,11 @@ One number controls everything: the memory limit of the container. Spec 003 deci
 
 ### Documents
 
-- **Cache by path.** The configuration contains the path of the document, `/etc/gwr/files/<group-path>/<digest>/<path>`. A directory never changes (specs 005 and 009), so a loaded document stays valid as long as it exists, and a changed one has another path. There is no switching inside the service: the route decides which document applies, so a request never sees a mix of old and new.
+- **Cache by path.** The configuration contains the path of the document, `/etc/gwr/files/<group-path>/@<digest>/<path>`. A directory never changes (specs 005 and 009), so a loaded document stays valid as long as it exists, and a changed one has another path. There is no switching inside the service: the route decides which document applies, so a request never sees a mix of old and new.
 - **Loaded in advance.** Every 2 seconds the service looks for new directories and loads the documents of its type: files with `openapi` at the top level, or with the root element `wsdl:definitions`. The agent writes documents before the routes that use them (spec 004), so they are normally ready in time.
 - **Loaded on demand.** If a request arrives earlier, it waits within its `timeout`; several requests wait for one load.
 - **Removed** when the directory is gone and no request uses it.
-- **Restricted.** Only files below `/etc/gwr/files/` are read, references must stay inside the document's `<digest>` directory, and nothing is fetched from the network.
+- **Restricted.** Only files below `/etc/gwr/files/` are read, references must stay inside the document's `@<digest>` directory, and nothing is fetched from the network.
 - **A document that cannot be loaded** affects only the APIs that use it. The error is logged and visible in a metric, and loading is tried again after 60 seconds.
 
 The time to load a document depends on its size and structure (tested, small test machine):
