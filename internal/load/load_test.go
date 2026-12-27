@@ -8,24 +8,6 @@ import (
 	"testing"
 )
 
-func TestWritten(t *testing.T) {
-	tests := []struct{ input, below, want string }{
-		{"groups/", "billing/group.yaml", "groups/billing/group.yaml"},
-		{"./groups", "billing/group.yaml", "groups/billing/group.yaml"},
-		{"groups//sales/./", "orders.yaml", "groups/sales/orders.yaml"},
-		{"cfg/../groups", "a.yaml", "cfg/../groups/a.yaml"},
-		{"/abs/groups", "a.yaml", "/abs/groups/a.yaml"},
-		{"group.yaml", "", "group.yaml"},
-		{".", "a.yaml", "a.yaml"},
-		{"./", "", "."},
-	}
-	for _, tt := range tests {
-		if got := written(tt.input, tt.below); got != tt.want {
-			t.Errorf("written(%q, %q) = %q, want %q", tt.input, tt.below, got, tt.want)
-		}
-	}
-}
-
 func writeFiles(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
 	for rel, text := range files {

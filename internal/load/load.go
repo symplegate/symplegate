@@ -195,7 +195,7 @@ func (l *loader) readPiped(piped []string, stdin io.Reader) error {
 		if v == "-" {
 			f.Path = "<stdin>"
 		} else {
-			f.Path = written(v, "")
+			f.Path = finding.Path(v, "")
 		}
 		// Values written the same are one input. Cleaning removes a
 		// leading ./, . segments and doubled /, but not a trailing /,
@@ -346,13 +346,13 @@ func inventory(inputs []Input) (*tree, error) {
 				return nil, fmt.Errorf("cannot read %s: %w", in.Option(), reason(err))
 			}
 			t.areas[len(t.areas)-1].named = key
-			add(key, &File{Path: written(in.Path, ""), Abs: abs, Input: in, Named: true})
+			add(key, &File{Path: finding.Path(in.Path, ""), Abs: abs, Input: in, Named: true})
 			continue
 		}
 		dirs := map[string]any{".": dirID(info, abs)}
 		err = fs.WalkDir(os.DirFS(abs), ".", func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
-				return fmt.Errorf("cannot read %s: %w", written(in.Path, p), reason(err))
+				return fmt.Errorf("cannot read %s: %w", finding.Path(in.Path, p), reason(err))
 			}
 			if p == "." {
 				return nil
@@ -367,7 +367,7 @@ func inventory(inputs []Input) (*tree, error) {
 			if d.IsDir() {
 				info, err := d.Info()
 				if err != nil {
-					return fmt.Errorf("cannot read %s: %w", written(in.Path, p), reason(err))
+					return fmt.Errorf("cannot read %s: %w", finding.Path(in.Path, p), reason(err))
 				}
 				dirs[p] = dirID(info, fileAbs)
 				return nil
@@ -375,7 +375,7 @@ func inventory(inputs []Input) (*tree, error) {
 			if !d.Type().IsRegular() { // symbolic links are not followed
 				return nil
 			}
-			add(entryKey{dirs[path.Dir(p)], d.Name()}, &File{Path: written(in.Path, p), Abs: fileAbs, Input: in})
+			add(entryKey{dirs[path.Dir(p)], d.Name()}, &File{Path: finding.Path(in.Path, p), Abs: fileAbs, Input: in})
 			return nil
 		})
 		if err != nil {
@@ -419,30 +419,6 @@ func namedKey(real string, info fs.FileInfo) (entryKey, error) {
 		}
 	}
 	return key, nil
-}
-
-// written is the path of a file as findings show it: the path of the input,
-// followed by the path below it, without a leading "./", "." segments and
-// doubled "/". ".." stays.
-func written(input, below string) string {
-	p := filepath.ToSlash(input)
-	if below != "" && below != "." {
-		p += "/" + below
-	}
-	var segs []string
-	for _, s := range strings.Split(p, "/") {
-		if s != "" && s != "." {
-			segs = append(segs, s)
-		}
-	}
-	out := strings.Join(segs, "/")
-	if strings.HasPrefix(p, "/") {
-		out = "/" + out
-	}
-	if out == "" {
-		return "."
-	}
-	return out
 }
 
 // isYAML reports whether a file below a directory is read.

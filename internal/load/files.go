@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/andreaseri/gatewright/internal/finding"
 )
 
 // This file resolves the paths that resources and documents name (spec
@@ -40,7 +42,7 @@ type area struct {
 // is that directory with links resolved, not the directory of the link's
 // target.
 func newArea(in *Input, abs, real string, dir bool) area {
-	a := area{in: in, abs: abs, real: real, written: written(in.Path, ""), dir: dir}
+	a := area{in: in, abs: abs, real: real, written: finding.Path(in.Path, ""), dir: dir}
 	if !dir {
 		a.file = abs
 		a.abs, a.written = filepath.Dir(abs), path.Dir(a.written)
