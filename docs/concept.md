@@ -1337,7 +1337,8 @@ Many users have an agent with a shell, in the editor or in the terminal. It can 
 Decided (Andreas, 2026-12-27, open decision 31): `gwr ai` is a command of `gwr`, in the same code base and the same binary. It sends to a model the user chooses. No model is built into `gwr`.
 
 - **Tasks (L-04).** `gwr ai new` writes an API entry from a sentence or from an OpenAPI or WSDL document; G-10 is the same without a model. `gwr ai fix` repairs findings. `gwr ai explain` explains a finding or a policy chain in prose.
-- **Loop.** The command collects the context: schemas, the policies of the catalog, the files in scope and the findings. It asks the model, runs `validate` on the answer and asks again with the new findings, a limited number of times. Then it shows a diff. It writes files only when the user says so.
+- **Loop.** The command collects the context: schemas, the policies of the catalog, the files in scope and the findings. It asks the model and runs `validate` on the answer in memory; no file changes. While `validate` reports errors, it asks again with the new findings, at most as often as `--rounds` says. Open: the default.
+- **Result.** `gwr ai new` and `gwr ai fix` print the diff once, after the last round, on standard output. Below it stands a line with the rounds and the findings. No diff appears between rounds. Without `--write` the command ends there. With `--write` it prints the same diff and then writes the files. If errors remain after the last round, it prints the diff and the remaining findings, writes nothing, also with `--write`, and ends with the exit code of `validate`. `gwr ai explain` changes nothing and prints only text.
 - **Any model (L-05, decided).** Two interfaces reach most models (assessed): the Claude API and the OpenAI-compatible interface. Ollama and LM Studio serve the second on the user's machine, and the Gemini API serves it too, in beta (documented: [Ollama](https://docs.ollama.com/capabilities/structured-outputs), [LM Studio](https://lmstudio.ai/docs/developer/openai-compat/structured-output), [Gemini API](https://ai.google.dev/gemini-api/docs/openai)). The user names the endpoint and the model with options or environment variables. The API key comes from the environment and is never stored in the configuration repository.
 - **Without internet.** A model on the user's machine, served by a local runtime, is one such choice. `gwr` neither ships nor starts it.
 - **Printing instead of sending (L-06).** `gwr ai` can print what it would send. A user pipes that into a program that `gwr` does not reach.
@@ -1393,7 +1394,7 @@ gwr ai new "Contract: client orders-app of sales/orders uses billing:invoices wi
   -o groups/billing/contracts/sales/orders/orders-app.invoices.yaml
 ```
 
-The command prints a diff and the result of `validate`:
+After the last round the command prints the diff once, and below it the rounds and the findings:
 
 ```diff
 --- groups/billing/group.yaml
@@ -1410,10 +1411,25 @@ The command prints a diff and the result of `validate`:
 2 rounds, 0 errors, 0 warnings
 ```
 
-Only `--write` changes files:
+Only `--write` changes files. It prints the same diff first:
 
 ```sh
 gwr ai new --group billing --from files/invoices.openapi.yaml --write
+```
+
+If an error remains after the last round, the command prints the diff and the finding, and writes nothing, also with `--write`. Here the model invented the field `jwks`:
+
+```diff
+--- groups/billing/group.yaml
++++ groups/billing/group.yaml
++    invoices:
++      host: invoices.example.com
++      upstream: https://invoices.internal
++      policies:
++        - ref: gwr-jwt@1
++          config: { issuer: https://login.example.com, audiences: [invoices], jwks: https://login.example.com/jwks }
+groups/billing/group.yaml:18:74: error POLICY_CONFIG apis.invoices.policies[0].config.jwks: unknown field
+3 rounds, 1 error, 0 warnings, nothing written
 ```
 
 **`gwr ai fix` repairs findings.** It selects them like `validate`.
@@ -1453,7 +1469,7 @@ billing:invoices runs four policies in prod.
 4. audit-log is a platform policy that prod-baseline requires.
 ```
 
-**Printing instead of sending.** `gwr` then does not see the answer, so the user runs `gwr validate` afterwards.
+**Printing instead of sending.** `--print` asks no model, so no diff follows. `gwr` does not see the answer, so the user runs `gwr validate` afterwards.
 
 ```sh
 gwr ai fix --print                 # shows what gwr would send
