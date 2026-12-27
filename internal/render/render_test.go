@@ -49,16 +49,19 @@ func TestSliceRefuses(t *testing.T) {
 		"api g:a cannot be rendered yet: the policy gwr-size-limit of route default has an error": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-size-limit", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.buffer")}}
 		},
-		"api g:a cannot be rendered yet: the order of the policies of route default is impossible": func(a *resolve.API) {
+		"api g:a cannot be rendered yet: the policies of route default exclude each other": func(a *resolve.API) {
 			clash := readChains("web! pages! | web! pages!")[0]
 			a.Chains[0].Instances, a.Chains[0].Request, a.Chains[0].Response = clash.Instances, clash.Request, clash.Response
+		},
+		"api g:a cannot be rendered yet: the policies of route /x exclude each other": func(a *resolve.API) {
+			a.Chains = append([]*resolve.Chain{policies(t, "/x", "a gwr.route { timeout: 1s }", "b gwr.route { timeout: 1s }")}, a.Chains...)
 		},
 		"api g:a cannot be rendered yet: the policy acme-geo of route default needs wasm": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Adapter: schema.AdapterOf(model.TypeWasm, ""), Config: &resolve.Value{}}}
 		},
 	} {
 		gateway := &model.Gateway{Listener: value(&model.Listener{})}
-		s, err := Slice(Model{Gateway: gateway, APIs: []*resolve.API{api(change)}})
+		s, err := Slice(Model{Gateway: gateway, Environment: &model.Environment{}, APIs: []*resolve.API{api(change)}})
 		if got := errorText(err); got != want || (s == nil) != (want != "") {
 			t.Errorf("got %q, want %q", got, want)
 		}
@@ -110,7 +113,7 @@ func TestBuilderErrors(t *testing.T) {
 // Slice returns the first error of the builder and no files.
 func TestSliceReturnsErrors(t *testing.T) {
 	gateway := &model.Gateway{Listener: value(&model.Listener{Port: value(int64(65536))})}
-	s, err := Slice(Model{Gateway: gateway})
+	s, err := Slice(Model{Gateway: gateway, Environment: &model.Environment{}})
 	if want := "internal error: envoy/lds.yaml: resource gwr---ingress breaks a rule of Envoy's API at Address.SocketAddress.PortValue"; s != nil || errorText(err) != want {
 		t.Errorf("got %v, %v, want %q", s, err, want)
 	}

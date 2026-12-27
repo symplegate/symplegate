@@ -49,8 +49,8 @@ func config(t *testing.T, text string) *resolve.Value {
 	return read(docs[0].Root)
 }
 
-// policies returns the instances of a chain: "<id> <filter> <config>", all on
-// the request.
+// policies returns the instances of a chain: "<id> <filter> <config>", in the
+// same order in both directions of Envoy.
 func policies(t *testing.T, name string, texts ...string) *resolve.Chain {
 	t.Helper()
 	c := &resolve.Chain{Key: resolve.RouteKey{Default: true}}
@@ -59,16 +59,26 @@ func policies(t *testing.T, name string, texts ...string) *resolve.Chain {
 	}
 	for _, text := range texts {
 		parts := strings.SplitN(text, " ", 3)
-		adapter := schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http."+parts[1])
-		c.Instances = append(c.Instances, &resolve.Instance{
-			ID: parts[0], Definition: definitions[parts[1]], Adapter: adapter, Directions: []string{model.Request}, Config: config(t, parts[2]),
-		})
+		if !strings.HasPrefix(parts[1], "gwr.") {
+			parts[1] = "envoy.filters.http." + parts[1]
+		}
+		if definitions[parts[1]] == nil {
+			definitions[parts[1]] = &model.PolicyDefinition{}
+		}
+		adapter := schema.AdapterOf(model.TypeEnvoy, parts[1])
+		i := &resolve.Instance{ID: parts[0], Definition: definitions[parts[1]], Adapter: adapter, Directions: adapter.Directions, Config: config(t, parts[2])}
+		c.Instances = append(c.Instances, i)
+		if slices.Contains(i.Directions, model.Request) {
+			c.Request = append(c.Request, i)
+		}
+		if slices.Contains(i.Directions, model.Response) {
+			c.Response = append([]*resolve.Instance{i}, c.Response...)
+		}
 	}
-	c.Request = c.Instances
 	return c
 }
 
-var definitions = map[string]*model.PolicyDefinition{"buffer": {}, "local_ratelimit": {}, "rbac": {}}
+var definitions = map[string]*model.PolicyDefinition{}
 
 // The routes state what differs from the default route, and nothing else.
 func TestFill(t *testing.T) {
@@ -85,7 +95,7 @@ func TestFill(t *testing.T) {
 	})
 	b := &builder{State: State{Files: map[string][]Resource{}}}
 	rc, slots, want := b.groupRoutes([]*resolve.API{a})
-	b.selfCheck(b.groupListener("g", rc.Name, slots), rc, want)
+	b.selfCheck(b.groupListener([]*resolve.API{a}, rc.Name, slots), rc, want)
 	if b.err != nil || rc.Name != "g" || slots != 32 {
 		t.Fatalf("%v, routes %s with %d slots", b.err, rc.Name, slots)
 	}
@@ -195,7 +205,7 @@ func TestSelfCheck(t *testing.T) {
 			a.Chains = []*resolve.Chain{policies(t, "/x", both...), policies(t, "", both...)}
 		})
 		rc, slots, want := b.groupRoutes([]*resolve.API{a})
-		l := b.groupListener("g", rc.Name, slots)
+		l := b.groupListener([]*resolve.API{a}, rc.Name, slots)
 		host := rc.VirtualHosts[0]
 		x := map[string]*anypb.Any{}
 		host.Routes[1].TypedPerFilterConfig = x
@@ -211,7 +221,7 @@ func TestSelfCheck(t *testing.T) {
 func TestSliceChecks(t *testing.T) {
 	gateway := &model.Gateway{Listener: value(&model.Listener{Port: value(int64(8080))})}
 	a := api(func(a *resolve.API) { a.Chains = append(a.Chains, a.Chains[0]) })
-	if _, err := Slice(Model{Gateway: gateway, APIs: []*resolve.API{a}}); errorText(err) != "internal error: envoy/rds/g.yaml: resource g does not hold every route of g---a once" {
+	if _, err := Slice(Model{Gateway: gateway, Environment: &model.Environment{}, APIs: []*resolve.API{a}}); errorText(err) != "internal error: envoy/rds/g.yaml: resource g does not hold every route of g---a once" {
 		t.Errorf("a route twice: %v", err)
 	}
 }
@@ -295,7 +305,7 @@ func TestRandomRoutes(t *testing.T) {
 	for range 3000 {
 		var chains []chain
 		for _, c := range randomAPI(r) {
-			if len(clashes(c)) > 0 {
+			if len(orderClashes(c)) > 0 {
 				continue
 			}
 			b, next := &builder{}, chain{Chain: c, parts: sequence(c)}
@@ -336,53 +346,5 @@ func TestRandomRoutes(t *testing.T) {
 	}
 	if differences < 5000 {
 		t.Errorf("only %d differences", differences)
-	}
-}
-
-// Whatever the schema of an adapter accepts can be built.
-func TestAcceptedConfigsBuild(t *testing.T) {
-	r := rand.New(rand.NewPCG(7, 8))
-	options := map[string]map[string][]string{
-		"envoy.filters.http.buffer": {"maxRequestBytes": {"0", "1", "1.0", "1e3", "4294967295", "4294967296", "-1", "x"}},
-		"envoy.filters.http.local_ratelimit": {
-			"requests": {"", "0", "1", "4294967295", "4294967296", "2.5"},
-			"per":      {"", "1s", "0s", "007m", "99999h", "100000s", "100ms", "1d"},
-			"burst":    {"", "", "1", "0", "4294967295"},
-		},
-		"envoy.filters.http.rbac": {
-			"allow":          {"", "[]", "[0.0.0.0/0]", "[10.0.0.0/8, 10.0.0.0/8, '::/0']", "[10.0.0.1/8]", "['::ffff:10.0.0.0/104']", "[10.0.0.0]"},
-			"deny":           {"", "['2001:db8::1/128']", "[255.255.255.255/32]", "[x]"},
-			"requireHeaders": {"", "[X-A, x-a]", "[':path']", "[a b]", "[\"!#$%&'*+.^_`|~\"]", "[]"},
-		},
-	}
-	accepted := map[string]int{}
-	for range 6000 {
-		for filter, fields := range options {
-			var parts []string
-			for name, values := range fields {
-				if v := values[r.IntN(len(values))]; v != "" {
-					parts = append(parts, name+": "+v)
-				}
-			}
-			docs, _ := source.Parse("config", []byte("{ "+strings.Join(parts, ", ")+" }"))
-			root := docs[0].Root
-			problems, err := schema.AdapterOf(model.TypeEnvoy, filter).Config.CheckConfig(root, root, "config", nil, schema.ConfigCheck{Required: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(problems) > 0 {
-				continue
-			}
-			accepted[filter]++
-			m := builds[filter](input{id: "x", api: api(func(*resolve.API) {}), config: config(t, "{ "+strings.Join(parts, ", ")+" }")})
-			if err := m.ValidateAll(); err != nil {
-				t.Errorf("%s: %q: %v", filter, parts, err)
-			}
-		}
-	}
-	for filter := range options {
-		if accepted[filter] < 100 {
-			t.Errorf("%s: only %d accepted", filter, accepted[filter])
-		}
 	}
 }

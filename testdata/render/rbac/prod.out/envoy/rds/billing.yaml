@@ -14,6 +14,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:full"
           - "match":
               "prefix": "/"
             "metadata":
@@ -97,6 +101,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:small"
           - "match":
               "prefix": "/"
             "metadata":

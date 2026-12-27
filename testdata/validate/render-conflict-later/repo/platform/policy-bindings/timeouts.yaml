@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: timeouts }
+spec:
+  reason: The same for every API
+  selector: {}
+  exemptible: true
+  require:
+    - { ref: route-options@1, config: { timeout: 30s } }

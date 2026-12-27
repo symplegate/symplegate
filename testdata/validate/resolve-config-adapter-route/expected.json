@@ -1,0 +1,81 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 62,
+      "message": "apis.orders-1.policies[0].config.rewrite.path: does not have the required form (adapter gwr.route) on billing:orders-1 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 62,
+      "message": "apis.orders-2.policies[0].config.rewrite.path: does not have the required form (adapter gwr.route) on billing:orders-2 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 21,
+      "column": 62,
+      "message": "apis.orders-3.policies[0].config.rewrite.path: has a form that the configSchema rules out (adapter gwr.route) on billing:orders-3 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 62,
+      "message": "apis.orders-4.policies[0].config.rewrite.path: does not have the required form (adapter gwr.route) on billing:orders-4 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 31,
+      "column": 45,
+      "message": "apis.orders-5.policies[0].config.redirect: matches none of the forms that the configSchema allows here (adapter gwr.route) on billing:orders-5 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 36,
+      "column": 45,
+      "message": "apis.orders-6.policies[0].config.rewrite: must not be empty (adapter gwr.route) on billing:orders-6 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 41,
+      "column": 54,
+      "message": "apis.orders-7.policies[0].config.timeout: does not have the required form (adapter gwr.route) on billing:orders-7 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 46,
+      "column": 61,
+      "message": "apis.orders-8.policies[0].config.retries.max: must be at most 5 (adapter gwr.route) on billing:orders-8 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 51,
+      "column": 69,
+      "message": "apis.orders-9.policies[0].config.retries.on[0]: must be one of connect-failure, reset-before-request, reset, gateway-error, 5xx (adapter gwr.route) on billing:orders-9 default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 9,
+    "warnings": 0,
+    "files": 3
+  }
+}

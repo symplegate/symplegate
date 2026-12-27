@@ -135,7 +135,7 @@ func slice(t *testing.T, stem string) *render.State {
 			t.Fatalf("no bundle %q", bundle)
 		}
 		first := resolve.New(ix, builtIn{}, resolve.NewCache(), nil).Slices(now, gateway.APIs(ix, g, b)...)[0]
-		s, err := render.Slice(render.Model{Gateway: g, APIs: first.APIs})
+		s, err := render.Slice(render.Model{Gateway: g, Environment: ix.Environments[env], APIs: first.APIs})
 		if err != nil {
 			t.Fatal(err)
 		}

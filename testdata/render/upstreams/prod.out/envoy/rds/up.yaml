@@ -14,6 +14,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:default-port"
           - "match":
               "prefix": "/"
             "metadata":
@@ -37,6 +41,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:ipv4"
           - "match":
               "prefix": "/"
             "metadata":
@@ -60,6 +68,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:ipv4-mapped"
           - "match":
               "prefix": "/"
             "metadata":
@@ -83,6 +95,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:ipv4-tls"
           - "match":
               "prefix": "/"
             "metadata":
@@ -106,6 +122,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:ipv6-tls"
           - "match":
               "prefix": "/"
             "metadata":
@@ -133,6 +153,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:localhost"
           - "match":
               "prefix": "/"
             "metadata":
@@ -156,6 +180,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:long"
           - "match":
               "prefix": "/"
             "metadata":
@@ -179,6 +207,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:other-default"
           - "match":
               "prefix": "/"
             "metadata":
@@ -202,6 +234,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:path"
           - "match":
               "prefix": "/"
             "metadata":
@@ -229,6 +265,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:path-escape"
           - "match":
               "prefix": "/"
             "metadata":
@@ -256,6 +296,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:path-slashes"
           - "match":
               "prefix": "/"
             "metadata":
@@ -283,6 +327,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "up:upper"
           - "match":
               "prefix": "/"
             "metadata":

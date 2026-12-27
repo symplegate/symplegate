@@ -1,0 +1,56 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    orders-1:
+      host: orders-1.example.com
+      upstream: https://orders-1.internal
+      policies:
+        - { ref: route-options@1, config: { rewrite: { path: v2 } } }
+    orders-2:
+      host: orders-2.example.com
+      upstream: https://orders-2.internal
+      policies:
+        - { ref: route-options@1, config: { rewrite: { path: /a/ } } }
+    orders-3:
+      host: orders-3.example.com
+      upstream: https://orders-3.internal
+      policies:
+        - { ref: route-options@1, config: { rewrite: { path: /a/../b } } }
+    orders-4:
+      host: orders-4.example.com
+      upstream: https://orders-4.internal
+      policies:
+        - { ref: route-options@1, config: { rewrite: { path: /a%20b } } }
+    orders-5:
+      host: orders-5.example.com
+      upstream: https://orders-5.internal
+      policies:
+        - { ref: route-options@1, config: { redirect: { status: 301 } } }
+    orders-6:
+      host: orders-6.example.com
+      upstream: https://orders-6.internal
+      policies:
+        - { ref: route-options@1, config: { rewrite: {} } }
+    orders-7:
+      host: orders-7.example.com
+      upstream: https://orders-7.internal
+      policies:
+        - { ref: route-options@1, config: { timeout: 0s } }
+    orders-8:
+      host: orders-8.example.com
+      upstream: https://orders-8.internal
+      policies:
+        - { ref: route-options@1, config: { retries: { max: 6 } } }
+    orders-9:
+      host: orders-9.example.com
+      upstream: https://orders-9.internal
+      policies:
+        - { ref: route-options@1, config: { retries: { max: 1, on: [foo] } } }
+    orders-10:
+      host: orders-10.example.com
+      upstream: https://orders-10.internal
+      policies:
+        - { ref: route-options@1, config: { rewrite: { path: /, host: "a.internal:8443" } } }

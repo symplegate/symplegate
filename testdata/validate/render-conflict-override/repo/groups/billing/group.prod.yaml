@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata: { group: billing, environment: prod }
+spec:
+  apis:
+    orders:
+      policies:
+        - { ref: route-options@1, config: { timeout: 30s } }
+        - { ref: route-export@1, config: { rewrite: { path: /v2 }, timeout: 40s } }

@@ -2,37 +2,81 @@ package render
 
 import (
 	"encoding/json"
+	"slices"
+
+	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
+	cors "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/cors/v3"
+	"google.golang.org/protobuf/types/known/anypb"
 
 	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
+// The adapters that are more than a filter in a slot.
+const (
+	corsAdapter  = "envoy.filters.http.cors"
+	routeAdapter = "gwr.route"
+	logAdapter   = "gwr.access_log"
+	soapAdapter  = "gwr.soap_fault"
+)
+
 // input is what an adapter builds the filter of an instance from.
 type input struct {
-	id  string
-	api *resolve.API
+	id string
+	// directions are those in which the filter acts.
+	directions []string
+	api        *resolve.API
 	// config is merged, and the schema of the adapter accepts it.
 	config *resolve.Value
+	// pack puts a message into a field for any type, and remote adds the
+	// cluster of a host that the filter calls itself.
+	pack   func(message) *anypb.Any
+	remote func(upstream)
 }
 
 // builds are the functions that build the message of a filter, by the name of
 // the adapter. They depend on nothing but their input. Whatever the schema of
-// the adapter accepts can be built, and Envoy accepts it. An adapter without
-// a function is known to gwr validate only.
+// the adapter accepts can be built, and Envoy accepts it.
 var builds = map[string]func(input) message{
 	"envoy.filters.http.buffer":          buildBuffer,
+	"envoy.filters.http.header_mutation": buildHeaders,
+	"envoy.filters.http.jwt_authn":       buildJWT,
 	"envoy.filters.http.local_ratelimit": buildRateLimit,
 	"envoy.filters.http.rbac":            buildRBAC,
+	corsAdapter:                          func(input) message { return &cors.Cors{} },
+	soapAdapter:                          buildSOAP,
 }
 
-// decode reads a configuration that the schema of the adapter accepts.
-func decode[T any](v *resolve.Value) T {
+// rendered reports whether an adapter is more than known to gwr validate.
+func rendered(adapter string) bool {
+	return builds[adapter] != nil || slices.Contains(routeFeatures, adapter)
+}
+
+// decode reads configurations that the schema of the adapter accepts into
+// one value. They have no field in common.
+func decode[T any](vs ...*resolve.Value) T {
 	var out T
-	data, err := json.Marshal(v.Plain())
-	if err == nil {
-		err = json.Unmarshal(data, &out)
-	}
-	if err != nil {
-		panic(err)
+	for _, v := range vs {
+		data, err := json.Marshal(v.Plain())
+		if err == nil {
+			err = json.Unmarshal(data, &out)
+		}
+		if err != nil {
+			panic(err)
+		}
 	}
 	return out
+}
+
+// text returns a format of Envoy that gives text.
+func text(format string) *core.SubstitutionFormatString {
+	return &core.SubstitutionFormatString{Format: &core.SubstitutionFormatString_TextFormatSource{TextFormatSource: inline(format)}}
+}
+
+func inline(s string) *core.DataSource {
+	return &core.DataSource{Specifier: &core.DataSource_InlineString{InlineString: s}}
+}
+
+// header returns a header to add, or to put in place of others.
+func header(name, value string, action core.HeaderValueOption_HeaderAppendAction) *core.HeaderValueOption {
+	return &core.HeaderValueOption{Header: &core.HeaderValue{Key: name, Value: value}, AppendAction: action}
 }

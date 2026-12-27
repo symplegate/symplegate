@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    small:
+      host: small.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-jwt@1, config: { issuer: "https://login.example.com", audiences: [invoices], jwksUri: "http://10.0.0.7:8080/keys" } }
+    full:
+      host: full.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-jwt@1, config: { issuer: "https://login.example.com", audiences: [invoices, "https://invoices.example.com/"], jwksUri: "https://Login.Example.com:443/a?p=b2c_1", forward: true } }

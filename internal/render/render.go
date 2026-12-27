@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/andreaseri/gatewright/internal/gateway"
@@ -27,6 +28,8 @@ func routesFile(name string) string { return "rds/" + name + ".yaml" }
 type Model struct {
 	// Gateway is merged for the environment and the bundle.
 	Gateway *model.Gateway
+	// Environment is the one the gateway stands in.
+	Environment *model.Environment
 	// APIs are those that the bundle contains, resolved for the slice and
 	// sorted by group path and name.
 	APIs []*resolve.API
@@ -58,12 +61,16 @@ func Slice(m Model) (*State, error) {
 			return nil, fmt.Errorf("api %s cannot be rendered yet: %s", apiRef(a), missing)
 		}
 	}
-	b := &builder{State: State{Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}}}
+	b := &builder{
+		State:       State{Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}},
+		gateway:     m.Gateway.ID.Name,
+		environment: m.Environment.ID.Name,
+	}
 	b.add(listenersFile, b.publicListener(gateway.Port(m.Gateway), gateway.TrustedProxies(m.Gateway)))
 	b.add(routesFile(ingressName), ingressRoutes(m.APIs))
 	for _, apis := range byGroup(m.APIs) {
 		routes, slots, chains := b.groupRoutes(apis)
-		l := b.groupListener(groupName(apis[0].Group.Path), routes.Name, slots)
+		l := b.groupListener(apis, routes.Name, slots)
 		b.selfCheck(l, routes, chains)
 		b.add(listenersFile, l)
 		b.add(clustersFile, groupCluster(apis[0].Group.Path))
@@ -72,6 +79,7 @@ func Slice(m Model) (*State, error) {
 			b.add(clustersFile, b.upstreamCluster(a))
 		}
 	}
+	b.checkClusters()
 	if b.err != nil {
 		return nil, b.err
 	}
@@ -94,15 +102,15 @@ func unsupported(a *resolve.API) string {
 		return "it has upstreamTls"
 	}
 	for _, c := range a.Chains {
-		if len(clashes(c)) > 0 {
-			return "the order of the policies of route " + c.Name() + " is impossible"
+		if len(orderClashes(c)) > 0 || len(fieldClashes(c)) > 0 {
+			return "the policies of route " + c.Name() + " exclude each other"
 		}
 		for _, i := range c.Instances {
 			if i.Adapter == nil || i.Config == nil {
 				// The errors of the configuration stop a run before this one.
 				return "the policy " + i.ID + " of route " + c.Name() + " has an error"
 			}
-			if builds[i.Adapter.Name] == nil {
+			if !rendered(i.Adapter.Name) {
 				return "the policy " + i.ID + " of route " + c.Name() + " needs " + i.Adapter.Name
 			}
 		}
@@ -126,6 +134,10 @@ func byGroup(apis []*resolve.API) [][]*resolve.API {
 type builder struct {
 	State
 	err error
+	// gateway and environment are the names of the two.
+	gateway, environment string
+	// mappers are the same in every listener.
+	mappers []*hcm.ResponseMapper
 }
 
 // add adds a resource to a file, after it has checked itself. A second one

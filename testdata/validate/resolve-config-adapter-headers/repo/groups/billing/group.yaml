@@ -1,0 +1,61 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    orders-1:
+      host: orders-1.example.com
+      upstream: https://orders-1.internal
+      policies:
+        - { ref: headers@1, config: { request: { set: { host: a } } } }
+    orders-2:
+      host: orders-2.example.com
+      upstream: https://orders-2.internal
+      policies:
+        - { ref: headers@1, config: { request: { set: { content-length: "1" } } } }
+    orders-3:
+      host: orders-3.example.com
+      upstream: https://orders-3.internal
+      policies:
+        - { ref: headers@1, config: { request: { append: { ":path": /a } } } }
+    orders-4:
+      host: orders-4.example.com
+      upstream: https://orders-4.internal
+      policies:
+        - { ref: headers@1, config: { request: { set: { X-Team: a } } } }
+    orders-5:
+      host: orders-5.example.com
+      upstream: https://orders-5.internal
+      policies:
+        - { ref: headers@1, config: { request: { set: { x a: a } } } }
+    orders-6:
+      host: orders-6.example.com
+      upstream: https://orders-6.internal
+      policies:
+        - { ref: headers@1, config: { request: { set: { x-envoy-max-retries: "9" } } } }
+    orders-7:
+      host: orders-7.example.com
+      upstream: https://orders-7.internal
+      policies:
+        - { ref: headers@1, config: { request: { remove: [host] } } }
+    orders-8:
+      host: orders-8.example.com
+      upstream: https://orders-8.internal
+      policies:
+        - { ref: headers@1, config: { request: { set: { x-team: "" } } } }
+    orders-9:
+      host: orders-9.example.com
+      upstream: https://orders-9.internal
+      policies:
+        - { ref: headers@1, config: { request: { set: { x-team: "a\nb" } } } }
+    orders-10:
+      host: orders-10.example.com
+      upstream: https://orders-10.internal
+      policies:
+        - { ref: headers@1, config: { response: { set: { x-team: " a" } } } }
+    orders-11:
+      host: orders-11.example.com
+      upstream: https://orders-11.internal
+      policies:
+        - { ref: headers@1, config: { request: { remove: [x-envoy-external-address] }, response: { set: { x-request-id: "100%" } } } }

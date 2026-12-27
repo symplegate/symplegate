@@ -278,7 +278,7 @@ func TestRandomChains(t *testing.T) {
 		var parts [][]part
 		for _, c := range randomAPI(r) {
 			fewest, ok := splits(c)
-			if clashes := len(clashes(c)) > 0; clashes == ok {
+			if clashes := len(orderClashes(c)) > 0; clashes == ok {
 				t.Fatalf("%s: a search finds an order: %v, clashes: %v", describe(c), ok, clashes)
 			}
 			if !ok {

@@ -14,6 +14,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "dav:files"
           - "match":
               "headers":
                 - "name": ":method"
@@ -54,6 +58,10 @@
             "match":
               "safe_regex":
                 "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "dav:other"
           - "match":
               "prefix": "/"
             "metadata":

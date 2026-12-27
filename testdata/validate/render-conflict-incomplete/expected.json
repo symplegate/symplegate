@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_CONFLICT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 18,
+      "message": "apis.orders.policies[1].ref: policy route-export and policy route-options both set timeout on billing:orders default (in prod)"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 18,
+      "message": "apis.orders.policies[2].ref: definition \"missing\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

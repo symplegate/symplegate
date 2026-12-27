@@ -1,0 +1,46 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    orders-1:
+      host: orders-1.example.com
+      upstream: https://orders-1.internal
+      policies:
+        - { ref: log@1, config: { headers: [authorization] } }
+    orders-2:
+      host: orders-2.example.com
+      upstream: https://orders-2.internal
+      policies:
+        - { ref: log@1, config: { headers: [set-cookie] } }
+    orders-3:
+      host: orders-3.example.com
+      upstream: https://orders-3.internal
+      policies:
+        - { ref: log@1, config: { headers: [x-api-key] } }
+    orders-4:
+      host: orders-4.example.com
+      upstream: https://orders-4.internal
+      policies:
+        - { ref: log@1, config: { headers: [x-client-secret] } }
+    orders-5:
+      host: orders-5.example.com
+      upstream: https://orders-5.internal
+      policies:
+        - { ref: log@1, config: { headers: [host] } }
+    orders-6:
+      host: orders-6.example.com
+      upstream: https://orders-6.internal
+      policies:
+        - { ref: log@1, config: { headers: [X-Partner] } }
+    orders-7:
+      host: orders-7.example.com
+      upstream: https://orders-7.internal
+      policies:
+        - { ref: log@1, config: { headers: [x-0, x-1, x-2, x-3, x-4, x-5, x-6, x-7, x-8, x-9, x-10, x-11, x-12, x-13, x-14, x-15, x-16, x-17, x-18, x-19, x-20] } }
+    orders-8:
+      host: orders-8.example.com
+      upstream: https://orders-8.internal
+      policies:
+        - { ref: log@1, config: { headers: [user-agent, x-partner] } }

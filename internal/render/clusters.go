@@ -37,7 +37,11 @@ func groupCluster(path string) *cluster.Cluster {
 
 // upstreamCluster returns the cluster of the backend of an API.
 func (b *builder) upstreamCluster(a *resolve.API) *cluster.Cluster {
-	u, name := parseUpstream(a.API.Upstream.V), upstreamName(a)
+	return b.hostCluster(upstreamName(a), parseUpstream(a.API.Upstream.V))
+}
+
+// hostCluster returns the cluster of a host outside the gateway.
+func (b *builder) hostCluster(name string, u upstream) *cluster.Cluster {
 	c := newCluster(name, socket(u.host, u.port))
 	if !u.ip {
 		c.ClusterDiscoveryType = &cluster.Cluster_Type{Type: cluster.Cluster_STRICT_DNS}

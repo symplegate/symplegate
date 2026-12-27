@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_CONFLICT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 18,
+      "message": "apis.orders.policies[1].ref: policy route-export and policy route-options both set timeout on billing:orders default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 53,
+      "message": "apis.orders.policies[1].config.timeout: does not have the required form (adapter gwr.route) on billing:orders default (in prod)"
+    },
+    {
+      "code": "POLICY_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 63,
+      "message": "apis.orders.policies[2].config.timeout: must be a string"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 4
+  }
+}

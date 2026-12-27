@@ -12,7 +12,7 @@ import (
 
 // routeFeatures are the adapters whose policies have no filter: they set
 // fields of the route.
-var routeFeatures = []string{"gwr.route", "gwr.access_log"}
+var routeFeatures = []string{routeAdapter, logAdapter}
 
 // part is what one filter does: an instance, or one direction of it.
 type part struct {
@@ -23,7 +23,12 @@ type part struct {
 
 // name is the name of the filter in its slot.
 func (p part) name() string {
-	if p.direction == "" {
+	switch {
+	case p.instance.Adapter.Name == corsAdapter:
+		// The filter reads its settings from the route by this name, and an id
+		// can be that of a slot.
+		return p.instance.ID + "/cors"
+	case p.direction == "":
 		return p.instance.ID
 	}
 	return p.instance.ID + "/" + p.direction

@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      routes:
+        - path: /orders
+          methods: [POST]
+          policies:
+            - { ref: route-options@1, config: { rewrite: { host: a.internal } } }
+            - { ref: route-export@1, config: { timeout: 10s } }
+      policies:
+        - { ref: route-export@1, config: { redirect: { path: /new } } }
+        - { ref: route-options@1, config: { idleTimeout: 10s } }

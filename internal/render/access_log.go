@@ -1,0 +1,106 @@
+package render
+
+import (
+	"slices"
+	"strings"
+
+	accesslog "github.com/envoyproxy/go-control-plane/envoy/config/accesslog/v3"
+	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
+	stream "github.com/envoyproxy/go-control-plane/envoy/extensions/access_loggers/stream/v3"
+	filterstate "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/common/set_filter_state/v3"
+	setfilterstate "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/set_filter_state/v3"
+	"google.golang.org/protobuf/types/known/structpb"
+
+	"github.com/andreaseri/gatewright/internal/resolve"
+)
+
+// pathFilter keeps the path of the request for the access log, because the
+// router replaces it.
+const pathFilter = "gwr-path"
+
+// logged returns the headers in the access log line of a route chain, as its
+// metadata names them, false without a line.
+func logged(c *resolve.Chain) (string, bool) {
+	for _, i := range c.Instances {
+		if i.Adapter.Name != logAdapter {
+			continue
+		}
+		config := decode[struct {
+			IncludeHeaders bool
+			Headers        []string
+		}](i.Config)
+		if !config.IncludeHeaders {
+			return "", true
+		}
+		slices.Sort(config.Headers)
+		return strings.Join(config.Headers, ","), true
+	}
+	return "", false
+}
+
+// logLists returns the lists of headers that the APIs of a group log, first
+// the empty one: switching the log on must not change the listener.
+func logLists(apis []*resolve.API) []string {
+	lists := []string{""}
+	for _, a := range apis {
+		for _, c := range a.Chains {
+			list, _ := logged(c)
+			lists = append(lists, list)
+		}
+	}
+	slices.Sort(lists)
+	return slices.Compact(lists)
+}
+
+// accessLog returns what writes the line for the routes that log these
+// headers.
+func (b *builder) accessLog(listener, group, headers string) *accesslog.AccessLog {
+	fields := map[string]*structpb.Value{}
+	for name, format := range map[string]string{
+		"time":        "%START_TIME%",
+		"level":       "info",
+		"event":       "access",
+		"gateway":     b.gateway,
+		"environment": b.environment,
+		"group":       group,
+		"api":         "%METADATA(ROUTE:gatewright:api)%",
+		"route":       "%ROUTE_NAME%",
+		"method":      "%REQ(:METHOD)%",
+		"path":        "%FILTER_STATE(gwr.path:PLAIN)%",
+		"status":      "%RESPONSE_CODE%",
+		"details":     "%RESPONSE_CODE_DETAILS%",
+		"durationMs":  "%DURATION%",
+		"clientIp":    "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%",
+		"clientId":    "%FILTER_STATE(wasm.client_id:PLAIN)%",
+		"requestId":   "%REQ(x-request-id)%",
+	} {
+		fields[name] = structpb.NewStringValue(format)
+	}
+	if headers != "" {
+		values := map[string]*structpb.Value{}
+		for _, name := range strings.Split(headers, ",") {
+			values[name] = structpb.NewStringValue("%REQ(" + name + "):256%")
+		}
+		fields["headers"] = structpb.NewStructValue(&structpb.Struct{Fields: values})
+	}
+	return &accesslog.AccessLog{
+		Name:   "envoy.access_loggers.stdout",
+		Filter: b.condition(listener, "xds.route_metadata.filter_metadata['gatewright']['log'] == '"+headers+"'"),
+		ConfigType: &accesslog.AccessLog_TypedConfig{TypedConfig: b.pack(listenersFile, listener, &stream.StdoutAccessLog{
+			AccessLogFormat: &stream.StdoutAccessLog_LogFormat{LogFormat: &core.SubstitutionFormatString{
+				Format:          &core.SubstitutionFormatString_JsonFormat{JsonFormat: &structpb.Struct{Fields: fields}},
+				OmitEmptyValues: true,
+			}},
+		})},
+	}
+}
+
+// keepPath returns the settings of the filter that keeps the path without
+// its query.
+func keepPath() *setfilterstate.Config {
+	return &setfilterstate.Config{OnRequestHeaders: []*filterstate.FilterStateValue{{
+		Key:        &filterstate.FilterStateValue_ObjectKey{ObjectKey: "gwr.path"},
+		FactoryKey: "envoy.string",
+		Value:      &filterstate.FilterStateValue_FormatString{FormatString: text("%PATH(NQ:PATH):1024%")},
+	}}}
+}

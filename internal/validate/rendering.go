@@ -1,6 +1,8 @@
 package validate
 
 import (
+	"strings"
+
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/render"
@@ -9,7 +11,10 @@ import (
 
 // The codes of what cannot be rendered whatever gateway serves an API (spec
 // 003, Findings).
-var codeRenderOrder = finding.Define("RENDER_ORDER")
+var (
+	codeRenderOrder    = finding.Define("RENDER_ORDER")
+	codeRenderConflict = finding.Define("RENDER_CONFLICT")
+)
 
 // renderProblems returns what keeps the route chains of the APIs from being
 // rendered, for each slice in which it occurs first.
@@ -24,7 +29,11 @@ func renderProblems(visits []visit) []chainProblem {
 			continue
 		}
 		for _, c := range render.Clashes(v.api) {
-			add(chainProblem{Problem: orderProblem(c), group: v.group, api: v.api.API, chain: c.Chain, from: v.from, ended: v.ended(c.Chain)})
+			problem := orderProblem
+			if len(c.Fields) > 0 {
+				problem = conflictProblem
+			}
+			add(chainProblem{Problem: problem(c), group: v.group, api: v.api.API, chain: c.Chain, from: v.from, ended: v.ended(c.Chain)})
 		}
 	}
 	return out
@@ -52,4 +61,24 @@ func orderProblem(c render.Clash) *resolve.Problem {
 	}
 	p.About = func(*model.Group) string { return text }
 	return p
+}
+
+// conflictProblem reports two policies that set the same field of a route,
+// each at the entry that sets the first of these fields.
+func conflictProblem(c render.Clash) *resolve.Problem {
+	text := func(a, b *resolve.Instance) string {
+		return "policy " + a.ID + " and policy " + b.ID + " both set " + strings.Join(c.Fields, ", ")
+	}
+	place := func(i *resolve.Instance, v *resolve.Value, text string) resolve.Place {
+		e := i.Entries[0]
+		if v != nil && v.Entry != nil {
+			e = v.Entry
+		}
+		return e.ReferencePlace(text)
+	}
+	return &resolve.Problem{
+		Code: codeRenderConflict, Severity: finding.Error, Policy: c.Later.ID, Lacks: c.First.ID,
+		Places: []resolve.Place{place(c.Later, c.LaterValue, text(c.Later, c.First)), place(c.First, c.FirstValue, text(c.First, c.Later))},
+		About:  func(*model.Group) string { return text(c.Later, c.First) },
+	}
 }

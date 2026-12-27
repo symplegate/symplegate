@@ -1,0 +1,388 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "log": "user-agent"
+                  "soap": true
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "present_match": true
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "POST"
+              "path_separated_prefix": "/invoices"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "log": "user-agent"
+                  "soap": true
+            "name": "billing:invoices POST /invoices preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/invoices(;[^/]*)?"
+                "substitution": "/api/v1/v2"
+              "timeout": "30s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": true
+                "allow_headers": "authorization,content-type"
+                "allow_methods": "GET,POST"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                  - "safe_regex":
+                      "regex": "https://[a-z0-9-]+\\.example\\.org"
+                "expose_headers": "x-total-count"
+                "forward_not_matching_preflights": false
+                "max_age": "600"
+              "slot-06":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "gwr-rate-limit"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                        "filter_enabled":
+                          "default_value":
+                            "numerator": 100
+                        "filter_enforced":
+                          "default_value":
+                            "numerator": 100
+                        "response_headers_to_add":
+                          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                            "header":
+                              "key": "retry-after"
+                              "value": "1"
+                        "stat_prefix": "billing---invoices"
+                        "token_bucket":
+                          "fill_interval": "60s"
+                          "max_tokens": 100
+                          "tokens_per_fill": 100
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "POST"
+              "path_separated_prefix": "/invoices"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "log": "user-agent"
+                  "soap": true
+            "name": "billing:invoices POST /invoices"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/invoices(;[^/]*)?"
+                "substitution": "/api/v1/v2"
+              "timeout": "30s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": true
+                "allow_headers": "authorization,content-type"
+                "allow_methods": "GET,POST"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                  - "safe_regex":
+                      "regex": "https://[a-z0-9-]+\\.example\\.org"
+                "expose_headers": "x-total-count"
+                "forward_not_matching_preflights": false
+                "max_age": "600"
+              "slot-06":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "gwr-rate-limit"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                        "filter_enabled":
+                          "default_value":
+                            "numerator": 100
+                        "filter_enforced":
+                          "default_value":
+                            "numerator": 100
+                        "response_headers_to_add":
+                          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                            "header":
+                              "key": "retry-after"
+                              "value": "1"
+                        "stat_prefix": "billing---invoices"
+                        "token_bucket":
+                          "fill_interval": "60s"
+                          "max_tokens": 100
+                          "tokens_per_fill": 100
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "log": "user-agent"
+                  "soap": true
+            "name": "billing:invoices default"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/api/v1/"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": true
+                "allow_headers": "authorization,content-type"
+                "allow_methods": "GET,POST"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                  - "safe_regex":
+                      "regex": "https://[a-z0-9-]+\\.example\\.org"
+                "expose_headers": "x-total-count"
+                "forward_not_matching_preflights": false
+                "max_age": "600"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-soap-fault"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.custom_response.v3.CustomResponse"
+                    "custom_response_matcher":
+                      "matcher_list":
+                        "matchers":
+                          - "on_match":
+                              "action":
+                                "name": "fault"
+                                "typed_config":
+                                  "@type": "type.googleapis.com/envoy.extensions.http.custom_response.local_response_policy.v3.LocalResponsePolicy"
+                                  "body_format":
+                                    "text_format_source":
+                                      "inline_string": "backend answered %RESPONSE_CODE%"
+                                  "response_code_details": "upstream_error_4xx"
+                            "predicate":
+                              "and_matcher":
+                                "predicate":
+                                  - "single_predicate":
+                                      "input":
+                                        "name": "status"
+                                        "typed_config":
+                                          "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseStatusCodeClassMatchInput"
+                                      "value_match":
+                                        "exact": "4xx"
+                                  - "not_matcher":
+                                      "or_matcher":
+                                        "predicate":
+                                          - "single_predicate":
+                                              "input":
+                                                "name": "content-type"
+                                                "typed_config":
+                                                  "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                  "header_name": "content-type"
+                                              "value_match":
+                                                "ignore_case": true
+                                                "prefix": "text/xml"
+                                          - "single_predicate":
+                                              "input":
+                                                "name": "content-type"
+                                                "typed_config":
+                                                  "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                  "header_name": "content-type"
+                                              "value_match":
+                                                "ignore_case": true
+                                                "prefix": "application/soap+xml"
+                                          - "single_predicate":
+                                              "input":
+                                                "name": "content-type"
+                                                "typed_config":
+                                                  "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                  "header_name": "content-type"
+                                              "value_match":
+                                                "ignore_case": true
+                                                "prefix": "multipart/related"
+                          - "on_match":
+                              "action":
+                                "name": "fault"
+                                "typed_config":
+                                  "@type": "type.googleapis.com/envoy.extensions.http.custom_response.local_response_policy.v3.LocalResponsePolicy"
+                                  "body_format":
+                                    "text_format_source":
+                                      "inline_string": "backend answered %RESPONSE_CODE%"
+                                  "response_code_details": "upstream_error_5xx"
+                            "predicate":
+                              "and_matcher":
+                                "predicate":
+                                  - "single_predicate":
+                                      "input":
+                                        "name": "status"
+                                        "typed_config":
+                                          "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseStatusCodeClassMatchInput"
+                                      "value_match":
+                                        "exact": "5xx"
+                                  - "not_matcher":
+                                      "or_matcher":
+                                        "predicate":
+                                          - "single_predicate":
+                                              "input":
+                                                "name": "content-type"
+                                                "typed_config":
+                                                  "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                  "header_name": "content-type"
+                                              "value_match":
+                                                "ignore_case": true
+                                                "prefix": "text/xml"
+                                          - "single_predicate":
+                                              "input":
+                                                "name": "content-type"
+                                                "typed_config":
+                                                  "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                  "header_name": "content-type"
+                                              "value_match":
+                                                "ignore_case": true
+                                                "prefix": "application/soap+xml"
+                                          - "single_predicate":
+                                              "input":
+                                                "name": "content-type"
+                                                "typed_config":
+                                                  "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                  "header_name": "content-type"
+                                              "value_match":
+                                                "ignore_case": true
+                                                "prefix": "multipart/related"
+          "slot-02":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-cors/cors"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
+          "slot-03":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-ip-allow-list"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
+                    "rules":
+                      "action": "DENY"
+                      "policies":
+                        "gwr-ip-allow-list/deny":
+                          "permissions":
+                            - "any": true
+                          "principals":
+                            - "remote_ip":
+                                "address_prefix": "192.0.2.0"
+                                "prefix_len": 24
+                            - "remote_ip":
+                                "address_prefix": "::ffff:192.0.2.0"
+                                "prefix_len": 120
+                            - "not_id":
+                                "or_ids":
+                                  "ids":
+                                    - "remote_ip":
+                                        "address_prefix": "0.0.0.0"
+                                        "prefix_len": 0
+                                    - "remote_ip":
+                                        "address_prefix": "::"
+                                        "prefix_len": 0
+          "slot-04":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-jwt"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication"
+                    "providers":
+                      "jwt":
+                        "audiences":
+                          - "invoices"
+                        "clock_skew_seconds": 60
+                        "from_headers":
+                          - "name": "authorization"
+                            "value_prefix": "Bearer "
+                        "issuer": "https://login.example.com"
+                        "remote_jwks":
+                          "async_fetch":
+                            "failed_refetch_duration": "5s"
+                          "cache_duration": "300s"
+                          "http_uri":
+                            "cluster": "remote---login-example-com---2521892eb843"
+                            "timeout": "5s"
+                            "uri": "https://login.example.com/realms/x/certs"
+                        "require_expiration": true
+                    "rules":
+                      - "match":
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "jwt"
+                    "strip_failure_response": true
+          "slot-05":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-size-limit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
+                    "max_request_bytes": 1000000
+          "slot-07":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-header-mutation"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation"
+                    "mutations":
+                      "request_mutations":
+                        - "append":
+                            "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                            "header":
+                              "key": "x-gateway"
+                              "value": "gwr"
+                      "response_mutations":
+                        - "remove": "server"

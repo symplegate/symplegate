@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata: { name: own-timeout }
+spec:
+  ref: route-options
+  mode: skip
+  scope: { api: "billing:orders" }
+  expires: 2027-06-30
+  reason: An example

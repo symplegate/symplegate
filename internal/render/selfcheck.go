@@ -1,7 +1,9 @@
 package render
 
 import (
+	"maps"
 	"slices"
+	"strings"
 
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	listener "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
@@ -9,6 +11,9 @@ import (
 	filterchain "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/filter_chain/v3"
 	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protopath"
+	"google.golang.org/protobuf/reflect/protorange"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/anypb"
 
 	"github.com/andreaseri/gatewright/internal/model"
@@ -27,14 +32,19 @@ func (b *builder) selfCheck(l *listener.Listener, rc *route.RouteConfiguration, 
 	}
 	for _, host := range rc.VirtualHosts {
 		chains := want[host.Name]
+		count := map[string]int{}
 		for _, r := range host.Routes {
-			c, known := chains[r.Name]
+			name, _ := strings.CutSuffix(r.Name, preflightSuffix)
+			c, known := chains[name]
 			if !known || !runs(slots, host.TypedPerFilterConfig, r.TypedPerFilterConfig, c) {
 				b.fail(file, rc.Name, "does not run the policies of the route "+r.Name+" of "+host.Name+" as resolved")
 			}
+			count[r.Name]++
 		}
-		if len(host.Routes) != len(chains) {
-			b.fail(file, rc.Name, "does not hold every route of "+host.Name+" once")
+		for name := range chains {
+			if count[name] != 1 || count[name+preflightSuffix] > 1 {
+				b.fail(file, rc.Name, "does not hold every route of "+host.Name+" once")
+			}
 		}
 	}
 	if len(rc.VirtualHosts) != len(want) {
@@ -59,8 +69,9 @@ func slotsOf(l *listener.Listener, routes string) ([]string, bool) {
 }
 
 // runs reports whether Envoy runs exactly the filters of a chain, each once
-// and in the order of each direction, with these configurations per slot of
-// the virtual host and of the route.
+// and in the order of each direction, with these configurations of the
+// virtual host and of the route: the filters by slot, and on the route what
+// a filter reads from it.
 func runs(slots []string, host, own map[string]*anypb.Any, c chain) bool {
 	var run []*core.TypedExtensionConfig
 	for _, slot := range slots {
@@ -82,11 +93,18 @@ func runs(slots []string, host, own map[string]*anypb.Any, c chain) bool {
 		}
 		run = append(run, above...)
 	}
-	for _, configs := range []map[string]*anypb.Any{host, own} {
-		for name := range configs {
-			if !slices.Contains(slots, name) {
-				return false // Envoy would ignore it
-			}
+	settings := map[string]*anypb.Any{}
+	for name, config := range own {
+		if !slices.Contains(slots, name) {
+			settings[name] = config
+		}
+	}
+	if !maps.EqualFunc(settings, c.settings, func(a, b *anypb.Any) bool { return proto.Equal(a, b) }) {
+		return false
+	}
+	for name := range host {
+		if !slices.Contains(slots, name) {
+			return false // Envoy would ignore it, or take it for every route
 		}
 	}
 	acts := map[string][]string{} // the names of the filters by direction
@@ -129,4 +147,29 @@ func (c chain) names(order []*resolve.Instance, direction string) []string {
 		}
 	}
 	return out
+}
+
+// checkClusters makes sure that every cluster that a resource names is there.
+// Envoy accepts a filter that names a missing one.
+func (b *builder) checkClusters() {
+	known := map[string]bool{}
+	for _, c := range b.Files[clustersFile] {
+		known[c.GetName()] = true
+	}
+	for _, file := range slices.Sorted(maps.Keys(b.Files)) {
+		for _, r := range b.Files[file] {
+			// The walk also enters the messages in fields for any type.
+			err := protorange.Options{Stable: true}.Range(r.ProtoReflect(), func(at protopath.Values) error {
+				last := at.Index(-1)
+				if f := last.Step.FieldDescriptor(); last.Step.Kind() == protopath.FieldAccessStep && f.Kind() == protoreflect.StringKind &&
+					(f.Name() == "cluster" || f.Name() == "cluster_name") && !known[last.Value.String()] {
+					b.fail(file, r.GetName(), "names the missing cluster "+last.Value.String())
+				}
+				return nil
+			}, nil)
+			if err != nil {
+				b.fail(file, r.GetName(), "cannot be read")
+			}
+		}
+	}
 }

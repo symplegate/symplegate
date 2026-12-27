@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      routes:
+        - path: /orders
+          methods: [POST]
+          policies:
+            - { ref: fault@1 }
+            - { ref: fault@1, id: again }
+      policies:
+        - { ref: log@1 }
+        - { ref: log@1, id: more, config: { includeHeaders: true } }

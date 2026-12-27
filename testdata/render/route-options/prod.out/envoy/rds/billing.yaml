@@ -1,0 +1,318 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+          - "match":
+              "path_separated_prefix": "/slow/quiet"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /slow/quiet"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "idle_timeout": "60s"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/api/v1/"
+              "retry_policy":
+                "num_retries": 5
+                "per_try_timeout": "0.500s"
+                "retry_on": "connect-failure,reset"
+              "timeout": "600s"
+          - "match":
+              "path_separated_prefix": "/default"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/api/v1/"
+              "timeout": "300s"
+          - "match":
+              "path_separated_prefix": "/legacy"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /legacy"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/legacy(;[^/]*)?/?"
+                "substitution": "/api/v1/"
+              "timeout": "15s"
+          - "match":
+              "path_separated_prefix": "/a.b/c"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /a.b/c"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "other.internal:8443"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/a\\.b(;[^/]*)?/c(;[^/]*)?"
+                "substitution": "/api/v1/v2"
+              "timeout": "15s"
+          - "match":
+              "path_separated_prefix": "/plain"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /plain"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/api/v1/"
+              "timeout": "15s"
+          - "match":
+              "path_separated_prefix": "/gone"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /gone"
+            "redirect":
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/gone(;[^/]*)?/?"
+                "substitution": "/"
+              "scheme_redirect": "http"
+          - "match":
+              "path_separated_prefix": "/slow"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /slow"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "idle_timeout": "600s"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/api/v1/"
+              "retry_policy":
+                "num_retries": 2
+                "retry_on": "connect-failure"
+              "timeout": "600s"
+          - "match":
+              "path_separated_prefix": "/old"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /old"
+            "redirect":
+              "host_redirect": "new.example.com"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/old(;[^/]*)?"
+                "substitution": "/new"
+              "response_code": "TEMPORARY_REDIRECT"
+              "scheme_redirect": "https"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/api/v1/"
+              "timeout": "15s"
+      - "domains":
+          - "moved.example.com"
+        "name": "billing---moved"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:moved"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:moved"
+            "name": "billing:moved default"
+            "redirect":
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/v2/"
+              "response_code": "PERMANENT_REDIRECT"
+              "scheme_redirect": "https"
+      - "domains":
+          - "root.example.com"
+        "name": "billing---root"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:root"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:root"
+            "name": "billing:root default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---root"
+              "host_rewrite_literal": "invoices.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/api/v1/v2/"
+              "timeout": "15s"
+      - "domains":
+          - "slash.example.com"
+        "name": "billing---slash"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:slash"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:slash"
+            "name": "billing:slash default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---slash"
+              "host_rewrite_literal": "invoices.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/api/v1/"
+              "timeout": "15s"
+      - "domains":
+          - "tenant.example.com"
+        "name": "billing---tenant"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:tenant"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:tenant"
+            "name": "billing:tenant default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---tenant"
+              "host_rewrite_literal": "b.internal"
+              "timeout": "15s"
+      - "domains":
+          - "two.example.com"
+        "name": "billing---two"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:two"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:two"
+            "name": "billing:two default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---two"
+              "host_rewrite_literal": "b.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/"
+                "substitution": "/v2/"
+              "timeout": "20s"

@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: headers, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request, response]
+    defaultPhase: { request: pre-upstream, response: post-upstream }
+    capabilities: []
+    configSchema: { type: object, properties: { request: { type: object }, response: { type: object } } }
+  implementation: { type: envoy, filter: envoy.filters.http.header_mutation }
