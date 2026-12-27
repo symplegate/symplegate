@@ -1329,7 +1329,7 @@ Decided. All custom policies share one format, so the renderer needs one generic
 | --- | --- | --- |
 | Configuration | one JSON document with `config`, `context` and, on request, `contracts`, as `StringValue` in the plugin `configuration` | the same document in the gRPC `initial_metadata` |
 | Configuration of a route | an own variant of the filter on that route with the merged configuration; the module needs no logic for routes | the same |
-| Client context | `client_id` and `plan` from the filter state that `gwr-client-contract` sets as Wasm properties | the same filter state, sent with `request_attributes` |
+| Client context | `client_id` and `plan` from the filter state that `gwr-client-contract` sets as Wasm properties | the same filter state, sent with `request_attributes` and, for responses, `response_attributes` |
 | Data files | – | path under `/etc/gwr/files/<group-path>/<digest>/` in the configuration |
 | Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same, optionally with a line `detail` that names place and rule (proposal, specs 003 and 010) |
 | Failure | always denied | `onFailure: deny` or `allow` |
