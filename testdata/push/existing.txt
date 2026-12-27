@@ -1,0 +1,402 @@
+== signed
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== signed-json
+{
+  "findings": [],
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "files": 1
+  },
+  "digest": "<digest>",
+  "tags": [
+    "prod-3f2c1ab9e0d4",
+    "prod"
+  ]
+}
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== without-the-referrers-api
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET manifests/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== unsigned
+prod.yaml:15:7: error PUSH_SIGNATURE_INVALID trust.verify.bundle: prod-3f2c1ab9e0d4 has no signature; it needs one from cosign for <digest>
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+== signed-with-another-key
+prod.yaml:15:7: error PUSH_SIGNATURE_INVALID trust.verify.bundle: prod-3f2c1ab9e0d4 has no valid signature from cosign; checked 1, the newest: no listed key made it
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+== signature-of-another-bundle
+prod.yaml:15:7: error PUSH_SIGNATURE_INVALID trust.verify.bundle: prod-3f2c1ab9e0d4 has no valid signature from cosign; checked 1, the newest: it signs another digest
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+== unsigned-junit
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="gwr push" tests="2" failures="1">
+  <testcase name="prod.yaml" classname="gwr push">
+    <failure type="PUSH_SIGNATURE_INVALID" message="15:7: trust.verify.bundle: prod-3f2c1ab9e0d4 has no signature; it needs one from cosign for <digest>"/>
+  </testcase>
+  <testcase name="registry.test/bundles/main:prod-3f2c1ab9e0d4" classname="gwr push"/>
+</testsuite>
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+== signed-by-two
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== rotation
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== signer-that-is-not-listed
+prod.yaml:14:15: warning TRUST_SIGNER_UNUSED trust.signers[1].name: signer "old" is listed by no class under verify
+prod.yaml:21:7: error PUSH_SIGNATURE_INVALID trust.verify.bundle: prod-3f2c1ab9e0d4 has no valid signature from cosign; checked 1, the newest: no listed key made it
+1 error, 1 warning in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+== warn-signed
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== warn-unsigned
+prod.yaml:15:7: warning PUSH_SIGNATURE_INVALID trust.verify.bundle: prod-3f2c1ab9e0d4 has no signature; it needs one from cosign for <digest>
+0 errors, 1 warning in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  PUT manifests/prod
+== warn-signed-with-another-key
+prod.yaml:15:7: warning PUSH_SIGNATURE_INVALID trust.verify.bundle: prod-3f2c1ab9e0d4 has no valid signature from cosign; checked 1, the newest: no listed key made it
+0 errors, 1 warning in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== warn-signature-of-another-bundle
+{
+  "findings": [
+    {
+      "code": "PUSH_SIGNATURE_INVALID",
+      "severity": "warning",
+      "file": "prod.yaml",
+      "line": 15,
+      "column": 7,
+      "message": "trust.verify.bundle: prod-3f2c1ab9e0d4 has no valid signature from cosign; checked 1, the newest: it signs another digest"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 1
+  },
+  "digest": "<digest>",
+  "tags": [
+    "prod-3f2c1ab9e0d4",
+    "prod"
+  ]
+}
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== off
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  PUT manifests/prod
+== no-class
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  PUT manifests/prod
+== no-trust
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  PUT manifests/prod
+== keyless
+prod.yaml:11:7: error PUSH_SIGNATURE_INVALID trust.verify.bundle: prod-3f2c1ab9e0d4 has no valid signature from github; checked 1, the newest: no listed key made it; keyless signers cannot be verified yet: github
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+== keyless-and-a-key
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== signatures-refused
+gwr: cannot push to registry.test/bundles/main: the signatures of prod-3f2c1ab9e0d4 cannot be read: the registry answered 405 UNSUPPORTED
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== warn-signatures-refused
+prod.yaml:15:7: warning PUSH_SIGNATURE_INVALID trust.verify.bundle: the signatures of prod-3f2c1ab9e0d4 cannot be read: the registry answered 405 UNSUPPORTED
+0 errors, 1 warning in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  PUT manifests/prod
+== warn-list-too-long
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="gwr push" tests="2" failures="0">
+  <testcase name="prod.yaml" classname="gwr push">
+    <system-out>15:7: warning PUSH_SIGNATURE_INVALID trust.verify.bundle: the signatures of prod-3f2c1ab9e0d4 cannot be read: the list of the registry is too long</system-out>
+  </testcase>
+  <testcase name="registry.test/bundles/main:prod-3f2c1ab9e0d4" classname="gwr push"/>
+</testsuite>
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET manifests/<digest>
+  PUT manifests/prod
+== other-environments
+gwr: cannot move prod to prod-3f2c1ab9e0d4: no Environment prod is among the inputs: they hold the environments staging, test
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== no-environment
+gwr: cannot move prod to prod-3f2c1ab9e0d4: no Environment prod is among the inputs: they hold none
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== name-with-a-space
+gwr: cannot move prod to prod-3f2c1ab9e0d4: no Environment prod is among the inputs: they hold the environment "prod "
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== duplicate-key-in-its-file
+prod.yaml:15:36: error LOAD_YAML duplicate key; the first is at line 15, column 17
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== unreadable-next-to-a-copy-without-trust
+prod.yaml:15:36: error LOAD_YAML duplicate key; the first is at line 15, column 17
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== warning-about-another-class
+prod.yaml:16:7: warning TRUST_CLASS_UNVERIFIED trust.verify.image: nothing in this release verifies this class; set mode: off until a release does
+0 errors, 1 warning in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== syntax-error-in-its-file
+prod.yaml:17:1: error LOAD_YAML the file is not valid YAML
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== misspelt-verify
+prod.yaml:14:5: error SCHEMA trust.verfy: unknown field
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== verify-null
+prod.yaml:14:13: error SCHEMA trust.verify: must be a map
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== class-null
+prod.yaml:15:15: error SCHEMA trust.verify.bundle: must be a map
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== no-signers
+prod.yaml:8:15: warning TRUST_SIGNER_UNUSED trust.signers[0].name: signer "cosign" is listed by no class under verify
+prod.yaml:15:7: error TRUST_SIGNERS_MISSING trust.verify.bundle: signers is missing; mode enforce needs at least one signer
+1 error, 1 warning in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== another-api-version
+prod.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== environment-twice
+prod.yaml:3:19: error LOAD_DUPLICATE Environment prod is already defined at a.yaml:3:19
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== mistakes-of-others
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== no-such-tag
+gwr: cannot push to registry.test/bundles/main: there is no tag prod-000000000000
+exit code 2, prod stays
+  GET manifests/prod-000000000000
+== tag-of-the-environment
+gwr: cannot push to registry.test/bundles/main: the immutable tag of this bundle is prod-3f2c1ab9e0d4
+exit code 2, prod stays
+  GET manifests/prod
+  GET blobs/<digest>
+== tag-of-another-environment
+gwr: cannot push to registry.test/bundles/main: the immutable tag of this bundle is test-3f2c1ab9e0d4
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== tag-of-another-revision
+gwr: cannot push to registry.test/bundles/main: the immutable tag of this bundle is prod-abababababab
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== no-bundle
+gwr: cannot push to registry.test/bundles/main: the tag prod-3f2c1ab9e0d4 names no bundle
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+== two-layers
+gwr: cannot push to registry.test/bundles/main: the tag prod-3f2c1ab9e0d4 names no bundle
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+== another-artifact-type
+gwr: cannot push to registry.test/bundles/main: the tag prod-3f2c1ab9e0d4 names no bundle
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+== another-config-type
+gwr: cannot push to registry.test/bundles/main: the tag prod-3f2c1ab9e0d4 names no bundle
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+== an-index
+gwr: cannot push to registry.test/bundles/main: the tag prod-3f2c1ab9e0d4 names no bundle
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+== no-manifest-of-the-bundle
+gwr: cannot push to registry.test/bundles/main: the registry lacks the manifest of the bundle prod-3f2c1ab9e0d4
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== partial
+registry.test/bundles/main:prod-3f2c1ab9e0d4:1:1: error BUNDLE_PARTIAL a preview cannot be pushed
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== no-revision
+registry.test/bundles/main:prod-3f2c1ab9e0d4:1:1: error BUNDLE_PARTIAL a preview cannot be pushed
+registry.test/bundles/main:prod-3f2c1ab9e0d4:1:1: error BUNDLE_REVISION_MISSING the manifest has no revision
+2 errors, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== short-revision
+registry.test/bundles/main:prod-3f2c1ab9e0d4:1:1: error BUNDLE_FORMAT revision is invalid
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== environment-like-a-tag
+registry.test/bundles/main:prod-3f2c1ab9e0d4-3f2c1ab9e0d4:1:1: error BUNDLE_FORMAT environment ends like an immutable tag, with "-" and 12 characters 0-9 and a-f
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4-3f2c1ab9e0d4
+  GET blobs/<digest>
+== another-format-version
+registry.test/bundles/main:prod-3f2c1ab9e0d4:1:1: error BUNDLE_FORMAT formatVersion must be 1
+1 error, 0 warnings in 1 file
+exit code 1, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+== of-another-gwr
+0 errors, 0 warnings in 1 file (digest: <digest>; tags: prod-3f2c1ab9e0d4, prod)
+exit code 0, prod moves
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>
+  GET referrers/<digest>
+  GET manifests/<digest>
+  GET blobs/<digest>
+  PUT manifests/prod
+== another-repository
+gwr: --to registry.test/bundles/main must end with /billing, the name of the bundle
+exit code 2, prod stays
+  GET manifests/prod-3f2c1ab9e0d4
+  GET blobs/<digest>

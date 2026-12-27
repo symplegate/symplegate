@@ -13,7 +13,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e golden-update check hugo-version site site-serve site-data site-check
+.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign golden-update check hugo-version site site-serve site-data site-check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -54,6 +54,11 @@ envoy-validate:
 # envoy-validate it needs Envoy, and it takes about a minute.
 e2e: go-version
 	@sh scripts/e2e.sh
+
+# Signs bundles with cosign and lets gwr verify them. It needs the binary in
+# $COSIGN, or downloads the pinned release.
+cosign: go-version
+	@sh scripts/cosign.sh
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version

@@ -13,11 +13,11 @@ The MVP part of this spec has no milestone of its own. The trust configuration c
 
 ## Sign and verify
 
-- [ ] Test helper: sign fixtures with the `cosign` CLI in a pinned version, or with test code that writes the same bundles (test code only)
-- [ ] Verify the Sigstore bundle of an OCI artifact against a public key, offline: envelope, statement, predicate type and digest of the subject; ECDSA P-256 and P-384, RSA
-- [ ] Read signature referrers from a registry
+- [x] Test helper: sign fixtures with the `cosign` CLI in a pinned version, or with test code that writes the same bundles (test code only)
+- [x] Verify the Sigstore bundle of an OCI artifact against a public key, offline: envelope, statement, predicate type and digest of the subject; ECDSA P-256 and P-384, RSA
+- [x] Read signature referrers from a registry, with and without the referrers API
 - [ ] Read signature referrers from an OCI image layout (with spec 004)
-- [ ] Interoperability tests: signed with `cosign` 3, once per key type, verified by `gwr` and the agent
+- [x] Interoperability tests: signed with `cosign` 3, once per key type, verified by the code that `gwr` and the agent share (`make cosign`)
 
 ## Push (spec 005)
 
@@ -25,9 +25,9 @@ The first three are tasks of spec 005 as well; tick them in both lists.
 
 - [x] `push --hold`: upload and immutable tag only, print digest and tag
 - [x] Manifest field `signature.required`, set by `render` (built with spec 003); `PUSH_SIGNATURE_REQUIRED` for `push` without `--hold`
-- [ ] `push --existing --platform <path>...` verifies against the environment's bundle signers, then moves the tag and writes the receipt; `PUSH_SIGNATURE_INVALID`
-- [ ] `push --existing` under `warn`: the tag moves, `PUSH_SIGNATURE_INVALID` is a warning
-- [ ] `push --existing` without `--platform`, or without the `Environment` of the bundle: exit code 2; an `Environment` with an error: exit code 1
+- [x] `push --existing --platform <path>...` verifies against the environment's bundle signers, then moves the tag and writes the receipt; `PUSH_SIGNATURE_INVALID`
+- [x] `push --existing` under `warn`: the tag moves, `PUSH_SIGNATURE_INVALID` is a warning
+- [x] `push --existing` without `--platform`, or without the `Environment` of the bundle: exit code 2; an `Environment` with an error: exit code 1
 
 ## Agent (spec 004)
 

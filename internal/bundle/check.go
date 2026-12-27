@@ -135,12 +135,17 @@ func Check(m *Manifest, files map[string][]byte) []Problem {
 func CheckFields(m *Manifest) []Problem {
 	c := &checker{m: m}
 	c.fields()
-	if m.Revision != "" && !ValidRevision(m.Revision) {
-		c.add(KindFormat, "revision is invalid")
-	}
-	if LikeTag(m.Environment) {
-		c.add(KindFormat, `environment ends like an immutable tag, with "-" and 12 characters 0-9 and a-f`)
-	}
+	c.tags()
+	return c.problems
+}
+
+// CheckNames returns what is wrong with the fields that say where a bundle
+// belongs and which tags it has. gwr push --existing checks no others, because
+// an older or a newer gwr may have written them by other rules.
+func CheckNames(m *Manifest) []Problem {
+	c := &checker{m: m}
+	c.names()
+	c.tags()
 	return c.problems
 }
 
@@ -163,25 +168,36 @@ func (c *checker) at(kind, path, format string, args ...any) {
 func (c *checker) fields() {
 	m := c.m
 	_, instant := midnight(m.ReferenceTime)
-	for _, f := range []struct {
-		name string
-		good bool
-	}{
-		{"formatVersion", m.FormatVersion == FormatVersion},
-		{"gateway", resourceName.MatchString(m.Gateway)},
-		{"bundle", m.Bundle == "" || resourceName.MatchString(m.Bundle)},
-		{"environment", resourceName.MatchString(m.Environment)},
-		{"generator.name", m.Generator.Name != ""},
-		{"generator.version", m.Generator.Version == "" || validVersion(m.Generator.Version)},
-		{"agent.minVersion", validVersion(m.Agent.MinVersion)},
-		{"envoy.version", validVersion(m.Envoy.Version)},
-		{"status.mode", m.Status == nil || m.Status.Mode == "enforce" || m.Status.Mode == "warn"},
-		{"status.signers", m.Status == nil || validSigners(m.Status.Signers)},
-		{"referenceTime", instant},
-	} {
-		if !f.good {
-			c.add(KindFormat, "%s is missing or invalid", f.name)
-		}
+	c.names()
+	c.field("generator.name", m.Generator.Name != "")
+	c.field("generator.version", m.Generator.Version == "" || validVersion(m.Generator.Version))
+	c.field("agent.minVersion", validVersion(m.Agent.MinVersion))
+	c.field("envoy.version", validVersion(m.Envoy.Version))
+	c.field("status.mode", m.Status == nil || m.Status.Mode == "enforce" || m.Status.Mode == "warn")
+	c.field("status.signers", m.Status == nil || validSigners(m.Status.Signers))
+	c.field("referenceTime", instant)
+}
+
+func (c *checker) names() {
+	m := c.m
+	c.field("formatVersion", m.FormatVersion == FormatVersion)
+	c.field("gateway", resourceName.MatchString(m.Gateway))
+	c.field("bundle", m.Bundle == "" || resourceName.MatchString(m.Bundle))
+	c.field("environment", resourceName.MatchString(m.Environment))
+}
+
+func (c *checker) field(name string, good bool) {
+	if !good {
+		c.add(KindFormat, "%s is missing or invalid", name)
+	}
+}
+
+func (c *checker) tags() {
+	if c.m.Revision != "" && !ValidRevision(c.m.Revision) {
+		c.add(KindFormat, "revision is invalid")
+	}
+	if LikeTag(c.m.Environment) {
+		c.add(KindFormat, `environment ends like an immutable tag, with "-" and 12 characters 0-9 and a-f`)
 	}
 }
 

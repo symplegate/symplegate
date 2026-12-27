@@ -539,7 +539,7 @@ JSON lines on standard output with time, level, code, message and, where relevan
 | `AGENT_CONFIG` | error | invalid configuration | exit 1 |
 | `AGENT_BOOTSTRAP` | error | bootstrap missing, not a YAML mapping, or containing a placeholder | exit 1 |
 | `AGENT_REGISTRY` | warning | registry unreachable, throttled (`429`) or authentication failed | retry with backoff, configuration stays |
-| `AGENT_SIGNATURE` | error or warning | bundle signature missing or invalid; error under `enforce`, warning under `warn` (spec 007) | `enforce`: bundle refused; `warn`: applied |
+| `AGENT_SIGNATURE` | error or warning | bundle signature missing or invalid; error under `enforce`, warning under `warn`, also if the registry does not give the signatures (spec 007) | `enforce`: bundle refused; `warn`: applied |
 | `AGENT_ARTIFACT_SIGNATURE` | error or warning | Wasm module signature missing or invalid; level as above (V1) | `enforce`: bundle refused; `warn`: module written |
 | `AGENT_STATE_SIGNATURE` | error | the stored bundle fails verification after a container restart | state discarded, bundle loaded again; `/ready` 503 until applied |
 | `AGENT_TARGET` | error | manifest names another gateway, bundle or environment | bundle refused |

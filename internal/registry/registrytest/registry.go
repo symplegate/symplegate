@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -19,8 +20,10 @@ type Registry struct {
 	mu        sync.Mutex
 	blobs     map[string][]byte   // by <repository>/<digest>
 	manifests map[string]manifest // by <repository>/<tag or digest>
-	uploads   int
+	uploads   map[string][]byte   // by session
 	log       []string
+	// Page is the longest page of a list of referrers, 0 for no limit.
+	Page int
 }
 
 type manifest struct {
@@ -30,7 +33,7 @@ type manifest struct {
 
 // New returns an empty registry.
 func New() *Registry {
-	return &Registry{blobs: map[string][]byte{}, manifests: map[string]manifest{}}
+	return &Registry{blobs: map[string][]byte{}, manifests: map[string]manifest{}, uploads: map[string][]byte{}}
 }
 
 // Put stores a manifest under its digest and, unless it is "", under a tag.
@@ -95,9 +98,17 @@ func (r *Registry) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	defer r.mu.Unlock()
 	path := strings.TrimPrefix(q.URL.Path, "/v2/")
 	r.log = append(r.log, q.Method+" "+path)
+	if path == "" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
 	repository, ref, ok := strings.Cut(path, "/manifests/")
 	if ok {
 		r.serveManifest(w, q, repository, ref, body)
+		return
+	}
+	if repository, ref, ok = strings.Cut(path, "/referrers/"); ok {
+		r.serveReferrers(w, q, repository, ref)
 		return
 	}
 	if repository, ref, ok = strings.Cut(path, "/blobs/uploads/"); ok {
@@ -117,7 +128,7 @@ func (r *Registry) serveManifest(w http.ResponseWriter, q *http.Request, reposit
 		serve(w, q, m.mediaType, m.data, "MANIFEST_UNKNOWN")
 		return
 	}
-	var m struct{ MediaType string }
+	var m attachment
 	if json.Unmarshal(body, &m) == nil && m.MediaType != "" && m.MediaType != q.Header.Get("Content-Type") {
 		Fail(w, http.StatusBadRequest, "MANIFEST_INVALID")
 		return
@@ -130,17 +141,72 @@ func (r *Registry) serveManifest(w http.ResponseWriter, q *http.Request, reposit
 		ref = ""
 	}
 	r.put(repository, ref, q.Header.Get("Content-Type"), body)
+	if m.Subject.Digest != "" {
+		w.Header().Set("OCI-Subject", m.Subject.Digest)
+	}
 	created(w, "/v2/"+repository+"/manifests/", body)
 }
 
-// serveUpload takes a blob in two requests: POST opens a session, PUT sends
-// everything.
+// attachment is what a registry reads of a manifest.
+type attachment struct {
+	MediaType    string
+	ArtifactType string
+	Annotations  map[string]string
+	Subject      struct{ Digest string }
+}
+
+// serveReferrers lists the manifests that name a digest as their subject, in
+// the order of their digests.
+func (r *Registry) serveReferrers(w http.ResponseWriter, q *http.Request, repository, digest string) {
+	type entry struct {
+		MediaType    string            `json:"mediaType"`
+		Digest       string            `json:"digest"`
+		Size         int               `json:"size"`
+		ArtifactType string            `json:"artifactType,omitempty"`
+		Annotations  map[string]string `json:"annotations,omitempty"`
+	}
+	query := q.URL.Query()
+	list := []entry{}
+	for _, name := range slices.Sorted(maps.Keys(r.manifests)) {
+		d, ok := strings.CutPrefix(name, repository+"/sha256:")
+		var m attachment
+		if data := r.manifests[name].data; ok && json.Unmarshal(data, &m) == nil && m.Subject.Digest == digest &&
+			(query.Get("artifactType") == "" || query.Get("artifactType") == m.ArtifactType) {
+			list = append(list, entry{m.MediaType, "sha256:" + d, len(data), m.ArtifactType, m.Annotations})
+		}
+	}
+	from, _ := strconv.Atoi(query.Get("from"))
+	list = list[min(from, len(list)):]
+	if r.Page > 0 && len(list) > r.Page {
+		list = list[:r.Page]
+		query.Set("from", strconv.Itoa(from+r.Page))
+		w.Header().Set("Link", "<"+q.URL.Path+"?"+query.Encode()+`>; rel="next"`)
+	}
+	if query.Get("artifactType") != "" {
+		w.Header().Set("OCI-Filters-Applied", "artifactType")
+	}
+	data, _ := json.Marshal(map[string]any{"schemaVersion": 2, "mediaType": "application/vnd.oci.image.index.v1+json", "manifests": list})
+	serve(w, q, "application/vnd.oci.image.index.v1+json", data, "")
+}
+
+// serveUpload takes a blob: POST opens a session, PATCH sends a part, which gwr
+// does not do but cosign, and PUT sends the rest.
 func (r *Registry) serveUpload(w http.ResponseWriter, q *http.Request, repository, session string, body []byte) {
 	switch {
 	case q.Method == http.MethodPost && session == "":
-		r.uploads++
-		w.Header().Set("Location", fmt.Sprintf("/v2/%s/blobs/uploads/%d", repository, r.uploads))
+		session = strconv.Itoa(len(r.uploads) + 1)
+		r.uploads[session] = nil
+		w.Header().Set("Location", "/v2/"+repository+"/blobs/uploads/"+session)
 		w.WriteHeader(http.StatusAccepted)
+		return
+	case q.Method == http.MethodPatch:
+		r.uploads[session] = append(r.uploads[session], body...)
+		w.Header().Set("Location", q.URL.Path)
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	body = append(r.uploads[session], body...)
+	switch {
 	case q.Method != http.MethodPut:
 		Fail(w, http.StatusMethodNotAllowed, "UNSUPPORTED")
 	case q.URL.Query().Get("digest") != registry.Digest(body):

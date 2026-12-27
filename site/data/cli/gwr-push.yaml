@@ -1,8 +1,13 @@
 command: gwr push
 use:
-- gwr push <layout> --to <repository> [--hold] [--format text|json|junit] [flags]
+- gwr push <layout> --to <repository> [--hold] [--format text|json|junit]
+- gwr push --existing <tag> --to <repository> --platform <path>... [--format text|json|junit] [flags]
 short: Upload a bundle to a registry and move the tag of its environment
 options:
+- name: existing
+  type: string
+  repeatable: false
+  usage: move the tag of the environment to the bundle with this immutable tag, after a check of its signature
 - name: format
   type: string
   repeatable: false
@@ -12,6 +17,14 @@ options:
   type: bool
   repeatable: false
   usage: set only the immutable tag, so that the bundle can be signed
+- name: platform
+  type: string
+  repeatable: true
+  usage: 'with --existing: a file or directory with platform resources, for the signers of the environment; repeatable, at least one'
+- name: source
+  type: string
+  repeatable: true
+  usage: 'with --existing: accepted, but not read'
 - name: to
   type: string
   repeatable: false
