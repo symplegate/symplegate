@@ -78,7 +78,7 @@ Pod
 └── envoy        official image, reads the files, admin interface only via Unix socket
 ```
 
-The agent is not a controller: it reads no Gatewright resources, does not talk to the Kubernetes API and is not an xDS server (decided, concept). It contacts exactly three things: the OCI registry, the secret store and Envoy's admin socket.
+The agent is not a controller: it reads no Gatewright resources, does not talk to the Kubernetes API and is not an xDS server (decided, concept). It contacts exactly three things: the OCI registry, with the hosts that it names in its answers (spec 005, Registry access) (decided, Andreas, 2026-12-27), the secret store and Envoy's admin socket.
 
 ## Configuration
 
@@ -625,7 +625,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 12. Changing a file in `/etc/envoy/generated/` by hand is reverted within 60 seconds and reported as `AGENT_DRIFT`.
 13. A second `POST /sync` within 5 seconds returns 429.
 14. Logs, `/status`, `/metrics`, `/envoy/metrics` and status records of a test run contain none of the test's credential values.
-15. In an end-to-end test with network restrictions, the agent contacts only the registry, the secret store and the admin socket, and no Kubernetes API.
+15. In an end-to-end test with network restrictions, the agent contacts only the registry with the hosts that it names, the secret store and the admin socket, and no Kubernetes API.
 16. With a test clock and a bundle with a boundary at `2027-04-01T00:00:00Z`: before the instant slice 0 is applied; within `bundle.pollInterval` after it, the files of slice 1 are confirmed and `/status` shows slice 1.
 17. A bundle loaded after its first boundary is applied as slice 1 directly; the recording file writer shows no write of a file that exists only in slice 0.
 18. An agent restarted after a boundary that passed while it was down applies the effective slice before `/ready` returns 200.
