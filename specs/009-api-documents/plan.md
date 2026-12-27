@@ -7,17 +7,17 @@ How versions and stages of API documents and `gwr document import` are built. Th
 | Purpose | Library | Notes |
 | --- | --- | --- |
 | Semantic versions | `golang.org/x/mod/semver` | expects a leading `v`, which is added before the call; it also accepts `v1` and `v1.5`, so the full form is checked separately |
-| OpenAPI documents | the parser chosen in spec 008 | also resolves `$ref` |
-| WSDL and XSD | `encoding/xml` | only finds `import` and `include`; the content is checked by the validator's library (`github.com/jacoelho/xsd`, open decision 10) |
+| OpenAPI documents | `github.com/getkin/kin-openapi`, the loader of the validators (spec 010) | also resolves `$ref` |
+| WSDL and XSD | `encoding/xml` | only finds `import` and `include`; the content is checked by the validator's library (`github.com/jacoelho/xsd`; decided, open decision 10) |
 | Editing `group.yaml` | the YAML library of spec 001 | only to find the position of the value; the line is replaced as text, so comments and formatting stay |
 
 ## Module layout
 
 ```text
 internal/document/
-  version.go       # version and stage from the document or the directory name
-  closure.go       # all files a document references, incl. cycles and paths outside the directory
-  digest.go        # digest over the sorted relative paths and contents
+  document.go      # the references of a document (built with spec 001)
+  pack.go          # path and digest of a document in the bundle (built with spec 003)
+  version.go       # version and stage from info.version or wsdlVersion
   compare.go       # same content without comments and formatting, for document-immutable
   importer.go      # copy, set the field, remove unused versions
 cmd/gwr/document.go  # cobra command
@@ -33,6 +33,6 @@ testdata/document/   # one directory per test case
 ## Testing
 
 - **Golden tests** per case as in spec 001; for `import` with the repository before and after.
-- **Table test** for version, stage and precedence.
+- **Table test** for version and stage.
 - **Closure:** `$ref` across several files, WSDL with XSD, a cycle, a missing file, a path outside the directory, a URL.
 - **End to end:** a changed document while requests are running, to confirm that no request sees old and new files mixed (assessed in the spec).
