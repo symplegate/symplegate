@@ -107,7 +107,7 @@ spec:
 | `listener.port` | no | 8080 | port of the public listener, 1024 to 65535 (default decided, spec 003) |
 | `listener.trustedProxies` | no | 1 | see spec 003 (decided) |
 | `listener.maxConnections` | no | 10000 | connections of clients that Envoy accepts at the same time; more are closed at once |
-| `bundle.repository` | yes | – | repository the agent follows (spec 005); `--bundle` appends its name |
+| `bundle.repository` | yes | – | repository the agent follows (spec 005); if the gateway has `bundles`, the name of the bundle is appended |
 | `bundle.allowedSources` | no | `[]` | further repositories, each with everything below it, needed for Wasm modules (see Agent configuration, Sources) |
 | `envoy.image`, `envoy.digest` | yes | – | official image; its tag is the version (`v1.40.2`) |
 | `envoy.maxSubscriptions` | no | 60 | see File subscriptions |
@@ -118,7 +118,7 @@ spec:
 | `drainTime` | no | `30s` | how long Envoy drains before it stops |
 | `replicas` | no | – | without it the output has none, so an autoscaler can own the number |
 | `resources.envoy`, `resources.agent`, `resources.services.<service>` | no | see Memory and CPU | `{ cpu?, memory? }` as Kubernetes quantities |
-| `kubernetes.serviceAccount` | no | `gatewright-<gateway>`, with `--bundle` `gatewright-<gateway>--<bundle>` | the ServiceAccount that Vault knows |
+| `kubernetes.serviceAccount` | no | `gatewright-<gateway>`, or `gatewright-<gateway>--<bundle>` if the gateway has `bundles` | the ServiceAccount that Vault knows |
 | `kubernetes.registrySecret` | no | – | name of a Secret of type `kubernetes.io/dockerconfigjson`, for the agent and for pulling images |
 | `kubernetes.credentialsVolume` | with a `file` secret store | – | a Kubernetes volume source, e.g. `{ secret: { secretName: ... } }`, passed on unchanged and mounted at the `pathPrefix` of the secret store |
 | `kubernetes.monitoringNamespaces` | no | `[]` | namespaces that may read metrics, see NetworkPolicy |
@@ -498,7 +498,7 @@ All four contain the same containers.
 
 **`kustomize-patch`.** The Envoy container of the target must be called `envoy`. The patch replaces its image and arguments and adds mounts and volumes. The sidecars are placed in front of init containers that already exist and keep their order (tested with Kustomize 5.8 and `kubectl patch`). Applied to a rendered chart it works as a post-renderer; Helm 4 expects the name of a plugin there, no longer a program (documented, [Helm 4](https://helm.sh/docs/overview/)).
 
-**`kubernetes`.** All resources are called `gatewright-<gateway>`, with `--bundle` `gatewright-<gateway>--<bundle>`, and have the labels `app.kubernetes.io/name: gatewright` and `app.kubernetes.io/instance` with the same name without `gatewright-`. They name no namespace. The Service is a `ClusterIP` for the listener port. The Deployment replaces pods with `maxUnavailable: 0`.
+**`kubernetes`.** All resources are called `gatewright-<gateway>`, or `gatewright-<gateway>--<bundle>` if the gateway has `bundles`, and have the labels `app.kubernetes.io/name: gatewright` and `app.kubernetes.io/instance` with the same name without `gatewright-`. They name no namespace. The Service is a `ClusterIP` for the listener port. The Deployment replaces pods with `maxUnavailable: 0`.
 
 **NetworkPolicy** (required by spec 004, only in the format `kubernetes`):
 
