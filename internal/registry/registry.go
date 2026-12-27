@@ -96,9 +96,11 @@ func (r *Repository) Blob(ctx context.Context, digest string, limit int64) (data
 	return data, err
 }
 
-// send sends a request without a body for something in the repository.
+// send sends a request without a body for something in the repository. ref may
+// end with a query.
 func (r *Repository) send(ctx context.Context, method, kind, ref string) (*http.Response, error) {
-	u := url.URL{Scheme: "https", Host: r.repo.Reference.Host(), Path: "/v2/" + r.repo.Reference.Repository + "/" + kind + "/" + ref}
+	ref, query, _ := strings.Cut(ref, "?")
+	u := url.URL{Scheme: "https", Host: r.repo.Reference.Host(), Path: "/v2/" + r.repo.Reference.Repository + "/" + kind + "/" + ref, RawQuery: query}
 	if r.repo.PlainHTTP {
 		u.Scheme = "http"
 	}
@@ -106,8 +108,11 @@ func (r *Repository) send(ctx context.Context, method, kind, ref string) (*http.
 	if err != nil {
 		return nil, err
 	}
-	if kind == "manifests" {
+	switch kind {
+	case "manifests":
 		q.Header.Set("Accept", manifestTypes)
+	case "referrers":
+		q.Header.Set("Accept", indexType)
 	}
 	return r.repo.Client.Do(q)
 }
@@ -141,24 +146,33 @@ func (r *Repository) get(ctx context.Context, kind, ref string, limit int64) ([]
 		return nil, ErrNotFound
 	case resp.StatusCode != http.StatusOK:
 		return nil, r.answered(resp.StatusCode, codeOf(resp))
-	case kind == "manifests" && !isJSON(resp.Header.Get("Content-Type")):
-		return nil, errInvalid // such as the page of a login
-	case resp.ContentLength > limit:
-		return nil, ErrLimit
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	named := resp.Header.Get("Docker-Content-Digest")
-	switch {
-	case err != nil:
+	data, err := readAll(resp, limit)
+	if err != nil {
 		return nil, err
-	case int64(len(data)) > limit:
-		return nil, ErrLimit
-	case validDigest.MatchString(named) && Digest(data) != named:
+	}
+	digest, named := Digest(data), resp.Header.Get("Docker-Content-Digest")
+	switch {
+	case kind == "manifests" && !isJSON(resp.Header.Get("Content-Type")) && digest != ref && digest != named:
+		return nil, errInvalid // such as the page of a login
+	case validDigest.MatchString(named) && digest != named:
 		return nil, errChanged
-	case byDigest && Digest(data) != ref:
+	case byDigest && digest != ref:
 		return nil, ErrDigest
 	}
 	return data, nil
+}
+
+// readAll returns the content of an answer, or ErrLimit.
+func readAll(resp *http.Response, limit int64) ([]byte, error) {
+	if resp.ContentLength > limit {
+		return nil, ErrLimit
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err == nil && int64(len(data)) > limit {
+		return nil, ErrLimit
+	}
+	return data, err
 }
 
 func isJSON(contentType string) bool {

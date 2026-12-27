@@ -80,7 +80,8 @@ No artifact is exempt (I-01). Two are signed by a different party than the rest:
 Decided (Andreas, 2026-12-21, open decision 18): Sigstore.
 
 - **One format for all classes:** a Sigstore bundle (media type `application/vnd.dev.sigstore.bundle.v0.3+json`), as written by cosign 3.
-- **OCI artifacts** (bundle, Wasm modules, images, Helm chart): the signature is stored as an OCI 1.1 referrer whose `subject` is the signed manifest. This is the default of cosign 3 ([cosign changelog](https://github.com/sigstore/cosign/blob/main/CHANGELOG.md), documented). Registries must support the OCI 1.1 referrers API; cosign's new format does not fall back to the tag schema (documented in the Sigstore documentation on OCI referrers). Which registries in use support it is assessed only.
+- **OCI artifacts** (bundle, Wasm modules, images, Helm chart): the signature is stored as an OCI 1.1 referrer whose `subject` is the signed manifest. This is the default of cosign 3 ([cosign changelog](https://github.com/sigstore/cosign/blob/main/CHANGELOG.md), documented). A registry lists the referrers of a digest through the referrers API of OCI 1.1.
+- **Registries without the referrers API.** If the registry answers the request for the list with `400` or `404`, cosign 3.1.7 keeps the list itself, as an index under the tag `sha256-<the 64 hex digits of the digest>`, the referrers tag schema of OCI 1.1 (tested; the Sigstore documentation says otherwise). `gwr` and the agent read it there after the same answers, and also after `406` and after `200` with another content type than that of an OCI index, because other tools write the tag then. cosign does not: after `406` it fails, and after such a `200` it reports success and keeps no list, so that its signature cannot be found (tested). The tag needs no protection, because every signature in the list is verified. A missing tag, or one that holds no index, is an empty list. An answer for the tag that is no JSON by its content type and does not state its digest can be the page of a login, and is an error of the registry. Any other status, and an answer with the type of an index that cannot be read as one, is an error of the registry and not a missing signature. The older format of cosign, under the tag `sha256-<digest>.sig`, is not read (decided, Andreas, 2026-12-27).
 - **Files** (binaries, checksum file, catalog archive, receipt): a detached file `<file>.sigstore.json` next to the file.
 - **What is signed:** for an OCI artifact a statement that names the digest of its manifest, for a file the hash of the file (tested, see What cosign writes). A signature on an OCI artifact covers its config blob and all layers, because the manifest names their digests.
 - **Interoperability:** cosign writes every signature, and `gwr`, the agent, admission controllers and humans verify the same format (acceptance criterion 1).
@@ -188,7 +189,13 @@ A signature on an OCI artifact is valid if all of this holds:
 - the payload is an in-toto statement with the predicate type `https://sigstore.dev/cosign/sign/v1`;
 - one subject of the statement has exactly the artifact's digest.
 
+The Sigstore bundle must be of version 0.3 and hold one signature. Nothing else in it counts, neither the hint nor a certificate, a timestamp or a log entry, because the key does not sign them (decided, Andreas, 2026-12-27).
+
 The `subject` of the referrer is not signed. It finds candidates and proves nothing, so a signature that was copied from another artifact fails at the third point. A statement with another predicate type, e.g. an SBOM that the same key attests, is no signature (proposal).
+
+`gwr` and the agent check the newest signatures first, by the annotation `org.opencontainers.image.created`, and stop at the first valid one. They check at most 16. Attestations, which the annotation `dev.sigstore.bundle.predicateType` tells apart, do not count towards the 16. A manifest or a Sigstore bundle with more than 64 KiB is no signature. The registry gives the list in any order, so only the whole list shows which signatures are the newest. A list with more than 1000 signatures and attestations, with more than 100 pages or with a page of more than 4 MiB is an error of the registry. So whoever can push to the repository can hide a valid signature behind 16 newer false ones or make the list too long, until somebody deletes these, but cannot make a false one count (decided, Andreas, 2026-12-27).
+
+`cosign sign-blob` signs a file as it is, and a file can hold the bytes that `cosign sign` signs. The key that signs bundles should therefore sign no files that others can write (recommended).
 
 A signature on a file is valid if it verifies against one of the listed signers and the hash in the bundle is the hash of the file. For keyless signers, the certificate's issuer and subject also match and its timestamp lies within the certificate's validity.
 
@@ -403,8 +410,7 @@ Exit codes and output formats follow spec 001.
 
 ## Open questions
 
-1. Registries without the OCI 1.1 referrers API: should the agent also read cosign's older tag format (`sha256-<digest>.sig`)? Proposal: no.
-2. Rollback protection (I-13): anyone who can push to the bundle repository can move the environment tag to an older bundle that is validly signed. Idea: the pipeline adds a fresh signature with a trusted timestamp before `push --existing`, and the agent refuses a bundle whose newest signature is older than the applied one. Needs a timestamp authority, so it does not work with plain keys.
-3. Should `trust` be able to require build provenance (SLSA) or an SBOM as signed attestations, e.g. for Wasm modules and images (I-12)?
-4. Which admission engine is generated first, Kyverno or the Sigstore policy-controller?
-5. Who refreshes the trusted roots that the environments name, e.g. in `platform/files/trusted-roots/` of the example arrangement, when a Sigstore instance rotates its keys? Proposal: a scheduled pipeline job in the configuration repository opens a pull request.
+1. Rollback protection (I-13): anyone who can push to the bundle repository can move the environment tag to an older bundle that is validly signed. Idea: the pipeline adds a fresh signature with a trusted timestamp before `push --existing`, and the agent refuses a bundle whose newest signature is older than the applied one. Needs a timestamp authority, so it does not work with plain keys.
+2. Should `trust` be able to require build provenance (SLSA) or an SBOM as signed attestations, e.g. for Wasm modules and images (I-12)?
+3. Which admission engine is generated first, Kyverno or the Sigstore policy-controller?
+4. Who refreshes the trusted roots that the environments name, e.g. in `platform/files/trusted-roots/` of the example arrangement, when a Sigstore instance rotates its keys? Proposal: a scheduled pipeline job in the configuration repository opens a pull request.
