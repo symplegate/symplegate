@@ -598,6 +598,9 @@ For findings about a gateway, the `Gateway` takes the place of `group.yaml` and 
 | `GATEWAY_SERVICE_UNKNOWN` | gateway | the key in `resources.services` | – |
 | `GATEWAY_ENVOY_MEMORY` | gateway | the value of `resources.envoy.memory`; `policyContainers` and the `memory` of the services of the bundle in `resources.services` take part | – |
 | `GATEWAY_CA` | gateway | the value of `agent.ca` | – |
+| `BUNDLE_AGENT_VERSION`, `BUNDLE_AGENT_BEHIND` (spec 005) | only `render`, for its environment and bundle | the value of `agent.image` | – |
+| `RENDER_SUBSCRIPTIONS` (spec 003) | only `render`, for its environment and bundle | the value of `envoy.maxSubscriptions`, or the key `envoy` without it | – |
+| `BUNDLE_SIZE` (spec 005) | only `render`, for its environment and bundle | the key of the bundle in `bundles`, or the key `apis` without `bundles` | – |
 | `GATEWAY_BUNDLE_EXCEPT` | once | the item of `except` | – |
 | `GATEWAY_GROUP_NOT_LISTED` (spec 003) | environment | the key `groups` of `apis` | the key of the API |
 | `GATEWAY_BUNDLE_MISSING` | environment | the key `bundles` | the key of the API |
