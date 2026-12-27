@@ -212,6 +212,19 @@ func TestRewrite(t *testing.T) {
 	}
 }
 
+// Only gwr.route sets options of a route, whatever other policies call their
+// fields.
+func TestRouteOptions(t *testing.T) {
+	c := policies(t, "/a", "a gwr.route { timeout: 1s, redirect: { host: b.example.com } }", "b gwr.route { idleTimeout: 2s }", "c buffer { timeout: 3s, idleTimeout: 4s }")
+	o := options(c)
+	if o.Timeout != "1s" || o.IdleTimeout != "2s" {
+		t.Errorf("the options are %+v", o)
+	}
+	if r := o.redirect("/a"); r.PathRewriteSpecifier != nil || r.HostRedirect != "b.example.com" {
+		t.Errorf("a redirect to another host changes the path: %v", r)
+	}
+}
+
 func TestLogged(t *testing.T) {
 	for policy, want := range map[string]string{
 		"a gwr.access_log {}":                                             "",
