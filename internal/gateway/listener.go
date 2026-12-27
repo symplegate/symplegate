@@ -20,6 +20,15 @@ func TrustedProxies(g *model.Gateway) uint32 {
 	return 1
 }
 
+// MaxSubscriptions returns how many files an Envoy may watch at the same time
+// (spec 003, File subscriptions).
+func MaxSubscriptions(g *model.Gateway) int64 {
+	if e := g.Envoy.V; e != nil && e.MaxSubscriptions.Set() {
+		return e.MaxSubscriptions.V
+	}
+	return 60
+}
+
 // LogLevel returns the level at which the instances of a definition write
 // lines (spec 003, Logging of custom policies).
 func LogLevel(g *model.Gateway, definition string) string {

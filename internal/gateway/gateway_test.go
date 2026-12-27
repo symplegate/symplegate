@@ -224,6 +224,21 @@ func TestRepository(t *testing.T) {
 	}
 }
 
+func TestMaxSubscriptions(t *testing.T) {
+	g := &model.Gateway{}
+	if got := MaxSubscriptions(g); got != 60 {
+		t.Errorf("without envoy: %d", got)
+	}
+	g.Envoy.V = &model.Envoy{}
+	if got := MaxSubscriptions(g); got != 60 {
+		t.Errorf("without maxSubscriptions: %d", got)
+	}
+	g.Envoy.V.MaxSubscriptions = model.Value[int64]{V: 61, Node: &source.Node{}}
+	if got := MaxSubscriptions(g); got != 61 {
+		t.Errorf("with 61: %d", got)
+	}
+}
+
 // An exception for a definition stays in force under another level.
 func TestLogLevel(t *testing.T) {
 	text := func(s string) model.Value[string] { return model.Value[string]{V: s, Node: &source.Node{}} }

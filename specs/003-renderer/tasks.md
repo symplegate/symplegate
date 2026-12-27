@@ -6,7 +6,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 - [x] `go-control-plane` as dependency, pinned Envoy version in one place, checked against `RENDER_ENVOY_VERSION`
 - [x] Kind `Gateway`: schema, platform kind in spec 001 and `GatewayOverride` (group "Gateway" of the tasks of spec 011)
-- [ ] Defaults of the `Gateway` that the renderer reads
+- [x] Defaults of the `Gateway` that the renderer reads
 - [x] Findings `GATEWAY_GROUP_NOT_LISTED`, `GATEWAY_API_UNSERVED`
 - [ ] Exit code 2 for an unknown `--gateway` or `--env`
 - [x] Names: joining, shortening, uniqueness; property test
