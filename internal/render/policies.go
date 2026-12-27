@@ -11,6 +11,7 @@ import (
 	filterchain "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/filter_chain/v3"
 	"google.golang.org/protobuf/types/known/anypb"
 
+	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
@@ -70,6 +71,11 @@ func (b *builder) fill(file string, host *route.VirtualHost, routes []*route.Rou
 	for i, c := range chains {
 		configs[i] = make([]*anypb.Any, count)
 		for k, f := range c.filters {
+			if c.parts[k].instance.Adapter.Name == model.TypeExtProc {
+				// Envoy keeps how the calls of a service went under the name of
+				// its filter, where the line of a policy that fails looks.
+				f.Name = slotName(at[i][k])
+			}
 			configs[i][at[i][k]] = b.pack(file, host.Name, &filterchain.FilterChainConfigPerRoute{
 				FilterChain: &filterchain.FilterChain{Filters: []*core.TypedExtensionConfig{f}},
 			})

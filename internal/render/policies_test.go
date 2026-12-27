@@ -316,6 +316,21 @@ func TestSelfCheckDirections(t *testing.T) {
 	}
 }
 
+// The filter of a service has the name of its slot, under which the line of a
+// policy that fails looks for it.
+func TestSelfCheckServiceName(t *testing.T) {
+	c := readChains("a |")[0]
+	c.Instances[0].Adapter = schema.AdapterOf(model.TypeExtProc, "")
+	for name, want := range map[string]bool{"slot-01": true, "slot-02": false, "a": false} {
+		f := &core.TypedExtensionConfig{Name: name}
+		run := chain{Chain: c, parts: sequence(c), filters: []*core.TypedExtensionConfig{f}}
+		host := map[string]*anypb.Any{"slot-01": (&builder{}).pack("f", "r", &filterchain.FilterChainConfigPerRoute{FilterChain: &filterchain.FilterChain{Filters: run.filters}})}
+		if got := runs([]string{"slot-01", "slot-02"}, host, nil, run); got != want {
+			t.Errorf("a filter with the name %s in slot-01: %v", name, got)
+		}
+	}
+}
+
 // A policy without its filter, or without one half of it, is noticed also
 // where the chain has no part for it.
 func TestSelfCheckMissingFilter(t *testing.T) {
