@@ -1,0 +1,54 @@
+{{- /*
+  Shows a command of an example and its output in one code block:
+
+    {{< output "sample/validate" >}}
+
+  The first part names the example below site/examples, the second a command
+  of its commands.yaml. The block shows "$ gwr" with the arguments of the
+  command, and "< <file>" if it reads standard input, then its output in
+  validate.txt. TestSiteExamples in cmd/gwr runs the command and compares the
+  output with that file.
+*/ -}}
+{{- $arg := .Get 0 | default "" -}}
+{{- $parts := split $arg "/" -}}
+{{- $dir := path.Join "examples" (index $parts 0) -}}
+{{- $file := path.Join $dir "commands.yaml" -}}
+{{- if or (ne (len $parts) 2) (eq (index $parts 0) "") (strings.Contains $arg "..") -}}
+  {{- errorf "%s: output %q: want <example>/<command>" .Position $arg -}}
+{{- else if not (fileExists $file) -}}
+  {{- errorf "%s: output %q: no example %s, because site/%s does not exist" .Position $arg (index $parts 0) $file -}}
+{{- else -}}
+  {{- $command := false -}}
+  {{- range (transform.Unmarshal (os.ReadFile $file)).commands -}}
+    {{- if eq .name (index $parts 1) -}}{{- $command = . -}}{{- end -}}
+  {{- end -}}
+  {{- $txt := path.Join $dir (print (index $parts 1) ".txt") -}}
+  {{- if not $command -}}
+    {{- errorf "%s: output %q: site/%s has no command %s" .Position $arg $file (index $parts 1) -}}
+  {{- else if not (fileExists $txt) -}}
+    {{- errorf "%s: output %q: site/%s does not exist; GWR_UPDATE_GOLDEN=1 go test -run TestSiteExamples ./cmd/gwr writes it" .Position $arg $txt -}}
+  {{- else -}}
+    {{- /* An argument that a shell would split or expand is quoted. zsh
+      expands a word that starts with =. */ -}}
+    {{- $words := slice "$" "gwr" -}}
+    {{- range $command.args -}}
+      {{- $word := . -}}
+      {{- if or (eq $word "") (findRE `[^A-Za-z0-9_@%+=:,./-]|^=` $word) -}}
+        {{- $word = printf "'%s'" (replace $word "'" `'"'"'`) -}}
+      {{- end -}}
+      {{- $words = $words | append $word -}}
+    {{- end -}}
+    {{- /* TestSiteExamples allows only names that need no quotes. */ -}}
+    {{- with $command.stdin -}}
+      {{- $words = $words | append "<" . -}}
+    {{- end -}}
+    {{- $content := printf "%s\n%s" (delimit $words " ") (os.ReadFile $txt) -}}
+    {{- /* A fence longer than every run of backticks in the output. */ -}}
+    {{- $fence := "```" -}}
+    {{- range findRE "`{3,}" $content -}}
+      {{- if ge (len .) (len $fence) -}}{{- $fence = print . "`" -}}{{- end -}}
+    {{- end -}}
+    {{- $markdown := printf "%sconsole\n%s\n%s\n" $fence (strings.TrimSuffix "\n" $content) $fence -}}
+    {{- .Page.RenderString (dict "display" "block") $markdown -}}
+  {{- end -}}
+{{- end -}}
