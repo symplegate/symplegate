@@ -101,6 +101,16 @@ func unsupported(a *resolve.API) string {
 	case a.API.UpstreamTLS.Node != nil:
 		return "it has upstreamTls"
 	}
+	for _, p := range a.Plans {
+		if p.Limit == nil {
+			return "the plan " + p.Name + " has an error"
+		}
+	}
+	for _, c := range a.Contracts {
+		if c.Limit == nil {
+			return "the contract of " + c.Client.V + " has an error"
+		}
+	}
 	for _, c := range a.Chains {
 		if len(orderClashes(c)) > 0 || len(fieldClashes(c)) > 0 {
 			return "the policies of route " + c.Name() + " exclude each other"

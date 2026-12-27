@@ -49,6 +49,10 @@ func TestSliceRefuses(t *testing.T) {
 		"api g:a cannot be rendered yet: the policy gwr-size-limit of route default has an error": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-size-limit", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.buffer")}}
 		},
+		"api g:a cannot be rendered yet: the plan gold has an error": func(a *resolve.API) { a.Plans = []*resolve.Plan{{Name: "gold"}} },
+		"api g:a cannot be rendered yet: the contract of g:client has an error": func(a *resolve.API) {
+			a.Contracts = []*resolve.Contract{{Contract: &model.Contract{Client: value("g:client")}}}
+		},
 		"api g:a cannot be rendered yet: the policies of route default exclude each other": func(a *resolve.API) {
 			clash := readChains("web! pages! | web! pages!")[0]
 			a.Chains[0].Instances, a.Chains[0].Request, a.Chains[0].Response = clash.Instances, clash.Request, clash.Response

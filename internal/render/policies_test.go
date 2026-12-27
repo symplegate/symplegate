@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"net/netip"
 	"regexp"
@@ -133,6 +134,64 @@ func TestFill(t *testing.T) {
 		"g:a default: ",
 	}; !slices.Equal(got, expected) {
 		t.Errorf("got  %q\nwant %q", got, expected)
+	}
+}
+
+// The limit of the clients stands at the virtual host, also if only other
+// routes than the default one have it, so that a client has one quota.
+func TestFillContractLimit(t *testing.T) {
+	const (
+		limit = "clients gwr.contract_rate_limit {}"
+		cors  = "cors cors { allowOrigins: [https://a.example.com] }"
+	)
+	a := api(func(a *resolve.API) {
+		a.Chains = []*resolve.Chain{policies(t, "/a", cors, limit), policies(t, "/b", limit), policies(t, "/c", cors), policies(t, "", cors)}
+	})
+	b := &builder{State: State{Files: map[string][]Resource{}}}
+	rc, slots, want := b.groupRoutes([]*resolve.API{a})
+	b.selfCheck(b.groupListener([]*resolve.API{a}, rc.Name, slots), rc, want)
+	if b.err != nil {
+		t.Fatal(b.err)
+	}
+	host := rc.VirtualHosts[0]
+	if filters, _, _ := filtersOf(host.TypedPerFilterConfig["slot-02"]); len(filters) != 1 || filters[0].Name != "clients" {
+		t.Errorf("the virtual host has %v in slot-02", filters)
+	}
+	off := map[string]bool{}
+	for _, r := range host.Routes {
+		config := r.TypedPerFilterConfig["slot-02"]
+		_, disabled, ok := filtersOf(config)
+		if off[r.Name] = disabled; !ok || !disabled && config != nil {
+			t.Errorf("route %q states a limit of its own", r.Name)
+		}
+	}
+	if expected := map[string]bool{
+		"": true, "g:a /a": false, "g:a /b": false, "g:a /c": true, "g:a default": true,
+		"g:a /a preflight": false, "g:a /b preflight": false, "g:a /c preflight": true, "g:a default preflight": true,
+	}; !maps.Equal(off, expected) {
+		t.Errorf("disabled: got %v, want %v", off, expected)
+	}
+}
+
+// Envoy keeps two counters per contract if that is more than 1024, and a
+// client that a preview does not know has no bucket of its own.
+func TestContractLimit(t *testing.T) {
+	overrides := func(text string) model.Value[any] {
+		docs, _ := source.Parse("overrides", []byte(text))
+		return model.Value[any]{Node: docs[0].Root}
+	}
+	limit := &resolve.Limit{Value: config(t, "{ requests: 5, per: 1m }")}
+	for contracts, want := range map[int]uint32{0: 1024, 512: 1024, 513: 1026} {
+		a := api(func(a *resolve.API) {
+			for i := range contracts {
+				a.Contracts = append(a.Contracts, &resolve.Contract{Contract: &model.Contract{Plan: value("p"), Overrides: overrides("{ requests: 5 }")}, ClientKnown: i == 1, ClientID: "x", Limit: limit})
+			}
+		})
+		b := &builder{}
+		m := buildContractLimit(input{api: a, pack: func(m message) *anypb.Any { return b.pack("", "", m) }}).(*ratelimit.LocalRateLimit)
+		if m.MaxDynamicDescriptors.Value != want || len(m.Descriptors) != min(contracts, 1) || b.err != nil {
+			t.Errorf("%d contracts: %d counters and %d buckets, %v", contracts, m.MaxDynamicDescriptors.Value, len(m.Descriptors), b.err)
+		}
 	}
 }
 
@@ -549,8 +608,7 @@ func TestPreflightOrder(t *testing.T) {
 // Envoy removes path parameters and merges slashes before it compares a path
 // with the expression.
 func TestEmptySegment(t *testing.T) {
-	a := api(func(*resolve.API) {})
-	fits := regexp.MustCompile("^(?:" + emptySegment(a, chain{Chain: a.Chains[0]}).Match.GetSafeRegex().Regex + ")$")
+	fits := regexp.MustCompile("^(?:" + emptySegment(&route.Route{}).Match.GetSafeRegex().Regex + ")$")
 	for path, want := range map[string]bool{
 		"/": false, "//": false, "/admin": false, "/admin/": false, "/x/y": false,
 		"//admin": true, "/x//y": true, "/x//": true, "//x/": true, "///": true,

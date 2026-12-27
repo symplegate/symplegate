@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: gwr-client-contract, version: 1.0.0 }
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    defaultPhase: { request: auth }
+    capabilities: [can-reject]
+    provides: [client-identity]
+    configSchema: { type: object, additionalProperties: false, properties: { request: { type: object, default: { set: { x-identity: "1" } } } } }
+  implementation: { type: envoy, filter: envoy.filters.http.header_mutation }

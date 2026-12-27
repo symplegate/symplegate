@@ -1,0 +1,3 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec: { client: "billing:gold-app", api: "billing:invoices", plan: gold, overrides: { requests: 250 } }

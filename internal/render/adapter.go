@@ -13,10 +13,11 @@ import (
 
 // The adapters that are more than a filter in a slot.
 const (
-	corsAdapter  = "envoy.filters.http.cors"
-	routeAdapter = "gwr.route"
-	logAdapter   = "gwr.access_log"
-	soapAdapter  = "gwr.soap_fault"
+	corsAdapter     = "envoy.filters.http.cors"
+	routeAdapter    = "gwr.route"
+	logAdapter      = "gwr.access_log"
+	soapAdapter     = "gwr.soap_fault"
+	contractAdapter = "gwr.contract_rate_limit"
 )
 
 // input is what an adapter builds the filter of an instance from.
@@ -44,6 +45,7 @@ var builds = map[string]func(input) message{
 	"envoy.filters.http.rbac":            buildRBAC,
 	corsAdapter:                          func(input) message { return &cors.Cors{} },
 	soapAdapter:                          buildSOAP,
+	contractAdapter:                      buildContractLimit,
 }
 
 // rendered reports whether an adapter is more than known to gwr validate.

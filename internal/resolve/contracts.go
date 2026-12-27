@@ -109,6 +109,22 @@ func (r *Resolver) Limit(c *model.Contract, a *model.API) *Limit {
 // PlanLimit computes the rate limit of a contract without overrides.
 func (r *Resolver) PlanLimit(p *model.Plan) *Limit { return r.limit(p, model.Value[any]{}) }
 
+// Plan is a plan in the resolved model of its API.
+type Plan struct {
+	Name string
+	// Limit is that of a contract without overrides, nil if the plan is not
+	// known.
+	Limit *Limit
+}
+
+func (r *Resolver) plansOf(a *model.API) []*Plan {
+	var out []*Plan
+	for _, name := range slices.Sorted(maps.Keys(a.Plans.V)) {
+		out = append(out, &Plan{name, r.PlanLimit(a.Plans.V[name])})
+	}
+	return out
+}
+
 func (r *Resolver) limit(plan *model.Plan, overrides model.Value[any]) *Limit {
 	if plan == nil || plan.Unknown || !plan.RateLimit.Set() {
 		return nil

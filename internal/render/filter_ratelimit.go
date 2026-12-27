@@ -13,29 +13,37 @@ import (
 	"github.com/andreaseri/gatewright/internal/schema"
 )
 
-func buildRateLimit(in input) message {
-	config := decode[struct {
-		Requests uint32
-		Per      string
-		Burst    *uint32
-	}](in.config)
-	per, _ := schema.ParseDuration(config.Per)
-	burst := config.Requests
-	if config.Burst != nil {
-		burst = *config.Burst
+// limit is what a rate limit states, that of a policy as well as that of a
+// plan or a contract.
+type limit struct {
+	Requests uint32
+	Per      string
+	Burst    *uint32
+}
+
+func (l limit) period() time.Duration {
+	per, _ := schema.ParseDuration(l.Per)
+	return per
+}
+
+func (l limit) bucket() *typev3.TokenBucket {
+	burst := l.Requests
+	if l.Burst != nil {
+		burst = *l.Burst
 	}
+	return &typev3.TokenBucket{MaxTokens: burst, TokensPerFill: wrapperspb.UInt32(l.Requests), FillInterval: durationpb.New(l.period())}
+}
+
+func buildRateLimit(in input) message {
+	config := decode[limit](in.config)
 	return &ratelimit.LocalRateLimit{
-		StatPrefix: resourceName(in.api.Group.Path, in.api.API.Name),
-		TokenBucket: &typev3.TokenBucket{
-			MaxTokens:     burst,
-			TokensPerFill: wrapperspb.UInt32(config.Requests),
-			FillInterval:  durationpb.New(per),
-		},
+		StatPrefix:  resourceName(in.api.Group.Path, in.api.API.Name),
+		TokenBucket: config.bucket(),
 		// Without these Envoy counts, but never rejects.
 		FilterEnabled:  always(),
 		FilterEnforced: always(),
 		ResponseHeadersToAdd: []*core.HeaderValueOption{{
-			Header:       &core.HeaderValue{Key: "retry-after", Value: strconv.FormatInt(retryAfter(config.Requests, per), 10)},
+			Header:       &core.HeaderValue{Key: "retry-after", Value: strconv.FormatInt(retryAfter(config.Requests, config.period()), 10)},
 			AppendAction: core.HeaderValueOption_OVERWRITE_IF_EXISTS_OR_ADD,
 		}},
 	}
