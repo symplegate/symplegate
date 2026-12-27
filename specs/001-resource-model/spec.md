@@ -125,7 +125,7 @@ Resources name data files by path. No directory is prescribed for them.
 | --- | --- |
 | `openapi` or `wsdl` of an API | an OpenAPI document (YAML or JSON) or a WSDL document, with the files it refers to, e.g. XSD (specs 008 and 009) |
 | `openapi` of a rule in a `Ruleset` | rules for API documents, e.g. in the Spectral format (spec 008) |
-| `upstreamTls.ca` of an API | CA certificates (PEM) that a backend's certificate must chain to (spec 004); `upstreamTls` itself is a proposal |
+| `upstreamTls.ca` of an API | CA certificates (PEM) that a backend's certificate must chain to (spec 004) |
 | `x-type: file` in a policy's config, a plan's `rateLimit`, a contract's `overrides`, or a `default` in a `configSchema` | what the policy definition states, e.g. the rules of a WAF |
 | `keyless.trustedRoot` of a signer in `Environment.spec.trust` | a Sigstore trusted root (JSON) (spec 007) |
 | `agent.ca` of a `Gateway` or a `GatewayOverride` | CA certificates (PEM) of the registry and the secret store (spec 011) |
@@ -223,7 +223,7 @@ spec:
 | `apis.<name>.host` | yes | a lower-case DNS name without port, at most 253 characters; unique across all groups |
 | `apis.<name>.upstream` | yes | `http` or `https` URL with a host of at most 253 characters, an optional port and an optional path |
 | `apis.<name>.hostHeader` | no | `rewrite` (default) or `preserve`: the `Host` header that the backend gets (spec 003, Routes); an override can change it only if `group.yaml` sets it (decided, Andreas, 2026-12-26) |
-| `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential, with a path that is not empty; `ca` is the path of a PEM file (see Files) that the backend's certificate must chain to; both may differ per environment (S-07, proposal, spec 004) |
+| `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential, with a path that is not empty; `ca` is the path of a PEM file (see Files) that the backend's certificate must chain to; both may differ per environment (S-07, spec 004) |
 | `apis.<name>.description` | no | one or two sentences |
 | `apis.<name>.docs` | no | `https` URL of the documentation |
 | `apis.<name>.openapi`, `apis.<name>.wsdl` | no | path of an OpenAPI or WSDL document (see Files); at most one of the two (spec 008); its version gives the stage `development` or `stable` (spec 009) |
@@ -466,7 +466,7 @@ Every finding has a stable code, a severity, the file, line and column, and a me
 
 - A finding points to the value of the field it is about; for `plan: platinum` that is the position of `platinum`. It points to the key when the key itself is the problem: an unknown or misnamed key, and a key that an override adds.
 - For a missing field it points to the key of the entry that lacks it, such as `spec`, an API, a client or the first key of a list item; a missing top-level field points to the start of the document. Where another field makes it required, it points to that field, to its key if its value is a map: `suspended` for `reason`, `mode` for `replacement`, `ref` for `mode`, `type` for the fields of a `secretStore` or an `implementation`, `check` or `builtin` for the `message` of a rule, `wsdlVersion` for `wsdl`, the class key under `verify` for its signers. A property missing in a `rateLimit` or in a value of `overrides` is placed as Plans and contracts state (Required properties).
-- Where a rule is about two fields that are both present, the finding points to one of them, to its value or, if the value is a map, to its key: `upstreamTls` for `API_UPSTREAM_TLS`; `replacement` for `EXEMPTION_REPLACEMENT`; the later one of `ref`, `policy`, `category`, `oneOf`, `config`, `id`, `directions` and `phase` for `POLICY_ENTRY_FORM`; the later one of `publicKey` and `keyless`, or of `subject` and `subjectRegexp`, for `TRUST_SIGNER_INVALID`; for `DEF_SERVICE_IMAGE_CONFLICT`, `local.image` if it differs, else `local.digest`, or `service` if only one definition has `local`.
+- Where a rule is about two fields that are both present, the finding points to one of them, to its value or, if the value is a map, to its key: `upstreamTls` for `API_UPSTREAM_TLS`, but for the content of `ca` the value of `ca`; `replacement` for `EXEMPTION_REPLACEMENT`; the later one of `ref`, `policy`, `category`, `oneOf`, `config`, `id`, `directions` and `phase` for `POLICY_ENTRY_FORM`; the later one of `publicKey` and `keyless`, or of `subject` and `subjectRegexp`, for `TRUST_SIGNER_INVALID`; for `DEF_SERVICE_IMAGE_CONFLICT`, `local.image` if it differs, else `local.digest`, or `service` if only one definition has `local`.
 - `LOAD_YAML` points to the second occurrence of a duplicate key, to a non-scalar key, to the node that carries an anchor, alias, merge key or explicit tag, and for a syntax error to the position the parser reports.
 - A finding about a file as a whole points to line 1, column 1; `FILE_UNUSED` names the data file.
 - `GROUP_MISSING`, `SOURCE_GROUP` and `LOAD_DUPLICATE` point to the value that states the identity: `metadata.name` of a `Group` or a platform resource, `metadata.group` of a `GroupOverride`, `metadata.gateway` of a `GatewayOverride`, `api` of a `Contract`. `SOURCE_KIND` points to the value of `kind`.
@@ -546,7 +546,9 @@ An API's `environments` get `API_ENVIRONMENT`, a contract's `environments` `CONT
 | `API_HOST_DUPLICATE` | error | the same `host` in two APIs, across all groups: on `group.yaml` whatever their `environments`, in an environment among the APIs that exist in it |
 | `API_ROUTE_DUPLICATE` | error | two routes of one API with the same `path`, compared as written, and an overlapping method; a route without `methods` overlaps with every route of the same path; one finding per route that overlaps an earlier one, at its `path`, naming the first of them |
 | `API_ENVIRONMENT` | error | `environments` of an API names an environment that does not exist; one finding per such item |
-| `API_UPSTREAM_TLS` | error | `upstreamTls` with an `http` upstream, or `clientCertificate.version` below 1, or 1 or more with a secret store other than `vault` (proposal) |
+| `API_UPSTREAM_TLS` | error | `upstreamTls` with an `http` upstream, or `clientCertificate.version` below 1, or 1 or more with a secret store other than `vault`, or a file `ca` that is no file of CA certificates |
+
+The content of `upstreamTls.ca` follows the rule of `GATEWAY_CA` (spec 011) with the same texts: one or more PEM blocks, each of type `CERTIFICATE`, without header lines and with one certificate that can be parsed; other text between the blocks is allowed. Whether a certificate has expired or belongs to a CA is not checked. A value with `FILE_LOCATION` or `POLICY_FILE_NOT_FOUND` gets no finding for the content (decided, Andreas, 2026-12-27).
 
 A version check that depends on the secret store is skipped in an environment whose `secretStore.type` is unknown because of a `SCHEMA` finding.
 

@@ -25,7 +25,7 @@ The phase column is a proposal.
 | S-02 | Sources: file and environment variable | `file` secret store; `env` for local runs | MVP |
 | S-03 | Sources: Vault and others | `vault` secret store | MVP for Vault (decided) |
 | S-04 | Rotation without restart | periodic refresh, previous hash stays valid | V1 |
-| S-07 | Client certificates towards backends (proposal) | formats `pem-certificate` and `pem-private-key`, checks, rotation, expiry metric | V1 |
+| S-07 | Client certificates towards backends | formats `pem-certificate` and `pem-private-key`, checks, rotation, expiry metric | V1 |
 | R-05 | Last valid configuration stays active | checks before writing, rollback when Envoy rejects | MVP |
 | R-06 | Changes without restart, graceful draining | per-file updates in stages; `/envoy/drain` for Envoy's `preStop` hook | MVP |
 | R-09 | Ready only after configuration is loaded | `/ready` and `/envoy/ready` | MVP |
@@ -47,7 +47,7 @@ In scope:
 - Startup, running, on-demand sync, restarts and shutdown.
 - Applying a bundle: stages, write order, confirmation, rollback, removing old files.
 - Switching between the time slices of a bundle.
-- Credentials: secret stores, expected value format, refresh, missing values, client certificates towards backends (proposal).
+- Credentials: secret stores, expected value format, refresh, missing values, client certificates towards backends.
 - Upgrades of the agent, of Envoy and of the bundle format (decided; the Envoy version check is a proposal).
 - Wasm modules, validator data and the agent's state.
 - Endpoints, metrics, logs and status codes.
@@ -351,8 +351,8 @@ Secrets and their hashes are created outside Gatewright (decided). The agent exp
 | `sha256-hex` | `sha256` | one string |
 | `sha256-hex-list` | `sha256`, optional `sha256Previous` | one or two strings; `sha256Previous` keeps the old secret valid during a rotation |
 | `string` | `value` | one string |
-| `pem-certificate` | `certificate` | certificate chain in PEM, leaf first (S-07, proposal) |
-| `pem-private-key` | `privateKey` | unencrypted private key in PEM that matches the leaf certificate (S-07, proposal) |
+| `pem-certificate` | `certificate` | certificate chain in PEM, leaf first (S-07) |
+| `pem-private-key` | `privateKey` | unencrypted private key in PEM that matches the leaf certificate (S-07) |
 
 Hash values must be 64 lowercase hex characters; anything else is malformed.
 
@@ -385,7 +385,7 @@ Two ways, per credential (decided, Andreas, 2026-12-21): a client either pins it
 
 ### Certificates towards backends
 
-Proposal (S-07). A client certificate that Envoy presents to an `https` backend (mTLS) is a credential like any other: the API references it in the resource model (`upstreamTls.clientCertificate`, spec 001), the secret store holds certificate and key, and the agent inserts them into the SDS file that the cluster uses (spec 003).
+Decided (S-07, Andreas, 2026-12-27), except for the mounted Kubernetes TLS Secret. A client certificate that Envoy presents to an `https` backend (mTLS) is a credential like any other: the API references it in the resource model (`upstreamTls.clientCertificate`, spec 001), the secret store holds certificate and key, and the agent inserts them into the SDS file that the cluster uses (spec 003).
 
 ```json
 { "certificate": "-----BEGIN CERTIFICATE-----\n...", "privateKey": "-----BEGIN PRIVATE KEY-----\n..." }
@@ -653,15 +653,15 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 005 | `envoy.version` is checked by the agent instead of being informational; new manifest field `agent.minVersion`, checked by `gwr render` against `Gateway.spec.agent` (`BUNDLE_AGENT_VERSION`) and by the agent; unknown manifest fields are ignored with a warning | decided, done in this pull request |
 | 005 | `push --status <repository>` for `--wait`, and the optional `push --check-agents` with `PUSH_AGENT_VERSION` | proposal, done in this pull request |
 | 011 | the tag of `Gateway.spec.agent.image` is the agent's release version | adopted in spec 011 (`GATEWAY_AGENT_VERSION`) |
-| 005 | formats `pem-certificate` and `pem-private-key`; such placeholders stand in the `inline_string` of an SDS `tls_certificate` | proposal, done in this pull request |
-| 001 | `apis.<name>.upstreamTls` with `clientCertificate` and `ca` (S-07) | proposal, done in this pull request |
+| 005 | formats `pem-certificate` and `pem-private-key`; such placeholders stand in the `inline_string` of an SDS `tls_certificate` | done in this pull request |
+| 001 | `apis.<name>.upstreamTls` with `clientCertificate` and `ca` (S-07) | done in this pull request |
 | 003 | render `upstreamTls` as a cluster transport socket with an SDS `tls_certificate`; validate with fixed test values if `envoy --mode validate` parses SDS files | adopted in spec 003 |
 | 011 | `envoy.version` in `GWR_AGENT_CONFIG` from `Gateway.spec.envoy.image` | adopted in spec 011 |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | adopted in spec 003 |
 
 ## Open questions
 
-None. Still proposals, to be confirmed in review: "Certificates towards backends" (S-07) and the Envoy version check in "Upgrades and versions"; the rest of that section is decided. Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
+None. Still proposals, to be confirmed in review: the mounted Kubernetes TLS Secret in "Certificates towards backends" (S-07) and the Envoy version check in "Upgrades and versions"; the rest of these sections is decided. Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
 
 1. **Status records:** optional status records in a separate repository of the registry, read by `push --wait`; signed only with `status.signingKey`. Prometheus and the Kubernetes API were the alternatives.
 2. **Missing client hash:** only that client is denied; spec 005 step 6 refuses the whole bundle only for other formats.

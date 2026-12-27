@@ -175,11 +175,11 @@ Contracts and exemptions expire. So that an expiry takes effect on the gateway a
 | `string` | string scalar |
 | `sha256-hex` | string scalar, 64 lowercase hex characters |
 | `sha256-hex-list` | sequence of one or two such strings, for rotation |
-| `pem-certificate` | string scalar, PEM certificate chain, leaf first (S-07, proposal) |
-| `pem-private-key` | string scalar, PEM private key matching that leaf (S-07, proposal) |
+| `pem-certificate` | string scalar, PEM certificate chain, leaf first (S-07) |
+| `pem-private-key` | string scalar, PEM private key matching that leaf (S-07) |
 
 - **Only where Envoy does not check the format.** Placeholders appear only in configuration that Envoy passes on unchecked: Wasm plugin `configuration` (tested) and generic secrets in SDS files (assessed). Metadata for `ext_proc` services never contains any, because these services receive no secrets. The renderer guarantees this (spec 003).
-- **Exception for certificates (S-07, proposal):** `pem-certificate` and `pem-private-key` stand in `certificate_chain.inline_string` and `private_key.inline_string` of an SDS `tls_certificate`, which Envoy parses as PEM when it builds the TLS context. The two entries share `path` and `version`, so the agent fills both from one read (spec 004). The pipeline validates a copy with a test certificate (spec 003).
+- **Exception for certificates (S-07):** `pem-certificate` and `pem-private-key` stand in `certificate_chain.inline_string` and `private_key.inline_string` of an SDS `tls_certificate`, which Envoy parses as PEM when it builds the TLS context. The two entries share `path` and `version`, so the agent fills both from one read (spec 004). The pipeline validates a copy with a test certificate (spec 003).
 - `render` never writes a credential value. Literal values in policy configuration are already rejected by `POLICY_CREDENTIAL_LITERAL` (spec 001).
 - The secret store's address and authentication are not part of the bundle. The agent gets them from the workload (`Environment.secretStore`).
 
