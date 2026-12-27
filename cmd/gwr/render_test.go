@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -417,5 +418,71 @@ func TestRenderWasmDir(t *testing.T) {
 	exit, got = gwrRender(t, "", append(args, "-o", "x", "--validation-dir", "x-check", "--wasm-dir", "modules")...)
 	if exit != exitFindings || !strings.Contains(got, " error BUNDLE_AGENT_VERSION ") || exists("x") || exists("x-check") {
 		t.Errorf("exit code %d, %s", exit, got)
+	}
+}
+
+// Whatever the inputs are: gwr render reports nothing that gwr validate does
+// not report for the environment, prints no credential, and writes a bundle
+// exactly if it reports no error.
+func TestRenderOfEveryValidateCase(t *testing.T) {
+	if testing.Short() {
+		t.Skip("renders every bundle of every case")
+	}
+	names := regexp.MustCompile(`^gwr: --(gateway|bundle) is required: .* the (?:gateways|bundles) (.*)$`)
+	rendered := 0
+	for _, c := range goldenCases(t) {
+		t.Run(c.name, func(t *testing.T) {
+			t.Chdir(c.workDir())
+			stdin, _ := c.optional(t, "stdin")
+			inputs, now, piped := explainOptions(defaultInputs(t, ".", c.args(t)), c.args(t))
+			_, _, envs := named(t, inputs, stdin)
+			found := func(out string) (all []string) {
+				var r findingsOf
+				if err := json.Unmarshal([]byte(out), &r); err != nil {
+					t.Fatal(err)
+				}
+				for _, f := range r.Findings {
+					all = append(all, fmt.Sprintf("%s:%d:%d %s %s %s", f.File, f.Line, f.Column, f.Severity, f.Code, f.Message))
+				}
+				return all
+			}
+			for _, env := range envs {
+				_, report := gwrRun(t, stdin, slices.Concat([]string{"validate", "--format=json", now, "--env=" + env}, inputs)...)
+				all := found(report)
+				var visit func(target ...string)
+				visit = func(target ...string) {
+					dir := filepath.Join(t.TempDir(), "out")
+					exit, out := gwrRun(t, stdin, slices.Concat([]string{"render", "--format=json", now, "--env=" + env, "-o", dir, "--validation-dir", dir + "-check"}, inputs, target)...)
+					if exit == exitUsage {
+						if m := names.FindStringSubmatch(out); m != nil {
+							for _, name := range strings.Split(m[2], ", ") {
+								visit(append(slices.Clip(target), "--"+m[1]+"="+name)...)
+							}
+						} else if out != "gwr: no Gateway is among the inputs, so there is nothing to render" {
+							t.Errorf("%s %q: %s", env, target, out)
+						}
+						return
+					}
+					if (exit == exitOK) != exists(dir+"/bundle.json") || (exit == exitOK) != exists(dir+"-check") || exit != exitOK && exists(dir) {
+						t.Errorf("%s %q: exit code %d, and -o exists: %t", env, target, exit, exists(dir))
+					}
+					if exit == exitOK {
+						rendered++
+					}
+					if strings.Contains(credentialPath.ReplaceAllString(out, ""), leakMarker) && !strings.Contains(report, leakMarker) {
+						t.Errorf("%s %q: prints a credential", env, target)
+					}
+					for _, f := range found(out) {
+						if !piped && !slices.Contains(all, f) {
+							t.Errorf("%s %q: gwr validate does not report %s", env, target, f)
+						}
+					}
+				}
+				visit()
+			}
+		})
+	}
+	if rendered < 100 {
+		t.Errorf("only %d bundles were rendered", rendered)
 	}
 }

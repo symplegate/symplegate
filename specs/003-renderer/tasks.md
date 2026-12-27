@@ -70,5 +70,5 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [ ] One golden test case per finding
 - [ ] Wasm module `gwr-client-contract` in `wasm/policies/`, with the log test; needed for acceptance criteria 6 to 8
 - [ ] End-to-end tests for acceptance criteria 6 to 15, every adapter inside a slot
-- [ ] Benchmark of acceptance criterion 19
+- [x] Benchmark of acceptance criterion 19
 - [ ] Set status in `spec.md` to "implemented"
