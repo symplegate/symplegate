@@ -6,7 +6,7 @@ A website with the documentation for the users of Gatewright: teams that provide
 
 Background: [docs/concept.md](../../docs/concept.md), section "Documentation" of the platform wishlist, and open decision 30. `docs/` and `specs/` keep their purpose: decisions, and what gets built. The site tells users what exists and how to use it.
 
-Requested by Andreas on 2026-12-27: use GitHub Pages in this repository for user documentation and a website, and work out its layout and content. The content of this spec is a proposal until he decides it; the one exception is marked under Writing rules. Statements about GitHub Pages, Hugo and Hextra are marked: **tested** means tried on 2026-12-27 with a preview of the site (98 pages, Hugo 0.156.0 and 0.173.1, Hextra 0.13.0), **documented** refers to the documentation or source of the project, **assessed** is neither.
+Requested by Andreas on 2026-12-27: use GitHub Pages in this repository for user documentation and a website, and work out its layout and content. The content of this spec is a proposal until he decides it. Two points are decided and marked as such: the generator and the writing rules. Statements about GitHub Pages, Hugo and Hextra are marked: **tested** means tried on 2026-12-27 with a preview of the site (98 pages, Hugo 0.156.0 and 0.173.1, Hextra 0.13.0), **documented** refers to the documentation or source of the project, **assessed** is neither.
 
 ## Requirements covered
 
@@ -369,7 +369,7 @@ site/
 
 ## Generator
 
-Proposal: [Hugo](https://gohugo.io/) with the theme [Hextra](https://imfing.github.io/hextra/).
+Decided (Andreas, 2026-12-27): [Hugo](https://gohugo.io/) with the theme [Hextra](https://imfing.github.io/hextra/). The candidates were:
 
 | Candidate | For | Against |
 | --- | --- | --- |
@@ -433,10 +433,9 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 
 ## Open questions
 
-1. **Generator.** Hugo with Hextra, as proposed? (open decision 30)
-2. **When to publish.** With the open-source release, as proposed, or earlier from the private repository, which needs GitHub Pro?
-3. **Address.** `andreaseri.github.io/gatewright`, or a domain of its own? The addresses of the JSON Schemas depend on it and should not change later.
-4. **Policy texts.** Does the text of a policy page live in `site/`, as proposed, or next to its definition in `catalog/`?
-5. **Policy pages in the MVP.** E-03 is V1 in the concept. Proposal: the pages of the MVP policies belong to the MVP, because a policy without a page cannot be used.
-6. **Language.** English only, as proposed? A German version doubles the writing. Hextra can hold several languages (documented).
-7. **Logo.** The preview uses a placeholder.
+1. **When to publish.** With the open-source release, as proposed, or earlier from the private repository, which needs GitHub Pro? (open decision 30)
+2. **Address.** `andreaseri.github.io/gatewright`, or a domain of its own? The addresses of the JSON Schemas depend on it and should not change later.
+3. **Policy texts.** Does the text of a policy page live in `site/`, as proposed, or next to its definition in `catalog/`?
+4. **Policy pages in the MVP.** E-03 is V1 in the concept. Proposal: the pages of the MVP policies belong to the MVP, because a policy without a page cannot be used.
+5. **Language.** English only, as proposed? A German version doubles the writing. Hextra can hold several languages (documented).
+6. **Logo.** The preview uses a placeholder.
