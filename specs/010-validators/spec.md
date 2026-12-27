@@ -292,6 +292,8 @@ The last case is slow because the library compiles the schemas once per operatio
 
 An invalid document is `API_DOCUMENT_INVALID` (spec 008). The findings point to the line in the document.
 
+`gwr validate` checks the version of a document with this spec as well: `DOCUMENT_VERSION` (spec 009) is part of the MVP and covers every document that an API names, with or without a validator policy (decided, Andreas, 2026-12-27). A document that passes in the MVP then does not fail when stages arrive with V1.
+
 | `DOCUMENT_UNSUPPORTED` | Hint in the message |
 | --- | --- |
 | Swagger 2.0, OpenAPI 3.2 or later, WSDL 2.0 | convert the document |
@@ -406,6 +408,7 @@ Requests go through a running Envoy unless stated otherwise.
 | 001 | findings `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` join `gwr validate`. No change to the text of spec 001; its example with `service: oas` stays valid | with the implementation of this spec |
 | concept, plan of 001 | `go 1.27.0` in `go.mod` instead of `1.26.0`, because `github.com/jacoelho/xsd` requires it (documented, its `go.mod`). Go 1.26 is supported until 1.28 appears, planned for February 2027 (assessed) | with the implementation of this spec |
 | 011 | the contract with the pod, order of the containers, Envoy's memory limit including a quarter of every local service | agreed, in spec 011 |
+| 009 | `DOCUMENT_VERSION` is built with this spec, for the MVP | decided, Andreas, 2026-12-27; adopted in spec 009 |
 
 ## Open questions
 

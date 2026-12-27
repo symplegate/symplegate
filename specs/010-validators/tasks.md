@@ -42,7 +42,8 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Pipeline and catalog
 
-- [ ] `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints
+- [ ] `API_DOCUMENT_INVALID` (spec 008), `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints
+- [ ] `DOCUMENT_VERSION` (spec 009) in `gwr validate`, for every document that an API names
 - [ ] Images for both validators, release with tag `validators/<name>/v1.0.0`, e.g. `validators/gwr-oas-validation/v1.0.0`
 - [ ] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml` with a page each: options, example, error codes
 

@@ -14,13 +14,13 @@ The phase column is a proposal.
 
 | ID | Requirement | Phase |
 | --- | --- | --- |
-| G-13 | Version and stage of API documents: `development` or `stable`; stable versions never change, `prod` takes only stable ones | V1 |
+| G-13 | Version and stage of API documents: `development` or `stable`; stable versions never change, `prod` takes only stable ones | V1; the form of the version is checked from the MVP on (decided, Andreas, 2026-12-27) |
 | G-14 | Take over documents from the team's own repository, with all files they reference | V1 |
 | C-15 | `gwr document import` | V1 |
 | E-04, E-12 | Load OAS, WSDL and XSD at runtime | the referenced files, see "On the gateway" |
 | P-05 | Detect incompatible changes | comparison for development versions |
 
-**Built so far.** Spec 001 built the fields `wsdlVersion` and `environments` with `API_ENVIRONMENT` and `CONTRACT_API_ENVIRONMENT`, and it follows the references of a document. Spec 003 puts a document with its files into the bundle, under the path with the digest (spec 005). The validators of the MVP (V-01, V-02) need no more of this spec. Versions, stages and `gwr document import` are open.
+**Built so far.** Spec 001 built the fields `wsdlVersion` and `environments` with `API_ENVIRONMENT` and `CONTRACT_API_ENVIRONMENT`, and it follows the references of a document. Spec 003 puts a document with its files into the bundle, under the path with the digest (spec 005). Of what is left, the MVP needs only `DOCUMENT_VERSION` (see Validation rules). Stages, the rules about them and `gwr document import` are V1.
 
 ## Scope
 
@@ -230,6 +230,14 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `DOCUMENT_VERSION` | error | `info.version` of an OpenAPI document or `wsdlVersion` is not a semantic version, or an API with `wsdl` has no `wsdlVersion` |
 | `DOCUMENT_CHANGED` | error | only `gwr document import`: the stable version already exists with other content |
 
+**`DOCUMENT_VERSION` is part of the MVP** (decided, Andreas, 2026-12-27). The validators are in the MVP (open decision 3), the rest of this spec is V1. Without the check, a document with `info.version: "1.0"` or a WSDL without `wsdlVersion` would pass in the MVP and fail in V1, although nobody changed it. The details are proposals:
+
+- **Every document.** The check covers every document that an API names, with or without a validator policy. It is built with the check of documents of spec 010.
+- **Form.** A version is `MAJOR.MINOR.PATCH` with an optional pre-release and build part, as [semver.org](https://semver.org/) defines it, without a leading `v`.
+- **Position.** The finding points to the value of `info.version` in the document, to the value of `wsdlVersion`, or to the value of `wsdl` if `wsdlVersion` is missing.
+- **No version to read.** A document that cannot be parsed, or whose `info.version` is missing or no string, gets no `DOCUMENT_VERSION`. It is not a valid document, which `API_DOCUMENT_INVALID` reports.
+- **No effect yet.** Until the rest of this spec is built, the version decides nothing: no stage, no label, no rule.
+
 `API_ENVIRONMENT` and `CONTRACT_API_ENVIRONMENT` for the field `environments` are in spec 001. Violations of `released` and `immutable` are `RULE_VIOLATED`, an invalid document is `API_DOCUMENT_INVALID` (both spec 008).
 
 ## Changes in other specs
@@ -271,4 +279,3 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 1. Should `released` be part of the platform's standard, or does each organization decide? It is a ruleset and therefore optional so far.
 2. The bundle has one layer for everything (spec 005). With a directory per content, one layer per group would let the agent fetch only what changed. This belongs to the open question in spec 005.
-3. From when does `gwr validate` check the version of a document? The validators are part of the MVP (open decision 3), this spec is V1. An organization that starts with the MVP may name a document with `info.version: "1.0"`, or a WSDL without `wsdlVersion`. With V1 both become `DOCUMENT_VERSION`, although nobody changed them. Proposal: `DOCUMENT_VERSION` moves into the MVP, next to the check of documents of spec 010; stages, the label and the rules stay V1.
