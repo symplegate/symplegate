@@ -62,6 +62,19 @@
     - "connect_timeout": "5s"
       "dns_lookup_family": "V4_PREFERRED"
       "load_assignment":
+        "cluster_name": "upstream---billing---places"
+        "endpoints":
+          - "lb_endpoints":
+              - "endpoint":
+                  "address":
+                    "socket_address":
+                      "address": "orders.internal"
+                      "port_value": 80
+      "name": "upstream---billing---places"
+      "type": "STRICT_DNS"
+    - "connect_timeout": "5s"
+      "dns_lookup_family": "V4_PREFERRED"
+      "load_assignment":
         "cluster_name": "upstream---billing---some-routes"
         "endpoints":
           - "lb_endpoints":
@@ -1158,6 +1171,185 @@
                                   "token_bucket":
                                     "fill_interval": "1s"
                     - "domains":
+                        - "places.example.com"
+                      "name": "billing---places"
+                      "routes":
+                        - "direct_response":
+                            "body":
+                              "inline_string": "gateway_error"
+                            "status": 400
+                          "match":
+                            "safe_regex":
+                              "regex": ".*//.+|.+//"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "billing:places"
+                        - "match":
+                            "path_separated_prefix": "/a-hook"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "billing:places"
+                          "name": "billing:places /a-hook"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---billing---places"
+                            "host_rewrite_literal": "orders.internal"
+                            "timeout": "15s"
+                          "typed_per_filter_config":
+                            "slot-02":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "acme-acl"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
+                                      "rules":
+                                        "action": "DENY"
+                                        "policies":
+                                          "acme-acl/deny":
+                                            "permissions":
+                                              - "any": true
+                                            "principals":
+                                              - "remote_ip":
+                                                  "address_prefix": "192.0.2.0"
+                                                  "prefix_len": 24
+                                              - "remote_ip":
+                                                  "address_prefix": "::ffff:192.0.2.0"
+                                                  "prefix_len": 120
+                                              - "not_id":
+                                                  "or_ids":
+                                                    "ids":
+                                                      - "remote_ip":
+                                                          "address_prefix": "0.0.0.0"
+                                                          "prefix_len": 0
+                                                      - "remote_ip":
+                                                          "address_prefix": "::"
+                                                          "prefix_len": 0
+                            "slot-03":
+                              "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                              "disabled": true
+                        - "match":
+                            "path_separated_prefix": "/orders"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "billing:places"
+                          "name": "billing:places /orders"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---billing---places"
+                            "host_rewrite_literal": "orders.internal"
+                            "timeout": "15s"
+                          "typed_per_filter_config":
+                            "slot-02":
+                              "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                              "filter_chain":
+                                "filters":
+                                  - "name": "acme-acl"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
+                                      "rules":
+                                        "action": "DENY"
+                                        "policies":
+                                          "acme-acl/deny":
+                                            "permissions":
+                                              - "any": true
+                                            "principals":
+                                              - "remote_ip":
+                                                  "address_prefix": "192.0.2.0"
+                                                  "prefix_len": 24
+                                              - "remote_ip":
+                                                  "address_prefix": "::ffff:192.0.2.0"
+                                                  "prefix_len": 120
+                                              - "not_id":
+                                                  "or_ids":
+                                                    "ids":
+                                                      - "remote_ip":
+                                                          "address_prefix": "0.0.0.0"
+                                                          "prefix_len": 0
+                                                      - "remote_ip":
+                                                          "address_prefix": "::"
+                                                          "prefix_len": 0
+                        - "match":
+                            "prefix": "/"
+                          "metadata":
+                            "filter_metadata":
+                              "gatewright":
+                                "api": "billing:places"
+                          "name": "billing:places default"
+                          "route":
+                            "append_x_forwarded_host": true
+                            "cluster": "upstream---billing---places"
+                            "host_rewrite_literal": "orders.internal"
+                            "timeout": "15s"
+                      "typed_per_filter_config":
+                        "slot-01":
+                          "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                          "filter_chain":
+                            "filters":
+                              - "name": "gwr-client-contract"
+                                "typed_config":
+                                  "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                                  "config":
+                                    "configuration":
+                                      "@type": "type.googleapis.com/google.protobuf.StringValue"
+                                      "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:places\",\"definition\":\"gwr-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"billing:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"basic\",\"secretHashes\":[\"0000000000000000000000000000000000000000000000000000000000000000\"],\"status\":\"active\"}]}"
+                                    "failure_policy": "FAIL_RELOAD"
+                                    "name": "gwr-client-contract"
+                                    "reload_config":
+                                      "backoff":
+                                        "base_interval": "0.100s"
+                                    "vm_config":
+                                      "code":
+                                        "local":
+                                          "inline_bytes": "AGFzbQEAAAABDwNgAABgAn9/AX9gAX8BfwMFBAABAQIFAwEAAQdoBQZtZW1vcnkCABdwcm94eV9hYmlfdmVyc2lvbl8wXzJfMQAAEXByb3h5X29uX3ZtX3N0YXJ0AAEScHJveHlfb25fY29uZmlndXJlAAIYcHJveHlfb25fbWVtb3J5X2FsbG9jYXRlAAMKEwQCAAsEAEEBCwQAQQELBABBAAs="
+                                      "runtime": "envoy.wasm.runtime.v8"
+                                      "vm_id": "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f"
+                        "slot-03":
+                          "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                          "filter_chain":
+                            "filters":
+                              - "name": "gwr-contract-rate-limit"
+                                "typed_config":
+                                  "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                                  "always_consume_default_token_bucket": false
+                                  "descriptors":
+                                    - "entries":
+                                        - "key": "plan"
+                                          "value": "basic"
+                                        - "key": "client_id"
+                                      "token_bucket":
+                                        "fill_interval": "60s"
+                                        "max_tokens": 5
+                                        "tokens_per_fill": 5
+                                  "enable_retry_after_header": true
+                                  "filter_enabled":
+                                    "default_value":
+                                      "numerator": 100
+                                  "filter_enforced":
+                                    "default_value":
+                                      "numerator": 100
+                                  "max_dynamic_descriptors": 1024
+                                  "rate_limits":
+                                    - "actions":
+                                        - "extension":
+                                            "name": "envoy.rate_limit_descriptors.expr"
+                                            "typed_config":
+                                              "@type": "type.googleapis.com/envoy.extensions.rate_limit_descriptors.expr.v3.Descriptor"
+                                              "descriptor_key": "plan"
+                                              "text": "filter_state['wasm.plan']"
+                                        - "extension":
+                                            "name": "envoy.rate_limit_descriptors.expr"
+                                            "typed_config":
+                                              "@type": "type.googleapis.com/envoy.extensions.rate_limit_descriptors.expr.v3.Descriptor"
+                                              "descriptor_key": "client_id"
+                                              "text": "filter_state['wasm.client_id']"
+                                  "stat_prefix": "contracts---billing---places"
+                                  "token_bucket":
+                                    "fill_interval": "1s"
+                    - "domains":
                         - "some.example.com"
                       "name": "billing---some-routes"
                       "routes":
@@ -2084,6 +2276,15 @@
                     - "domains":
                         - "none.example.com"
                       "name": "billing---no-plans"
+                      "routes":
+                        - "match":
+                            "prefix": "/"
+                          "route":
+                            "cluster": "hcm---billing"
+                            "timeout": "0s"
+                    - "domains":
+                        - "places.example.com"
+                      "name": "billing---places"
                       "routes":
                         - "match":
                             "prefix": "/"

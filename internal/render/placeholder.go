@@ -71,7 +71,8 @@ func (b *builder) checkPlaceholders(file string, r Resource) {
 // string but a whole value holds one.
 func (b *builder) recorded(text string) bool {
 	if id, ok := idOf(text); ok {
-		return b.credentials[id] != ""
+		_, known := b.credentials[id]
+		return known
 	}
 	var tree any
 	if json.Unmarshal([]byte(text), &tree) != nil {
@@ -79,8 +80,10 @@ func (b *builder) recorded(text string) bool {
 	}
 	good := true
 	replaceStrings(tree, func(s string, key bool) any {
-		if id, ok := idOf(s); strings.Contains(s, placeholderStart) && (key || !ok || b.credentials[id] == "") {
-			good = false
+		if strings.Contains(s, placeholderStart) {
+			id, ok := idOf(s)
+			_, known := b.credentials[id]
+			good = good && !key && ok && known
 		}
 		return s
 	})

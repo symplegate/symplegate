@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -16,7 +17,8 @@ import (
 
 // readChains reads route chains: the ids of the request | those of the response,
 // each in the order it runs. "!" marks a policy that cannot be split, "@x"
-// another definition, and "~" one that has no filter.
+// another definition, "~" one that has no filter, "#" the limit of the
+// clients and "%" another limit.
 func readChains(texts ...string) []*resolve.Chain {
 	definitions := map[string]*model.PolicyDefinition{}
 	var out []*resolve.Chain
@@ -27,14 +29,21 @@ func readChains(texts ...string) []*resolve.Chain {
 			for _, word := range strings.Fields(text) {
 				word, whole := strings.CutSuffix(word, "!")
 				word, feature := strings.CutSuffix(word, "~")
+				word, clients := strings.CutSuffix(word, "#")
+				word, limit := strings.CutSuffix(word, "%")
 				id, _, _ := strings.Cut(word, "@")
 				if known[id] == nil {
 					if definitions[word] == nil {
 						definitions[word] = &model.PolicyDefinition{}
 					}
 					i := &resolve.Instance{ID: id, Definition: definitions[word], Adapter: &schema.Adapter{Directions: []string{model.Request, model.Response}, Single: !whole}}
-					if feature {
-						i.Adapter.Name = "gwr.route"
+					switch {
+					case feature:
+						i.Adapter.Name = routeAdapter
+					case clients:
+						i.Adapter.Name = contractAdapter
+					case limit:
+						i.Adapter.Name = limitAdapter
 					}
 					known[id] = i
 					c.Instances = append(c.Instances, i)
@@ -95,6 +104,13 @@ func TestAssign(t *testing.T) {
 		{"another definition", []string{"x@1 |", "x@2 |"}, []string{"x -", "- x"}},
 		{"split on one route", []string{"hm log | log hm", "hm log | hm log"}, []string{"- hm log -", "log/response hm - log/request"}},
 		{"no policies", []string{"|"}, []string{""}},
+		{"one order for all", []string{"con lim |", "con acl |", "con acl lim |"}, []string{"con - lim", "con acl -", "con acl lim"}},
+		{"one order for all, without the default route", []string{"|", "lim |", "acl |", "acl lim |"}, []string{"- -", "- lim", "acl -", "acl lim"}},
+		{"a circle", []string{"|", "a b |", "b c |", "c a |"}, []string{"- - - -", "a b - -", "- b c -", "- - c a"}},
+		{"counters stay", []string{"lim% a clients# |", "clients# a lim% |"}, []string{"lim a clients - -", "- - clients a lim"}},
+		{"another limit stays", []string{"lim% a |", "a lim% |"}, []string{"- lim a", "a lim -"}},
+		{"no order between two directions", []string{"p | q", "x p | x q", "p x | q x"}, []string{"q - p - -", "q x p - -", "- - p x q"}},
+		{"a circle through both directions", []string{"w z | w y", "z w | y w"}, []string{"y w z - -", "- - z w y"}},
 	} {
 		chains := readChains(c.routes...)
 		var parts [][]part
@@ -221,6 +237,9 @@ func randomAPI(r *rand.Rand) []*resolve.Chain {
 		case 5:
 			p.word += "!"
 		}
+		if i == 3 && p.response < 0 {
+			p.word += "#"
+		}
 		base = append(base, p)
 	}
 	write := func(ps []policy) string {
@@ -299,10 +318,11 @@ func splits(c *resolve.Chain) (fewest int, ok bool) {
 // exists exactly if a search finds one, and no route uses a slot twice.
 func TestRandomChains(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
-	split, impossible := 0, 0
+	split, impossible, several := 0, 0, 0
 	for range 20000 {
 		var parts [][]part
-		for _, c := range randomAPI(r) {
+		chains := randomAPI(r)
+		for _, c := range chains {
 			fewest, ok := splits(c)
 			if clashes := len(orderClashes(c)) > 0; clashes == ok {
 				t.Fatalf("%s: a search finds an order: %v, clashes: %v", describe(c), ok, clashes)
@@ -331,11 +351,37 @@ func TestRandomChains(t *testing.T) {
 			continue
 		}
 		count, at := assign(parts)
+		slotsOf := map[slotKey]map[int]bool{}
+		order := map[slotKey]map[slotKey]bool{} // what stands behind a filter on any route
+		for i, slots := range at {
+			for k, slot := range slots {
+				key := parts[i][k].key()
+				if slotsOf[key] == nil {
+					slotsOf[key], order[key] = map[int]bool{}, map[slotKey]bool{}
+				}
+				slotsOf[key][slot] = true
+				for _, p := range parts[i][k+1:] {
+					if ordered(parts[i][k], p) {
+						order[key][p.key()] = true
+					}
+				}
+				if len(slotsOf[key]) > 1 && parts[i][k].instance.Adapter.Name == contractAdapter {
+					t.Fatalf("the limit %s of the clients has several slots", key.id)
+				}
+			}
+		}
+		if len(slotsOf) < count {
+			if several++; !contradicts(order) {
+				t.Fatalf("%d slots for %d filters without a contradiction: %s", count, len(slotsOf), describe(chains...))
+			}
+		}
 		used := map[int]slotKey{}
 		for i, slots := range at {
 			for k, slot := range slots {
-				if k > 0 && slot <= slots[k-1] || slot >= count {
-					t.Fatalf("slots %v of %d for %s", slots, count, partNames(parts[i]))
+				for j, earlier := range slots[:k] {
+					if slot == earlier || slot >= count || slot < earlier && ordered(parts[i][j], parts[i][k]) {
+						t.Fatalf("slots %v of %d for %s", slots, count, partNames(parts[i]))
+					}
 				}
 				if key, ok := used[slot]; ok && key != parts[i][k].key() {
 					t.Fatalf("slot %d holds %v and %v", slot, key, parts[i][k].key())
@@ -347,18 +393,39 @@ func TestRandomChains(t *testing.T) {
 			t.Fatalf("%d of %d slots are used", len(used), count)
 		}
 	}
-	if split < 1000 || impossible < 100 {
-		t.Errorf("only %d splits and %d impossible chains", split, impossible)
+	if split < 1000 || impossible < 100 || several < 1000 {
+		t.Errorf("only %d splits, %d impossible chains and %d contradictions", split, impossible, several)
 	}
 }
 
-func describe(c *resolve.Chain) string {
-	var out []string
-	for _, list := range [][]*resolve.Instance{c.Request, c.Response} {
-		for _, i := range list {
-			out = append(out, i.ID)
+// contradicts reports whether no single list has all filters in the order
+// that is given.
+func contradicts(after map[slotKey]map[slotKey]bool) bool {
+	after = maps.Clone(after)
+	for len(after) > 0 {
+		last := 0
+		for key, behind := range after {
+			if !slices.ContainsFunc(slices.Collect(maps.Keys(behind)), func(k slotKey) bool { return after[k] != nil }) {
+				delete(after, key)
+				last++
+			}
 		}
-		out = append(out, "|")
+		if last == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func describe(chains ...*resolve.Chain) string {
+	var out []string
+	for _, c := range chains {
+		for _, list := range [][]*resolve.Instance{c.Request, c.Response} {
+			for _, i := range list {
+				out = append(out, i.ID)
+			}
+			out = append(out, "|")
+		}
 	}
 	return strings.Join(out, " ")
 }

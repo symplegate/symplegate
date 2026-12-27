@@ -5,6 +5,7 @@ package render
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 
 	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
@@ -80,8 +81,8 @@ func Slice(m Model) (*State, error) {
 		}
 	}
 	b.checkClusters()
-	for file, resources := range b.Files {
-		for _, r := range resources {
+	for _, file := range slices.Sorted(maps.Keys(b.Files)) {
+		for _, r := range b.Files[file] {
 			b.checkPlaceholders(file, r)
 		}
 	}

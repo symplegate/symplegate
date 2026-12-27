@@ -33,3 +33,11 @@ spec:
       host: none.example.com
       upstream: http://orders.internal
       policies: [{ ref: gwr-client-contract@1 }, { ref: gwr-contract-rate-limit@1 }]
+    places:
+      host: places.example.com
+      upstream: http://orders.internal
+      plans: { basic: { rateLimit: { requests: 5, per: 60s } } }
+      policies: [{ ref: gwr-client-contract@1 }, { ref: gwr-contract-rate-limit@1 }]
+      routes:
+        - { path: /orders, policies: [{ ref: acme-acl@1 }] }
+        - { path: /a-hook, drop: [gwr-contract-rate-limit], policies: [{ ref: acme-acl@1 }] }

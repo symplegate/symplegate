@@ -130,6 +130,23 @@ func TestSliceReturnsErrors(t *testing.T) {
 	}
 }
 
+// The same input always gives the same error, whatever else is wrong.
+func TestSliceReturnsTheFirstError(t *testing.T) {
+	var apis []*resolve.API
+	for _, name := range []string{"g", "h", "i", "j"} {
+		apis = append(apis, api(func(a *resolve.API) {
+			a.Group.Path = name
+			a.API.Host = value(name + placeholderStart + "x}")
+		}))
+	}
+	for range 20 {
+		_, err := Slice(Model{Gateway: &model.Gateway{Listener: value(&model.Listener{})}, Environment: &model.Environment{}, APIs: apis})
+		if want := "internal error: envoy/rds/g.yaml: resource g has text that looks like a placeholder"; errorText(err) != want {
+			t.Fatalf("got %q, want %q", errorText(err), want)
+		}
+	}
+}
+
 // The same message always gives the same bytes, also one with a map.
 func TestPackIsDeterministic(t *testing.T) {
 	labels := map[string]*structpb.Value{}

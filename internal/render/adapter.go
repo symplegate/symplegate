@@ -19,6 +19,7 @@ const (
 	logAdapter      = "gwr.access_log"
 	soapAdapter     = "gwr.soap_fault"
 	contractAdapter = "gwr.contract_rate_limit"
+	limitAdapter    = "envoy.filters.http.local_ratelimit"
 )
 
 // input is what an adapter builds the filter of an instance from.
@@ -45,7 +46,7 @@ var builds = map[string]func(input) message{
 	"envoy.filters.http.buffer":          buildBuffer,
 	"envoy.filters.http.header_mutation": buildHeaders,
 	"envoy.filters.http.jwt_authn":       buildJWT,
-	"envoy.filters.http.local_ratelimit": buildRateLimit,
+	limitAdapter:                         buildRateLimit,
 	"envoy.filters.http.rbac":            buildRBAC,
 	corsAdapter:                          func(input) message { return &cors.Cors{} },
 	soapAdapter:                          buildSOAP,
