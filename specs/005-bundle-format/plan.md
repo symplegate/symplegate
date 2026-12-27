@@ -7,7 +7,7 @@ How bundles are written, packed and pushed. The spec in [spec.md](spec.md) is au
 ```text
 internal/bundle/          # manifest types, canonical JSON, file list and digests, path rules, schedule and effective state
 internal/bundle/ocilayout # deterministic tar+gzip, OCI image layout writer and reader
-internal/bundle/push      # registry client, tags, receipt, promotion check
+internal/bundle/push      # registry client, tags, receipt; promotion check in V1
 internal/bundle/sign      # verification of signatures; gwr never signs (spec 007)
 internal/render/          # builds the files of the bundle and its manifest (spec 003)
 cmd/gwr/                  # bundle and push commands
@@ -43,5 +43,5 @@ Assessed, to be confirmed before implementation:
 - **Determinism test:** render and bundle twice with the same `--now`, compare digests (acceptance criterion 1).
 - **Slice test:** for every boundary, the effective state equals a full render with `--now` at that date (acceptance criterion 11).
 - **Registry tests** against the in-memory registry: tags, conflict, re-push, `--existing`, signature referrer.
-- **Promotion tests** with receipts written by the test itself.
+- **Promotion tests** (V1) with receipts written by the test itself.
 - **No network:** `render` and `bundle` tests run with networking disabled; `push` tests use only the in-memory registry.
