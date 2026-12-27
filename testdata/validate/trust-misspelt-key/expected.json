@@ -4,7 +4,7 @@
       "code": "TRUST_SIGNERS_MISSING",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 25,
+      "line": 26,
       "column": 7,
       "message": "trust.verify.bundle: signers is missing; mode enforce needs at least one signer"
     },
@@ -12,22 +12,30 @@
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 25,
+      "line": 26,
       "column": 17,
       "message": "trust.verify.bundle.signer: unknown field"
+    },
+    {
+      "code": "TRUST_CLASS_UNVERIFIED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 27,
+      "column": 7,
+      "message": "trust.verify.image: nothing in this release verifies this class; set mode: off until a release does"
     },
     {
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/environments/staging.yaml",
-      "line": 24,
+      "line": 25,
       "column": 5,
       "message": "trust.verfy: unknown field"
     }
   ],
   "summary": {
     "errors": 3,
-    "warnings": 0,
+    "warnings": 1,
     "files": 2
   }
 }

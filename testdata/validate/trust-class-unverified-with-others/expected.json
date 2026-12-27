@@ -1,0 +1,89 @@
+{
+  "findings": [
+    {
+      "code": "TRUST_CLASS_UNVERIFIED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 21,
+      "column": 7,
+      "message": "trust.verify.wasm: nothing in this release verifies this class; set mode: off until a release does"
+    },
+    {
+      "code": "TRUST_SIGNERS_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 21,
+      "column": 7,
+      "message": "trust.verify.wasm: signers is missing; mode enforce needs at least one signer"
+    },
+    {
+      "code": "TRUST_CLASS_UNVERIFIED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 22,
+      "column": 7,
+      "message": "trust.verify.image: nothing in this release verifies this class; set mode: off until a release does"
+    },
+    {
+      "code": "TRUST_SIGNER_UNKNOWN",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 22,
+      "column": 38,
+      "message": "trust.verify.image.signers[0]: signer \"ghost\" is not in trust.signers"
+    },
+    {
+      "code": "TRUST_CLASS_UNVERIFIED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 23,
+      "column": 7,
+      "message": "trust.verify.receipt: nothing in this release verifies this class; set mode: off until a release does"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 23,
+      "column": 27,
+      "message": "trust.verify.receipt.signers: must be a list"
+    },
+    {
+      "code": "TRUST_CLASS_UNVERIFIED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 24,
+      "column": 7,
+      "message": "trust.verify.status: nothing in this release verifies this class; set mode: off until a release does"
+    },
+    {
+      "code": "TRUST_SIGNERS_MISSING",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 24,
+      "column": 26,
+      "message": "trust.verify.status.signers: lists no signer; mode warn needs at least one"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/test.yaml",
+      "line": 21,
+      "column": 21,
+      "message": "trust.verify.wasm.mode: must be one of enforce, warn, off"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/test.yaml",
+      "line": 22,
+      "column": 14,
+      "message": "trust.verify.image: must be a map"
+    }
+  ],
+  "summary": {
+    "errors": 6,
+    "warnings": 4,
+    "files": 2
+  }
+}

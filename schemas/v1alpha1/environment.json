@@ -79,7 +79,6 @@
             "bundle": { "$ref": "#/$defs/class" },
             "wasm": { "$ref": "#/$defs/class" },
             "image": { "$ref": "#/$defs/class" },
-            "release": { "$ref": "#/$defs/class" },
             "receipt": { "$ref": "#/$defs/class" },
             "status": { "$ref": "#/$defs/class" }
           }

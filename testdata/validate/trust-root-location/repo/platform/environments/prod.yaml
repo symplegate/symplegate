@@ -21,4 +21,4 @@ spec:
           subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
           trustedRoot: /etc/root.json
     verify:
-      image: { signers: [outside, absolute] }
+      image: { mode: off, signers: [outside, absolute] }

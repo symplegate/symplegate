@@ -398,7 +398,7 @@ Exit codes and output formats follow spec 001.
 | 011 | the classes `bundle` and `wasm` and their trusted roots in the agent configuration; `WORKLOAD_ENV_SIZE` | adopted in spec 011 |
 | 011 | `--format admission-policy` (I-08, V1) | not in spec 011, added with V1 |
 | 005 | `PUSH_SIGNATURE_INVALID` is a warning under `warn`; exit code 2 for `push --existing` without `--platform` or without the `Environment` of the bundle | proposal, in the pull request of the review of 2026-12-27 |
-| 001 | an Ed25519 key is `TRUST_SIGNER_INVALID`; no class `release`; `TRUST_CLASS_UNVERIFIED` | adopted in spec 001 (decided, Andreas, 2026-12-27); the code follows |
+| 001 | an Ed25519 key is `TRUST_SIGNER_INVALID`; no class `release`; `TRUST_CLASS_UNVERIFIED` | adopted in spec 001 (decided, Andreas, 2026-12-27) |
 | 001 | `TRUST_SIGNER_KEYLESS` for a keyless signer under `verify.status` (V1) | named in spec 001, added with V1 |
 
 ## Open questions

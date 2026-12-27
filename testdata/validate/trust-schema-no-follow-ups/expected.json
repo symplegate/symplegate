@@ -4,7 +4,7 @@
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/environments/dev.yaml",
-      "line": 25,
+      "line": 26,
       "column": 48,
       "message": "trust.verify.bundle.signers[1]: must be a string"
     },
@@ -12,7 +12,7 @@
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 26,
+      "line": 27,
       "column": 7,
       "message": "trust.verify.bundel: unknown field"
     },
@@ -20,7 +20,7 @@
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 27,
+      "line": 28,
       "column": 21,
       "message": "trust.verify.wasm.mode: must be one of enforce, warn, off"
     },
@@ -28,30 +28,38 @@
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/environments/qa.yaml",
-      "line": 26,
+      "line": 27,
       "column": 16,
-      "message": "trust.verify.release: must be a map"
+      "message": "trust.verify.receipt: must be a map"
     },
     {
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/environments/staging.yaml",
-      "line": 18,
+      "line": 19,
       "column": 13,
       "message": "trust.verify: must be a map"
+    },
+    {
+      "code": "TRUST_CLASS_UNVERIFIED",
+      "severity": "warning",
+      "file": "platform/environments/test.yaml",
+      "line": 27,
+      "column": 7,
+      "message": "trust.verify.image: nothing in this release verifies this class; set mode: off until a release does"
     },
     {
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/environments/test.yaml",
-      "line": 26,
+      "line": 27,
       "column": 25,
       "message": "trust.verify.image.signers: must be a list"
     }
   ],
   "summary": {
     "errors": 6,
-    "warnings": 0,
+    "warnings": 1,
     "files": 5
   }
 }

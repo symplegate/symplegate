@@ -9,7 +9,7 @@ The MVP part of this spec has no milestone of its own. The trust configuration c
 - [ ] Types for `Environment.spec.trust` in `internal/trust`, JSON Schema extension of `Environment` (spec 001 built both: the types as `model.Trust` and `model.Signer` in `internal/model`, the schema in `schemas/v1alpha1/environment.json`, and the key, regexp and trusted-root checks in `internal/trust`; left for this spec: moving the types if `internal/trust` needs them)
 - [ ] Load the files that `keyless.trustedRoot` names as trusted roots; count them as used for `FILE_UNUSED` (spec 001 resolves `keyless.trustedRoot` as a named file, checks it with `TRUST_ROOT_MISSING` and counts it as used; loading the roots for verification is left, with keyless in V1)
 - [ ] Findings `TRUST_SIGNER_INVALID`, `TRUST_SIGNER_UNKNOWN`, `TRUST_SIGNERS_MISSING`, `TRUST_ROOT_MISSING`, `TRUST_SIGNER_UNUSED` (spec 001 built all five in `gwr validate`)
-- [ ] Decisions of 2026-12-27: an Ed25519 key is `TRUST_SIGNER_INVALID`; no class `release` in the schema; `TRUST_CLASS_UNVERIFIED` for a class this release does not verify (tasks of spec 001 as well, group Trust decisions; tick them in both lists)
+- [x] Decisions of 2026-12-27: an Ed25519 key is `TRUST_SIGNER_INVALID`; no class `release` in the schema; `TRUST_CLASS_UNVERIFIED` for a class this release does not verify (tasks of spec 001 as well, group Trust decisions; tick them in both lists)
 
 ## Sign and verify
 
