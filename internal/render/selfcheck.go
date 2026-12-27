@@ -64,9 +64,9 @@ func slotsOf(l *listener.Listener, routes string) ([]string, bool) {
 func runs(slots []string, host, own map[string]*anypb.Any, c chain) bool {
 	var run []*core.TypedExtensionConfig
 	for _, slot := range slots {
-		below, off, ok := filtersOf(host[slot])
-		if !ok || off {
-			return false // nothing disables a slot for the whole API
+		below, _, ok := filtersOf(host[slot])
+		if !ok {
+			return false
 		}
 		above, off, ok := filtersOf(own[slot])
 		switch {
@@ -88,9 +88,6 @@ func runs(slots []string, host, own map[string]*anypb.Any, c chain) bool {
 				return false // Envoy would ignore it
 			}
 		}
-	}
-	if len(run) != len(c.filters) {
-		return false
 	}
 	acts := map[string][]string{} // the names of the filters by direction
 	for _, f := range run {

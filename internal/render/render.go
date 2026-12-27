@@ -94,6 +94,9 @@ func unsupported(a *resolve.API) string {
 		return "it has upstreamTls"
 	}
 	for _, c := range a.Chains {
+		if len(clashes(c)) > 0 {
+			return "the order of the policies of route " + c.Name() + " is impossible"
+		}
 		for _, i := range c.Instances {
 			if i.Adapter == nil || i.Config == nil {
 				// The errors of the configuration stop a run before this one.
@@ -102,9 +105,6 @@ func unsupported(a *resolve.API) string {
 			if builds[i.Adapter.Name] == nil {
 				return "the policy " + i.ID + " of route " + c.Name() + " needs " + i.Adapter.Name
 			}
-		}
-		if len(clashes(c)) > 0 {
-			return "the order of the policies of route " + c.Name() + " is impossible"
 		}
 	}
 	return ""

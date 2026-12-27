@@ -49,6 +49,10 @@ func TestSliceRefuses(t *testing.T) {
 		"api g:a cannot be rendered yet: the policy gwr-size-limit of route default has an error": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-size-limit", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.buffer")}}
 		},
+		"api g:a cannot be rendered yet: the order of the policies of route default is impossible": func(a *resolve.API) {
+			clash := readChains("web! pages! | web! pages!")[0]
+			a.Chains[0].Instances, a.Chains[0].Request, a.Chains[0].Response = clash.Instances, clash.Request, clash.Response
+		},
 		"api g:a cannot be rendered yet: the policy acme-geo of route default needs wasm": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Adapter: schema.AdapterOf(model.TypeWasm, ""), Config: &resolve.Value{}}}
 		},

@@ -148,8 +148,8 @@ func TestSelfCheck(t *testing.T) {
 		"disabled": {func(b *builder, _ *route.RouteConfiguration, _, x map[string]*anypb.Any) {
 			x["slot-02"] = off(b)
 		}, problem},
-		"not disabled": {func(b *builder, _ *route.RouteConfiguration, _, x map[string]*anypb.Any) {
-			x["slot-02"] = b.pack("f", "r", &route.FilterConfig{})
+		"a slot that is stated, but not disabled": {func(b *builder, _ *route.RouteConfiguration, _, x map[string]*anypb.Any) {
+			x["slot-05"] = b.pack("f", "r", &route.FilterConfig{})
 		}, problem},
 		"one too many": {func(b *builder, _ *route.RouteConfiguration, _, x map[string]*anypb.Any) {
 			x["slot-03"] = slot(b, filter(b, "c", 1))
@@ -204,6 +204,15 @@ func TestSelfCheck(t *testing.T) {
 		if got := errorText(b.err); got != c.want {
 			t.Errorf("%s:\ngot  %q\nwant %q", name, got, c.want)
 		}
+	}
+}
+
+// A slice is checked before it is returned.
+func TestSliceChecks(t *testing.T) {
+	gateway := &model.Gateway{Listener: value(&model.Listener{Port: value(int64(8080))})}
+	a := api(func(a *resolve.API) { a.Chains = append(a.Chains, a.Chains[0]) })
+	if _, err := Slice(Model{Gateway: gateway, APIs: []*resolve.API{a}}); errorText(err) != "internal error: envoy/rds/g.yaml: resource g does not hold every route of g---a once" {
+		t.Errorf("a route twice: %v", err)
 	}
 }
 
