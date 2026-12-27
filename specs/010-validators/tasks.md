@@ -4,7 +4,7 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Library for local services
 
-- [ ] `go 1.27.0` in `go.mod`, `.tool-versions` and CI
+- [x] `go 1.27.0` in `go.mod`, `.tool-versions` and CI
 - [ ] gRPC server on the Unix socket: `GWR_PROC_*` variables, removal of an old socket file, mode 0660, `/ready`, `/healthz`, `/metrics`, `SIGTERM`
 - [ ] Request stream: collect, hold the answer to the headers, return in pieces of 64 KiB with the end on its own, trailers, requests without body
 - [ ] `x-gwr-config` with cache, `context.maxRequestBytes`, `context.timeoutMs`
