@@ -15,6 +15,11 @@ spec:
         spec: { type: string, x-type: file, x-from: api.openapi, maxLength: 3 }
         mode: { enum: [report, reject], default: report }
   implementation:
-    type: wasm
-    image: registry.internal/gateway/policies/example:1.0.0
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    type: extProc
+    service: oas
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders]
+    local:
+      image: registry.internal/gateway/policies/example:1.0.0
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

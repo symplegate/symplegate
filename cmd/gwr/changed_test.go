@@ -310,7 +310,7 @@ func TestChangedDataFiles(t *testing.T) {
 	groups := []string{billing, sales, orders, legacy, contract}
 	h := "apiVersion: gatewright.org/v1alpha1\n"
 	def := func(name, props string) string {
-		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema:\n      type: object\n      additionalProperties: false\n      properties:\n" + props + "  implementation:\n    type: wasm\n    image: registry.internal/policy:1.0.0\n    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000\n"
+		return h + "kind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: 1.0.0\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n    configSchema:\n      type: object\n      additionalProperties: false\n      properties:\n" + props + "  implementation:\n    type: extProc\n    service: " + name + "\n    timeout: 200ms\n    onFailure: deny\n    needs: [requestHeaders]\n    local:\n      image: registry.internal/policy:1.0.0\n      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000\n"
 	}
 	api := func(name, extra string) string {
 		return "    " + name + ":\n      host: " + name + ".example.com\n      upstream: https://" + name + ".internal\n" + extra

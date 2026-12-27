@@ -20,7 +20,6 @@ spec:
         token: { x-type: credential, x-merge: override }
         keys: { type: array, items: { type: object, properties: { secret: { x-type: credential } } } }
         old: { type: string }
-        file: { type: string, x-type: file }
   implementation:
     type: wasm
     image: registry.internal/gateway/policies/example:1.0.0

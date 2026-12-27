@@ -15,6 +15,11 @@ spec:
         docs: { type: object, properties: { url: { type: string, x-from: api.openapi, x-type: file } } }
         mode: { type: string, default: report }
   implementation:
-    type: wasm
-    image: registry.internal/gateway/policies/example:1.0.0
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    type: extProc
+    service: oas
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders]
+    local:
+      image: registry.internal/gateway/policies/example:1.0.0
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

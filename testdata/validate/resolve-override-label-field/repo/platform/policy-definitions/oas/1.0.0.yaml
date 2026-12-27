@@ -16,6 +16,11 @@ spec:
       if: { properties: { mode: { const: strict } }, required: [mode] }
       then: { required: [document] }
   implementation:
-    type: wasm
-    image: registry.internal/gateway/policies/example:1.0.0
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    type: extProc
+    service: oas
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders]
+    local:
+      image: registry.internal/gateway/policies/example:1.0.0
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

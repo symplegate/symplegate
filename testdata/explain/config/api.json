@@ -103,6 +103,7 @@
                   },
                   "config": {
                     "both": "<credential>",
+                    "file": "groups/billing/files/policy-data/x.json",
                     "list": [
                       {
                         "key": "<credential>",
@@ -143,6 +144,7 @@
                   ],
                   "configSources": {
                     "both": 1,
+                    "file": 1,
                     "list": 1,
                     "more": 1,
                     "old": 1,
@@ -174,7 +176,6 @@
                       },
                       "b": 3
                     },
-                    "file": "groups/billing/files/policy-data/x.json",
                     "fraction": 2.5,
                     "integer": 1000,
                     "keys": [
@@ -230,7 +231,6 @@
                       },
                       "b": "default"
                     },
-                    "file": 1,
                     "fraction": 1,
                     "integer": 1,
                     "keys": 1,

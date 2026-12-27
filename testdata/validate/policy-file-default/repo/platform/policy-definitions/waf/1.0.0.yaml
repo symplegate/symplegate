@@ -14,6 +14,11 @@ spec:
         rules: { type: strng, x-type: file, default: ../../files/policy-data/used-by-invalid.yaml }
         more: { type: string, x-type: file, default: ../../files/policy-data/missing.yaml }
   implementation:
-    type: wasm
-    image: registry.internal/gateway/policies/example:1.0.0
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    type: extProc
+    service: waf
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders]
+    local:
+      image: registry.internal/gateway/policies/example:1.0.0
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

@@ -17,11 +17,14 @@ spec:
         list: { type: array }
         deep: { type: object, properties: { a: { type: object }, b: { type: integer, default: 3 } } }
         whole: { type: object, x-merge: override }
-        token: { x-type: credential, x-merge: override }
-        keys: { type: array, items: { type: object, properties: { secret: { x-type: credential } } } }
         old: { type: string }
         file: { type: string, x-type: file }
   implementation:
-    type: wasm
-    image: registry.internal/gateway/policies/example:1.0.0
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    type: extProc
+    service: values
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders]
+    local:
+      image: registry.internal/gateway/policies/example:1.0.0
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
