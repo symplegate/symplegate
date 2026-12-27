@@ -777,16 +777,50 @@ Envoy opens one inotify instance per watched xDS file. Linux allows 128 per user
 ```text
 gwr render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <name>] --env <env> -o <dir>
            [--bundle <name>]
-           [--now YYYY-MM-DD] [--validation-dir <dir>] [--wasm-dir <dir>]
+           [--now YYYY-MM-DD] [--format text|json|junit]
+           [--validation-dir <dir>] [--wasm-dir <dir>]
            [--group ...] [--changed-files ...] [-f ...] [--context repository|platform]
 ```
 
 - Inputs and scope options are those of spec 001. `Gateway` is a platform kind, so it is accepted only from a platform input. The output depends on the content of the resources, never on the names or places of their files.
 
-- One run renders one gateway in one environment, and one of its bundles if it has several (spec 011). `--gateway` is the `metadata.name` of a `Gateway` among the platform inputs. It can be left out if there is exactly one; with several, the run ends with exit code 2 and lists their names (decided, Andreas, 2026-12-23). An unknown name in `--gateway` or `--env`, or no `Gateway` at all, is exit code 2 as well, like an unknown `--env` in spec 001. `-o` and `--validation-dir` must not exist or must be empty (exit code 2).
-- `render` first runs all checks of specs 001 and 002 on every slice and writes nothing if there is an error.
-- With `--group`, `--changed-files`, `-f` or `--context platform` the result is a preview with `partial: true` (spec 005).
-- No network, no Git, no secret store. Output formats and exit codes as in spec 001.
+- **Options.** `--env` and `-o` (long form `--output`) are required, and `--env` names exactly one environment. `--wasm-dir` needs `--validation-dir`. An empty value of `--gateway`, `--bundle`, `-o`, `--validation-dir` or `--wasm-dir` is invalid, so that an unset variable in a pipeline does not choose something else. `--now` is the reference date (spec 002), by default today in UTC; a pipeline passes the date of the commit. `--base` and `--strict` do not exist here: only an error decides whether something is written (decided, Andreas, 2026-12-27).
+- **Order of usage errors:** as in spec 001. In step 1, `--gateway`, `--bundle`, `-o`, `--validation-dir` and `--wasm-dir` come after `--context`, in this order; a missing `--env` or `-o` counts at its place, and `--wasm-dir` without `--validation-dir` at `--wasm-dir`. In step 3, the directories of `-o`, `--validation-dir` and `--wasm-dir` stand in the place of `--base`. In step 6, the gateway and then the bundle come after `--env`. After step 7 come a module that is missing in `--wasm-dir` and then a file that cannot be written, both only if no finding is an error (decided, Andreas, 2026-12-27).
+- **Gateway and bundle.** One run renders one gateway in one environment, and one of its bundles if it has several (spec 011). `--gateway` is the `metadata.name` of a `Gateway` and can be left out if the inputs, with those of `-f`, hold exactly one, and `--bundle` if the gateway has no `bundles` or only one entry (decided, Andreas, 2026-12-23). The only entry is taken, and the manifest names it. A missing or unknown name is exit code 2, and so are no `Gateway` at all, a bundle for a gateway without `bundles`, and an unknown `--env` (spec 001). The line lists the names, sorted by name:
+
+  ```text
+  gwr: no Gateway is among the inputs, so there is nothing to render
+  gwr: --gateway is required: the inputs hold the gateways external, internal
+  gwr: unknown value "mian" for --gateway: the inputs hold the gateway main
+  gwr: --bundle is required: gateway main has the bundles finance, sales
+  gwr: unknown value "finanze" for --bundle: gateway main has the bundles finance, sales
+  gwr: unknown value "finance" for --bundle: gateway main has no bundles
+  ```
+
+  A name exists if it can be read, also if the load stage leaves the resource out, as for `gwr gateway list`. If a finding leaves out the `Gateway`, its `bundles` or the `Environment`, the run ends with that finding and exit code 1; if `bundles` is no map, every name for `--bundle` is accepted for this reason. Control characters in a name are written as in the text output of spec 001 (decided, Andreas, 2026-12-27).
+- **Checks.** `render` first runs the checks of `gwr validate --env <env>` on every slice, and writes nothing if it reports an error (exit code 1). Code, place and message are those of `validate`. It reports:
+  - what occurs in a route chain of an API that it renders;
+  - what lies in a platform resource, except a `Ruleset`, an exemption from a rule (spec 008), another `Gateway`, another `Environment`, and a `GatewayOverride` for another gateway, environment or bundle that exists. An override for a name that does not exist counts, because the misspelt name can mean this one;
+  - what lies in a group whose APIs the gateway, or the bundle, can contain by its path, except in its `rulesets`, in its overrides for the environment or for one that does not exist, and in the contracts for its APIs. Without `apis.groups` and `bundles` this is every group;
+  - every other error that `gwr explain` lists for an API that it renders, or for an API that is not resolved because of an error and is in one of these groups or, without `bundles`, matched by the selector;
+  - a finding about a file as a whole, e.g. `LOAD_YAML` or `FILE_UNUSED`, if the file could hold one of these (spec 002, Findings in explain).
+
+  A finding that involves two resources counts if one of the two does. Nothing else is reported or stops the run: an error in `sales` does not stop a gateway or a bundle that cannot contain `sales`. An API of these groups can therefore never be missing because of an error without a finding. Left to `gwr validate` are `GATEWAY_BUNDLE_MISSING`, `GATEWAY_BUNDLE_OVERLAP` and `GATEWAY_API_UNSERVED`, `GATEWAY_GROUP_NOT_LISTED` for a group that no item of the bundle contains, and a contract for a group that does not exist, whose client gets `403 no_contract`. If `render` does not know the gateway, the bundle or the environment, and no finding says why, it ends with an internal error (decided, Andreas, 2026-12-27).
+- **Preview.** With `--group`, `--changed-files`, `-f` or `--context platform` the result is a preview with `partial: true` (spec 005), also if it holds everything.
+  - `--group` and `--changed-files` limit what is rendered to the APIs of the groups that they select, as if the gateway, or the bundle, contained no other group. Several of them add up. `--changed-files` selects a group if the group itself, its override for the environment or a contract for one of its APIs is in scope for the environment (spec 001), so a change of a group also selects the groups for whose APIs its clients have contracts. A group that was deleted has nothing to render. The files `rds/<group>.yaml` of these groups are the same as without the option.
+  - `-f` and `--context platform` limit nothing. The first adds or replaces resources, and everything is rendered with them, as `explain` does. With the second, everything that is loaded is rendered, and a contract whose client is not loaded is left out (spec 002).
+  - The checks follow what is rendered, see Checks; the findings of the gateway itself still count.
+  - A preview without an API, e.g. for an empty list of changed files or for a group that the bundle does not contain, is rendered like a gateway without an API (exit code 0) (decided, Andreas, 2026-12-27).
+- **Output.** The findings go to standard output in the format of `--format`, as in spec 001, also if there are none. `files` counts the resource files that hold something whose findings count (see Checks), and every `-f` input, so no file looks checked that is not. In place of the parenthesis of spec 001, the summary line says what was rendered, with `; partial` for a preview and without `bundle` if the gateway has none:
+
+  ```text
+  0 errors, 1 warning in 214 files (gateway: main; bundle: finance; environment: prod; partial)
+  ```
+
+  The JUnit suite and its test cases have the name `gwr render`. Standard error holds only the line of exit code 2. With exit code 1 or 2 nothing is written, neither to `-o` nor to `--validation-dir`. The report comes last; if it cannot be written, the files are removed again (exit code 2). Warnings and `info` findings never stop the run. `render` does not name the overrides that it merged; `gwr workload render` does (spec 011) (decided, Andreas, 2026-12-27).
+- **Directories.** `-o` and `--validation-dir` must not exist or must be empty. `.` and `..` in them are resolved in the text (spec 001), missing directories above them are created, and a link to a directory is followed. Neither may be or lie in the other, because the check files are not part of the bundle. This is judged with links resolved, and paths that differ only in the letter case count as the same on every system. Otherwise the run ends with exit code 2, before it reads a file below an input (decided, Andreas, 2026-12-27).
+- **Writing.** `render` writes the bundle only after all checks, directly into the directory and `bundle.json` as the last file of all. Files have the mode 0644 and directories 0755, less the umask of the process; there are no links. A file that exists already when it is to be written, or that cannot be written, ends the run with exit code 2; then, and after an error that only the finished bundle shows, `render` removes every file and directory that this run wrote, and nothing else. A run that is killed leaves a directory without `bundle.json`: `render` refuses it because it is not empty, and `gwr bundle` because the manifest is missing (decided, Andreas, 2026-12-27).
+- No network, no Git, no secret store. Exit codes as in spec 001.
 
 ## Findings
 
