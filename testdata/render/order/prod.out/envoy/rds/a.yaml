@@ -1,0 +1,51 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "a"
+    "virtual_hosts":
+      - "domains":
+          - "c3.example.com"
+        "name": "a---b"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "a:b"
+            "name": "a:b default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---a---b"
+              "host_rewrite_literal": "c.internal"
+              "timeout": "15s"
+      - "domains":
+          - "c2.example.com"
+        "name": "a---b-c"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "a:b-c"
+            "name": "a:b-c default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---a---b-c"
+              "host_rewrite_literal": "c.internal"
+              "timeout": "15s"

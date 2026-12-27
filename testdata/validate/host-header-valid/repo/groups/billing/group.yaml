@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: billing@example.com
+  apis:
+    a:
+      host: a.example.com
+      upstream: https://a.internal
+      hostHeader: rewrite
+    b:
+      host: b.example.com
+      upstream: https://b.internal
+      hostHeader: preserve
+    c:
+      host: c.example.com
+      upstream: https://c.internal

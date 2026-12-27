@@ -1,0 +1,26 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "sales--orders"
+    "virtual_hosts":
+      - "domains":
+          - "orders.example.com"
+        "name": "sales--orders---orders"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "sales/orders:orders"
+            "name": "sales/orders:orders default"
+            "route":
+              "cluster": "upstream---sales--orders---orders"
+              "timeout": "15s"

@@ -29,3 +29,4 @@ changes
 findings
 groups/billing/group.yaml:15:7: warning RESOLVE_CONTRACTS_UNENFORCED apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on 2 routes (first: billing:invoices GET /a\nb) (in prod)
 groups/billing/group.yaml:17:9: error LOAD_NAME apis.invoices.plans: key "line\nbreak" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
+groups/billing/group.yaml:21:17: error API_ROUTE_PATH apis.invoices.routes[0].path: must not hold "\n"; a path holds only letters, digits and - . _ ~ between its slashes

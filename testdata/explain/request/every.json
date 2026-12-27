@@ -127,7 +127,7 @@
             },
             {
               "route": {
-                "path": "/exact/"
+                "path": "/exact"
               },
               "instances": [
                 {

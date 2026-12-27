@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_ENVOY_VERSION",
+      "severity": "error",
+      "file": "platform/gateways/g0.yaml",
+      "line": 7,
+      "column": 19,
+      "message": "envoy.image: the tag must be v and a release version, such as v1.40.2"
+    },
+    {
+      "code": "RENDER_ENVOY_VERSION",
+      "severity": "error",
+      "file": "platform/gateways/g1.yaml",
+      "line": 7,
+      "column": 19,
+      "message": "envoy.image: the tag must be v and a release version, such as v1.40.2"
+    },
+    {
+      "code": "RENDER_ENVOY_VERSION",
+      "severity": "error",
+      "file": "platform/gateways/g2.yaml",
+      "line": 7,
+      "column": 19,
+      "message": "envoy.image: the tag must be v and a release version, such as v1.40.2"
+    },
+    {
+      "code": "RENDER_ENVOY_VERSION",
+      "severity": "error",
+      "file": "platform/gateways/g3.yaml",
+      "line": 7,
+      "column": 19,
+      "message": "envoy.image: the tag must be v and a release version, such as v1.40.2"
+    },
+    {
+      "code": "RENDER_ENVOY_VERSION",
+      "severity": "error",
+      "file": "platform/gateways/g4.yaml",
+      "line": 7,
+      "column": 19,
+      "message": "envoy.image: the tag must be v and a release version, such as v1.40.2"
+    },
+    {
+      "code": "RENDER_ENVOY_VERSION",
+      "severity": "error",
+      "file": "platform/gateways/g5.yaml",
+      "line": 7,
+      "column": 19,
+      "message": "envoy.image: the tag must be v and a release version, such as v1.40.2"
+    },
+    {
+      "code": "RENDER_ENVOY_VERSION",
+      "severity": "error",
+      "file": "platform/gateways/g6.yaml",
+      "line": 7,
+      "column": 19,
+      "message": "envoy.image: the tag must be v and a release version, such as v1.40.2"
+    },
+    {
+      "code": "RENDER_ENVOY_VERSION",
+      "severity": "error",
+      "file": "platform/gateways/g7.yaml",
+      "line": 7,
+      "column": 19,
+      "message": "envoy.image: the tag must be v and a release version, such as v1.40.2"
+    }
+  ],
+  "summary": {
+    "errors": 8,
+    "warnings": 0,
+    "files": 13
+  }
+}

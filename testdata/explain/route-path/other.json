@@ -1,0 +1,31 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:payments",
+          "labels": {
+            "gatewright.org/api": "payments",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [],
+              "request": [],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

@@ -1,0 +1,28 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "a"
+    "virtual_hosts":
+      - "domains":
+          - "a.example.com"
+        "name": "a---a"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "a:a"
+            "name": "a:a default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---a---a"
+              "host_rewrite_literal": "a.internal"
+              "timeout": "15s"

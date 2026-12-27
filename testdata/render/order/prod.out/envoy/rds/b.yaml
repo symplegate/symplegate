@@ -1,0 +1,160 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "b"
+    "virtual_hosts":
+      - "domains":
+          - "b.example.com"
+        "name": "b---beta"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "DELETE|GET"
+              "path_separated_prefix": "/v1/items"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "b:beta"
+            "name": "b:beta DELETE,GET /v1/items"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---b---beta"
+              "host_rewrite_literal": "b.internal"
+              "timeout": "15s"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "POST"
+              "path_separated_prefix": "/v1/items"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "b:beta"
+            "name": "b:beta POST /v1/items"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---b---beta"
+              "host_rewrite_literal": "b.internal"
+              "timeout": "15s"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "PATCH|GET|PUT"
+              "path_separated_prefix": "/v2/items"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "b:beta"
+            "name": "b:beta PATCH,GET,PUT /v2/items"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---b---beta"
+              "host_rewrite_literal": "b.internal"
+              "timeout": "15s"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "GET"
+              "path_separated_prefix": "/v1"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "b:beta"
+            "name": "b:beta GET /v1"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---b---beta"
+              "host_rewrite_literal": "b.internal"
+              "timeout": "15s"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "PUT"
+              "path_separated_prefix": "/v1"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "b:beta"
+            "name": "b:beta PUT /v1"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---b---beta"
+              "host_rewrite_literal": "b.internal"
+              "timeout": "15s"
+          - "match":
+              "path_separated_prefix": "/v3"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "b:beta"
+            "name": "b:beta /v3"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---b---beta"
+              "host_rewrite_literal": "b.internal"
+              "timeout": "15s"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "b:beta"
+            "name": "b:beta /"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---b---beta"
+              "host_rewrite_literal": "b.internal"
+              "timeout": "15s"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "b:beta"
+            "name": "b:beta default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---b---beta"
+              "host_rewrite_literal": "b.internal"
+              "timeout": "15s"
+      - "domains":
+          - "z.example.com"
+        "name": "b---zeta"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "b:zeta"
+            "name": "b:zeta default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---b---zeta"
+              "host_rewrite_literal": "z.internal"
+              "timeout": "15s"

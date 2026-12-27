@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 19,
+      "message": "apis.invoices.hostHeader: must be one of rewrite, preserve"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "groups/sales/group.yaml",
+      "line": 11,
+      "column": 19,
+      "message": "apis.offers.hostHeader: must be one of rewrite, preserve"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

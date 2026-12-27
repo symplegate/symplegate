@@ -1,0 +1,6 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata: { group: shop, environment: test }
+spec:
+  apis:
+    cart: { hostHeader: preserve, upstream: http://cart.test.internal/v2 }

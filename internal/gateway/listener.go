@@ -1,0 +1,21 @@
+package gateway
+
+import "github.com/andreaseri/gatewright/internal/model"
+
+// Port returns the port of the public listener of a gateway (spec 011, The
+// Gateway kind).
+func Port(g *model.Gateway) uint32 {
+	if p := g.Listener.V.Port; p.Set() {
+		return uint32(p.V)
+	}
+	return 8080
+}
+
+// TrustedProxies returns the number of proxies in front of a gateway that
+// append to X-Forwarded-For.
+func TrustedProxies(g *model.Gateway) uint32 {
+	if p := g.Listener.V.TrustedProxies; p.Set() {
+		return uint32(p.V)
+	}
+	return 1
+}

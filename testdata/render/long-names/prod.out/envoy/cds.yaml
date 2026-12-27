@@ -1,0 +1,32 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "circuit_breakers":
+      "thresholds":
+        - "max_connections": 4294967295
+          "max_pending_requests": 4294967295
+          "max_requests": 4294967295
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "hcm---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb--ccccccccccccccccccccccccccccccccccccccccccccccccccccccc-7ffc6f2056d1"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "envoy_internal_address":
+                    "server_listener_name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb--ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc-16a5be63da70"
+    "name": "hcm---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb--ccccccccccccccccccccccccccccccccccccccccccccccccccccccc-7ffc6f2056d1"
+    "type": "STATIC"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb--cccccccccccccccccccccccccccccccccccccccccccccccccc-7cecc752e601"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "long.internal"
+                    "port_value": 80
+    "name": "upstream---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb--cccccccccccccccccccccccccccccccccccccccccccccccccc-7cecc752e601"
+    "type": "STRICT_DNS"

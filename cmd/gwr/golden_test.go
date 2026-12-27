@@ -275,23 +275,31 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 	}
 }
 
-// The codes in the tables of specs 001 and 002, and the codes GATEWAY_* in
-// those of specs 003 and 011, are the codes gwr defines, so a code that a
-// spec names but no rule reports, or one that gwr reports but no spec lists,
-// fails (acceptance criterion 2 of specs 001 and 002).
+// later are the codes in the tables of specs 003 and 011 that a later part of
+// the renderer or of the workload adds.
+var later = []finding.Code{
+	"DEF_ADAPTER_UNKNOWN", "DEF_ADAPTER_SCHEMA", "DEF_NEEDS",
+	"RENDER_ORDER", "RENDER_CONFLICT", "RENDER_CREDENTIAL_TARGET", "RENDER_CONFIG_SIZE", "RENDER_SERVICE_ADDRESS",
+	"RENDER_SUBSCRIPTIONS", "RENDER_SERVICE_BUDGET",
+	"WORKLOAD_SECRET_STORE", "WORKLOAD_ENV_SIZE",
+}
+
+// The codes in the tables of specs 001, 002, 003 and 011 are the codes gwr
+// defines, except those that come later, so a code that a spec names but no
+// rule reports, or one that gwr reports but no spec lists, fails (acceptance
+// criterion 2 of specs 001 and 002).
 func TestSpecCodesAreDefined(t *testing.T) {
 	row := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| (error|warning|info) \\|")
 	inSpec := map[finding.Code]string{}
 	for _, spec := range []struct {
-		dir    string
-		prefix string
-		codes  int
-	}{{"001-resource-model", "", 56}, {"002-policy-resolution", "", 32}, {"003-renderer", "GATEWAY_", 2}, {"011-workload", "GATEWAY_", 12}} {
+		dir   string
+		codes int
+	}{{"001-resource-model", 56}, {"002-policy-resolution", 32}, {"003-renderer", 14}, {"011-workload", 14}} {
 		data, err := os.ReadFile("../../specs/" + spec.dir + "/spec.md")
 		if err != nil {
 			t.Fatal(err)
 		}
-		rows := slices.DeleteFunc(row.FindAllStringSubmatch(string(data), -1), func(m []string) bool { return !strings.HasPrefix(m[1], spec.prefix) })
+		rows := row.FindAllStringSubmatch(string(data), -1)
 		if len(rows) != spec.codes {
 			t.Errorf("%s lists %d codes, want %d", spec.dir, len(rows), spec.codes)
 		}
@@ -311,8 +319,13 @@ func TestSpecCodesAreDefined(t *testing.T) {
 		}
 	}
 	for code, spec := range inSpec {
-		if !defined[code] {
+		if !defined[code] && !slices.Contains(later, code) {
 			t.Errorf("%s of %s is not defined", code, spec)
+		}
+	}
+	for _, code := range later {
+		if defined[code] || inSpec[code] == "" {
+			t.Errorf("%s is defined or in no table, so it does not come later", code)
 		}
 	}
 }

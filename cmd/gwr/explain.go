@@ -143,8 +143,8 @@ func runExplain(cmd *cobra.Command, fl explainFlags, args []string) error {
 	return nil
 }
 
-// methodPattern is the form of an item of methods in the schema of a Group.
-var methodPattern = regexp.MustCompile(`^[A-Z]+(?:-[A-Z]+)*$`)
+// methodPattern is that of an item of methods in the schema of a Group.
+var methodPattern = regexp.MustCompile(`^(?:ACL|BIND|CHECKOUT|COPY|DELETE|GET|HEAD|LINK|LOCK|MERGE|MKACTIVITY|MKCALENDAR|MKCOL|MOVE|MSEARCH|NOTIFY|OPTIONS|PATCH|POST|PROPFIND|PROPPATCH|PURGE|PUT|REBIND|REPORT|SEARCH|SOURCE|SUBSCRIBE|TRACE|UNBIND|UNLINK|UNLOCK|UNSUBSCRIBE)$`)
 
 // parseRequest reads the arguments: their number first, then the API, the
 // method and the path.
@@ -172,7 +172,7 @@ func parseRequest(args []string, binding bool) (validate.Request, error) {
 	}
 	req.Method = args[1]
 	if !methodPattern.MatchString(req.Method) {
-		return req, fmt.Errorf("invalid method %q: want one in upper case, such as POST", args[1])
+		return req, fmt.Errorf("invalid method %q: want one that Envoy accepts, in upper case, such as POST", args[1])
 	}
 	path, err := requestPath(args[2])
 	if err != nil {
@@ -189,7 +189,7 @@ func requestPath(v string) (string, error) {
 	if !strings.HasPrefix(path, "/") {
 		return "", fmt.Errorf(`invalid path %q: want one that starts with "/"`, v)
 	}
-	for _, bad := range []string{"%", "#", `\`, "//"} {
+	for _, bad := range []string{"%", "#", ";", `\`, "//"} {
 		if strings.Contains(path, bad) {
 			return "", fmt.Errorf("invalid path %q: want a normalized path, without %q", v, bad)
 		}

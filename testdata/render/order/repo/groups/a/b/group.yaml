@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: a/b }
+spec:
+  apis:
+    c:
+      host: c4.example.com
+      upstream: http://c.internal

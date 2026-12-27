@@ -1,0 +1,42 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: up }
+spec:
+  owner: team@example.com
+  apis:
+    upper:
+      host: upper.example.com
+      upstream: "https://Orders.Internal:443"
+    default-port:
+      host: default-port.example.com
+      upstream: "http://orders.internal:80/"
+    other-default:
+      host: other-default.example.com
+      upstream: "https://orders.internal:80"
+    ipv4:
+      host: ipv4.example.com
+      upstream: "http://10.20.0.5:9000"
+    ipv4-tls:
+      host: ipv4-tls.example.com
+      upstream: "https://10.20.0.5"
+    ipv6-tls:
+      host: ipv6-tls.example.com
+      upstream: "https://[2001:DB8:0::1]:8443/v1/"
+    localhost:
+      host: localhost.example.com
+      upstream: "http://localhost"
+    ipv4-mapped:
+      host: ipv4-mapped.example.com
+      upstream: "https://[::ffff:10.20.0.6]:8443"
+    long:
+      host: long.example.com
+      upstream: "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.long:8443"
+    path:
+      host: path.example.com
+      upstream: "http://orders.internal/api/v1"
+    path-slashes:
+      host: path-slashes.example.com
+      upstream: "http://orders.internal/api//v1//"
+    path-escape:
+      host: path-escape.example.com
+      upstream: "http://orders.internal/a%20b/$1/(x)"

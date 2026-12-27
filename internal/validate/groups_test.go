@@ -60,3 +60,30 @@ func TestValidOwner(t *testing.T) {
 		}
 	}
 }
+
+// Every ASCII character in the middle of a segment, one that is not ASCII,
+// and the order of the faults.
+func TestPathFault(t *testing.T) {
+	const good = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~/"
+	for c := rune(0); c <= 0x80; c++ {
+		path := "/a" + string(c) + "b"
+		if got, want := pathFault(path) == "", strings.ContainsRune(good, c); got != want {
+			t.Errorf("pathFault(%q) = %q", path, pathFault(path))
+		}
+	}
+	for path, want := range map[string]string{
+		"/": "", "/a": "", "/a/b": "", "/...": "", "/.a/a.": "",
+		"/a/":     `must not end with "/"`,
+		"//":      `must not hold "//"`,
+		"/a//":    `must not hold "//"`,
+		"/./{x}":  `must not hold the segment "."`,
+		"/{x}/..": `must not hold "{": a path is a prefix without templates`,
+		"/a}":     `must not hold "}": a path is a prefix without templates`,
+		"/a*/ ":   `must not hold "*": a path is a prefix without wildcards`,
+		"/\u00a0": `must not hold "\u00a0"; a path holds only letters, digits and - . _ ~ between its slashes`,
+	} {
+		if got := pathFault(path); got != want {
+			t.Errorf("pathFault(%q) = %q, want %q", path, got, want)
+		}
+	}
+}

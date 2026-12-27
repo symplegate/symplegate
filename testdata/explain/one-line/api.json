@@ -160,6 +160,14 @@
       "line": 17,
       "column": 9,
       "message": "apis.invoices.plans: key \"line\\nbreak\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 21,
+      "column": 17,
+      "message": "apis.invoices.routes[0].path: must not hold \"\\n\"; a path holds only letters, digits and - . _ ~ between its slashes"
     }
   ]
 }

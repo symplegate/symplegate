@@ -102,8 +102,8 @@ func TestPerformance(t *testing.T) {
 		fmt.Fprintf(&bundles, "    b%d: { groups: [t%d] }\n", i, i)
 		write(fmt.Sprintf("platform/gateways/main.b%d.yaml", i), fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: GatewayOverride\nmetadata: { gateway: main, bundle: b%d }\nspec: { replicas: 3 }\n", i))
 	}
-	image := "{ image: registry.example.com/x:1.0.0, digest: \"sha256:" + strings.Repeat("a", 64) + "\" }"
-	write("platform/gateways/main.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Gateway\nmetadata: { name: main }\nspec:\n  apis: { selector: {} }\n  bundle: { repository: registry.example.com/bundles, allowedSources: [registry.internal] }\n  envoy: "+image+"\n  agent: "+image+"\n  bundles:\n"+bundles.String())
+	digest := ", digest: \"sha256:" + strings.Repeat("a", 64) + "\" }"
+	write("platform/gateways/main.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Gateway\nmetadata: { name: main }\nspec:\n  apis: { selector: {} }\n  bundle: { repository: registry.example.com/bundles, allowedSources: [registry.internal] }\n  envoy: { image: envoyproxy/envoy:v1.40.2"+digest+"\n  agent: { image: registry.example.com/agent:1.0.0"+digest+"\n  bundles:\n"+bundles.String())
 	for _, env := range []string{"prod", "stage", "test"} {
 		write("platform/gateways/main."+env+".yaml", "apiVersion: gatewright.org/v1alpha1\nkind: GatewayOverride\nmetadata: { gateway: main, environment: "+env+" }\nspec: { resources: { envoy: { memory: 2Gi } } }\n")
 	}

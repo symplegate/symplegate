@@ -1,0 +1,105 @@
+{
+  "findings": [
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 17,
+      "message": "apis.invoices.routes[0].path: must not hold \" \"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 17,
+      "message": "apis.invoices.routes[1].path: must not hold \"%\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 17,
+      "message": "apis.invoices.routes[2].path: must not hold \":\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 17,
+      "message": "apis.invoices.routes[3].path: must not hold \"$\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 17,
+      "message": "apis.invoices.routes[4].path: must not hold \"ü\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 17,
+      "column": 17,
+      "message": "apis.invoices.routes[5].path: must not hold \";\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 17,
+      "message": "apis.invoices.routes[6].path: must not hold \"|\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 17,
+      "message": "apis.invoices.routes[7].path: must not hold \"\\\\\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 20,
+      "column": 17,
+      "message": "apis.invoices.routes[8].path: must not hold \"?\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 21,
+      "column": 17,
+      "message": "apis.invoices.routes[9].path: must not hold \"#\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 17,
+      "message": "apis.invoices.routes[10].path: must not hold \"@\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    },
+    {
+      "code": "API_ROUTE_PATH",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 17,
+      "message": "apis.invoices.routes[11].path: must not hold \"\\n\"; a path holds only letters, digits and - . _ ~ between its slashes"
+    }
+  ],
+  "summary": {
+    "errors": 12,
+    "warnings": 0,
+    "files": 3
+  }
+}

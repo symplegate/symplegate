@@ -348,8 +348,8 @@ func unscoped(args []string) (rest, piped []string, scoped bool) {
 }
 
 // markers are values that must never appear in any output: one for free
-// text, one in the form of an HTTP method.
-var markers = []string{"zx81q", "ZXQMARK"}
+// text, one that is an HTTP method.
+var markers = []string{"zx81q", "MKCALENDAR"}
 
 // leakBase is a valid configuration the leak documents refer to.
 var leakBase = map[string]string{
@@ -364,7 +364,7 @@ var leakBase = map[string]string{
 // holds a marker in the value it is about or next to it; no marker is in a
 // name, a reference, a version or a date, which messages may quote.
 func TestSchemaFindingsNeverQuoteValues(t *testing.T) {
-	const m, method = "zx81q", "ZXQMARK"
+	const m, method = "zx81q", "MKCALENDAR"
 	const def = "  interface: {category: traffic, directions: [request], capabilities: [], configSchema: {}}\n"
 	docs := []struct {
 		kind, file, doc string
@@ -378,7 +378,7 @@ func TestSchemaFindingsNeverQuoteValues(t *testing.T) {
 		{"min items", "platform/n6.yaml", "kind: PolicyDefinition\nmetadata: {name: n6, version: 1.0.0}\nspec:\n  interface: {category: traffic, directions: [], capabilities: [], configSchema: {description: " + m + "-text}}\n  implementation: {type: envoy, filter: " + m + "-filter}\n", []string{"5:46 interface.directions: must not be empty"}},
 		{"min properties", "platform/n7.yaml", "kind: Ruleset\nmetadata: {name: n7}\nspec: {description: " + m + "-text, selector: {}, enforce: all, rules: {}}\n", []string{"4:68 rules: must not be empty"}},
 		{"minimum", "platform/n8.yaml", "kind: PolicyDefinition\nmetadata: {name: n8, version: 1.0.0}\nspec:\n" + def + "  implementation: {type: extProc, service: s, timeout: 1s, onFailure: deny, local: {image: registry.internal/" + m + ":1.0.0, digest: sha256:" + strings.Repeat("a", 64) + ", resources: {cpu: -1}}}\n", []string{"6:221 implementation.local.resources.cpu: must be greater than 0"}},
-		{"unique items", "groups/n9.yaml", "kind: Group\nmetadata: {name: n9}\nspec:\n  owner: a@example.com\n  apis:\n    x:\n      host: n9.example.com\n      upstream: https://x.internal\n      routes:\n        - {path: /a, methods: [" + method + ", " + method + "]}\n", []string{"11:41 apis.x.routes[0].methods[1]: the same as apis.x.routes[0].methods[0]"}},
+		{"unique items", "groups/n9.yaml", "kind: Group\nmetadata: {name: n9}\nspec:\n  owner: a@example.com\n  apis:\n    x:\n      host: n9.example.com\n      upstream: https://x.internal\n      routes:\n        - {path: /a, methods: [" + method + ", " + method + "]}\n", []string{"11:44 apis.x.routes[0].methods[1]: the same as apis.x.routes[0].methods[0]"}},
 		{"required", "platform/n10.yaml", "kind: Environment\nmetadata: {name: n10}\nspec:\n  secretStore: {type: vault, pathPrefix: " + m + "-prefix}\n", []string{"5:23 secretStore: address is required with this type", "5:23 secretStore: auth is required with this type"}},
 		{"dependent required", "platform/n11.yaml", "kind: Exemption\nmetadata: {name: n11}\nspec: {ref: gwr-rate-limit, reason: " + m + "-reason, scope: {api: a:x}, expires: 2027-09-30}\n", []string{"4:13 spec: mode is required with ref"}},
 		{"additional properties", "groups/n12.yaml", "kind: Group\nmetadata: {name: n12}\nspec:\n  owner: a@example.com\n  color: " + m + "-color\n", []string{"6:3 color: unknown field"}},

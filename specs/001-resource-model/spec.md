@@ -220,7 +220,8 @@ spec:
 | `clients.<name>.credential.path` | no | overrides the secret location; relative to `secretStore.pathPrefix`; default `<group-path>/<client>` (see Environment) |
 | `clients.<name>.credential.version` | no | pins the credential to one version of Vault KV version 2 (positive integer); without it the agent refreshes the newest value periodically, with it a rotation is a commit (spec 004) |
 | `apis.<name>.host` | yes | a lower-case DNS name without port, at most 253 characters; unique across all groups |
-| `apis.<name>.upstream` | yes | `http` or `https` URL with a host, an optional port and an optional path |
+| `apis.<name>.upstream` | yes | `http` or `https` URL with a host of at most 253 characters, an optional port and an optional path |
+| `apis.<name>.hostHeader` | no | `rewrite` (default) or `preserve`: the `Host` header that the backend gets (spec 003, Routes); an override can change it only if `group.yaml` sets it (decided, Andreas, 2026-12-26) |
 | `apis.<name>.upstreamTls` | no | only with an `https` upstream: `{ clientCertificate?: { credential: <path>, version? }, ca?: <file> }`; `clientCertificate` is the certificate and key Envoy presents to the backend (mTLS), located in the secret store like a client's credential; `ca` is the path of a PEM file (see Files) that the backend's certificate must chain to; both may differ per environment (S-07, proposal, spec 004) |
 | `apis.<name>.description` | no | one or two sentences |
 | `apis.<name>.docs` | no | `https` URL of the documentation |
@@ -231,8 +232,10 @@ spec:
 | `apis.<name>.labels` | no | free labels (keys and values with the name pattern), used by binding and gateway selectors; optionally checked by a `LabelDefinition` (spec 002); keys of the form `gatewright.org/<name>` are accepted here and reported by spec 002 (`LABEL_RESERVED`) |
 | `apis.<name>.plans` | no | map of plan name to `{ rateLimit }` |
 | `apis.<name>.policies` | no | policy entries, see below |
-| `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix and starts with `/` (further rules: `API_ROUTE_PATH`, spec 003); `methods` are unique, in upper case and not empty; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
+| `apis.<name>.routes` | no | list of `{ path, methods?, policies?, drop? }`; `path` is a prefix and starts with `/` (further rules: `API_ROUTE_PATH`, spec 003); `methods` are unique, not empty and among the methods below; `drop` lists ids of the API's policies that the route leaves out (spec 002) |
 | `policies`, `policyBindings`, `exemptions`, `rulesets` | no | maps of name to the `spec` of `Policy`, `PolicyBinding`, `Exemption`, `Ruleset`; keys are named after the kind |
+
+**HTTP methods** (decided, Andreas, 2026-12-27). `methods` may list `ACL`, `BIND`, `CHECKOUT`, `COPY`, `DELETE`, `GET`, `HEAD`, `LINK`, `LOCK`, `MERGE`, `MKACTIVITY`, `MKCALENDAR`, `MKCOL`, `MOVE`, `MSEARCH`, `NOTIFY`, `OPTIONS`, `PATCH`, `POST`, `PROPFIND`, `PROPPATCH`, `PURGE`, `PUT`, `REBIND`, `REPORT`, `SEARCH`, `SOURCE`, `SUBSCRIBE`, `TRACE`, `UNBIND`, `UNLINK`, `UNLOCK`, `UNSUBSCRIBE`. These are the methods that Envoy's HTTP/1.1 parser accepts, without `CONNECT`. Any other one, e.g. `M-SEARCH` or `QUERY`, is `SCHEMA`: Envoy would answer it with `400` before it chooses a route (tested). The list can be widened later without breaking a configuration.
 
 #### Groups and references
 

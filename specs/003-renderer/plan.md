@@ -8,21 +8,24 @@ How `gwr render` is built. The spec in [spec.md](spec.md) is authoritative; this
 | --- | --- |
 | Envoy API types and their `Validate` | `github.com/envoyproxy/go-control-plane/envoy` v1.40.0, updated together with the pinned Envoy version |
 | Protobuf and JSON mapping | `google.golang.org/protobuf` |
-| YAML output | `go.yaml.in/yaml/v4`, as in spec 001 |
+| YAML output | a writer of our own, `internal/canonical`: `go.yaml.in/yaml/v4` sorts keys in its own way and folds long lines. The tests read the output back with it |
 
-Only `gwr` links the Envoy types; the agent does not (concept, "Layout of the Tool Repository"). The packages the renderer needs, i.e. `envoy/config/...` and `envoy/extensions/...`, depend neither on `net/http` nor on `crypto/tls` or `os/exec` (checked with v1.40.0), so `make guard-imports` stays valid for `gwr render`.
+Only `gwr` links the Envoy types; the agent does not (concept, "Layout of the Tool Repository"). The packages the renderer needs, i.e. `envoy/config/...` and `envoy/extensions/...`, depend neither on `net/http` nor on `crypto/tls` or `os/exec` (checked with v1.40.0), so `make guard-imports` stays valid for `gwr render`, with one exception: the generated Envoy types import `unsafe`, so the guard allows `unsafe`, but not `syscall`, in the modules `google.golang.org/protobuf`, `google.golang.org/genproto/googleapis/api`, `github.com/envoyproxy/go-control-plane/envoy`, `github.com/cncf/xds/go` and `cel.dev/expr`. No package imports `envoy/service/...`, which brings gRPC, `net/http` and `crypto/tls`; `gwr` writes the envelope `resources` itself.
 
 ## Module layout
 
 ```text
+internal/canonical/    # writes generic trees as canonical YAML (spec 005); knows neither Envoy nor
+                       # the model, so workload render uses it as well
+internal/gateway/      # which APIs a gateway or bundle serves, and its Envoy version; also used by validate
 internal/render/
-  render.go            # entry point: Render(models, gateway, environment, opts) (*Output, []Finding);
-                       # the models come from index.Build (spec 001) and resolve (spec 002)
-  gateway.go           # API selection, groups, trusted proxies; also used by validate
-  names.go             # resource names, shortening, uniqueness check
-  ingress.go           # public listener and route configuration, lifecycle headers, 410
-  group.go             # group listener, HCM settings
-  routes.go            # virtual hosts, matches, rewrites, preflight routes
+  render.go            # entry point: Slice(model) (*State, error), the files of one slice as a function
+                       # of its arguments, without access to files, time or environment
+  names.go             # resource names and shortening
+  upstream.go          # host, port, Host header and rewrite of an upstream URL
+  listeners.go         # public listener and group listeners, HCM settings
+  ingress.go           # public route configuration, lifecycle headers, 410
+  routes.go            # virtual hosts of a group, matches, rewrites, preflight routes
   slots.go             # slot assignment, splitting, per-route differences
   selfcheck.go         # reads the generated routes back and compares with the model
   clusters.go          # hairpin, upstreams, TLS, services, remote hosts
@@ -31,14 +34,16 @@ internal/render/
   slices.go            # one state per slice, differences
   manifest.go          # manifest fields; agent.minVersion from the feature table in internal/bundle (spec 004)
   validation.go        # self-contained bootstrap per slice, test values, no-op module
-  encode.go            # proto message to canonical YAML
+  encode.go            # packs and checks messages, writes them as canonical YAML
   adapter/adapter.go   # interface and registry
   filters/<name>/      # one package per built-in adapter with its JSON Schema
   custom/              # wasm.go, extproc.go, extauthz.go, document.go
-cmd/gwr/render.go      # cobra command
-testdata/render/       # one directory per test case, laid out like testdata/validate/
+cmd/gwr/render.go      # cobra command, with the last part of the renderer
+testdata/render/       # one directory per test case, see Testing
 test/e2e/render/       # tests with a running Envoy
 ```
+
+`internal/render` never imports `internal/validate`. Until the adapters, `upstreamTls` and the lifecycle are implemented, `Slice` returns an error for an API that needs one of them, so a policy is never left out silently.
 
 ## Adapter interface
 
@@ -80,9 +85,9 @@ type Result struct {
 
 ## Output
 
-1. Build proto messages per slice: `State{ Files map[string]proto.Message, Data, Artifacts, Services, Credentials }`.
+1. Build proto messages per slice: `State{ Files map[string][]Resource, Data, Artifacts, Services, Credentials }`. Every message, also one inside an `Any`, passes its `ValidateAll`, and an `Any` is packed deterministically.
 2. Run the self-check on the messages.
-3. Encode: `protojson` → generic tree → sorted YAML. `protojson` output is not stable by itself (spec 005), the generic tree removes the differences.
+3. Encode: `protojson` → generic tree → canonical YAML. `protojson` output is not stable by itself (spec 005), the generic tree removes the differences.
 4. Compare slices by encoded bytes and fill `schedule`.
 5. Write to a temporary directory next to the target and rename it, so an aborted run leaves nothing behind.
 
@@ -96,10 +101,10 @@ Slices are rendered in parallel. An API whose resolved model is the same object 
 
 ## Testing
 
-- **Golden tests:** `testdata/render/<case>/repo/` with `expected/` (rendered directory) or `expected.json` (findings), run with `--now 2027-01-15`.
+- **Golden tests:** `testdata/render/<case>/repo/`, and per run `<run>.args` with gateway, environment, bundle and date (`--now`, 2027-06-01 without it), `<run>.out/` with the rendered directory and `<run>.check.yaml` with the self-contained bootstrap. A file too many or too few fails, and so does a repository for which `gwr validate` reports an error. `GWR_UPDATE_GOLDEN=1` writes them. Until `gwr render` exists, the test calls the packages directly.
 - **Adapter tests:** table tests per adapter against golden filter configurations.
 - **Property tests:** generated chains with `drop`, exemptions and split instances; the self-check must hold, and no slot is used twice on a route. Names: generated group paths and API names never collide.
 - **Escaping:** fuzz test with values that contain `%`, regular expression characters, quotes and line breaks.
-- **`envoy --mode validate`** on the validation variant of every golden case, with the pinned Envoy binary, in CI.
+- **`envoy --mode validate`:** the function that builds the self-contained bootstrap is part of the core. `make envoy-validate` runs Envoy over every `*.check.yaml`, with the binary in `$ENVOY` or the pinned image, and over one with a wrong cluster name, which has to fail. It is a CI job of its own, because `make check` needs neither network nor Docker.
 - **End-to-end:** running Envoy with file xDS and small fake services (backend, JWKS, `ext_proc`, a Wasm test module). Covers all statements marked "tested" in the spec and acceptance criteria 6 to 15. The bootstrap for these tests is a fixture until spec 011 is implemented.
 - **Benchmark:** acceptance criterion 19.

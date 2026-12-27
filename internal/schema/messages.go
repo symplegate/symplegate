@@ -18,12 +18,12 @@ import (
 var forms = map[string]string{
 	"group.json#/$defs/name":                                         "a name of lower-case letters, digits and hyphens, at most 63 characters",
 	"group.json#/$defs/labelKey":                                     "a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/",
-	"group.json#/$defs/httpUrl":                                      "an http or https URL with a host, an optional port and an optional path",
+	"group.json#/$defs/httpUrl":                                      "an http or https URL with a host of at most 253 characters, an optional port and an optional path",
 	"group.json#/$defs/httpsUrl":                                     "an https URL with a host",
 	"group.json#/$defs/api/properties/host":                          "a lower-case DNS name without port, at most 253 characters",
 	"policy.json#/$defs/date":                                        "a date in the form YYYY-MM-DD that exists in the calendar",
 	"group.json#/$defs/route/properties/path":                        "a path that starts with /",
-	"group.json#/$defs/route/properties/methods/items":               "an HTTP method in upper case",
+	"group.json#/$defs/route/properties/methods/items":               "an HTTP method that Envoy accepts, in upper case",
 	"environment.json#/$defs/issuer":                                 "an https URL with a host, an optional port and an optional path",
 	"policy.json#/$defs/definitionRef":                               "a definition reference name, name@MAJOR or name@MAJOR.MINOR.PATCH: a name of lower-case letters, digits and hyphens, at most 63 characters, and a version without leading zeros",
 	"policydefinition.json#/$defs/version":                           "a version MAJOR.MINOR.PATCH of digits without leading zeros",
@@ -184,6 +184,9 @@ func describe(k jsonschema.ErrorKind, schemaURL string) string {
 	case *kind.MultipleOf:
 		return "must be a multiple of " + number(k.Want)
 	case *kind.Not:
+		if f, ok := forms[strings.TrimPrefix(schemaURL, base)]; ok {
+			return "must be " + f
+		}
 		if strings.HasPrefix(schemaURL, configURL) {
 			return "has a form that the configSchema rules out"
 		}

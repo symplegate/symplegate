@@ -6,7 +6,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint guard-imports golden-update check
+.PHONY: go-version build test lint guard-imports envoy-validate golden-update check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -31,9 +31,13 @@ lint: go-version
 guard-imports: go-version
 	@sh scripts/guard-imports.sh
 
-# Rewrites the expected files of the golden tests in testdata/validate and
-# testdata/explain.
+# Lets Envoy check what the renderer writes. It is no part of check, because
+# it needs the binary in $ENVOY, or Docker and the pinned image.
+envoy-validate:
+	@sh scripts/envoy-validate.sh
+
+# Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version
-	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Explain)?Golden$$' ./cmd/gwr
+	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Explain|GatewayList)?Golden$$' ./cmd/gwr ./internal/render
 
 check: lint test guard-imports

@@ -68,6 +68,7 @@ type API struct {
 	Lifecycle    Value[*Lifecycle]
 	Host         Value[string]
 	Upstream     Value[string]
+	HostHeader   Value[string]
 	UpstreamTLS  Value[*UpstreamTLS]
 	Labels       Value[map[string]Value[string]]
 	Plans        Value[map[string]*Plan]

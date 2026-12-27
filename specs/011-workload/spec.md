@@ -398,6 +398,8 @@ admin:
 bootstrap_extensions:
   - name: envoy.bootstrap.internal_listener                   # spec 003
     typed_config: { "@type": type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener }
+layered_runtime:
+  layers: [{ name: gwr, static_layer: { re2.max_program_size.error_level: 1000 } }]
 dynamic_resources:
   lds_config: { resource_api_version: V3, path_config_source: { path: /etc/envoy/generated/lds.yaml } }
   cds_config: { resource_api_version: V3, path_config_source: { path: /etc/envoy/generated/cds.yaml } }
@@ -421,6 +423,7 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 
 - The bootstrap reaches the agent as `GWR_ENVOY_BOOTSTRAP` (decided), written as JSON on one line, which is valid YAML. Envoy reads it only at startup, so every change is a rollout.
 - It is built from the types of `go-control-plane` and checked like the files of spec 003.
+- Envoy refuses a regular expression whose compiled size is over 100, and with it the whole route file. The expression for the `methods` of a route (spec 003) can be larger, so `layered_runtime` raises the limit to 1000 (tested) (decided, Andreas, 2026-12-27).
 - Hot restart is off, because a pod replaces Envoy with a new container.
 - **Log.** The arguments leave Envoy's log level at `info`, its default. The log lines of Wasm policies go through Envoy's log on standard error, and a higher level would drop them (spec 003). The level of these policies is `logging` in the `Gateway`, not an argument.
 - There are no statistics sinks. The monitoring system reads Envoy's metrics through the agent, see Metrics.
@@ -549,7 +552,6 @@ Tested with all of these settings: the pod starts and serves requests in a names
 
 | Code | Severity | Command | Rule |
 | --- | --- | --- | --- |
-| `RENDER_ENVOY_VERSION` | error | `workload render`, `render` | Envoy older than 1.39, or the tag is no version (spec 003) |
 | `GATEWAY_AGENT_VERSION` | error | all | the tag of `agent.image` is no release version |
 | `GATEWAY_PORT` | error | all | `listener.port` is 8081, 8082 or the port of a local service |
 | `GATEWAY_REPOSITORY_DUPLICATE` | error | all | two gateways have the same bundle repository, or one lies below the other |
@@ -572,6 +574,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 What the rules check in detail (decided, Andreas, 2026-12-26):
 
 - `GATEWAY_AGENT_VERSION`: a tag is a release version if it has the form of `metadata.version` of a `PolicyDefinition` (spec 001): `MAJOR.MINOR.PATCH` without `v`, leading zeros or a suffix. Every other tag, and an image without a tag, is this finding.
+- `RENDER_ENVOY_VERSION` (spec 003): the tag of `envoy.image` must be `v` and a release version `MAJOR.MINOR.PATCH` without leading zeros or a suffix, e.g. `v1.40.2`, and not older than the minimum of spec 003. A newer version is accepted. Every other tag, and an image without a tag, is this finding. Like `GATEWAY_AGENT_VERSION` it reads one field of the `Gateway`, so `validate` reports it as well.
 - `GATEWAY_PORT`: with n services of the bundle, the ports 8081, 8082 and 8091 to 8090 + n are taken.
 - `GATEWAY_ENVOY_MEMORY`, `GATEWAY_PORT`: a service that is unknown because of a finding, and for the memory one whose memory is unknown, is not counted. The number or the sum can then only be too small, so what is reported is always true.
 - `GATEWAY_SERVICE_UNKNOWN`: CPU and memory of an external service, one without `local`, have no effect. It is one finding per key, and it is not reported while the load stage leaves out a definition whose identity can be read or a `SCHEMA` finding leaves the `service` or `local` of one unknown.
@@ -586,6 +589,7 @@ For findings about a gateway, the `Gateway` takes the place of `group.yaml` and 
 
 | Code | Runs | Points to | Further places |
 | --- | --- | --- | --- |
+| `RENDER_ENVOY_VERSION` (spec 003) | gateway | the value of `envoy.image` | – |
 | `GATEWAY_AGENT_VERSION` | gateway | the value of `agent.image` | – |
 | `GATEWAY_PORT` | gateway | the value of `listener.port`; `policyContainers` takes part | – |
 | `GATEWAY_REPOSITORY_DUPLICATE` | gateway | the value of `bundle.repository`; involves two resources (spec 001) | – |

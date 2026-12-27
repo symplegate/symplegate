@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: dav }
+spec:
+  owner: team@example.com
+  apis:
+    files:
+      host: files.example.com
+      upstream: http://files.internal
+      routes:
+        - { path: /files, methods: [ACL, BIND, CHECKOUT, COPY, DELETE, GET, HEAD, LINK, LOCK, MERGE, MKACTIVITY, MKCALENDAR, MKCOL, MOVE, MSEARCH, NOTIFY, OPTIONS, PATCH, POST, PROPFIND, PROPPATCH, PURGE, PUT, REBIND, REPORT, SEARCH, SOURCE, SUBSCRIBE, TRACE, UNBIND, UNLINK, UNLOCK, UNSUBSCRIBE] }
+    other:
+      host: other.example.com
+      upstream: http://other.internal

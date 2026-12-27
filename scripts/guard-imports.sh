@@ -11,12 +11,15 @@
 # - only internal/load, which reads stored names, and mousetrap, which
 #   comes with cobra, import syscall or unsafe, and the one raw system call
 #   in the non-test Go files below cmd and internal is getattrlist on macOS;
+#   the generated types of Envoy and the Protobuf library may import unsafe,
+#   which they need for their descriptors, but not syscall;
 # - no binary links a function that starts a program or opens a socket.
 set -eu
 
 forbidden='net/http|crypto/tls|os/exec|plugin|golang\.org/x/(sys|net)(/.*)?'
 symbols='(os\.[Ss]tartProcess|syscall\.([Ff]orkExec|[Ee]xec|[Ss]tartProcess|[Cc]reateProcess|[Cc]reateProcessAsUser|[Ss]ocket|[Cc]onnect|[Cc]onnectEx)|syscall\.\(\*(Lazy)?Proc\)\.Call|net\.\(\*Dialer\)\.DialContext)(\.abi0)?'
-direct='github\.com/andreaseri/gatewright/internal/load (syscall|unsafe)|github\.com/inconshreveable/mousetrap (syscall|unsafe)'
+generated='google\.golang\.org/protobuf|google\.golang\.org/genproto/googleapis/api|github\.com/envoyproxy/go-control-plane/envoy|github\.com/cncf/xds/go|cel\.dev/expr'
+direct="github\.com/andreaseri/gatewright/internal/load (syscall|unsafe)|github\.com/inconshreveable/mousetrap (syscall|unsafe)|($generated)(/.*)? unsafe"
 
 fail=0
 links() {
