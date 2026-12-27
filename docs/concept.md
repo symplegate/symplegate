@@ -236,6 +236,21 @@ Decided (Andreas, 2026-12-21): every artifact can be signed and verified, option
 | R-13 | Central xDS control plane instead of files | Later |
 | R-14 | Hardened gateway pod: ServiceAccount token only for the agent, read-only root file systems, one UID per container | MVP (decided, open decision 3) |
 
+### Documentation
+
+A website for the users of Gatewright, published with GitHub Pages (requested by Andreas, 2026-12-27). The IDs and phases are a proposal; structure, pages and build are in [spec 012](../specs/012-documentation-site/spec.md). Decided (Andreas, 2026-12-27): documentation and other prose follow the principles of William Zinsser's *On Writing Well*.
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| D-01 | Documentation website for users, written in the tool repository and published with GitHub Pages | MVP |
+| D-02 | One fixed form per type of page: tutorial, guide, concept, reference, policy page | MVP |
+| D-03 | Reference pages generated from the sources: commands, JSON Schemas, finding codes, policy definitions | MVP for commands, kinds and findings; with E-03 for policies |
+| D-04 | The site describes what exists; planned pages are outlines and are not published | MVP |
+| D-05 | Checks in CI: build, links, generated data, and examples whose commands and outputs are run | MVP |
+| D-06 | Search without an external service, and a text index for language models | MVP |
+| D-07 | Documentation per release | V1 |
+| D-08 | Prose follows the principles of *On Writing Well* (decided) | MVP |
+
 ## Draft: Standard Policy Format
 
 The format separates **what** a policy offers from **how** Envoy implements it. Teams see only the name and the configuration. The implementation can be swapped later without changing API definitions.
@@ -1301,6 +1316,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Reference Helm chart and Compose setup | YAML | chart as OCI artifact, Compose file | R-03, C-05 | open |
 | Pipeline templates | YAML | GitHub Action, GitLab CI template | G-11 | open |
 | Example configuration repository | YAML | examples and test fixture | – | – |
+| Documentation site | Markdown, Hugo | static site on GitHub Pages; serves the JSON Schemas for editors | D-01 to D-08, G-02, E-03 | [012](../specs/012-documentation-site/spec.md), draft |
 | End-to-end tests | Go, Docker | CI job against the pinned Envoy | chapter 12 | – |
 
 **Used, not built:** Envoy (official image, R-02), `envoyproxy/ratelimit` (T-02, T-03), Vault and cloud secret managers (S-03), an OCI registry, the OpenTelemetry Collector (O-06, O-07), OPA (A-08).
@@ -1404,6 +1420,7 @@ gatewright/
 ├── examples/config-repo/         # example configuration repository: platform/, groups/
 ├── test/e2e/                     # pinned Envoy, agent and validators, real requests
 ├── testdata/                     # golden tests (spec 001 plan)
+├── site/                         # documentation site for users: pages, examples, generated data (spec 012, proposal)
 ├── docs/                         # concept with all decisions, runtime
 ├── specs/                        # one directory per feature
 ├── third_party/jsonschema/       # JSON Schema library with one change (spec 001)
@@ -1501,3 +1518,4 @@ The first three items affect architecture and MVP the most.
 27. **Fixed repository layout or explicit inputs?** Decided (Andreas, 2026-12-22): explicit inputs. `gwr` prescribes no layout, because organizations differ in their structure and in their terms; the pipeline passes the files. Worked out in spec 001: `gwr` reads the files named with `--platform` and `--source [<group-path>=]<path>`, the content alone says what a resource is, and a bound source may define only its group and the groups below it, which keeps approval by `CODEOWNERS`. Still proposals: whether a source may stay unbound, and the details listed under Explicit Inputs Instead of a Fixed Layout. Rejected: the fixed layout of spec 001. Not pursued: lists of files inside the resources.
 28. **In which format do SOAP APIs get errors?** Decided (Andreas, 2026-12-23): the gateway always answers in the same format, JSON, also after WSDL validation (V-02). A policy of its own turns every error response into a valid SOAP fault (O-09), because SOAP clients do not read `application/problem+json`. It makes no difference between errors of policies and of the backend. Rejected: SOAP faults automatically with WSDL validation or for every API that names a `wsdl` document. See [spec 003](../specs/003-renderer/spec.md), section SOAP faults.
 29. **How are policies named?** Decided (Andreas, 2026-12-23): every policy that Gatewright ships has the reserved prefix `gwr-`, e.g. `gwr-jwt`, which own policies of an organization must not use. The name says what a policy does and not how it is built, is written in lower case with hyphens, contains no version, and is the same in definition, image, logs and metrics. Reason: standard and own definitions stand next to each other in the configuration repository (open decision 12), and `gwr` knows some of them by name, e.g. `gwr-rate-limit` for plans. Accepted drawback: longer names. Still proposals: the check in `gwr validate` and the names `gwr-size-limit` and `gwr-cors`. See Names of Policies.
+30. **How is the documentation site built, and when is it published?** The generator is decided (Andreas, 2026-12-27): Hugo with the theme Hextra, because the pair needs no Node or Python tool chain, the theme is pinned like a Go dependency, and search, dark mode and the parts of a home page come with it. Not chosen: Astro Starlight, Docusaurus, Material for MkDocs and Jekyll; the reasons and what a preview showed are in spec 012. When the site is published is open. Proposal: with GitHub Pages when the repository becomes public (open decision 8): a Pages site is public also if its repository is private, and a private repository needs a paid plan for it (documented, GitHub Docs). Until then every pull request builds and checks the site without deploying it.
