@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: sales }
+spec:
+  owner: team-sales@example.com
+  clients:
+    orders-app: {}
+    orders-batch: { clientId: "a${gwr:credential:x}" }

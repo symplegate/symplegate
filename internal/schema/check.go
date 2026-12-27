@@ -86,7 +86,47 @@ func Check(r *load.Resource) ([]Violation, error) {
 		return nil, err
 	}
 	c.report(ks, value, ve, bad)
+	c.reserved(r, c.root, nil)
 	return c.out, nil
+}
+
+// reservedText begins every placeholder that gwr writes into a bundle.
+const reservedText = "${gwr:credential:"
+
+// reserved reports every key and every value at or below location that holds
+// reservedText, because the agent would replace it with a secret (spec 001,
+// Common envelope). It adds nothing to what another finding is about.
+func (c *checker) reserved(r *load.Resource, n *source.Node, location []string) {
+	covers := func(l []string, value bool) bool {
+		return slices.ContainsFunc(c.out, func(v Violation) bool {
+			return !v.missing && hasPrefix(l, v.Location) && !(value && v.name)
+		})
+	}
+	switch n.Kind {
+	case source.Scalar:
+		if strings.Contains(n.Value, reservedText) && !r.BadName(n) {
+			c.add(location, n, "%s: must not contain %s, which only gwr writes", c.path(location), reservedText)
+		}
+	case source.Mapping:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			l := child(location, k.Value)
+			if strings.Contains(k.Value, reservedText) && !r.BadName(k) && !covers(l, false) {
+				c.addTo(location, l, k, "%s: the name must not contain %s, which only gwr writes", c.path(location), reservedText)
+				c.out[len(c.out)-1].Key = true
+				continue
+			}
+			if !covers(l, true) {
+				c.reserved(r, v, l)
+			}
+		}
+	case source.Sequence:
+		for i, item := range n.Content {
+			if l := child(location, strconv.Itoa(i)); !covers(l, true) {
+				c.reserved(r, item, l)
+			}
+		}
+	}
 }
 
 type checker struct {

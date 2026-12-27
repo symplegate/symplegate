@@ -1,12 +1,12 @@
 {
   "findings": [
     {
-      "code": "API_ROUTE_PATH",
+      "code": "SCHEMA",
       "severity": "error",
       "file": "groups/billing/group.yaml",
       "line": 12,
       "column": 17,
-      "message": "apis.invoices.routes[0].path: must not hold \"$\"; a path holds only letters, digits and - . _ ~ between its slashes"
+      "message": "apis.invoices.routes[0].path: must not contain ${gwr:credential:, which only gwr writes"
     }
   ],
   "summary": {
