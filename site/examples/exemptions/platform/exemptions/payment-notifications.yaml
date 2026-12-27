@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: payment-notifications
+spec:
+  ref: gwr-client-contract
+  binding: client-contract
+  scope:
+    api: billing:invoices
+    routes:
+      - path: /payments
+        methods: [POST]
+  mode: replace
+  replacement:
+    ref: webhook-signature@1
+  reason: The payment provider cannot send a client ID with its notifications
+  ticket: SEC-1234
+  expires: 2027-03-31

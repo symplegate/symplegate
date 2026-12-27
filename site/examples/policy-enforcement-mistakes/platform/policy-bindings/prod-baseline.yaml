@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: prod-baseline
+spec:
+  reason: Baseline for APIs reachable from outside
+  environments: [prod]
+  selector:
+    exposure: NotIn [internal]
+  require:
+    - ref: gwr-rate-limit@1
+      config:
+        requests: 1000
+        per: 1s
+  forbid:
+    capabilities: [logs-headers, logs-body]

@@ -1,76 +1,85 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PolicyBinding",
-  "description": "Requires, forbids or places policies for the APIs a selector matches (spec 002).",
+  "description": "Requires, forbids or moves policies for every API that its selector matches.",
+  "$comment": "Spec 002.",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "const": "gatewright.org/v1alpha1" },
-    "kind": { "const": "PolicyBinding" },
-    "metadata": { "$ref": "policy.json#/$defs/metadata" },
+    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "kind": { "description": "The kind of the resource: PolicyBinding.", "const": "PolicyBinding" },
+    "metadata": { "description": "The name of the binding, and its labels.", "$ref": "policy.json#/$defs/metadata" },
     "spec": {
+      "description": "Which APIs the binding selects, and what it requires, forbids or moves for them.",
       "type": "object",
       "additionalProperties": false,
       "required": ["selector", "reason"],
       "properties": {
-        "environments": { "$ref": "policy.json#/$defs/strings" },
-        "selector": { "$ref": "#/$defs/selector" },
+        "environments": { "description": "The environments in which the binding applies. Without it, all of them, and [] is none; a binding that sets it forms a level below those that do not.", "$ref": "policy.json#/$defs/strings" },
+        "selector": { "description": "The APIs that the binding applies to, by their labels. {} selects every API in its reach: all APIs for a platform binding, those of its group and the groups below for a group binding.", "$ref": "#/$defs/selector" },
         "require": {
+          "description": "Policies that the selected APIs get, and categories they must meet. Teams can tighten these policies, but only an exemption removes them.",
           "type": "array",
           "items": { "$ref": "#/$defs/requireEntry" }
         },
         "forbid": {
+          "description": "What the selected APIs may not use, by capability or by definition. It applies to all of their policies, also to those that another binding requires.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "capabilities": {
+              "description": "Capabilities that no policy of the selected APIs may have. A capability with when counts only while its setting is true.",
               "type": "array",
               "items": { "$ref": "policydefinition.json#/$defs/capabilityName" }
             },
             "definitions": {
+              "description": "Definitions that the selected APIs may not use: <name> for every version, or <name>@<major>.",
               "type": "array",
               "items": { "$ref": "policy.json#/$defs/definitionRef" }
             }
           }
         },
         "place": {
+          "description": "Moves the policies of some definitions to another phase for the selected APIs, without adding them. Only a platform binding may set it.",
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": ["ref", "phase"],
             "properties": {
-              "ref": { "$ref": "policy.json#/$defs/definitionRef" },
-              "phase": { "$ref": "policy.json#/$defs/phase" }
+              "ref": { "description": "The definition whose policies move: <name> for every version, or <name>@<major>.", "$ref": "policy.json#/$defs/definitionRef" },
+              "phase": { "description": "The phase they move to: one name for every direction, or a map with request and response.", "$ref": "policy.json#/$defs/phase" }
             }
           }
         },
-        "exemptible": { "type": "boolean" },
-        "reason": { "type": "string" }
+        "exemptible": { "description": "Whether an exemption can lift what the binding requires or forbids. Default true.", "type": "boolean" },
+        "reason": { "description": "Why the binding exists, in a sentence. gwr explain shows it with the binding.", "type": "string" }
       }
     }
   },
   "$defs": {
     "selector": {
-      "description": "Label keys to expressions; the expressions are checked by SELECTOR_SYNTAX.",
+      "description": "Selects APIs by their labels; all keys must match. A value is a label value, In [a, b], NotIn [a, b], Exists, DoesNotExist, or Under [sales] for gatewright.org/group.",
+      "$comment": "The expressions are checked by SELECTOR_SYNTAX.",
       "type": "object",
       "propertyNames": { "$ref": "group.json#/$defs/labelKey" },
       "additionalProperties": { "type": "string" }
     },
     "requireEntry": {
-      "description": "A policy entry, or a category with the definitions that satisfy it.",
+      "description": "A policy that the binding adds, with ref or policy, or a category that a policy from oneOf must meet.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "ref": { "$ref": "policy.json#/$defs/definitionRef" },
-        "policy": { "type": "string" },
-        "config": { "$ref": "policy.json#/$defs/config" },
-        "directions": { "$ref": "policy.json#/$defs/directions" },
-        "id": { "$ref": "group.json#/$defs/name" },
-        "phase": { "$ref": "policy.json#/$defs/phase" },
-        "category": { "$ref": "policydefinition.json#/$defs/category" },
+        "ref": { "description": "The policy definition to add, as <name>@<major> for its highest version with that major, or <name>@<major>.<minor>.<patch> for exactly that version.", "$ref": "policy.json#/$defs/definitionRef" },
+        "policy": { "description": "The name of a named policy to add. A group binding looks for it in its group, then in the groups above it, then on the platform; a platform binding looks only on the platform.", "type": "string" },
+        "config": { "description": "The settings of the policy, checked against the configSchema of its definition. Lower levels can change a value only as x-merge in the configSchema allows.", "$ref": "policy.json#/$defs/config" },
+        "directions": { "description": "The directions in which the policy runs, a subset of those of its definition or named policy. Without it, or with [], all of them.", "$ref": "policy.json#/$defs/directions" },
+        "id": { "description": "Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with gwr-.", "$ref": "group.json#/$defs/name" },
+        "phase": { "description": "The phase in which the policy runs: one name for every direction, or a map with request and response. Only a platform binding may set it.", "$ref": "policy.json#/$defs/phase" },
+        "category": { "description": "A category that every route of the selected APIs must have a policy of, from oneOf. Such an entry adds no policy.", "$ref": "policydefinition.json#/$defs/category" },
         "oneOf": {
+          "description": "The definitions that meet the category, as <name>@<major> or <name>@<major>.<minor>.<patch>. Each of them must have that category.",
           "type": "array",
           "items": { "$ref": "policy.json#/$defs/definitionRef" }
         }

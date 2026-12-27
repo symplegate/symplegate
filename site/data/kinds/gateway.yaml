@@ -1,0 +1,322 @@
+kind: Gateway
+apiVersion: gatewright.org/v1alpha1
+description: 'A gateway: the APIs it serves, its bundles, and the images and resources of its pods. gwr accepts it only from a platform input.'
+levels:
+- path: ''
+  fields:
+  - name: apiVersion
+    type:
+    - text: '"gatewright.org/v1alpha1"'
+    required: true
+    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+  - name: kind
+    type:
+    - text: '"Gateway"'
+    required: true
+    description: 'The kind of the resource: Gateway.'
+  - name: metadata
+    type:
+    - text: object
+      level: metadata
+    required: true
+    description: The name of the gateway, and labels for information.
+  - name: spec
+    type:
+    - text: object
+      level: spec
+    required: true
+    description: The APIs that the gateway serves, its bundles, and what its pods need.
+- path: metadata
+  fields:
+  - name: name
+    type:
+    - text: string
+    required: true
+    description: The name of the gateway, which gwr render takes with --gateway. It has lower-case letters, digits and hyphens, at most 63 characters, but never two hyphens in a row.
+  - name: labels
+    type:
+    - text: map of string
+    required: false
+    description: Labels for information, key to value. Selectors do not read them; they match the labels of APIs.
+- path: spec
+  fields:
+  - name: apis
+    type:
+    - text: object
+      level: spec.apis
+    required: true
+    description: Which APIs the gateway serves. A GatewayOverride cannot change it.
+  - name: bundles
+    type:
+    - text: map of object
+      level: spec.bundles.<name>
+    required: false
+    description: The bundles of the gateway by name, each with the groups it contains. Without it, the gateway has one bundle; with it, every API that the gateway serves must be in a bundle.
+  - name: policyContainers
+    type:
+    - text: list of string
+    required: false
+    description: The policy definitions, by name without a version, whose local services run in the gateway's pods. Without the list, every local service runs; [] runs none.
+  - name: logging
+    type:
+    - text: object
+      level: spec.logging
+    required: false
+    description: The log level of custom policies, for all of them or per definition.
+  - name: listener
+    type:
+    - text: object
+      level: spec.listener
+    required: false
+    description: The public listener of the gateway, which receives the requests of clients.
+  - name: bundle
+    type:
+    - text: object
+      level: spec.bundle
+    required: true
+    description: The OCI repository of the gateway's bundles, and other sources of Wasm modules.
+  - name: envoy
+    type:
+    - text: object
+      level: spec.envoy
+    required: true
+    description: The Envoy container of the gateway's pods.
+  - name: agent
+    type:
+    - text: object
+      level: spec.agent
+    required: true
+    description: The agent container of the gateway's pods.
+  - name: drainTime
+    type:
+    - text: string
+    required: false
+    description: How long a pod that stops keeps serving while it closes its connections, in whole s, m or h, at most 24h. Default 30s.
+  - name: replicas
+    type:
+    - text: integer
+    required: false
+    description: The number of pods. Leave it out if an autoscaler sets the number.
+  - name: resources
+    type:
+    - text: object
+      level: spec.resources
+    required: false
+    description: The CPU and memory of the containers in the gateway's pods, as Kubernetes quantities such as 500m or 1Gi.
+  - name: kubernetes
+    type:
+    - text: object
+      level: spec.kubernetes
+    required: false
+    description: Settings that only a workload on Kubernetes needs.
+- path: spec.apis
+  fields:
+  - name: selector
+    type:
+    - text: map of string
+    required: true
+    description: 'The labels of the APIs that the gateway selects: label keys to expressions, as in a PolicyBinding. {} selects every API.'
+  - name: groups
+    type:
+    - text: list of string
+    required: false
+    description: The group paths whose APIs the gateway serves, each with its subgroups. Without the list, it serves every API it selects; with it, a selected API of another group is an error.
+- path: spec.bundles.<name>
+  fields:
+  - name: groups
+    type:
+    - text: list of string
+    required: true
+    description: The group paths whose APIs the bundle contains, each with its subgroups.
+  - name: except
+    type:
+    - text: list of string
+    required: false
+    description: Group paths below those in groups that the bundle leaves out, each with its subgroups.
+- path: spec.logging
+  fields:
+  - name: level
+    type:
+    - text: '"error"'
+    - text: '"warning"'
+    - text: '"info"'
+    - text: '"debug"'
+    required: false
+    description: 'The log level of all custom policies: error, warning, info or debug. Default info.'
+  - name: policies
+    type:
+    - text: map of "error", "warning", "info" or "debug"
+    required: false
+    description: A log level per policy definition, by its name without a version. It wins over level.
+- path: spec.listener
+  fields:
+  - name: port
+    type:
+    - text: integer
+    required: false
+    description: The port of the public listener, from 1024 to 65535. Default 8080. It must not be 8081, 8082 or the port of a local service.
+  - name: trustedProxies
+    type:
+    - text: integer
+    required: false
+    description: The number of proxies in front of the gateway that append to X-Forwarded-For, usually one load balancer. Default 1.
+  - name: maxConnections
+    type:
+    - text: integer
+    required: false
+    description: The limit of client connections open at the same time. Default 10000.
+- path: spec.bundle
+  fields:
+  - name: repository
+    type:
+    - text: string
+    required: true
+    description: The OCI repository of the gateway's bundles, without tag and digest; with bundles, the name of each bundle is appended. It must not equal the repository of another gateway or lie above or below it.
+  - name: allowedSources
+    type:
+    - text: list of string
+    required: false
+    description: 'Further sources of Wasm modules besides repository: OCI repositories, or hosts with an optional port, each with everything below it. Default none.'
+- path: spec.envoy
+  fields:
+  - name: image
+    type:
+    - text: string
+    required: true
+    description: 'The Envoy image, such as envoyproxy/envoy:v1.40.2. Its tag is the Envoy version: v and MAJOR.MINOR.PATCH. Set it together with digest.'
+  - name: digest
+    type:
+    - text: string
+    required: true
+    description: 'The digest of the image: sha256: followed by 64 lower-case hex digits. Set it together with image.'
+  - name: maxSubscriptions
+    type:
+    - text: integer
+    required: false
+    description: The most configuration files that Envoy may watch, default 60; the gateway pods on a node share a Linux limit of 128 by default. gwr render reports a bundle with more files.
+- path: spec.agent
+  fields:
+  - name: image
+    type:
+    - text: string
+    required: true
+    description: 'The image of the agent. Its tag is the release version: MAJOR.MINOR.PATCH without v. Set it together with digest.'
+  - name: digest
+    type:
+    - text: string
+    required: true
+    description: 'The digest of the image: sha256: followed by 64 lower-case hex digits. Set it together with image.'
+  - name: pollInterval
+    type:
+    - text: string
+    required: false
+    description: How often the agent looks for a new bundle, from 5s to 24h. Default 30s.
+  - name: credentialRefreshInterval
+    type:
+    - text: string
+    required: false
+    description: How often the agent reads the credentials that pin no version from the secret store again, from 1m to 24h. Default 15m.
+  - name: ca
+    type:
+    - text: string
+    required: false
+    description: A PEM file with the CA certificates of the registry and the secret store, besides the public ones. The path is relative to the file that sets it, and the file holds certificates only.
+- path: spec.resources
+  fields:
+  - name: envoy
+    type:
+    - text: object
+      level: spec.resources.envoy
+    required: false
+    description: 'The CPU and memory of the Envoy container. Default: cpu 1, memory 512Mi plus a quarter of the memory of each local service in the pod; a memory below 256Mi plus that quarter is an error.'
+  - name: agent
+    type:
+    - text: object
+      level: spec.resources.envoy
+    required: false
+    description: 'The CPU and memory of the agent container. Default: cpu 100m, memory 256Mi.'
+  - name: services
+    type:
+    - text: map of object
+      level: spec.resources.envoy
+    required: false
+    description: 'The CPU and memory of local services by service name, such as gwr-wsdl-validation-1-0-0. Default: local.resources of the policy definition, otherwise cpu 250m, memory 512Mi.'
+- path: spec.resources.envoy
+  fields:
+  - name: cpu
+    type:
+    - text: string
+    - text: number
+    required: false
+    description: The CPU of the container, as a Kubernetes quantity greater than 0, such as 500m or 1.
+  - name: memory
+    type:
+    - text: string
+    - text: number
+    required: false
+    description: The memory of the container, as a Kubernetes quantity greater than 0, such as 256Mi or 1Gi.
+- path: spec.kubernetes
+  fields:
+  - name: serviceAccount
+    type:
+    - text: string
+    required: false
+    description: The name of the ServiceAccount of the pods, which the secret store knows. Default gatewright-<gateway>, or gatewright-<gateway>--<bundle> with bundles.
+  - name: registrySecret
+    type:
+    - text: string
+    required: false
+    description: The name of a Secret of type kubernetes.io/dockerconfigjson with the credentials of the registry, for the agent and for pulling images.
+  - name: credentialsVolume
+    type:
+    - text: object
+      level: spec.kubernetes.credentialsVolume
+    required: false
+    description: 'The Kubernetes volume with the credentials of a secret store of type file, such as { secret: { secretName: gatewright-credentials } }. An override replaces it as a whole.'
+  - name: monitoringNamespaces
+    type:
+    - text: list of string
+    required: false
+    description: The namespaces that may read the metrics of the pods. Default none.
+- path: spec.kubernetes.credentialsVolume
+  fields:
+  - name: configMap
+    type:
+    - text: object
+    required: false
+    description: Files from a ConfigMap, written as in a Kubernetes pod.
+  - name: csi
+    type:
+    - text: object
+    required: false
+    description: A volume from a CSI driver, written as in a Kubernetes pod.
+  - name: downwardAPI
+    type:
+    - text: object
+    required: false
+    description: Information about the pod as files, written as in a Kubernetes pod.
+  - name: emptyDir
+    type:
+    - text: object
+    required: false
+    description: An empty directory that lives as long as the pod, written as in a Kubernetes pod.
+  - name: ephemeral
+    type:
+    - text: object
+    required: false
+    description: A volume from a storage class that lives as long as the pod, written as in a Kubernetes pod.
+  - name: persistentVolumeClaim
+    type:
+    - text: object
+    required: false
+    description: A volume from a PersistentVolumeClaim, written as in a Kubernetes pod.
+  - name: projected
+    type:
+    - text: object
+    required: false
+    description: Several sources in one directory, written as in a Kubernetes pod.
+  - name: secret
+    type:
+    - text: object
+    required: false
+    description: Files from a Secret, written as in a Kubernetes pod.

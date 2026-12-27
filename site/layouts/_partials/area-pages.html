@@ -1,0 +1,18 @@
+{{- /*
+  Returns a section and the pages and sections below it in the order of the
+  sidebar: by weight, each section followed by what lies below it. Pages
+  that the sidebar leaves out are left out here too.
+
+    {{ $pages := partialCached "area-pages.html" .FirstSection .FirstSection.RelPermalink }}
+*/ -}}
+{{- $out := slice . -}}
+{{- range (where (union .RegularPages .Sections) "Params.sidebar.exclude" "!=" true).ByWeight -}}
+  {{- if .IsSection -}}
+    {{- range partial "area-pages.html" . -}}
+      {{- $out = $out | append . -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $out = $out | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

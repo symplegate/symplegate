@@ -1,0 +1,5 @@
+platform binding client-contract: Plans and contracts need to know the calling client
+prod: 1 API
+  billing:invoices
+test: 1 API
+  billing:invoices

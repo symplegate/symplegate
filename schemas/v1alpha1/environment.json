@@ -1,21 +1,23 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Environment",
-  "description": "A deployment target: its secret store and the signers it trusts (specs 001 and 007).",
+  "description": "An environment, such as test or prod: where its secrets lie and which signers it trusts.",
+  "$comment": "Specs 001 and 007, Environment.",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "const": "gatewright.org/v1alpha1" },
-    "kind": { "const": "Environment" },
-    "metadata": { "$ref": "policy.json#/$defs/metadata" },
+    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "kind": { "description": "The kind of the resource: Environment.", "const": "Environment" },
+    "metadata": { "description": "The name of the environment, such as prod, and labels for information. Other resources refer to the environment by this name.", "$ref": "policy.json#/$defs/metadata" },
     "spec": {
+      "description": "The secret store and the trust of the environment.",
       "type": "object",
       "additionalProperties": false,
       "required": ["secretStore"],
       "properties": {
-        "secretStore": { "$ref": "#/$defs/secretStore" },
-        "trust": { "$ref": "#/$defs/trust" }
+        "secretStore": { "description": "Where the secrets of the environment lie, such as the credentials of clients.", "$ref": "#/$defs/secretStore" },
+        "trust": { "description": "The signers whose signatures the environment accepts, and what it verifies. Without it, nothing is verified.", "$ref": "#/$defs/trust" }
       }
     }
   },
@@ -25,23 +27,25 @@
       "additionalProperties": false,
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["vault", "file", "env"] },
-        "address": { "$ref": "group.json#/$defs/httpUrl" },
+        "type": { "description": "The kind of store: vault for HashiCorp Vault, file for files such as a mounted Kubernetes Secret, or env for environment variables in local runs.", "enum": ["vault", "file", "env"] },
+        "address": { "description": "The URL of the Vault server, http or https. Only with type vault, which needs it.", "$ref": "group.json#/$defs/httpUrl" },
         "auth": {
+          "description": "How to log in to Vault: method kubernetes and a role. Only with type vault, which needs it.",
           "type": "object",
           "additionalProperties": false,
           "required": ["method", "role"],
           "properties": {
-            "method": { "const": "kubernetes" },
-            "role": { "type": "string" },
+            "method": { "description": "The login method: kubernetes, with the token of a Kubernetes service account.", "const": "kubernetes" },
+            "role": { "description": "The Vault role to log in with.", "type": "string" },
             "audience": {
-              "description": "The audience of the token the agent logs in with (spec 011).",
+              "description": "The audience of the token for the login to Vault. Without it, the token has the default audience of the cluster.",
+              "$comment": "Spec 011.",
               "type": "string",
               "minLength": 1
             }
           }
         },
-        "pathPrefix": { "type": "string" }
+        "pathPrefix": { "description": "The path below which the secrets lie in a vault or file store, such as kv/gateway. Every credential path in groups and policies is relative to it.", "type": "string" }
       },
       "allOf": [
         {
@@ -64,44 +68,48 @@
       ]
     },
     "trust": {
-      "description": "Checked by the TRUST_* rules (specs 001 and 007).",
+      "$comment": "Checked by the TRUST_* rules (specs 001 and 007).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "signers": {
+          "description": "The signers that the environment trusts, each with a public key or a keyless identity.",
           "type": "array",
           "items": { "$ref": "#/$defs/signer" }
         },
         "verify": {
+          "description": "The classes of artifacts to verify, each with its signers and mode. A class that is not listed is not verified.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "bundle": { "$ref": "#/$defs/class" },
-            "wasm": { "$ref": "#/$defs/class" },
-            "image": { "$ref": "#/$defs/class" },
-            "receipt": { "$ref": "#/$defs/class" },
-            "status": { "$ref": "#/$defs/class" }
+            "bundle": { "description": "Verification of the configuration bundles of the environment.", "$ref": "#/$defs/class" },
+            "wasm": { "description": "Verification of Wasm policy modules.", "$ref": "#/$defs/class" },
+            "image": { "description": "Verification of container images, such as those of the agent, of local services and of Envoy.", "$ref": "#/$defs/class" },
+            "receipt": { "description": "Verification of push receipts.", "$ref": "#/$defs/class" },
+            "status": { "description": "Verification of the status records that the agent writes.", "$ref": "#/$defs/class" }
           }
         }
       }
     },
     "signer": {
-      "description": "Exactly one of publicKey and keyless, checked by TRUST_SIGNER_INVALID.",
+      "description": "A signer: a name and exactly one of publicKey and keyless.",
+      "$comment": "Checked by TRUST_SIGNER_INVALID.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name"],
       "properties": {
-        "name": { "$ref": "group.json#/$defs/name" },
-        "publicKey": { "type": "string" },
+        "name": { "description": "The name of the signer, unique in the environment. The classes in verify list signers by this name.", "$ref": "group.json#/$defs/name" },
+        "publicKey": { "description": "A public key as one PEM block of type PUBLIC KEY: ECDSA P-256 or P-384, Ed25519, or RSA with at least 2048 bits.", "type": "string" },
         "keyless": {
+          "description": "A keyless identity: the OIDC issuer and the subject of a CI job, with a Sigstore trusted root.",
           "type": "object",
           "additionalProperties": false,
           "required": ["issuer", "trustedRoot"],
           "properties": {
-            "issuer": { "$ref": "#/$defs/issuer" },
-            "subject": { "type": "string" },
-            "subjectRegexp": { "type": "string" },
-            "trustedRoot": { "type": "string" }
+            "issuer": { "description": "The https URL of the OIDC issuer, compared exactly.", "$ref": "#/$defs/issuer" },
+            "subject": { "description": "The subject of the identity, compared exactly. Set exactly one of subject and subjectRegexp.", "type": "string" },
+            "subjectRegexp": { "description": "A regular expression for the subject, in RE2, from ^ to an unescaped $. Set exactly one of subject and subjectRegexp.", "type": "string" },
+            "trustedRoot": { "description": "The path of a Sigstore trusted root in JSON, relative to this file.", "type": "string" }
           }
         }
       }
@@ -115,8 +123,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "signers": { "$ref": "policy.json#/$defs/strings" },
-        "mode": { "enum": ["enforce", "warn", "off"] }
+        "signers": { "description": "The names of the signers whose signature counts; one valid signature is enough. Required unless mode is off.", "$ref": "policy.json#/$defs/strings" },
+        "mode": { "description": "The mode for a missing or invalid signature: enforce, the default, to refuse the artifact; warn, to use it with a warning; off, to check nothing.", "enum": ["enforce", "warn", "off"] }
       }
     }
   }

@@ -1,0 +1,5 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: binding
+    args: ["explain", "--binding", "billing:prod-baseline", "--platform", "platform/", "--source", "groups/"]

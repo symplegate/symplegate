@@ -1,0 +1,196 @@
+kind: Environment
+apiVersion: gatewright.org/v1alpha1
+description: 'An environment, such as test or prod: where its secrets lie and which signers it trusts.'
+levels:
+- path: ''
+  fields:
+  - name: apiVersion
+    type:
+    - text: '"gatewright.org/v1alpha1"'
+    required: true
+    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+  - name: kind
+    type:
+    - text: '"Environment"'
+    required: true
+    description: 'The kind of the resource: Environment.'
+  - name: metadata
+    type:
+    - text: object
+      level: metadata
+    required: true
+    description: The name of the environment, such as prod, and labels for information. Other resources refer to the environment by this name.
+  - name: spec
+    type:
+    - text: object
+      level: spec
+    required: true
+    description: The secret store and the trust of the environment.
+- path: metadata
+  fields:
+  - name: name
+    type:
+    - text: string
+    required: true
+    description: 'The name of the resource, unique among those of its kind: lower-case letters, digits and hyphens, at most 63 characters.'
+  - name: labels
+    type:
+    - text: map of string
+    required: false
+    description: Labels for information, key to value. Selectors do not read them; they match the labels of APIs.
+- path: spec
+  fields:
+  - name: secretStore
+    type:
+    - text: object
+      level: spec.secretStore
+    required: true
+    description: Where the secrets of the environment lie, such as the credentials of clients.
+  - name: trust
+    type:
+    - text: object
+      level: spec.trust
+    required: false
+    description: The signers whose signatures the environment accepts, and what it verifies. Without it, nothing is verified.
+- path: spec.secretStore
+  fields:
+  - name: type
+    type:
+    - text: '"vault"'
+    - text: '"file"'
+    - text: '"env"'
+    required: true
+    description: 'The kind of store: vault for HashiCorp Vault, file for files such as a mounted Kubernetes Secret, or env for environment variables in local runs.'
+  - name: address
+    type:
+    - text: string
+    required: false
+    description: The URL of the Vault server, http or https. Only with type vault, which needs it.
+  - name: auth
+    type:
+    - text: object
+      level: spec.secretStore.auth
+    required: false
+    description: 'How to log in to Vault: method kubernetes and a role. Only with type vault, which needs it.'
+  - name: pathPrefix
+    type:
+    - text: string
+    required: false
+    description: The path below which the secrets lie in a vault or file store, such as kv/gateway. Every credential path in groups and policies is relative to it.
+- path: spec.secretStore.auth
+  fields:
+  - name: method
+    type:
+    - text: '"kubernetes"'
+    required: true
+    description: 'The login method: kubernetes, with the token of a Kubernetes service account.'
+  - name: role
+    type:
+    - text: string
+    required: true
+    description: The Vault role to log in with.
+  - name: audience
+    type:
+    - text: string
+    required: false
+    description: The audience of the token for the login to Vault. Without it, the token has the default audience of the cluster.
+- path: spec.trust
+  fields:
+  - name: signers
+    type:
+    - text: list of object
+      level: spec.trust.signers[]
+    required: false
+    description: The signers that the environment trusts, each with a public key or a keyless identity.
+  - name: verify
+    type:
+    - text: object
+      level: spec.trust.verify
+    required: false
+    description: The classes of artifacts to verify, each with its signers and mode. A class that is not listed is not verified.
+- path: spec.trust.signers[]
+  fields:
+  - name: name
+    type:
+    - text: string
+    required: true
+    description: The name of the signer, unique in the environment. The classes in verify list signers by this name.
+  - name: publicKey
+    type:
+    - text: string
+    required: false
+    description: 'A public key as one PEM block of type PUBLIC KEY: ECDSA P-256 or P-384, Ed25519, or RSA with at least 2048 bits.'
+  - name: keyless
+    type:
+    - text: object
+      level: spec.trust.signers[].keyless
+    required: false
+    description: 'A keyless identity: the OIDC issuer and the subject of a CI job, with a Sigstore trusted root.'
+- path: spec.trust.signers[].keyless
+  fields:
+  - name: issuer
+    type:
+    - text: string
+    required: true
+    description: The https URL of the OIDC issuer, compared exactly.
+  - name: subject
+    type:
+    - text: string
+    required: false
+    description: The subject of the identity, compared exactly. Set exactly one of subject and subjectRegexp.
+  - name: subjectRegexp
+    type:
+    - text: string
+    required: false
+    description: A regular expression for the subject, in RE2, from ^ to an unescaped $. Set exactly one of subject and subjectRegexp.
+  - name: trustedRoot
+    type:
+    - text: string
+    required: true
+    description: The path of a Sigstore trusted root in JSON, relative to this file.
+- path: spec.trust.verify
+  fields:
+  - name: bundle
+    type:
+    - text: object
+      level: spec.trust.verify.bundle
+    required: false
+    description: Verification of the configuration bundles of the environment.
+  - name: wasm
+    type:
+    - text: object
+      level: spec.trust.verify.bundle
+    required: false
+    description: Verification of Wasm policy modules.
+  - name: image
+    type:
+    - text: object
+      level: spec.trust.verify.bundle
+    required: false
+    description: Verification of container images, such as those of the agent, of local services and of Envoy.
+  - name: receipt
+    type:
+    - text: object
+      level: spec.trust.verify.bundle
+    required: false
+    description: Verification of push receipts.
+  - name: status
+    type:
+    - text: object
+      level: spec.trust.verify.bundle
+    required: false
+    description: Verification of the status records that the agent writes.
+- path: spec.trust.verify.bundle
+  fields:
+  - name: signers
+    type:
+    - text: list of string
+    required: false
+    description: The names of the signers whose signature counts; one valid signature is enough. Required unless mode is off.
+  - name: mode
+    type:
+    - text: '"enforce"'
+    - text: '"warn"'
+    - text: '"off"'
+    required: false
+    description: 'The mode for a missing or invalid signature: enforce, the default, to refuse the artifact; warn, to use it with a warning; off, to check nothing.'

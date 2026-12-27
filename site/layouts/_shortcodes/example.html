@@ -1,0 +1,31 @@
+{{- /*
+  Shows a file of an example as a code block with its name and a copy button:
+
+    {{< example "sample/groups/billing/group.yaml" >}}
+
+  The path lies below site/examples. Its first part names the example, the
+  rest is the name shown, here groups/billing/group.yaml. The extension of
+  the file gives the language. hugo.yaml mounts the examples below assets,
+  so that hugo server shows a file again when it changes.
+*/ -}}
+{{- $arg := .Get 0 | default "" -}}
+{{- $path := path.Join "examples" $arg -}}
+{{- $parts := split $path "/" -}}
+{{- $file := false -}}
+{{- if ge (len $parts) 3 -}}{{- $file = resources.Get $path -}}{{- end -}}
+{{- if or (lt (len $parts) 3) (ne (index $parts 0) "examples") -}}
+  {{- errorf "%s: example %q: want <example>/<file>, a file below site/examples" .Position $arg -}}
+{{- else if not $file -}}
+  {{- errorf "%s: example %q: site/%s is no file" .Position $arg $path -}}
+{{- else -}}
+  {{- $name := delimit (after 2 $parts) "/" -}}
+  {{- $lang := strings.TrimPrefix "." (path.Ext $name) | default "text" -}}
+  {{- $content := $file.Content -}}
+  {{- /* A fence longer than every run of backticks in the file. */ -}}
+  {{- $fence := "```" -}}
+  {{- range findRE "`{3,}" $content -}}
+    {{- if ge (len .) (len $fence) -}}{{- $fence = print . "`" -}}{{- end -}}
+  {{- end -}}
+  {{- $markdown := printf "%s%s {filename=%q}\n%s\n%s\n" $fence $lang $name (strings.TrimSuffix "\n" $content) $fence -}}
+  {{- .Page.RenderString (dict "display" "block") $markdown -}}
+{{- end -}}

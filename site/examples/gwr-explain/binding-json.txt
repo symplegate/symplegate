@@ -1,0 +1,20 @@
+{
+  "binding": "client-contract",
+  "environments": [
+    {
+      "environment": "prod",
+      "count": 1,
+      "apis": [
+        "billing:invoices"
+      ]
+    },
+    {
+      "environment": "test",
+      "count": 1,
+      "apis": [
+        "billing:invoices"
+      ]
+    }
+  ],
+  "findings": []
+}

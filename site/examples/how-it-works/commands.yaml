@@ -1,0 +1,7 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: gateway-list
+    args: ["gateway", "list", "--platform", "platform/", "--source", "groups/"]
+  - name: render
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--env", "prod", "-o", "out/"]

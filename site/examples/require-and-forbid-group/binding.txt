@@ -1,0 +1,4 @@
+group binding billing:prod-baseline: Baseline for billing APIs reachable from outside
+prod: 1 API
+  billing:invoices
+test: 0 APIs

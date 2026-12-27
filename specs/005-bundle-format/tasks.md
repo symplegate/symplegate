@@ -45,3 +45,7 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 ## V1
 
 - [ ] `promotion.after` in the `Environment` (spec 001) and in the manifest, `--promoted-from`, and the findings `PROMOTION_REQUIRED`, `PROMOTION_RECEIPT`, `PROMOTION_ENVIRONMENT`, `PROMOTION_REVISION`
+
+## Documentation
+
+- [ ] Its pages on the documentation site (spec 012): Bundle format, `gwr bundle`, `gwr push`, From Git to the gateway, Roll back a change

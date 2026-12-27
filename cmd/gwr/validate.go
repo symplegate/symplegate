@@ -63,6 +63,7 @@ func newValidateCommand() *cobra.Command {
 	f.StringVar(&fl.format, "format", "text", "output format: text, json or junit")
 	f.StringVar(&fl.now, "now", "", "validation date as YYYY-MM-DD (default: today in UTC)")
 	f.BoolVar(&fl.strict, "strict", false, "treat warnings as errors for the exit code")
+	once(f, "changed-files")
 	return cmd
 }
 

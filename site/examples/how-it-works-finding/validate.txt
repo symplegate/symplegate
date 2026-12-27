@@ -1,0 +1,3 @@
+groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "gold" does not exist in api invoices
+groups/billing/group.prod.yaml:11:9: error OVERRIDE_STRUCTURE apis.invoices.plans.gold: does not exist in the Group; an override cannot add it
+2 errors, 0 warnings in 11 files

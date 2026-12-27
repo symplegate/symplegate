@@ -1,0 +1,2 @@
+groups/sales/orders/group.yaml:4:9: error GROUP_MISSING the Group sales above sales/orders is not among the inputs
+1 error, 0 warnings in 9 files

@@ -1344,7 +1344,7 @@ Proposal, except where marked as decided. A language model helps a user write co
 
 The help starts without a model in `gwr`. What a model needs, an editor and a new user need too.
 
-- **Descriptions and examples in the JSON Schemas (L-01).** Each field says what it is for and shows one value. Today the schemas of the twelve kinds hold 61 descriptions for about 330 fields, and no example (counted on 2026-12-27). The reference pages of the documentation are generated from the same schemas (D-03).
+- **Descriptions and examples in the JSON Schemas (L-01).** Each field says what it is for and shows one value. Every field of the schemas of the twelve kinds has a description since the first pages of the documentation site; none has an example yet (2026-12-27). The reference pages of the documentation are generated from the same schemas (D-03).
 - **A hint in every finding (L-02).** A finding names its code, its position and its message. A hint adds how to fix it.
 - **Examples and a text index.** The documentation site plans both: examples whose commands run in CI (D-05) and `llms.txt` (D-06).
 
@@ -1659,7 +1659,7 @@ gatewright/
 ├── examples/config-repo/         # example configuration repository: platform/, groups/
 ├── test/e2e/                     # pinned Envoy, agent and validators, real requests
 ├── testdata/                     # golden tests (spec 001 plan)
-├── site/                         # documentation site for users: pages, examples, generated data (spec 012, proposal)
+├── site/                         # documentation site for users: pages, examples, generated data (spec 012)
 ├── docs/                         # concept with all decisions, runtime
 ├── specs/                        # one directory per feature
 ├── third_party/jsonschema/       # JSON Schema library with one change (spec 001)

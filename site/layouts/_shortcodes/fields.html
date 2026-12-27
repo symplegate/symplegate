@@ -1,0 +1,106 @@
+{{- /*
+  Shows the fields of a kind, level by level: each level as a heading of
+  level 3 with its path, and a table of its fields with type, required,
+  default and description. The column Default is left out if no field of
+  the kind has a default. A type that is an object links to the heading of
+  its level.
+
+    {{% fields "group" %}}
+
+  The argument names a file of data/kinds without .yaml, such as group or
+  groupoverride, which make site-data writes from the schemas of the kinds.
+  A name without a file fails the build. Call it with % so that the
+  headings enter "On this page".
+*/ -}}
+
+{{- /* A code span for a table cell, also for text that holds a backtick. */ -}}
+{{- define "_partials/inline/gwr-fields-code.html" -}}
+  {{- $text := replace . "|" `\|` -}}
+  {{- if strings.Contains . "`" -}}
+    {{- printf "`` %s ``" $text | safeHTML -}}
+  {{- else -}}
+    {{- printf "`%s`" $text | safeHTML -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Plain text for a table cell, shown as it stands in the schema: every
+  ASCII punctuation character is escaped, so Markdown makes no link, quote,
+  dash or HTML of it, and a line break becomes a space. */ -}}
+{{- define "_partials/inline/gwr-fields-text.html" -}}
+  {{- $text := replaceRE `[\r\n]+` " " . -}}
+  {{- replaceRE "([!-/:-@\\[-`{-~])" `\${1}` $text | safeHTML -}}
+{{- end -}}
+
+{{- $name := .Get 0 | default "" -}}
+{{- if not $name -}}
+  {{- errorf "fields needs the name of a kind, such as group (%s)" .Position -}}
+{{- end -}}
+{{- $kind := index (site.Data.kinds | default dict) $name -}}
+{{- if not $kind -}}
+  {{- errorf "fields %q: there is no data/kinds/%s.yaml; run make site-data (%s)" $name $name .Position -}}
+{{- end -}}
+
+{{- /* The anchor of a level is its path in lower case with a hyphen for
+  every run of other characters; the top level is top-level. */ -}}
+{{- $anchors := dict -}}
+{{- $used := slice -}}
+{{- range $i, $level := $kind.levels -}}
+  {{- $id := replaceRE `[^a-z0-9]+` "-" (lower $level.path) -}}
+  {{- $id = strings.Trim $id "-" | default "top-level" -}}
+  {{- if in $used $id -}}
+    {{- $id = printf "%s-%d" $id $i -}}
+  {{- end -}}
+  {{- $used = $used | append $id -}}
+  {{- $anchors = merge $anchors (dict $level.path $id) -}}
+{{- end -}}
+
+{{- $defaults := false -}}
+{{- range $kind.levels -}}
+  {{- range .fields -}}
+    {{- with .default -}}{{- $defaults = true -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $head := "| Field | Type | Required | Description |" -}}
+{{- $rule := "| --- | --- | --- | --- |" -}}
+{{- $class := "gwr-fields" -}}
+{{- if $defaults -}}
+  {{- $head = "| Field | Type | Required | Default | Description |" -}}
+  {{- $rule = "| --- | --- | --- | --- | --- |" -}}
+  {{- $class = "gwr-fields gwr-defaults" -}}
+{{- end -}}
+{{- $out := slice (printf `<div class="%s">` $class) "" -}}
+{{- range $kind.levels -}}
+  {{- $title := "Top level" -}}
+  {{- with .path -}}
+    {{- $title = partial "inline/gwr-fields-code.html" . -}}
+  {{- end -}}
+  {{- $out = $out | append (printf "### %s {#%s}" $title (index $anchors .path)) "" -}}
+  {{- $out = $out | append $head $rule -}}
+  {{- range .fields -}}
+    {{- $types := slice -}}
+    {{- range .type -}}
+      {{- $t := partial "inline/gwr-fields-code.html" .text -}}
+      {{- if isset . "level" -}}
+        {{- $t = printf "[%s](#%s)" $t (index $anchors .level) -}}
+      {{- end -}}
+      {{- $types = $types | append $t -}}
+    {{- end -}}
+    {{- $default := "" -}}
+    {{- with .default -}}
+      {{- $default = partial "inline/gwr-fields-code.html" . -}}
+    {{- end -}}
+    {{- $row := slice
+      (partial "inline/gwr-fields-code.html" .name)
+      (delimit $types ", " " or ")
+      (cond .required "yes" "")
+    -}}
+    {{- if $defaults -}}
+      {{- $row = $row | append $default -}}
+    {{- end -}}
+    {{- $row = $row | append (partial "inline/gwr-fields-text.html" .description) -}}
+    {{- $out = $out | append (printf "| %s |" (delimit $row " | ")) -}}
+  {{- end -}}
+  {{- $out = $out | append "" -}}
+{{- end -}}
+{{- $out = $out | append "</div>" -}}
+{{- delimit $out "\n" | safeHTML -}}

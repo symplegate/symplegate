@@ -1,0 +1,6 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: validate-without-sales
+    args: ["validate", "--platform", "platform/", "--source", "groups/billing/", "--source", "groups/sales/orders/"]
+    exit: 1

@@ -1,0 +1,5 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: export
+    args: ["schema", "export", "schemas/"]

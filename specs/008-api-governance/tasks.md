@@ -54,3 +54,7 @@ The three tasks on `lifecycle` are built with spec 003 (decided, Andreas, 2026-1
 - [ ] Table test for severities
 - [ ] Benchmarks: expression rules under 2 seconds, OpenAPI rules under 15 seconds
 - [ ] Set status in `spec.md` to "implemented"
+
+## Documentation
+
+- [ ] Its pages on the documentation site (spec 012): API governance, `Ruleset`, Set rules for API definitions, Deprecate and retire an API

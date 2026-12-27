@@ -1,0 +1,5 @@
+commands:
+  - name: validate-expiring
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-03-15"]
+  - name: explain
+    args: ["explain", "billing:invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-15"]

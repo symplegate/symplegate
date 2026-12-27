@@ -56,7 +56,7 @@ Contributors are not readers of this site yet. The README and the specs serve th
 
 ## Structure
 
-The top bar names three areas. Each has a sidebar of its own.
+The top bar names three areas. Each has a sidebar of its own. An area without a published page is left out of the top bar, as Policies is until its first page is published.
 
 ```text
 Home
@@ -89,7 +89,7 @@ Reference                     commands, resources, findings, formats
 2. A headline, one sentence, and two buttons: "Get started" and "How it works".
 3. Six cards with the ground rules of the concept's vision.
 4. One API as YAML next to three sentences.
-5. Three steps: describe, check, deliver.
+5. Three steps: describe, check, render. Deliver takes the place of render once the gateways take their configuration from the pipeline (specs 004 and 005).
 6. Three entries by reader: "I provide an API", "I call an API", "I run the platform".
 
 The home page claims nothing that is not released. What is still being built stands on the page Project status.
@@ -134,7 +134,7 @@ A guide does not explain a concept, and a concept gives no steps. Each links to 
 
 ## Pages
 
-The site has 98 pages. 40 can be written now, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist. 58 wait for their feature. "Written" says when: `now`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
+The site has 98 pages. 38 are written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Two more describe features that exist but wait for the source of their tables: `gwr-jwt` for `catalog/`, Findings for the meaning of every code in the registry (see Changes needed in other specs). The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
 
 **Documentation / Overview**
 
@@ -238,7 +238,7 @@ The site has 98 pages. 40 can be written now, because specs 001 and 002 are impl
 | Page | Path | Type | Written | Content | Sources |
 | --- | --- | --- | --- | --- | --- |
 | gwr-client-contract | `policies/gwr-client-contract` | generated | with the feature | Identifies the calling client by ID and secret and checks its contract. | spec 003; A-02, A-03 |
-| gwr-jwt | `policies/gwr-jwt` | generated | now | Checks a JSON Web Token: signature, issuer, audience and expiry. | spec 003: jwt_authn; A-01 |
+| gwr-jwt | `policies/gwr-jwt` | generated | with its source | Checks a JSON Web Token: signature, issuer, audience and expiry. | spec 003: jwt_authn; A-01 |
 | gwr-ip-allow-list | `policies/gwr-ip-allow-list` | generated | with the feature | Lets only callers from the listed networks in. | spec 003; A-05 |
 | gwr-rate-limit | `policies/gwr-rate-limit` | generated | with the feature | Limits the requests per time for an API or a route. | spec 003; T-01 |
 | gwr-contract-rate-limit | `policies/gwr-contract-rate-limit` | generated | with the feature | Applies the limit of the plan that the client's contract names. | spec 003; T-01 |
@@ -285,7 +285,7 @@ The site has 98 pages. 40 can be written now, because specs 001 and 002 are impl
 
 | Page | Path | Type | Written | Content | Sources |
 | --- | --- | --- | --- | --- | --- |
-| Findings | `reference/findings` | generated | now | Every code that gwr reports, with its meaning and its fix. | specs 001, 002, 003, 011: rule tables; internal/finding |
+| Findings | `reference/findings` | generated | with its source | Every code that gwr reports, with its meaning and its fix. | specs 001, 002, 003, 011: rule tables; internal/finding |
 | Gateway error responses | `reference/error-responses` | reference | with the feature | The answers that the gateway creates itself. | spec 003: Error format |
 | Log formats | `reference/log-formats` | reference | with the feature | The fields of every log line. | spec 003: Logging of custom policies; spec 004 |
 | Custom policy contract | `reference/custom-policy-contract` | reference | with the feature | What every Wasm module and service receives and returns. | concept: Custom Policy Contract; spec 003 |
@@ -337,14 +337,14 @@ A reference page consists of text written by hand and of tables generated from t
 | Findings | the registry of codes in `internal/finding` | code, severity, meaning |
 | Policies | `catalog/policy-definitions/<name>/<version>.yaml` | summary from `interface`, settings from `configSchema`, versions |
 
-**The site serves the JSON Schemas** (G-02). The build copies the output of `gwr schema export` to `/schemas/v1alpha1/`, so an editor can load `<site>/schemas/v1alpha1/group.json`. The schemas refer to each other with relative `$ref`, so they work from that address as they are.
+**The site serves the JSON Schemas** (G-02). The build serves the files of `schemas/` at `/schemas/v1alpha1/`, the kinds and below them `adapters/`, so an editor can load `<site>/schemas/v1alpha1/group.json`. These are the files that `gwr schema export` writes, byte for byte, and a check compares them with its output. The schemas refer to each other with relative `$ref`, so they work from that address as they are.
 
 ## Changes needed in other specs
 
-- **Spec 001:** every property of the JSON Schemas gets a `description`. Today 15 of 294 have one (counted on 2026-12-27). Editors show the text on hover, and the resource pages are built from it.
-- **Spec 001:** the registry of finding codes in `internal/finding` gets, per code, its severity and one sentence of meaning.
+- **Spec 001:** every field of the schemas of the kinds has a `description` for users, and notes for developers stand in `$comment`. Editors show the text on hover, and the resource pages are built from it. Before the site, 16 of 328 fields had one (counted on 2026-12-27).
+- **Spec 001:** the registry of finding codes in `internal/finding` gets, per code, its severity and one sentence of meaning. Today a finding gets its severity where it is reported, not from its code, so the registry must first say which severity a code has (found on 2026-12-27).
 - **Concept, catalog (E-03):** the text of a policy page lives in `site/content/policies/`, the definition in `catalog/` (see Open questions).
-- **All specs:** a task for the pages of the spec at the end of `tasks.md`, once the site exists.
+- **All specs:** a task for the pages of the spec at the end of `tasks.md`, added with the site.
 
 ## Sources in the repository
 

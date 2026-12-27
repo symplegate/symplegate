@@ -1,15 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Policy",
-  "description": "A named policy of the platform: one policy entry of the ref form (specs 001 and 002).",
+  "description": "A named policy of the platform: a policy definition with its settings, which entries use by name. The name must not start with gwr-.",
+  "$comment": "One policy entry of the ref form (specs 001 and 002).",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "const": "gatewright.org/v1alpha1" },
-    "kind": { "const": "Policy" },
-    "metadata": { "$ref": "#/$defs/metadata" },
-    "spec": { "$ref": "#/$defs/spec", "required": ["ref"] }
+    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "kind": { "description": "The kind of the resource: Policy.", "const": "Policy" },
+    "metadata": { "description": "The name of the policy, and its labels.", "$ref": "#/$defs/metadata" },
+    "spec": { "description": "The policy definition, its settings and its directions.", "$ref": "#/$defs/spec", "required": ["ref"] }
   },
   "$defs": {
     "metadata": {
@@ -17,45 +18,48 @@
       "additionalProperties": false,
       "required": ["name"],
       "properties": {
-        "name": { "type": "string" },
-        "labels": { "$ref": "#/$defs/labels" }
+        "name": { "description": "The name of the resource, unique among those of its kind: lower-case letters, digits and hyphens, at most 63 characters.", "type": "string" },
+        "labels": { "description": "Labels for information, key to value. Selectors do not read them; they match the labels of APIs.", "$ref": "#/$defs/labels" }
       }
     },
     "labels": {
-      "description": "Informational labels, string to string.",
+      "description": "Labels for information: keys with string values.",
       "type": "object",
       "additionalProperties": { "type": "string" }
     },
     "spec": {
-      "description": "The spec of a Policy without required fields; Policy and Group require ref, a GroupOverride does not.",
+      "description": "A policy definition with its settings and its directions.",
+      "$comment": "The spec of a Policy without required fields; Policy and Group require ref, a GroupOverride does not.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "ref": { "$ref": "#/$defs/definitionRef" },
-        "config": { "$ref": "#/$defs/config" },
-        "directions": { "$ref": "#/$defs/directions" }
+        "ref": { "description": "The policy definition that the policy uses, as <name>@<major> for its highest version with that major, or <name>@<major>.<minor>.<patch> for exactly that version.", "$ref": "#/$defs/definitionRef" },
+        "config": { "description": "The settings of the policy, checked against the configSchema of its definition. Entries that use the policy cannot change them.", "$ref": "#/$defs/config" },
+        "directions": { "description": "The directions in which the policy runs, a subset of those of its definition. Without it, or with [], all of them; an entry that uses the policy can name fewer.", "$ref": "#/$defs/directions" }
       }
     },
     "entry": {
-      "description": "A policy entry in an API, a route or an exemption's replacement. Which combinations are allowed is checked by POLICY_ENTRY_FORM.",
+      "description": "One policy of an API, a route or a replacement: a definition with ref, and if needed config and id, or a named policy with policy.",
+      "$comment": "A policy entry in an API, a route or an exemption's replacement. Which combinations are allowed is checked by POLICY_ENTRY_FORM.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "ref": { "$ref": "#/$defs/definitionRef" },
-        "policy": { "type": "string" },
-        "config": { "$ref": "#/$defs/config" },
-        "directions": { "$ref": "#/$defs/directions" },
-        "id": { "$ref": "group.json#/$defs/name" },
-        "phase": { "$ref": "#/$defs/phase" }
+        "ref": { "description": "The policy definition to use, as <name>@<major> for its highest version with that major, or <name>@<major>.<minor>.<patch> for exactly that version.", "$ref": "#/$defs/definitionRef" },
+        "policy": { "description": "The name of a named policy to use. gwr looks for it in the group of the entry, then in the groups above it, then on the platform; an entry in a platform resource looks only on the platform.", "type": "string" },
+        "config": { "description": "The settings of the policy, checked against the configSchema of its definition. A value that a higher level sets can change only as x-merge in the configSchema allows.", "$ref": "#/$defs/config" },
+        "directions": { "description": "The directions in which the policy runs, a subset of those of its definition or named policy. Without it, or with [], all of them.", "$ref": "#/$defs/directions" },
+        "id": { "description": "Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with gwr-.", "$ref": "group.json#/$defs/name" },
+        "phase": { "description": "A phase, which only a platform binding may set. In an API, a route or a replacement it is an error.", "$ref": "#/$defs/phase" }
       }
     },
     "definitionRef": {
-      "description": "name, name@MAJOR or name@MAJOR.MINOR.PATCH, optionally with a group path; which form a field allows is checked by REF_FORM.",
+      "description": "A reference to a policy definition: <name> for every version, <name>@<major> for the highest version with that major, or <name>@<major>.<minor>.<patch> for exactly that version. Each field takes only some of these forms.",
+      "$comment": "name, name@MAJOR or name@MAJOR.MINOR.PATCH, optionally with a group path; which form a field allows is checked by REF_FORM.",
       "type": "string",
       "pattern": "^(?:[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?(?:/[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?)*:)?[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?(?:@(?:0|[1-9][0-9]*)(?:\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*))?)?$"
     },
     "config": {
-      "description": "Checked against the configSchema of the definition.",
+      "description": "The settings of a policy, checked against the configSchema of its definition.",
       "type": "object"
     },
     "directions": {
@@ -64,16 +68,18 @@
       "items": { "enum": ["request", "response"] }
     },
     "phase": {
-      "description": "A phase name, or one per direction; which phases exist is checked by BINDING_PHASE.",
+      "description": "A phase: one name for every direction of the policy, or a map with one name per direction.",
+      "$comment": "Which phases exist is checked by BINDING_PHASE.",
       "type": ["string", "object"],
       "additionalProperties": false,
       "properties": {
-        "request": { "type": "string" },
-        "response": { "type": "string" }
+        "request": { "description": "The phase on the request: pre-auth, auth, post-auth, custom or pre-upstream.", "type": "string" },
+        "response": { "description": "The phase on the response: post-upstream, custom or pre-client.", "type": "string" }
       }
     },
     "date": {
-      "description": "A date YYYY-MM-DD that exists in the calendar. The pattern checks the form for validators that treat format as an annotation.",
+      "description": "A date as YYYY-MM-DD that exists in the calendar.",
+      "$comment": "The pattern checks the form for validators that treat format as an annotation.",
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
       "format": "date"

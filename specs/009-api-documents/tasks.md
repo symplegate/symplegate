@@ -35,3 +35,7 @@ Work through in order, after the tasks of specs 001, 002 and 008. Tick off each 
 - [ ] One golden test case per rule
 - [ ] End-to-end test: document change under load
 - [ ] Set status in `spec.md` to "implemented"
+
+## Documentation
+
+- [ ] Its pages on the documentation site (spec 012): API governance, with spec 008

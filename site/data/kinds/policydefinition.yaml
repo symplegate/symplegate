@@ -1,0 +1,225 @@
+kind: PolicyDefinition
+apiVersion: gatewright.org/v1alpha1
+description: 'One version of a policy: what it offers to teams, and how the gateway carries it out.'
+levels:
+- path: ''
+  fields:
+  - name: apiVersion
+    type:
+    - text: '"gatewright.org/v1alpha1"'
+    required: true
+    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+  - name: kind
+    type:
+    - text: '"PolicyDefinition"'
+    required: true
+    description: 'The kind of the resource: PolicyDefinition.'
+  - name: metadata
+    type:
+    - text: object
+      level: metadata
+    required: true
+    description: The name and the version of the definition, and its labels.
+  - name: spec
+    type:
+    - text: object
+      level: spec
+    required: true
+    description: What the policy offers to teams, and how the gateway carries it out.
+- path: metadata
+  fields:
+  - name: name
+    type:
+    - text: string
+    required: true
+    description: 'The name of the policy: lower-case letters, digits and hyphens, at most 63 characters. Names that start with gwr- belong to the policies that Gatewright ships.'
+  - name: version
+    type:
+    - text: string
+    required: true
+    description: The version of this definition, as MAJOR.MINOR.PATCH without leading zeros. An entry with @1 uses the highest version 1.x.
+  - name: labels
+    type:
+    - text: map of string
+    required: false
+    description: Labels for information, key to value. Selectors do not read them.
+- path: spec
+  fields:
+  - name: interface
+    type:
+    - text: object
+      level: spec.interface
+    required: true
+    description: 'What teams see of the policy: its category, directions, phases, capabilities and settings.'
+  - name: implementation
+    type:
+    - text: object
+      level: spec.implementation
+    required: true
+    description: 'How the gateway carries out the policy: with a built-in filter, a Wasm module or a service.'
+- path: spec.interface
+  fields:
+  - name: category
+    type:
+    - text: '"authentication"'
+    - text: '"authorization"'
+    - text: '"validation"'
+    - text: '"traffic"'
+    - text: '"transformation"'
+    - text: '"logging"'
+    required: true
+    description: What kind of work the policy does. A binding that requires a category accepts only definitions of that category.
+  - name: directions
+    type:
+    - text: list of "request" or "response"
+    required: true
+    description: 'The directions in which the policy can run: request, response or both. An entry can limit the policy to some of them.'
+  - name: defaultPhase
+    type:
+    - text: object
+      level: spec.interface.defaultPhase
+    required: false
+    description: The phase in which the policy runs, per direction, unless a platform binding sets another. Without it, the phase is custom.
+  - name: capabilities
+    type:
+    - text: list of string or object
+      level: spec.interface.capabilities[]
+    required: true
+    description: What the policy can do with a message, such as reads-body or can-reject. Bindings forbid policies by their capabilities; [] declares none.
+  - name: configSchema
+    type:
+    - text: object
+    - text: boolean
+    required: true
+    description: The settings that the policy accepts, as a JSON Schema of draft 2020-12 with the extensions x-merge, x-type and x-from. gwr checks the config of every entry against it; false means that the policy takes no settings.
+  - name: provides
+    type:
+    - text: list of string
+    required: false
+    description: Facts that the policy gives to the policies after it, such as client-identity. A fact is a name that the platform chooses.
+  - name: requires
+    type:
+    - text: list of string
+    required: false
+    description: Facts that a policy earlier in the request chain must provide, such as client-identity. gwr validate reports every chain in which none does.
+- path: spec.interface.defaultPhase
+  fields:
+  - name: request
+    type:
+    - text: string
+    required: false
+    description: 'The phase on the request: pre-auth, auth, post-auth, custom or pre-upstream.'
+  - name: response
+    type:
+    - text: string
+    required: false
+    description: 'The phase on the response: post-upstream, custom or pre-client.'
+- path: spec.interface.capabilities[]
+  fields:
+  - name: name
+    type:
+    - text: '"reads-body"'
+    - text: '"modifies-headers"'
+    - text: '"modifies-body"'
+    - text: '"logs-metadata"'
+    - text: '"logs-headers"'
+    - text: '"logs-body"'
+    - text: '"reads-secrets"'
+    - text: '"calls-external"'
+    - text: '"can-reject"'
+    required: true
+    description: What the policy can do, by one of the fixed names.
+  - name: when
+    type:
+    - text: string
+    required: false
+    description: Makes the capability count only while a setting is true, written config.<property>. The property must be a boolean at the top of the configSchema.
+  - name: directions
+    type:
+    - text: list of "request" or "response"
+    required: false
+    description: Makes the capability count only where the policy runs in one of these directions.
+- path: spec.implementation
+  fields:
+  - name: type
+    type:
+    - text: '"envoy"'
+    - text: '"wasm"'
+    - text: '"extProc"'
+    - text: '"extAuthz"'
+    required: true
+    description: 'How the policy runs: envoy for a built-in filter, wasm for a Wasm module, extProc or extAuthz for a service. An extProc service handles the message, an extAuthz service only decides whether it may pass.'
+  - name: filter
+    type:
+    - text: string
+    required: false
+    description: The built-in filter that carries out the policy, by name; only with type envoy. gwr schema export writes the settings that each filter accepts into adapters/<filter>.json.
+  - name: image
+    type:
+    - text: string
+    required: false
+    description: The OCI image of the Wasm module, as [host[:port]/]path[:tag] without a digest; only with type wasm.
+  - name: digest
+    type:
+    - text: string
+    required: false
+    description: 'The digest of the module''s image, sha256: followed by 64 lower-case hex digits; only with type wasm.'
+  - name: service
+    type:
+    - text: string
+    required: false
+    description: The name of the service that carries out the policy; only with type extProc or extAuthz. Definitions that name the same service must agree on its local block.
+  - name: timeout
+    type:
+    - text: string
+    required: false
+    description: The longest time that the service may take for its answer, as a whole number with ms, s or m, above 0 and below 5m. When it passes, onFailure decides.
+  - name: onFailure
+    type:
+    - text: '"deny"'
+    - text: '"allow"'
+    required: false
+    description: 'What happens when the service fails or misses its timeout: deny answers 503, allow lets the message pass unchecked. If the service fails once part of a body has reached it, the answer is 503 either way.'
+  - name: needs
+    type:
+    - text: list of string
+    required: false
+    description: 'What the gateway gives the policy besides its settings, not with type envoy: parts of the message for a service, such as requestBody, and contracts for every type. A Wasm module that gets contracts can also get credentialHashes.'
+  - name: local
+    type:
+    - text: object
+      level: spec.implementation.local
+    required: false
+    description: Declares that the service runs in the pod of the gateway, from the image given here. Without it, the service is external.
+- path: spec.implementation.local
+  fields:
+  - name: image
+    type:
+    - text: string
+    required: true
+    description: The OCI image of the service, as [host[:port]/]path[:tag] without a digest.
+  - name: digest
+    type:
+    - text: string
+    required: true
+    description: 'The digest of the service''s image, sha256: followed by 64 lower-case hex digits.'
+  - name: resources
+    type:
+    - text: object
+      level: spec.implementation.local.resources
+    required: false
+    description: The CPU and memory of the service's container.
+- path: spec.implementation.local.resources
+  fields:
+  - name: cpu
+    type:
+    - text: string
+    - text: number
+    required: false
+    description: The CPU of the container, as a Kubernetes quantity greater than 0, such as 500m or 1.
+  - name: memory
+    type:
+    - text: string
+    - text: number
+    required: false
+    description: The memory of the container, as a Kubernetes quantity greater than 0, such as 256Mi or 1Gi.

@@ -53,3 +53,7 @@ The first three are tasks of spec 005 as well; tick them in both lists.
 - [ ] Receipts signed with `cosign sign-blob`, verified by `--promoted-from` against `promotion.signers`; `receipt` leaves the list of `TRUST_CLASS_UNVERIFIED`
 - [ ] Attestations for provenance and SBOM
 - [ ] Rollback protection with timestamps
+
+## Documentation
+
+- [ ] Its pages on the documentation site (spec 012): Signatures and trust, Sign and verify bundles

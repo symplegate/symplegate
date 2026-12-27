@@ -1,0 +1,6 @@
+{
+  "name": "Gatewright",
+  "short_name": "Gatewright",
+  "icons": [{ "src": "favicon.svg", "type": "image/svg+xml", "sizes": "any" }],
+  "display": "standalone"
+}

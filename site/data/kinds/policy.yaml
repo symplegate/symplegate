@@ -1,0 +1,57 @@
+kind: Policy
+apiVersion: gatewright.org/v1alpha1
+description: 'A named policy of the platform: a policy definition with its settings, which entries use by name. The name must not start with gwr-.'
+levels:
+- path: ''
+  fields:
+  - name: apiVersion
+    type:
+    - text: '"gatewright.org/v1alpha1"'
+    required: true
+    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+  - name: kind
+    type:
+    - text: '"Policy"'
+    required: true
+    description: 'The kind of the resource: Policy.'
+  - name: metadata
+    type:
+    - text: object
+      level: metadata
+    required: true
+    description: The name of the policy, and its labels.
+  - name: spec
+    type:
+    - text: object
+      level: spec
+    required: true
+    description: The policy definition, its settings and its directions.
+- path: metadata
+  fields:
+  - name: name
+    type:
+    - text: string
+    required: true
+    description: 'The name of the resource, unique among those of its kind: lower-case letters, digits and hyphens, at most 63 characters.'
+  - name: labels
+    type:
+    - text: map of string
+    required: false
+    description: Labels for information, key to value. Selectors do not read them; they match the labels of APIs.
+- path: spec
+  fields:
+  - name: ref
+    type:
+    - text: string
+    required: true
+    description: The policy definition that the policy uses, as <name>@<major> for its highest version with that major, or <name>@<major>.<minor>.<patch> for exactly that version.
+  - name: config
+    type:
+    - text: object
+    required: false
+    description: The settings of the policy, checked against the configSchema of its definition. Entries that use the policy cannot change them.
+  - name: directions
+    type:
+    - text: list of "request" or "response"
+    required: false
+    description: The directions in which the policy runs, a subset of those of its definition. Without it, or with [], all of them; an entry that uses the policy can name fewer.

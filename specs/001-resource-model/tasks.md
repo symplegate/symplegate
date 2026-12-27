@@ -178,3 +178,7 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`; the other n
 | 27 | `file-unused` |
 | 28 | `names-arranged`, `valid-examples-arranged`, `valid-examples-per-group`, `group-named-files`, `changed-several-resources` |
 | 29 | `schema-override-name`, `schema-override-name-and-group`, `group-missing-override` |
+
+## Documentation
+
+- [x] Its pages on the documentation site (spec 012): its concepts, the guides for API, client and platform teams that use it, `gwr validate`, `gwr schema export`, its kinds and JSON Schemas

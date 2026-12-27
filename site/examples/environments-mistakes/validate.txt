@@ -1,0 +1,3 @@
+groups/billing/group.prod.yaml:13:23: error PLAN_RATE_LIMIT apis.invoices.plans.gold.rateLimit.requests: must be at least 1 (in prod)
+groups/billing/group.prod.yaml:14:9: error OVERRIDE_STRUCTURE apis.invoices.plans.platinum: does not exist in the Group; an override cannot add it
+2 errors, 0 warnings in 9 files

@@ -1,0 +1,4 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "billing=groups/billing/", "--source", "sales=groups/sales/", "--source", "sales/orders=groups/sales/orders/"]
+    exit: 1

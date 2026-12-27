@@ -3,3 +3,6 @@
 *.out
 !/testdata/render/*/*.out
 .DS_Store
+/site/public/
+/site/resources/
+/site/.hugo_build.lock

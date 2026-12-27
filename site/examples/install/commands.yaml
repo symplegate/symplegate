@@ -1,0 +1,5 @@
+commands:
+  - name: help
+    args: ["--help"]
+  - name: validate
+    args: ["validate", "--help"]

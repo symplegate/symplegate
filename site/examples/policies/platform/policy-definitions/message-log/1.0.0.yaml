@@ -1,0 +1,27 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: message-log
+  version: 1.0.0
+spec:
+  interface:
+    category: logging
+    directions: [request, response]
+    defaultPhase:
+      request: pre-upstream
+      response: pre-client
+    capabilities:
+      - logs-metadata
+      - name: logs-headers
+        when: config.includeHeaders
+    configSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        includeHeaders:
+          type: boolean
+          default: false
+  implementation:
+    type: wasm
+    image: registry.example.com/gateway/policies/message-log:1.0.0
+    digest: sha256:9c2f000000000000000000000000000000000000000000000000000000000001

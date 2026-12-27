@@ -83,3 +83,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] End-to-end tests with the pinned Envoy, a local registry and a Vault dev server, incl. the assessed points listed in the plan
 - [ ] End-to-end test without a route to the Kubernetes API
 - [ ] Set status in `spec.md` to "implemented"
+
+## Documentation
+
+- [ ] Its pages on the documentation site (spec 012): Agent, Secrets and credentials, Operate a gateway

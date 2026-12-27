@@ -1,0 +1,167 @@
+kind: PolicyBinding
+apiVersion: gatewright.org/v1alpha1
+description: Requires, forbids or moves policies for every API that its selector matches.
+levels:
+- path: ''
+  fields:
+  - name: apiVersion
+    type:
+    - text: '"gatewright.org/v1alpha1"'
+    required: true
+    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+  - name: kind
+    type:
+    - text: '"PolicyBinding"'
+    required: true
+    description: 'The kind of the resource: PolicyBinding.'
+  - name: metadata
+    type:
+    - text: object
+      level: metadata
+    required: true
+    description: The name of the binding, and its labels.
+  - name: spec
+    type:
+    - text: object
+      level: spec
+    required: true
+    description: Which APIs the binding selects, and what it requires, forbids or moves for them.
+- path: metadata
+  fields:
+  - name: name
+    type:
+    - text: string
+    required: true
+    description: 'The name of the resource, unique among those of its kind: lower-case letters, digits and hyphens, at most 63 characters.'
+  - name: labels
+    type:
+    - text: map of string
+    required: false
+    description: Labels for information, key to value. Selectors do not read them; they match the labels of APIs.
+- path: spec
+  fields:
+  - name: environments
+    type:
+    - text: list of string
+    required: false
+    description: The environments in which the binding applies. Without it, all of them, and [] is none; a binding that sets it forms a level below those that do not.
+  - name: selector
+    type:
+    - text: map of string
+    required: true
+    description: 'The APIs that the binding applies to, by their labels. {} selects every API in its reach: all APIs for a platform binding, those of its group and the groups below for a group binding.'
+  - name: require
+    type:
+    - text: list of object
+      level: spec.require[]
+    required: false
+    description: Policies that the selected APIs get, and categories they must meet. Teams can tighten these policies, but only an exemption removes them.
+  - name: forbid
+    type:
+    - text: object
+      level: spec.forbid
+    required: false
+    description: What the selected APIs may not use, by capability or by definition. It applies to all of their policies, also to those that another binding requires.
+  - name: place
+    type:
+    - text: list of object
+      level: spec.place[]
+    required: false
+    description: Moves the policies of some definitions to another phase for the selected APIs, without adding them. Only a platform binding may set it.
+  - name: exemptible
+    type:
+    - text: boolean
+    required: false
+    description: Whether an exemption can lift what the binding requires or forbids. Default true.
+  - name: reason
+    type:
+    - text: string
+    required: true
+    description: Why the binding exists, in a sentence. gwr explain shows it with the binding.
+- path: spec.require[]
+  fields:
+  - name: ref
+    type:
+    - text: string
+    required: false
+    description: The policy definition to add, as <name>@<major> for its highest version with that major, or <name>@<major>.<minor>.<patch> for exactly that version.
+  - name: policy
+    type:
+    - text: string
+    required: false
+    description: The name of a named policy to add. A group binding looks for it in its group, then in the groups above it, then on the platform; a platform binding looks only on the platform.
+  - name: config
+    type:
+    - text: object
+    required: false
+    description: The settings of the policy, checked against the configSchema of its definition. Lower levels can change a value only as x-merge in the configSchema allows.
+  - name: directions
+    type:
+    - text: list of "request" or "response"
+    required: false
+    description: The directions in which the policy runs, a subset of those of its definition or named policy. Without it, or with [], all of them.
+  - name: id
+    type:
+    - text: string
+    required: false
+    description: Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with gwr-.
+  - name: phase
+    type:
+    - text: string
+    - text: object
+      level: spec.require[].phase
+    required: false
+    description: 'The phase in which the policy runs: one name for every direction, or a map with request and response. Only a platform binding may set it.'
+  - name: category
+    type:
+    - text: '"authentication"'
+    - text: '"authorization"'
+    - text: '"validation"'
+    - text: '"traffic"'
+    - text: '"transformation"'
+    - text: '"logging"'
+    required: false
+    description: A category that every route of the selected APIs must have a policy of, from oneOf. Such an entry adds no policy.
+  - name: oneOf
+    type:
+    - text: list of string
+    required: false
+    description: The definitions that meet the category, as <name>@<major> or <name>@<major>.<minor>.<patch>. Each of them must have that category.
+- path: spec.require[].phase
+  fields:
+  - name: request
+    type:
+    - text: string
+    required: false
+    description: 'The phase on the request: pre-auth, auth, post-auth, custom or pre-upstream.'
+  - name: response
+    type:
+    - text: string
+    required: false
+    description: 'The phase on the response: post-upstream, custom or pre-client.'
+- path: spec.forbid
+  fields:
+  - name: capabilities
+    type:
+    - text: list of "reads-body", "modifies-headers", "modifies-body", "logs-metadata", "logs-headers", "logs-body", "reads-secrets", "calls-external" or "can-reject"
+    required: false
+    description: Capabilities that no policy of the selected APIs may have. A capability with when counts only while its setting is true.
+  - name: definitions
+    type:
+    - text: list of string
+    required: false
+    description: 'Definitions that the selected APIs may not use: <name> for every version, or <name>@<major>.'
+- path: spec.place[]
+  fields:
+  - name: ref
+    type:
+    - text: string
+    required: true
+    description: 'The definition whose policies move: <name> for every version, or <name>@<major>.'
+  - name: phase
+    type:
+    - text: string
+    - text: object
+      level: spec.require[].phase
+    required: true
+    description: 'The phase they move to: one name for every direction, or a map with request and response.'

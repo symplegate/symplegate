@@ -1,53 +1,61 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Group",
-  "description": "Everything a group owns: clients, APIs, named policies, bindings, exemptions and rulesets (spec 001).",
+  "description": "A group of the organization, such as billing or sales/orders, with everything it owns: clients, APIs, named policies, bindings, exemptions and rulesets.",
+  "$comment": "Spec 001, Group.",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "const": "gatewright.org/v1alpha1" },
-    "kind": { "const": "Group" },
-    "metadata": { "$ref": "policy.json#/$defs/metadata" },
+    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "kind": { "description": "The kind of the resource: Group.", "const": "Group" },
+    "metadata": { "description": "The name of the group, which is its group path, such as sales/orders, and labels for information.", "$ref": "policy.json#/$defs/metadata", "properties": { "name": { "description": "The group path, such as sales/orders: at most four segments, separated by /. A segment has lower-case letters, digits and hyphens, at most 63 characters, without two hyphens in a row. The group above must exist." } } },
     "spec": {
+      "description": "The contents of the group: its clients, APIs, named policies, bindings, exemptions and rulesets.",
       "allOf": [{ "$ref": "#/$defs/spec" }, { "$ref": "#/$defs/required" }]
     }
   },
   "$defs": {
     "spec": {
-      "description": "The structure of Group.spec without required fields, shared with GroupOverride.",
+      "$comment": "The structure of Group.spec without required fields, shared with GroupOverride.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "owner": { "type": "string" },
+        "owner": { "description": "The e-mail address of the team that owns the group, without a display name, such as team-billing@example.com. A top-level group needs one; a subgroup without one inherits the owner of the group above.", "type": "string" },
         "clients": {
+          "description": "The clients of the group, keyed by name: its applications that call APIs. A contract grants a client access to an API.",
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/client" }
         },
         "apis": {
+          "description": "The APIs that the group provides, keyed by name. An incompatible version is an API of its own, with the suffix -v<number>, such as invoices-v2.",
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/api" }
         },
         "policies": {
+          "description": "Named policies of the group, keyed by name, each with the fields of a Policy's spec. A policy entry with policy: <name>, in this group or a group below it, uses one.",
           "type": "object",
           "additionalProperties": { "$ref": "policy.json#/$defs/spec" }
         },
         "policyBindings": {
+          "description": "Bindings of the group, keyed by name, each with the fields of a PolicyBinding's spec. They apply to the APIs of this group and of the groups below it.",
           "type": "object",
           "additionalProperties": { "$ref": "policybinding.json#/properties/spec" }
         },
         "exemptions": {
+          "description": "Exemptions from the bindings and rulesets of this group, keyed by name, each with the fields of an Exemption's spec.",
           "type": "object",
           "additionalProperties": { "$ref": "exemption.json#/properties/spec" }
         },
         "rulesets": {
+          "description": "Rulesets of the group, keyed by name, each with the fields of a Ruleset's spec: rules for the definitions of the APIs in this group and the groups below it.",
           "type": "object",
           "additionalProperties": { "$ref": "ruleset.json#/properties/spec" }
         }
       }
     },
     "required": {
-      "description": "The fields a Group requires, and the fields that exclude each other, which a GroupOverride does not check: a key it adds is OVERRIDE_STRUCTURE.",
+      "$comment": "The fields a Group requires, and the fields that exclude each other, which a GroupOverride does not check: a key it adds is OVERRIDE_STRUCTURE.",
       "properties": {
         "apis": {
           "additionalProperties": {
@@ -78,13 +86,14 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "clientId": { "type": "string", "minLength": 1 },
+        "clientId": { "description": "The ID that the client sends to the gateway. It defaults to the name of the client and must be unique across all groups.", "type": "string", "minLength": 1 },
         "credential": {
+          "description": "Where the client's credential lies in the environment's secret store. An override can set it for one environment, also where group.yaml has none.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "path": { "type": "string", "minLength": 1 },
-            "version": { "type": "integer" }
+            "path": { "description": "The path of the credential, relative to the pathPrefix of the secret store. The default is <group-path>/<client>, such as sales/orders/orders-app.", "type": "string", "minLength": 1 },
+            "version": { "description": "The version of the credential in a vault secret store, 1 or more. It pins the credential, so a rotation takes a commit.", "type": "integer" }
           }
         }
       }
@@ -93,76 +102,85 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "description": { "type": "string" },
+        "description": { "description": "What the API does, in one or two sentences.", "type": "string" },
         "docs": {
-          "description": "Sent in a header of an API with a lifecycle, so its length is limited.",
+          "description": "The https URL of the documentation for people who use the API, at most 2048 characters. For an API with a lifecycle, the gateway sends it in a Link header.",
+          "$comment": "Sent in a header of an API with a lifecycle, so its length is limited.",
           "$ref": "#/$defs/httpsUrl",
           "maxLength": 2048
         },
-        "openapi": { "type": "string" },
-        "wsdl": { "type": "string" },
-        "wsdlVersion": { "type": "string" },
-        "environments": { "$ref": "policy.json#/$defs/strings" },
+        "openapi": { "description": "The path of the API's OpenAPI document, in YAML or JSON, relative to the file that sets it. An API has at most one of openapi and wsdl.", "type": "string" },
+        "wsdl": { "description": "The path of the API's WSDL document, relative to the file that sets it. An API has at most one of openapi and wsdl.", "type": "string" },
+        "wsdlVersion": { "description": "The version of the WSDL document, such as 1.4.2, because WSDL has no version field of its own. It needs wsdl.", "type": "string" },
+        "environments": { "description": "The environments in which the API exists, such as [test]: all without the field, none with []. An override cannot change it.", "$ref": "policy.json#/$defs/strings" },
         "lifecycle": {
+          "description": "The end of the API, announced to callers in response headers: the day it is deprecated, its last day and its successor. An override cannot change it.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "deprecated": { "$ref": "policy.json#/$defs/date" },
-            "sunset": { "$ref": "policy.json#/$defs/date" },
-            "successor": { "type": "string" },
-            "afterSunset": { "enum": ["keep", "gone"] }
+            "deprecated": { "description": "The first day on which the API is deprecated, as YYYY-MM-DD; it may lie in the future. The gateway sends it in the Deprecation header.", "$ref": "policy.json#/$defs/date" },
+            "sunset": { "description": "The last day on which the API is available, as YYYY-MM-DD, not before deprecated. The gateway sends it in the Sunset header.", "$ref": "policy.json#/$defs/date" },
+            "successor": { "description": "The name of the API in the same group that replaces this one, such as invoices-v2. The gateway links to its host in a Link header.", "type": "string" },
+            "afterSunset": { "description": "What the gateway does after the sunset: with keep, the default, the API works as before; with gone, every request gets 410.", "enum": ["keep", "gone"] }
           }
         },
         "host": {
-          "description": "A lower-case DNS name without port, at most 253 characters.",
+          "description": "The host name that callers use for the API, such as invoices.example.com: lower case, without port, at most 253 characters. No two APIs share a host.",
           "type": "string",
           "maxLength": 253,
           "pattern": "^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?)*$"
         },
-        "upstream": { "$ref": "#/$defs/httpUrl" },
+        "upstream": { "description": "The URL of the backend: http or https, a host, an optional port and an optional path. The path goes in front of the path of each request, so /api/v1 turns /invoices/7 into /api/v1/invoices/7.", "$ref": "#/$defs/httpUrl" },
         "hostHeader": {
-          "description": "The Host header that the backend gets: the upstream's host, the default, or the one the client sent.",
+          "description": "The Host header that the backend gets: with rewrite, the default, the host of the upstream; with preserve, the host that the client sent. With rewrite, x-forwarded-host carries the original host.",
           "enum": ["rewrite", "preserve"]
         },
         "upstreamTls": {
-          "description": "Only with an https upstream, checked by API_UPSTREAM_TLS.",
+          "description": "How the gateway connects to an https backend: the certificate it presents and the CA certificates it trusts. Only with an https upstream.",
+          "$comment": "Checked by API_UPSTREAM_TLS.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "clientCertificate": {
+              "description": "The certificate and key that the gateway presents to the backend for mutual TLS, from the environment's secret store.",
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "credential": { "type": "string", "minLength": 1 },
-                "version": { "type": "integer" }
+                "credential": { "description": "The path of the certificate and key in the secret store, relative to its pathPrefix.", "type": "string", "minLength": 1 },
+                "version": { "description": "The version of the certificate and key in a vault secret store, 1 or more, which pins them. An override can set it, also where group.yaml does not.", "type": "integer" }
               }
             },
-            "ca": { "type": "string" }
+            "ca": { "description": "The path of a PEM file with the CA certificates that the backend's certificate must chain to, relative to the file that sets it. Only these CAs are trusted then, not the public ones.", "type": "string" }
           }
         },
         "labels": {
+          "description": "Labels of the API, such as exposure: partner, that the selectors of bindings and gateways match. The prefix gatewright.org/ is reserved for the built-in labels.",
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/labelKey" },
           "additionalProperties": { "$ref": "#/$defs/name" }
         },
         "plans": {
+          "description": "The plans of the API, keyed by name. A contract gives a client one plan. Its rate limit applies to that client on the routes that run gwr-contract-rate-limit.",
           "type": "object",
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
               "rateLimit": {
-                "description": "Checked against the configSchema of the gwr-rate-limit definition by PLAN_RATE_LIMIT.",
+                "description": "The rate limit for each client with this plan, in the settings of the gwr-rate-limit policy, such as { requests: 100, per: 1s }.",
+                "$comment": "Checked against the configSchema of the gwr-rate-limit definition by PLAN_RATE_LIMIT.",
                 "type": "object"
               }
             }
           }
         },
         "policies": {
+          "description": "The policy entries of the API, in order. They apply to every route of the API and to its default route.",
           "type": "array",
           "items": { "$ref": "policy.json#/$defs/entry" }
         },
         "routes": {
+          "description": "The routes of the API that need policies of their own. A request takes the route with the longest matching path, and the default route if none matches.",
           "type": "array",
           "items": { "$ref": "#/$defs/route" }
         }
@@ -173,8 +191,9 @@
       "additionalProperties": false,
       "required": ["path"],
       "properties": {
-        "path": { "type": "string", "pattern": "^/" },
+        "path": { "description": "The path prefix of the route, such as /invoices. It matches /invoices and /invoices/7, not /invoicesx.", "type": "string", "pattern": "^/" },
         "methods": {
+          "description": "The HTTP methods of the route, such as [GET, POST]. Without it, the route takes every method.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
@@ -184,10 +203,11 @@
           }
         },
         "policies": {
+          "description": "The policy entries of the route, in addition to those of the API.",
           "type": "array",
           "items": { "$ref": "policy.json#/$defs/entry" }
         },
-        "drop": { "$ref": "policy.json#/$defs/strings" }
+        "drop": { "description": "The ids of the API's policies that the route leaves out, such as gwr-jwt; policies that a binding requires stay. An override cannot change the list.", "$ref": "policy.json#/$defs/strings" }
       }
     },
     "name": {
@@ -199,7 +219,7 @@
       "pattern": "^(?:gatewright\\.org/)?[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$"
     },
     "httpUrl": {
-      "description": "An http or https URL with a host, an optional port and an optional path.",
+      "description": "An http or https URL with a host of at most 253 characters, an optional port and an optional path.",
       "type": "string",
       "pattern": "^https?://(?:[A-Za-z0-9](?:[-A-Za-z0-9]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[-A-Za-z0-9]{0,61}[A-Za-z0-9])?)*|\\[(?:(?:[0-9A-Fa-f]{1,4}:){6}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|::(?:[0-9A-Fa-f]{1,4}:){5}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){4}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,1}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){3}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,2}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){2}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,3}[0-9A-Fa-f]{1,4})?::[0-9A-Fa-f]{1,4}:(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,4}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,5}[0-9A-Fa-f]{1,4})?::[0-9A-Fa-f]{1,4}|(?:(?:[0-9A-Fa-f]{1,4}:){0,6}[0-9A-Fa-f]{1,4})?::)\\])(?::(?:6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?(?:/(?:[-A-Za-z0-9._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2})*)?$",
       "not": { "pattern": "^https?://[-A-Za-z0-9.]{254}" }

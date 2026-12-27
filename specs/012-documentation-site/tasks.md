@@ -4,51 +4,53 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 
 ## Scaffold
 
-- [ ] `site/` with `hugo.yaml`, the theme as a vendored Hugo module, logo, `custom.css`; Hugo in `.tool-versions`; `make site`, `make site-serve`
-- [ ] FlexSearch and Mermaid as files in `assets/js/vendor/`, with their versions
-- [ ] Home page
-- [ ] The areas Docs, Policies and Reference with their sidebars
-- [ ] Outlines with `draft: true` for every page of the spec
-- [ ] Shortcode that lists the published pages of a section
+- [x] `site/` with `hugo.yaml`, the theme as a vendored Hugo module, logo, `custom.css`; Hugo in `.tool-versions`; `make site`, `make site-serve`
+- [x] FlexSearch and Mermaid as files in `assets/js/vendor/`, with their versions
+- [x] Home page
+- [x] The areas Docs, Policies and Reference with their sidebars
+- [x] Outlines with `draft: true` for every page of the spec
+- [x] Shortcode that lists the published pages of a section
 
 ## Checks
 
-- [ ] Build without network access and without warnings
-- [ ] Internal links
-- [ ] No other host
-- [ ] No draft in the default build
+- [x] Build without network access and without warnings
+- [x] Internal links
+- [x] No other host
+- [x] No draft in the default build
 
 ## Generated data
 
-- [ ] `internal/sitedata` and `make site-data` for commands; shortcode for options
-- [ ] The same for kinds; shortcode for fields
-- [ ] `description` for every property of the JSON Schemas (spec 001)
+- [x] `internal/sitedata` and `make site-data` for commands; shortcode for options
+- [x] The same for kinds; shortcode for fields
+- [x] `description` for every property of the JSON Schemas (spec 001)
 - [ ] The same for findings, with severity and meaning in the registry (spec 001)
 - [ ] The same for policies, once `catalog/` exists
-- [ ] Completeness test for kinds, commands, codes and policies
-- [ ] The JSON Schemas below `/schemas/v1alpha1/`
+- [x] Completeness test for kinds and commands
+- [ ] The same for codes and policies, with their data
+- [x] The JSON Schemas below `/schemas/v1alpha1/`
 
 ## Examples
 
-- [ ] `site/examples/` with the sample organization
-- [ ] Shortcodes `example` and `output`
-- [ ] Test that runs the commands and compares the outputs
+- [x] `site/examples/` with the sample organization
+- [x] Shortcodes `example` and `output`
+- [x] Test that runs the commands and compares the outputs
 
 ## Workflow
 
-- [ ] `site.yml`: build and checks on pull requests and on `main`
-- [ ] Deploy job behind `PAGES_DEPLOY`
+- [x] `site.yml`: build and checks on pull requests and on `main`
+- [x] Deploy job behind `PAGES_DEPLOY`
 
 ## Pages that can be written now
 
-- [ ] Overview: What is Gatewright, How it works, Terms, Project status
-- [ ] Get started: Install gwr, Validate your first configuration
-- [ ] Concepts: Configuration and inputs; Groups, APIs and clients; Contracts and plans; Policies; How policies are enforced; Environments and overrides
-- [ ] Guides for API teams: Set values per environment, Approve and manage access, See which policies apply to an API, Fix validation findings
-- [ ] Guides for client teams: Register a client, Request access to an API
-- [ ] Guides for platform teams: Set up a configuration repository, Require and forbid policies, Restrict labels, Grant exemptions
-- [ ] Write your own policies: Choose how to build a policy, Write a policy definition
-- [ ] Reference: `gwr validate`, `gwr explain`, `gwr gateway list`, `gwr schema export`; the kinds of specs 001 and 002; Findings; JSON Schemas
+- [x] Overview: What is Gatewright, How it works, Terms, Project status
+- [x] Get started: Install gwr, Validate your first configuration
+- [x] Concepts: Configuration and inputs; Groups, APIs and clients; Contracts and plans; Policies; How policies are enforced; Environments and overrides
+- [x] Guides for API teams: Set values per environment, Approve and manage access, See which policies apply to an API, Fix validation findings
+- [x] Guides for client teams: Register a client, Request access to an API
+- [x] Guides for platform teams: Set up a configuration repository, Require and forbid policies, Restrict labels, Grant exemptions
+- [x] Write your own policies: Choose how to build a policy, Write a policy definition
+- [x] Reference: `gwr validate`, `gwr explain`, `gwr gateway list`, `gwr schema export`; the kinds of specs 001 and 002; JSON Schemas
+- [ ] Reference: Findings, once the registry holds the meaning of every code
 
 ## Pages with their features
 

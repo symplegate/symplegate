@@ -1,35 +1,37 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "GatewayOverride",
-  "description": "Values of a gateway for one environment, one bundle or both: the structure of Gateway.spec with no field required (spec 011).",
+  "description": "Values of a gateway for one environment, one bundle or both. Maps merge with those of the Gateway; single values and lists replace them.",
+  "$comment": "Defined in spec 011: the structure of Gateway.spec with no field required.",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "const": "gatewright.org/v1alpha1" },
-    "kind": { "const": "GatewayOverride" },
+    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "kind": { "description": "The kind of the resource: GatewayOverride.", "const": "GatewayOverride" },
     "metadata": {
-      "description": "metadata.gateway is the name of the gateway that is changed; an override has no name of its own.",
+      "description": "Which gateway the override changes, and for which environment, bundle or both. An override has no name of its own.",
       "type": "object",
       "additionalProperties": false,
       "required": ["gateway"],
       "properties": {
         "name": false,
-        "gateway": { "type": "string" },
-        "environment": { "type": "string" },
-        "bundle": { "type": "string" },
-        "labels": { "$ref": "policy.json#/$defs/labels" }
+        "gateway": { "description": "The name of the Gateway that the override changes.", "type": "string" },
+        "environment": { "description": "The environment that the override is for. Without it, the override applies in every environment.", "type": "string" },
+        "bundle": { "description": "The bundle of the gateway that the override is for. Without it, the override applies to every bundle. An override for a bundle wins over one for the environment, and one for both wins over either.", "type": "string" },
+        "labels": { "description": "Labels for information, key to value. Selectors do not read them.", "$ref": "policy.json#/$defs/labels" }
       },
       "if": { "required": ["environment"] },
       "else": { "required": ["bundle"] }
     },
     "spec": {
+      "description": "The values for the environment or bundle: the fields of a Gateway's spec, none of them required. apis and bundles are not allowed, nor bundle.repository in an override for a bundle.",
       "allOf": [{ "$ref": "gateway.json#/$defs/spec" }, { "$ref": "groupoverride.json#/$defs/notNull" }],
       "properties": {
         "apis": false,
         "bundles": false,
-        "envoy": { "dependentRequired": { "image": ["digest"], "digest": ["image"] } },
-        "agent": { "dependentRequired": { "image": ["digest"], "digest": ["image"] } }
+        "envoy": { "description": "The Envoy container for the environment or bundle. image and digest are set together.", "dependentRequired": { "image": ["digest"], "digest": ["image"] } },
+        "agent": { "description": "The agent container for the environment or bundle. image and digest are set together.", "dependentRequired": { "image": ["digest"], "digest": ["image"] } }
       }
     }
   },

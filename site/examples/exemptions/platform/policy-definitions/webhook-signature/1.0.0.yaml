@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: webhook-signature
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    defaultPhase:
+      request: auth
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      additionalProperties: false
+  implementation:
+    type: wasm
+    image: registry.example.com/gateway/policies/webhook-signature:1.0.0
+    digest: sha256:7d3a000000000000000000000000000000000000000000000000000000000001

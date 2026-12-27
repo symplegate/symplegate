@@ -1,0 +1,125 @@
+kind: Ruleset
+apiVersion: gatewright.org/v1alpha1
+description: Rules for the definition of the APIs that its selector matches. gwr validate checks the form of a ruleset, the environments it names and the files its rules name, but evaluates no rule.
+levels:
+- path: ''
+  fields:
+  - name: apiVersion
+    type:
+    - text: '"gatewright.org/v1alpha1"'
+    required: true
+    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+  - name: kind
+    type:
+    - text: '"Ruleset"'
+    required: true
+    description: 'The kind of the resource: Ruleset.'
+  - name: metadata
+    type:
+    - text: object
+      level: metadata
+    required: true
+    description: The name of the ruleset, and labels for information.
+  - name: spec
+    type:
+    - text: object
+      level: spec
+    required: true
+    description: The rules and the APIs they apply to.
+- path: metadata
+  fields:
+  - name: name
+    type:
+    - text: string
+    required: true
+    description: 'The name of the resource, unique among those of its kind: lower-case letters, digits and hyphens, at most 63 characters.'
+  - name: labels
+    type:
+    - text: map of string
+    required: false
+    description: Labels for information, key to value. Selectors do not read them; they match the labels of APIs.
+- path: spec
+  fields:
+  - name: description
+    type:
+    - text: string
+    required: true
+    description: What the ruleset is for, in one sentence.
+  - name: docs
+    type:
+    - text: string
+    required: false
+    description: An https URL of a page that explains the rules.
+  - name: selector
+    type:
+    - text: map of string
+    required: true
+    description: 'The labels of the APIs that the rules apply to: label keys to expressions, as in a PolicyBinding. {} selects every API in reach: all APIs for a platform ruleset, the APIs of the group and its subgroups for one in a group.'
+  - name: environments
+    type:
+    - text: list of string
+    required: false
+    description: The environments in which the rules apply, each the name of an Environment. Without the list, they apply in all.
+  - name: enforce
+    type:
+    - text: '"warn"'
+    - text: '"new"'
+    - text: '"all"'
+    required: true
+    description: 'How violations count: warn as warnings; new as errors, but those that exist before the change as warnings; all as errors.'
+  - name: exemptible
+    type:
+    - text: boolean
+    required: false
+    description: Whether an exemption may allow a deviation from these rules. Default true.
+  - name: rules
+    type:
+    - text: map of object
+      level: spec.rules.<name>
+    required: true
+    description: The rules of the ruleset by name, at least one.
+- path: spec.rules.<name>
+  fields:
+  - name: check
+    type:
+    - text: string
+    required: false
+    description: An expression in the Common Expression Language (CEL) that must be true for each target, such as api.host.endsWith(".example.com").
+  - name: openapi
+    type:
+    - text: string
+    required: false
+    description: A ruleset file in the Spectral format for the OpenAPI document of each API. The path is relative to the file that names it.
+  - name: builtin
+    type:
+    - text: '"openapi-breaking"'
+    - text: '"document-immutable"'
+    required: false
+    description: 'A rule built into gwr: openapi-breaking for incompatible changes of the OpenAPI document, document-immutable for changed content under the same stable version.'
+  - name: target
+    type:
+    - text: '"api"'
+    - text: '"route"'
+    - text: '"plan"'
+    - text: '"contract"'
+    - text: '"client"'
+    - text: '"removed-api"'
+    required: false
+    description: 'What check tests, one at a time: api, route, plan, contract, client or removed-api. Default api; only with check.'
+  - name: message
+    type:
+    - text: string
+    required: false
+    description: What to do about a violation, not only what is wrong. Needed with check and builtin.
+  - name: enforce
+    type:
+    - text: '"warn"'
+    - text: '"new"'
+    - text: '"all"'
+    required: false
+    description: How violations of this rule count, instead of enforce of the ruleset.
+  - name: exemptible
+    type:
+    - text: boolean
+    required: false
+    description: Whether an exemption may allow a deviation from this rule, instead of exemptible of the ruleset.

@@ -1,0 +1,20 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: api
+    args: ["explain", "billing:invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: request
+    args: ["explain", "billing:invoices", "POST", "/invoices/7", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: findings
+    args: ["explain", "billing:invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01", "-f", "-"]
+    stdin: contract.yaml
+    exit: 1
+  - name: binding
+    args: ["explain", "--binding", "client-contract", "--platform", "platform/", "--source", "groups/"]
+  - name: json
+    args: ["explain", "billing:invoices", "POST", "/invoices/7", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01", "--format", "json"]
+  - name: binding-json
+    args: ["explain", "--binding", "client-contract", "--platform", "platform/", "--source", "groups/", "--format", "json"]
+  - name: unknown-api
+    args: ["explain", "billing:payments", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    exit: 2

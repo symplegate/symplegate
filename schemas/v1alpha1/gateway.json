@@ -1,37 +1,42 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Gateway",
-  "description": "What the workload of a gateway needs, and which APIs it serves (spec 011).",
+  "description": "A gateway: the APIs it serves, its bundles, and the images and resources of its pods. gwr accepts it only from a platform input.",
+  "$comment": "Defined in spec 011.",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "const": "gatewright.org/v1alpha1" },
-    "kind": { "const": "Gateway" },
+    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "kind": { "description": "The kind of the resource: Gateway.", "const": "Gateway" },
     "metadata": {
+      "description": "The name of the gateway, and labels for information.",
       "$ref": "policy.json#/$defs/metadata",
-      "properties": { "name": { "$ref": "#/$defs/noDoubleHyphen" } }
+      "properties": { "name": { "description": "The name of the gateway, which gwr render takes with --gateway. It has lower-case letters, digits and hyphens, at most 63 characters, but never two hyphens in a row.", "$ref": "#/$defs/noDoubleHyphen" } }
     },
     "spec": {
+      "description": "The APIs that the gateway serves, its bundles, and what its pods need.",
       "allOf": [{ "$ref": "#/$defs/spec" }, { "$ref": "#/$defs/required" }]
     }
   },
   "$defs": {
     "spec": {
-      "description": "The structure of Gateway.spec without required fields, shared with GatewayOverride.",
+      "description": "The settings of a gateway. A GatewayOverride has the same fields, none of them required.",
+      "$comment": "The structure of Gateway.spec without required fields, shared with GatewayOverride.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "apis": {
+          "description": "Which APIs the gateway serves. A GatewayOverride cannot change it.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "selector": { "$ref": "policybinding.json#/$defs/selector" },
-            "groups": { "$ref": "#/$defs/groupPaths" }
+            "selector": { "description": "The labels of the APIs that the gateway selects: label keys to expressions, as in a PolicyBinding. {} selects every API.", "$ref": "policybinding.json#/$defs/selector" },
+            "groups": { "description": "The group paths whose APIs the gateway serves, each with its subgroups. Without the list, it serves every API it selects; with it, a selected API of another group is an error.", "$ref": "#/$defs/groupPaths" }
           }
         },
         "bundles": {
-          "description": "The names of the bundles and the groups each contains.",
+          "description": "The bundles of the gateway by name, each with the groups it contains. Without it, the gateway has one bundle; with it, every API that the gateway serves must be in a bundle.",
           "type": "object",
           "minProperties": 1,
           "propertyNames": { "$ref": "#/$defs/noDoubleHyphen" },
@@ -39,23 +44,26 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "groups": { "$ref": "#/$defs/groupPaths" },
-              "except": { "$ref": "#/$defs/groupPaths" }
+              "groups": { "description": "The group paths whose APIs the bundle contains, each with its subgroups.", "$ref": "#/$defs/groupPaths" },
+              "except": { "description": "Group paths below those in groups that the bundle leaves out, each with its subgroups.", "$ref": "#/$defs/groupPaths" }
             }
           }
         },
         "policyContainers": {
-          "description": "Names of definitions with a local block; which form is allowed is checked by REF_FORM.",
+          "description": "The policy definitions, by name without a version, whose local services run in the gateway's pods. Without the list, every local service runs; [] runs none.",
+          "$comment": "Which form is allowed is checked by REF_FORM.",
           "type": "array",
           "items": { "$ref": "policy.json#/$defs/definitionRef" }
         },
         "logging": {
+          "description": "The log level of custom policies, for all of them or per definition.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "level": { "$ref": "#/$defs/level" },
+            "level": { "description": "The log level of all custom policies: error, warning, info or debug. Default info.", "$ref": "#/$defs/level" },
             "policies": {
-              "description": "A level per definition; the keys are definition references of the form name (REF_FORM).",
+              "description": "A log level per policy definition, by its name without a version. It wins over level.",
+              "$comment": "The keys are definition references of the form name (REF_FORM).",
               "type": "object",
               "propertyNames": { "$ref": "policy.json#/$defs/definitionRef" },
               "additionalProperties": { "$ref": "#/$defs/level" }
@@ -63,68 +71,77 @@
           }
         },
         "listener": {
+          "description": "The public listener of the gateway, which receives the requests of clients.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
-            "trustedProxies": { "$ref": "#/$defs/count" },
-            "maxConnections": { "$ref": "#/$defs/positive" }
+            "port": { "description": "The port of the public listener, from 1024 to 65535. Default 8080. It must not be 8081, 8082 or the port of a local service.", "type": "integer", "minimum": 1024, "maximum": 65535 },
+            "trustedProxies": { "description": "The number of proxies in front of the gateway that append to X-Forwarded-For, usually one load balancer. Default 1.", "$ref": "#/$defs/count" },
+            "maxConnections": { "description": "The limit of client connections open at the same time. Default 10000.", "$ref": "#/$defs/positive" }
           }
         },
         "bundle": {
+          "description": "The OCI repository of the gateway's bundles, and other sources of Wasm modules.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "repository": { "$ref": "#/$defs/repository" },
+            "repository": { "description": "The OCI repository of the gateway's bundles, without tag and digest; with bundles, the name of each bundle is appended. It must not equal the repository of another gateway or lie above or below it.", "$ref": "#/$defs/repository" },
             "allowedSources": {
+              "description": "Further sources of Wasm modules besides repository: OCI repositories, or hosts with an optional port, each with everything below it. Default none.",
               "type": "array",
               "items": { "$ref": "#/$defs/allowedSource" }
             }
           }
         },
         "envoy": {
+          "description": "The Envoy container of the gateway's pods.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "image": { "$ref": "policydefinition.json#/$defs/image" },
-            "digest": { "$ref": "policydefinition.json#/$defs/digest" },
-            "maxSubscriptions": { "$ref": "#/$defs/positive" }
+            "image": { "description": "The Envoy image, such as envoyproxy/envoy:v1.40.2. Its tag is the Envoy version: v and MAJOR.MINOR.PATCH. Set it together with digest.", "$ref": "policydefinition.json#/$defs/image" },
+            "digest": { "description": "The digest of the image: sha256: followed by 64 lower-case hex digits. Set it together with image.", "$ref": "policydefinition.json#/$defs/digest" },
+            "maxSubscriptions": { "description": "The most configuration files that Envoy may watch, default 60; the gateway pods on a node share a Linux limit of 128 by default. gwr render reports a bundle with more files.", "$ref": "#/$defs/positive" }
           }
         },
         "agent": {
+          "description": "The agent container of the gateway's pods.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "image": { "$ref": "policydefinition.json#/$defs/image" },
-            "digest": { "$ref": "policydefinition.json#/$defs/digest" },
-            "pollInterval": { "$ref": "#/$defs/pollInterval" },
-            "credentialRefreshInterval": { "$ref": "#/$defs/credentialRefreshInterval" },
-            "ca": { "type": "string" }
+            "image": { "description": "The image of the agent. Its tag is the release version: MAJOR.MINOR.PATCH without v. Set it together with digest.", "$ref": "policydefinition.json#/$defs/image" },
+            "digest": { "description": "The digest of the image: sha256: followed by 64 lower-case hex digits. Set it together with image.", "$ref": "policydefinition.json#/$defs/digest" },
+            "pollInterval": { "description": "How often the agent looks for a new bundle, from 5s to 24h. Default 30s.", "$ref": "#/$defs/pollInterval" },
+            "credentialRefreshInterval": { "description": "How often the agent reads the credentials that pin no version from the secret store again, from 1m to 24h. Default 15m.", "$ref": "#/$defs/credentialRefreshInterval" },
+            "ca": { "description": "A PEM file with the CA certificates of the registry and the secret store, besides the public ones. The path is relative to the file that sets it, and the file holds certificates only.", "type": "string" }
           }
         },
-        "drainTime": { "$ref": "#/$defs/drainTime" },
-        "replicas": { "$ref": "#/$defs/count" },
+        "drainTime": { "description": "How long a pod that stops keeps serving while it closes its connections, in whole s, m or h, at most 24h. Default 30s.", "$ref": "#/$defs/drainTime" },
+        "replicas": { "description": "The number of pods. Leave it out if an autoscaler sets the number.", "$ref": "#/$defs/count" },
         "resources": {
+          "description": "The CPU and memory of the containers in the gateway's pods, as Kubernetes quantities such as 500m or 1Gi.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "envoy": { "$ref": "policydefinition.json#/$defs/resources" },
-            "agent": { "$ref": "policydefinition.json#/$defs/resources" },
+            "envoy": { "description": "The CPU and memory of the Envoy container. Default: cpu 1, memory 512Mi plus a quarter of the memory of each local service in the pod; a memory below 256Mi plus that quarter is an error.", "$ref": "policydefinition.json#/$defs/resources" },
+            "agent": { "description": "The CPU and memory of the agent container. Default: cpu 100m, memory 256Mi.", "$ref": "policydefinition.json#/$defs/resources" },
             "services": {
-              "description": "By the name of a local service; which exist is checked by GATEWAY_SERVICE_UNKNOWN.",
+              "description": "The CPU and memory of local services by service name, such as gwr-wsdl-validation-1-0-0. Default: local.resources of the policy definition, otherwise cpu 250m, memory 512Mi.",
+              "$comment": "Which services exist is checked by GATEWAY_SERVICE_UNKNOWN.",
               "type": "object",
               "additionalProperties": { "$ref": "policydefinition.json#/$defs/resources" }
             }
           }
         },
         "kubernetes": {
+          "description": "Settings that only a workload on Kubernetes needs.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "serviceAccount": { "$ref": "group.json#/$defs/api/properties/host" },
-            "registrySecret": { "$ref": "group.json#/$defs/api/properties/host" },
-            "credentialsVolume": { "$ref": "#/$defs/volume" },
+            "serviceAccount": { "description": "The name of the ServiceAccount of the pods, which the secret store knows. Default gatewright-<gateway>, or gatewright-<gateway>--<bundle> with bundles.", "$ref": "group.json#/$defs/api/properties/host" },
+            "registrySecret": { "description": "The name of a Secret of type kubernetes.io/dockerconfigjson with the credentials of the registry, for the agent and for pulling images.", "$ref": "group.json#/$defs/api/properties/host" },
+            "credentialsVolume": { "description": "The Kubernetes volume with the credentials of a secret store of type file, such as { secret: { secretName: gatewright-credentials } }. An override replaces it as a whole.", "$ref": "#/$defs/volume" },
             "monitoringNamespaces": {
+              "description": "The namespaces that may read the metrics of the pods. Default none.",
               "type": "array",
               "items": { "$ref": "group.json#/$defs/name" }
             }
@@ -133,7 +150,7 @@
       }
     },
     "required": {
-      "description": "The fields a Gateway requires; a GatewayOverride requires none of them.",
+      "description": "The fields that a Gateway requires and a GatewayOverride does not.",
       "required": ["apis", "bundle", "envoy", "agent"],
       "properties": {
         "apis": { "required": ["selector"] },
@@ -146,7 +163,8 @@
       }
     },
     "noDoubleHyphen": {
-      "description": "A name without --, which joins the names of a gateway and a bundle; its other characters are checked by LOAD_NAME.",
+      "description": "A name without --, which separates the names of a gateway and a bundle.",
+      "$comment": "Its other characters are checked by LOAD_NAME.",
       "type": "string",
       "pattern": "^-?(?:[^-]-?)*$"
     },
@@ -155,7 +173,7 @@
       "items": { "$ref": "#/$defs/groupPath" }
     },
     "groupPath": {
-      "description": "The path of a group, without a leading /.",
+      "description": "A group path without a leading /, such as sales/orders.",
       "type": "string",
       "pattern": "^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?(?:/[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?)*$"
     },
@@ -163,45 +181,47 @@
     "count": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
     "positive": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
     "repository": {
-      "description": "An OCI repository without tag and digest: [host[:port]/]path.",
+      "description": "An OCI repository without tag and digest, in the form [host[:port]/]path.",
       "type": "string",
       "pattern": "^(?:[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?)*(?::[0-9]+)?/)?[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$"
     },
     "allowedSource": {
-      "description": "A repository or only a host with an optional port, each with an optional / at the end.",
+      "description": "An OCI repository without tag and digest, or only a host with an optional port. A / at the end is allowed.",
       "type": "string",
       "pattern": "^(?:[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?)*(?::[0-9]+)?|(?:[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?)*(?::[0-9]+)?/)?[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*)/?$"
     },
     "pollInterval": {
-      "description": "At least 5s (spec 004) and at most 24h.",
+      "description": "A whole number with ms, s, m or h, from 5s to 24h.",
+      "$comment": "The minimum of 5s comes from spec 004.",
       "type": "string",
       "pattern": "^0*(?:(?:[5-9][0-9]{3}|[1-9][0-9]{4,6}|[1-7][0-9]{7}|8[0-5][0-9]{6}|86[0-3][0-9]{5}|86400000)ms|(?:[5-9]|[1-9][0-9]{1,3}|[1-7][0-9]{4}|8[0-5][0-9]{3}|86[0-3][0-9]{2}|86400)s|(?:[1-9][0-9]{0,2}|1[0-3][0-9]{2}|14[0-3][0-9]|1440)m|(?:[1-9]|1[0-9]|2[0-4])h)$"
     },
     "credentialRefreshInterval": {
-      "description": "At least 1m (spec 004) and at most 24h.",
+      "description": "A whole number with ms, s, m or h, from 1m to 24h.",
+      "$comment": "The minimum of 1m comes from spec 004.",
       "type": "string",
       "pattern": "^0*(?:(?:[6-9][0-9]{4}|[1-9][0-9]{5,6}|[1-7][0-9]{7}|8[0-5][0-9]{6}|86[0-3][0-9]{5}|86400000)ms|(?:[6-9][0-9]|[1-9][0-9]{2,3}|[1-7][0-9]{4}|8[0-5][0-9]{3}|86[0-3][0-9]{2}|86400)s|(?:[1-9][0-9]{0,2}|1[0-3][0-9]{2}|14[0-3][0-9]|1440)m|(?:[1-9]|1[0-9]|2[0-4])h)$"
     },
     "drainTime": {
-      "description": "Whole seconds, because Envoy and Kubernetes take no fractions, and at most 24h.",
+      "description": "A whole number with s, m or h, at most 24h. Envoy and Kubernetes take whole seconds, so ms is not allowed.",
       "type": "string",
       "pattern": "^0*(?:(?:0|[1-9][0-9]{0,3}|[1-7][0-9]{4}|8[0-5][0-9]{3}|86[0-3][0-9]{2}|86400)s|(?:0|[1-9][0-9]{0,2}|1[0-3][0-9]{2}|14[0-3][0-9]|1440)m|(?:[0-9]|1[0-9]|2[0-4])h)$"
     },
     "volume": {
-      "description": "One volume source of a kind that the Pod Security Standard restricted allows; what stands below it is passed on unchanged.",
+      "description": "One Kubernetes volume source of a kind that the Pod Security Standard restricted allows. gwr does not check what stands below its key.",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
       "maxProperties": 1,
       "properties": {
-        "configMap": { "type": "object" },
-        "csi": { "type": "object" },
-        "downwardAPI": { "type": "object" },
-        "emptyDir": { "type": "object" },
-        "ephemeral": { "type": "object" },
-        "persistentVolumeClaim": { "type": "object" },
-        "projected": { "type": "object" },
-        "secret": { "type": "object" }
+        "configMap": { "description": "Files from a ConfigMap, written as in a Kubernetes pod.", "type": "object" },
+        "csi": { "description": "A volume from a CSI driver, written as in a Kubernetes pod.", "type": "object" },
+        "downwardAPI": { "description": "Information about the pod as files, written as in a Kubernetes pod.", "type": "object" },
+        "emptyDir": { "description": "An empty directory that lives as long as the pod, written as in a Kubernetes pod.", "type": "object" },
+        "ephemeral": { "description": "A volume from a storage class that lives as long as the pod, written as in a Kubernetes pod.", "type": "object" },
+        "persistentVolumeClaim": { "description": "A volume from a PersistentVolumeClaim, written as in a Kubernetes pod.", "type": "object" },
+        "projected": { "description": "Several sources in one directory, written as in a Kubernetes pod.", "type": "object" },
+        "secret": { "description": "Files from a Secret, written as in a Kubernetes pod.", "type": "object" }
       }
     }
   }
