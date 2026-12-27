@@ -178,6 +178,56 @@ func TestFilesReferences(t *testing.T) {
 	})
 }
 
+// A name that a bundle cannot hold is FILE_LOCATION in a value and names
+// nothing in a reference (spec 001, Files). Such a file cannot lie in the
+// repository of gwr, since no Go module may hold it.
+func TestFilesNamesNoBundleHolds(t *testing.T) {
+	filesRepo(t, map[string]string{
+		"groups/billing/group.yaml":       filesGroup(`"specs/a\nb.yaml"`),
+		"groups/billing/specs/a\nb.yaml":  filesOpenAPI + "x-a: { $ref: money.yaml }\n",
+		"groups/billing/specs/money.yaml": "type: string\n",
+		"groups/sales/group.yaml":         strings.NewReplacer("name: billing", "name: sales", "invoices.", "orders.").Replace(filesGroup("specs/ok.yaml")),
+		"groups/sales/specs/ok.yaml":      filesOpenAPI + "components:\n  schemas:\n    A: { $ref: \"c%0Ad.yaml\" }\n    B: { $ref: \"e%5Cf.yaml\" }\n    C: { $ref: \"g%FF.yaml\" }\n",
+		"groups/sales/specs/c\nd.yaml":    "$ref: h.yaml\n",
+		"groups/sales/specs/e\\f.yaml":    "type: string\n",
+		"groups/sales/specs/h.yaml":       "type: string\n",
+	})
+	unused := ":1:1 no resource names this file, and no document it names refers to it"
+	equalFindings(t, validateFiles(t), []string{
+		`FILE_LOCATION groups/billing/group.yaml:11:16 apis.invoices.openapi: "groups/billing/specs/a\nb.yaml" goes through a name with a control character or a backslash`,
+		"FILE_UNUSED groups/billing/specs/money.yaml" + unused,
+		"FILE_UNUSED groups/sales/specs/c\nd.yaml" + unused,
+		`FILE_UNUSED groups/sales/specs/e\f.yaml` + unused,
+		"FILE_UNUSED groups/sales/specs/h.yaml" + unused,
+	})
+}
+
+// The same holds for a resource that -f adds, whose paths may lead anywhere.
+func TestFilesPipedNamesNoBundleHolds(t *testing.T) {
+	filesRepo(t, map[string]string{
+		"groups/sales/group.yaml":  "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: sales\nspec:\n  owner: team-sales@example.com\n",
+		"drafts/a\tb/openapi.yaml": filesOpenAPI,
+		"drafts/new.yaml":          strings.Replace(filesGroup(`"a\tb/openapi.yaml"`), "name: billing", "name: support", 1),
+		"drafts/refers.yaml":       strings.Replace(filesGroup("openapi.yaml"), "name: billing", "name: support", 1),
+		"drafts/openapi.yaml":      filesOpenAPI + "x-a: { $ref: \"n%0Am.yaml\" }\n",
+		"drafts/n\nm.yaml":         "",
+	})
+	piped := func(file string) []string {
+		return validateFiles(t, "--platform", "platform/", "--source", "groups/", "-f", file)
+	}
+	equalFindings(t, piped("drafts/new.yaml"), []string{
+		`FILE_LOCATION drafts/new.yaml:11:16 apis.invoices.openapi: "drafts/a\tb/openapi.yaml" goes through a name with a control character or a backslash`,
+	})
+	// A file without permission to read it stops the run once gwr opens it.
+	if os.Getuid() == 0 {
+		t.Skip("root reads every file")
+	}
+	if err := os.Chmod("drafts/n\nm.yaml", 0); err != nil {
+		t.Fatal(err)
+	}
+	equalFindings(t, piped("drafts/refers.yaml"), nil)
+}
+
 // A FIFO that a resource names is POLICY_FILE_NOT_FOUND, and gwr does not
 // open it, which would block.
 func TestFilesFIFO(t *testing.T) {

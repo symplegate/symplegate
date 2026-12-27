@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 16,
+      "message": "apis.file.openapi: \"groups/billing/a\\nb.yaml\" goes through a name with a control character or a backslash"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 13,
+      "message": "apis.directory.wsdl: \"groups/billing/x\\ty/c.wsdl\" goes through a name with a control character or a backslash"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 26,
+      "message": "apis.directory.upstreamTls.ca: \"groups/billing/ca\\u0085.pem\" goes through a name with a control character or a backslash"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 2
+  }
+}

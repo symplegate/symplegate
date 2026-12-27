@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    file:
+      host: file.example.com
+      upstream: https://file.internal
+      openapi: "a\nb.yaml"
+    directory:
+      host: directory.example.com
+      upstream: https://directory.internal
+      wsdl: "x\ty/c.wsdl"
+      upstreamTls: { ca: "ca\u0085.pem" }
+    resolved:
+      host: resolved.example.com
+      upstream: https://resolved.internal
+      openapi: "x\ty/../openapi.yaml"

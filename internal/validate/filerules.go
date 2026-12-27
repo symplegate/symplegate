@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
@@ -310,6 +311,11 @@ func problemText(res load.Resolved, in *load.Input) string {
 		return q + " lies outside " + in.Option()
 	case load.PathDotName:
 		return q + ` goes through a name that starts with "."`
+	case load.PathControl:
+		if !utf8.ValidString(res.Written) {
+			return q + " goes through a name that is not UTF-8"
+		}
+		return q + " goes through a name with a control character or a backslash"
 	case load.PathLink:
 		return q + " goes through the symbolic link " + quote(res.Link)
 	case load.PathOwner:
