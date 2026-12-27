@@ -129,7 +129,7 @@ func TestClashes(t *testing.T) {
 		"x a! b! | x~ b! a! y!": {"y"},
 	} {
 		var got []string
-		for _, c := range clashes(readChains(text)[0]) {
+		for _, c := range orderClashes(readChains(text)[0]) {
 			ids := c.Later.ID
 			if c.First != nil {
 				ids += " " + c.First.ID
@@ -304,7 +304,7 @@ func TestRandomChains(t *testing.T) {
 		var parts [][]part
 		for _, c := range randomAPI(r) {
 			fewest, ok := splits(c)
-			if clashes := len(clashes(c)) > 0; clashes == ok {
+			if clashes := len(orderClashes(c)) > 0; clashes == ok {
 				t.Fatalf("%s: a search finds an order: %v, clashes: %v", describe(c), ok, clashes)
 			}
 			if !ok {

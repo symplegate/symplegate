@@ -18,6 +18,9 @@ type chain struct {
 	*resolve.Chain
 	parts   []part
 	filters []*core.TypedExtensionConfig // one per part
+	// settings are the messages that a filter, by its name, reads from the
+	// route itself.
+	settings map[string]*anypb.Any
 }
 
 // chains builds the filters of the route chains of an API, for a route file.
@@ -27,8 +30,13 @@ func (b *builder) chains(file string, a *resolve.API) []chain {
 		r := chain{Chain: c, parts: sequence(c)}
 		for _, p := range r.parts {
 			i := p.instance
-			m := builds[i.Adapter.Name](input{id: i.ID, api: a, config: i.Config})
-			r.filters = append(r.filters, &core.TypedExtensionConfig{Name: p.name(), TypedConfig: b.pack(file, apiRef(a), m)})
+			pack := func(m message) *anypb.Any { return b.pack(file, apiRef(a), m) }
+			remote := func(u upstream) { b.add(clustersFile, b.hostCluster(u.remoteName(), u)) }
+			m := builds[i.Adapter.Name](input{id: i.ID, directions: p.directions(), api: a, config: i.Config, pack: pack, remote: remote})
+			r.filters = append(r.filters, &core.TypedExtensionConfig{Name: p.name(), TypedConfig: pack(m)})
+			if i.Adapter.Name == corsAdapter {
+				set(&r.settings, p.name(), pack(corsPolicy(i.Config)))
+			}
 		}
 		out = append(out, r)
 	}

@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: quiet }
+spec:
+  reason: Headers can identify a person
+  selector: {}
+  forbid: { capabilities: [logs-headers] }

@@ -1,0 +1,31 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com", "https://*.example.org"], allowMethods: [GET, POST], allowHeaders: [authorization, content-type], exposeHeaders: [x-total-count], maxAge: 10m, allowCredentials: true } }
+      routes:
+        - path: /a
+          methods: [GET]
+        - path: /a
+          methods: [POST, PUT]
+        - path: /all
+        - path: /b
+          methods: [POST]
+          drop: [gwr-cors]
+        - path: /c
+          methods: [DELETE]
+          drop: [gwr-cors]
+          policies:
+            - { ref: gwr-cors@1, id: slot-01, config: { allowOrigins: ["*"] } }
+    payments:
+      host: payments.example.com
+      upstream: http://orders.internal
+      routes:
+        - path: /a
+          methods: [GET]

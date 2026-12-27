@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: log, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [response]
+    capabilities: [{ name: logs-headers, when: config.includeHeaders }]
+    configSchema: { type: object, properties: { includeHeaders: { type: boolean, default: false }, headers: { type: array, items: { type: string } } } }
+  implementation: { type: envoy, filter: gwr.access_log }

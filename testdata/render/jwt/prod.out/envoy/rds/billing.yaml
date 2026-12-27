@@ -1,0 +1,159 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "full.example.com"
+        "name": "billing---full"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:full"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:full"
+            "name": "billing:full default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---full"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-jwt"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication"
+                    "providers":
+                      "jwt":
+                        "audiences":
+                          - "invoices"
+                          - "https://invoices.example.com/"
+                        "clock_skew_seconds": 60
+                        "forward": true
+                        "from_headers":
+                          - "name": "authorization"
+                            "value_prefix": "Bearer "
+                        "issuer": "https://login.example.com"
+                        "remote_jwks":
+                          "async_fetch":
+                            "failed_refetch_duration": "5s"
+                          "cache_duration": "300s"
+                          "http_uri":
+                            "cluster": "remote---login-example-com---2521892eb843"
+                            "timeout": "5s"
+                            "uri": "https://login.example.com/a?p=b2c_1"
+                        "require_expiration": true
+                      "none":
+                        "from_headers":
+                          - "name": ":none"
+                        "remote_jwks":
+                          "http_uri":
+                            "cluster": "remote---login-example-com---2521892eb843"
+                            "timeout": "5s"
+                            "uri": "https://login.example.com/a?p=b2c_1"
+                    "rules":
+                      - "match":
+                          "headers":
+                            - "name": "authorization"
+                              "string_match":
+                                "safe_regex":
+                                  "regex": "Bearer +[A-Za-z0-9_.-]+"
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "jwt"
+                      - "match":
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "none"
+                    "strip_failure_response": true
+      - "domains":
+          - "small.example.com"
+        "name": "billing---small"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:small"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:small"
+            "name": "billing:small default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---small"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-jwt"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication"
+                    "providers":
+                      "jwt":
+                        "audiences":
+                          - "invoices"
+                        "clock_skew_seconds": 60
+                        "from_headers":
+                          - "name": "authorization"
+                            "value_prefix": "Bearer "
+                        "issuer": "https://login.example.com"
+                        "remote_jwks":
+                          "async_fetch":
+                            "failed_refetch_duration": "5s"
+                          "cache_duration": "300s"
+                          "http_uri":
+                            "cluster": "remote---10-0-0-7---4805c3f32a63"
+                            "timeout": "5s"
+                            "uri": "http://10.0.0.7:8080/keys"
+                        "require_expiration": true
+                      "none":
+                        "from_headers":
+                          - "name": ":none"
+                        "remote_jwks":
+                          "http_uri":
+                            "cluster": "remote---10-0-0-7---4805c3f32a63"
+                            "timeout": "5s"
+                            "uri": "http://10.0.0.7:8080/keys"
+                    "rules":
+                      - "match":
+                          "headers":
+                            - "name": "authorization"
+                              "string_match":
+                                "safe_regex":
+                                  "regex": "Bearer +[A-Za-z0-9_.-]+"
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "jwt"
+                      - "match":
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "none"
+                    "strip_failure_response": true

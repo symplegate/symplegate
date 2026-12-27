@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: open }
+spec:
+  owner: team@example.com
+  apis:
+    status:
+      host: status.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-jwt@1, config: { issuer: "https://login.example.com", audiences: [invoices], jwksUri: "https://login.example.com/realms/x/certs" } }

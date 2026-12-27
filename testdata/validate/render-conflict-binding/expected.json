@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_CONFLICT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 22,
+      "message": "apis.orders.routes[0].policies[1].ref: policy route-export and policy route-options both set timeout on billing:orders POST /orders (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 5
+  }
+}

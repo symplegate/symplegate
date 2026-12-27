@@ -1,0 +1,43 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-header-mutation"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation"
+                    "mutations":
+                      "response_mutations":
+                        - "remove": "server"

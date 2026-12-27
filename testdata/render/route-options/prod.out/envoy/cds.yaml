@@ -1,0 +1,162 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "circuit_breakers":
+      "thresholds":
+        - "max_connections": 4294967295
+          "max_pending_requests": 4294967295
+          "max_requests": 4294967295
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "hcm---billing"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "envoy_internal_address":
+                    "server_listener_name": "billing"
+    "name": "hcm---billing"
+    "type": "STATIC"
+    "typed_extension_protocol_options":
+      "envoy.extensions.upstreams.http.v3.HttpProtocolOptions":
+        "@type": "type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions"
+        "common_http_protocol_options":
+          "max_headers_count": 1000
+          "max_response_headers_kb": 8192
+        "explicit_http_config":
+          "http_protocol_options": {}
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---billing---invoices"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "invoices.internal"
+                    "port_value": 443
+    "name": "upstream---billing---invoices"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "invoices.internal"
+                "san_type": "DNS"
+            "trusted_ca":
+              "filename": "/etc/ssl/certs/ca-certificates.crt"
+        "sni": "invoices.internal"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---billing---moved"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "invoices.internal"
+                    "port_value": 443
+    "name": "upstream---billing---moved"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "invoices.internal"
+                "san_type": "DNS"
+            "trusted_ca":
+              "filename": "/etc/ssl/certs/ca-certificates.crt"
+        "sni": "invoices.internal"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---billing---root"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "invoices.internal"
+                    "port_value": 443
+    "name": "upstream---billing---root"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "invoices.internal"
+                "san_type": "DNS"
+            "trusted_ca":
+              "filename": "/etc/ssl/certs/ca-certificates.crt"
+        "sni": "invoices.internal"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---billing---slash"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "invoices.internal"
+                    "port_value": 443
+    "name": "upstream---billing---slash"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "invoices.internal"
+                "san_type": "DNS"
+            "trusted_ca":
+              "filename": "/etc/ssl/certs/ca-certificates.crt"
+        "sni": "invoices.internal"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---billing---tenant"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "orders.internal"
+                    "port_value": 80
+    "name": "upstream---billing---tenant"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---billing---two"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "orders.internal"
+                    "port_value": 80
+    "name": "upstream---billing---two"
+    "type": "STRICT_DNS"

@@ -1,0 +1,62 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal/api/v1
+      routes:
+        - path: /a.b/c
+          policies:
+            - { ref: route-options@1, config: { rewrite: { path: /v2, host: "other.internal:8443" } } }
+        - path: /legacy
+          policies:
+            - { ref: route-options@1, config: { rewrite: { path: / } } }
+        - path: /old
+          policies:
+            - { ref: route-options@1, config: { redirect: { host: new.example.com, path: /new }, timeout: 30s } }
+        - path: /gone
+          policies:
+            - { ref: route-options@1, config: { redirect: { scheme: http, path: /, status: 301 } } }
+        - path: /a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a
+          policies:
+            - { ref: route-options@1, config: { rewrite: { path: / } } }
+        - path: /slow
+          policies:
+            - { ref: route-options@1, config: { timeout: 10m, retries: { max: 2 } } }
+        - path: /slow/quiet
+          policies:
+            - { ref: route-options@1, config: { timeout: 10m, idleTimeout: 1m, retries: { max: 5, on: [connect-failure, reset], perTryTimeout: 500ms } } }
+        - path: /plain
+        - path: /default
+          policies:
+            - { ref: route-options@1, config: { timeout: 5m } }
+    root:
+      host: root.example.com
+      upstream: https://invoices.internal/api/v1
+      policies:
+        - { ref: route-options@1, config: { rewrite: { path: /v2 } } }
+    slash:
+      host: slash.example.com
+      upstream: https://invoices.internal/api/v1
+      policies:
+        - { ref: route-options@1, config: { rewrite: { path: / } } }
+    moved:
+      host: moved.example.com
+      upstream: https://invoices.internal/api/v1
+      policies:
+        - { ref: route-options@1, config: { redirect: { path: /v2, status: 308 } } }
+    two:
+      host: two.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: route-options@1, config: { rewrite: { path: /v2 }, timeout: 20s } }
+        - { ref: route-options@1, id: host, config: { rewrite: { host: b.internal } } }
+    tenant:
+      host: tenant.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: route-options@1, config: { rewrite: { host: b.internal } } }
+      hostHeader: preserve

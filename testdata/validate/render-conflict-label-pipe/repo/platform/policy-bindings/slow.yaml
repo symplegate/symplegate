@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: slow }
+spec:
+  reason: The same for every API
+  selector: { tier: high }
+  exemptible: true
+  require:
+    - { ref: slow@1, config: { timeout: 60s } }

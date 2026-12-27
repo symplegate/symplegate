@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-soap-fault@1 }
+        - { ref: gwr-size-limit@1, config: { maxRequestBytes: 1000 } }
+      routes:
+        - path: /upload
+          methods: [POST]
+        - path: /json
+          drop: [gwr-soap-fault]
+    payments:
+      host: payments.example.com
+      upstream: http://orders.internal

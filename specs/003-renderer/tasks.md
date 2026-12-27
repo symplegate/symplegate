@@ -31,10 +31,10 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [x] Self-check and property test
 - [x] Adapter interface, registry, `DEF_ADAPTER_UNKNOWN`, `DEF_ADAPTER_SCHEMA`, adapter schemas in `gwr schema export`
 - [x] Adapters `rbac`, `local_ratelimit`, `buffer`
-- [ ] Adapters `jwt_authn`, `cors` with preflight route, `header_mutation`
+- [x] Adapters `jwt_authn`, `cors` with preflight route, `header_mutation`
 - [ ] `ext_proc` request bodies in full-duplex mode, `context.maxRequestBytes` from the size limit policy, `context.timeoutMs` from the definition's `timeout`; `allow_content_length_header` without `modifies-body`; response bodies in the same mode
-- [ ] Adapters `gwr.route` with `RENDER_CONFLICT`, `gwr.access_log`, and `gwr.soap_fault` with the error table in three formats and the `custom_response` filter
-- [ ] Escaping of `%` and regular expressions; fuzz test
+- [x] Adapters `gwr.route` with `RENDER_CONFLICT`, `gwr.access_log`, and `gwr.soap_fault` with the error table in three formats and the `custom_response` filter
+- [x] Escaping of `%` and regular expressions; fuzz test
 - [ ] JSON document for custom policies, `needs`, `DEF_NEEDS`
 - [ ] Logging of custom policies: `logging` in `Gateway`, `context.logLevel`, attributes for the IDs, the `policy_failed` line in every group's HCM
 - [ ] Log helper for Wasm modules with the catch for crashes, and the log test for all custom policies

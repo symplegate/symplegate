@@ -13,7 +13,11 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:full"
           - "match":
               "prefix": "/"
             "metadata":
@@ -96,7 +100,11 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:ipv6"
           - "match":
               "prefix": "/"
             "metadata":
@@ -154,7 +162,11 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:small"
           - "match":
               "prefix": "/"
             "metadata":

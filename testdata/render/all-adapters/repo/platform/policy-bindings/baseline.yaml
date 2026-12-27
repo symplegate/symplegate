@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: baseline }
+spec:
+  reason: The same for every API
+  selector: {}
+  exemptible: true
+  require:
+    - { ref: gwr-access-log@1, config: { includeHeaders: true, headers: [user-agent] } }
+    - { ref: gwr-soap-fault@1 }

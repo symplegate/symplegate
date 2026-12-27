@@ -1,6 +1,8 @@
 package render
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -45,6 +47,34 @@ func (u upstream) defaultPort() uint32 {
 		return 443
 	}
 	return 80
+}
+
+// parseRemote splits the URL of a host that Envoy calls itself into the host
+// and the URL as Envoy gets it, with the host in its standard form and
+// everything behind it as written.
+func parseRemote(url string) (upstream, string) {
+	scheme, rest, _ := strings.Cut(url, "://")
+	end := strings.IndexAny(rest+"/", "/?")
+	path := rest[end:]
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	u := parseUpstream(scheme + "://" + rest[:end])
+	return u, scheme + "://" + u.hostHeader() + path
+}
+
+// remoteName returns the name of the cluster of such a host. The hash tells
+// apart what the text before it does not: scheme, port and form of the host.
+func (u upstream) remoteName() string {
+	scheme, address := "http", u.host
+	if u.tls {
+		scheme = "https"
+	}
+	if strings.Contains(address, ":") {
+		address = "[" + address + "]"
+	}
+	sum := sha256.Sum256([]byte(scheme + "://" + address + ":" + strconv.FormatUint(uint64(u.port), 10)))
+	return resourceName("remote", strings.NewReplacer(".", "-", ":", "-").Replace(u.host), hex.EncodeToString(sum[:6]))
 }
 
 // hostHeader returns the Host header for the backend, with the port only if

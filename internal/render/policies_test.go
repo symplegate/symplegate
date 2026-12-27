@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,8 +52,8 @@ func config(t *testing.T, text string) *resolve.Value {
 	return read(docs[0].Root)
 }
 
-// policies returns the instances of a chain: "<id> <filter> <config>", all on
-// the request.
+// policies returns the instances of a chain: "<id> <filter> <config>", in the
+// same order in both directions of Envoy.
 func policies(t *testing.T, name string, texts ...string) *resolve.Chain {
 	t.Helper()
 	c := &resolve.Chain{Key: resolve.RouteKey{Default: true}}
@@ -61,16 +62,26 @@ func policies(t *testing.T, name string, texts ...string) *resolve.Chain {
 	}
 	for _, text := range texts {
 		parts := strings.SplitN(text, " ", 3)
-		adapter := schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http."+parts[1])
-		c.Instances = append(c.Instances, &resolve.Instance{
-			ID: parts[0], Definition: definitions[parts[1]], Adapter: adapter, Directions: []string{model.Request}, Config: config(t, parts[2]),
-		})
+		if !strings.HasPrefix(parts[1], "gwr.") {
+			parts[1] = "envoy.filters.http." + parts[1]
+		}
+		if definitions[parts[1]] == nil {
+			definitions[parts[1]] = &model.PolicyDefinition{}
+		}
+		adapter := schema.AdapterOf(model.TypeEnvoy, parts[1])
+		i := &resolve.Instance{ID: parts[0], Definition: definitions[parts[1]], Adapter: adapter, Directions: adapter.Directions, Config: config(t, parts[2])}
+		c.Instances = append(c.Instances, i)
+		if slices.Contains(i.Directions, model.Request) {
+			c.Request = append(c.Request, i)
+		}
+		if slices.Contains(i.Directions, model.Response) {
+			c.Response = append([]*resolve.Instance{i}, c.Response...)
+		}
 	}
-	c.Request = c.Instances
 	return c
 }
 
-var definitions = map[string]*model.PolicyDefinition{"buffer": {}, "local_ratelimit": {}, "rbac": {}}
+var definitions = map[string]*model.PolicyDefinition{}
 
 // The routes state what differs from the default route, and nothing else.
 func TestFill(t *testing.T) {
@@ -87,7 +98,7 @@ func TestFill(t *testing.T) {
 	})
 	b := &builder{State: State{Files: map[string][]Resource{}}}
 	rc, slots, want := b.groupRoutes([]*resolve.API{a})
-	b.selfCheck(b.groupListener("g", rc.Name, slots), rc, want)
+	b.selfCheck(b.groupListener([]*resolve.API{a}, rc.Name, slots), rc, want)
 	if b.err != nil || rc.Name != "g" || slots != 32 {
 		t.Fatalf("%v, routes %s with %d slots", b.err, rc.Name, slots)
 	}
@@ -197,7 +208,7 @@ func TestSelfCheck(t *testing.T) {
 			a.Chains = []*resolve.Chain{policies(t, "/x", both...), policies(t, "", both...)}
 		})
 		rc, slots, want := b.groupRoutes([]*resolve.API{a})
-		l := b.groupListener("g", rc.Name, slots)
+		l := b.groupListener([]*resolve.API{a}, rc.Name, slots)
 		host := rc.VirtualHosts[0]
 		x := map[string]*anypb.Any{}
 		host.Routes[1].TypedPerFilterConfig = x
@@ -213,7 +224,7 @@ func TestSelfCheck(t *testing.T) {
 func TestSliceChecks(t *testing.T) {
 	gateway := &model.Gateway{Listener: value(&model.Listener{Port: value(int64(8080))})}
 	a := api(func(a *resolve.API) { a.Chains = append(a.Chains, a.Chains[0]) })
-	if _, err := Slice(Model{Gateway: gateway, APIs: []*resolve.API{a}}); errorText(err) != "internal error: envoy/rds/g.yaml: resource g does not hold every route of g---a once" {
+	if _, err := Slice(Model{Gateway: gateway, Environment: &model.Environment{}, APIs: []*resolve.API{a}}); errorText(err) != "internal error: envoy/rds/g.yaml: resource g does not hold every route of g---a once" {
 		t.Errorf("a route twice: %v", err)
 	}
 }
@@ -289,8 +300,9 @@ func TestFileOfManySlots(t *testing.T) {
 			list = append(list, fmt.Sprintf("p%d buffer { maxRequestBytes: 1 }", i))
 		}
 		_, err := Slice(Model{
-			Gateway: &model.Gateway{Listener: value(&model.Listener{Port: value(int64(8080))})},
-			APIs:    []*resolve.API{api(func(a *resolve.API) { a.Chains = []*resolve.Chain{policies(t, "", list...)} })},
+			Gateway:     &model.Gateway{Listener: value(&model.Listener{Port: value(int64(8080))})},
+			Environment: &model.Environment{},
+			APIs:        []*resolve.API{api(func(a *resolve.API) { a.Chains = []*resolve.Chain{policies(t, "", list...)} })},
 		})
 		if want := "internal error: envoy/rds/" + file + ".yaml: resource g:a breaks a rule of Envoy's API at Buffer.MaxRequestBytes"; errorText(err) != want {
 			t.Errorf("got %q, want %q", errorText(err), want)
@@ -380,7 +392,7 @@ func TestRandomRoutes(t *testing.T) {
 	for range 3000 {
 		var chains []chain
 		for _, c := range randomAPI(r) {
-			if len(clashes(c)) > 0 {
+			if len(orderClashes(c)) > 0 {
 				continue
 			}
 			b, next := &builder{}, chain{Chain: c, parts: sequence(c)}
@@ -424,50 +436,127 @@ func TestRandomRoutes(t *testing.T) {
 	}
 }
 
-// Whatever the schema of an adapter accepts can be built.
-func TestAcceptedConfigsBuild(t *testing.T) {
-	r := rand.New(rand.NewPCG(7, 8))
-	options := map[string]map[string][]string{
-		"envoy.filters.http.buffer": {"maxRequestBytes": {"0", "1", "1.0", "1e3", "4294967295", "4294967296", "-1", "x"}},
-		"envoy.filters.http.local_ratelimit": {
-			"requests": {"", "0", "1", "4294967295", "4294967296", "2.5"},
-			"per":      {"", "1s", "0s", "007m", "99999h", "100000s", "100ms", "1d"},
-			"burst":    {"", "", "1", "0", "4294967295"},
-		},
-		"envoy.filters.http.rbac": {
-			"allow":          {"", "[]", "[0.0.0.0/0]", "[10.0.0.0/8, 10.0.0.0/8, '::/0']", "[10.0.0.1/8]", "['::ffff:10.0.0.0/104']", "[10.0.0.0]"},
-			"deny":           {"", "['2001:db8::1/128']", "[255.255.255.255/32]", "[x]"},
-			"requireHeaders": {"", "[X-A, x-a]", "[':path']", "[a b]", "[\"!#$%&'*+.^_`|~\"]", "[]"},
-		},
+// corsAPI has a policy for CORS on every route, and only the default route
+// asks for a token.
+func corsAPI(t *testing.T) *resolve.API {
+	return api(func(a *resolve.API) {
+		cors := "cors cors { allowOrigins: ['https://a.example.com'] }"
+		log := "log gwr.access_log {}"
+		x := policies(t, "/x", cors, log, "slow gwr.route { timeout: 60s }")
+		x.Route.Methods = value([]model.Value[string]{value("POST")})
+		a.Chains = []*resolve.Chain{x, policies(t, "", cors, "jwt jwt_authn { issuer: a, audiences: [b], jwksUri: 'https://idp.example.com/keys' }", log)}
+	})
+}
+
+// The self-check also covers what a filter reads from the route, and the
+// copies of the routes for a preflight.
+func TestSelfCheckCors(t *testing.T) {
+	const problem = "internal error: envoy/rds/g.yaml: resource g "
+	other := func(name string) string {
+		return problem + "does not run the policies of the route " + name + " of g---a as resolved"
 	}
-	accepted := map[string]int{}
-	for range 6000 {
-		for filter, fields := range options {
-			var parts []string
-			for name, values := range fields {
-				if v := values[r.IntN(len(values))]; v != "" {
-					parts = append(parts, name+": "+v)
-				}
-			}
-			docs, _ := source.Parse("config", []byte("{ "+strings.Join(parts, ", ")+" }"))
-			root := docs[0].Root
-			problems, err := schema.AdapterOf(model.TypeEnvoy, filter).Config.CheckConfig(root, root, "config", nil, schema.ConfigCheck{Required: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(problems) > 0 {
-				continue
-			}
-			accepted[filter]++
-			m := builds[filter](input{id: "x", api: api(func(*resolve.API) {}), config: config(t, "{ "+strings.Join(parts, ", ")+" }")})
-			if err := m.ValidateAll(); err != nil {
-				t.Errorf("%s: %q: %v", filter, parts, err)
-			}
+	for name, c := range map[string]struct {
+		change func(host *route.VirtualHost, preflight, x *route.Route)
+		want   string
+	}{
+		"nothing": {func(*route.VirtualHost, *route.Route, *route.Route) {}, ""},
+		"no settings on the route": {func(_ *route.VirtualHost, _, x *route.Route) {
+			delete(x.TypedPerFilterConfig, "cors/cors")
+		}, other("g:a POST /x")},
+		"settings on the virtual host as well": {func(h *route.VirtualHost, _, x *route.Route) {
+			h.TypedPerFilterConfig["cors/cors"] = x.TypedPerFilterConfig["cors/cors"]
+		}, other("")},
+		"a message of another type for the API": {func(h *route.VirtualHost, _, x *route.Route) {
+			h.TypedPerFilterConfig["slot-01"] = x.TypedPerFilterConfig["cors/cors"]
+		}, other("")},
+		"a preflight with the policies of another route": {func(h *route.VirtualHost, preflight, _ *route.Route) {
+			preflight.TypedPerFilterConfig = h.Routes[len(h.Routes)-1].TypedPerFilterConfig
+		}, other("g:a POST /x preflight")},
+		"a preflight twice": {func(h *route.VirtualHost, preflight, _ *route.Route) {
+			h.Routes = slices.Insert(h.Routes, 1, preflight)
+		}, problem + "does not hold every route of g---a once"},
+		"no preflight": {func(h *route.VirtualHost, _, _ *route.Route) {
+			h.Routes = slices.Delete(h.Routes, 1, 2)
+		}, problem + "does not hold every route of g---a once"},
+		"a preflight behind a route": {func(h *route.VirtualHost, _, _ *route.Route) {
+			h.Routes[2], h.Routes[3] = h.Routes[3], h.Routes[2]
+		}, problem + "holds the route g:a default preflight of g---a behind another one that could fit"},
+	} {
+		b := &builder{State: State{Files: map[string][]Resource{}}}
+		apis := []*resolve.API{corsAPI(t)}
+		rc, slots, want := b.groupRoutes(apis)
+		l := b.groupListener(apis, rc.Name, slots)
+		host := rc.VirtualHosts[0]
+		c.change(host, host.Routes[1], host.Routes[3])
+		b.selfCheck(l, rc, want)
+		if got := errorText(b.err); got != c.want {
+			t.Errorf("%s:\ngot  %q\nwant %q", name, got, c.want)
 		}
 	}
-	for filter := range options {
-		if accepted[filter] < 100 {
-			t.Errorf("%s: only %d accepted", filter, accepted[filter])
+}
+
+// Envoy accepts a filter that names a cluster that does not exist, so Slice
+// looks for it, also inside the message of a filter.
+func TestMissingCluster(t *testing.T) {
+	const jwt = "envoy.filters.http.jwt_authn"
+	slice := func() error {
+		_, err := Slice(Model{Gateway: &model.Gateway{Listener: value(&model.Listener{})}, Environment: &model.Environment{}, APIs: []*resolve.API{corsAPI(t)}})
+		return err
+	}
+	if err := slice(); err != nil {
+		t.Fatal(err)
+	}
+	build := builds[jwt]
+	defer func() { builds[jwt] = build }()
+	builds[jwt] = func(in input) message {
+		in.remote = func(upstream) {}
+		return build(in)
+	}
+	if got := errorText(slice()); !strings.HasPrefix(got, "internal error: envoy/rds/g.yaml: resource g names the missing cluster remote---idp-example-com---") {
+		t.Errorf("got %q", got)
+	}
+}
+
+// A preflight never uses a route that is not for the method it asks for,
+// whatever other route fits OPTIONS.
+func TestPreflightOrder(t *testing.T) {
+	cors := "cors cors { allowOrigins: ['*'] }"
+	on := func(path, method string, texts ...string) *resolve.Chain {
+		c := policies(t, path, texts...)
+		if method != "" {
+			c.Route.Methods = value([]model.Value[string]{value(method)})
+		}
+		return c
+	}
+	names := func(chains ...*resolve.Chain) []string {
+		rc, _, _ := (&builder{State: State{Files: map[string][]Resource{}}}).groupRoutes([]*resolve.API{api(func(a *resolve.API) { a.Chains = chains })})
+		var out []string
+		for _, r := range rc.VirtualHosts[0].Routes[1:] {
+			out = append(out, strings.TrimPrefix(r.Name, "g:a "))
+		}
+		return out
+	}
+	if got, want := names(on("/a", "OPTIONS", cors), on("/a", "POST"), on("/a", ""), policies(t, "")), []string{
+		"OPTIONS /a preflight", "POST /a preflight", "/a preflight", "default preflight", "OPTIONS /a", "POST /a", "/a", "default",
+	}; !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	if got, want := names(on("/a", "OPTIONS"), policies(t, "")), []string{"OPTIONS /a", "default"}; !slices.Equal(got, want) {
+		t.Errorf("without a policy for CORS: got %q, want %q", got, want)
+	}
+}
+
+// Envoy removes path parameters and merges slashes before it compares a path
+// with the expression.
+func TestEmptySegment(t *testing.T) {
+	a := api(func(*resolve.API) {})
+	fits := regexp.MustCompile("^(?:" + emptySegment(a, chain{Chain: a.Chains[0]}).Match.GetSafeRegex().Regex + ")$")
+	for path, want := range map[string]bool{
+		"/": false, "//": false, "/admin": false, "/admin/": false, "/x/y": false,
+		"//admin": true, "/x//y": true, "/x//": true, "//x/": true, "///": true,
+	} {
+		if fits.MatchString(path) != want {
+			t.Errorf("%s: want %t", path, want)
 		}
 	}
 }

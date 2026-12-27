@@ -1,0 +1,948 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "dropped.example.com"
+        "name": "billing---dropped"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:dropped"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "GET|OPTIONS"
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:dropped"
+            "name": "billing:dropped GET,OPTIONS /a preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---dropped"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "POST"
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:dropped"
+            "name": "billing:dropped POST /a preflight"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---dropped"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-01":
+                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                "disabled": true
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:dropped"
+            "name": "billing:dropped default preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---dropped"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "GET|OPTIONS"
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:dropped"
+            "name": "billing:dropped GET,OPTIONS /a"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---dropped"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "POST"
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:dropped"
+            "name": "billing:dropped POST /a"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---dropped"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-01":
+                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                "disabled": true
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:dropped"
+            "name": "billing:dropped default"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---dropped"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-cors/cors"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
+      - "domains":
+          - "longer.example.com"
+        "name": "billing---longer"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "OPTIONS"
+              "path_separated_prefix": "/a/b"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+            "name": "billing:longer OPTIONS /a/b preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---longer"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "PUT"
+              "path_separated_prefix": "/c/d"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+            "name": "billing:longer PUT /c/d preflight"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---longer"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-01":
+                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                "disabled": true
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "DELETE"
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+            "name": "billing:longer DELETE /a preflight"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---longer"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-01":
+                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                "disabled": true
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+              "path_separated_prefix": "/c"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+            "name": "billing:longer /c preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---longer"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+            "name": "billing:longer default preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---longer"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "OPTIONS"
+              "path_separated_prefix": "/a/b"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+            "name": "billing:longer OPTIONS /a/b"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---longer"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "PUT"
+              "path_separated_prefix": "/c/d"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+            "name": "billing:longer PUT /c/d"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---longer"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-01":
+                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                "disabled": true
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "DELETE"
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+            "name": "billing:longer DELETE /a"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---longer"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-01":
+                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                "disabled": true
+          - "match":
+              "path_separated_prefix": "/c"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+            "name": "billing:longer /c"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---longer"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:longer"
+            "name": "billing:longer default"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---longer"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-cors/cors"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
+      - "domains":
+          - "own.example.com"
+        "name": "billing---own"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:own"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "OPTIONS"
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:own"
+            "name": "billing:own OPTIONS /a preflight"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---own"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-01":
+                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                "disabled": true
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:own"
+            "name": "billing:own default preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---own"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "OPTIONS"
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:own"
+            "name": "billing:own OPTIONS /a"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---own"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-01":
+                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                "disabled": true
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:own"
+            "name": "billing:own default"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---own"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-cors/cors"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
+      - "domains":
+          - "token.example.com"
+        "name": "billing---token"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:token"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "OPTIONS"
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:token"
+            "name": "billing:token OPTIONS /a preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---token"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+              "slot-02":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "gwr-jwt"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication"
+                        "providers":
+                          "jwt":
+                            "audiences":
+                              - "invoices"
+                            "clock_skew_seconds": 60
+                            "from_headers":
+                              - "name": "authorization"
+                                "value_prefix": "Bearer "
+                            "issuer": "https://login.example.com"
+                            "remote_jwks":
+                              "async_fetch":
+                                "failed_refetch_duration": "5s"
+                              "cache_duration": "300s"
+                              "http_uri":
+                                "cluster": "remote---login-example-com---2521892eb843"
+                                "timeout": "5s"
+                                "uri": "https://login.example.com/realms/x/certs"
+                            "require_expiration": true
+                          "none":
+                            "from_headers":
+                              - "name": ":none"
+                            "remote_jwks":
+                              "http_uri":
+                                "cluster": "remote---login-example-com---2521892eb843"
+                                "timeout": "5s"
+                                "uri": "https://login.example.com/realms/x/certs"
+                        "rules":
+                          - "match":
+                              "headers":
+                                - "name": "authorization"
+                                  "string_match":
+                                    "safe_regex":
+                                      "regex": "Bearer +[A-Za-z0-9_.-]+"
+                              "prefix": "/"
+                            "requires":
+                              "provider_name": "jwt"
+                          - "match":
+                              "prefix": "/"
+                            "requires":
+                              "provider_name": "none"
+                        "strip_failure_response": true
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "exact": "OPTIONS"
+                - "name": "origin"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+                - "name": "access-control-request-method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": ".+"
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:token"
+            "name": "billing:token default preflight"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---token"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "OPTIONS"
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:token"
+            "name": "billing:token OPTIONS /a"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---token"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+              "slot-02":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "gwr-jwt"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication"
+                        "providers":
+                          "jwt":
+                            "audiences":
+                              - "invoices"
+                            "clock_skew_seconds": 60
+                            "from_headers":
+                              - "name": "authorization"
+                                "value_prefix": "Bearer "
+                            "issuer": "https://login.example.com"
+                            "remote_jwks":
+                              "async_fetch":
+                                "failed_refetch_duration": "5s"
+                              "cache_duration": "300s"
+                              "http_uri":
+                                "cluster": "remote---login-example-com---2521892eb843"
+                                "timeout": "5s"
+                                "uri": "https://login.example.com/realms/x/certs"
+                            "require_expiration": true
+                          "none":
+                            "from_headers":
+                              - "name": ":none"
+                            "remote_jwks":
+                              "http_uri":
+                                "cluster": "remote---login-example-com---2521892eb843"
+                                "timeout": "5s"
+                                "uri": "https://login.example.com/realms/x/certs"
+                        "rules":
+                          - "match":
+                              "headers":
+                                - "name": "authorization"
+                                  "string_match":
+                                    "safe_regex":
+                                      "regex": "Bearer +[A-Za-z0-9_.-]+"
+                              "prefix": "/"
+                            "requires":
+                              "provider_name": "jwt"
+                          - "match":
+                              "prefix": "/"
+                            "requires":
+                              "provider_name": "none"
+                        "strip_failure_response": true
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:token"
+            "name": "billing:token default"
+            "response_headers_to_add":
+              - "header":
+                  "key": "vary"
+                  "value": "origin"
+            "response_headers_to_remove":
+              - "access-control-allow-credentials"
+              - "access-control-allow-origin"
+              - "access-control-expose-headers"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---token"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "gwr-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-cors/cors"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"

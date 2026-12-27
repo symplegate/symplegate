@@ -1,0 +1,104 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "log": "user-agent,x-partner"
+          - "match":
+              "path_separated_prefix": "/quiet"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /quiet"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "log": "user-agent,x-partner"
+            "name": "billing:invoices default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+      - "domains":
+          - "payments.example.com"
+        "name": "billing---payments"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+                  "log": ""
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+                  "log": ""
+            "name": "billing:payments default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---payments"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+      - "domains":
+          - "returns.example.com"
+        "name": "billing---returns"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:returns"
+                  "log": ""
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:returns"
+                  "log": ""
+            "name": "billing:returns default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---returns"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"

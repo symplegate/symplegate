@@ -2,6 +2,21 @@ package render
 
 import "testing"
 
+func TestParseRemote(t *testing.T) {
+	for _, c := range []struct{ url, name, uri string }{
+		{"https://login.example.com/realms/x/certs", "remote---login-example-com---2521892eb843", "https://login.example.com/realms/x/certs"},
+		{"https://Login.Example.com:443/a?p=b2c_1", "remote---login-example-com---2521892eb843", "https://login.example.com/a?p=b2c_1"},
+		{"http://login.example.com", "remote---login-example-com---a719b1be7fd5", "http://login.example.com/"},
+		{"http://login.example.com:80?p=/a", "remote---login-example-com---a719b1be7fd5", "http://login.example.com/?p=/a"},
+		{"https://[2001:DB8::1]:8443/k//", "remote---2001-db8--1---c16a79af7d62", "https://[2001:db8::1]:8443/k//"},
+		{"https://10.0.0.7:8443/k", "remote---10-0-0-7---f6d6287e9fd5", "https://10.0.0.7:8443/k"},
+	} {
+		if host, uri := parseRemote(c.url); host.remoteName() != c.name || uri != c.uri {
+			t.Errorf("parseRemote(%q) = %s, %s", c.url, host.remoteName(), uri)
+		}
+	}
+}
+
 func TestParseUpstream(t *testing.T) {
 	for _, c := range []struct {
 		url, host string

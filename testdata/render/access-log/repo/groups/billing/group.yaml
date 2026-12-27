@@ -1,0 +1,24 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-access-log@1, config: { includeHeaders: true, headers: [x-partner, user-agent] } }
+      routes:
+        - path: /quiet
+          drop: [gwr-access-log]
+    payments:
+      host: payments.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-access-log@1, config: { headers: [user-agent] } }
+    returns:
+      host: returns.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-access-log@1, config: { includeHeaders: true } }

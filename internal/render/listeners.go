@@ -11,6 +11,8 @@ import (
 	customheader "github.com/envoyproxy/go-control-plane/envoy/extensions/http/original_ip_detection/custom_header/v3"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
+
+	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
 // generatedDir is the directory in which the agent writes the files.
@@ -46,10 +48,16 @@ func (b *builder) publicListener(port, proxies uint32) *listener.Listener {
 	return l
 }
 
-// groupListener returns the internal listener of a group. Its slots are empty
-// until a route fills them.
-func (b *builder) groupListener(name, routes string, count int) *listener.Listener {
+// groupListener returns the internal listener for the APIs of a group. Its
+// slots are empty until a route fills them.
+func (b *builder) groupListener(apis []*resolve.API, routes string, count int) *listener.Listener {
+	path := apis[0].Group.Path
+	name := groupName(path)
 	m := b.manager(name, routes)
+	lists := logLists(apis)
+	for _, headers := range lists {
+		m.AccessLog = append(m.AccessLog, b.accessLog(name, path, headers, lists))
+	}
 	m.UseRemoteAddress = wrapperspb.Bool(false)
 	m.OriginalIpDetectionExtensions = []*core.TypedExtensionConfig{{
 		Name: addressExtension,
@@ -61,11 +69,11 @@ func (b *builder) groupListener(name, routes string, count int) *listener.Listen
 	// request is too large.
 	m.CommonHttpProtocolOptions = &core.HttpProtocolOptions{MaxHeadersCount: wrapperspb.UInt32(110)}
 	m.MaxRequestHeadersKb = wrapperspb.UInt32(64)
-	var slots []*hcm.HttpFilter
+	filters := []*hcm.HttpFilter{b.filter(name, pathFilter, keepPath())}
 	for i := range count {
-		slots = append(slots, b.filter(name, slotName(i), &filterchain.FilterChainConfig{}))
+		filters = append(filters, b.filter(name, slotName(i), &filterchain.FilterChainConfig{}))
 	}
-	m.HttpFilters = append(slots, m.HttpFilters...)
+	m.HttpFilters = append(filters, m.HttpFilters...)
 	l := b.listener(name, m)
 	l.ListenerSpecifier = &listener.Listener_InternalListener{InternalListener: &listener.Listener_InternalListenerConfig{}}
 	return l

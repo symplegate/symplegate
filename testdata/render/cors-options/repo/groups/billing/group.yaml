@@ -1,0 +1,51 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    dropped:
+      host: dropped.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com"], allowMethods: [GET, POST, DELETE] } }
+      routes:
+        - path: /a
+          methods: [GET, OPTIONS]
+        - path: /a
+          methods: [POST]
+          drop: [gwr-cors]
+    own:
+      host: own.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com"], allowMethods: [GET, POST, DELETE] } }
+      routes:
+        - path: /a
+          methods: [OPTIONS]
+          drop: [gwr-cors]
+    longer:
+      host: longer.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com"], allowMethods: [GET, POST, DELETE] } }
+      routes:
+        - path: /a
+          methods: [DELETE]
+          drop: [gwr-cors]
+        - path: /a/b
+          methods: [OPTIONS]
+        - path: /c
+        - path: /c/d
+          methods: [PUT]
+          drop: [gwr-cors]
+    token:
+      host: token.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com"], allowMethods: [GET, POST, DELETE] } }
+      routes:
+        - path: /a
+          methods: [OPTIONS]
+          policies:
+            - { ref: gwr-jwt@1, config: { issuer: "https://login.example.com", audiences: [invoices], jwksUri: "https://login.example.com/realms/x/certs" } }

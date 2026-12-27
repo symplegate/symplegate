@@ -125,6 +125,9 @@ func pathFault(path string) string {
 			}
 		}
 	}
+	if len(path) > 200 {
+		return "must have at most 200 characters"
+	}
 	return ""
 }
 
