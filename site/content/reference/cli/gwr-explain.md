@@ -82,11 +82,9 @@ A line of a route shows the phase, the policy and, behind `←`, the policy entr
 | `route` | the policies of the route |
 | `exemption <name>, replaces <id> (until <date>)` | an exemption that puts this policy in the place of another one |
 
-An entry whose setting a lower level narrowed or changed stands only in the note about that setting, not behind `←`.
-
 A policy is written `<name>@<version>`. One whose id differs from the name of its definition is written by its id, and the line ends with `(<definition>@<version>)`. Then follow notes, each after `;`:
 
-- `<setting> narrowed from <entry>`: a lower level tightened this setting. `changed from` means that it replaced the setting.
+- `<setting> narrowed from <entry>`: a lower level tightened this setting. `changed from` means that it replaced the setting. `<entry>` is the entry that set the setting first. It does not also stand behind `←`.
 - `<setting> from <field> (<file>:<line>)`: the setting takes the document of the API, such as `api.openapi`, through `x-from`.
 - `placed by platform binding <name>`: the `place` of a binding moved the policy to this phase.
 - `allowed by exemption <name> (until <date>)`: a binding forbids the policy, and an exemption allows it.

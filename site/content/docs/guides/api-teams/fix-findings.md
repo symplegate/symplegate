@@ -54,7 +54,7 @@ The override for `prod` gives `per` a value that `gwr-rate-limit` does not accep
 
 {{< output "fix-findings-fixed/validate" >}}
 
-No error is left, so gwr validate exits with 0. The warning says that the contract ends in 19 days; a warning changes the exit code only with `--strict`. The command sets the [reference date](/docs/overview/terms/#reference-date) with `--now`, so that the output stays the same on every day.
+No error is left, so gwr validate exits with 0. The warning says that the contract ends in 19 days; a warning changes the exit code only with `--strict`. The command sets the [reference date](/docs/overview/terms/#reference-date) with `--now`, so that the output stays the same on every day. To clear the warning, set a later date in `expires`. See [End access on a date](/docs/guides/api-teams/approve-access/#end-access-on-a-date).
 
 gwr does not check a part with an error any further, so a correction can reveal a new finding. Run gwr validate until it reports no error.
 

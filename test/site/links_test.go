@@ -281,8 +281,8 @@ func (r reference) resolve(base *url.URL) (*url.URL, error) {
 // TestLinks checks that every link of the published site leads to a file of
 // the site, and that a fragment names an element of its page (spec 012,
 // Checks). An address of the site in the text of a page counts as a link,
-// but one that ends in / may name a directory without a page. Links to
-// other hosts are left to TestNoOtherHost.
+// but one that ends in / and has no fragment may name a directory without a
+// page. Links to other hosts are left to TestNoOtherHost.
 func TestLinks(t *testing.T) {
 	public, s := scannedSite(t)
 	base := baseURL(t)
@@ -300,7 +300,7 @@ func TestLinks(t *testing.T) {
 			continue
 		}
 		n++
-		if r.where == "text" && strings.HasSuffix(at.Path, "/") {
+		if r.where == "text" && strings.HasSuffix(at.Path, "/") && at.Fragment == "" {
 			rel, _ := strings.CutPrefix(at.Path, base.Path)
 			if info, err := os.Stat(filepath.Join(public, filepath.FromSlash(rel))); err != nil || !info.IsDir() {
 				t.Errorf("%s: %s %q names no directory of the site", r.in, r.where, r.url)

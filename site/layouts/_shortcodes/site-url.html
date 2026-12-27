@@ -11,7 +11,7 @@
   as a comment that names a schema. A missing argument, a leading / and an
   address with a scheme fail the build. TestLinks in test/site checks that
   the site serves a file at the address, or a directory for one that ends
-  in /.
+  in / and has no fragment.
 */ -}}
 {{- $path := .Get 0 | default "" -}}
 {{- if not $path -}}

@@ -66,12 +66,14 @@ An array with one object per line of the text, with the keys `gateway`, `environ
 | 1 | an error that can change the list; gwr writes the findings to standard error and nothing to standard output |
 | 2 | gwr could not run: an unknown option or value, an input that it cannot read, no gateway, no environment, or an unknown `--env` |
 
-These errors stop the list, and gwr validate reports all others:
+These errors stop the list:
 
 - `LOAD_*`, `SOURCE_KIND` and `SCHEMA` in a gateway.
 - An error in a platform file or document that gwr cannot read, because it could hold a gateway, or without `--env` an environment.
 - An error about the name of a listed environment, or one that leaves it out, such as a wrong `apiVersion`.
 - With `--format json`, an error that changes which APIs a bundle holds.
+
+gwr gateway list leaves every other finding to gwr validate.
 
 Here `--source` is missing, so gwr finds none of the groups that `bundles` names, and the list stops:
 
