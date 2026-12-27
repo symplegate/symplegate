@@ -23,8 +23,8 @@ The MVP part of this spec has no milestone of its own. The trust configuration c
 
 The first three are tasks of spec 005 as well; tick them in both lists.
 
-- [ ] `push --hold`: upload and immutable tag only, print digest and tag
-- [ ] Manifest field `signature.required`, set by `render` (built with spec 003); `PUSH_SIGNATURE_REQUIRED` for `push` without `--hold`
+- [x] `push --hold`: upload and immutable tag only, print digest and tag
+- [x] Manifest field `signature.required`, set by `render` (built with spec 003); `PUSH_SIGNATURE_REQUIRED` for `push` without `--hold`
 - [ ] `push --existing --platform <path>...` verifies against the environment's bundle signers, then moves the tag and writes the receipt; `PUSH_SIGNATURE_INVALID`
 - [ ] `push --existing` under `warn`: the tag moves, `PUSH_SIGNATURE_INVALID` is a warning
 - [ ] `push --existing` without `--platform`, or without the `Environment` of the bundle: exit code 2; an `Environment` with an error: exit code 1
