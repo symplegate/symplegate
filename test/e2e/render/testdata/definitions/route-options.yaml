@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: route-options, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    defaultPhase: { request: custom }
+    capabilities: []
+    configSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        timeout: { type: string, x-type: duration }
+        idleTimeout: { type: string, x-type: duration }
+        retries: { type: object, required: [max], properties: { max: { type: integer } } }
+        rewrite: { type: object }
+        redirect: { type: object }
+  implementation: { type: envoy, filter: gwr.route }

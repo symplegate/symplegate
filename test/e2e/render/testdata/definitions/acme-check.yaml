@@ -1,0 +1,17 @@
+# Reads the body of the request and can reject it.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-check, version: 1.0.0 }
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [reads-body, can-reject]
+    configSchema: { type: object }
+  implementation:
+    type: extProc
+    service: acme-check
+    local: { image: "registry.internal/acme-check:1.0.0", digest: "sha256:3333333333333333333333333333333333333333333333333333333333333333" }
+    needs: [requestHeaders, requestBody]
+    timeout: 2s
+    onFailure: deny

@@ -58,6 +58,20 @@ jobs:
           persist-credentials: false
       - run: make envoy-validate
 
+  # Spec 003, acceptance criteria 6 to 15 and 20 to 26, with the Envoy of the
+  # official image and its engine for Wasm.
+  e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .tool-versions
+          cache-dependency-path: '**/go.sum'
+      - run: make e2e
+
   # Spec 001, acceptance criterion 9: gwr validate performs no network access.
   test-offline:
     runs-on: ubuntu-24.04
