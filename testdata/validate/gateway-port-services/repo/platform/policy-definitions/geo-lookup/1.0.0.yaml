@@ -15,3 +15,4 @@ spec:
     service: geo-lookup-1-0-0
     timeout: 200ms
     onFailure: deny
+    needs: [requestHeaders]

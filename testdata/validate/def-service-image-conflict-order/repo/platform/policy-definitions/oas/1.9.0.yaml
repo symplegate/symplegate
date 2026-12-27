@@ -17,3 +17,4 @@ spec:
       digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     timeout: 200ms
     onFailure: deny
+    needs: [requestHeaders]

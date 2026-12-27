@@ -14,3 +14,4 @@ spec:
     service: oas
     timeout: 200ms
     onFailure: deny
+    needs: [requestHeaders]

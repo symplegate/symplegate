@@ -16,3 +16,4 @@ spec:
       image: registry.internal/gateway/validators/oas:1.1.0
     timeout: 200ms
     onFailure: deny
+    needs: [requestHeaders]
