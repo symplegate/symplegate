@@ -1,0 +1,81 @@
+{
+  "findings": [
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/direction.yaml",
+      "line": 15,
+      "column": 29,
+      "message": "implementation.needs[1]: the definition does not run on the response"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/direction.yaml",
+      "line": 15,
+      "column": 46,
+      "message": "implementation.needs[2]: the definition does not run on the response"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/hashes-service.yaml",
+      "line": 15,
+      "column": 40,
+      "message": "implementation.needs[2]: a definition of type extProc can need only requestHeaders, requestBody, responseHeaders, responseBody, contracts"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/hashes.yaml",
+      "line": 10,
+      "column": 163,
+      "message": "implementation.needs[0]: credentialHashes needs contracts too"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/one-direction.yaml",
+      "line": 15,
+      "column": 13,
+      "message": "implementation.needs[0]: the definition does not run on the request"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/unknown.yaml",
+      "line": 15,
+      "column": 13,
+      "message": "implementation.needs[0]: a definition of type extProc can need only requestHeaders, requestBody, responseHeaders, responseBody, contracts"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/unknown.yaml",
+      "line": 15,
+      "column": 18,
+      "message": "implementation.needs[1]: a definition of type extProc can need only requestHeaders, requestBody, responseHeaders, responseBody, contracts"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/unknown.yaml",
+      "line": 15,
+      "column": 23,
+      "message": "implementation.needs[2]: the definition does not run on the response"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/wasm-headers.yaml",
+      "line": 10,
+      "column": 169,
+      "message": "implementation.needs[0]: a definition of type wasm can need only contracts, credentialHashes"
+    }
+  ],
+  "summary": {
+    "errors": 9,
+    "warnings": 0,
+    "files": 7
+  }
+}

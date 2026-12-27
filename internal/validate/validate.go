@@ -123,6 +123,7 @@ var rules = []rule{
 	{once, serviceImageConflict},
 	{once, definitionMerge},
 	{once, definitionAdapter},
+	{once, definitionNeeds},
 	{once, definitionFacts},
 	{once, reservedPlatformNames},
 	{everyVariant, reservedPolicyNames},

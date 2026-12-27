@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: capability-directions, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [{ name: reads-body, directions: [both] }]
+    configSchema: { type: object }
+  implementation: 
+    type: extProc
+    service: capability-directions
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders, requestBody]
+    local: { image: registry.internal/capability-directions:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/capability-directions.yaml",
+      "line": 8,
+      "column": 53,
+      "message": "interface.capabilities[0].directions[0]: must be one of request, response"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/capability.yaml",
+      "line": 8,
+      "column": 20,
+      "message": "interface.capabilities[0]: must be one of reads-body, modifies-headers, modifies-body, logs-metadata, logs-headers, logs-body, reads-secrets, calls-external, can-reject"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/directions.yaml",
+      "line": 7,
+      "column": 27,
+      "message": "interface.directions[1]: must be one of request, response"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/item-hashes.yaml",
+      "line": 10,
+      "column": 186,
+      "message": "implementation.needs[1]: must be a string"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/item.yaml",
+      "line": 15,
+      "column": 13,
+      "message": "implementation.needs[0]: must be a string"
+    },
+    {
+      "code": "DEF_NEEDS",
+      "severity": "error",
+      "file": "platform/policy-definitions/item.yaml",
+      "line": 15,
+      "column": 16,
+      "message": "implementation.needs[1]: a definition of type extProc can need only requestHeaders, requestBody, responseHeaders, responseBody, contracts"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/list.yaml",
+      "line": 15,
+      "column": 12,
+      "message": "implementation.needs: must be a list"
+    }
+  ],
+  "summary": {
+    "errors": 7,
+    "warnings": 0,
+    "files": 7
+  }
+}
