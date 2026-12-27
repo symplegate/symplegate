@@ -254,7 +254,7 @@ One number controls everything: the memory limit of the container. Spec 003 deci
 | --- | --- | --- |
 | 1/4 | collected bodies | reserved before reading, see spec 003. A size limit of a route above this share is reported by `RENDER_SERVICE_BUDGET` (spec 003) |
 | 1/4 | running checks | reserved before parsing: 100 bytes per JSON value, 5 bytes per byte of attachments or of the longest text in an XML message |
-| 1/2 | documents, runtime, reserve | not reserved; the service warns if documents take more than half of it |
+| 1/2 | documents, runtime, reserve | not reserved; the service warns if documents take more than half of this share, see below |
 
 - **JSON** is scanned once before it is parsed. The scan builds nothing, takes 13 to 91 ms for 8 MB (tested), counts the values and finds all syntax violations. Counted are names, scalars and brackets.
 - **XML** is checked as a stream: a message of 2.9 MB with 60,000 elements needed less than 1 MB (tested). Only single long values are held: an attachment of 10 or 40 MB needed 5 times its size, five of 10 MB together 2.5 times (tested).
@@ -264,18 +264,21 @@ One number controls everything: the memory limit of the container. Spec 003 deci
 - **A fixed gRPC window of 64 KiB per stream.** A stream that waits for the budget reads nothing, so gRPC holds at most its window for it, outside the budget. Without a fixed window gRPC grows it up to 16 MiB per stream (documented in the source, `bdp_estimator.go` of grpc-go v1.84.0).
 - **`Retry-After: 1`** on `policy_overloaded`: a check takes well below a second, so memory is soon free again (decided, Andreas, 2026-12-27).
 - **A body that passes unchecked**, in report mode or after a failure with `onFailure: allow`, counts in the body budget while the library holds a piece of it. A piece waits at most `timeout` for the budget and then passes all the same, because the request has already been let through.
+- **Documents** are not reserved. The loader estimates the memory each document holds, and the library adds up the loaded documents. When the sum passes a quarter of the container's limit, the `document_loaded` line of the document that crossed it is written at `warning`. The next warning comes only after the sum has fallen below again.
 - The library also sets Go's soft memory limit to 90 % of the container's limit.
 
 **Fixed limits:** 100 levels of nesting in JSON and XML, 256 attributes per element, 100 parts per message, 16 KiB of headers per part. A body of 100,000 nested brackets or elements is refused within milliseconds (tested).
 
 ### Documents
 
-- **Cache by path.** The configuration contains the path of the document, `/etc/gwr/files/<group-path>/@<digest>/<path>`. A directory never changes (specs 005 and 009), so a loaded document stays valid as long as it exists, and a changed one has another path. There is no switching inside the service: the route decides which document applies, so a request never sees a mix of old and new.
-- **Loaded in advance.** Every 2 seconds the service looks for new directories and loads the documents of its type: files with `openapi` at the top level, or with the root element `wsdl:definitions`. The agent writes documents before the routes that use them (spec 004), so they are normally ready in time.
-- **Loaded on demand.** If a request arrives earlier, it waits within its `timeout`; several requests wait for one load.
-- **Removed** when the directory is gone and no request uses it.
-- **Restricted.** Only files below `/etc/gwr/files/` are read, references must stay inside the document's `@<digest>` directory, and nothing is fetched from the network.
-- **A document that cannot be loaded** affects only the APIs that use it. The error is logged and visible in a metric, and loading is tried again after 60 seconds.
+- **Cache by path.** The configuration contains the path of the document, `/etc/gwr/files/<group-path>/@<digest>/<path>`. A directory never changes (specs 005 and 009), so a loaded document stays valid as long as it exists, and a changed one has another path. There is no switching inside the service: the route decides which document applies, so a request never sees a mix of old and new. A configuration that differs only in other values, e.g. `logLevel`, uses the loaded document; the policy keeps what it derives from the document with the document, not with the configuration.
+- **The form of the path** is checked once per configuration: `/etc/gwr/files/`, the segments of a group, `@` with 12 lower-case hexadecimal characters, and a path without empty segments, `.` or `..` (spec 005). A path of another form is a configuration that the policy refuses.
+- **Loaded in advance.** Every 2 seconds the service looks for new `@<digest>` directories and loads the documents of its type, one at a time: files with `openapi` at the top level, or with the root element `wsdl:definitions`. The agent writes documents before the routes that use them (spec 004), so they are normally ready in time.
+- **A failed preload is no failure yet** (decided, Andreas, 2026-12-27). The poll can meet a directory that the agent is still writing, a file that only a reference uses, or a document that only a newer release of the validator understands. Such a load gives no line, no count and no pause; the service tries it again when the files of its directory change.
+- **Loaded on demand.** A request whose document is not loaded yet starts the load when its headers arrive, so the load runs during the upload. After the body the request waits for the document within its `timeout`, and several requests wait for one load. A load belongs to no request: it has no time limit and runs to its end even if every request that waited for it has ended.
+- **Removed** once its directory is gone and no request has used it for 30 seconds, the default `drainTime` of the agent (spec 004). A request uses its document from its headers until its check ends.
+- **Restricted.** Only files below `/etc/gwr/files/` are read, references must stay inside the document's `@<digest>` directory, and nothing is fetched from the network. The loader gets only this directory, opened with `os.OpenRoot`, so no reference can leave it. A symbolic link and a file that is not regular are refused; a bundle holds neither (spec 005).
+- **A document that cannot be loaded** affects only the APIs that use it. It counts as failed only if a configuration of the service names its path (decided, Andreas, 2026-12-27). The service then writes `document_failed` and counts it in `gwr_proc_documents`. For 60 seconds every request for it gets its answer at once, as for a refused configuration; after that the next request loads it again and waits as for the first load. The answer is `policy_unavailable` by `onFailure`, and `data.document` of the line is the digest in the path.
 
 The time to load a document depends on its size and structure (tested, small test machine):
 
@@ -354,13 +357,13 @@ The validators log by the ground rule for custom policies ([spec 003](../003-ren
 - `document` is `info.version`, or the digest in the path for WSDL, which carries no version. `operation` is the path of the document, not the path of the request, or the SOAP operation.
 - At most 10 violations per request; `violationsTotal` counts all that were found.
 - `debug` adds the steps: media type, SOAP version, base path, waiting time for memory, duration of scan and check, number of values. It contains no names of undeclared properties either.
-- Loading a document gives `document_loaded` with version, size and duration, or `document_failed` with the reason and the line in the document.
+- **Document lines:** a load gives `document_loaded` at `info`, with `path`, `document` as in the line of a request, `bytes`, what the loader read, and `ms`, the time of the load, in `data`. A load that fails gives `document_failed` at `error`, with the reason as `message` and `path`, `file` and `line` in `data` as far as the loader knows them. A failed preload gives no line (Documents).
 - Never a value, a header, a query string or a part of the body (S-06).
 - **Lines of the service:** `started` once the socket is open, with the version of the image in `data.version`, and `stopped` when the service stops. Like the document lines, they are written whatever the level (spec 003, Logging of custom policies; decided, Andreas, 2026-12-27).
 - **Configuration:** each time the library reads a document of an instance, it writes `config_loaded` at `debug` or `config_failed` at `error` with the reason, if the level of the instance lets them through. A request of a refused configuration still gets its own `failed` line. For a document that it cannot use, the library writes no line; Envoy's line `policy_failed` shows it (spec 003).
 - **No line and no count** for a stream that the library ends with a gRPC error: one without a usable `x-gwr-config`, one with another body mode or a message out of order, and one after a panic of the library. Envoy's line `policy_failed` shows them. Neither for a stream that Envoy ends before the library has decided.
 - **`durationMs`** is the time from the end of the body to the line, with the wait for memory, as the time limit counts it (Memory). An answer before the body is complete counts from the arrival of the headers. `gwr_proc_check_duration_seconds` observes the same value for every request, also one whose line its level leaves out, with the default buckets of the Prometheus library, 5 ms to 10 s.
-- **Steps** at `debug`: the library writes the wait for the body budget, the wait for the check budget and the time of the scan and of the check. A policy adds its own through `Request.Step`. A step that comes after the line of its request is dropped.
+- **Steps** at `debug`: the library writes the wait for the body budget, the wait for the document, the wait for the check budget and the time of the scan and of the check. A policy adds its own through `Request.Step`. A step that comes after the line of its request is dropped.
 - **Lines are written through a buffer of 1 MiB**, counted in the bytes of the encoded lines with their line feed. A line that does not fit is dropped and counted, so slow output never holds a request. One goroutine writes the lines in order to standard output. On `SIGTERM` the service writes `stopped` once the running checks have ended, at the latest after 9 of the 10 seconds, and empties the buffer in the time that remains. An error before the start, e.g. a missing variable, is plain text on standard error.
 
 | Metric | Type | Labels |
@@ -374,6 +377,7 @@ The validators log by the ground rule for custom policies ([spec 003](../003-ren
 | `gwr_proc_build_info` | gauge, always 1 | `service`, `version` |
 
 - `policy` is the name of the definition without its version, `api` is `context.api`, and `mode` is `report` or `reject` as the policy read it. It is empty if the policy or the library refused the configuration; the line then has no `data.mode` either.
+- `gwr_proc_documents` counts the loaded documents as `loaded`, and as `failed` those whose path a configuration names and whose last load failed. `gwr_proc_document_load_seconds` observes every load that gives a line, with the buckets 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30 and 60 seconds; loads were measured at up to 10.6 seconds (Documents).
 - `code` is the code of the verdict, also for a failure that lets the request pass, whose line has none (spec 003): `policy_unavailable` or `policy_overloaded` for `failed`, the code that the rejection would have had for `reported`, empty for `passed` and `unchecked`. In report mode the metric therefore still shows whether a request failed because no memory became free in time (`policy_overloaded`) or for another cause (`policy_unavailable`).
 
 `result="unchecked"` and `result="failed"` need an alert: with `report` or `onFailure: allow`, requests pass without a check.
@@ -403,6 +407,9 @@ Requests go through a running Envoy unless stated otherwise.
 19. The WSDL validator answers a violation with JSON and the status of the table above, for SOAP 1.1 and 1.2.
 20. The library passes the log test of spec 003 with a test policy that gives every result (unit test).
 21. A standard output that blocks delays no request, and `gwr_proc_log_dropped_total` counts the lines that were dropped (unit test).
+22. Ten requests for a document that is not loaded yet cause one load, and all of them pass. A configuration with another `logLevel` loads nothing again. A document that cannot be loaded gives `policy_unavailable` at once for 60 seconds and is loaded again after that; a failed preload gives no line (unit test).
+23. A document whose directory is removed stays loaded while a request uses it and 30 seconds after; a request on the old route passes. A path of another form, a reference out of `@<digest>`, a symbolic link and a named pipe fail the load, and no file outside the directory is read (unit test).
+24. Once the loaded documents take more than a quarter of the limit, `document_loaded` is written at `warning`, once until the sum falls below again (unit test).
 
 ## Alternatives considered
 
@@ -426,6 +433,7 @@ Requests go through a running Envoy unless stated otherwise.
 | 011 | the contract with the pod, order of the containers, Envoy's memory limit including a quarter of every local service | agreed, in spec 011 |
 | 009 | `DOCUMENT_VERSION` is built with this spec, for the MVP | decided, Andreas, 2026-12-27; adopted in spec 009 |
 | 003 | the lines of a service are written whatever the level, and the log test does not compare their level | decided, Andreas, 2026-12-27; in spec 003 |
+| concept | the validator polls `/etc/gwr/files/` every 2 seconds instead of watching it | with the implementation of this spec |
 
 ## Open questions
 

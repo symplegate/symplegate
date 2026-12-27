@@ -1122,7 +1122,7 @@ The first level covers V-01 and V-02, where the specs change often and the valid
 /etc/gwr/files/<group-path>/@<digest>/...          # validator data, written by the agent
 ```
 
-As with Wasm, the agent writes the data first and only then the configuration that points to it. The validator watches this directory and loads new documents in advance. It never switches: the configuration of the route contains the path with the digest, so the route decides which version applies ([spec 010](../specs/010-validators/spec.md)).
+As with Wasm, the agent writes the data first and only then the configuration that points to it. The validator looks for new directories every 2 seconds and loads their documents in advance. It never switches: the configuration of the route contains the path with the digest, so the route decides which version applies ([spec 010](../specs/010-validators/spec.md)).
 
 `local` is used instead of `sidecar` because the same definition applies to Docker Compose and VMs. If two definitions use the same `service`, they must point to the same image and digest; otherwise validation fails. The service name therefore contains the version of the image, e.g. `gwr-oas-validation-1-0-0`, so that an old and a new release run side by side during an update (proposal, spec 010).
 
