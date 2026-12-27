@@ -2,10 +2,12 @@ package render
 
 import (
 	"bytes"
+	"crypto/tls"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
@@ -50,7 +52,6 @@ func TestSliceRefuses(t *testing.T) {
 		"": func(*resolve.API) {},
 		"api g:a cannot be rendered yet: it is after its sunset": func(a *resolve.API) { a.Gone, a.Chains = true, nil },
 		"api g:a cannot be rendered yet: it has a lifecycle":     func(a *resolve.API) { a.API.Lifecycle = value(&model.Lifecycle{}) },
-		"api g:a cannot be rendered yet: it has upstreamTls":     func(a *resolve.API) { a.API.UpstreamTLS = value(&model.UpstreamTLS{}) },
 		"api g:a cannot be rendered yet: the policy acme-geo of route default has an error": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Config: &resolve.Value{}}}
 		},
@@ -113,6 +114,10 @@ func TestBuilderErrors(t *testing.T) {
 		"internal error: envoy/lds.yaml: resource l breaks a rule of Envoy's API at Router.StrictCheckHeaders[0]": func(b *builder) {
 			b.pack(listenersFile, "l", &router.Router{StrictCheckHeaders: []string{"x"}})
 		},
+		"internal error: envoy/cds.yaml: resource upstream---g---a has no certificates for upstreamTls.ca": func(b *builder) {
+			b.ca = func(*model.API) string { return "" }
+			b.upstreamCluster(api(func(a *resolve.API) { a.API.UpstreamTLS = value(&model.UpstreamTLS{CA: value("ca.pem")}) }))
+		},
 		"internal error: envoy/lds.yaml: resource l holds a Address that cannot be written": func(b *builder) {
 			b.pack(listenersFile, "l", socket("\xff", 80))
 		},
@@ -169,6 +174,21 @@ func TestPackIsDeterministic(t *testing.T) {
 	}
 }
 
+// Envoy refuses a certificate and a key that do not belong together.
+func TestTestCertificate(t *testing.T) {
+	pair, err := tls.X509KeyPair([]byte(testCertificate), []byte(testKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := pair.Leaf
+	if len(pair.Certificate) != 1 || c.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) != nil {
+		t.Error("the test certificate is not one self-signed certificate")
+	}
+	if c.Subject.String() != "CN=gwr-test" || !c.NotBefore.Equal(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) || !c.NotAfter.Equal(time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)) {
+		t.Errorf("%s from %s to %s", c.Subject, c.NotBefore, c.NotAfter)
+	}
+}
+
 func TestFieldOf(t *testing.T) {
 	// The cause of a wrong host name is an error without a field.
 	err := (&fieldError{field: "A", cause: &fieldError{field: "B", cause: errors.New("text")}})
@@ -199,6 +219,12 @@ func TestEncodeErrors(t *testing.T) {
 	s = &State{Files: map[string][]Resource{listenersFile: {b.publicListener(8080, 1)}}}
 	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: listener gwr---ingress has no routes" {
 		t.Errorf("Bootstrap without the routes: %v", err)
+	}
+	s = &State{Files: map[string][]Resource{clustersFile: {&cluster.Cluster{Name: "c", TransportSocket: &core.TransportSocket{ConfigType: &core.TransportSocket_TypedConfig{
+		TypedConfig: &anypb.Any{TypeUrl: typePrefix + "envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext", Value: []byte{0xff}},
+	}}}}}}
+	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: envoy/cds.yaml: resource c holds a TLS context that cannot be read" {
+		t.Errorf("Bootstrap with a broken TLS context: %v", err)
 	}
 	manager, err := anypb.New(&hcm.HttpConnectionManager{RouteSpecifier: &hcm.HttpConnectionManager_Rds{Rds: &hcm.Rds{RouteConfigName: "l"}}})
 	if err != nil {

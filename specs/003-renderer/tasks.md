@@ -48,7 +48,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 - [x] Placeholders in the JSON document, `RENDER_CREDENTIAL_TARGET`
 - [ ] Placeholders in SDS files, manifest entries
-- [ ] `upstreamTls` with SDS secret and CA, content of `ca`, TLS 1.3, test certificate in the self-contained bootstrap
+- [x] `upstreamTls` with SDS secret and CA, content of `ca`, TLS 1.3, test certificate in the self-contained bootstrap
 
 ## Lifecycle, slices, manifest
 

@@ -43,11 +43,41 @@ func (b *builder) groupCluster(path string) *cluster.Cluster {
 
 // upstreamCluster returns the cluster of the backend of an API.
 func (b *builder) upstreamCluster(a *resolve.API) *cluster.Cluster {
-	return b.hostCluster(upstreamName(a), parseUpstream(a.API.Upstream.V))
+	name, u := upstreamName(a), parseUpstream(a.API.Upstream.V)
+	context := u.tlsContext()
+	if t := a.API.UpstreamTLS.V; t != nil {
+		if t.CA.Set() {
+			certificates := b.ca(a.API)
+			if certificates == "" {
+				b.fail(clustersFile, name, "has no certificates for upstreamTls.ca")
+			}
+			context.CommonTlsContext.GetValidationContext().TrustedCa = inline(certificates)
+		}
+		if t.ClientCertificate.Set() {
+			context.CommonTlsContext.TlsCertificateSdsSecretConfigs = []*tls.SdsSecretConfig{{Name: name, SdsConfig: fileSource(secretsFile(name))}}
+		}
+	}
+	return b.hostCluster(name, u, context)
 }
 
-// hostCluster returns the cluster of a host outside the gateway.
-func (b *builder) hostCluster(name string, u upstream) *cluster.Cluster {
+// clientCertificate returns the secret with the certificate that Envoy
+// presents to the backend of an API, nil without one. It has the name of the
+// cluster, and the agent fills it in.
+func (b *builder) clientCertificate(a *resolve.API) *tls.Secret {
+	t := a.API.UpstreamTLS.V
+	if t == nil || !t.ClientCertificate.Set() {
+		return nil
+	}
+	id, path := "upstream/"+a.Group.Path+"/"+a.API.Name, t.ClientCertificate.V.Credential.V
+	return &tls.Secret{Name: upstreamName(a), Type: &tls.Secret_TlsCertificate{TlsCertificate: &tls.TlsCertificate{
+		CertificateChain: inline(b.placeholder(id+"/certificate", path)),
+		PrivateKey:       inline(b.placeholder(id+"/private-key", path)),
+	}}}
+}
+
+// hostCluster returns the cluster of a host outside the gateway. context
+// counts only with https.
+func (b *builder) hostCluster(name string, u upstream, context *tls.UpstreamTlsContext) *cluster.Cluster {
 	c := newCluster(name, socket(u.host, u.port))
 	if !u.ip {
 		c.ClusterDiscoveryType = &cluster.Cluster_Type{Type: cluster.Cluster_STRICT_DNS}
@@ -56,7 +86,7 @@ func (b *builder) hostCluster(name string, u upstream) *cluster.Cluster {
 	if u.tls {
 		c.TransportSocket = &core.TransportSocket{
 			Name:       "envoy.transport_sockets.tls",
-			ConfigType: &core.TransportSocket_TypedConfig{TypedConfig: b.pack(clustersFile, name, u.tlsContext())},
+			ConfigType: &core.TransportSocket_TypedConfig{TypedConfig: b.pack(clustersFile, name, context)},
 		}
 	}
 	return c

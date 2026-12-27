@@ -1,6 +1,11 @@
 package trust
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"math/big"
 	"strings"
 	"testing"
 )
@@ -54,5 +59,32 @@ func TestCheckCertificates(t *testing.T) {
 				t.Errorf("CheckCertificates = %d, want %d", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestCertificates(t *testing.T) {
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &x509.Certificate{SerialNumber: big.NewInt(1)}
+	other, err := x509.CreateCertificate(rand.Reader, c, c, &k.PublicKey, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := block("CERTIFICATE", other)
+	for name, data := range map[string]string{
+		"only blocks":           first + caPEM,
+		"text around them":      "old ${gwr:credential:x}\n" + first + "\nnew\n" + caPEM + "end\n",
+		"line endings":          strings.ReplaceAll(first+caPEM, "\n", "\r\n"),
+		"no line break at end":  strings.TrimSpace(first + caPEM),
+		"lines of other widths": strings.Replace(first, first[28:92], first[28:60]+"\n"+first[60:92], 1) + caPEM,
+	} {
+		if CheckCertificates([]byte(data)) != CertificatesOK {
+			t.Fatalf("%s: no certificates in\n%s", name, data)
+		}
+		if got := Certificates([]byte(data)); got != first+caPEM {
+			t.Errorf("%s: got\n%s\nwant\n%s", name, got, first+caPEM)
+		}
 	}
 }

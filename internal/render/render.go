@@ -25,6 +25,9 @@ const (
 
 func routesFile(name string) string { return "rds/" + name + ".yaml" }
 
+// secretsFile is the file for the client certificate of a cluster.
+func secretsFile(cluster string) string { return "sds/" + cluster + ".yaml" }
+
 // Model is what one slice of a bundle is rendered from.
 type Model struct {
 	// Gateway is merged for the environment and the bundle.
@@ -38,6 +41,9 @@ type Model struct {
 	// the files of a group, @<digest>/<path> (spec 005, Validator data), "" for
 	// one that was not read.
 	File func(*resolve.Value) string
+	// CA returns the certificates of the file that upstreamTls.ca of an API
+	// names, as PEM.
+	CA func(*model.API) string
 }
 
 // State holds the files of one slice by their path below envoy/, each with
@@ -78,6 +84,9 @@ func Slice(m Model) (*State, error) {
 		b.add(routesFile(routes.Name), routes)
 		for _, a := range apis {
 			b.add(clustersFile, b.upstreamCluster(a))
+			if secret := b.clientCertificate(a); secret != nil {
+				b.add(secretsFile(secret.Name), secret)
+			}
 		}
 	}
 	b.checkClusters()
@@ -101,6 +110,7 @@ func newBuilder(m Model) *builder {
 		gateway:     m.Gateway,
 		environment: m.Environment,
 		file:        m.File,
+		ca:          m.CA,
 	}
 }
 
@@ -113,8 +123,6 @@ func unsupported(a *resolve.API) string {
 		return "it is after its sunset"
 	case a.API.Lifecycle.Node != nil:
 		return "it has a lifecycle"
-	case a.API.UpstreamTLS.Node != nil:
-		return "it has upstreamTls"
 	}
 	for _, p := range a.Plans {
 		if p.Limit == nil {
@@ -159,6 +167,7 @@ type builder struct {
 	gateway     *model.Gateway
 	environment *model.Environment
 	file        func(*resolve.Value) string
+	ca          func(*model.API) string
 	// credentials holds, by the id of every placeholder that was written, the
 	// path or the client it stands for.
 	credentials map[string]string

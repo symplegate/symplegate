@@ -34,14 +34,7 @@ func CheckCertificates(data []byte) CertificatesProblem {
 	if started+ended == 0 {
 		return CertificatesNone
 	}
-	var blocks []*pem.Block
-	for rest := data; ; {
-		var b *pem.Block
-		if b, rest = pem.Decode(rest); b == nil {
-			break
-		}
-		blocks = append(blocks, b)
-	}
+	blocks := pemBlocks(data)
 	// Decode passes over a block that is broken, so that it would not be
 	// noticed, nor would a private key whose first line is damaged.
 	if len(blocks) != started || len(blocks) != ended {
@@ -61,4 +54,26 @@ func CheckCertificates(data []byte) CertificatesProblem {
 		}
 	}
 	return CertificatesOK
+}
+
+// Certificates returns the certificates of a file for which CheckCertificates
+// returns CertificatesOK, each as a PEM block, without the text between them
+// (spec 003, Clusters).
+func Certificates(data []byte) string {
+	var out []byte
+	for _, b := range pemBlocks(data) {
+		out = append(out, pem.EncodeToMemory(b)...)
+	}
+	return string(out)
+}
+
+func pemBlocks(data []byte) []*pem.Block {
+	var out []*pem.Block
+	for {
+		b, rest := pem.Decode(data)
+		if b == nil {
+			return out
+		}
+		out, data = append(out, b), rest
+	}
 }
