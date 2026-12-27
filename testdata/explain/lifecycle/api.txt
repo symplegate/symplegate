@@ -1,0 +1,18 @@
+billing:invoices in prod from 2027-01-15
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route default
+request
+  none
+response
+  none
+contracts
+  none
+changes
+  none

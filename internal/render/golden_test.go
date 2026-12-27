@@ -20,9 +20,11 @@ import (
 	"github.com/andreaseri/gatewright/internal/gateway"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/render"
 	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/andreaseri/gatewright/internal/trust"
 	"github.com/andreaseri/gatewright/internal/validate"
 )
 
@@ -60,6 +62,18 @@ func (n named) packed(t *testing.T) func(*resolve.Value) string {
 		}
 		at, _ := document.Pack(filepath.ToSlash(v.File), map[string][]byte{filepath.ToSlash(v.File): data})
 		return at
+	}
+}
+
+// trusted returns the certificates of the file that upstreamTls.ca names.
+func trusted(t *testing.T) func(*model.API) string {
+	return func(a *model.API) string {
+		ca := a.UpstreamTLS.V.CA
+		data, err := os.ReadFile(filepath.Join(filepath.Dir(ca.Node.File), ca.V))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return trust.Certificates(data)
 	}
 }
 
@@ -163,7 +177,7 @@ func slice(t *testing.T, stem string) *render.State {
 		}
 		files := named{}
 		first := resolve.New(ix, files, resolve.NewCache(), nil).Slices(now, gateway.APIs(ix, g, b)...)[0]
-		s, err := render.Slice(render.Model{Gateway: g, Environment: ix.Environments[env], APIs: first.APIs, File: files.packed(t)})
+		s, err := render.Slice(render.Model{Gateway: g, Environment: ix.Environments[env], APIs: first.APIs, File: files.packed(t), CA: trusted(t)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,6 +209,7 @@ func checkReferences(t *testing.T, files map[string][]byte) {
 	valid := regexp.MustCompile(`^[a-z0-9-]{1,200}$`)
 	names := map[string][]string{}
 	refs := map[string][]string{}
+	var secrets []string
 	for file, data := range files {
 		var doc map[string][]map[string]any
 		if err := yaml.Unmarshal(data, &doc); err != nil {
@@ -212,6 +227,12 @@ func checkReferences(t *testing.T, files map[string][]byte) {
 			walk(r, func(key string, v any) {
 				if s, ok := v.(string); ok {
 					refs[key] = append(refs[key], s)
+				}
+				if key == "tls_certificate_sds_secret_configs" {
+					secrets = append(secrets, name)
+					if s := v.([]any)[0].(map[string]any); len(v.([]any)) != 1 || s["name"] != name {
+						t.Errorf("%s: cluster %s names the secrets %v", file, name, v)
+					}
 				}
 			})
 		}
@@ -236,14 +257,19 @@ func checkReferences(t *testing.T, files map[string][]byte) {
 			t.Errorf("%s does not hold only the routes %s, but %q", file, name, names[file])
 		}
 	}
+	for _, name := range secrets {
+		if file := "sds/" + name + ".yaml"; !slices.Equal(names[file], []string{name}) || !slices.Contains(refs["path"], "/etc/envoy/generated/"+file) {
+			t.Errorf("%s does not hold only the secret %s, but %q", file, name, names[file])
+		}
+	}
 	for _, name := range names["lds.yaml"] {
 		more := regexp.MustCompile("^" + name + "(---[0-9]+)?$")
 		if !slices.ContainsFunc(refs["route_config_name"], more.MatchString) {
 			t.Errorf("listener %q does not use its routes", name)
 		}
 	}
-	if len(files) != 2+len(names["lds.yaml"]) {
-		t.Errorf("%d files for %d listeners", len(files), len(names["lds.yaml"]))
+	if len(files) != 2+len(names["lds.yaml"])+len(secrets) {
+		t.Errorf("%d files for %d listeners and %d secrets", len(files), len(names["lds.yaml"]), len(secrets))
 	}
 }
 

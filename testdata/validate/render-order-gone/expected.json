@@ -1,8 +1,17 @@
 {
-  "findings": [],
+  "findings": [
+    {
+      "code": "API_SUNSET_PASSED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 52,
+      "message": "apis.orders.lifecycle.sunset: the last day of the API was 2027-05-31, but it still exists"
+    }
+  ],
   "summary": {
     "errors": 0,
-    "warnings": 0,
+    "warnings": 1,
     "files": 5
   }
 }

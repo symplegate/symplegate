@@ -48,19 +48,20 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 - [x] Placeholders in the JSON document, `RENDER_CREDENTIAL_TARGET`
 - [ ] Placeholders in SDS files, manifest entries
-- [ ] `upstreamTls` with SDS secret and CA (V1)
+- [x] `upstreamTls` with SDS secret and CA, content of `ca`, TLS 1.3, test certificate in the self-contained bootstrap
 
 ## Lifecycle, slices, manifest
 
-- [ ] Lifecycle headers and `410 api_sunset`, as a SOAP fault if the default route has `gwr-soap-fault` (V1)
+- [x] Lifecycle headers and `410 api_sunset`, as a SOAP fault if the default route has `gwr-soap-fault`; an API that is gone leaves nothing else in the slice
 - [ ] All slices, differences, `schedule`; consistency test against runs with `--now`
 - [ ] Manifest: artifacts (Wasm modules), services, credentials, `agent.minVersion` with `BUNDLE_AGENT_VERSION` and `BUNDLE_AGENT_BEHIND`, fields from `Environment`
-- [ ] `RENDER_SUBSCRIPTIONS`
+- [ ] `RENDER_SUBSCRIPTIONS`, `BUNDLE_SIZE`
 
 ## Command and validation
 
-- [ ] `gwr render` with inputs and scope options of spec 001, and `partial`
+- [ ] `gwr render` with inputs and scope options of spec 001, and `partial`: which findings count, also with one API in two gateways, gateway and bundle, previews, output, directories
 - [ ] `--validation-dir` and `--wasm-dir`, test values
+- [ ] Golden tests through the command
 - [x] `make envoy-validate` and a CI job: `envoy --mode validate` on every golden case, and on one with a wrong cluster name, which has to fail
 
 ## Acceptance

@@ -89,7 +89,7 @@ func (c *chains) unmet(chains []*Chain) {
 		var lacking []*Chain
 		atAPI := false
 		for _, chain := range chains {
-			if chain.complete && !slices.ContainsFunc(chain.Instances, func(i *Instance) bool {
+			if !chain.Incomplete && !slices.ContainsFunc(chain.Instances, func(i *Instance) bool {
 				return q.met(i) || q.metBy(i)
 			}) {
 				lacking = append(lacking, chain)
@@ -238,7 +238,7 @@ func (c *chains) dependency(chain *Chain, i *Instance, fact string, later *Insta
 // exemption is passed over, because the exemption states the reason.
 func (c *chains) unenforced(chain *Chain, before []*Instance) []*Problem {
 	provides := func(i *Instance) bool { return i.provides(clientIdentity) }
-	if len(c.api.Plans.V) == 0 || !chain.complete || slices.ContainsFunc(chain.Instances, provides) || slices.ContainsFunc(before, provides) {
+	if len(c.api.Plans.V) == 0 || chain.Incomplete || slices.ContainsFunc(chain.Instances, provides) || slices.ContainsFunc(before, provides) {
 		return nil
 	}
 	return []*Problem{{

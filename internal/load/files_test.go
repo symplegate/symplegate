@@ -28,6 +28,7 @@ func resolveRepo(t *testing.T) *Result {
 		"groups/sales/specs/dir/.keep":     "",
 		"groups/sales/specs/plain.txt":     "",
 		"groups/sales/specs/.hidden/a.txt": "",
+		"groups/sales/specs/a\nb.yaml":     "openapi: 3.1.0\n",
 	})
 	if err := os.Symlink("real", filepath.Join(dir, "groups/sales/specs/link")); err != nil {
 		t.Fatal(err)
@@ -81,6 +82,12 @@ func TestResolve(t *testing.T) {
 		{name: "backslash", from: sales, value: `specs\quotes.yaml`, want: PathBackslash},
 		{name: "outside uses its file", from: sales, value: "../../platform/files/root.json", want: PathOutside, written: "platform/files/root.json", used: "platform/files/root.json"},
 		{name: "dot name", from: sales, value: "specs/.hidden/a.txt", want: PathDotName, written: "groups/sales/specs/.hidden/a.txt"},
+		{name: "control character", from: sales, value: "specs/a\nb.yaml", want: PathControl, written: "groups/sales/specs/a\nb.yaml", used: "groups/sales/specs/a\nb.yaml"},
+		{name: "control character in a directory", from: sales, value: "x\ty/c.yaml", want: PathControl, written: "groups/sales/x\ty/c.yaml"},
+		{name: "control character of two bytes", from: sales, value: "specs/a\u0085b.yaml", want: PathControl, written: "groups/sales/specs/a\u0085b.yaml"},
+		{name: "control character that a dot segment removes", from: sales, value: "x\ty/../specs/quotes.yaml", want: PathOK, written: "groups/sales/specs/quotes.yaml", used: "groups/sales/specs/quotes.yaml"},
+		{name: "not UTF-8", from: sales, value: "specs/e\xff.yaml", want: PathControl, written: "groups/sales/specs/e\xff.yaml"},
+		{name: "characters that cannot be printed", from: sales, value: "specs/a\u2028b.yaml", want: PathNotFound, written: "groups/sales/specs/a\u2028b.yaml"},
 		{name: "link", from: sales, value: "specs/link/a.json", want: PathLink, written: "groups/sales/specs/link/a.json", used: "groups/sales/specs/real/a.json", extra: "groups/sales/specs/link"},
 		{name: "nested input", from: sales, value: "orders/x.json", want: PathOwner, written: "groups/sales/orders/x.json", used: "groups/sales/orders/x.json", extra: "--source sales/orders=groups/sales/orders/"},
 		{name: "letter case of a file", from: sales, value: "specs/upper.yaml", want: PathNotFound, written: "groups/sales/specs/upper.yaml", extra: "Upper.yaml"},

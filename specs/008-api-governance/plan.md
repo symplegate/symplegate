@@ -28,7 +28,9 @@ internal/ruleset/
   breaking.go            # openapi-breaking via oasdiff
   enforce.go             # severity from enforce, base and exemptions
 internal/base/           # load groups/ of the base, compare targets by identity
-internal/lifecycle/      # dates, header values and sunset boundary, also used by resolution and renderer
+internal/validate/lifecycle.go  # findings of the lifecycle
+internal/resolve/slices.go      # the sunset as a boundary
+internal/render/lifecycle.go    # headers and 410
 internal/governance/     # report model, text, JSON and Markdown output
 cmd/gwr/report.go        # cobra command
 schemas/v1alpha1/ruleset.json

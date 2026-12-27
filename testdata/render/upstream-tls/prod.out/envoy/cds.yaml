@@ -1,0 +1,257 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "circuit_breakers":
+      "thresholds":
+        - "max_connections": 4294967295
+          "max_pending_requests": 4294967295
+          "max_requests": 4294967295
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "hcm---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "envoy_internal_address":
+                    "server_listener_name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "name": "hcm---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "type": "STATIC"
+    "typed_extension_protocol_options":
+      "envoy.extensions.upstreams.http.v3.HttpProtocolOptions":
+        "@type": "type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions"
+        "common_http_protocol_options":
+          "max_headers_count": 1000
+          "max_response_headers_kb": 8192
+        "explicit_http_config":
+          "http_protocol_options": {}
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "circuit_breakers":
+      "thresholds":
+        - "max_connections": 4294967295
+          "max_pending_requests": 4294967295
+          "max_requests": 4294967295
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "hcm---billing"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "envoy_internal_address":
+                    "server_listener_name": "billing"
+    "name": "hcm---billing"
+    "type": "STATIC"
+    "typed_extension_protocol_options":
+      "envoy.extensions.upstreams.http.v3.HttpProtocolOptions":
+        "@type": "type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions"
+        "common_http_protocol_options":
+          "max_headers_count": 1000
+          "max_response_headers_kb": 8192
+        "explicit_http_config":
+          "http_protocol_options": {}
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "circuit_breakers":
+      "thresholds":
+        - "max_connections": 4294967295
+          "max_pending_requests": 4294967295
+          "max_requests": 4294967295
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "hcm---sales--orders"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "envoy_internal_address":
+                    "server_listener_name": "sales--orders"
+    "name": "hcm---sales--orders"
+    "type": "STATIC"
+    "typed_extension_protocol_options":
+      "envoy.extensions.upstreams.http.v3.HttpProtocolOptions":
+        "@type": "type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions"
+        "common_http_protocol_options":
+          "max_headers_count": 1000
+          "max_response_headers_kb": 8192
+        "explicit_http_config":
+          "http_protocol_options": {}
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-70b7544efee1"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "long.internal"
+                    "port_value": 443
+    "name": "upstream---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-70b7544efee1"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "tls_certificate_sds_secret_configs":
+            - "name": "upstream---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-70b7544efee1"
+              "sds_config":
+                "path_config_source":
+                  "path": "/etc/envoy/generated/sds/upstream---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa---aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-70b7544efee1.yaml"
+                "resource_api_version": "V3"
+          "tls_params":
+            "tls_maximum_protocol_version": "TLSv1_3"
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "long.internal"
+                "san_type": "DNS"
+            "trusted_ca":
+              "filename": "/etc/ssl/certs/ca-certificates.crt"
+        "sni": "long.internal"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---billing---invoices"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "invoices.internal"
+                    "port_value": 443
+    "name": "upstream---billing---invoices"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "tls_certificate_sds_secret_configs":
+            - "name": "upstream---billing---invoices"
+              "sds_config":
+                "path_config_source":
+                  "path": "/etc/envoy/generated/sds/upstream---billing---invoices.yaml"
+                "resource_api_version": "V3"
+          "tls_params":
+            "tls_maximum_protocol_version": "TLSv1_3"
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "invoices.internal"
+                "san_type": "DNS"
+            "trusted_ca":
+              "inline_string": "-----BEGIN CERTIFICATE-----\nMIIBWjCCAQGgAwIBAgIBATAKBggqhkjOPQQDAjAVMRMwEQYDVQQDEwpFeGFtcGxl\nIENBMB4XDTI2MDEwMTAwMDAwMFoXDTQ2MDEwMTAwMDAwMFowFTETMBEGA1UEAxMK\nRXhhbXBsZSBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABOzqYDzClU5zBX8j\nrAc9jxhVRMKUQde203YeFSjKK9b9Z4wt/lZrPxU4JcAkXkL2WhgD72u3K6w1mGEL\nZgWNQGqjQjBAMA4GA1UdDwEB/wQEAwICBDAPBgNVHRMBAf8EBTADAQH/MB0GA1Ud\nDgQWBBR+A2vUqGBdhRGOghYW3biyCaFpZDAKBggqhkjOPQQDAgNHADBEAiATvj6x\nOKUKadMQgUq2LN9toAJ+iW06N6BShFUblA6gdwIgUjGKr3/MavIsQdC+JDfSdq0Y\nOjfahFsE5lyIWEjubUs=\n-----END CERTIFICATE-----\n"
+        "sni": "invoices.internal"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "load_assignment":
+      "cluster_name": "upstream---billing---payments"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "10.20.0.5"
+                    "port_value": 8443
+    "name": "upstream---billing---payments"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "tls_certificate_sds_secret_configs":
+            - "name": "upstream---billing---payments"
+              "sds_config":
+                "path_config_source":
+                  "path": "/etc/envoy/generated/sds/upstream---billing---payments.yaml"
+                "resource_api_version": "V3"
+          "tls_params":
+            "tls_maximum_protocol_version": "TLSv1_3"
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "10.20.0.5"
+                "san_type": "IP_ADDRESS"
+            "trusted_ca":
+              "filename": "/etc/ssl/certs/ca-certificates.crt"
+    "type": "STATIC"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---billing---reports"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "reports.internal"
+                    "port_value": 443
+    "name": "upstream---billing---reports"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "tls_params":
+            "tls_maximum_protocol_version": "TLSv1_3"
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "reports.internal"
+                "san_type": "DNS"
+            "trusted_ca":
+              "inline_string": "-----BEGIN CERTIFICATE-----\nMIIBWjCCAQGgAwIBAgIBATAKBggqhkjOPQQDAjAVMRMwEQYDVQQDEwpFeGFtcGxl\nIENBMB4XDTI2MDEwMTAwMDAwMFoXDTQ2MDEwMTAwMDAwMFowFTETMBEGA1UEAxMK\nRXhhbXBsZSBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABOzqYDzClU5zBX8j\nrAc9jxhVRMKUQde203YeFSjKK9b9Z4wt/lZrPxU4JcAkXkL2WhgD72u3K6w1mGEL\nZgWNQGqjQjBAMA4GA1UdDwEB/wQEAwICBDAPBgNVHRMBAf8EBTADAQH/MB0GA1Ud\nDgQWBBR+A2vUqGBdhRGOghYW3biyCaFpZDAKBggqhkjOPQQDAgNHADBEAiATvj6x\nOKUKadMQgUq2LN9toAJ+iW06N6BShFUblA6gdwIgUjGKr3/MavIsQdC+JDfSdq0Y\nOjfahFsE5lyIWEjubUs=\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBWzCCAQGgAwIBAgIBATAKBggqhkjOPQQDAjAVMRMwEQYDVQQDEwpFeGFtcGxl\nIENBMB4XDTAwMDEwMTAwMDAwMFoXDTIwMDEwMTAwMDAwMFowFTETMBEGA1UEAxMK\nRXhhbXBsZSBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABOzqYDzClU5zBX8j\nrAc9jxhVRMKUQde203YeFSjKK9b9Z4wt/lZrPxU4JcAkXkL2WhgD72u3K6w1mGEL\nZgWNQGqjQjBAMA4GA1UdDwEB/wQEAwICBDAPBgNVHRMBAf8EBTADAQH/MB0GA1Ud\nDgQWBBR+A2vUqGBdhRGOghYW3biyCaFpZDAKBggqhkjOPQQDAgNIADBFAiAQMQxp\nTZ4ZAv1jhCyQMh2dxzdUq1UkRW/IyKlZ/xZp4wIhALwomPjkkt5/PMc3gXJYpnv2\nLCctsR0yUEf+7cb9SCPr\n-----END CERTIFICATE-----\n"
+        "sni": "reports.internal"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---billing---status"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "status.internal"
+                    "port_value": 80
+    "name": "upstream---billing---status"
+    "type": "STRICT_DNS"
+  - "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster"
+    "connect_timeout": "5s"
+    "dns_lookup_family": "V4_PREFERRED"
+    "load_assignment":
+      "cluster_name": "upstream---sales--orders---orders-api"
+      "endpoints":
+        - "lb_endpoints":
+            - "endpoint":
+                "address":
+                  "socket_address":
+                    "address": "orders.internal"
+                    "port_value": 443
+    "name": "upstream---sales--orders---orders-api"
+    "transport_socket":
+      "name": "envoy.transport_sockets.tls"
+      "typed_config":
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext"
+        "common_tls_context":
+          "tls_certificate_sds_secret_configs":
+            - "name": "upstream---sales--orders---orders-api"
+              "sds_config":
+                "path_config_source":
+                  "path": "/etc/envoy/generated/sds/upstream---sales--orders---orders-api.yaml"
+                "resource_api_version": "V3"
+          "tls_params":
+            "tls_maximum_protocol_version": "TLSv1_3"
+          "validation_context":
+            "match_typed_subject_alt_names":
+              - "matcher":
+                  "exact": "orders.internal"
+                "san_type": "DNS"
+            "trusted_ca":
+              "filename": "/etc/ssl/certs/ca-certificates.crt"
+        "sni": "orders.internal"
+    "type": "STRICT_DNS"

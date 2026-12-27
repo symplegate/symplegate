@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "apis.invoices.upstreamTls: needs an https upstream"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 26,
+      "message": "apis.invoices.upstreamTls.ca: \"groups/billing/ca.pem\" is no file of CA certificates: it holds no PEM block"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 2
+  }
+}

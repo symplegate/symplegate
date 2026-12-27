@@ -77,7 +77,7 @@ out/
 - **Names:** listeners, clusters, route configurations, virtual hosts and secrets, their `stat_prefix` and file names (without `.yaml`) use only `a-z`, `0-9` and `-`, so they appear unchanged in Envoy's statistic names, which the agent reads (spec 004). Names of routes are not restricted, because Envoy uses them in no statistic that the agent reads (decided, Andreas, 2026-12-26).
 - **File content:** every xDS file is a `DiscoveryResponse` with `resources` and without `version_info`. The agent sets `version_info` to a hash of the final content after substitution and uses it to confirm that Envoy took the file (spec 004).
 - `envoy/` holds slice 0, the state at the reference date. `schedule/<n>/` holds what changes at later boundaries.
-- Only regular files; no symbolic links, no absolute paths, no `..`.
+- Only regular files, no symbolic links. A path has segments separated by `/`, none of them empty, `.` or `..`, and is valid UTF-8 without backslashes and control characters (U+0000 to U+001F, U+007F to U+009F). The type of a file follows from its path: `lds`, `cds`, `rds`, `ecds` and `sds` below `envoy/`, `data` below `files/<group-path>/@<digest>/`; below `schedule/<n>/` stand only files of `envoy/`. The `path` of an artifact is always `wasm/<name>-<64 hex characters of its digest>.wasm`, because the agent writes to it (decided, Andreas, 2026-12-27).
 - **Canonical YAML:** block style with two spaces per level, list items indented below their key, an empty map as `{}` and an empty list as `[]`. The keys of a map are sorted byte by byte. Every string, also a key, stands in double quotes on one line: `"` and `\` get a backslash, a line break is `\n`, and every other character that cannot be printed is `\uXXXX` or `\UXXXXXXXX` in upper-case hex. A key has at most 1024 characters with its quotes and escapes, the limit of YAML for a key on one line; a longer one is an error, and nothing is written (decided, Andreas, 2026-12-27). Numbers, booleans and `null` have no quotes; 64-bit integers are strings, as in the JSON form of Protobuf. No comments, no document markers, no anchors or aliases, no tags; UTF-8, LF line endings, a final newline. "Can be printed" is `unicode.IsPrint` of Go (decided, Andreas, 2026-12-26). The renderer re-encodes Envoy resources instead of writing the output of `protojson` directly, because that output is deliberately not stable across builds (documented, [protojson](https://pkg.go.dev/google.golang.org/protobuf/encoding/protojson)).
 
 ## Manifest
@@ -148,16 +148,22 @@ out/
 | `files` | every file under `envoy/` and `files/` with type and SHA-256 of its content as rendered, i.e. with placeholders; the list is sorted by `path` and complete |
 | `artifacts` | Wasm modules with image and digest, and the path below `/etc/envoy/generated/` where the agent puts them; the path contains the digest, so a new module never overwrites one that an active configuration still references; covers every slice |
 | `services` | local `ext_proc` services the bundle expects in the pod; the agent checks that `/var/run/gwr/proc/<name>.sock` exists before it applies the bundle; covers every slice |
-| `credentials` | one entry per placeholder: id, secret path relative to the environment's `pathPrefix`, optional `version` from the client's `credential.version` (spec 001), value format, bundle paths of the files containing it, including files under `schedule/`; never a value |
+| `credentials` | one entry per placeholder: id, secret path relative to the environment's `pathPrefix`, optional `version`, value format, bundle paths of the files containing it, including files under `schedule/`; never a value |
 | `schedule` | later time slices, see Schedule; an empty list if no expiry lies ahead |
 
-The manifest is written as canonical JSON: keys sorted, no insignificant whitespace, UTF-8.
+**Missing fields.** `bundle` is missing if the gateway has no `bundles`, `revision` until `gwr bundle` sets it, `promotion` if the `Environment` has none, which is always so until `push --promoted-from` exists (spec 003), `status` if the environment does not list `status` under `trust.verify` or gives it `mode: off`, `version` of a credential if the resource pins none, and `generator.version` if this `gwr` was not built from a version tag. Every other field always stands in the manifest: a list without entries is `[]`, and `partial` and `signature.required` are `true` or `false`. No field is `null` or an empty text. `generator.version` is the version of the tag without `v`, also of a pre-release, e.g. `1.4.0-rc.1`. The signers in `status` are those with a `publicKey`, each once, in the order in which `verify.status.signers` first names them, with the text of the key as the resource states it; a signer with `keyless` is left out, because an agent signs only with a key (spec 007) (decided, Andreas, 2026-12-27).
+
+**`artifacts` and `services`.** `artifacts` has one entry per Wasm module that a policy uses in any slice, sorted by `path`. Two digests of one definition are two entries with the same `name`, and two definitions with the same digest are two entries as well, because the path holds the name and the digest. `image` is the image as the definition states it, also with its tag; the agent pulls by `digest` and ignores the tag. `services` has one entry per service in the pod that a policy uses in any slice, sorted by `name`, with `image` and `digest` of `local`; a service that runs in the pods but that no policy of the bundle uses is not listed (decided, Andreas, 2026-12-27).
+
+**`credentials`** has one entry per `id`, sorted by `id`, for the placeholders of all slices. `path` is relative to the environment's `pathPrefix`: the path that the resource states, for a client without `credential.path` its default `<group-path>/<client>` (spec 001). `version` comes from the client's `credential.version`, for an API's client certificate from `upstreamTls.clientCertificate.version`; `format` is the value format; `files` lists every file with the placeholder, sorted, also below `schedule/`. A value never stands there. One path can have several entries: two clients with the same `credential.path` have one each, with a `version` of their own, and a certificate and its key have two with the same `path` and `version`. If one id would get two paths, versions or formats, also in two slices, `render` stops with an internal error (decided, Andreas, 2026-12-27).
+
+The manifest is written as canonical JSON in the form of the document of a custom policy (spec 003, Form): no spaces, the keys of every object sorted byte by byte, only printable ASCII, every other character escaped as stated there. Nothing follows the last `}`, also no line break. `gwr bundle` adds `revision` and writes the manifest again in the same form; these bytes are the config blob (decided, Andreas, 2026-12-27).
 
 ## Schedule
 
 Contracts and exemptions expire. So that an expiry takes effect on the gateway at its instant, even if no pipeline runs that day, spec 002 resolves one complete state per time slice, and the agent switches between them by itself (decided). The bundle stores slice 0 under `envoy/` and, for every later slice, only the files that change, together with the instant from which they apply.
 
-- **Entries:** one per boundary of spec 002, sorted by `at`, with `slice` numbered 1, 2, … without gaps. Every `at` is later than `referenceTime` and than the `at` of the entry before it. Boundaries are midnights UTC, because `expires: 2027-03-31` holds until `2027-04-01T00:00:00Z` (spec 002).
+- **Entries:** one per boundary of spec 002, sorted by `at`. `slice` is the number of the slice in spec 002, so the numbers are 1, 2, … without gaps and mean the same date in every bundle of the environment. A boundary that changes no file of this gateway or bundle has an entry with an empty list `files` and an empty list `remove`, and no directory `schedule/<n>/`; the agent then writes nothing and only records the new slice (decided, Andreas, 2026-12-27). Every `at` is later than `referenceTime` and than the `at` of the entry before it. Boundaries are midnights UTC, because `expires: 2027-03-31` holds until `2027-04-01T00:00:00Z` (spec 002).
 - **`files`:** the files of this slice that are new or differ from the previous slice, each with its full content. `path` is the path in the bundle, `schedule/<n>/<target>`; the target is the path without the `schedule/<n>/` prefix and always lies under `envoy/`. Directories use the slice number, not the instant, because `:` is not allowed in file names on every system.
 - **`remove`:** targets that the previous slice has and this slice does not have, sorted.
 - **Effective state** at an instant *t*: slice 0, then every entry with `at` ≤ *t* in order, writing its files to their targets and deleting its `remove` paths. The result equals the complete slice of spec 002; the entries only carry the difference.
@@ -175,11 +181,12 @@ Contracts and exemptions expire. So that an expiry takes effect on the gateway a
 | `string` | string scalar |
 | `sha256-hex` | string scalar, 64 lowercase hex characters |
 | `sha256-hex-list` | sequence of one or two such strings, for rotation |
-| `pem-certificate` | string scalar, PEM certificate chain, leaf first (S-07, proposal) |
-| `pem-private-key` | string scalar, PEM private key matching that leaf (S-07, proposal) |
+| `pem-certificate` | string scalar, PEM certificate chain, leaf first (S-07) |
+| `pem-private-key` | string scalar, PEM private key matching that leaf (S-07) |
 
 - **Only where Envoy does not check the format.** Placeholders appear only in configuration that Envoy passes on unchecked: Wasm plugin `configuration` (tested) and generic secrets in SDS files (assessed). Metadata for `ext_proc` services never contains any, because these services receive no secrets. The renderer guarantees this (spec 003).
-- **Exception for certificates (S-07, proposal):** `pem-certificate` and `pem-private-key` stand in `certificate_chain.inline_string` and `private_key.inline_string` of an SDS `tls_certificate`, which Envoy parses as PEM when it builds the TLS context. The two entries share `path` and `version`, so the agent fills both from one read (spec 004). The pipeline validates a copy with a test certificate (spec 003).
+- **Exception for certificates (S-07):** `pem-certificate` and `pem-private-key` stand in `certificate_chain.inline_string` and `private_key.inline_string` of an SDS `tls_certificate`, which Envoy parses as PEM when it builds the TLS context. The two entries share `path` and `version`, so the agent fills both from one read (spec 004). The pipeline validates a copy with a test certificate (spec 003).
+- **Only in Envoy's files.** These rules hold for the files below `envoy/` and `schedule/`. The agent replaces placeholders only in the files that `credentials` lists. A file below `files/` is copied byte by byte; it may hold the same text, and nobody replaces it there (decided, Andreas, 2026-12-27).
 - `render` never writes a credential value. Literal values in policy configuration are already rejected by `POLICY_CREDENTIAL_LITERAL` (spec 001).
 - The secret store's address and authentication are not part of the bundle. The agent gets them from the workload (`Environment.secretStore`).
 
@@ -249,46 +256,44 @@ The agent (spec 004) applies a bundle in this order. Any failure before step 8 l
 5. Check that every socket listed in `services` exists.
 6. Resolve every entry in `credentials`, including those that only later slices use. A missing or malformed value of format `sha256-hex-list` (a client's hash) becomes an empty list, so only that client is denied; any other missing or malformed value refuses the whole bundle (fail closed). An unreachable store never counts as missing: then nothing is written (decided, Andreas, 2026-12-22; spec 004, Missing values).
 7. Compute the effective state for the current time (see Schedule).
-8. Write files of the effective state that changed after substitution, each by atomic rename, in stages so that referenced resources exist before the resources that reference them:
-
-   | Stage | Files | Reason |
-   | --- | --- | --- |
-   | 1 | Wasm modules, data files | referenced by filter configurations in RDS or ECDS |
-   | 2 | SDS, CDS | clusters are referenced by routes and by `ext_proc` filters |
-   | 3 | ECDS, RDS | referenced by listeners |
-   | 4 | LDS | |
-
-   Each stage is confirmed via Envoy's statistics before the next one starts (spec 004).
-9. Delete files that are not in the effective state, and Wasm modules no configuration references.
+8. Write files of the effective state that changed after substitution, each by atomic rename, in the stages of spec 004, so that referenced resources exist before the resources that reference them. Each stage is confirmed via Envoy's statistics before the next one starts.
+9. Remove what is not needed any more (spec 004, Stages, Removals).
 10. If Envoy rejects an update, rewrite the files of the previous state and report both digests, and at a boundary the slice.
 
 At every later `at` of the applied bundle, the agent runs steps 7 to 10 again with the bundle it has already verified; it fetches nothing. How it times this and what it does after a restart is defined in spec 004.
 
-The staged order and the rollback in step 10 are assessed: file-based xDS applies each file on its own, so a bundle cannot be switched atomically as a whole.
+The staged order and the rollback in step 10 are tested (spec 004). File-based xDS applies each file on its own, so a bundle cannot be switched atomically as a whole.
 
 ## Findings and exit codes
 
-| Code | Command | Rule |
-| --- | --- | --- |
-| `BUNDLE_PATH` | `bundle` | absolute path, `..`, symbolic link or file outside `envoy/`, `files/` and `schedule/` |
-| `BUNDLE_NAME` | `bundle` | a name or file name with characters other than `a-z`, `0-9` and `-` (see Names), or a file in `envoy/` with `version_info` |
-| `BUNDLE_UNLISTED_FILE` | `bundle` | file in the directory but neither in `files` nor in `schedule` |
-| `BUNDLE_DIGEST` | `bundle` | content does not match the SHA-256 in `files` or `schedule` |
-| `BUNDLE_SCHEDULE` | `bundle` | entries not numbered 1, 2, … in order; an `at` not after `referenceTime` or not after the previous entry; an entry with neither files nor removals; a target outside `envoy/`; a target both written and removed in one entry; a removal of a target the previous slice does not have |
-| `BUNDLE_FORMAT` | `bundle`, `push` | unknown `formatVersion` or invalid manifest |
-| `BUNDLE_AGENT_BEHIND` | `render` | warning: `Gateway.spec.agent.image` of the environment is older than `gwr` itself; the pipeline should be upgraded only after all agents (spec 004) |
-| `BUNDLE_AGENT_VERSION` | `render` | the bundle needs a newer agent than the version of `Gateway.spec.agent.image` in the environment; the message names the feature and the version it needs |
-| `BUNDLE_PARTIAL` | `push` | `partial: true` |
-| `BUNDLE_REVISION_MISSING` | `push` | empty `revision` |
-| `PUSH_TAG_CONFLICT` | `push` | immutable tag exists with a different digest |
-| `PUSH_SIGNATURE_REQUIRED` | `push` | `signature.required: true` but no `--hold` |
-| `PUSH_AGENT_VERSION` | `push --check-agents` | an agent with a recent presence record is older than the bundle's `agent.minVersion` (optional check, spec 004, Status records) |
-| `PUSH_SIGNATURE_INVALID` | `push --existing` | the existing bundle has no valid signature from the environment's bundle signers |
-| `PUSH_STATUS_SIGNATURE` | `push --wait` | warning: a status record has no valid signature from the `status` signers; under `enforce` it does not count (V1, spec 007) |
-| `PROMOTION_REQUIRED` | `push` | `promotion.after` set but no `--promoted-from` |
-| `PROMOTION_RECEIPT` | `push` | no readable receipt in `--promoted-from` |
-| `PROMOTION_ENVIRONMENT` | `push` | receipt environment not in `promotion.after`, or another gateway or bundle name |
-| `PROMOTION_REVISION` | `push` | receipt revision differs |
+| Code | Severity | Command | Rule |
+| --- | --- | --- | --- |
+| `BUNDLE_PATH` | error | `bundle` | absolute path, `..`, symbolic link or file outside `envoy/`, `files/` and `schedule/` |
+| `BUNDLE_NAME` | error | `bundle` | a name or file name with characters other than `a-z`, `0-9` and `-` (see Names), or a file in `envoy/` with `version_info` |
+| `BUNDLE_UNLISTED_FILE` | error | `bundle` | file in the directory but neither in `files` nor in `schedule` |
+| `BUNDLE_DIGEST` | error | `bundle` | content does not match the SHA-256 in `files` or `schedule` |
+| `BUNDLE_SCHEDULE` | error | `bundle` | entries not numbered 1, 2, … in order; an `at` not after `referenceTime` or not after the previous entry; a target outside `envoy/`; a target both written and removed in one entry; a removal of a target the previous slice does not have |
+| `BUNDLE_FORMAT` | error | `bundle`, `push` | unknown `formatVersion`, a field that this `gwr` does not know, a missing or invalid field, or a manifest that is not in canonical form |
+| `BUNDLE_AGENT_BEHIND` | warning | `render` | `Gateway.spec.agent.image` of the environment is older than `gwr` itself; the pipeline should be upgraded only after all agents (spec 004) |
+| `BUNDLE_AGENT_VERSION` | error | `render` | the bundle needs a newer agent than the version of `Gateway.spec.agent.image` in the environment; the message names the feature and the version it needs |
+| `BUNDLE_SIZE` | error | `render` | the files of the bundle have more than 64 MiB together or are more than 10000, the most that the agent accepts by default (spec 004, `limits`); one finding for each of the two (decided, Andreas, 2026-12-27) |
+| `BUNDLE_PARTIAL` | error | `push` | `partial: true` |
+| `BUNDLE_REVISION_MISSING` | error | `push` | no `revision` |
+| `PUSH_TAG_CONFLICT` | error | `push` | immutable tag exists with a different digest |
+| `PUSH_SIGNATURE_REQUIRED` | error | `push` | `signature.required: true` but no `--hold` |
+| `PUSH_AGENT_VERSION` | error | `push --check-agents` | an agent with a recent presence record is older than the bundle's `agent.minVersion` (optional check, spec 004, Status records) |
+| `PUSH_SIGNATURE_INVALID` | error | `push --existing` | the existing bundle has no valid signature from the environment's bundle signers |
+| `PUSH_STATUS_SIGNATURE` | warning | `push --wait` | a status record has no valid signature from the `status` signers; under `enforce` it does not count (V1, spec 007) |
+| `PROMOTION_REQUIRED` | error | `push` | `promotion.after` set but no `--promoted-from` |
+| `PROMOTION_RECEIPT` | error | `push` | no readable receipt in `--promoted-from` |
+| `PROMOTION_ENVIRONMENT` | error | `push` | receipt environment not in `promotion.after`, or another gateway or bundle name |
+| `PROMOTION_REVISION` | error | `push` | receipt revision differs |
+
+`BUNDLE_AGENT_VERSION`, `BUNDLE_AGENT_BEHIND`, `RENDER_SUBSCRIPTIONS` (spec 003) and `BUNDLE_SIZE` need the finished bundle. `render` therefore reports them after all other checks and only if none of them found an error, also for a preview, and before anything of the bundle is written. The first two point to the value of `agent.image` in the `Gateway` or in the override that sets it. The message names the feature that needs the newest agent, and only the first finding is reported if both apply. A `gwr` that was not built from a version tag has no version and does not report `BUNDLE_AGENT_BEHIND`; a pre-release such as `0.4.0-rc.1` is older than `0.4.0`. The messages of these four codes end with the environment, as `<env>/<bundle>` if the gateway has `bundles`, also if `--bundle` is left out (decided, Andreas, 2026-12-27).
+
+Before it writes, `render` checks the whole directory with the function that `gwr bundle` and the agent use: paths, types, hashes, sorted and complete lists, the paths of artifacts, the order of the schedule and its removals, no `version_info`, and that every placeholder is a whole value (see Placeholders) and listed in `credentials` with exactly its files. A fault is an internal error, because only `gwr` wrote the files; `BUNDLE_PATH`, `BUNDLE_NAME`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_SCHEDULE` and `BUNDLE_FORMAT` never come from `render`. The check does not prove that Envoy accepts the files (spec 003, Validation with Envoy) (decided, Andreas, 2026-12-27).
+
+The agent ignores a field that it does not know (spec 004) and does not check the form, because the digest already covers the bytes (decided, Andreas, 2026-12-27).
 
 Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 2 usage error or unreadable input.
 

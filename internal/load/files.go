@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // This file resolves the paths that resources and documents name (spec
@@ -132,6 +134,9 @@ const (
 	// PathDotName is a path with a segment below the area whose name
 	// starts with ".".
 	PathDotName
+	// PathControl is a path with a segment below the area that holds a
+	// control character or a backslash or is not UTF-8.
+	PathControl
 	// PathLink is a path with a segment below the area that is a symbolic
 	// link.
 	PathLink
@@ -228,6 +233,11 @@ func (r *Result) resolve(o Origin, value string) (Resolved, error) {
 		res.File = t.lookup(o.Dir, res.Abs)
 		return res, nil
 	}
+	if slices.ContainsFunc(segs, noBundleName) {
+		res.Problem = PathControl
+		res.File = t.lookup(o.Dir, res.Abs)
+		return res, nil
+	}
 	// The input a path belongs to is decided from the directories of the
 	// inputs, so only a path into the input's own directory is listed
 	// strictly: one into the directory of another input is FILE_LOCATION
@@ -263,6 +273,12 @@ func (r *Result) resolve(o Origin, value string) (Resolved, error) {
 	return named(res, value, w), nil
 }
 
+// noBundleName reports whether a name cannot stand in the paths of a bundle
+// (spec 005, Rendered directory).
+func noBundleName(name string) bool {
+	return !utf8.ValidString(name) || strings.ContainsRune(name, '\\') || strings.ContainsFunc(name, unicode.IsControl)
+}
+
 // named sets what a path without a location problem names.
 func named(res Resolved, value string, w walked) Resolved {
 	last := value[strings.LastIndex(value, "/")+1:]
@@ -281,9 +297,9 @@ func named(res Resolved, value string, w walked) Resolved {
 }
 
 // resolveOpen resolves a path from an open origin, after the checks of its
-// form (spec 001, -f): only a segment of its text whose name starts with "."
-// once "." and ".." are resolved is FILE_LOCATION; links and inputs are not
-// checked. Each segment it names below the leading ".." is matched against
+// form (spec 001, -f): only a segment of its text, once "." and ".." are
+// resolved, whose name starts with "." or cannot stand in a bundle is
+// FILE_LOCATION; links and inputs are not checked. Each segment it names below the leading ".." is matched against
 // what its directory lists; a directory there that cannot be listed is an
 // error, exit code 2.
 func (t *tree) resolveOpen(o Origin, value string, res Resolved) (Resolved, error) {
@@ -297,6 +313,11 @@ func (t *tree) resolveOpen(o Origin, value string, res Resolved) (Resolved, erro
 	}
 	if slices.ContainsFunc(segs, func(s string) bool { return strings.HasPrefix(s, ".") }) {
 		res.Problem = PathDotName
+		res.File = t.lookup(o.Dir, res.Abs)
+		return res, nil
+	}
+	if slices.ContainsFunc(segs, noBundleName) {
+		res.Problem = PathControl
 		res.File = t.lookup(o.Dir, res.Abs)
 		return res, nil
 	}

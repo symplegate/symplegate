@@ -71,7 +71,7 @@ type files struct {
 	content  map[string][]byte
 	followed map[followKey]bool
 	// certificates holds the result for each file of CA certificates, by its
-	// absolute path: every bundle of every environment asks for it.
+	// absolute path: every variant and every bundle asks for it.
 	certificates map[string]trust.CertificatesProblem
 	// refs holds the paths that the references of each followed document
 	// name, for namedBy.
@@ -277,8 +277,8 @@ func (f *files) use(res load.Resolved) {
 // resource that names the first document, or from an open origin if in is
 // nil. A reference that leaves the input, belongs to another input or goes
 // through a link still uses its file but is not followed; one that is not
-// valid, leads through a name starting with "." or names no regular file
-// names nothing. root is the value that names the first document; an error
+// valid, leads through a name that starts with "." or that a bundle cannot
+// hold, or names no regular file names nothing. root is the value that names the first document; an error
 // names its position.
 func (f *files) follow(res load.Resolved, in *load.Input, root *source.Node, first bool) error {
 	k := followKey{res.Abs, in}

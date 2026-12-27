@@ -89,3 +89,16 @@ func TestPacked(t *testing.T) {
 		}
 	}
 }
+
+// Not every file system allows a name that is not UTF-8, so no repository of
+// a test holds one.
+func TestProblemTextNames(t *testing.T) {
+	for written, want := range map[string]string{
+		"groups/caf\xe9/api.yaml": `"groups/caf\xe9/api.yaml" goes through a name that is not UTF-8`,
+		"groups/a\nb.yaml":        `"groups/a\nb.yaml" goes through a name with a control character or a backslash`,
+	} {
+		if got := problemText(load.Resolved{Problem: load.PathControl, Written: written}, nil); got != want {
+			t.Errorf("got  %s\nwant %s", got, want)
+		}
+	}
+}

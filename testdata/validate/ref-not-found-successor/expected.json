@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 55,
+      "message": "apis.invoices.lifecycle.successor: api \"invoices-v3\" does not exist in group billing"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 55,
+      "message": "apis.invoices-v2.lifecycle.successor: api \"legacy:shipping\" does not exist in group billing"
+    },
+    {
+      "code": "REF_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 55,
+      "message": "apis.empty.lifecycle.successor: api \"\" does not exist in group billing"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 3
+  }
+}

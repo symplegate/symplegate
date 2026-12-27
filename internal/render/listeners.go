@@ -87,12 +87,7 @@ func (b *builder) manager(name, routes string) *hcm.HttpConnectionManager {
 		StatPrefix: name,
 		RouteSpecifier: &hcm.HttpConnectionManager_Rds{Rds: &hcm.Rds{
 			RouteConfigName: routes,
-			ConfigSource: &core.ConfigSource{
-				ResourceApiVersion: core.ApiVersion_V3,
-				ConfigSourceSpecifier: &core.ConfigSource_PathConfigSource{PathConfigSource: &core.PathConfigSource{
-					Path: generatedDir + routesFile(routes),
-				}},
-			},
+			ConfigSource:    fileSource(routesFile(routes)),
 		}},
 		HttpFilters:                  []*hcm.HttpFilter{b.filter(name, routerFilter, &router.Router{SuppressEnvoyHeaders: true})},
 		NormalizePath:                wrapperspb.Bool(true),
@@ -101,6 +96,14 @@ func (b *builder) manager(name, routes string) *hcm.HttpConnectionManager {
 		StripPortMode:                &hcm.HttpConnectionManager_StripAnyHostPort{StripAnyHostPort: true},
 		ServerHeaderTransformation:   hcm.HttpConnectionManager_PASS_THROUGH,
 		LocalReplyConfig:             b.localReply(name),
+	}
+}
+
+// fileSource lets Envoy read a resource from a file that the agent writes.
+func fileSource(file string) *core.ConfigSource {
+	return &core.ConfigSource{
+		ResourceApiVersion:    core.ApiVersion_V3,
+		ConfigSourceSpecifier: &core.ConfigSource_PathConfigSource{PathConfigSource: &core.PathConfigSource{Path: generatedDir + file}},
 	}
 }
 

@@ -1,0 +1,25 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      upstreamTls:
+        ca: certs/ca.pem
+        clientCertificate: { credential: tls/billing }
+    payments:
+      host: payments.example.com
+      upstream: https://10.20.0.5:8443
+      upstreamTls:
+        clientCertificate: { credential: tls/billing, version: 3 }
+    reports:
+      host: reports.example.com
+      upstream: https://reports.internal
+      hostHeader: preserve
+      upstreamTls: { ca: certs/ca.pem }
+    status:
+      host: status.example.com
+      upstream: http://status.internal

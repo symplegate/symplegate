@@ -48,7 +48,7 @@ func (b *builder) input(file string, a *resolve.API, c *resolve.Chain, p part) i
 	return input{
 		id: p.instance.ID, directions: p.directions(), api: a, instance: p.instance, chain: c, config: p.instance.Config,
 		pack:     func(m message) *anypb.Any { return b.pack(file, apiRef(a), m) },
-		remote:   func(u upstream) { b.add(clustersFile, b.hostCluster(u.remoteName(), u)) },
+		remote:   func(u upstream) { b.add(clustersFile, b.hostCluster(u.remoteName(), u, u.tlsContext())) },
 		service:  func(name string) { b.add(clustersFile, b.serviceCluster(name)) },
 		document: b.document,
 	}

@@ -8,9 +8,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/gateway"
 	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/trust"
 )
 
 // The codes of the rules on a gateway itself (spec 011, Findings); those on
@@ -34,16 +32,6 @@ const (
 	drainPort        = 8082
 	firstServicePort = 8091
 )
-
-// certificateProblems are the messages of GATEWAY_CA. They are gwr's own and
-// quote nothing of the file.
-var certificateProblems = map[trust.CertificatesProblem]string{
-	trust.CertificatesNone:    "it holds no PEM block",
-	trust.CertificatesBroken:  "it holds a PEM block that does not start, does not end or cannot be read",
-	trust.CertificatesType:    "it holds a PEM block of another type than CERTIFICATE",
-	trust.CertificatesInvalid: "it holds a certificate that cannot be parsed",
-	trust.CertificatesHeaders: "it holds a certificate with header lines",
-}
 
 // sortedGateways returns the gateways by name, as they are.
 func sortedGateways(ix *index.Index) []*model.Gateway {
@@ -285,28 +273,5 @@ func gatewayRepositoryDuplicate(ix *index.Index, _ *index.RuleContext) []finding
 
 // gatewayCA checks the file that agent.ca of a gateway names.
 func (f *files) gatewayCA(ix *index.Index, _ *index.RuleContext) []finding.Finding {
-	ca, units := ix.Gateway.Agent.V.CA, ix.Gateway.Units
-	if !ca.Set() {
-		return nil
-	}
-	if out := f.check(ca.Node, ca.Path, units, codePolicyFileNotFound); len(out) > 0 {
-		return out
-	}
-	res, ok := f.lookup(ca.Node)
-	if !ok || res.Problem != load.PathOK {
-		return nil
-	}
-	p, ok := f.certificates[res.Abs]
-	if !ok {
-		data, ok := f.data(res, ca.Node)
-		if !ok {
-			return nil
-		}
-		p = trust.CheckCertificates(data)
-		f.certificates[res.Abs] = p
-	}
-	if p != trust.CertificatesOK {
-		return []finding.Finding{at(codeGatewayCA, ca.Node, units, "%s: %q is no file of CA certificates: %s", ca.Path, res.Written, certificateProblems[p])}
-	}
-	return nil
+	return f.caFile(ix.Gateway.Agent.V.CA, ix.Gateway.Units, codeGatewayCA)
 }

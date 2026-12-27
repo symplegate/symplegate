@@ -108,6 +108,7 @@ var rules = []rule{
 	{everyVariant, apiRouteDuplicate},
 	{everyVariant, apiRoutePath},
 	{everyVariant, apiEnvironment},
+	{once, lifecycle},
 	{everyVariant, upstreamTLS},
 	{perEnvironment, upstreamTLSStore},
 	{everyVariant, contractPlan},

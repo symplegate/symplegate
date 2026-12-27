@@ -1,0 +1,230 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+          - "match":
+              "path_separated_prefix": "/soap"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "soap": true
+            "name": "billing:invoices /soap"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-02":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "gwr-soap-fault"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.custom_response.v3.CustomResponse"
+                        "custom_response_matcher":
+                          "matcher_list":
+                            "matchers":
+                              - "on_match":
+                                  "action":
+                                    "name": "fault"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.http.custom_response.local_response_policy.v3.LocalResponsePolicy"
+                                      "body_format":
+                                        "text_format_source":
+                                          "inline_string": "backend answered %RESPONSE_CODE%"
+                                      "response_code_details": "upstream_error_4xx"
+                                "predicate":
+                                  "and_matcher":
+                                    "predicate":
+                                      - "single_predicate":
+                                          "input":
+                                            "name": "status"
+                                            "typed_config":
+                                              "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseStatusCodeClassMatchInput"
+                                          "value_match":
+                                            "exact": "4xx"
+                                      - "not_matcher":
+                                          "or_matcher":
+                                            "predicate":
+                                              - "single_predicate":
+                                                  "input":
+                                                    "name": "content-type"
+                                                    "typed_config":
+                                                      "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                      "header_name": "content-type"
+                                                  "value_match":
+                                                    "ignore_case": true
+                                                    "prefix": "text/xml"
+                                              - "single_predicate":
+                                                  "input":
+                                                    "name": "content-type"
+                                                    "typed_config":
+                                                      "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                      "header_name": "content-type"
+                                                  "value_match":
+                                                    "ignore_case": true
+                                                    "prefix": "application/soap+xml"
+                                              - "single_predicate":
+                                                  "input":
+                                                    "name": "content-type"
+                                                    "typed_config":
+                                                      "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                      "header_name": "content-type"
+                                                  "value_match":
+                                                    "ignore_case": true
+                                                    "prefix": "multipart/related"
+                              - "on_match":
+                                  "action":
+                                    "name": "fault"
+                                    "typed_config":
+                                      "@type": "type.googleapis.com/envoy.extensions.http.custom_response.local_response_policy.v3.LocalResponsePolicy"
+                                      "body_format":
+                                        "text_format_source":
+                                          "inline_string": "backend answered %RESPONSE_CODE%"
+                                      "response_code_details": "upstream_error_5xx"
+                                "predicate":
+                                  "and_matcher":
+                                    "predicate":
+                                      - "single_predicate":
+                                          "input":
+                                            "name": "status"
+                                            "typed_config":
+                                              "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseStatusCodeClassMatchInput"
+                                          "value_match":
+                                            "exact": "5xx"
+                                      - "not_matcher":
+                                          "or_matcher":
+                                            "predicate":
+                                              - "single_predicate":
+                                                  "input":
+                                                    "name": "content-type"
+                                                    "typed_config":
+                                                      "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                      "header_name": "content-type"
+                                                  "value_match":
+                                                    "ignore_case": true
+                                                    "prefix": "text/xml"
+                                              - "single_predicate":
+                                                  "input":
+                                                    "name": "content-type"
+                                                    "typed_config":
+                                                      "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                      "header_name": "content-type"
+                                                  "value_match":
+                                                    "ignore_case": true
+                                                    "prefix": "application/soap+xml"
+                                              - "single_predicate":
+                                                  "input":
+                                                    "name": "content-type"
+                                                    "typed_config":
+                                                      "@type": "type.googleapis.com/envoy.type.matcher.v3.HttpResponseHeaderMatchInput"
+                                                      "header_name": "content-type"
+                                                  "value_match":
+                                                    "ignore_case": true
+                                                    "prefix": "multipart/related"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-jwt"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication"
+                    "providers":
+                      "jwt":
+                        "audiences":
+                          - "invoices"
+                        "clock_skew_seconds": 60
+                        "from_headers":
+                          - "name": "authorization"
+                            "value_prefix": "Bearer "
+                        "issuer": "https://login.example.com"
+                        "remote_jwks":
+                          "async_fetch":
+                            "failed_refetch_duration": "5s"
+                          "cache_duration": "300s"
+                          "http_uri":
+                            "cluster": "remote---login-example-com---2521892eb843"
+                            "timeout": "5s"
+                            "uri": "https://login.example.com/keys"
+                        "require_expiration": true
+                      "none":
+                        "from_headers":
+                          - "name": ":none"
+                        "remote_jwks":
+                          "http_uri":
+                            "cluster": "remote---login-example-com---2521892eb843"
+                            "timeout": "5s"
+                            "uri": "https://login.example.com/keys"
+                    "rules":
+                      - "match":
+                          "headers":
+                            - "name": "authorization"
+                              "string_match":
+                                "safe_regex":
+                                  "regex": "Bearer +[A-Za-z0-9_.-]+"
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "jwt"
+                      - "match":
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "none"
+                    "strip_failure_response": true
+      - "domains":
+          - "payments.example.com"
+        "name": "billing---payments"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+            "name": "billing:payments default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---payments"
+              "host_rewrite_literal": "payments.internal"
+              "timeout": "15s"

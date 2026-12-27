@@ -25,7 +25,7 @@ The phase column is a proposal.
 | S-02 | Sources: file and environment variable | `file` secret store; `env` for local runs | MVP |
 | S-03 | Sources: Vault and others | `vault` secret store | MVP for Vault (decided) |
 | S-04 | Rotation without restart | periodic refresh, previous hash stays valid | V1 |
-| S-07 | Client certificates towards backends (proposal) | formats `pem-certificate` and `pem-private-key`, checks, rotation, expiry metric | V1 |
+| S-07 | Client certificates towards backends | formats `pem-certificate` and `pem-private-key`, checks, rotation, expiry metric | V1 |
 | R-05 | Last valid configuration stays active | checks before writing, rollback when Envoy rejects | MVP |
 | R-06 | Changes without restart, graceful draining | per-file updates in stages; `/envoy/drain` for Envoy's `preStop` hook | MVP |
 | R-09 | Ready only after configuration is loaded | `/ready` and `/envoy/ready` | MVP |
@@ -47,7 +47,7 @@ In scope:
 - Startup, running, on-demand sync, restarts and shutdown.
 - Applying a bundle: stages, write order, confirmation, rollback, removing old files.
 - Switching between the time slices of a bundle.
-- Credentials: secret stores, expected value format, refresh, missing values, client certificates towards backends (proposal).
+- Credentials: secret stores, expected value format, refresh, missing values, client certificates towards backends.
 - Upgrades of the agent, of Envoy and of the bundle format (decided; the Envoy version check is a proposal).
 - Wasm modules, validator data and the agent's state.
 - Endpoints, metrics, logs and status codes.
@@ -137,11 +137,11 @@ status:                          # V1, optional
 | `trust` | no | copy of `Environment.spec.trust` (spec 007), reduced to the classes the agent verifies (`bundle`, `wasm`) and their signers, with the trusted roots of keyless signers embedded by `gwr workload render` (spec 011); without it, or for a class not listed under `verify`, nothing is verified (decided) |
 | `secretStore` | yes | copy of `Environment.spec.secretStore` (spec 001), passed through by the workload |
 | `credentials.refreshInterval` | no | default `15m`, from `1m` to `24h`; see Load on registry and secret store |
-| `confirmTimeout` | no | default `30s`, per stage |
+| `confirmTimeout` | no | default `30s`, for each wait |
 | `status.repository` | no | V1, optional; without it the agent writes no status records, see Status records |
 | `status.presenceInterval` | no | V1, with status records: default `10m`; how often the agent renews its presence record, see Status records |
 | `status.signingKey` | no | V1, with status records: full path of the private signing key in the secret store; without it records are unsigned (spec 007, I-14) |
-| `limits` | no | `bundleBytes` (default 64 MiB), `wasmBytes` (32 MiB), `files` (10000) |
+| `limits` | no | `bundleBytes` (default 64 MiB) is the sum of the contents of all files in the layer after unpacking, without the headers of the archive, `files` (10000) their number, `wasmBytes` (32 MiB) the size of one module. `gwr render` reports a bundle above the defaults of the first two (`BUNDLE_SIZE`, spec 005) (decided, Andreas, 2026-12-27) |
 | `listen` | no | address of the HTTP endpoints, default `:8081` |
 | `drainListen` | no | address of `/envoy/drain` only, default `:8082`; separate so that a NetworkPolicy can close it to other pods (see Security) |
 | `drainTime` | no | default `30s`; must equal Envoy's `--drain-time-s`, which the workload renders from the same value |
@@ -165,7 +165,7 @@ The bootstrap must not contain placeholders. The agent checks that it is a YAML 
 
 1. Read and check the configuration. On error log `AGENT_CONFIG` and exit with code 1; Kubernetes restarts the container.
 2. Write `/etc/envoy/generated/bootstrap.yaml` by atomic rename.
-3. If `/var/lib/gwr/state.json` exists, the agent container restarted while the pod kept running. Load the state; unless `verify.bundle.mode` is `off`, verify the stored bundle against its stored signature first, and if that fails report `AGENT_STATE_SIGNATURE`, discard the state and continue with step 4 (spec 007). Check the files on disk against the state (see Drift), switch to the effective time slice if a boundary passed meanwhile, and continue with Running. `/ready` returns 200 as soon as the files match.
+3. If `/var/lib/gwr/state.json` exists, the agent container restarted while the pod kept running. Load the state; unless `verify.bundle.mode` is `off`, verify the stored bundle against its stored signature first, and if that fails report `AGENT_STATE_SIGNATURE`, discard the state and continue with step 4 (spec 007). Check the files on disk against the state (see Drift; order: see Open questions), switch to the effective time slice if a boundary passed meanwhile, and continue with Running. `/ready` returns 200 as soon as the files match.
 4. Otherwise log in to the secret store, resolve the environment tag and apply the bundle as described in First apply.
 5. `/ready` returns 200. Kubernetes then starts Envoy. The validators already run: they stand before the agent in the pod, because step 4 requires their sockets (tested, spec 011).
 
@@ -255,17 +255,21 @@ The agent writes in stages, so that a resource exists before anything references
 | Stage | Writes | Then waits until |
 | --- | --- | --- |
 | 1 | Wasm modules and validator data under new paths, never overwriting an existing one | – |
-| 2 | SDS, CDS | all written versions are confirmed and `cluster_manager.warming_clusters` is 0 |
-| 3 | ECDS, RDS | all written versions are confirmed whose subscription already exists |
-| 4 | LDS | the LDS version and all versions still open from stage 3 are confirmed, and `listener_manager.total_listeners_warming` is 0 |
-| 5 | removes files that are no longer listed, Wasm modules that no configuration references and validator data directories that no configuration references | – |
+| 2 | the SDS files, then `cds.yaml` with the clusters of the new state and those of the current file whose name the new state lacks | all written versions are confirmed and `cluster_manager.warming_clusters` is 0 |
+| 3 | ECDS files, and the route files except those of stage 4 | all written versions are confirmed whose subscription already exists |
+| 4 | `lds.yaml`, then `rds/gwr---ingress.yaml`, then the route files that lose a host; each of the three steps is confirmed before the next | after `lds.yaml` also the versions still open from stage 3 are confirmed and `listener_manager.total_listeners_warming` is 0 |
+| 5 | `cds.yaml` without the kept clusters; once it is confirmed, removes files, see Removals | – |
+
+**Removals:** stage 5 removes xDS files that are not in the effective state, Wasm modules that `artifacts` of the applied bundle does not list, and data directories that its `files` do not list. A module that only a later slice uses thus stays, because the agent fetches nothing at a boundary. `bootstrap.yaml` is never removed (decided, Andreas, 2026-12-27).
 
 - **Why this order:** routes and filter configurations reference clusters (e.g. `ext_authz`, the JWKS cluster of `jwt_authn`), clusters reference SDS secrets, listeners reference RDS and ECDS files. An HTTP filter whose ECDS configuration is missing answers `500` (documented, [extension configuration](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/extension)). Both gauges are documented ([cluster manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/upstream/cluster_manager/cluster_stats), [listener manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/stats)).
 - **Same order in spec 005:** spec 005, step 8 of "Applying a bundle", uses these stages; this section adds what the agent waits for.
 - **ECDS** is part of the bundle format, but the renderer generates no such files at present (spec 003).
 - **New subscriptions:** an RDS or ECDS file of a new HCM has no subscription until LDS references it. Its version is confirmed in stage 4.
-- **New groups:** the public route file names the hosts of a new group in stage 3, its internal listener follows in stage 4. In between, requests to these hosts get `503` instead of `404` (assessed). Only hosts that did not work before are concerned.
-- **Removals:** a cluster removed in stage 2 is gone before stage 3 removes the routes that still point to it. Those routes answer `503` for that short time, but they are being removed anyway. This is why the renderer must keep cluster names stable while an upstream exists, so a changed upstream changes a cluster instead of replacing it (spec 003).
+- **SDS files come before `cds.yaml`,** because Envoy refuses a cluster whose SDS file does not exist and does not try again when the file appears (tested). A new SDS file has no subscription until `cds.yaml` names it, so both are confirmed together (decided, Andreas, 2026-12-27).
+- **Removed clusters go last.** If the route file of a group that stays gets another name (spec 003, Slot count), the agent waits `drainTime` after the confirmation of `lds.yaml` before stage 5: until then, requests on connections to the old listener use the old route file with its clusters, modules and data. A route in use thus never points to a cluster that is already gone (tested) (decided, Andreas, 2026-12-27). This concerns hosts that stay as well: an API that moves to another group and a local service with a new release get clusters with new names. If nothing is kept, stage 5 writes no `cds.yaml`. Requests that still run on a removed cluster end normally (tested) (decided, Andreas, 2026-12-27). A changed upstream changes a cluster instead of replacing it, because its name stays the same (spec 003).
+- **Listeners need no such rule.** Envoy lets the listener of a removed group take requests until `drainTime` is over (tested), and `rds/gwr---ingress.yaml` follows in the same stage. A request that still runs then is cut (decided, Andreas, 2026-12-27).
+- **Order of the route files:** `rds/gwr---ingress.yaml` sends each host to its group. It is written once every listener it points to is confirmed. A route file loses a host if its current version has a domain that the new one does not have; it is written after `rds/gwr---ingress.yaml`. So a group can serve a host before requests reach it, and does so until they go elsewhere. A host that is served before and after a change is thus served all the time, also if its API moves to another group or its group gets another name, and an API that is gone changes from its answers to `410` directly (tested). In two cases requests can get `404 unknown_host` for a moment, until the next file is confirmed (tested): an API moves to a group that loses another host in the same change, or a host leaves a group whose slot count changes in the same change (spec 003, Slot count), also after a sunset. If the host, port or path of an `upstream` changes, requests reach the new backend with the path and the `Host` of the old one from the moment Envoy takes over `cds.yaml` until the route file is confirmed (tested). A team that wants to avoid the two `404` cases makes the two changes one after the other; for a changed `upstream`, the new backend accepts the old path and `Host` during the change (decided, Andreas, 2026-12-27).
 - **Writing a file:** write to a temporary file in the same directory, `fsync`, then rename it over the target. Without `watched_directory`, Envoy watches the path of each file for moves onto it (documented in the source, [filesystem_subscription_impl.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/extensions/config_subscription/filesystem/filesystem_subscription_impl.cc)). Files are never edited in place.
 
 ### Confirmation
@@ -276,9 +280,11 @@ File-based xDS has no acknowledgement. The agent reads the statistics of each su
 | --- | --- |
 | `lds.yaml` | `listener_manager.lds.` |
 | `cds.yaml` | `cluster_manager.cds.` |
-| `rds/<name>.yaml` | `http.<stat_prefix>.rds.<name>.` |
+| `rds/<name>.yaml` | the statistics that match `^http\.[a-z0-9-]+\.rds\.<name>\.` |
 | `ecds/<name>.yaml` | `extension_config_discovery.http_filter.<name>.` |
 | `sds/<name>.yaml` | `sds.<name>.` |
+
+The `stat_prefix` of a route file is that of the group and can differ from `<name>`, e.g. `http.billing.rds.billing---40.` for a group with more than 32 slots. The manifest does not name it; the name of the route configuration is unique (spec 003) (decided, Andreas, 2026-12-27).
 
 The roots are documented in Envoy's configuration reference for LDS, CDS, RDS, ECDS and SDS; the counters below are documented as [xDS subscription statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/mgmt_server#xds-subscription-statistics).
 
@@ -292,12 +298,12 @@ Resource names, and therefore file names, consist only of `a-z`, `0-9` and `-`, 
 
 When a stage is rejected or times out, the agent:
 
-1. writes back the previous content of every file it wrote in this apply, in reverse order (LDS first, SDS and CDS last), and removes the files this apply created;
-2. confirms the previous versions;
+1. writes back the previous content of every file it wrote in this apply, in the reverse of the order in which it first wrote them, so `cds.yaml` and the SDS files come last, and removes the files this apply created; if `lds.yaml` is written back and the route file of a group had got another name, the agent waits `drainTime` before it writes back `cds.yaml` and removes files (tested) (decided, Andreas, 2026-12-27);
+2. confirms the previous versions; if that fails within `confirmTimeout`, step 4 reports `AGENT_ENVOY_TIMEOUT`;
 3. marks the digest as rejected and does not apply it again until the environment tag points to another digest or a credential value changes;
 4. reports `AGENT_ENVOY_REJECTED` or `AGENT_ENVOY_TIMEOUT` with the applied and the rejected digest and the file that failed.
 
-Files on disk and Envoy's running configuration then match again. This matters because Envoy reads the files again when it restarts. That a rejected update leaves the subscription's previous configuration active is assessed from the source, not tested. A bundle still cannot be switched atomically as a whole: between stages Envoy runs a mix of both bundles (spec 005).
+Files on disk and Envoy's running configuration then match again. This matters because Envoy reads the files again when it restarts. A rejected route or SDS file leaves its previous version active. A rejected `cds.yaml` or `lds.yaml` does not: Envoy takes over every resource it accepts, keeps a known one whose new version it refuses, and removes every one that the file lacks. Only a file that it cannot read changes nothing. Writing back the previous file restores all of them, so the rollback is always needed. `version_text` shows the previous version all the time, so for these two files the agent waits until `update_success` is higher than before it wrote the file back (tested with 1.40.2); if Envoy restarted since then, its counters started again at 0, and `version_text` is enough (see Restart of Envoy) (decided, Andreas, 2026-12-27). A bundle still cannot be switched atomically as a whole: between stages Envoy runs a mix of both bundles (spec 005).
 
 ### First apply
 
@@ -351,8 +357,8 @@ Secrets and their hashes are created outside Gatewright (decided). The agent exp
 | `sha256-hex` | `sha256` | one string |
 | `sha256-hex-list` | `sha256`, optional `sha256Previous` | one or two strings; `sha256Previous` keeps the old secret valid during a rotation |
 | `string` | `value` | one string |
-| `pem-certificate` | `certificate` | certificate chain in PEM, leaf first (S-07, proposal) |
-| `pem-private-key` | `privateKey` | unencrypted private key in PEM that matches the leaf certificate (S-07, proposal) |
+| `pem-certificate` | `certificate` | certificate chain in PEM, leaf first (S-07) |
+| `pem-private-key` | `privateKey` | unencrypted private key in PEM that matches the leaf certificate (S-07) |
 
 Hash values must be 64 lowercase hex characters; anything else is malformed.
 
@@ -385,16 +391,16 @@ Two ways, per credential (decided, Andreas, 2026-12-21): a client either pins it
 
 ### Certificates towards backends
 
-Proposal (S-07). A client certificate that Envoy presents to an `https` backend (mTLS) is a credential like any other: the API references it in the resource model (`upstreamTls.clientCertificate`, spec 001), the secret store holds certificate and key, and the agent inserts them into the SDS file that the cluster uses (spec 003).
+Decided (S-07, Andreas, 2026-12-27), except for the mounted Kubernetes TLS Secret. A client certificate that Envoy presents to an `https` backend (mTLS) is a credential like any other: the API references it in the resource model (`upstreamTls.clientCertificate`, spec 001), the secret store holds certificate and key, and the agent inserts them into the SDS file that the cluster uses (spec 003).
 
 ```json
 { "certificate": "-----BEGIN CERTIFICATE-----\n...", "privateKey": "-----BEGIN PRIVATE KEY-----\n..." }
 ```
 
 - **Two entries, one value:** the manifest has one `pem-certificate` and one `pem-private-key` entry with the same `path` and `version` (spec 005). The agent reads such a path once per load or refresh and fills both from that one answer, so certificate and key always come from the same version of the secret.
-- **Checks before writing:** both parse as PEM, the chain starts with the leaf, and the key matches the leaf's public key. Otherwise the change is refused with `AGENT_CREDENTIAL_MALFORMED` and the previous files stay. A missing value refuses the bundle, as for every format other than client hashes.
+- **Checks before writing:** both parse as PEM, the chain starts with the leaf, and the key matches the leaf's public key. The key of the leaf is one that Envoy takes: RSA with at least 2048 bits, ECDSA with P-256, P-384 or P-521, or Ed25519 (tested; decided, Andreas, 2026-12-27). Otherwise the change is refused with `AGENT_CREDENTIAL_MALFORMED` and the previous files stay. A missing value refuses the bundle, as for every format other than client hashes.
 - **Expiry:** `gwr_agent_certificate_expiry_timestamp_seconds` and `/status` show `notAfter` of every applied leaf. A leaf past `notAfter` is still applied and reported as `AGENT_CERTIFICATE_EXPIRED`, because refusing it would not keep the connection to the backend working either.
-- **Rotation:** without `version`, the process that issues certificates writes the new pair into the store, and the agent picks it up within `credentials.refreshInterval`. No overlap is needed, because the backend trusts the issuing CA, not the single certificate; the new pair only has to be written at least `refreshInterval` before the old one expires. With `version`, a rotation is a commit, as for client hashes. The agent rewrites only the SDS file, with the same confirmation and rollback as any other file. Envoy uses the new certificate for new connections, and existing connections keep the old one (assessed).
+- **Rotation:** without `version`, the process that issues certificates writes the new pair into the store, and the agent picks it up within `credentials.refreshInterval`. No overlap is needed, because the backend trusts the issuing CA, not the single certificate; the new pair only has to be written at least `refreshInterval` before the old one expires. With `version`, a rotation is a commit, as for client hashes. The agent rewrites only the SDS file, with the same confirmation and rollback as any other file. Envoy uses the new certificate for new connections, and existing connections keep the old one (tested). If Envoy refuses a pair, the old one stays in use (tested); for the agent this is a rejected file like any other. A backend with OpenSSL accepts a client certificate with a P-384 or P-521 key only over TLS 1.3 (tested; decided, Andreas, 2026-12-27).
 - **Mounted Kubernetes TLS Secret (proposal):** with the `file` store, a path that is a directory is read as one field per file, and the keys `tls.crt` and `tls.key` of a Kubernetes TLS Secret count as `certificate` and `privateKey`. A certificate from cert-manager can thus be mounted directly, without the agent talking to the Kubernetes API.
 - **Not covered:** issuing certificates, e.g. from the Vault PKI secrets engine, which would mean writing to Vault; encrypted private keys; certificates for the listeners, because TLS terminates at the load balancer (concept).
 
@@ -402,7 +408,7 @@ Proposal (S-07). A client certificate that Envoy presents to an `https` backend 
 
 - **Wasm modules:** pulled as `image@digest`. The image must match `allowedSources`. The agent accepts OCI artifacts in the [Wasm OCI artifact layout](https://tag-runtime.cncf.io/wgs/wasm/deliverables/wasm-oci-artifact/) of the CNCF with exactly one layer of media type `application/wasm` (documented there); other formats are refused (decided). It checks the layer digest and `limits.wasmBytes` and writes the module to the path from the manifest (`wasm/<definition>-<digest>.wasm`, spec 003), which is never overwritten.
 - **Module signatures (spec 007, V1):** the signed manifest pins the module's digest, which covers integrity. Unless `verify.wasm.mode` is `off`, the agent also verifies the module's referrers against the `wasm` signers after checking the digest and before writing the file, which proves origin. Under `enforce` a failure refuses the whole bundle with `AGENT_ARTIFACT_SIGNATURE`, under `warn` the module is written and the warning reported. The result is kept in the state per module digest and trust configuration, so a module is verified once, not on every poll.
-- **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/@<digest>/<path>` in stage 1, before the configuration that points to it. `<digest>` changes with the content (spec 005), so changed data always gets a new directory and an existing file is never replaced in place; a document and the files it references switch together. Old directories are removed in stage 5, once no configuration references them. Each file is still written by atomic rename, so a validator never reads a partly written file.
+- **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/@<digest>/<path>` in stage 1, before the configuration that points to it. `<digest>` changes with the content (spec 005), so changed data always gets a new directory and an existing file is never replaced in place; a document and the files it references switch together. Old directories are removed in stage 5, once the applied bundle does not list them. Each file is still written by atomic rename, so a validator never reads a partly written file.
 - **State in `/var/lib/gwr/`:** `state.json` (applied and previous digest, the valid signature of the applied bundle, Wasm verification results, applied time slice, version and SHA-256 of every written file, rejected digests and slices), the rendered content of the applied and the previous bundle with placeholders, and Wasm modules by digest. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
 - **Registry unreachable:** running pods are not affected (R-05). An agent restart continues from the state without the registry, and an Envoy restart reads the files from its volume. A new pod needs the registry. For that case the installation runs a registry mirror or pull-through cache in the cluster, which also covers the container images; the agent does not change and has no persistent cache volume (E-09, decided, Andreas, 2026-12-22). A persistent volume would not help a new pod on another node anyway.
 
@@ -420,7 +426,7 @@ Decided (Andreas, 2026-12-22), except where marked. `gwr`, `gwr-agent` and the b
 - **Precondition** (Andreas, 2026-12-22): the platform pipeline moves to a new `gwr` release only after every agent runs at least that release. Agents of different gateways may run different versions, as long as none is older than the pipeline's `gwr`; the oldest agent decides when the pipeline can move on. `gwr render` reports `BUNDLE_AGENT_BEHIND` (warning, spec 005) for every gateway whose `Gateway.spec.agent.image` is older than `gwr` itself, so the platform team sees which gateways still block an upgrade.
 - **The newest agent reads every older bundle** (Andreas, 2026-12-22). Because agents are upgraded first, a new agent must apply bundles written by every earlier `gwr`. Agents therefore never drop an older `formatVersion` or the older form of a feature. `gwr` never has to render down to older agents.
 - **Same result as the older agent:** a newer agent applies an older bundle so that Envoy gets exactly the files the agent of that bundle's release would have written. Features the bundle does not use stay unused, e.g. no certificates. Improvements of the agent itself, such as metrics, retries or presence records, apply to every bundle, because they do not change what the gateway does. A change of what the gateway does, e.g. how a missing value is treated, comes only with a new manifest field and thus a higher `agent.minVersion`, never as a new default for old bundles.
-- **The bundle names the agent it needs** (decided, Andreas, 2026-12-22). The manifest carries `agent.minVersion`, the lowest agent version that understands every feature the bundle uses (spec 005). `gwr` takes it from a table in its source that names, for every manifest feature, the agent release that introduced it, e.g. time slices (`schedule`) with the first release and backend certificates (`pem-certificate`) with the release that adds S-07. A bundle that uses no certificates therefore still works with older agents.
+- **The bundle names the agent it needs** (decided, Andreas, 2026-12-22). The manifest carries `agent.minVersion`, the lowest agent version that understands every feature the bundle uses (spec 005). `gwr` takes it from a table in its source that names, for every manifest feature, the agent release that introduced it, so a bundle that does not use a new feature still works with older agents. The table stands next to the format, in the package that `gwr` and the agent share. Each line has a feature, the first release of the agent that understands it, and a test on the manifest whether a bundle uses it. `agent.minVersion` is the highest of these releases among the features used. The table starts with `formatVersion 1`, which every bundle uses and which covers the types of files, `schedule`, artifacts of the type `wasm`, `services`, and one line per value format that `render` writes: `sha256-hex-list`, `string`, `pem-certificate` and `pem-private-key`; all of them with `0.1.0`. If the first release of the agent lacks one of them, its line gets the release that brings it, before that agent is released. A new policy, filter or field of Envoy never needs a line (decided, Andreas, 2026-12-27).
 - **Checked when rendering:** `gwr render` compares `agent.minVersion` with the version of `Gateway.spec.agent.image` in the environment, i.e. the agent that the workload deploys there. If that agent is older, rendering fails with `BUNDLE_AGENT_VERSION`, naming the feature and the version it needs (spec 005). The incompatibility thus shows up in the pull request, not on the gateway. The image tag must be the release version, e.g. `gateway-agent:0.3.0`.
 - **Checked by the agent:** an agent older than `agent.minVersion` refuses the whole bundle with `AGENT_VERSION` and keeps running with its applied configuration. This can only happen while a workload rollout is still in progress; the status records of the old pods report `rejected` with this code, so `push --wait` fails with a clear reason.
 - **Unknown fields are ignored:** every feature that changes what the gateway does raises `agent.minVersion`, so a field that an agent of that version does not know can only be informational. The agent ignores it and reports `AGENT_FORMAT_UNKNOWN_FIELD` (warning, with the field path).
@@ -563,7 +569,7 @@ JSON lines on standard output with time, level, code, message and, where relevan
 
 Every 60 seconds the agent compares:
 
-- the SHA-256 of every file on disk with its state; a difference is written back with the content from the state and reported as `AGENT_DRIFT`;
+- the SHA-256 of every file on disk with its state; a difference is written back with the content from the state (order: see Open questions) and reported as `AGENT_DRIFT`;
 - the `version_text` of every subscription with the version in its state; a difference after an Envoy restart is treated like a rejection in First apply.
 
 Together with the comparison of desired and applied digest and of effective and applied time slice this gives `gwr_agent_in_sync`. Each agent thus detects drift between the environment tag and its own gateway (G-07) without a central component; an alert on `gwr_agent_in_sync == 0` for some minutes covers it in monitoring. The comparison of rendered bundles stays with `gwr diff` (C-03), and drift of the pod spec with `gwr workload verify` (C-10).
@@ -607,11 +613,11 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 
 1. With a valid bundle, the agent writes the bootstrap and all files before `/ready` returns 200. After Envoy starts, `version_text` of every subscription equals the version in the state, and `/envoy/ready` returns 200.
 2. A bundle with an invalid signature under `enforce`, another gateway, bundle name or environment, `partial: true`, an unknown `formatVersion`, a source outside `allowedSources`, a missing socket or an unreachable secret store is not applied, the matching status code is reported, and no file on the gateway changes (together with spec 005, acceptance criterion 10).
-3. A recording file writer shows the order Wasm and data, SDS and CDS, ECDS and RDS, LDS, removals; every write is a rename in the same directory, and no reader ever sees a partly written file.
+3. A recording file writer shows the order Wasm and data, SDS, CDS, ECDS and the route files that lose no host, LDS, `rds/gwr---ingress.yaml`, the route files that lose a host, CDS without the kept clusters, removals; every write is a rename in the same directory, and no reader ever sees a partly written file.
 4. A bundle that changes only one contract rewrites exactly one RDS file; `listener_manager.lds.update_attempt` does not change.
 5. A bundle with an RDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
 6. If Envoy rejects the LDS file of the first bundle, Envoy's `/ready` returns 200 but `/envoy/ready` returns 503.
-7. A group removed in a new bundle: the RDS file of its HCM is deleted only after LDS is confirmed; a Wasm module or a validator data directory is deleted only once no configuration references it.
+7. A group removed in a new bundle: the RDS file of its HCM is deleted only after LDS is confirmed; a Wasm module or a validator data directory is deleted only once the applied bundle does not list it.
 8. Changing a client's hash in the store changes the RDS file of the group within `refreshInterval` plus confirmation; no other file is written and Envoy does not restart. With `sha256Previous` set, requests with the old and the new secret succeed.
 9. With the secret store unreachable, no file changes, `AGENT_SECRET_STORE` is reported, and the gateway keeps serving; when the store is back, the pending bundle is applied.
 10. A client whose hash is not found is denied, all other clients work, and `/status` lists its credential id.
@@ -653,15 +659,15 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 | 005 | `envoy.version` is checked by the agent instead of being informational; new manifest field `agent.minVersion`, checked by `gwr render` against `Gateway.spec.agent` (`BUNDLE_AGENT_VERSION`) and by the agent; unknown manifest fields are ignored with a warning | decided, done in this pull request |
 | 005 | `push --status <repository>` for `--wait`, and the optional `push --check-agents` with `PUSH_AGENT_VERSION` | proposal, done in this pull request |
 | 011 | the tag of `Gateway.spec.agent.image` is the agent's release version | adopted in spec 011 (`GATEWAY_AGENT_VERSION`) |
-| 005 | formats `pem-certificate` and `pem-private-key`; such placeholders stand in the `inline_string` of an SDS `tls_certificate` | proposal, done in this pull request |
-| 001 | `apis.<name>.upstreamTls` with `clientCertificate` and `ca` (S-07) | proposal, done in this pull request |
+| 005 | formats `pem-certificate` and `pem-private-key`; such placeholders stand in the `inline_string` of an SDS `tls_certificate` | done in this pull request |
+| 001 | `apis.<name>.upstreamTls` with `clientCertificate` and `ca` (S-07) | done in this pull request |
 | 003 | render `upstreamTls` as a cluster transport socket with an SDS `tls_certificate`; validate with fixed test values if `envoy --mode validate` parses SDS files | adopted in spec 003 |
 | 011 | `envoy.version` in `GWR_AGENT_CONFIG` from `Gateway.spec.envoy.image` | adopted in spec 011 |
 | 003 | stable cluster names per upstream; placeholders only in fields Envoy does not check (already in spec 005) | adopted in spec 003 |
 
 ## Open questions
 
-None. Still proposals, to be confirmed in review: "Certificates towards backends" (S-07) and the Envoy version check in "Upgrades and versions"; the rest of that section is decided. Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
+One: in which order the agent writes several files back if they differ from its state, after a restart in the middle of an apply (Startup, step 3) or after drift. If `cds.yaml` comes first, routes in use lose their clusters; in the reverse order of the stages the same happens if stage 5 had already written `cds.yaml` (both tested). Still proposals, to be confirmed in review: the mounted Kubernetes TLS Secret in "Certificates towards backends" (S-07) and the Envoy version check in "Upgrades and versions"; the rest of these sections is decided. Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
 
 1. **Status records:** optional status records in a separate repository of the registry, read by `push --wait`; signed only with `status.signingKey`. Prometheus and the Kubernetes API were the alternatives.
 2. **Missing client hash:** only that client is denied; spec 005 step 6 refuses the whole bundle only for other formats.

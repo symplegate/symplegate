@@ -25,6 +25,9 @@ const (
 
 func routesFile(name string) string { return "rds/" + name + ".yaml" }
 
+// secretsFile is the file for the client certificate of a cluster.
+func secretsFile(cluster string) string { return "sds/" + cluster + ".yaml" }
+
 // Model is what one slice of a bundle is rendered from.
 type Model struct {
 	// Gateway is merged for the environment and the bundle.
@@ -38,6 +41,9 @@ type Model struct {
 	// the files of a group, @<digest>/<path> (spec 005, Validator data), "" for
 	// one that was not read.
 	File func(*resolve.Value) string
+	// CA returns the certificates of the file that upstreamTls.ca of an API
+	// names, as PEM.
+	CA func(*model.API) string
 }
 
 // State holds the files of one slice by their path below envoy/, each with
@@ -58,18 +64,17 @@ type message interface {
 }
 
 // Slice renders one slice. The result depends on nothing but m. An error
-// means that nothing may be written: a bug in gwr, or a part of an API that
-// is not implemented yet.
+// means a bug in gwr, and that nothing may be written.
 func Slice(m Model) (*State, error) {
-	for _, a := range m.APIs {
-		if missing := unsupported(a); missing != "" {
-			return nil, fmt.Errorf("api %s cannot be rendered yet: %s", apiRef(a), missing)
+	for _, a := range served(m.APIs) {
+		if problem := faulty(a); problem != "" {
+			return nil, fmt.Errorf("internal error: api %s cannot be rendered: %s", apiRef(a), problem)
 		}
 	}
 	b := newBuilder(m)
 	b.add(listenersFile, b.publicListener(gateway.Port(m.Gateway), gateway.TrustedProxies(m.Gateway)))
-	b.add(routesFile(ingressName), ingressRoutes(m.APIs))
-	for _, apis := range byGroup(m.APIs) {
+	b.add(routesFile(ingressName), b.ingressRoutes(m.APIs))
+	for _, apis := range byGroup(served(m.APIs)) {
 		routes, slots, chains := b.groupRoutes(apis)
 		l := b.groupListener(apis, routes.Name, slots)
 		b.selfCheck(l, routes, chains)
@@ -78,6 +83,9 @@ func Slice(m Model) (*State, error) {
 		b.add(routesFile(routes.Name), routes)
 		for _, a := range apis {
 			b.add(clustersFile, b.upstreamCluster(a))
+			if secret := b.clientCertificate(a); secret != nil {
+				b.add(secretsFile(secret.Name), secret)
+			}
 		}
 	}
 	b.checkClusters()
@@ -101,21 +109,13 @@ func newBuilder(m Model) *builder {
 		gateway:     m.Gateway,
 		environment: m.Environment,
 		file:        m.File,
+		ca:          m.CA,
 	}
 }
 
-// unsupported names the first part of an API that no code turns into Envoy
-// configuration yet, "" if there is none. Without it, a policy would be left
-// out silently.
-func unsupported(a *resolve.API) string {
-	switch {
-	case a.Gone:
-		return "it is after its sunset"
-	case a.API.Lifecycle.Node != nil:
-		return "it has a lifecycle"
-	case a.API.UpstreamTLS.Node != nil:
-		return "it has upstreamTls"
-	}
+// faulty names the first part of an API that has an error, "" if there is
+// none. Without it, a policy would be left out silently.
+func faulty(a *resolve.API) string {
 	for _, p := range a.Plans {
 		if p.Limit == nil {
 			return "the plan " + p.Name + " has an error"
@@ -127,11 +127,14 @@ func unsupported(a *resolve.API) string {
 		}
 	}
 	for _, c := range a.Chains {
+		if !c.OrderKnown() {
+			return "the policies of route " + c.Name() + " are not known"
+		}
 		if len(orderClashes(c)) > 0 || len(fieldClashes(c)) > 0 {
 			return "the policies of route " + c.Name() + " exclude each other"
 		}
 		for _, i := range c.Instances {
-			if i.Adapter == nil || i.Config == nil {
+			if i.Adapter == nil || i.Config == nil || i.ConfigFault {
 				// The errors of the configuration stop a run before this one.
 				return "the policy " + i.ID + " of route " + c.Name() + " has an error"
 			}
@@ -159,6 +162,7 @@ type builder struct {
 	gateway     *model.Gateway
 	environment *model.Environment
 	file        func(*resolve.Value) string
+	ca          func(*model.API) string
 	// credentials holds, by the id of every placeholder that was written, the
 	// path or the client it stands for.
 	credentials map[string]string

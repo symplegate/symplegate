@@ -1,0 +1,36 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: http://invoices.internal
+      docs: https://developer.example.com/invoices
+      lifecycle: { deprecated: 2027-04-01, sunset: 2027-12-31, successor: invoices-v2 }
+    invoices-v2:
+      host: invoices-v2.example.com
+      upstream: http://invoices-v2.internal
+      docs: https://developer.example.com/invoices-v2
+    orders:
+      host: orders.example.com
+      upstream: http://orders.internal
+      docs: "https://developer.example.com/orders?a=%41&b=(1)"
+      lifecycle: { deprecated: 2027-04-01, successor: orders-v2 }
+    orders-v2:
+      host: orders-v2.example.com
+      upstream: http://orders-v2.internal
+      environments: [test]
+    payments:
+      host: payments.example.com
+      upstream: http://payments.internal
+      lifecycle: { deprecated: 2028-02-29 }
+    reports:
+      host: reports.example.com
+      upstream: http://reports.internal
+      lifecycle: { deprecated: 1969-12-31, sunset: 9999-12-31, afterSunset: gone, successor: reports }
+    status:
+      host: status.example.com
+      upstream: http://status.internal
+      lifecycle: { deprecated: 2026-01-01, sunset: 2026-12-31, afterSunset: keep }

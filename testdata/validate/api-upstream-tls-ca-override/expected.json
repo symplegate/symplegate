@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/prod/group.prod.yaml",
+      "line": 9,
+      "column": 26,
+      "message": "apis.invoices.upstreamTls.ca: \"groups/billing/prod/ca.pem\" is no file of CA certificates: it holds no PEM block (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

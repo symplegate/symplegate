@@ -1,0 +1,8 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret"
+    "name": "upstream---billing---payments"
+    "tls_certificate":
+      "certificate_chain":
+        "inline_string": "${gwr:credential:upstream/billing/payments/certificate}"
+      "private_key":
+        "inline_string": "${gwr:credential:upstream/billing/payments/private-key}"

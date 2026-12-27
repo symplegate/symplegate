@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
@@ -35,6 +36,17 @@ var rootProblems = map[trust.RootProblem]string{
 	trust.RootAuthorities:  "its certificateAuthorities must be a non-empty list",
 }
 
+// certificateProblems are the messages of GATEWAY_CA, and of API_UPSTREAM_TLS for
+// upstreamTls.ca, for a file that holds something else than CA certificates.
+// They are gwr's own and quote nothing of the file.
+var certificateProblems = map[trust.CertificatesProblem]string{
+	trust.CertificatesNone:    "it holds no PEM block",
+	trust.CertificatesBroken:  "it holds a PEM block that does not start, does not end or cannot be read",
+	trust.CertificatesType:    "it holds a PEM block of another type than CERTIFICATE",
+	trust.CertificatesInvalid: "it holds a certificate that cannot be parsed",
+	trust.CertificatesHeaders: "it holds a certificate with header lines",
+}
+
 // rules returns the rules on files, which look up what the stage found.
 func (f *files) rules() []rule {
 	return []rule{
@@ -46,7 +58,7 @@ func (f *files) rules() []rule {
 }
 
 // groupFiles checks the paths of every group of the variant: openapi, wsdl
-// and upstreamTls.ca of each API that exists in it, openapi of the rules of
+// and upstreamTls.ca, with its content, of each API that exists in it, openapi of the rules of
 // its rulesets, the file marks in the configs of its policy entries, and
 // those in the rateLimit of its plans.
 func (f *files) groupFiles(ix *index.Index, _ *index.RuleContext) []finding.Finding {
@@ -57,8 +69,7 @@ func (f *files) groupFiles(ix *index.Index, _ *index.RuleContext) []finding.Find
 			out = append(out, f.check(a.OpenAPI.Node, a.OpenAPI.Path, g.Units, codePolicyFileNotFound)...)
 			out = append(out, f.check(a.WSDL.Node, a.WSDL.Path, g.Units, codePolicyFileNotFound)...)
 			if a.UpstreamTLS.Set() {
-				ca := a.UpstreamTLS.V.CA
-				out = append(out, f.check(ca.Node, ca.Path, g.Units, codePolicyFileNotFound)...)
+				out = append(out, f.caFile(a.UpstreamTLS.V.CA, g.Units, codeAPIUpstreamTLS)...)
 			}
 			if rl == nil {
 				continue
@@ -291,6 +302,34 @@ func (f *files) check(n *source.Node, path string, units []finding.Unit, missing
 	return []finding.Finding{at(code, n, units, "%s: %s", path, problemText(res, f.origin(n).Input))}
 }
 
+// caFile checks the path of a file of CA certificates and what the file
+// holds, which code reports (spec 011, GATEWAY_CA).
+func (f *files) caFile(ca model.Value[string], units []finding.Unit, code finding.Code) []finding.Finding {
+	if !ca.Set() {
+		return nil
+	}
+	if out := f.check(ca.Node, ca.Path, units, codePolicyFileNotFound); len(out) > 0 {
+		return out
+	}
+	res, ok := f.lookup(ca.Node)
+	if !ok || res.Problem != load.PathOK {
+		return nil
+	}
+	p, ok := f.certificates[res.Abs]
+	if !ok {
+		data, ok := f.data(res, ca.Node)
+		if !ok {
+			return nil
+		}
+		p = trust.CheckCertificates(data)
+		f.certificates[res.Abs] = p
+	}
+	if p != trust.CertificatesOK {
+		return []finding.Finding{at(code, ca.Node, units, "%s: %q is no file of CA certificates: %s", ca.Path, res.Written, certificateProblems[p])}
+	}
+	return nil
+}
+
 // problemText describes what is wrong with a resolved path named from the
 // input in. A value that is absolute, a URL or holds a backslash is not
 // quoted, since it names no file of the input and may hold anything.
@@ -310,6 +349,11 @@ func problemText(res load.Resolved, in *load.Input) string {
 		return q + " lies outside " + in.Option()
 	case load.PathDotName:
 		return q + ` goes through a name that starts with "."`
+	case load.PathControl:
+		if !utf8.ValidString(res.Written) {
+			return q + " goes through a name that is not UTF-8"
+		}
+		return q + " goes through a name with a control character or a backslash"
 	case load.PathLink:
 		return q + " goes through the symbolic link " + quote(res.Link)
 	case load.PathOwner:

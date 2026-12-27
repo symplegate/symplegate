@@ -1,0 +1,194 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "timeout": "15s"
+      - "domains":
+          - "invoices-v2.example.com"
+        "name": "billing---invoices-v2"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices-v2"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices-v2"
+            "name": "billing:invoices-v2 default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices-v2"
+              "host_rewrite_literal": "invoices-v2.internal"
+              "timeout": "15s"
+      - "domains":
+          - "orders.example.com"
+        "name": "billing---orders"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:orders"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:orders"
+            "name": "billing:orders default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---orders"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+      - "domains":
+          - "orders-v2.example.com"
+        "name": "billing---orders-v2"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:orders-v2"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:orders-v2"
+            "name": "billing:orders-v2 default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---orders-v2"
+              "host_rewrite_literal": "orders-v2.internal"
+              "timeout": "15s"
+      - "domains":
+          - "payments.example.com"
+        "name": "billing---payments"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+            "name": "billing:payments default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---payments"
+              "host_rewrite_literal": "payments.internal"
+              "timeout": "15s"
+      - "domains":
+          - "reports.example.com"
+        "name": "billing---reports"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:reports"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:reports"
+            "name": "billing:reports default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---reports"
+              "host_rewrite_literal": "reports.internal"
+              "timeout": "15s"
+      - "domains":
+          - "status.example.com"
+        "name": "billing---status"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:status"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:status"
+            "name": "billing:status default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---status"
+              "host_rewrite_literal": "status.internal"
+              "timeout": "15s"
