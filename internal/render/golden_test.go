@@ -29,12 +29,12 @@ const renderRoot = "../../testdata/render"
 
 var updateGolden = os.Getenv("GWR_UPDATE_GOLDEN") != ""
 
-// noPolicies is the knowledge of files and credentials for repositories
-// without a policy: nothing asks for it.
-type noPolicies struct{}
+// builtIn is the knowledge of files and credentials for repositories that use
+// only the built-in filters: their configurations have neither.
+type builtIn struct{}
 
-func (noPolicies) File(*source.Node) (string, bool) { panic("a file is asked for") }
-func (noPolicies) Credential(*source.Node) bool     { panic("a credential is asked for") }
+func (builtIn) File(*source.Node) (string, bool) { panic("a file is asked for") }
+func (builtIn) Credential(*source.Node) bool     { return false }
 
 // TestGolden renders every run below testdata/render, <case>/<run>.args, and
 // compares the files with <run>.out and the bootstrap for the check with
@@ -134,7 +134,7 @@ func slice(t *testing.T, stem string) *render.State {
 		if (b == nil) != (bundle == "") {
 			t.Fatalf("no bundle %q", bundle)
 		}
-		first := resolve.New(ix, noPolicies{}, resolve.NewCache(), nil).Slices(now, gateway.APIs(ix, g, b)...)[0]
+		first := resolve.New(ix, builtIn{}, resolve.NewCache(), nil).Slices(now, gateway.APIs(ix, g, b)...)[0]
 		s, err := render.Slice(render.Model{Gateway: g, APIs: first.APIs})
 		if err != nil {
 			t.Fatal(err)
@@ -203,9 +203,15 @@ func checkReferences(t *testing.T, files map[string][]byte) {
 			t.Errorf("a cluster leads to %q, which is no listener", name)
 		}
 	}
+	for _, name := range refs["route_config_name"] {
+		if file := "rds/" + name + ".yaml"; !slices.Equal(names[file], []string{name}) || !slices.Contains(refs["path"], "/etc/envoy/generated/"+file) {
+			t.Errorf("%s does not hold only the routes %s, but %q", file, name, names[file])
+		}
+	}
 	for _, name := range names["lds.yaml"] {
-		if file := "rds/" + name + ".yaml"; !slices.Equal(names[file], []string{name}) || !slices.Contains(refs["route_config_name"], name) || !slices.Contains(refs["path"], "/etc/envoy/generated/"+file) {
-			t.Errorf("listener %q does not use the only routes of %s, %q", name, file, names[file])
+		more := regexp.MustCompile("^" + name + "(---[0-9]+)?$")
+		if !slices.ContainsFunc(refs["route_config_name"], more.MatchString) {
+			t.Errorf("listener %q does not use its routes", name)
 		}
 	}
 	if len(files) != 2+len(names["lds.yaml"]) {

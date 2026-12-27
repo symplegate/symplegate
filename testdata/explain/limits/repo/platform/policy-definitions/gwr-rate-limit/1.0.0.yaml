@@ -15,5 +15,6 @@ spec:
         requests: { type: integer, minimum: 1, x-merge: min }
         per: { type: string, x-type: duration }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.example
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

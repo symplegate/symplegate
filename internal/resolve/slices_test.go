@@ -32,7 +32,7 @@ spec:
       additionalProperties: false
       if: { properties: { per: { const: 1h } } }
       then: { required: [burst] }
-  implementation: { type: envoy, filter: envoy.filters.http.x }
+  implementation: { type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }
 `
 
 func contractFile(name, spec string) string {

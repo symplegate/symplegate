@@ -19,5 +19,6 @@ spec:
         keys: { type: object, additionalProperties: { type: object, dependentRequired: { a: [b] } } }
         lists: { type: object, additionalProperties: { type: array, uniqueItems: true } }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.local_ratelimit
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

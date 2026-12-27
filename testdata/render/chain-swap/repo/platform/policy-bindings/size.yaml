@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: size }
+spec:
+  reason: The same for every API
+  selector: {}
+  exemptible: true
+  require:
+    - { ref: gwr-size-limit@1, config: { maxRequestBytes: 1000000 } }

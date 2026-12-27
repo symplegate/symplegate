@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: limit, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: []
+    configSchema: { type: object, required: [requests, per], properties: { requests: { type: [integer, string] }, per: { type: number } } }
+  implementation: { type: envoy, filter: envoy.filters.http.local_ratelimit }

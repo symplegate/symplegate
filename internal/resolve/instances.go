@@ -7,6 +7,7 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
@@ -25,6 +26,9 @@ type Instance struct {
 	// PlacedBy are the platform bindings per direction whose place states
 	// the phase that the instance has there, in the order of the cascade.
 	PlacedBy map[string][]*Binding
+	// Adapter is what renders the instance, nil if its definition does not
+	// fit one.
+	Adapter *schema.Adapter
 	// Config is the merged config, filled in, nil if it is unknown because
 	// of an error.
 	Config *Value

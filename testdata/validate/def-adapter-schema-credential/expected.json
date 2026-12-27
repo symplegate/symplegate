@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/jwt.yaml",
+      "line": 9,
+      "column": 121,
+      "message": "interface.configSchema.properties.issuer.x-type: the adapter envoy.filters.http.jwt_authn takes no credential here"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

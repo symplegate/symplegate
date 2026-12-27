@@ -1,0 +1,152 @@
+{
+  "good": {
+    "envoy.filters.http.jwt_authn": [
+      {"issuer": "https://login.example.com", "audiences": ["invoices"], "jwksUri": "https://login.example.com/keys?p=b2c_1"},
+      {"issuer": "a", "audiences": ["b", "c"], "jwksUri": "http://[2001:db8::1]:8443", "forward": true},
+      {"issuer": "a", "audiences": ["b"], "jwksUri": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/k"}
+    ],
+    "envoy.filters.http.rbac": [
+      {"allow": ["10.0.0.0/8", "2001:db8::/32"]},
+      {"deny": ["10.66.0.0/16"], "requireHeaders": ["X-Tenant", "x-b"]}
+    ],
+    "envoy.filters.http.local_ratelimit": [
+      {"requests": 100, "per": "1m"},
+      {"requests": 2, "per": "60s", "burst": 5},
+      {"requests": 1, "per": "005s"}
+    ],
+    "envoy.filters.http.cors": [
+      {"allowOrigins": ["*"]},
+      {"allowOrigins": ["http://[::1]:3000", "https://a.example.com:80"]},
+      {"allowOrigins": ["*"], "allowCredentials": false, "allowHeaders": ["*"]},
+      {"allowOrigins": ["https://app.example.com", "https://*.example.org", "http://localhost:3000", "capacitor://localhost"], "allowMethods": ["GET"], "allowHeaders": ["authorization"], "maxAge": "10m", "allowCredentials": true}
+    ],
+    "envoy.filters.http.header_mutation": [
+      {"request": {"remove": ["x-internal"]}},
+      {"request": {"set": {"x-discount": "100% %REQ(authorization)%"}, "append": {"via": "gwr"}}, "response": {"remove": ["server"]}},
+      {"request": {"remove": ["x-forwarded-for", "x-envoy-external-address"]}},
+      {"response": {"set": {"x-request-id": "a"}}}
+    ],
+    "envoy.filters.http.buffer": [
+      {"maxRequestBytes": 10485760}
+    ],
+    "gwr.route": [
+      {"timeout": "30s"},
+      {"timeout": "500ms", "idleTimeout": "10m", "retries": {"max": 2, "on": ["connect-failure"], "perTryTimeout": "200ms"}, "rewrite": {"path": "/v2", "host": "b.internal:8443"}},
+      {"redirect": {"path": "/v2"}},
+      {"rewrite": {"path": "/"}},
+      {"redirect": {"host": "new.example.com", "status": 301}}
+    ],
+    "gwr.access_log": [
+      {},
+      {"headers": ["user-agent", "x-partner"]},
+      {"includeHeaders": false, "headers": []}
+    ],
+    "gwr.soap_fault": [
+      {}
+    ],
+    "gwr.contract_rate_limit": [
+      {}
+    ]
+  },
+  "bad": {
+    "envoy.filters.http.jwt_authn": [
+      {},
+      {"issuer": "a", "audiences": [], "jwksUri": "https://a/"},
+      {"issuer": "a", "jwksUri": "https://a/"},
+      {"issuer": "a", "audiences": ["b"], "jwksUri": "ftp://a/k"},
+      {"issuer": "a", "audiences": ["b"], "jwksUri": "https://u:p@a/k"},
+      {"issuer": "a", "audiences": ["b"], "jwksUri": "https://a/k#x"},
+      {"issuer": "a", "audiences": ["b"], "jwksUri": "/k"},
+      {"issuer": "a", "audiences": ["b"], "jwksUri": "https://a b/k"},
+      {"issuer": "a", "audiences": ["b"], "jwksUri": "https://[::::]/k"},
+      {"issuer": "a", "audiences": ["b"], "jwksUri": "https://a:0/k"},
+      {"issuer": "a", "audiences": ["b"], "jwksUri": "https://a:70000/"},
+      {"issuer": "a", "audiences": ["b"], "jwksUri": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/k"}
+    ],
+    "envoy.filters.http.rbac": [
+      {},
+      {"allow": []},
+      {"allow": ["foo"]},
+      {"allow": ["10.1.2.3/8"]},
+      {"requireHeaders": ["x a"]},
+      {"requireHeaders": [":path"]}
+    ],
+    "envoy.filters.http.local_ratelimit": [
+      {"requests": 0, "per": "1s"},
+      {"requests": 1, "per": "0s"},
+      {"requests": 1, "per": "500ms"},
+      {"requests": 1},
+      {"requests": 5000000000, "per": "1s"},
+      {"requests": 1, "per": "1s", "brust": 7}
+    ],
+    "envoy.filters.http.cors": [
+      {"allowOrigins": ["*"], "allowCredentials": true},
+      {"allowOrigins": ["https://a.example.com:443"]},
+      {"allowOrigins": ["http://a.example.com:80"]},
+      {"allowOrigins": ["https://a"], "allowHeaders": ["*"], "allowCredentials": true},
+      {"allowOrigins": ["null"]},
+      {"allowOrigins": ["https://App.example.com"]},
+      {"allowOrigins": ["https://a.example.com/"]},
+      {"allowOrigins": ["https://a*.example.com"]},
+      {"allowOrigins": []},
+      {}
+    ],
+    "envoy.filters.http.header_mutation": [
+      {},
+      {"add": {"x-team": "a"}},
+      {"request": {}},
+      {"request": {"set": {"host": "v"}}},
+      {"request": {"set": {":path": "v"}}},
+      {"request": {"set": {"content-length": "v"}}},
+      {"request": {"set": {"X-Team": "v"}}},
+      {"request": {"set": {"x a": "v"}}},
+      {"request": {"set": {"x-envoy-max-retries": "v"}}},
+      {"request": {"set": {"x-request-id": "v"}}},
+      {"request": {"set": {"x-forwarded-host": "v"}}},
+      {"request": {"set": {"te": "v"}}},
+      {"request": {"remove": ["host"]}},
+      {"response": {"set": {"content-length": "3"}}},
+      {"response": {"set": {"host": "a"}}},
+      {"response": {"append": {"host": "a"}}},
+      {"request": {"set": {"x-a": ""}}},
+      {"request": {"set": {"x-a": "a\nb"}}},
+      {"request": {"set": {"x-a": " a"}}}
+    ],
+    "envoy.filters.http.buffer": [
+      {},
+      {"maxRequestBytes": 0},
+      {"maxRequestBytes": 4294967296}
+    ],
+    "gwr.route": [
+      {},
+      {"timeout": "0s"},
+      {"retries": {"on": ["reset"]}},
+      {"retries": {"max": 1, "on": ["foo"]}},
+      {"redirect": {"status": 301}},
+      {"redirect": {"scheme": "https"}},
+      {"rewrite": {"path": "v2"}},
+      {"rewrite": {"path": "/a/"}},
+      {"rewrite": {"path": "/a/../b"}},
+      {"rewrite": {"path": "/.."}},
+      {"rewrite": {"path": "/a\\1"}},
+      {"rewrite": {"path": "/a%20b"}},
+      {"rewrite": {"path": "//a"}},
+      {"rewrite": {}},
+      {"redirect": {"host": "a b"}}
+    ],
+    "gwr.access_log": [
+      {"headers": ["Authorization"]},
+      {"headers": ["x-api-key"]},
+      {"headers": ["host"]},
+      {"headers": ["set-cookie"]},
+      {"headers": ["a", "a"]},
+      {"headers": ["x%y"]}
+    ],
+    "gwr.soap_fault": [
+      {"a": 1}
+    ],
+    "gwr.contract_rate_limit": [
+      {"requests": 1}
+    ]
+  }
+}

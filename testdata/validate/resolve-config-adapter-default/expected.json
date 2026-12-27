@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit.yaml",
+      "line": 9,
+      "column": 102,
+      "message": "interface.configSchema.properties.requests.default: must be at most 4294967295 (adapter envoy.filters.http.local_ratelimit) on billing:orders-1 default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

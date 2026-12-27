@@ -122,6 +122,7 @@ var rules = []rule{
 	{once, definitionPhase},
 	{once, serviceImageConflict},
 	{once, definitionMerge},
+	{once, definitionAdapter},
 	{once, definitionFacts},
 	{once, reservedPlatformNames},
 	{everyVariant, reservedPolicyNames},
@@ -180,7 +181,7 @@ func Run(o Options) (Result, error) {
 		}
 		s.selectChanged(lines, dir, a.built, a.files)
 	}
-	res := Result{Findings: finding.Sort(append(s.report(a.found), s.resolved(slices.Concat(a.resolved.findings, a.resolved.gateways))...)), Files: s.files(loaded, a.dropped)}
+	res := Result{Findings: finding.Sort(append(s.report(a.found), s.resolved(slices.Concat(a.resolved.findings, a.resolved.rendering))...)), Files: s.files(loaded, a.dropped)}
 	for _, f := range loaded.Piped {
 		res.Piped = append(res.Piped, f.Path)
 	}

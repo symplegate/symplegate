@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_ORDER",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 18,
+      "message": "apis.orders.policies[0].ref: policy web runs only on the request, but its filter needs both directions on billing:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

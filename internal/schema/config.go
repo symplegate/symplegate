@@ -135,6 +135,8 @@ type ConfigSchema struct {
 	subs map[string]*jsonschema.Schema
 	// index is set by marks.
 	index *markIndex
+	// adapter says for messages that this is the schema of an adapter.
+	adapter bool
 }
 
 // CompileConfig compiles the configSchema at n, the value of the field

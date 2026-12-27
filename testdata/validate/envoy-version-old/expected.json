@@ -6,7 +6,7 @@
       "file": "platform/gateways/g0.yaml",
       "line": 7,
       "column": 19,
-      "message": "envoy.image: Envoy 1.36.2 is too old, at least 1.39.1 is needed"
+      "message": "envoy.image: Envoy 1.36.2 is too old, at least 1.40.0 is needed"
     },
     {
       "code": "RENDER_ENVOY_VERSION",
@@ -14,7 +14,7 @@
       "file": "platform/gateways/g1.yaml",
       "line": 7,
       "column": 19,
-      "message": "envoy.image: Envoy 1.39.0 is too old, at least 1.39.1 is needed"
+      "message": "envoy.image: Envoy 1.39.4 is too old, at least 1.40.0 is needed"
     },
     {
       "code": "RENDER_ENVOY_VERSION",
@@ -22,7 +22,7 @@
       "file": "platform/gateways/g2.yaml",
       "line": 7,
       "column": 19,
-      "message": "envoy.image: Envoy 0.99.9 is too old, at least 1.39.1 is needed"
+      "message": "envoy.image: Envoy 0.99.9 is too old, at least 1.40.0 is needed"
     }
   ],
   "summary": {

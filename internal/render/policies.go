@@ -1,0 +1,95 @@
+package render
+
+import (
+	"bytes"
+	"fmt"
+	"strconv"
+
+	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
+	route "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
+	filterchain "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/filter_chain/v3"
+	"google.golang.org/protobuf/types/known/anypb"
+
+	"github.com/andreaseri/gatewright/internal/resolve"
+)
+
+// chain is a route chain with the filters of its policies.
+type chain struct {
+	*resolve.Chain
+	parts   []part
+	filters []*core.TypedExtensionConfig // one per part
+}
+
+// chains builds the filters of the route chains of an API, for a route file.
+func (b *builder) chains(file string, a *resolve.API) []chain {
+	var out []chain
+	for _, c := range a.Chains {
+		r := chain{Chain: c, parts: sequence(c)}
+		for _, p := range r.parts {
+			i := p.instance
+			m := builds[i.Adapter.Name](input{id: i.ID, api: a, config: i.Config})
+			r.filters = append(r.filters, &core.TypedExtensionConfig{Name: p.name(), TypedConfig: b.pack(file, apiRef(a), m)})
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// fill writes the chains into the virtual host of an API and returns how many
+// slots they need. The virtual host gets the chain of the default route, the
+// last one, and every route, in the order of the chains, only what differs
+// from it. A route that states nothing therefore has the policies of the API.
+func (b *builder) fill(file string, host *route.VirtualHost, routes []*route.Route, chains []chain) int {
+	parts := make([][]part, len(chains))
+	for i, c := range chains {
+		parts[i] = c.parts
+	}
+	count, at := assign(parts)
+	// configs holds what a chain has in each slot, nil for nothing.
+	configs := make([][]*anypb.Any, len(chains))
+	for i, c := range chains {
+		configs[i] = make([]*anypb.Any, count)
+		for k, f := range c.filters {
+			configs[i][at[i][k]] = b.pack(file, host.Name, &filterchain.FilterChainConfigPerRoute{
+				FilterChain: &filterchain.FilterChain{Filters: []*core.TypedExtensionConfig{f}},
+			})
+		}
+	}
+	base := configs[len(chains)-1]
+	for slot := range count {
+		name := slotName(slot)
+		if base[slot] != nil {
+			set(&host.TypedPerFilterConfig, name, base[slot])
+		}
+		for i, r := range routes {
+			switch own := configs[i][slot]; {
+			case own == nil && base[slot] != nil:
+				set(&r.TypedPerFilterConfig, name, b.pack(file, host.Name, &route.FilterConfig{Disabled: true}))
+			case own != nil && (base[slot] == nil || !bytes.Equal(own.Value, base[slot].Value)):
+				set(&r.TypedPerFilterConfig, name, own)
+			}
+		}
+	}
+	return count
+}
+
+func set(configs *map[string]*anypb.Any, name string, config *anypb.Any) {
+	if *configs == nil {
+		*configs = map[string]*anypb.Any{}
+	}
+	(*configs)[name] = config
+}
+
+// slotName returns the name of a slot, counted from 0.
+func slotName(slot int) string { return fmt.Sprintf("slot-%02d", slot+1) }
+
+// groupRoutesName returns the name of the routes of a group. A group with
+// more slots than others has another one: the agent writes the routes before
+// the listener, and the old listener, which lacks the new slots, must keep
+// its old routes until it is replaced.
+func groupRoutesName(path string, slots int) string {
+	if slots == minSlots {
+		return groupName(path)
+	}
+	return resourceName(path, strconv.Itoa(slots))
+}

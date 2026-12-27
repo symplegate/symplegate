@@ -15,5 +15,6 @@ spec:
         docs: { type: object, properties: { url: { type: string, x-from: api.openapi, x-type: file } } }
         mode: { type: string, default: report }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.example
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

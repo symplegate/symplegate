@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: merge, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [response]
+    capabilities: []
+    configSchema: { type: object, properties: { realm: { type: string, x-merge: min } } }
+  implementation: { type: envoy, filter: envoy.filters.http.jwt_authn }

@@ -14,5 +14,6 @@ spec:
         spec: { type: string, x-type: file, x-from: api.openapi }
         started: { type: string, default: zx81q-default }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.example
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

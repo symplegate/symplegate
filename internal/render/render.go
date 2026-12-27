@@ -62,10 +62,12 @@ func Slice(m Model) (*State, error) {
 	b.add(listenersFile, b.publicListener(gateway.Port(m.Gateway), gateway.TrustedProxies(m.Gateway)))
 	b.add(routesFile(ingressName), ingressRoutes(m.APIs))
 	for _, apis := range byGroup(m.APIs) {
-		name := groupName(apis[0].Group.Path)
-		b.add(listenersFile, b.groupListener(name))
+		routes, slots, chains := b.groupRoutes(apis)
+		l := b.groupListener(groupName(apis[0].Group.Path), routes.Name, slots)
+		b.selfCheck(l, routes, chains)
+		b.add(listenersFile, l)
 		b.add(clustersFile, groupCluster(apis[0].Group.Path))
-		b.add(routesFile(name), groupRoutes(name, apis))
+		b.add(routesFile(routes.Name), routes)
 		for _, a := range apis {
 			b.add(clustersFile, b.upstreamCluster(a))
 		}
@@ -92,8 +94,17 @@ func unsupported(a *resolve.API) string {
 		return "it has upstreamTls"
 	}
 	for _, c := range a.Chains {
-		if len(c.Instances) > 0 {
-			return "route " + c.Name() + " has the policy " + c.Instances[0].ID
+		if len(clashes(c)) > 0 {
+			return "the order of the policies of route " + c.Name() + " is impossible"
+		}
+		for _, i := range c.Instances {
+			if i.Adapter == nil || i.Config == nil {
+				// The errors of the configuration stop a run before this one.
+				return "the policy " + i.ID + " of route " + c.Name() + " has an error"
+			}
+			if builds[i.Adapter.Name] == nil {
+				return "the policy " + i.ID + " of route " + c.Name() + " needs " + i.Adapter.Name
+			}
 		}
 	}
 	return ""

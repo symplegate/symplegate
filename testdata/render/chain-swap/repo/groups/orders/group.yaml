@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: orders }
+spec:
+  owner: team@example.com
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-rate-limit@1, config: { requests: 10, per: 1s } }
+        - { ref: gwr-size-limit@1, config: { maxRequestBytes: 5000 } }
+      routes:
+        - path: /import

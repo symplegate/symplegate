@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: no-audiences, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: []
+    configSchema: { type: object, required: [issuer, jwksUri], properties: { issuer: { type: string }, audiences: { type: array, items: { type: string } }, jwksUri: { type: string } } }
+  implementation: { type: envoy, filter: envoy.filters.http.jwt_authn }

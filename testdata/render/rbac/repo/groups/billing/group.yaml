@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    small:
+      host: small.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-ip-allow-list@1, config: { deny: [192.0.2.0/24] } }
+    full:
+      host: full.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-ip-allow-list@1, id: partners, config: { allow: [10.0.0.0/8, "2001:db8::/32"], deny: [10.66.0.0/16], requireHeaders: [X-Tenant, x-partner] } }
+    ipv6:
+      host: ipv6.example.com
+      upstream: http://orders.internal
+      policies:
+        - { ref: gwr-ip-allow-list@1, config: { allow: [10.0.0.0/8, "::/0"] } }

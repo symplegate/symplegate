@@ -53,7 +53,7 @@ func TestReleaseTag(t *testing.T) {
 
 func TestEnvoyVersion(t *testing.T) {
 	for image, want := range map[string]string{
-		"envoyproxy/envoy:v1.40.2": "1.40.2", "registry:5000/envoy:v1.39.1": "1.39.1", "envoy:v10.0.0": "10.0.0",
+		"envoyproxy/envoy:v1.40.2": "1.40.2", "registry:5000/envoy:v1.40.0": "1.40.0", "envoy:v10.0.0": "10.0.0",
 		"envoyproxy/envoy:1.40.2": "", "envoyproxy/envoy:vv1.40.2": "", "envoyproxy/envoy:v1.40": "", "envoyproxy/envoy:v1.40.2-latest": "",
 		"envoyproxy/envoy:v01.40.2": "", "envoyproxy/envoy:latest": "", "envoyproxy/envoy": "", "registry:5000/envoy": "", "v1.40.2/envoy": "",
 	} {
@@ -61,7 +61,7 @@ func TestEnvoyVersion(t *testing.T) {
 			t.Errorf("EnvoyVersion(%q) = %q, %t, want %q", image, got, ok, want)
 		}
 	}
-	for v, want := range map[string]bool{"1.39.1": true, "1.39.2": true, "1.39.10": true, "1.40.0": true, "2.0.0": true, "1.39.0": false, "1.38.9": false, "1.9.1": false, "0.99.9": false} {
+	for v, want := range map[string]bool{"1.40.0": true, "1.40.2": true, "1.40.10": true, "1.41.0": true, "2.0.0": true, "1.39.4": false, "1.39.10": false, "1.38.9": false, "1.9.1": false, "0.99.9": false} {
 		if SupportedEnvoy(v) != want {
 			t.Errorf("SupportedEnvoy(%q) != %t", v, want)
 		}

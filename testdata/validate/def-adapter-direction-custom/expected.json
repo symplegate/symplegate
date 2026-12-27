@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/answer.yaml",
+      "line": 7,
+      "column": 18,
+      "message": "interface.directions[0]: the adapter extAuthz acts only on the request"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

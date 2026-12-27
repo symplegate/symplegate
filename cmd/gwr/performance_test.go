@@ -62,7 +62,7 @@ func TestPerformance(t *testing.T) {
 		for a := range apis {
 			fmt.Fprintf(&b, "    a%d:\n      host: a%d-g%02d.example.com\n      upstream: https://a%d-g%02d.internal\n", a, a, g, a, g)
 			b.WriteString("      plans:\n        basic: { rateLimit: { requests: 10, per: 1s } }\n")
-			b.WriteString("      policies:\n        - ref: gwr-jwt@1\n          config: { issuer: https://login.example.com, audiences: [x] }\n")
+			b.WriteString("      policies:\n        - ref: gwr-jwt@1\n          config: { issuer: https://login.example.com, audiences: [x], jwksUri: https://login.example.com/jwks }\n")
 			b.WriteString("      routes:\n        - path: /items\n          methods: [GET, POST]\n          policies:\n            - ref: gwr-rate-limit@1\n              config: { requests: 5, per: 1s }\n")
 			for k := range contracts {
 				client := (g + 1 + k) % len(paths)
@@ -88,7 +88,7 @@ func TestPerformance(t *testing.T) {
 	// (spec 002, criterion 25).
 	write("platform/environments/stage.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Environment\nmetadata: { name: stage }\nspec: { secretStore: { type: env } }\n")
 	write("platform/policy-definitions/networks/1.0.0.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: PolicyDefinition\nmetadata: { name: networks, version: 1.0.0 }\nspec:\n  interface:\n    category: traffic\n    directions: [request]\n    capabilities: [can-reject]\n"+
-		"    configSchema: { type: object, required: [allow], properties: { allow: { type: array, items: { type: string, x-type: cidr }, x-merge: intersect }, mode: { enum: [report, reject], x-merge: max, default: report } } }\n  implementation: { type: envoy, filter: envoy.filters.http.rbac }\n")
+		"    configSchema: { type: object, required: [allow], properties: { allow: { type: array, items: { type: string, x-type: cidr }, x-merge: intersect }, mode: { enum: [report, reject], x-merge: max, default: report } } }\n  implementation: { type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }\n")
 	for i := range 10 {
 		write(fmt.Sprintf("platform/policy-bindings/b%d.yaml", i), fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: PolicyBinding\nmetadata: { name: b%d }\nspec:\n  selector: { gatewright.org/group: \"Under [t%d, t%d, t%d]\" }\n  require:\n    - ref: networks@1\n      config: { allow: [10.0.0.0/8, 192.168.0.0/16] }\n    - ref: gwr-rate-limit@1\n      config: { requests: %d, per: 1s }\n  reason: An example\n", i, i, (i+1)%10, (i+2)%10, 100+i))
 	}

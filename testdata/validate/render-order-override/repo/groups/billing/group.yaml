@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      policies:
+        - { ref: any@1, config: { allow: [10.0.0.0/8] } }

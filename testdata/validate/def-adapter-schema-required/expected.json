@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/no-audiences.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "interface.configSchema: the adapter envoy.filters.http.jwt_authn needs audiences, so it must be required or have a default"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/no-keys.yaml",
+      "line": 9,
+      "column": 5,
+      "message": "interface.configSchema: the adapter envoy.filters.http.jwt_authn needs jwksUri, so it must be required or have a default"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

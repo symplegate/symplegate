@@ -18,5 +18,6 @@ spec:
       if: { properties: { per: { const: 1h } }, required: [per] }
       then: { required: [burst] }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.local_ratelimit
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

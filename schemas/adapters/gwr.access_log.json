@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gwr.access_log",
+  "description": "Writes one access log line per request.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "includeHeaders": { "description": "Whether the headers that headers names are logged.", "type": "boolean", "default": false },
+    "headers": {
+      "description": "Request headers to log, never one that holds a secret.",
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[a-z0-9_-]+$",
+        "not": { "pattern": "^host$|authorization|cookie|secret|token|password|api[-_]?key" }
+      }
+    }
+  }
+}

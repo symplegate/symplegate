@@ -1,0 +1,99 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "full.example.com"
+        "name": "billing---full"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:full"
+            "name": "billing:full default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---full"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-rate-limit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                    "filter_enabled":
+                      "default_value":
+                        "numerator": 100
+                    "filter_enforced":
+                      "default_value":
+                        "numerator": 100
+                    "response_headers_to_add":
+                      - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                        "header":
+                          "key": "retry-after"
+                          "value": "30"
+                    "stat_prefix": "billing---full"
+                    "token_bucket":
+                      "fill_interval": "60s"
+                      "max_tokens": 5
+                      "tokens_per_fill": 2
+      - "domains":
+          - "small.example.com"
+        "name": "billing---small"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:small"
+            "name": "billing:small default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---small"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-rate-limit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                    "filter_enabled":
+                      "default_value":
+                        "numerator": 100
+                    "filter_enforced":
+                      "default_value":
+                        "numerator": 100
+                    "response_headers_to_add":
+                      - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                        "header":
+                          "key": "retry-after"
+                          "value": "1"
+                    "stat_prefix": "billing---small"
+                    "token_bucket":
+                      "fill_interval": "60s"
+                      "max_tokens": 100
+                      "tokens_per_fill": 100

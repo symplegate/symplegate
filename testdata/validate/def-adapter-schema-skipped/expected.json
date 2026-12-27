@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/invalid.yaml",
+      "line": 9,
+      "column": 64,
+      "message": "interface.configSchema.properties.realm.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_MERGE",
+      "severity": "error",
+      "file": "platform/policy-definitions/merge.yaml",
+      "line": 9,
+      "column": 81,
+      "message": "interface.configSchema.properties.realm.x-merge: min needs values with an order: type integer, number or boolean, type string with x-type: duration, or an enum of only strings, only numbers or only booleans"
+    },
+    {
+      "code": "DEF_ADAPTER_UNKNOWN",
+      "severity": "error",
+      "file": "platform/policy-definitions/unknown.yaml",
+      "line": 10,
+      "column": 42,
+      "message": "implementation.filter: no adapter has this name; gwr knows: envoy.filters.http.buffer, envoy.filters.http.cors, envoy.filters.http.header_mutation, envoy.filters.http.jwt_authn, envoy.filters.http.local_ratelimit, envoy.filters.http.rbac, gwr.access_log, gwr.contract_rate_limit, gwr.route, gwr.soap_fault"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 5
+  }
+}

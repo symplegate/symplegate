@@ -15,19 +15,19 @@ const exemptionDefinitions = `--- platform/definitions/a.yaml
 metadata: { name: a, version: 1.0.0 }
 spec:
   interface: { category: authentication, directions: [request], defaultPhase: { request: auth }, capabilities: [], provides: [who, client-identity], configSchema: { properties: { n: { type: integer, x-merge: min } } } }
-  implementation: { type: envoy, filter: envoy.filters.http.x }
+  implementation: { type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }
 --- platform/definitions/b.yaml
 ` + header + `kind: PolicyDefinition
 metadata: { name: b, version: 1.0.0 }
 spec:
   interface: { category: authentication, directions: [request], defaultPhase: { request: auth }, capabilities: [], configSchema: {} }
-  implementation: { type: envoy, filter: envoy.filters.http.x }
+  implementation: { type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }
 --- platform/definitions/need.yaml
 ` + header + `kind: PolicyDefinition
 metadata: { name: need, version: 1.0.0 }
 spec:
   interface: { category: traffic, directions: [request], defaultPhase: { request: post-auth }, capabilities: [], requires: [who], configSchema: {} }
-  implementation: { type: envoy, filter: envoy.filters.http.x }
+  implementation: { type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }
 --- platform/definitions/logs.yaml
 ` + header + `kind: PolicyDefinition
 metadata: { name: logs, version: 1.0.0 }
@@ -37,7 +37,7 @@ spec:
     directions: [request, response]
     capabilities: [{ name: logs-body, when: config.body }, { name: modifies-headers, directions: [response] }, { name: modifies-body, when: config.body, directions: [response] }]
     configSchema: { type: object, properties: { body: { type: boolean, default: false, x-merge: override }, always: { type: boolean, default: true } } }
-  implementation: { type: envoy, filter: envoy.filters.http.x }
+  implementation: { type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }
 `
 
 // exemptionFile is an Exemption of the platform; spec holds what is not the

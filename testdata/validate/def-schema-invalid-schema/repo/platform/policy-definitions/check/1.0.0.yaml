@@ -14,5 +14,6 @@ spec:
       properties:
         level: { $schema: https://json-schema.org/draft/2020-12/schema, type: string }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.example
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

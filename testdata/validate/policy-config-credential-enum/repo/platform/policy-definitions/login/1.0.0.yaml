@@ -16,5 +16,6 @@ spec:
         token: { anyOf: [{ x-type: credential }, { $ref: "#/$defs/mode" }] }
         mode: { $ref: "#/$defs/mode" }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.example
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

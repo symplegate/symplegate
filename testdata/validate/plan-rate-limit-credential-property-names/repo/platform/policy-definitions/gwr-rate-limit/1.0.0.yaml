@@ -16,5 +16,6 @@ spec:
         keys: { type: object, properties: { n: { type: integer } }, additionalProperties: { x-type: credential, propertyNames: { maxLength: 3 } } }
       additionalProperties: { x-type: credential, propertyNames: { maxLength: 3 } }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.local_ratelimit
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

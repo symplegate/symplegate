@@ -70,6 +70,17 @@ func definitionMerge(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	return out
 }
 
+// definitionAdapter reports every definition that the renderer has no adapter
+// for (DEF_ADAPTER_UNKNOWN) or that does not fit it (DEF_ADAPTER_SCHEMA).
+func definitionAdapter(ix *index.Index, _ *index.RuleContext) []finding.Finding {
+	var out []finding.Finding
+	for _, d := range definitions(ix) {
+		_, problems := ix.Adapter(d)
+		out = append(out, problems...)
+	}
+	return out
+}
+
 // definitionFacts warns about every fact a definition requires that no
 // version of any definition provides (DEF_FACT_UNPROVIDED). It is skipped
 // while the facts of a definition are not known, because it may be the one

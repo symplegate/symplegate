@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "envoy.filters.http.rbac",
+  "description": "Lets a request pass by the address of its client and by its headers.",
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "properties": {
+    "allow": {
+      "description": "Only clients from these networks may pass.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "x-type": "cidr" }
+    },
+    "deny": {
+      "description": "Clients from these networks may not pass, also if allow names them.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "x-type": "cidr" }
+    },
+    "requireHeaders": {
+      "description": "Request headers that must be there and not empty.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "maxLength": 256, "pattern": "^[-!#$%&'*+.^_`|~0-9A-Za-z]+$" }
+    }
+  }
+}

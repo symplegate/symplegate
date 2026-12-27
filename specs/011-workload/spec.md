@@ -419,8 +419,9 @@ overload_manager:
       triggers: [{ name: envoy.resource_monitors.fixed_heap, scaled: { scaling_threshold: 0.7, saturation_threshold: 0.9 } }]
 ```
 
-Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-time-s <drainTime> --disable-hot-restart`.
+Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-time-s <drainTime> --file-flush-interval-msec 1000 --disable-hot-restart`.
 
+- Envoy collects access log lines and writes them after 64 KiB or 10 s by default (documented). With 1 s a line is visible soon, and fewer lines are lost if the container is killed (decided, Andreas, 2026-12-27).
 - The bootstrap reaches the agent as `GWR_ENVOY_BOOTSTRAP` (decided), written as JSON on one line, which is valid YAML. Envoy reads it only at startup, so every change is a rollout.
 - It is built from the types of `go-control-plane` and checked like the files of spec 003.
 - Envoy refuses a regular expression whose compiled size is over 100, and with it the whole route file. The expression for the `methods` of a route (spec 003) can be larger, so `layered_runtime` raises the limit to 1000 (tested) (decided, Andreas, 2026-12-27).

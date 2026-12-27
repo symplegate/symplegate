@@ -18,6 +18,8 @@ Only `gwr` links the Envoy types; the agent does not (concept, "Layout of the To
 internal/canonical/    # writes generic trees as canonical YAML (spec 005); knows neither Envoy nor
                        # the model, so workload render uses it as well
 internal/gateway/      # which APIs a gateway or bundle serves, and its Envoy version; also used by validate
+schemas/adapters/      # JSON Schema of the configuration of each adapter, <filter>.json
+internal/schema/       # adapter.go: these schemas, and the comparison with a configSchema
 internal/render/
   render.go            # entry point: Slice(model) (*State, error), the files of one slice as a function
                        # of its arguments, without access to files, time or environment
@@ -26,62 +28,62 @@ internal/render/
   listeners.go         # public listener and group listeners, HCM settings
   ingress.go           # public route configuration, lifecycle headers, 410
   routes.go            # virtual hosts of a group, matches, rewrites, preflight routes
-  slots.go             # slot assignment, splitting, per-route differences
-  selfcheck.go         # reads the generated routes back and compares with the model
+  slots.go             # filter sequence, splitting, slot assignment; knows nothing about Envoy
+  policies.go          # filters of a chain, per-route differences
+  selfcheck.go         # computes from the messages what runs on every route and compares with the model
   clusters.go          # hairpin, upstreams, TLS, services, remote hosts
   errors.go            # local reply mappers
+  adapter.go           # which function builds the filter of which adapter
+  clash.go             # Clashes for RENDER_ORDER and RENDER_CONFLICT
+  filter_<name>.go     # one built-in filter each
+  route_options.go     # gwr.route
+  access_log.go        # gwr.access_log
+  soap.go              # gwr.soap_fault
+  wasm.go, extproc.go, extauthz.go, document.go   # custom policies
   placeholder.go       # ids, formats, collection of places for the manifest
   slices.go            # one state per slice, differences
   manifest.go          # manifest fields; agent.minVersion from the feature table in internal/bundle (spec 004)
   validation.go        # self-contained bootstrap per slice, test values, no-op module
   encode.go            # packs and checks messages, writes them as canonical YAML
-  adapter/adapter.go   # interface and registry
-  filters/<name>/      # one package per built-in adapter with its JSON Schema
-  custom/              # wasm.go, extproc.go, extauthz.go, document.go
 cmd/gwr/render.go      # cobra command, with the last part of the renderer
 testdata/render/       # one directory per test case, see Testing
 test/e2e/render/       # tests with a running Envoy
 ```
 
-`internal/render` never imports `internal/validate`. Until the adapters, `upstreamTls` and the lifecycle are implemented, `Slice` returns an error for an API that needs one of them, so a policy is never left out silently.
+`internal/validate` imports `internal/render`, never the other way round, and builds no messages. The adapters are files of the package `internal/render` and not packages of their own, because they need its functions for packing, names and clusters. The schemas lie outside, because the resolver needs them and must not import the Envoy types. Until the adapters, `upstreamTls` and the lifecycle are implemented, `Slice` returns an error for an API that needs one of them, so a policy is never left out silently.
 
 ## Adapter interface
 
 ```go
-type Adapter interface {
-    Name() string                 // value of implementation.filter
-    Schema() []byte               // JSON Schema of the accepted configuration
-    Splittable() bool             // may become two filters, one per direction
-    Build(in Input) (Result, error)
+// internal/schema: what gwr validate and the resolver need to know
+type Adapter struct {
+    Name       string        // implementation.filter, or wasm, extProc, extAuthz
+    Directions []string
+    Single     bool          // can act in one of two directions alone
+    Config     *ConfigSchema // nil for the types without a filter
 }
 
-type Input struct {
-    Instance   *resolve.Instance
-    Directions []model.Direction  // reduced when the instance is split
-    API        *resolve.API       // contracts, host, group
-    Env        *model.Environment
-}
+// internal/render: by the name of the adapter
+var builds map[string]func(input) message
 
-type Result struct {
-    Filter      proto.Message              // nil for route features
-    PerRoute    map[string]proto.Message   // e.g. the CORS policy
-    Route       []RouteOption              // timeout, rewrite, ...; each names the field it sets
-    ExtraRoutes []RouteVariant             // e.g. preflight
-    Clusters    []*clusterv3.Cluster       // merged by name, must be equal
-    Log         *LogFormat
+type input struct {
+    id     string
+    api    *resolve.API
+    config *resolve.Value // merged and checked
 }
 ```
 
-- Adapters are pure functions without access to files, time or environment variables.
-- `RENDER_CONFLICT` follows from two `RouteOption`s with the same field.
-- `gwr validate` calls `Build` for every resolved instance and drops the result, so findings marked "both" need no second implementation.
+- Adapters are pure functions without access to files, time or environment variables. Whatever the schema of an adapter accepts can be built, so they return no error.
+- An adapter without an entry in `builds` is known to `gwr validate`, but not rendered yet: `Slice` refuses an API that uses it and names the policy.
+- `Clashes(api)` returns what is `RENDER_ORDER` in the chains of an API. It needs only `Directions` and `Single`, so `gwr validate` needs neither a gateway nor a valid configuration for it.
+- The route features and `cors` need more than one message in a slot: clusters, a policy on the route itself, values for `vary`, the route fields for `RENDER_CONFLICT`. They bring a result with these fields when they are added.
 
 ## Slots
 
-- `slots.Assign(routes [][]string) (slots []string, position [][]int)` works on ids only and knows nothing about Envoy, so it can be tested with generated sequences.
-- The number of ids per route is small (under 20), so the quadratic longest common subsequence is sufficient. Ties are resolved towards the earlier position to keep the result deterministic.
-- `slots.Split(request, response []string) []Part` runs before `Assign` for each route. If an instance is split on one route, it is split on all routes of the API, so ids and slots stay comparable.
-- Equality of two configurations is decided on the deterministic binary encoding of the proto message.
+- `sequence(chain) []part` orders and splits the filters of one route, `align(a, b) []int` is the longest common subsequence with the tie rules of the spec, and `assign(routes [][]part)` gives the slots. They work on ids only and know nothing about Envoy, so they are tested with generated chains and against a search through all splits.
+- The number of ids per route is small (under 20), so the quadratic longest common subsequence is sufficient.
+- Whether an instance is split is decided for every route on its own. A whole filter and its halves are different filters for `assign`.
+- Equality of two filters is decided on the deterministic binary encoding of the proto message.
 
 ## Output
 

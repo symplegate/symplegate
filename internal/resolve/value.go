@@ -95,6 +95,27 @@ func (v *Value) Merged() bool {
 // definition marks x-type: credential.
 func (v *Value) Credential() bool { return v.credential }
 
+// Plain returns the value as map[string]any, []any, string, bool, int64,
+// float64 or nil.
+func (v *Value) Plain() any {
+	switch {
+	case v.isMap():
+		out := make(map[string]any, len(v.Props))
+		for name, p := range v.Props {
+			out[name] = p.Plain()
+		}
+		return out
+	case v.isList():
+		out := make([]any, len(v.Items))
+		for i, item := range v.Items {
+			out[i] = item.Plain()
+		}
+		return out
+	}
+	out, _ := v.Node.Plain()
+	return out
+}
+
 // Nodes returns the value in the resource that sets it, and of a map that
 // was merged property by property the one of every entry that holds it.
 func (v *Value) Nodes() []*source.Node {
@@ -128,6 +149,8 @@ type entryConfig struct {
 type definition struct {
 	schema *schema.ConfigSchema
 	rules  *schema.Rules
+	// adapter is what renders it, nil if the definition does not fit one.
+	adapter *schema.Adapter
 	// node is the configSchema, with its path and the units of its
 	// definition, for a finding at a default.
 	node  *source.Node

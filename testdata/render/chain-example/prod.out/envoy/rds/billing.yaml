@@ -1,0 +1,238 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "POST"
+              "path_separated_prefix": "/invoices/bulk"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices POST /invoices/bulk"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-02":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "gwr-size-limit"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
+                        "max_request_bytes": 1048576
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "POST"
+              "path_separated_prefix": "/invoices"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices POST /invoices"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-04":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "gwr-rate-limit"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                        "filter_enabled":
+                          "default_value":
+                            "numerator": 100
+                        "filter_enforced":
+                          "default_value":
+                            "numerator": 100
+                        "response_headers_to_add":
+                          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                            "header":
+                              "key": "retry-after"
+                              "value": "1"
+                        "stat_prefix": "billing---invoices"
+                        "token_bucket":
+                          "fill_interval": "60s"
+                          "max_tokens": 100
+                          "tokens_per_fill": 100
+          - "match":
+              "path_separated_prefix": "/reports"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /reports"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "GET"
+              "path_separated_prefix": "/health"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices GET /health"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-03":
+                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
+                "disabled": true
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-ip-allow-list"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
+                    "rules":
+                      "action": "DENY"
+                      "policies":
+                        "gwr-ip-allow-list/allow":
+                          "permissions":
+                            - "any": true
+                          "principals":
+                            - "not_id":
+                                "or_ids":
+                                  "ids":
+                                    - "remote_ip":
+                                        "address_prefix": "10.0.0.0"
+                                        "prefix_len": 8
+                                    - "remote_ip":
+                                        "address_prefix": "::ffff:10.0.0.0"
+                                        "prefix_len": 104
+          "slot-02":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-size-limit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
+                    "max_request_bytes": 10485760
+          "slot-03":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "audit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                    "filter_enabled":
+                      "default_value":
+                        "numerator": 100
+                    "filter_enforced":
+                      "default_value":
+                        "numerator": 100
+                    "response_headers_to_add":
+                      - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                        "header":
+                          "key": "retry-after"
+                          "value": "1"
+                    "stat_prefix": "billing---invoices"
+                    "token_bucket":
+                      "fill_interval": "60s"
+                      "max_tokens": 1000
+                      "tokens_per_fill": 1000
+      - "domains":
+          - "payments.example.com"
+        "name": "billing---payments"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:payments"
+            "name": "billing:payments default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---payments"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-ip-allow-list"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
+                    "rules":
+                      "action": "DENY"
+                      "policies":
+                        "gwr-ip-allow-list/allow":
+                          "permissions":
+                            - "any": true
+                          "principals":
+                            - "not_id":
+                                "or_ids":
+                                  "ids":
+                                    - "remote_ip":
+                                        "address_prefix": "10.0.0.0"
+                                        "prefix_len": 8
+                                    - "remote_ip":
+                                        "address_prefix": "::ffff:10.0.0.0"
+                                        "prefix_len": 104
+          "slot-02":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-size-limit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
+                    "max_request_bytes": 10485760

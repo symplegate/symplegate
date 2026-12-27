@@ -258,6 +258,7 @@ apis:
         config:
           issuer: https://login.example.com
           audiences: [orders]
+          jwksUri: https://login.example.com/jwks
       - ref: gwr-rate-limit@1
         config:
           requests: 100
@@ -476,7 +477,7 @@ spec:
         gold:  { rateLimit: { requests: 100, per: 1s } }
       policies:
         - ref: gwr-jwt@1
-          config: { issuer: https://login.example.com, audiences: [invoices] }
+          config: { issuer: https://login.example.com, audiences: [invoices], jwksUri: https://login.example.com/jwks }
 ---
 # groups/billing/contracts/sales/orders/orders-app.invoices.yaml
 apiVersion: gatewright.org/v1alpha1
@@ -1374,9 +1375,7 @@ gatewright/
 │   ├── document/                 # files a document refers to (spec 001, extended by 009)
 │   ├── trust/                    # trust configuration and its checks (spec 001, extended by 007)
 │   ├── resolve/                  # effective policy chain (spec 002)
-│   ├── render/                   # Envoy xDS from the resolved model (spec 003)
-│   │   ├── custom/               # generic adapters for wasm, extProc, extAuthz
-│   │   └── filters/              # one adapter per built-in Envoy filter
+│   ├── render/                   # Envoy xDS from the resolved model, a file per adapter (spec 003)
 │   ├── bundle/                   # bundle format, OCI push and pull, signatures
 │   ├── agent/                    # sync loop, file writer, admin socket (spec 004)
 │   ├── secrets/                  # secret store clients: file, environment, Vault
@@ -1384,6 +1383,7 @@ gatewright/
 │   └── extproc/                  # shared ext_proc server for local validators
 ├── schemas/
 │   ├── v1alpha1/<kind>.json      # one JSON Schema per kind (source of truth)
+│   ├── adapters/<filter>.json    # configuration of each built-in adapter (spec 003)
 │   └── schemas.go                # embeds the files for gwr
 ├── catalog/
 │   ├── policy-definitions/<name>/<version>.yaml   # standard definitions, docs per policy
@@ -1493,7 +1493,7 @@ The first three items affect architecture and MVP the most.
 22. **What happens after the sunset date of an API?** Decided: configurable per API with `afterSunset`. `keep` only announces the date and leaves the API running, `gone` makes the gateway answer `410 Gone` from that date on, switched by a time slice. Proposal: `keep` is the default; the platform can prescribe a value with a ruleset. See spec 008.
 23. **How does `gwr` know the version of an API?** Decided: from the name. `invoices-v2` is version 2 of `invoices`, and a name without suffix is version 1. Rejected: `invoices@2`, a field `version`, a list of versions without names, and several versions inside one API entry; the reasons are in spec 008.
 24. **How is an API document marked as in development or stable?** Decided: by its semantic version, `1.5.0-dev.3` is in development and `1.5.0` is stable. Rejected: a field `stage` in `group.yaml`, which could contradict the document, and the place, i.e. a document in `group.<env>.yaml` is in development and one in `group.yaml` is stable, which cannot express a new API without a stable version. See spec 009.
-25. **How do policies reach Envoy?** Decided (Andreas, 2026-12-23): the listener of every group contains 32 fixed, empty slots, and the routes fill them through Envoy's `filter_chain` filter (spec 003). All policy and contract changes are then route changes that interrupt no connection, and few files are watched. An empty slot passes the request on unchanged, and a group that needs more than 32 slots gets more in steps of 8. Accepted drawbacks: it needs Envoy 1.39 or later, so the renderer targets 1.40 (1.36 is out of support since October 2026); the oldest version is 1.39.1, because older ones choose a route differently for paths with `;` (decided, Andreas, 2026-12-26), the filter is new, and Envoy recommends it, like Wasm, only for trusted clients and backends. Rejected: one ECDS file per filter (needs a raised kernel limit on every node), and all filters in the listener (every policy change ends long-lived streams of the group).
+25. **How do policies reach Envoy?** Decided (Andreas, 2026-12-23): the listener of every group contains 32 fixed, empty slots, and the routes fill them through Envoy's `filter_chain` filter (spec 003). All policy and contract changes are then route changes that interrupt no connection, and few files are watched. An empty slot passes the request on unchanged, and a group that needs more than 32 slots gets more in steps of 8. Accepted drawbacks: it needs Envoy 1.39 or later, so the renderer targets 1.40 (1.36 is out of support since October 2026); the oldest version is 1.40.0, because older ones have a race when the policies of a route change and cannot tell a replaced error of a backend from an answer of a policy (decided, Andreas, 2026-12-27), the filter is new, and Envoy recommends it, like Wasm, only for trusted clients and backends. Rejected: one ECDS file per filter (needs a raised kernel limit on every node), and all filters in the listener (every policy change ends long-lived streams of the group).
 26. **How does the public listener reach the HCM of a group?** Decided (Andreas, 2026-12-23): through Envoy's internal listeners (spec 003). They are addressed by the name of the group, so no port has to be assigned and kept stable per group, and other containers of the pod cannot reach them, so nobody can bypass the public listener. The bootstrap must enable the extension `envoy.bootstrap.internal_listener`. Rejected, although they also work in tests: a loopback port per group and a Unix socket per group.
 27. **Fixed repository layout or explicit inputs?** Decided (Andreas, 2026-12-22): explicit inputs. `gwr` prescribes no layout, because organizations differ in their structure and in their terms; the pipeline passes the files. Worked out in spec 001: `gwr` reads the files named with `--platform` and `--source [<group-path>=]<path>`, the content alone says what a resource is, and a bound source may define only its group and the groups below it, which keeps approval by `CODEOWNERS`. Still proposals: whether a source may stay unbound, and the details listed under Explicit Inputs Instead of a Fixed Layout. Rejected: the fixed layout of spec 001. Not pursued: lists of files inside the resources.
 28. **In which format do SOAP APIs get errors?** Decided (Andreas, 2026-12-23): the gateway always answers in the same format, JSON, also after WSDL validation (V-02). A policy of its own turns every error response into a valid SOAP fault (O-09), because SOAP clients do not read `application/problem+json`. It makes no difference between errors of policies and of the backend. Rejected: SOAP faults automatically with WSDL validation or for every API that names a `wsdl` document. See [spec 003](../specs/003-renderer/spec.md), section SOAP faults.

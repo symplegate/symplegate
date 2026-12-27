@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: networks, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: []
+    configSchema: { type: object, properties: { allow: { type: array, items: { type: string, x-type: file } } } }
+  implementation: { type: envoy, filter: envoy.filters.http.rbac }

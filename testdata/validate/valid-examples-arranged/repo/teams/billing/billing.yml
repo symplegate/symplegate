@@ -23,7 +23,7 @@ spec:
         gold:  { rateLimit: { requests: 100, per: 1s } }
       policies:
         - ref: gwr-jwt@1
-          config: { issuer: https://login.example.com, audiences: [invoices] }
+          config: { issuer: https://login.example.com, audiences: [invoices], jwksUri: https://login.example.com/jwks }
         - ref: gwr-oas-validation@1            # takes the document from openapi (spec 008)
       routes:
         - path: /invoices

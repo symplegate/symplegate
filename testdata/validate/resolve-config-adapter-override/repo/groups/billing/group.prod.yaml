@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata: { group: billing, environment: prod }
+spec:
+  apis:
+    orders:
+      policies:
+        - { ref: limit@1, config: { requests: 5000000000, per: 1s } }

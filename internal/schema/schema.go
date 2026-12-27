@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"strings"
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -85,22 +84,21 @@ var compiled = sync.OnceValues(func() (*kindSchemas, error) {
 	return ks, nil
 })
 
-// Files returns the embedded schema files by name, e.g. group.json.
-func Files() (map[string][]byte, error) {
-	entries, err := fs.ReadDir(schemas.FS, schemas.Dir)
+// Files returns the embedded schemas of the kinds by file name, e.g.
+// group.json, and AdapterFiles those of the adapters, e.g. gwr.route.json.
+func Files() (map[string][]byte, error)        { return files(schemas.Dir) }
+func AdapterFiles() (map[string][]byte, error) { return files(schemas.AdapterDir) }
+
+func files(dir string) (map[string][]byte, error) {
+	entries, err := fs.ReadDir(schemas.FS, dir)
 	if err != nil {
 		return nil, err
 	}
-	files := map[string][]byte{}
+	out := map[string][]byte{}
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
-			continue
-		}
-		data, err := fs.ReadFile(schemas.FS, path.Join(schemas.Dir, e.Name()))
-		if err != nil {
+		if out[e.Name()], err = fs.ReadFile(schemas.FS, path.Join(dir, e.Name())); err != nil {
 			return nil, err
 		}
-		files[e.Name()] = data
 	}
-	return files, nil
+	return out, nil
 }

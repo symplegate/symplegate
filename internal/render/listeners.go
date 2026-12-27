@@ -1,7 +1,6 @@
 package render
 
 import (
-	"fmt"
 	"time"
 
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
@@ -17,10 +16,6 @@ import (
 // generatedDir is the directory in which the agent writes the files.
 const generatedDir = "/etc/envoy/generated/"
 
-// slotCount is the number of slots of a group without a longer chain (spec
-// 003, Slots).
-const slotCount = 32
-
 // The names under which Envoy knows its extensions.
 const (
 	managerFilter    = "envoy.filters.network.http_connection_manager"
@@ -31,7 +26,7 @@ const (
 // publicListener returns the listener for the clients. It has no policies:
 // it selects the group by the host.
 func (b *builder) publicListener(port, proxies uint32) *listener.Listener {
-	m := b.manager(ingressName)
+	m := b.manager(ingressName, ingressName)
 	m.UseRemoteAddress = wrapperspb.Bool(true)
 	m.XffNumTrustedHops = proxies
 	m.RequestHeadersTimeout = seconds(10)
@@ -53,8 +48,8 @@ func (b *builder) publicListener(port, proxies uint32) *listener.Listener {
 
 // groupListener returns the internal listener of a group. Its slots are empty
 // until a route fills them.
-func (b *builder) groupListener(name string) *listener.Listener {
-	m := b.manager(name)
+func (b *builder) groupListener(name, routes string, count int) *listener.Listener {
+	m := b.manager(name, routes)
 	m.UseRemoteAddress = wrapperspb.Bool(false)
 	m.OriginalIpDetectionExtensions = []*core.TypedExtensionConfig{{
 		Name: addressExtension,
@@ -67,8 +62,8 @@ func (b *builder) groupListener(name string) *listener.Listener {
 	m.CommonHttpProtocolOptions = &core.HttpProtocolOptions{MaxHeadersCount: wrapperspb.UInt32(110)}
 	m.MaxRequestHeadersKb = wrapperspb.UInt32(64)
 	var slots []*hcm.HttpFilter
-	for i := range slotCount {
-		slots = append(slots, b.filter(name, fmt.Sprintf("slot-%02d", i+1), &filterchain.FilterChainConfig{}))
+	for i := range count {
+		slots = append(slots, b.filter(name, slotName(i), &filterchain.FilterChainConfig{}))
 	}
 	m.HttpFilters = append(slots, m.HttpFilters...)
 	l := b.listener(name, m)
@@ -78,15 +73,15 @@ func (b *builder) groupListener(name string) *listener.Listener {
 
 // manager returns what the connection managers of both kinds of listeners
 // have in common.
-func (b *builder) manager(name string) *hcm.HttpConnectionManager {
+func (b *builder) manager(name, routes string) *hcm.HttpConnectionManager {
 	return &hcm.HttpConnectionManager{
 		StatPrefix: name,
 		RouteSpecifier: &hcm.HttpConnectionManager_Rds{Rds: &hcm.Rds{
-			RouteConfigName: name,
+			RouteConfigName: routes,
 			ConfigSource: &core.ConfigSource{
 				ResourceApiVersion: core.ApiVersion_V3,
 				ConfigSourceSpecifier: &core.ConfigSource_PathConfigSource{PathConfigSource: &core.PathConfigSource{
-					Path: generatedDir + routesFile(name),
+					Path: generatedDir + routesFile(routes),
 				}},
 			},
 		}},

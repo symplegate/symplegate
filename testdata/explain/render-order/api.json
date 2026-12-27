@@ -1,0 +1,100 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:orders",
+          "labels": {
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "web"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "pages",
+                  "definition": "pages@1.0.0",
+                  "directions": [
+                    "request",
+                    "response"
+                  ],
+                  "phase": {
+                    "request": "custom",
+                    "response": "pre-client"
+                  },
+                  "config": {
+                    "allowOrigins": [
+                      "https://shop.example.com"
+                    ]
+                  },
+                  "capabilities": [],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:orders",
+                      "file": "groups/billing/group.yaml",
+                      "line": 11
+                    }
+                  ],
+                  "configSources": {
+                    "allowOrigins": 0
+                  }
+                },
+                {
+                  "id": "web",
+                  "definition": "web@1.0.0",
+                  "directions": [
+                    "request",
+                    "response"
+                  ],
+                  "phase": {
+                    "request": "pre-auth",
+                    "response": "post-upstream"
+                  },
+                  "config": {
+                    "allowOrigins": [
+                      "https://shop.example.com"
+                    ]
+                  },
+                  "capabilities": [],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "web",
+                      "file": "platform/policy-bindings/web.yaml",
+                      "line": 9
+                    }
+                  ],
+                  "configSources": {
+                    "allowOrigins": 0
+                  }
+                }
+              ],
+              "request": [
+                "web",
+                "pages"
+              ],
+              "response": [
+                "web",
+                "pages"
+              ]
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

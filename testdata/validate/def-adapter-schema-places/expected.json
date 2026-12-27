@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/faults.yaml",
+      "line": 7,
+      "column": 18,
+      "message": "interface.directions[0]: the adapter gwr.soap_fault acts only on the response"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/faults.yaml",
+      "line": 9,
+      "column": 49,
+      "message": "interface.configSchema.properties.version: the adapter gwr.soap_fault does not know this property; it knows: none"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit.yaml",
+      "line": 14,
+      "column": 22,
+      "message": "interface.configSchema.properties.per.type: the adapter envoy.filters.http.local_ratelimit accepts only string"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/limit.yaml",
+      "line": 16,
+      "column": 9,
+      "message": "interface.configSchema.properties.burstt: the adapter envoy.filters.http.local_ratelimit does not know this property; it knows: burst, per, requests"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 4
+  }
+}

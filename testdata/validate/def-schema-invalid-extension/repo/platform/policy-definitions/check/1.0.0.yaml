@@ -17,5 +17,6 @@ spec:
         d: { type: string, x-from: api.openapi }
         e: { type: string, x-type: duration, x-from: api.wsdl }
   implementation:
-    type: envoy
-    filter: envoy.filters.http.example
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

@@ -198,7 +198,7 @@ spec:
         gold:  { rateLimit: { requests: 100, per: 1s } }
       policies:
         - ref: gwr-jwt@1
-          config: { issuer: https://login.example.com, audiences: [invoices] }
+          config: { issuer: https://login.example.com, audiences: [invoices], jwksUri: https://login.example.com/jwks }
         - ref: gwr-oas-validation@1        # takes the document from openapi (spec 008)
       routes:
         - path: /invoices
@@ -657,7 +657,7 @@ gwr schema export <dir>
 - `--strict` treats warnings as errors for the exit code; labels and counts stay the same.
 - `--now` must be a date in the form `YYYY-MM-DD` that exists in the calendar.
 - `--base <dir>` names a directory with the state before the change, for rules that compare (spec 008). It must be a readable directory; until spec 008 it has no other effect.
-- `gwr schema export` writes one JSON Schema file per kind into `<dir>`. These are the same schemas `validate` uses. The files are named by the kind in lower case (`group.json`, `groupoverride.json`, `contract.json`, `environment.json`, `policydefinition.json`, `policy.json`, `policybinding.json`, `exemption.json`, `labeldefinition.json`, `ruleset.json`, `gateway.json`, `gatewayoverride.json`) and refer to each other with relative `$ref`. A date is checked with `format: date`; a validator gives the result of `validate` only with format assertion enabled, and without it checks the form `YYYY-MM-DD` but not the calendar. `<dir>` is created if it does not exist; files of these names are overwritten, other files stay. A missing `<dir>` argument or a directory that cannot be written is exit code 2.
+- `gwr schema export` writes one JSON Schema file per kind into `<dir>`. These are the same schemas `validate` uses. The files are named by the kind in lower case (`group.json`, `groupoverride.json`, `contract.json`, `environment.json`, `policydefinition.json`, `policy.json`, `policybinding.json`, `exemption.json`, `labeldefinition.json`, `ruleset.json`, `gateway.json`, `gatewayoverride.json`) and refer to each other with relative `$ref`. A date is checked with `format: date`; a validator gives the result of `validate` only with format assertion enabled, and without it checks the form `YYYY-MM-DD` but not the calendar. `<dir>` is created if it does not exist; files of these names are overwritten, other files stay. It also writes the schema of the configuration of every adapter with an `implementation.filter` to `<dir>/adapters/<filter>.json`, e.g. `adapters/envoy.filters.http.jwt_authn.json` (spec 003) (decided, Andreas, 2026-12-27). A missing `<dir>` argument or a directory that cannot be written is exit code 2.
 
 ### Scope and context
 

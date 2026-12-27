@@ -1,0 +1,60 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "open"
+    "virtual_hosts":
+      - "domains":
+          - "status.example.com"
+        "name": "open---status"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.*"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "open:status"
+            "name": "open:status default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---open---status"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-ip-allow-list"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
+                    "rules":
+                      "action": "DENY"
+                      "policies":
+                        "gwr-ip-allow-list/allow":
+                          "permissions":
+                            - "any": true
+                          "principals":
+                            - "not_id":
+                                "or_ids":
+                                  "ids":
+                                    - "remote_ip":
+                                        "address_prefix": "10.0.0.0"
+                                        "prefix_len": 8
+                                    - "remote_ip":
+                                        "address_prefix": "::ffff:10.0.0.0"
+                                        "prefix_len": 104
+          "slot-02":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-size-limit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
+                    "max_request_bytes": 10485760
