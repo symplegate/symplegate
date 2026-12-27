@@ -1,0 +1,66 @@
+# 012 Tasks
+
+Work through in order. Tick off each task when its check passes. The groups Scaffold to Workflow can be done now; Pages follows the features.
+
+## Scaffold
+
+- [ ] `site/` with `hugo.yaml`, the theme as a vendored Hugo module, logo, `custom.css`; Hugo in `.tool-versions`; `make site`, `make site-serve`
+- [ ] FlexSearch and Mermaid as files in `assets/js/vendor/`, with their versions
+- [ ] Home page
+- [ ] The areas Docs, Policies and Reference with their sidebars
+- [ ] Outlines with `draft: true` for every page of the spec
+- [ ] Shortcode that lists the published pages of a section
+
+## Checks
+
+- [ ] Build without network access and without warnings
+- [ ] Internal links
+- [ ] No other host
+- [ ] No draft in the default build
+
+## Generated data
+
+- [ ] `internal/sitedata` and `make site-data` for commands; shortcode for options
+- [ ] The same for kinds; shortcode for fields
+- [ ] `description` for every property of the JSON Schemas (spec 001)
+- [ ] The same for findings, with severity and meaning in the registry (spec 001)
+- [ ] The same for policies, once `catalog/` exists
+- [ ] Completeness test for kinds, commands, codes and policies
+- [ ] The JSON Schemas below `/schemas/v1alpha1/`
+
+## Examples
+
+- [ ] `site/examples/` with the sample organization
+- [ ] Shortcodes `example` and `output`
+- [ ] Test that runs the commands and compares the outputs
+
+## Workflow
+
+- [ ] `site.yml`: build and checks on pull requests and on `main`
+- [ ] Deploy job behind `PAGES_DEPLOY`
+
+## Pages that can be written now
+
+- [ ] Overview: What is Gatewright, How it works, Terms, Project status
+- [ ] Get started: Install gwr, Validate your first configuration
+- [ ] Concepts: Configuration and inputs; Groups, APIs and clients; Contracts and plans; Policies; How policies are enforced; Environments and overrides
+- [ ] Guides for API teams: Set values per environment, Approve and manage access, See which policies apply to an API, Fix validation findings
+- [ ] Guides for client teams: Register a client, Request access to an API
+- [ ] Guides for platform teams: Set up a configuration repository, Require and forbid policies, Restrict labels, Grant exemptions
+- [ ] Write your own policies: Choose how to build a policy, Write a policy definition
+- [ ] Reference: `gwr validate`, `gwr explain`, `gwr gateway list`, `gwr schema export`; the kinds of specs 001 and 002; Findings; JSON Schemas
+
+## Pages with their features
+
+- [ ] Spec 003: the policy pages, Gateway error responses, Log formats, Custom policy contract, `gwr render`, How a request passes the gateway, the guides that use policies
+- [ ] Spec 004: Agent, Secrets and credentials, Operate a gateway
+- [ ] Spec 005: Bundle format, `gwr bundle`, `gwr push`, From Git to the gateway, Roll back a change
+- [ ] Spec 007: Signatures and trust, Sign and verify bundles
+- [ ] Spec 010: `gwr-oas-validation`, `gwr-wsdl-validation`, Validate requests against OpenAPI or WSDL, Build a policy as a service
+- [ ] Spec 011: `Gateway`, `GatewayOverride`, `gwr workload render`, Gateways and workloads, Define gateways, Deploy to Kubernetes, the two tutorials with a gateway
+- [ ] V1, specs 008 and 009: API governance, `Ruleset`, Set rules for API definitions, Deprecate and retire an API
+
+## Publishing
+
+- [ ] Pages site with the source "GitHub Actions", `PAGES_DEPLOY` set, when the repository is public
+- [ ] V1: versions per release
