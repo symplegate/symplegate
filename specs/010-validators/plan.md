@@ -6,13 +6,13 @@ How the validators and the library for local `ext_proc` services are built. The 
 
 | Purpose | Library | Notes |
 | --- | --- | --- |
-| `ext_proc` protocol | `github.com/envoyproxy/go-control-plane/envoy` v1.40.0, `google.golang.org/grpc` v1.86.0 | the API types are already used by the renderer (spec 003) |
+| `ext_proc` protocol | `github.com/envoyproxy/go-control-plane/envoy` v1.40.0, `google.golang.org/grpc` v1.84.0 | the API types are already used by the renderer (spec 003). The statements marked tested used grpc v1.86.0, which requires a pre-release of go-control-plane after v1.40.0; the end-to-end tests repeat them with v1.84.0 |
 | OpenAPI | `github.com/getkin/kin-openapi` v0.154.0 | MIT; `oasdiff` (spec 008) uses it too, so `gwr` contains it anyway |
 | JSON syntax | `encoding/json/jsontext` | standard library of Go 1.27; refuses duplicate names, invalid UTF-8, unpaired surrogates, a byte order mark (tested) |
 | XSD | `github.com/jacoelho/xsd` v0.7.8 | decided, open decision 10; version pinned; needs Go 1.27 |
 | XML tokens | `github.com/jacoelho/xsd/pkg/xmlstream` | the same reader the XSD check uses, so both passes read a message in the same way; tokens have byte offsets |
 | Multipart | `mime/multipart` with `NextRawPart` | standard library |
-| Metrics | `github.com/prometheus/client_golang` | as in the agent |
+| Metrics | `github.com/prometheus/client_golang` v1.25.0 | the agent will use it as well (spec 004) |
 
 `go.mod` moves to `go 1.27.0` with the first task. The validators do not link `gwr`, the agent or the renderer.
 
@@ -24,10 +24,12 @@ cmd/gwr-wsdl-validation/main.go
 build/gwr-oas-validation/Dockerfile  # static binary on a distroless base, non-root
 build/gwr-wsdl-validation/Dockerfile
 internal/extproc/
-  server.go        # gRPC on the Unix socket, start and stop, HTTP endpoints
+  policy.go        # what a policy implements; violations, detail, verdict
+  server.go        # Main, Run: gRPC on the Unix socket, start and stop, HTTP endpoints, budget metrics
   stream.go        # one request: collect, hold, verdict, return, pass on in report mode
+  answer.go        # the rejection with detail and Retry-After
   config.go        # x-gwr-config, cache by hash
-  budget.go        # weighted semaphore for the two shares
+  budget.go        # the two shares; a waiter that fits is not held back by a larger one
   documents.go     # cache by path, polling, one load per document
   log.go metrics.go
 internal/oas/
@@ -52,13 +54,20 @@ test/e2e/validators/
 
 ```go
 // internal/extproc
-type Policy interface {
-    // Load parses a document; it is called once per path.
-    Load(path string) (Document, error)
+type Configure func(*policylog.Document) (Instance, error) // once per document
+
+type Instance interface {
+    Report() bool // mode report
     // Cost returns the bytes the check will hold, or a violation found while scanning.
-    Cost(req *Request) (int64, *Violation)
-    // Check runs after Cost was reserved.
-    Check(ctx context.Context, doc Document, config json.RawMessage, req *Request) []Violation
+    Cost(*Request) (int64, *Violation)
+    // Check runs after Cost was reserved; ctx ends with the time limit.
+    Check(context.Context, *Request) (Outcome, error)
+}
+
+type Outcome struct {
+    Violations []Violation // the first one decides
+    Total      int
+    Document, Operation string
 }
 
 type Violation struct {
@@ -74,7 +83,7 @@ type Schemas interface{ Validate(r io.Reader, max int64) []SchemaError }
 func CompileSchemas(sources []Source) (Schemas, error)
 ```
 
-The interface `Schemas` is the narrow internal interface of open decision 10.
+The interface `Schemas` is the narrow internal interface of open decision 10. The cache of documents adds a function that loads a document once per path; an instance names the path it needs.
 
 ## Notes on the implementation
 
@@ -82,7 +91,7 @@ The interface `Schemas` is the narrow internal interface of open decision 10.
 
 - Per request a small state machine: `collecting`, `checking`, `returning`, `passing` (report mode above the limit), `done`. In `passing`, the answer to the headers and the collected pieces are sent first, then every piece as it arrives.
 - Reading from the gRPC stream pauses while no body budget is free. This holds the client back (spec 003).
-- The body is kept as a list of the received pieces and joined once. The parts of an MTOM message are slices of it, no copies.
+- With `Content-Length` the pieces go into one slice of that size, and a single piece with the whole body stays as it is; without it, small pieces are merged into pieces of up to 64 KiB that grow with their bytes, and the pieces are joined once. The parts of an MTOM message are slices of it, no copies.
 - A timeout ends the wait for the verdict, not the goroutine. The XSD check ends early because its reader returns an error once the context is done. `kin-openapi` takes no context; the check runs to its end and keeps its reservation.
 - The rejection carries `dynamic_metadata: { gatewright: { detail } }`; the filter must list the namespace in `metadata_options.receiving_namespaces.untyped` (tested).
 

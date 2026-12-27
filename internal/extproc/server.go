@@ -1,0 +1,248 @@
+package extproc
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"math"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"runtime/debug"
+	"strconv"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	procv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"google.golang.org/grpc"
+)
+
+// SocketDir holds the sockets of the local services (spec 010, Contract with
+// the pod).
+const SocketDir = "/var/run/gwr/proc"
+
+// Options are what a service learns from the pod.
+type Options struct {
+	// Service is the name of the service, e.g. gwr-oas-validation-1-0-0.
+	Service string
+	// MemoryLimit is the limit of the container in bytes; all budgets follow
+	// from it.
+	MemoryLimit int64
+	// Listen is the address of /ready, /healthz and /metrics, e.g. :8091.
+	Listen string
+	// Socket is the path of the gRPC socket, SocketDir/<Service>.sock.
+	Socket string
+	// Version is the version of the image, for gwr_proc_build_info.
+	Version string
+}
+
+// serviceName is the form of a service name (spec 001).
+var serviceName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+// OptionsFromEnv reads the variables GWR_PROC_SERVICE,
+// GWR_PROC_MEMORY_LIMIT and GWR_PROC_LISTEN.
+func OptionsFromEnv(version string) (Options, error) {
+	o := Options{Service: os.Getenv("GWR_PROC_SERVICE"), Listen: os.Getenv("GWR_PROC_LISTEN"), Version: version}
+	if !serviceName.MatchString(o.Service) {
+		return o, errors.New("GWR_PROC_SERVICE is no service name")
+	}
+	limit, err := strconv.ParseInt(os.Getenv("GWR_PROC_MEMORY_LIMIT"), 10, 64)
+	if err != nil || limit <= 0 {
+		return o, errors.New("GWR_PROC_MEMORY_LIMIT is no number of bytes")
+	}
+	if o.Listen == "" {
+		return o, errors.New("GWR_PROC_LISTEN is empty")
+	}
+	o.MemoryLimit = limit
+	o.Socket = filepath.Join(SocketDir, o.Service+".sock")
+	return o, nil
+}
+
+// The shares of the memory limit (spec 010, Memory).
+const (
+	bodyShare  = 4 // a quarter for collected bodies
+	checkShare = 4 // a quarter for running checks
+	// goShare is what Go's soft memory limit leaves of the container's:
+	// a tenth, so the limit is 90 %.
+	goShare = 10
+)
+
+// configLimit is how many documents of instances the library keeps.
+const configLimit = 4096
+
+// The windows of gRPC. A stream that waits for the body budget reads nothing,
+// so gRPC holds at most its window for it, outside the budget; without a
+// fixed window it grows up to 16 MiB per stream (documented in the source,
+// bdp_estimator.go of grpc-go v1.84.0). The window of the connection only
+// bounds what is on its way: gRPC opens it again as the bytes arrive.
+const (
+	window     = 64 << 10
+	connWindow = 16 << 20
+)
+
+// stopTime is how long running streams and checks may go on after
+// SIGTERM. Kubernetes stops Envoy before the services, so streams have
+// mostly ended by then (spec 011). The tests shorten it.
+var stopTime = 10 * time.Second
+
+// listenSocket opens the socket; a test looks at /ready meanwhile.
+var listenSocket = listen
+
+// Main runs a service as the pod starts it: it reads the variables, sets
+// Go's soft memory limit and serves until SIGTERM. It returns the exit code.
+func Main(version string, configure Configure) int {
+	o, err := OptionsFromEnv(version)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	debug.SetMemoryLimit(goLimit(o.MemoryLimit))
+	if err := serve(o, configure, nil); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// goLimit is Go's soft memory limit for a container limit: 90 %.
+func goLimit(limit int64) int64 { return limit - limit/goShare }
+
+// serve runs the service until SIGTERM, or an interrupt when it runs by hand.
+func serve(o Options, configure Configure, web net.Listener) error {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	return run(ctx, o, configure, web)
+}
+
+// Run serves the policy until ctx ends. It returns once the service has
+// stopped. Unlike Main, it changes nothing for the whole process.
+func Run(ctx context.Context, o Options, configure Configure) error {
+	return run(ctx, o, configure, nil)
+}
+
+// run is Run with a listener for the HTTP endpoints, which the tests pass.
+func run(ctx context.Context, o Options, configure Configure, web net.Listener) error {
+	if o.MemoryLimit <= 0 {
+		return errors.New("no memory limit")
+	}
+	s := newServer(configure, o.MemoryLimit)
+	registry := prometheus.NewRegistry()
+	s.register(registry, o)
+
+	ready := &atomic.Bool{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ready", func(w http.ResponseWriter, _ *http.Request) {
+		if !ready.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	})
+	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
+	mux.Handle("GET /metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
+	web, err := listenWeb(o.Listen, web)
+	if err != nil {
+		return err
+	}
+	endpoints := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = endpoints.Serve(web) }()
+	defer func() { _ = endpoints.Close() }()
+
+	socket, err := listenSocket(o.Socket)
+	if err != nil {
+		return err
+	}
+	g := grpc.NewServer(grpc.MaxRecvMsgSize(math.MaxInt), grpc.StaticStreamWindowSize(window), grpc.StaticConnWindowSize(connWindow))
+	procv3.RegisterExternalProcessorServer(g, s)
+	served := make(chan error, 1)
+	go func() { served <- g.Serve(socket) }()
+	ready.Store(true)
+
+	select {
+	case err := <-served:
+		return fmt.Errorf("the gRPC server stopped: %w", err)
+	case <-ctx.Done():
+	}
+	ready.Store(false)
+	stopped := make(chan struct{})
+	go func() {
+		g.GracefulStop()
+		s.running.Wait() // checks that outlived their streams
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(stopTime):
+		g.Stop()
+	}
+	return nil
+}
+
+func newServer(configure Configure, limit int64) *server {
+	return &server{
+		configs: newConfigs(configure, configLimit),
+		bodies:  newBudget(limit / bodyShare),
+		checks:  newBudget(limit / checkShare),
+		observe: func(record) {},
+		now:     time.Now,
+	}
+}
+
+func listenWeb(address string, given net.Listener) (net.Listener, error) {
+	if given != nil {
+		return given, nil
+	}
+	l, err := net.Listen("tcp", address)
+	if err != nil {
+		return nil, fmt.Errorf("the endpoints cannot listen on %s: %w", address, err)
+	}
+	return l, nil
+}
+
+// listen opens the socket of the service. A socket file that an earlier
+// container left behind is removed first, and the socket gets mode 0660, so
+// that Envoy's group can connect (spec 010, Contract with the pod).
+func listen(path string) (net.Listener, error) {
+	switch info, err := os.Lstat(path); {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return nil, err
+	case info.Mode().Type() != fs.ModeSocket:
+		return nil, fmt.Errorf("%s is there and is no socket", path)
+	default:
+		if err := os.Remove(path); err != nil {
+			return nil, err
+		}
+	}
+	l, err := net.Listen("unix", path)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(path, 0o660); err != nil {
+		_ = l.Close()
+		return nil, err
+	}
+	return l, nil
+}
+
+// register adds the metrics of the library to a registry.
+func (s *server) register(r *prometheus.Registry, o Options) {
+	r.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+		Name: "gwr_proc_build_info", Help: "Always 1, with the service and its version.",
+		ConstLabels: prometheus.Labels{"service": o.Service, "version": o.Version},
+	}, func() float64 { return 1 }))
+	for name, b := range map[string]*budget{"body": s.bodies, "check": s.checks} {
+		labels := prometheus.Labels{"budget": name}
+		r.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "gwr_proc_reserved_bytes", Help: "Bytes reserved now.", ConstLabels: labels,
+		}, func() float64 { return float64(b.reserved()) }))
+		r.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "gwr_proc_budget_bytes", Help: "Size of the budget.", ConstLabels: labels,
+		}, func() float64 { return float64(b.size) }))
+	}
+}

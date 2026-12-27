@@ -5,19 +5,19 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 ## Library for local services
 
 - [x] `go 1.27.0` in `go.mod`, `.tool-versions` and CI
-- [ ] gRPC server on the Unix socket: `GWR_PROC_*` variables, removal of an old socket file, mode 0660, `/ready`, `/healthz`, `/metrics`, `SIGTERM`
-- [ ] Request stream: collect, hold the answer to the headers, return in pieces of 64 KiB with the end on its own, trailers, requests without body
-- [ ] `x-gwr-config` with cache, `context.maxRequestBytes`, `context.timeoutMs`
-- [ ] Budgets for bodies and checks, waiting, `policy_overloaded`, Go memory limit
-- [ ] Rejection with status, code and `detail`
-- [ ] Mode `report`: violations pass, bodies above the limit are passed on
+- [x] gRPC server on the Unix socket: `GWR_PROC_*` variables, removal of an old socket file, mode 0660, `/ready`, `/healthz`, `/metrics`, `SIGTERM`
+- [x] Request stream: collect, hold the answer to the headers, return in pieces of 64 KiB with the end on its own, trailers, requests without body
+- [x] `x-gwr-config` with cache, `context.maxRequestBytes`, `context.timeoutMs`
+- [x] Budgets for bodies and checks, waiting, `policy_overloaded`, Go memory limit
+- [x] Rejection with status, code and `detail`
+- [x] Mode `report`: violations pass, bodies above the limit are passed on
 - [ ] Documents: cache by path, polling, one load per document, removal, retry after an error, restriction to `/etc/gwr/files/`
 - [ ] Logs by the ground rule of spec 003: fields, levels, results, buffer, life cycle; metrics; the log test for custom policies
 
 ## Renderer (spec 003)
 
-- [ ] `allow_content_length_header` for definitions without `modifies-body`
-- [ ] `metadata_options` for `detail`, field `detail` in the error format
+- [x] `allow_content_length_header` for definitions without `modifies-body`
+- [x] `metadata_options` for `detail`, field `detail` in the error format
 
 ## OpenAPI
 
