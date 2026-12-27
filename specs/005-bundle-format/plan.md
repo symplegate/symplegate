@@ -8,7 +8,7 @@ How bundles are written, packed and pushed. The spec in [spec.md](spec.md) is au
 internal/bundle/          # manifest types, canonical JSON, file list and digests, path rules, schedule and effective state
 internal/bundle/pack      # reads and checks a rendered directory, findings BUNDLE_*
 internal/bundle/ocilayout # layer, OCI manifest and layout: Pack, Write, Bundle, Unpack
-internal/bundle/push      # order of the upload, tags, receipt; promotion check in V1
+internal/bundle/push      # checks before the upload, order of the requests, receipt; promotion check in V1
 internal/bundle/sign      # verification of signatures; gwr never signs (spec 007)
 internal/registry/        # client for one repository of a registry, credentials
 internal/registry/registrytest # registry and network in the process, for tests
@@ -21,6 +21,12 @@ cmd/gwr/                  # bundle and push commands
 The agent (spec 004) uses `internal/bundle` and `internal/bundle/ocilayout` to read and verify bundles and to compute the effective state at an instant, so producer and consumer share one implementation of the format.
 
 `internal/bundle` depends on nothing but the standard library, `internal/canonical` and the comparison of versions in `golang.org/x/mod/semver`; `make guard-imports` holds this. It finds placeholders without a YAML library: every string of canonical YAML stands on one line in double quotes, and `canonical.Strings` accepts nothing but what the writer writes. A test compares what it finds in changed texts with a YAML library.
+
+## Network
+
+`push` is the only command that can open a socket. What needs the network is reached only from `cmd/gwr/push.go`. `make guard-imports` builds `gwr` a second time, with a `push.go` that does nothing in its place. This `gwr` holds the code of every other command. It must not import `net/http` or `crypto/tls`, and it must not link a function that opens a socket. If another file needs something from `push.go` besides `newPushCommand`, the build fails. The guard does not see what `push.go` and its packages do when `gwr` starts; the trace of the tests does (spec 001, plan, CI) (decided, Andreas, 2026-12-27).
+
+No command of `gwr` starts a program, not even `push`. The guard therefore keeps `os/exec`, `plugin`, `golang.org/x/sys`, `golang.org/x/net`, cgo and assembly out of the whole binary, and no binary links a function that starts a program (decided, Andreas, 2026-12-27).
 
 ## Schedule
 
@@ -58,5 +64,6 @@ The renderer gets the resolved slices from spec 002 and renders them one after t
 - **Bundle tests:** the test in `cmd/gwr` packs every directory `testdata/render/<case>/<run>.out` twice with the revision `3f2c1ab9e0d4`, compares the two layouts and unpacks the layer again. `testdata/bundle/digests.txt` has one line per run with its digest. A second reader in the test uses only the standard library and checks criterion 5. A digest changes with the Go release, because the compression does; a failing comparison therefore prints the Go version (decided, Andreas, 2026-12-27).
 - **Findings of `gwr bundle`:** a table test changes a copy of `testdata/render/schedule/billing.out`. Its reports stand in `testdata/bundle/findings.txt`, one part per case, and every code of `gwr bundle` has a case with only that code. `make golden-update` rewrites both files (decided, Andreas, 2026-12-27).
 - **Registry tests** use a small registry of our own, `internal/registry/registrytest`, which `push`, the registry client and the signatures share. Faults, and what real registries do differently, are handlers around it. The client reaches it through a connection in the process (`net.Pipe`), also with TLS and HTTP/2. The tests thus use the real transport and open no socket (decided, Andreas, 2026-12-27).
+- **Findings of `gwr push`** stand in `testdata/push/findings.txt`, in the form of those of `gwr bundle`. Every case that `push` refuses before the first request also checks that the registry got none (decided, Andreas, 2026-12-27).
 - **Promotion tests** (V1) with receipts written by the test itself.
 - **No network:** `render` and `bundle` tests run with networking disabled, and CI runs both commands on the example that way. The step of CI that traces the sockets of `cmd/gwr` (spec 001, plan) also traces the tests of `internal/registry`. It allows no internet socket, also none on the loopback interface and no lookup of a name (decided, Andreas, 2026-12-27).
