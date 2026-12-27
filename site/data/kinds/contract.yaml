@@ -49,7 +49,7 @@ levels:
     type:
     - text: string
     required: true
-    description: The name of a plan of the API. Its rate limit applies to the client.
+    description: The name of a plan of the API. Its rate limit applies to the client on the routes that run gwr-contract-rate-limit.
   - name: environments
     type:
     - text: list of string

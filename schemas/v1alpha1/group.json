@@ -160,7 +160,7 @@
           "additionalProperties": { "$ref": "#/$defs/name" }
         },
         "plans": {
-          "description": "The plans of the API, keyed by name. A contract gives a client one plan, whose rate limit applies to that client.",
+          "description": "The plans of the API, keyed by name. A contract gives a client one plan. Its rate limit applies to that client on the routes that run gwr-contract-rate-limit.",
           "type": "object",
           "additionalProperties": {
             "type": "object",
