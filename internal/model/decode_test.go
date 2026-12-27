@@ -1,6 +1,7 @@
 package model
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -132,6 +133,18 @@ spec:
 	}
 	if g.APIs.Unknown || g.Clients.Unknown {
 		t.Error("the maps around it are unknown")
+	}
+}
+
+// The keys of the overrides that hold what a finding leaves out, at any depth.
+func TestDecodeOverridesOut(t *testing.T) {
+	c := decode(t, KindContract, `spec: {overrides: {a: 1, b: x, c: {d: {e: 1}}, f: [1, {g: 1}], h: [1]}}`,
+		"spec.overrides.b", "spec.overrides.c.d.e", "spec.overrides.f.1.g").(*Contract)
+	if want := map[string]bool{"b": true, "c": false, "f": false}; !maps.Equal(c.OverridesOut, want) {
+		t.Errorf("got %v, want %v", c.OverridesOut, want)
+	}
+	if c := decode(t, KindContract, `spec: {overrides: [1]}`).(*Contract); len(c.OverridesOut) > 0 {
+		t.Errorf("a list has %v", c.OverridesOut)
 	}
 }
 
