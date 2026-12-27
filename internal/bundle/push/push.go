@@ -35,23 +35,33 @@ func Check(file string, config []byte, hold bool) (*bundle.Manifest, []finding.F
 	if len(problems) == 0 {
 		problems = bundle.CheckFields(m)
 	}
-	var found []finding.Finding
-	for _, p := range problems {
-		found = append(found, at(file, pack.CodeFormat, p.Text))
-	}
+	found := formatted(file, problems)
 	if len(found) > 0 {
 		return nil, found
 	}
+	found = complete(file, m)
+	if m.Signature.Required && !hold {
+		found = append(found, at(file, codeSignature, fmt.Sprintf("the environment %s requires a signature: push with --hold, sign the digest and move the tag with --existing", m.Environment)))
+	}
+	return m, found
+}
+
+func formatted(file string, problems []bundle.Problem) (found []finding.Finding) {
+	for _, p := range problems {
+		found = append(found, at(file, pack.CodeFormat, p.Text))
+	}
+	return found
+}
+
+// complete returns what keeps a bundle out of every environment.
+func complete(file string, m *bundle.Manifest) (found []finding.Finding) {
 	if m.Partial {
 		found = append(found, at(file, codePartial, "a preview cannot be pushed"))
 	}
 	if m.Revision == "" {
 		found = append(found, at(file, codeRevision, "the manifest has no revision"))
 	}
-	if m.Signature.Required && !hold {
-		found = append(found, at(file, codeSignature, fmt.Sprintf("the environment %s requires a signature: push with --hold, sign the digest and move the tag with --existing", m.Environment)))
-	}
-	return m, found
+	return found
 }
 
 // maxManifest is the longest manifest of an artifact that is read, as in a

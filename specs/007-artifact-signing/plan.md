@@ -5,7 +5,7 @@ How signing and verification are built. The spec in [spec.md](spec.md) is author
 ## Packages
 
 ```text
-internal/trust/           # Environment.spec.trust: checks (built with spec 001), signer loading, mode per class
+internal/trust/           # Environment.spec.trust: checks (built with spec 001)
 internal/bundle/sign      # verify Sigstore bundles against keys, find the signatures of an artifact; no signing code; keyless identities with V1
 internal/bundle/sign/signtest  # signs as cosign does, for tests only
 internal/registry         # lists referrers for internal/bundle/sign (spec 005)
@@ -16,6 +16,8 @@ internal/workload/        # admission policy output, trust in the agent configur
 ```
 
 `gwr` and `gwr-agent` share `internal/trust` and `internal/bundle/sign`, so both verify the same way. The plans of specs 004 and 005 and the concept name the package `internal/bundle/sign`; it also verifies Wasm modules, status records and files. `internal/bundle` itself must not import it, because that package stays without dependencies (`make guard-imports`). `gwr` never signs (decided, open decision 20). The agent signs only its own status records (V1), with a key from the secret store, so neither binary needs KMS client libraries.
+
+`sign.Class` holds what an environment demands of one class: the mode, the signers with a key and the names of the keyless ones. `push` fills it from the `Environment`, the agent from `GWR_AGENT_CONFIG`. Its method decides for both what a missing or a wrong signature means under each mode, so that the two locks cannot drift apart (decided, Andreas, 2026-12-27).
 
 `internal/bundle/sign` depends on nothing but the standard library, and `make guard-imports` holds this. It reads artifacts through an interface that the registry client implements, and with spec 004 the OCI layout (decided, Andreas, 2026-12-27).
 

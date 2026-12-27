@@ -347,8 +347,8 @@ func TestPushExitCode2(t *testing.T) {
 		want string
 	}
 	tests := []test{
-		{"no layout", []string{"--format", "xml"}, "gwr: push needs the directory that gwr bundle wrote"},
-		{"an empty layout", []string{"", "--to", pushTo}, "gwr: push needs the directory that gwr bundle wrote"},
+		{"no layout", []string{"--format", "xml"}, "gwr: push needs the directory that gwr bundle wrote, or --existing with a tag"},
+		{"an empty layout", []string{"", "--to", pushTo}, "gwr: push needs the directory that gwr bundle wrote, or --existing with a tag"},
 		{"two layouts", []string{"bundle", "b", "--format", "xml"}, "gwr: unexpected second argument: name the repository with --to"},
 		{"an unknown option", []string{"bundle", "--to", pushTo, "--wait"}, "gwr: unknown flag: --wait"},
 		{"promotion", []string{"bundle", "--to", pushTo, "--promoted-from", "x"}, "gwr: unknown flag: --promoted-from"},
