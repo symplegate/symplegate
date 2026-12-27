@@ -12,8 +12,8 @@ type Document struct {
 	Context Context         `json:"context"`
 	Config  json.RawMessage `json:"config"`
 	// Contracts are those of the API, nil if the definition does not need
-	// them.
-	Contracts []Contract `json:"contracts,omitempty"`
+	// them, which is not the same as an API without contracts.
+	Contracts []Contract `json:"contracts,omitzero"`
 }
 
 // Context names the instance.
@@ -44,5 +44,5 @@ type Contract struct {
 	Status   string `json:"status"` // active or suspended
 	// SecretHashes are there if the definition needs them. An empty list
 	// denies the client.
-	SecretHashes []string `json:"secretHashes,omitempty"`
+	SecretHashes []string `json:"secretHashes,omitzero"`
 }

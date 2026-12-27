@@ -35,9 +35,13 @@ func sender(changed func(string) string, answered func(Answer) Answer) Send {
 		if v.Message == "" {
 			v.Message = "a reason"
 		}
-		l.Verdict(r, v, c.Effect, time.Millisecond)
+		effect := ""
+		if v.Result == policylog.Failed {
+			effect = map[string]string{"deny": policylog.EffectDenied, "allow": policylog.EffectPassed}[d.Context.OnFailure]
+		}
+		l.Verdict(r, v, effect, time.Millisecond)
 		answer := Answer{v.Status, v.Code}
-		if c.Effect == policylog.EffectPassed {
+		if v.Status == 0 || effect == policylog.EffectPassed {
 			answer = Answer{}
 		}
 		return []byte(changed(out.String())), answered(answer), nil
@@ -53,10 +57,11 @@ var results = []policylog.Result{policylog.Passed, policylog.Rejected, policylog
 var cases = []Case{
 	{Name: "pass", Want: policylog.Pass("", nil)},
 	{Name: "reject", Direction: "response", Want: policylog.Reject(403, "no_contract", "", nil)},
-	{Name: "report", Want: policylog.Verdict{Result: policylog.Reported}},
+	{Name: "report", Want: policylog.Verdict{Result: policylog.Reported, Status: 400, Code: "request_invalid"}},
 	{Name: "unchecked", Want: policylog.Verdict{Result: policylog.Unchecked}},
 	{Name: "deny", Want: policylog.Fail(""), Effect: policylog.EffectDenied},
-	{Name: "allow", Want: policylog.Fail(""), Effect: policylog.EffectPassed},
+	{Name: "allow", Want: policylog.Fail(""), Effect: policylog.EffectPassed, OnFailure: "allow"},
+	{Name: "overloaded", Want: policylog.Verdict{Result: policylog.Failed, Code: policylog.OverloadedCode}, Effect: policylog.EffectDenied},
 }
 
 // Every rule of the log, broken once, is noticed.
@@ -91,6 +96,12 @@ func TestProblems(t *testing.T) {
 		"ID of a step":          {reject, "debug", replace(`"requestId":"1e639755-0000-4000-8000-000000000000",`, ""), Answer{403, "no_contract"}, "requestId is missing"},
 		"another direction":     {reject, "info", replace(`"response"`, `"request"`), Answer{403, "no_contract"}, "wrong names, IDs or time"},
 		"another form of time":  {reject, "info", replace(`Z","level"`, `+00:00","level"`), Answer{403, "no_contract"}, "wrong names, IDs or time"},
+		"an event of its own":   {reject, "info", func(s string) string { return s + `{"level":"error","event":"request_seen"}` }, Answer{403, "no_contract"}, "no event of the spec"},
+		"an empty line of JSON": {reject, "error", func(s string) string { return s + "{}" }, Answer{403, "no_contract"}, "a line of the level "},
+		"an unknown level":      {reject, "info", func(s string) string { return s + `{"level":"trace","event":"started"}` }, Answer{403, "no_contract"}, "a line of the level trace"},
+		"a step above debug":    {reject, "debug", replace(`"debug","event":"policy_step"`, `"warning","event":"policy_step"`), Answer{403, "no_contract"}, "a step at the level warning"},
+		"no runtime":            {reject, "info", replace(`"runtime":"sha256:00"`, `"runtime":""`), Answer{403, "no_contract"}, "wrong names, IDs or time"},
+		"answer to a report":    {cases[2], "info", same, Answer{0, "request_invalid"}, "the answer is {0 request_invalid}, want {0 }"},
 		"another answer":        {reject, "info", same, Answer{403, "x"}, "the answer is {403 x}, want {403 no_contract}"},
 		"no answer":             {deny, "info", same, Answer{}, "the answer is {0 }, want {503 policy_unavailable}"},
 		"answer to what passed": {pass, "info", same, Answer{503, "policy_unavailable"}, "the answer is"},
@@ -103,7 +114,7 @@ func TestProblems(t *testing.T) {
 		}
 	}
 	// Any other value of a field that the case fixes is noticed.
-	for _, field := range []string{`"policy":"tested"`, `"version":"1.2.3"`, `"id":"instance"`, `"route":"billing:invoices default"`, `"traceId":"4bf92f3577b34da6a3ce929d0e0e4736"`,
+	for _, field := range []string{`"gateway":"main"`, `"environment":"test"`, `"group":"billing"`, `"api":"billing:invoices"`, `"type":"wasm"`, `"policy":"tested"`, `"version":"1.2.3"`, `"id":"instance"`, `"route":"billing:invoices default"`, `"traceId":"4bf92f3577b34da6a3ce929d0e0e4736"`,
 		`"requestId":"1e639755-0000-4000-8000-000000000000"`, `"correlationId":"1e639755-0000-4000-8000-000000000000"`, `"code":"no_contract"`, `"status":403`} {
 		name, _, _ := strings.Cut(field, ":")
 		other := name + `:"other"`

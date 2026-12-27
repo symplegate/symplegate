@@ -122,14 +122,30 @@ func (l *Log) write(line Line) {
 	if !l.Context.LogLevel.Writes(line.Level) {
 		return
 	}
-	out, err := json.Marshal(line)
-	if err != nil {
-		// The text of the error could name a value.
+	out, failed := encode(line)
+	if failed != nil {
+		// Its text could name a value.
 		line.Data = nil
-		line.Message = strings.TrimSpace(line.Message + fmt.Sprintf(" (data left out: %T)", err))
-		out, _ = json.Marshal(line)
+		line.Message = strings.TrimSpace(line.Message + fmt.Sprintf(" (data left out: %T)", failed))
+		out, _ = encode(line)
 	}
 	l.Write(line.Level, out)
+}
+
+// encode returns a line as JSON, or the error or the panic with which its data
+// ended that. What is wrong with a line does not change what becomes of a
+// request.
+func encode(line Line) (out []byte, failed any) {
+	defer func() {
+		if r := recover(); r != nil {
+			failed = r
+		}
+	}()
+	out, err := json.Marshal(line)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // CorrelationID returns the ID that the client sent, or that of the request

@@ -51,7 +51,9 @@ func (r Result) Level() Level {
 // value of the request.
 type Verdict struct {
 	Result Result
-	// Status and Code are the answer to the client if the policy rejects.
+	// Status and Code are the answer to the client if the policy rejects. A
+	// violation that is only reported has the code of that answer, and a
+	// failure can have OverloadedCode.
 	Status  int
 	Code    string
 	Message string
@@ -62,6 +64,7 @@ type Verdict struct {
 const (
 	UnavailableStatus = 503
 	UnavailableCode   = "policy_unavailable"
+	OverloadedCode    = "policy_overloaded" // no memory became free in time
 )
 
 // Pass lets the request go on.
@@ -79,15 +82,24 @@ func Fail(message string) Verdict {
 	return Verdict{Result: Failed, Status: UnavailableStatus, Code: UnavailableCode, Message: message}
 }
 
-// Checked returns the verdict that counts: only a rejection has an answer of
-// its own, and what is no valid verdict is a failure.
+// Checked returns the verdict that counts: only a rejection chooses its
+// answer, and what is no valid verdict is a failure.
 func (v Verdict) Checked() Verdict {
 	switch v.Result {
-	case Passed, Reported, Unchecked:
+	case Passed, Unchecked:
 		v.Status, v.Code = 0, ""
 		return v
+	case Reported:
+		v.Status = 0
+		if !validCode(v.Code) {
+			v.Code = ""
+		}
+		return v
 	case Failed:
-		v.Status, v.Code = UnavailableStatus, UnavailableCode
+		v.Status = UnavailableStatus
+		if v.Code != OverloadedCode {
+			v.Code = UnavailableCode
+		}
 		return v
 	case Rejected:
 		if v.Status >= 400 && v.Status <= 599 && validCode(v.Code) {

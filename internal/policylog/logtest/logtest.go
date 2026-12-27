@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/andreaseri/gatewright/internal/policylog"
@@ -27,8 +28,9 @@ type Case struct {
 	Body      string
 	// Want is the verdict. Message and Data are not compared.
 	Want policylog.Verdict
-	// Effect is what becomes of the message if the policy fails.
-	Effect string
+	// Effect is what becomes of the message if the policy fails, and OnFailure
+	// what its definition says about that, deny if empty.
+	Effect, OnFailure string
 }
 
 // Answer is what the client gets from the policy, zero if the message passes.
@@ -46,6 +48,13 @@ type Send func(document []byte, c Case, r policylog.Request) (log []byte, answer
 
 // levels is the table of the spec, on purpose not taken from policylog.
 var levels = map[policylog.Result]policylog.Level{"passed": "info", "rejected": "warning", "reported": "warning", "unchecked": "warning", "failed": "error"}
+
+// lifeCycle are the events of the lines that belong to no message, and types
+// the kinds of custom policies.
+var (
+	lifeCycle = []string{"started", "config_loaded", "config_failed", "document_loaded", "document_failed", "stopped"}
+	types     = []string{"wasm", "extProc", "extAuthz"}
+)
 
 // required are the fields that every line for a request has.
 var required = []string{"time", "level", "event", "gateway", "environment", "group", "api", "route", "direction", "policy", "version", "id", "type", "runtime", "requestId", "correlationId", "traceId"}
@@ -93,16 +102,21 @@ func (c Case) problems(level policylog.Level, send Send) (out []string) {
 	if c.Config == "" {
 		c.Config = "{}"
 	}
-	document, err := json.Marshal(policylog.Document{Config: json.RawMessage(c.Config), Contracts: c.Contracts, Context: policylog.Context{
+	if c.OnFailure == "" {
+		c.OnFailure = "deny"
+	}
+	context := policylog.Context{
 		Gateway: "main", Environment: "test", Group: "billing", API: "billing:invoices", Definition: "tested@1.2.3", ID: "instance",
-		Directions: []string{c.Direction}, LogLevel: level, TimeoutMs: 500, OnFailure: "deny", MaxRequestBytes: 1 << 20, MaxResponseBytes: 1 << 20}})
+		Directions: []string{c.Direction}, LogLevel: level, TimeoutMs: 500, OnFailure: c.OnFailure, MaxRequestBytes: 1 << 20, MaxResponseBytes: 1 << 20,
+	}
+	document, err := json.Marshal(policylog.Document{Config: json.RawMessage(c.Config), Contracts: c.Contracts, Context: context})
 	if err != nil {
 		bad("the configuration is no JSON: %v", err)
 		return out
 	}
 	r := policylog.Request{
 		Route: "billing:invoices default", RequestID: "1e639755-0000-4000-8000-000000000000",
-		CorrelationID: Marker, Traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+		CorrelationID: Marker, Traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-" + Marker,
 	}
 	log, answer, err := send(document, c, r)
 	if err != nil {
@@ -113,7 +127,11 @@ func (c Case) problems(level policylog.Level, send Send) (out []string) {
 	if c.Effect == policylog.EffectPassed {
 		want.Status, want.Code = 0, ""
 	}
-	if a := (Answer{want.Status, want.Code}); answer != a {
+	a := Answer{want.Status, want.Code}
+	if want.Status == 0 {
+		a = Answer{} // the code of a violation that is only reported is in the line alone
+	}
+	if answer != a {
 		bad("the answer is %v, want %v", answer, a)
 	}
 	if bytes.Contains(log, []byte("MARKER")) {
@@ -132,11 +150,15 @@ func (c Case) problems(level policylog.Level, send Send) (out []string) {
 			bad("no line of the form of the spec: %s", raw)
 			continue
 		}
-		if !level.Writes(line.Level) {
+		if !line.Level.Valid() || !level.Writes(line.Level) {
 			bad("a line of the level %s at the level %s: %s", line.Level, level, raw)
 		}
+		if slices.Contains(lifeCycle, line.Event) {
+			continue
+		}
 		if line.Event != "policy" && line.Event != "policy_step" {
-			continue // the life cycle
+			bad("no event of the spec: %s", raw)
+			continue
 		}
 		for _, name := range required {
 			if fields[name] == nil {
@@ -144,10 +166,15 @@ func (c Case) problems(level policylog.Level, send Send) (out []string) {
 			}
 		}
 		if line.Policy != "tested" || line.Version != "1.2.3" || line.ID != "instance" || line.Direction != c.Direction || line.Route != r.Route ||
+			line.Gateway != context.Gateway || line.Environment != context.Environment || line.Group != context.Group || line.API != context.API ||
+			!slices.Contains(types, line.Type) || line.Runtime == "" ||
 			line.RequestID != r.RequestID || line.CorrelationID != r.RequestID || line.TraceID != "4bf92f3577b34da6a3ce929d0e0e4736" || !timeForm.MatchString(line.Time) {
 			bad("wrong names, IDs or time: %s", raw)
 		}
 		if line.Event == "policy_step" {
+			if line.Level != policylog.Debug {
+				bad("a step at the level %s: %s", line.Level, raw)
+			}
 			continue
 		}
 		verdicts++

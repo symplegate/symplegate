@@ -74,6 +74,8 @@ func TestChecked(t *testing.T) {
 		{Pass("m", 1), Pass("m", 1)},
 		{Verdict{Result: Passed, Status: 403, Code: "x"}, Pass("", nil)},
 		{Verdict{Result: Reported, Status: 200}, Verdict{Result: Reported}},
+		{Verdict{Result: Reported, Status: 400, Code: "request_invalid"}, Verdict{Result: Reported, Code: "request_invalid"}},
+		{Verdict{Result: Reported, Code: "No Code"}, Verdict{Result: Reported}},
 		{Verdict{Result: Unchecked, Code: "x"}, Verdict{Result: Unchecked}},
 		{Reject(400, code, "m", 1), Reject(400, code, "m", 1)},
 		{Reject(599, "a_9", "", nil), Reject(599, "a_9", "", nil)},
@@ -87,6 +89,8 @@ func TestChecked(t *testing.T) {
 		{Reject(403, code+"a", "", nil), Fail(invalid)},
 		{Fail("m"), Verdict{Result: Failed, Status: 503, Code: "policy_unavailable", Message: "m"}},
 		{Verdict{Result: Failed, Message: "m"}, Fail("m")},
+		{Verdict{Result: Failed, Code: "policy_overloaded", Message: "m"}, Verdict{Result: Failed, Status: 503, Code: "policy_overloaded", Message: "m"}},
+		{Verdict{Result: Failed, Status: 400, Code: "x", Message: "m"}, Fail("m")},
 		{Verdict{}, Fail(none)},
 		{Verdict{Result: "ok"}, Fail(none)},
 	} {
@@ -99,6 +103,10 @@ func TestChecked(t *testing.T) {
 type secret struct{}
 
 func (secret) MarshalJSON() ([]byte, error) { return nil, errors.New("MARKER") }
+
+type bomb struct{}
+
+func (bomb) MarshalJSON() ([]byte, error) { panic("MARKER") }
 
 // The lines have the fields of the spec in its order, and never the text of
 // an error that could hold a value.
@@ -117,6 +125,8 @@ func TestLines(t *testing.T) {
 	l.Step(r, "operation found", nil)
 	l.Event(Info, "started", "", map[string]string{"build": "1"})
 	l.Event(Info, "started", "x", secret{})
+	l.Event(Info, "started", "x", bomb{})
+	l.Verdict(Request{RequestID: id}, Verdict{Result: Reported, Code: "request_invalid", Message: "m"}, "", 0)
 	who := `"gateway":"main","environment":"prod","group":"billing","api":"billing:invoices",`
 	policy := `"policy":"gwr-oas-validation","version":"1.0.0","id":"oas","type":"extProc","runtime":"gwr-oas-validation-1-0-0"`
 	ids := `"clientId":"orders-app","plan":"gold","requestId":"` + id + `","correlationId":"order-4711","traceId":"` + trace + `"`
@@ -127,6 +137,8 @@ func TestLines(t *testing.T) {
 		`"level":"debug","event":"policy_step","message":"operation found",` + who + `"route":"billing:invoices POST /invoices","direction":"request",` + policy + `,` + ids + `}`,
 		`"level":"info","event":"started",` + who + policy + `,"data":{"build":"1"}}`,
 		`"level":"info","event":"started","message":"x (data left out: *json.MarshalerError)",` + who + policy + `}`,
+		`"level":"info","event":"started","message":"x (data left out: string)",` + who + policy + `}`,
+		`"level":"warning","event":"policy","result":"reported","message":"m",` + who + policy + `,"requestId":"` + id + `","correlationId":"` + id + `","code":"request_invalid","durationMs":0}`,
 	}
 	for i, line := range got {
 		if line != `{"time":"2026-12-23T15:05:11.482Z",`+want[i] {
@@ -135,6 +147,22 @@ func TestLines(t *testing.T) {
 	}
 	if len(got) != len(want) {
 		t.Errorf("got %d lines", len(got))
+	}
+}
+
+// An API without contracts, and a client without a secret, are in a document;
+// what the definition does not need is not.
+func TestEmptyLists(t *testing.T) {
+	for want, contracts := range map[string][]Contract{
+		`"config":{}}`:                               nil,
+		`"config":{},"contracts":[]}`:                {},
+		`"plan":"","status":""}]}`:                   {{}},
+		`"plan":"","status":"","secretHashes":[]}]}`: {{SecretHashes: []string{}}},
+	} {
+		got, err := json.Marshal(Document{Config: json.RawMessage("{}"), Contracts: contracts})
+		if err != nil || !strings.HasSuffix(string(got), want) {
+			t.Errorf("%v: got %s, want it to end with %s", err, got, want)
+		}
 	}
 }
 
