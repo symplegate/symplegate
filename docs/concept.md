@@ -1529,6 +1529,8 @@ gwr ai fix --print | <program>     # into a program that gwr does not reach
 
 Proposal. Gatewright consists of components that are built in this project, components that are only used and configured, and contracts between them. All code lives in one tool repository (this one, as a mono-repo); teams maintain their resources in separate configuration repositories.
 
+The validators of spec 010 and their library live in this repository, in the root module next to `gwr` (decided, Andreas, 2026-12-27). `gwr validate` loads documents with the same packages as the validators, so one module gives both the same versions in every commit. The validators link neither `gwr` nor the agent nor the renderer, and they are released with images and tags of their own.
+
 ### Components Built Here
 
 | Component | Language | Delivered as | Feature IDs | Spec |
