@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: http://orders.internal
+      routes:
+        - { path: /a, policies: [{ ref: acme-x@1.9.0 }, { ref: acme-y@1 }] }
+        - { path: /b, policies: [{ ref: acme-x@1.10.0 }] }
+        - { path: /c, policies: [{ ref: acme-x@2 }] }

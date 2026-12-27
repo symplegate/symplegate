@@ -1,6 +1,8 @@
 package validate
 
 import (
+	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -69,7 +71,7 @@ func TestPacked(t *testing.T) {
 		}
 		v := &resolve.Value{Written: resolve.Written{Node: field.Node}}
 		v.File, _ = knows.File(field.Node)
-		expected, set := "", map[string][]byte{}
+		expected, content, set := "", map[string][]byte(nil), map[string][]byte{}
 		for _, rel := range want {
 			abs, err := filepath.Abs(rel)
 			if err != nil {
@@ -82,10 +84,12 @@ func TestPacked(t *testing.T) {
 			set[filepath.ToSlash(abs)] = data
 		}
 		if len(want) > 0 {
-			expected, _ = document.Pack(filepath.ToSlash(v.File), set)
+			expected, content = document.Pack(filepath.ToSlash(v.File), set)
 		}
-		if got := files.packed(v); got != expected {
-			t.Errorf("%s: got %q, want %q for %v", name, got, expected, want)
+		for range 2 {
+			if got, packed := files.packed(v); got != expected || !maps.EqualFunc(packed, content, bytes.Equal) {
+				t.Errorf("%s: got %q with %q, want %q for %v", name, got, packed, expected, want)
+			}
 		}
 	}
 }

@@ -52,43 +52,7 @@ func TestYAML(t *testing.T) {
 // Random trees read back with a YAML library are equal, and written twice
 // give the same bytes.
 func TestYAMLReadsBack(t *testing.T) {
-	r := rand.New(rand.NewPCG(1, 2))
-	alphabet := []rune("ab01-:#?!&*%@`'\"\\{}[],|> \n\t\r.~\x00\u0085\u00a0\u2028\ufeffäß\U0001F600\U000E0001")
-	text := func() string {
-		out := make([]rune, r.IntN(6))
-		for i := range out {
-			out[i] = alphabet[r.IntN(len(alphabet))]
-		}
-		return string(out)
-	}
-	var tree func(depth int) any
-	tree = func(depth int) any {
-		n := r.IntN(8)
-		if depth == 0 {
-			n = 2 + r.IntN(6)
-		}
-		switch n {
-		case 0:
-			out := map[string]any{}
-			for range r.IntN(4) {
-				out[text()] = tree(depth - 1)
-			}
-			return out
-		case 1:
-			out := []any{}
-			for range r.IntN(4) {
-				out = append(out, tree(depth-1))
-			}
-			return out
-		case 2:
-			return r.IntN(2) == 0
-		case 3:
-			return nil
-		case 4:
-			return json.Number([]string{"0", "-1", "4294967295", "0.5"}[r.IntN(4)])
-		}
-		return text()
-	}
+	tree := randomTrees(rand.New(rand.NewPCG(1, 2)))
 	// plain replaces the numbers by what the library reads.
 	var plain func(v any) any
 	plain = func(v any) any {
@@ -133,11 +97,53 @@ func TestYAMLReadsBack(t *testing.T) {
 	}
 }
 
+// randomTrees returns a function that returns another tree each time, at most
+// so deep.
+func randomTrees(r *rand.Rand) func(depth int) any {
+	alphabet := []rune("ab01-:#?!&*%@`'\"\\{}[],|> \n\t\r.~\x00\u0085\u00a0\u2028\ufeffäß\U0001F600\U000E0001")
+	text := func() string {
+		out := make([]rune, r.IntN(6))
+		for i := range out {
+			out[i] = alphabet[r.IntN(len(alphabet))]
+		}
+		return string(out)
+	}
+	var tree func(depth int) any
+	tree = func(depth int) any {
+		n := r.IntN(8)
+		if depth == 0 {
+			n = 2 + r.IntN(6)
+		}
+		switch n {
+		case 0:
+			out := map[string]any{}
+			for range r.IntN(4) {
+				out[text()] = tree(depth - 1)
+			}
+			return out
+		case 1:
+			out := []any{}
+			for range r.IntN(4) {
+				out = append(out, tree(depth-1))
+			}
+			return out
+		case 2:
+			return r.IntN(2) == 0
+		case 3:
+			return nil
+		case 4:
+			return json.Number([]string{"0", "-1", "4294967295", "0.5"}[r.IntN(4)])
+		}
+		return text()
+	}
+	return tree
+}
+
 // YAML reads no longer key on the line of its value, although the library
 // here does.
 func TestYAMLKeyLength(t *testing.T) {
 	for key, ok := range map[string]bool{
-		strings.Repeat("ä", 1022): true, strings.Repeat("a", 1023): false, strings.Repeat(`"`, 511): true, strings.Repeat(`"`, 512): false,
+		strings.Repeat("ä", 1022): true, strings.Repeat("ä", 1023): false, strings.Repeat("a", 1023): false, strings.Repeat(`"`, 511): true, strings.Repeat(`"`, 512): false,
 	} {
 		if _, err := YAML(map[string]any{key: "v"}); (err == nil) != ok {
 			t.Errorf("a key of %d bytes: %v", len(key), err)

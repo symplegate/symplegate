@@ -1,0 +1,166 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+          - "match":
+              "path_separated_prefix": "/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "acme-x@1.9.0"
+                    "slot-02": "acme-y@1.0.0"
+            "name": "billing:invoices /a"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-01":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "acme-x"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                        "config":
+                          "configuration":
+                            "@type": "type.googleapis.com/google.protobuf.StringValue"
+                            "value": "{\"config\":{},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"acme-x@1.9.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"acme-x\",\"logLevel\":\"info\"}}"
+                          "failure_policy": "FAIL_RELOAD"
+                          "name": "acme-x"
+                          "reload_config":
+                            "backoff":
+                              "base_interval": "0.100s"
+                          "vm_config":
+                            "code":
+                              "local":
+                                "filename": "/etc/envoy/generated/wasm/acme-x-1111111111111111111111111111111111111111111111111111111111111111.wasm"
+                            "runtime": "envoy.wasm.runtime.v8"
+                            "vm_id": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+              "slot-02":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "acme-y"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                        "config":
+                          "configuration":
+                            "@type": "type.googleapis.com/google.protobuf.StringValue"
+                            "value": "{\"config\":{},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"acme-y@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"acme-y\",\"logLevel\":\"info\"}}"
+                          "failure_policy": "FAIL_RELOAD"
+                          "name": "acme-y"
+                          "reload_config":
+                            "backoff":
+                              "base_interval": "0.100s"
+                          "vm_config":
+                            "code":
+                              "local":
+                                "filename": "/etc/envoy/generated/wasm/acme-y-1111111111111111111111111111111111111111111111111111111111111111.wasm"
+                            "runtime": "envoy.wasm.runtime.v8"
+                            "vm_id": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+          - "match":
+              "path_separated_prefix": "/b"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "policies":
+                    "slot-03": "acme-x@1.10.0"
+            "name": "billing:invoices /b"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-03":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "acme-x"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                        "config":
+                          "configuration":
+                            "@type": "type.googleapis.com/google.protobuf.StringValue"
+                            "value": "{\"config\":{},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"acme-x@1.10.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"acme-x\",\"logLevel\":\"info\"}}"
+                          "failure_policy": "FAIL_RELOAD"
+                          "name": "acme-x"
+                          "reload_config":
+                            "backoff":
+                              "base_interval": "0.100s"
+                          "vm_config":
+                            "code":
+                              "local":
+                                "filename": "/etc/envoy/generated/wasm/acme-x-1111111111111111111111111111111111111111111111111111111111111111.wasm"
+                            "runtime": "envoy.wasm.runtime.v8"
+                            "vm_id": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+          - "match":
+              "path_separated_prefix": "/c"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "policies":
+                    "slot-04": "acme-x@2.0.0"
+            "name": "billing:invoices /c"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-04":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "acme-x"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                        "config":
+                          "configuration":
+                            "@type": "type.googleapis.com/google.protobuf.StringValue"
+                            "value": "{\"config\":{},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"acme-x@2.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"acme-x\",\"logLevel\":\"info\"}}"
+                          "failure_policy": "FAIL_RELOAD"
+                          "name": "acme-x"
+                          "reload_config":
+                            "backoff":
+                              "base_interval": "0.100s"
+                          "vm_config":
+                            "code":
+                              "local":
+                                "filename": "/etc/envoy/generated/wasm/acme-x-2222222222222222222222222222222222222222222222222222222222222222.wasm"
+                            "runtime": "envoy.wasm.runtime.v8"
+                            "vm_id": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"

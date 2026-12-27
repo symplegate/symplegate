@@ -44,10 +44,8 @@ internal/render/
   document.go          # the JSON document of a custom policy
   filter_contracts.go  # gwr.contract_rate_limit
   policy_failed.go     # the line of Envoy for a policy that failed
-  placeholder.go       # ids, formats, collection of places for the manifest
-  parts.go             # the part of a group, and how a slice is put together from the parts
-  slices.go            # the files of every slice, one after the other
-  manifest.go          # Assemble: files, schedule and manifest of a bundle with internal/bundle
+  placeholder.go       # ids of the credentials, records them for the manifest, checks that a resource holds no other placeholder
+  bundle.go            # Assemble: every slice one after the other, schedule and manifest with internal/bundle
   validation.go        # self-contained bootstrap per slice, test values, no-op module
   encode.go            # packs and checks messages, writes them as canonical YAML
 internal/bundle/       # manifest, schedule, effective state and checks of a bundle (spec 005)
@@ -89,7 +87,8 @@ type input struct {
     config     *resolve.Value // merged and checked
     pack       func(message) *anypb.Any
     remote     func(upstream)     // adds the cluster of a host that the filter calls itself
-    service    func(name string)  // adds the cluster of a service in the pod
+    service    func(*model.PolicyDefinition)        // adds the cluster of its service in the pod
+    module     func(*model.PolicyDefinition) string // the path of its module
     document   func(input) string // the JSON document of a custom policy
 }
 ```
@@ -108,7 +107,7 @@ type input struct {
 
 ## Output
 
-1. Build proto messages per slice: `State{ Files map[string][]Resource, Data, Artifacts, Services, Credentials }`. Every message, also one inside an `Any`, passes its `ValidateAll`, and an `Any` is packed deterministically.
+1. Build proto messages per slice: `State{ Files map[string][]Resource }`, which also keeps the text of every resource and what the manifest says about them: data files, modules, services and credentials. Every message, also one inside an `Any`, passes its `ValidateAll`, and an `Any` is packed deterministically.
 2. Run the self-check on the messages.
 3. Encode: `protojson` → generic tree → canonical YAML. `protojson` output is not stable by itself (spec 005), the generic tree removes the differences.
 4. Compare slices by encoded bytes and fill `schedule`.
@@ -124,7 +123,7 @@ Slices are rendered one after the other. A slice is put together from the parts 
 
 ## Testing
 
-- **Golden tests:** `testdata/render/<case>/repo/`, and per run `<run>.args` with the options besides the inputs, `-o` and `--validation-dir`. The test in `cmd/gwr` runs `gwr render` twice in `repo/`, with `--now 2027-06-01` in front, and compares standard output with `<run>.txt`, the whole directory `-o` with `<run>.out/` and that of `--validation-dir` with `<run>.check/`, with every slice. A run with an error has only `<run>.txt`. A file too many or too few fails. The test also checks that every name and every path in a file leads to something in the bundle, and that every slice has the files of a run with `--now` on its date. Every code that only `render` reports has a case here. Cases of exit code 2 and of the file system are table tests. `GWR_UPDATE_GOLDEN=1` writes the files. Until `gwr render` exists, the test calls the packages directly, for slice 0, and keeps the bootstrap in `<run>.check.yaml` (decided, Andreas, 2026-12-27).
+- **Golden tests:** `testdata/render/<case>/repo/`, and per run `<run>.args` with the options besides the inputs, `-o` and `--validation-dir`. The test in `cmd/gwr` runs `gwr render` twice in `repo/`, with `--now 2027-06-01` in front, and compares standard output with `<run>.txt`, the whole directory `-o` with `<run>.out/` and that of `--validation-dir` with `<run>.check/`, with every slice. A run with an error has only `<run>.txt`. A file too many or too few fails. The test also checks that every name and every path in a file leads to something in the bundle, and that every slice has the files of a run with `--now` on its date. Every code that only `render` reports has a case here. Cases of exit code 2 and of the file system are table tests. `GWR_UPDATE_GOLDEN=1` writes the files. Until `gwr render` exists, the test calls the packages directly, compares the whole bundle with `<run>.out/` and keeps the bootstrap of slice 0 in `<run>.check.yaml` (decided, Andreas, 2026-12-27).
 - **Adapter tests:** table tests per adapter against golden filter configurations.
 - **Property tests:** generated chains with `drop`, exemptions and split instances; the self-check must hold, and no slot is used twice on a route. Names: generated group paths and API names never collide.
 - **Escaping:** fuzz test with values that contain `%`, regular expression characters, quotes and line breaks.

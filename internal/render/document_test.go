@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/policylog"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -78,55 +80,33 @@ func TestDocumentContracts(t *testing.T) {
 	}
 }
 
-// Whatever a configuration holds, the document says the same in printable
-// ASCII.
-func FuzzCompact(f *testing.F) {
-	for _, s := range []string{`{"a":[1,2.50,"x"]}`, "\"Z\u00fc \u2028\x7f\"", `{"ä":null,"\u0000":"\ud83d\ude00"}`, `12345678901234567890.10`} {
-		f.Add(s)
-	}
-	read := func(s string) (any, error) {
-		d := json.NewDecoder(strings.NewReader(s))
-		d.UseNumber()
-		var v any
-		return v, d.Decode(&v)
-	}
-	f.Fuzz(func(t *testing.T, s string) {
-		v, err := read(s)
-		if err != nil {
-			return
-		}
-		got := compact(v)
-		if strings.ContainsFunc(got, func(r rune) bool { return r < ' ' || r > '~' }) {
-			t.Errorf("%q holds more than printable ASCII", got)
-		}
-		again, err := read(got)
-		if err != nil {
-			t.Fatalf("%q cannot be read: %v", got, err)
-		}
-		a, _ := json.Marshal(v)
-		if b, _ := json.Marshal(again); !bytes.Equal(a, b) {
-			t.Errorf("%q says something else than %q", got, s)
-		}
-	})
-}
-
 func TestPlaceholders(t *testing.T) {
-	b := &builder{}
+	app := func(path string, version model.Value[int64]) *resolve.Contract {
+		return &resolve.Contract{Contract: &model.Contract{Client: value("sales/orders:app")}, Credential: path, CredentialVersion: version}
+	}
+	eight, again := int64(8), int64(8)
+	b := testBuilder()
 	for got, want := range map[string]string{
-		b.credential("billing/hmac"):       "${gwr:credential:path/e89590c6a388}",
-		b.clientHashes("sales/orders:app"): "${gwr:credential:sales.orders.app}",
-		b.credential("billing/hmac") + "2": "${gwr:credential:path/e89590c6a388}2",
+		b.credential("billing/hmac"):                    "${gwr:credential:path/e89590c6a388}",
+		b.clientHashes(app("shared/app", value(eight))): "${gwr:credential:sales.orders.app}",
+		b.credential("billing/hmac") + "2":              "${gwr:credential:path/e89590c6a388}2",
 	} {
 		if got != want {
 			t.Errorf("got %s, want %s", got, want)
 		}
 	}
-	if b.err != nil || len(b.credentials) != 2 {
-		t.Errorf("%v, recorded %v", b.err, b.credentials)
+	if want := map[string]bundle.Credential{
+		"path/e89590c6a388": {ID: "path/e89590c6a388", Path: "billing/hmac", Format: "string"},
+		"sales.orders.app":  {ID: "sales.orders.app", Path: "shared/app", Version: &again, Format: "sha256-hex-list"},
+	}; b.err != nil || !reflect.DeepEqual(b.credentials, want) {
+		t.Errorf("%v, recorded %+v", b.err, b.credentials)
 	}
-	b.placeholder("path/e89590c6a388", "another/path")
-	if got := errorText(b.err); got != "internal error: two credentials have the id path/e89590c6a388" {
-		t.Errorf("got %q", got)
+	for _, other := range []*resolve.Contract{app("another/app", value(eight)), app("shared/app", value(int64(7))), app("shared/app", model.Value[int64]{})} {
+		b := testBuilder()
+		b.clientHashes(app("shared/app", value(eight)))
+		if b.clientHashes(other); errorText(b.err) != "internal error: two credentials have the id sales.orders.app" {
+			t.Errorf("%s: %v", other.Credential, b.err)
+		}
 	}
 }
 
@@ -218,8 +198,8 @@ func TestCheckPlaceholders(t *testing.T) {
 		{packed(`{"` + good + `":1}`), problem},
 		{packed(`{"a":"` + good + `"`), problem},
 	} {
-		b := &builder{}
-		b.clientHashes("g:app")
+		b := testBuilder()
+		b.clientHashes(&resolve.Contract{Contract: &model.Contract{Client: value("g:app")}})
 		if b.checkPlaceholders("f", test.r); errorText(b.err) != test.want {
 			t.Errorf("%v: got %q, want %q", test.r, errorText(b.err), test.want)
 		}

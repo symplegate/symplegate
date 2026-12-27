@@ -15,9 +15,11 @@ cmd/gwr/                  # bundle and push commands
 
 The agent (spec 004) uses `internal/bundle` and `internal/bundle/ocilayout` to read and verify bundles and to compute the effective state at an instant, so producer and consumer share one implementation of the format.
 
+`internal/bundle` depends on nothing but the standard library, `internal/canonical` and the comparison of versions in `golang.org/x/mod/semver`; `make guard-imports` holds this. It finds placeholders without a YAML library: every string of canonical YAML stands on one line in double quotes, and `canonical.Strings` accepts nothing but what the writer writes. A test compares what it finds in changed texts with a YAML library.
+
 ## Schedule
 
-The renderer gets the resolved slices from spec 002 and renders them one after the other (plan of spec 003, Output). `internal/bundle` compares each slice with the previous one file by file: new or changed files go to `schedule/<n>/`, missing ones to `remove`. Only the effective-state function is needed on both sides; it takes the manifest, the files and an instant and returns the target files.
+The renderer gets the resolved slices from spec 002 and renders them one after the other (plan of spec 003, Output). `internal/bundle` compares each slice with the previous one file by file: new or changed files go to `schedule/<n>/`, missing ones to `remove`. Only the effective-state function is needed on both sides; it takes the manifest and an instant and returns the number of the slice and, for every target, the path of its file in the bundle.
 
 ## Libraries
 

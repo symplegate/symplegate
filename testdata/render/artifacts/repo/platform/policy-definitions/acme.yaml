@@ -1,0 +1,34 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-x, version: 1.9.0 }
+spec:
+  interface: { category: logging, directions: [request], defaultPhase: { request: custom }, capabilities: [], configSchema: false }
+  implementation: { type: wasm, image: "registry.internal/a:1.9.0", digest: "sha256:1111111111111111111111111111111111111111111111111111111111111111" }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-x, version: 1.10.0 }
+spec:
+  interface: { category: logging, directions: [request], defaultPhase: { request: custom }, capabilities: [], configSchema: false }
+  implementation: { type: wasm, image: "registry.internal/b:1.10.0", digest: "sha256:1111111111111111111111111111111111111111111111111111111111111111" }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-x, version: 2.0.0 }
+spec:
+  interface: { category: logging, directions: [request], defaultPhase: { request: custom }, capabilities: [], configSchema: false }
+  implementation: { type: wasm, image: "registry.internal/a", digest: "sha256:2222222222222222222222222222222222222222222222222222222222222222" }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-y, version: 1.0.0 }
+spec:
+  interface: { category: logging, directions: [request], defaultPhase: { request: custom }, capabilities: [], configSchema: false }
+  implementation: { type: wasm, image: "registry.internal/a:1.9.0", digest: "sha256:1111111111111111111111111111111111111111111111111111111111111111" }
+---
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme-idle, version: 1.0.0 }
+spec:
+  interface: { category: logging, directions: [request], defaultPhase: { request: custom }, capabilities: [], configSchema: false }
+  implementation: { type: wasm, image: "registry.internal/a:1.9.0", digest: "sha256:3333333333333333333333333333333333333333333333333333333333333333" }

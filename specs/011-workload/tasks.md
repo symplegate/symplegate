@@ -13,7 +13,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [x] Findings `GATEWAY_BUNDLE_MISSING`, `GATEWAY_BUNDLE_OVERLAP`
 - [ ] `--bundle` for `render`: scope
 - [ ] `--bundle` for `workload render`: scope, merged overrides on standard error
-- [ ] The name of the bundle in the manifest (spec 005)
+- [x] The name of the bundle in the manifest (spec 005)
 - [ ] The name of the bundle in the push receipt and the agent configuration (specs 004 and 005)
 - [x] `gwr gateway list` with bundles and hosts
 - [x] `logging` with levels, its references

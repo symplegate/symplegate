@@ -1,5 +1,5 @@
-// Package canonical writes generic trees as canonical YAML (spec 005, Bundle
-// layout): the same tree always gives the same bytes.
+// Package canonical writes generic trees as canonical YAML and JSON (spec
+// 005): the same tree always gives the same bytes.
 package canonical
 
 import (
@@ -111,12 +111,18 @@ func quote(s string) string {
 			b.WriteString(`\n`)
 		case unicode.IsPrint(r):
 			b.WriteRune(r)
-		case r > 0xffff:
-			fmt.Fprintf(&b, `\U%08X`, r)
 		default:
-			fmt.Fprintf(&b, `\u%04X`, r)
+			b.WriteString(escape(r))
 		}
 	}
 	b.WriteByte('"')
 	return b.String()
+}
+
+// escape returns how quote writes a character that cannot be printed.
+func escape(r rune) string {
+	if r > 0xffff {
+		return fmt.Sprintf(`\U%08X`, r)
+	}
+	return fmt.Sprintf(`\u%04X`, r)
 }
