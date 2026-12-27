@@ -258,17 +258,17 @@ func TestEncodeErrors(t *testing.T) {
 		t.Errorf("a long key: %v", err)
 	}
 	s := &State{Files: map[string][]Resource{listenersFile: {&listener.Listener{Name: "l", FilterChains: []*listener.FilterChain{{Filters: []*listener.Filter{{Name: "x"}}}}}}}}
-	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: listener l holds a filter that is no connection manager" {
+	if _, err := s.Bootstrap(nil); err == nil || err.Error() != "internal error: listener l holds a filter that is no connection manager" {
 		t.Errorf("Bootstrap with another filter: %v", err)
 	}
 	s = &State{Files: map[string][]Resource{listenersFile: {b.publicListener(8080, 1)}}}
-	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: listener gwr---ingress has no routes" {
+	if _, err := s.Bootstrap(nil); err == nil || err.Error() != "internal error: listener gwr---ingress has no routes" {
 		t.Errorf("Bootstrap without the routes: %v", err)
 	}
 	s = &State{Files: map[string][]Resource{clustersFile: {&cluster.Cluster{Name: "c", TransportSocket: &core.TransportSocket{ConfigType: &core.TransportSocket_TypedConfig{
 		TypedConfig: &anypb.Any{TypeUrl: typePrefix + "envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext", Value: []byte{0xff}},
 	}}}}}}
-	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: envoy/cds.yaml: resource c holds a TLS context that cannot be read" {
+	if _, err := s.Bootstrap(nil); err == nil || err.Error() != "internal error: envoy/cds.yaml: resource c holds a TLS context that cannot be read" {
 		t.Errorf("Bootstrap with a broken TLS context: %v", err)
 	}
 	manager, err := anypb.New(&hcm.HttpConnectionManager{RouteSpecifier: &hcm.HttpConnectionManager_Rds{Rds: &hcm.Rds{RouteConfigName: "l"}}})
@@ -279,7 +279,7 @@ func TestEncodeErrors(t *testing.T) {
 		listenersFile:   {&listener.Listener{Name: "l", FilterChains: []*listener.FilterChain{{Filters: []*listener.Filter{{Name: "x", ConfigType: &listener.Filter_TypedConfig{TypedConfig: manager}}}}}}},
 		routesFile("l"): {&route.RouteConfiguration{Name: "l"}},
 	}}
-	if _, err := s.Bootstrap(); err == nil || err.Error() != "internal error: envoy/lds.yaml: resource l breaks a rule of Envoy's API at HttpConnectionManager.StatPrefix" {
+	if _, err := s.Bootstrap(nil); err == nil || err.Error() != "internal error: envoy/lds.yaml: resource l breaks a rule of Envoy's API at HttpConnectionManager.StatPrefix" {
 		t.Errorf("Bootstrap with a manager that breaks a rule: %v", err)
 	}
 }

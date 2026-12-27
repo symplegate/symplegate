@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -10,8 +11,10 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/outdir"
 	"github.com/andreaseri/gatewright/internal/render"
 	"github.com/andreaseri/gatewright/internal/report"
@@ -24,6 +27,7 @@ type renderFlags struct {
 	target        validate.Target
 	output        string
 	validationDir string
+	wasmDir       string
 	// given holds the names of the options on the command line.
 	given map[string]bool
 }
@@ -31,12 +35,12 @@ type renderFlags struct {
 func newRenderCommand() *cobra.Command {
 	var fl renderFlags
 	cmd := &cobra.Command{
-		Use:   "render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <name>] [--bundle <name>] --env <env> -o <dir> [--now YYYY-MM-DD] [--format text|json|junit] [--validation-dir <dir>] [--group <path>[,<path>]...]... [--changed-files <file> | --changed-files -] [-f <file> | -f -]... [--context repository|platform]",
+		Use:   "render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <name>] [--bundle <name>] --env <env> -o <dir> [--now YYYY-MM-DD] [--format text|json|junit] [--validation-dir <dir>] [--wasm-dir <dir>] [--group <path>[,<path>]...]... [--changed-files <file> | --changed-files -] [-f <file> | -f -]... [--context repository|platform]",
 		Short: "Render the Envoy configuration of a gateway in an environment",
 		Args:  noInputArguments,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			fl.given = map[string]bool{}
-			for _, name := range []string{"now", "gateway", "bundle", "output", "validation-dir"} {
+			for _, name := range []string{"now", "gateway", "bundle", "output", "validation-dir", "wasm-dir"} {
 				fl.given[name] = cmd.Flags().Changed(name)
 			}
 			return runRender(cmd, fl)
@@ -51,6 +55,7 @@ func newRenderCommand() *cobra.Command {
 	f.StringArrayVar(&fl.envs, "env", nil, "the environment to render")
 	f.StringVarP(&fl.output, "output", "o", "", "the directory to write the bundle to; it must be empty or not exist")
 	f.StringVar(&fl.validationDir, "validation-dir", "", "a directory for files that envoy --mode validate can check, one per time slice; it must be empty or not exist")
+	f.StringVar(&fl.wasmDir, "wasm-dir", "", "an OCI image layout with the Wasm modules of the bundle, which the files of --validation-dir then name")
 	f.StringArrayVar(&fl.groups, "group", nil, "render only the APIs of a group and its subgroups; comma-separated, repeatable; the result is a preview")
 	f.StringArrayVar(&fl.changed, "changed-files", nil, "a file with the changed paths, one per line, or - for standard input; render only the groups that they affect; the result is a preview")
 	f.StringVar(&fl.context, "context", "repository", "repository, or platform if the inputs hold only part of the groups; the result is then a preview")
@@ -105,6 +110,7 @@ func (fl renderFlags) options() (validate.Options, reportWriter, error) {
 		{"--bundle", "bundle", fl.target.Bundle, "the name of a bundle"},
 		{"-o", "output", fl.output, "a directory"},
 		{"--validation-dir", "validation-dir", fl.validationDir, "a directory"},
+		{"--wasm-dir", "wasm-dir", fl.wasmDir, "a directory"},
 	} {
 		if fl.given[x.name] && x.value == "" {
 			return fail(fmt.Errorf("invalid value \"\" for %s: want %s", x.option, x.want))
@@ -113,25 +119,67 @@ func (fl renderFlags) options() (validate.Options, reportWriter, error) {
 			return fail(errors.New("-o is required: name the directory to write to"))
 		}
 	}
+	if fl.given["wasm-dir"] && !fl.given["validation-dir"] {
+		return fail(errors.New("--wasm-dir is given without --validation-dir"))
+	}
 	return o, write, nil
 }
 
-// directories checks the directories to write to and returns them, checks
-// nil without --validation-dir.
-func (fl renderFlags) directories() (out, checks *outdir.Dir, err error) {
-	if out, err = outdir.Check("-o", fl.output); err != nil || fl.validationDir == "" {
-		return out, nil, err
+// directories are those that the options name.
+type directories struct {
+	out *outdir.Dir
+	// checks is nil without --validation-dir, and modules without --wasm-dir.
+	checks  *outdir.Dir
+	modules render.Modules
+}
+
+func (fl renderFlags) directories() (d directories, err error) {
+	if d.out, err = outdir.Check("-o", fl.output); err != nil || fl.validationDir == "" {
+		return d, err
 	}
-	if checks, err = outdir.Check("--validation-dir", fl.validationDir); err != nil {
-		return nil, nil, err
+	if d.checks, err = outdir.Check("--validation-dir", fl.validationDir); err != nil {
+		return d, err
 	}
 	switch {
 	case outdir.Within(fl.validationDir, fl.output):
-		return nil, nil, fmt.Errorf("--validation-dir %s lies in -o %s", fl.validationDir, fl.output)
+		return d, fmt.Errorf("--validation-dir %s lies in -o %s", fl.validationDir, fl.output)
 	case outdir.Within(fl.output, fl.validationDir):
-		return nil, nil, fmt.Errorf("--validation-dir %s holds -o %s", fl.validationDir, fl.output)
+		return d, fmt.Errorf("--validation-dir %s holds -o %s", fl.validationDir, fl.output)
+	case fl.wasmDir == "":
+		return d, nil
 	}
-	return out, checks, nil
+	layout, err := ocilayout.Open(fl.wasmDir)
+	if err != nil {
+		return d, fmt.Errorf("cannot read --wasm-dir %s: %w", fl.wasmDir, err)
+	}
+	d.modules = modulesOf(layout, fl.wasmDir)
+	return d, nil
+}
+
+// modulesOf finds the modules in a layout, each of them once. An error names
+// the place of the digest, because it must not hold a value of a resource.
+func modulesOf(layout *ocilayout.Layout, dir string) render.Modules {
+	paths := map[string]string{}
+	return func(d *model.PolicyDefinition) (string, error) {
+		digest := d.Implementation.V.Digest
+		if path, ok := paths[digest.V]; ok {
+			return path, nil
+		}
+		path, err := layout.Module(digest.V)
+		at := fmt.Sprintf("named at %s:%d:%d", digest.Node.File, digest.Node.Line, digest.Node.Column)
+		switch err {
+		case nil:
+			paths[digest.V] = path
+			return path, nil
+		case ocilayout.ErrMissing:
+			return "", fmt.Errorf("the module %s is not in --wasm-dir %s", at, dir)
+		case ocilayout.ErrDigest:
+			return "", fmt.Errorf("the module %s has another digest in --wasm-dir %s", at, dir)
+		case ocilayout.ErrNoModule:
+			return "", fmt.Errorf("the artifact %s is no Wasm module in --wasm-dir %s", at, dir)
+		}
+		return "", fmt.Errorf("cannot read the module %s in --wasm-dir %s: %w", at, dir, err)
+	}
 }
 
 func runRender(cmd *cobra.Command, fl renderFlags) error {
@@ -143,7 +191,7 @@ func runRender(cmd *cobra.Command, fl renderFlags) error {
 	if err := load.Check(o.Inputs); err != nil {
 		return err
 	}
-	out, checks, err := fl.directories()
+	dirs, err := fl.directories()
 	if err != nil {
 		return err
 	}
@@ -165,10 +213,10 @@ func runRender(cmd *cobra.Command, fl renderFlags) error {
 	if r.Slices == nil {
 		return finish()
 	}
-	if err = writeBundle(r, out, checks, finish); err != nil {
-		out.Undo()
-		if checks != nil {
-			checks.Undo()
+	if err = writeBundle(r, dirs, finish); err != nil {
+		dirs.out.Undo()
+		if dirs.checks != nil {
+			dirs.checks.Undo()
 		}
 	}
 	return err
@@ -177,15 +225,29 @@ func runRender(cmd *cobra.Command, fl renderFlags) error {
 // writeBundle renders the slices and writes their files, those of the
 // bundle after every check, bundle.json as the last of them, and then the
 // report.
-func writeBundle(r *validate.Rendering, out, checks *outdir.Dir, finish func() error) error {
+func writeBundle(r *validate.Rendering, dirs directories, finish func() error) error {
 	var each func(int, *render.State) error
-	if checks != nil {
-		each = func(slice int, s *render.State) error {
-			data, err := s.Bootstrap()
-			if err != nil {
-				return err
+	// The first module that is missing and the first check file that cannot
+	// be written count only if no finding is an error.
+	var missing, unwritten error
+	if dirs.checks != nil {
+		modules := dirs.modules
+		if modules != nil {
+			modules = func(d *model.PolicyDefinition) (path string, err error) {
+				path, err = dirs.modules(d)
+				missing = cmp.Or(missing, err)
+				return path, err
 			}
-			return checks.Write(fmt.Sprintf("slice-%d.yaml", slice), data)
+		}
+		each = func(slice int, s *render.State) error {
+			data, err := s.Bootstrap(modules)
+			if missing != nil {
+				return nil
+			}
+			if err == nil && unwritten == nil {
+				unwritten = dirs.checks.Write(fmt.Sprintf("slice-%d.yaml", slice), data)
+			}
+			return err
 		}
 	}
 	release, _ := version.Release()
@@ -203,12 +265,15 @@ func writeBundle(r *validate.Rendering, out, checks *outdir.Dir, finish func() e
 	if fails(finding.Count(r.Findings), false) {
 		return finish()
 	}
+	if err := cmp.Or(missing, unwritten); err != nil {
+		return err
+	}
 	for _, path := range slices.Sorted(maps.Keys(b.Files)) {
-		if err := out.Write(path, b.Files[path]); err != nil {
+		if err := dirs.out.Write(path, b.Files[path]); err != nil {
 			return err
 		}
 	}
-	if err := out.Write(bundle.ManifestFile, b.Manifest.Encode()); err != nil {
+	if err := dirs.out.Write(bundle.ManifestFile, b.Manifest.Encode()); err != nil {
 		return err
 	}
 	return finish()

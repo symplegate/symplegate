@@ -2,10 +2,14 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -94,6 +98,8 @@ func TestRenderExitCode2(t *testing.T) {
 		{"an empty --output", append(ok, "--output="), `gwr: invalid value "" for -o: want a directory`},
 		{"no -o", []string{"--env", "prod", "--validation-dir="}, "gwr: -o is required: name the directory to write to"},
 		{"--validation-dir", append(ok, "--validation-dir="), `gwr: invalid value "" for --validation-dir: want a directory`},
+		{"--wasm-dir", append(ok, "--wasm-dir="), `gwr: invalid value "" for --wasm-dir: want a directory`},
+		{"--wasm-dir alone", append(ok, "--wasm-dir", "nope"), "gwr: --wasm-dir is given without --validation-dir"},
 		{"an input before -o", append(ok, "--platform", "nope", "-o", "full"), "gwr: cannot read --platform nope: no such file or directory"},
 		{"-o is not empty", append(ok, "-o", "full", "--validation-dir", "file"), "gwr: cannot write -o full: the directory is not empty"},
 		{"-o is a file", append(ok, "-o", "file", "--group", "nope"), "gwr: cannot write -o file: not a directory"},
@@ -102,6 +108,8 @@ func TestRenderExitCode2(t *testing.T) {
 		{"--validation-dir is -o", append(ok, "--validation-dir", "./out"), "gwr: --validation-dir ./out lies in -o out"},
 		{"--validation-dir in another letter case", append(ok, "--validation-dir", "Out"), "gwr: --validation-dir Out lies in -o out"},
 		{"-o in --validation-dir", append(ok, "-o", "check/out", "--validation-dir", "check"), "gwr: --validation-dir check holds -o check/out"},
+		{"--wasm-dir is no layout", append(ok, "--validation-dir", "check", "--wasm-dir", "full", "--group", "nope"), "gwr: cannot read --wasm-dir full: it is no OCI image layout"},
+		{"--wasm-dir does not exist", append(ok, "--validation-dir", "check", "--wasm-dir", "nope"), "gwr: cannot read --wasm-dir nope: no such file or directory"},
 		{"an -f input", append(ok, "-f", "nope", "--changed-files", "nope2"), "gwr: cannot read -f nope: no such file or directory"},
 		{"the list of changed files", append(ok, "--changed-files", "nope2", "--group", "nope"), "gwr: cannot read --changed-files nope2: no such file or directory"},
 		{"an unknown group", append(ok, "--group", "nope", "--env", "prod", "--gateway", "nope"), `gwr: unknown value "nope" for --group: no Group of that name is among the inputs`},
@@ -297,5 +305,117 @@ func TestRenderSize(t *testing.T) {
 	}
 	if exists("out") || exists("check") {
 		t.Errorf("out exists: %t, check exists: %t", exists("out"), exists("check"))
+	}
+}
+
+// The modules of the bundle are taken from a layout, and what is wrong with
+// one of them is said only if no finding is an error.
+func TestRenderWasmDir(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(renderRoot+"/wasm/repo")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	put := func(content string) string {
+		hash := fmt.Sprintf("%x", sha256.Sum256([]byte(content)))
+		write(t, "modules/blobs/sha256/"+hash, content)
+		return hash
+	}
+	artifact := func(layers ...string) string {
+		for i, hash := range layers {
+			layers[i] = `{"mediaType":"application/wasm","digest":"sha256:` + hash + `"}`
+		}
+		return put(`{"layers":[` + strings.Join(layers, ",") + `]}`)
+	}
+	write(t, "modules/oci-layout", `{"imageLayoutVersion":"1.0.0"}`)
+
+	args := []string{"--gateway", "main", "--env", "prod"}
+	if exit, got := gwrRender(t, "", append(args, "-o", "plain", "--validation-dir", "plain-check")...); exit != exitOK {
+		t.Fatal(got)
+	}
+	// Give every definition with a module the digest of one in the layout.
+	module := put("the module")
+	good := artifact(module)
+	var definitions []string
+	err := filepath.WalkDir("platform", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		text, err := os.ReadFile(path)
+		if err == nil && strings.Contains(string(text), "type: wasm") {
+			definitions = append(definitions, path)
+		}
+		return err
+	})
+	if err != nil || len(definitions) == 0 {
+		t.Fatal(definitions, err)
+	}
+	digest := regexp.MustCompile(`sha256:[0-9a-f]{64}`)
+	use := func(hash string) {
+		for _, path := range definitions {
+			text, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			write(t, path, digest.ReplaceAllString(string(text), "sha256:"+hash))
+		}
+	}
+
+	use(good)
+	exit, got := gwrRender(t, "", append(args, "-o", "out", "--validation-dir", "check", "--wasm-dir", "./modules/")...)
+	if exit != exitOK {
+		t.Fatal(got)
+	}
+	if exit, got := gwrRender(t, "", append(args, "-o", "without", "--validation-dir", "without-check")...); exit != exitOK {
+		t.Fatal(got)
+	}
+	if !maps.EqualFunc(readDir(t, "out"), readDir(t, "without"), bytes.Equal) {
+		t.Error("--wasm-dir changes the bundle")
+	}
+	check, without := readDir(t, "check"), readDir(t, "without-check")
+	if len(check) != len(without) || len(check) < 2 {
+		t.Errorf("%d and %d check files", len(check), len(without))
+	}
+	for name, data := range check {
+		named := bytes.Count(data, []byte(`"filename": "modules/blobs/sha256/`+module+`"`))
+		if named == 0 || named != bytes.Count(without[name], []byte(`"inline_bytes": `)) || bytes.Contains(data, []byte(`"inline_bytes": `)) {
+			t.Errorf("%s names %d modules", name, named)
+		}
+	}
+
+	changed := put("before")
+	write(t, "modules/blobs/sha256/"+changed, "after")
+	absent := strings.Repeat("0", 64)
+	const at = `platform/[a-z0-9./-]+:\d+:\d+`
+	for _, c := range []struct{ name, hash, want string }{
+		{"no artifact", absent, "the module named at " + at + " is not in --wasm-dir modules"},
+		{"no layer", artifact(absent), "the module named at " + at + " is not in --wasm-dir modules"},
+		{"another module", artifact(changed), "the module named at " + at + " has another digest in --wasm-dir modules"},
+		{"two layers", artifact(module, module), "the artifact named at " + at + " is no Wasm module in --wasm-dir modules"},
+	} {
+		use(c.hash)
+		exit, got := gwrRender(t, "", append(args, "-o", "x", "--validation-dir", "x-check", "--wasm-dir", "modules")...)
+		if exit != exitUsage || !regexp.MustCompile("^gwr: "+c.want+"$").MatchString(got) {
+			t.Errorf("%s: exit code %d, %s", c.name, exit, got)
+		}
+		if exists("x") || exists("x-check") {
+			t.Errorf("%s: a directory is left", c.name)
+		}
+	}
+
+	// A finding counts first, also one that needs the finished bundle.
+	use(absent)
+	gateway := "platform/gateways/main.yaml"
+	text, err := os.ReadFile(gateway)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(text), "gateway-agent:0.1.0") {
+		t.Fatalf("%s names another agent", gateway)
+	}
+	write(t, gateway, strings.Replace(string(text), "gateway-agent:0.1.0", "gateway-agent:0.0.9", 1))
+	exit, got = gwrRender(t, "", append(args, "-o", "x", "--validation-dir", "x-check", "--wasm-dir", "modules")...)
+	if exit != exitFindings || !strings.Contains(got, " error BUNDLE_AGENT_VERSION ") || exists("x") || exists("x-check") {
+		t.Errorf("exit code %d, %s", exit, got)
 	}
 }
