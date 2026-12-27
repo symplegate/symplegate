@@ -25,6 +25,29 @@ type Summary struct {
 	// Scope is the parenthesis of the text summary, nil when neither
 	// --group, -f, --changed-files nor --env is given.
 	Scope *Scope
+	// Rendered takes the place of Scope for gwr render.
+	Rendered *Rendered
+}
+
+// Rendered says what gwr render rendered (spec 003, Command, Output).
+type Rendered struct {
+	Gateway     string
+	Bundle      string // "" for a gateway without bundles
+	Environment string
+	Partial     bool // a preview
+}
+
+// text is the parenthesis of the summary line.
+func (r *Rendered) text() string {
+	parts := []string{"gateway: " + r.Gateway}
+	if r.Bundle != "" {
+		parts = append(parts, "bundle: "+r.Bundle)
+	}
+	parts = append(parts, "environment: "+r.Environment)
+	if r.Partial {
+		parts = append(parts, "partial")
+	}
+	return "(" + strings.Join(parts, "; ") + ")"
 }
 
 // Scope describes what a run checked (spec 001, Output).
@@ -56,7 +79,10 @@ func WriteText(w io.Writer, fs []finding.Finding, s Summary) error {
 	}
 	line := fmt.Sprintf("%s, %s in %s",
 		count(s.Errors, "error"), count(s.Warnings, "warning"), count(len(s.Files), "file"))
-	if s.Scope != nil {
+	switch {
+	case s.Rendered != nil:
+		line += " " + s.Rendered.text()
+	case s.Scope != nil:
 		line += " " + s.Scope.text()
 	}
 	_, err := fmt.Fprintln(w, OneLine(line))
