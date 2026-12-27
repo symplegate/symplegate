@@ -14,6 +14,9 @@
 #   the generated types of Envoy and the Protobuf library may import unsafe,
 #   which they need for their descriptors, but not syscall;
 # - no binary links a function that starts a program or opens a socket.
+# It also checks that internal/bundle, which the agent links as well, depends
+# on nothing but the standard library, internal/canonical and the comparison
+# of versions (spec 005, plan).
 set -eu
 
 forbidden='net/http|crypto/tls|os/exec|plugin|golang\.org/x/(sys|net)(/.*)?'
@@ -48,4 +51,6 @@ go build -o bin/guard/gwr-native ./cmd/gwr
 links "this machine, as make build builds it" bin/guard/gwr-native
 bad="$(grep -rn --include='*.go' -E 'Syscall' cmd internal | grep -v '_test\.go:' | grep -v 'syscall\.Syscall6(syscall\.SYS_GETATTRLIST, ' || true)"
 if [ -n "$bad" ]; then echo "gwr makes a raw system call:"; echo "$bad"; fail=1; fi
+bad="$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle | grep -v -x -E 'github\.com/andreaseri/gatewright/internal/(bundle|canonical)|golang\.org/x/mod/semver' || true)"
+if [ -n "$bad" ]; then echo "internal/bundle depends on:"; echo "$bad"; fail=1; fi
 exit "$fail"

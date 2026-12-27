@@ -6,14 +6,14 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 
 ## Manifest and directory
 
-- [ ] Manifest types, canonical JSON, `formatVersion` 1
+- [x] Manifest types, canonical JSON, `formatVersion` 1
 - [ ] Path rules and complete, sorted file list with SHA-256
 - [ ] Validator data with all referenced files under a path with digest (spec 009)
 - [x] Canonical YAML writer for Envoy resources, as `DiscoveryResponse` without `version_info` (`internal/canonical` and `internal/render/encode.go`, with spec 003)
 - [ ] Name rule `a-z`, `0-9`, `-` for resources and files
 - [ ] Placeholder syntax and `credentials` entries; check that placeholders are whole scalars
 - [ ] `referenceTime` and `schedule`: differences between the slices of spec 002 under `schedule/<n>/`
-- [ ] Effective state at an instant, shared with the agent
+- [x] Effective state at an instant, shared with the agent
 - [ ] Table of features for `agent.minVersion`, `BUNDLE_AGENT_VERSION`, `BUNDLE_AGENT_BEHIND`, `BUNDLE_SIZE`
 
 ## Bundle
