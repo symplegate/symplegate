@@ -102,6 +102,18 @@ func TestProblems(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", name, got, c.want)
 		}
 	}
+	// Any other value of a field that the case fixes is noticed.
+	for _, field := range []string{`"policy":"tested"`, `"version":"1.2.3"`, `"id":"instance"`, `"route":"billing:invoices default"`, `"traceId":"4bf92f3577b34da6a3ce929d0e0e4736"`,
+		`"requestId":"1e639755-0000-4000-8000-000000000000"`, `"correlationId":"1e639755-0000-4000-8000-000000000000"`, `"code":"no_contract"`, `"status":403`} {
+		name, _, _ := strings.Cut(field, ":")
+		other := name + `:"other"`
+		if name == `"status"` {
+			other = name + ":404"
+		}
+		if got := reject.problems("info", sender(replace(field, other), theirs)); len(got) != 1 || !strings.Contains(got[0], other) {
+			t.Errorf("%s: got %q", other, got)
+		}
+	}
 	if got := missing(results, cases[:4]); !slices.Equal(got, []policylog.Result{policylog.Failed}) {
 		t.Errorf("results without a case: %v", got)
 	}
