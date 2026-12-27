@@ -56,7 +56,11 @@ func TestSliceRefuses(t *testing.T) {
 		"internal error: api g:a cannot be rendered: the policy gwr-size-limit of route default has an error": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-size-limit", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.buffer")}}
 		},
-		"internal error: api g:a cannot be rendered: the plan gold has an error": func(a *resolve.API) { a.Plans = []*resolve.Plan{{Name: "gold"}} },
+		"internal error: api g:a cannot be rendered: the policy gwr-jwt of route default has an error": func(a *resolve.API) {
+			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-jwt", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.jwt_authn"), Config: &resolve.Value{}, ConfigFault: true}}
+		},
+		"internal error: api g:a cannot be rendered: the policies of route default are not known": func(a *resolve.API) { a.Chains[0].Incomplete = true },
+		"internal error: api g:a cannot be rendered: the plan gold has an error":                  func(a *resolve.API) { a.Plans = []*resolve.Plan{{Name: "gold"}} },
 		"internal error: api g:a cannot be rendered: the contract of g:client has an error": func(a *resolve.API) {
 			a.Contracts = []*resolve.Contract{{Contract: &model.Contract{Client: value("g:client")}}}
 		},

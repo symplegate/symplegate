@@ -127,11 +127,14 @@ func faulty(a *resolve.API) string {
 		}
 	}
 	for _, c := range a.Chains {
+		if !c.OrderKnown() {
+			return "the policies of route " + c.Name() + " are not known"
+		}
 		if len(orderClashes(c)) > 0 || len(fieldClashes(c)) > 0 {
 			return "the policies of route " + c.Name() + " exclude each other"
 		}
 		for _, i := range c.Instances {
-			if i.Adapter == nil || i.Config == nil {
+			if i.Adapter == nil || i.Config == nil || i.ConfigFault {
 				// The errors of the configuration stop a run before this one.
 				return "the policy " + i.ID + " of route " + c.Name() + " has an error"
 			}

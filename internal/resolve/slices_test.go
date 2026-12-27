@@ -288,7 +288,7 @@ func dump(a *API) []string {
 		out = append(out, fmt.Sprintf("use %s matched %t own %t other %s reported %t uncertain %t", u.FullName(), u.Matched, u.Own, other, u.Reported, u.Uncertain))
 	}
 	for _, c := range a.Chains {
-		line := fmt.Sprintf("%s complete %t applied", c.Name(), c.complete)
+		line := fmt.Sprintf("%s complete %t applied", c.Name(), !c.Incomplete)
 		for _, x := range c.Applied {
 			line += " " + x.FullName()
 		}

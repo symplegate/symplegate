@@ -64,7 +64,7 @@ testdata/render/       # one directory per test case, see Testing
 test/e2e/render/       # tests with a running Envoy
 ```
 
-`internal/validate` imports `internal/render`, never the other way round, and builds no messages. The adapters are files of the package `internal/render` and not packages of their own, because they need its functions for packing, names and clusters. The schemas lie outside, because the resolver needs them and must not import the Envoy types. `Slice` returns an internal error for an API whose model has an error, so a policy is never left out silently.
+`internal/validate` imports `internal/render`, never the other way round, and builds no messages. The adapters are files of the package `internal/render` and not packages of their own, because they need its functions for packing, names and clusters. The schemas lie outside, because the resolver needs them and must not import the Envoy types. `Slice` returns an internal error for an API of which a policy, a plan or a contract is left out or has an error, or whose policies exclude each other, so a policy is never left out silently. Every other error stops the run before it (spec, Command).
 
 ## Adapter interface
 

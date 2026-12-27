@@ -59,20 +59,16 @@ type Chain struct {
 	// it lacks because of an exemption with mode skip. Both are sorted by id.
 	Dropped []string
 	Skipped []Skipped
-	// complete is false if something that could belong to the chain is left
+	// Incomplete is true if something that could belong to the chain is left
 	// out because of an error (spec 002, Incomplete chains).
-	complete bool
+	Incomplete bool
 }
-
-// Complete reports whether nothing that could belong to the chain is left out
-// because of an error (spec 002, Incomplete chains).
-func (c *Chain) Complete() bool { return c.complete }
 
 // OrderKnown reports whether it is certain in which order the instances run:
 // nothing that could belong to the chain is left out, and no phase has an
 // error (spec 002, Incomplete chains).
 func (c *Chain) OrderKnown() bool {
-	return c.complete && !slices.ContainsFunc(c.Instances, func(i *Instance) bool { return i.phaseFault || i.phaseConflict })
+	return !c.Incomplete && !slices.ContainsFunc(c.Instances, func(i *Instance) bool { return i.phaseFault || i.phaseConflict })
 }
 
 // Skipped is an instance that an exemption with mode skip removed.
@@ -305,9 +301,9 @@ type built struct {
 
 // chain builds the route chain of a route.
 func (c *chains) chain(r *routeEntries) *Chain {
-	out := &Chain{Route: r.route, Key: r.key, complete: c.complete && r.complete}
+	out := &Chain{Route: r.route, Key: r.key, Incomplete: !c.complete || !r.complete}
 	for _, u := range c.uses {
-		u.Uncertain = u.Uncertain || !out.complete && u.OnRoute(r.route)
+		u.Uncertain = u.Uncertain || out.Incomplete && u.OnRoute(r.route)
 	}
 	entries, lost, dropped, problems := c.dropped(r.route, true)
 	active := func(e *Entry) bool { return c.removed(e, r.route, false) != nil }
@@ -388,7 +384,7 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	slices.SortStableFunc(out.Response, func(a, b *Instance) int { return byPhase(a, b, model.Response) })
 	problems = append(problems, c.dependencies(out, before)...)
 	problems = append(problems, c.unenforced(out, before)...)
-	out.Problems = slices.DeleteFunc(problems, func(p *Problem) bool { return !p.in(out.complete) })
+	out.Problems = slices.DeleteFunc(problems, func(p *Problem) bool { return !p.in(!out.Incomplete) })
 	return out
 }
 
