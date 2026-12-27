@@ -6,3 +6,4 @@
 - If the implementation deviates from the spec, update `spec.md` first.
 - Everything in this repository is written in English: code, comments, docs, specs, branch names, commit messages and pull requests.
 - Name every new branch `feature/<descriptive-branch-name>`, or `fix/<descriptive-branch-name>` for a bug fix, for example `feature/plan-and-contract-rules` or `fix/empty-group-name`. Existing branches keep their names.
+- Write prose by the principles of William Zinsser's *On Writing Well*: docs, specs, user documentation, commit messages and pull requests. One thought per sentence, the plainest word that fits, no clutter, active verbs, no summary at the end, and cut every text after writing it. The rules as applied to the documentation site are in `specs/012-documentation-site/spec.md`, section "Writing rules".
