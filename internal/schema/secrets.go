@@ -43,7 +43,7 @@ const maxSteps = 8_000_000
 // names, searched once.
 func (x *markIndex) secrets() secrets {
 	if x.found == nil {
-		found := x.search()
+		found := x.search("credential")
 		found.at = make(map[string]bool, len(found.values))
 		for _, l := range found.values {
 			found.at[locKey(l)] = true
@@ -53,8 +53,9 @@ func (x *markIndex) secrets() secrets {
 	return *x.found
 }
 
-func (x *markIndex) search() secrets {
-	nodes := x.nodes(true)
+// search looks for the values that a mark, a value of x-type, can name.
+func (x *markIndex) search(mark string) secrets {
+	nodes := x.nodes(true, mark)
 	if !slices.ContainsFunc(nodes, (*node).marked) {
 		return secrets{}
 	}
@@ -379,7 +380,7 @@ func (w *setWalk) walk(set int, v any, loc []string, visit func(loc []string, fi
 // subschema in a keyword of the wrong form does not count, because the
 // keyword has a finding.
 func (x *markIndex) certain() ([][]string, bool) {
-	nodes := x.nodes(false)
+	nodes := x.nodes(false, "credential")
 	if !slices.ContainsFunc(nodes, (*node).marked) {
 		return nil, false
 	}
@@ -647,7 +648,8 @@ func (s secrets) covers(loc []string) bool {
 // the index in the list of all.
 type node struct {
 	schemaAt
-	list int // the length of a list in the place of a subschema, which has no map
+	list int    // the length of a list in the place of a subschema, which has no map
+	mark string // the value of x-type that is searched
 	// applied apply to the same value, in any branch, and conditions, which
 	// are if and not, are applied to it as well.
 	applied, conditions []int
@@ -674,7 +676,7 @@ type patternNode struct {
 	to   []int
 }
 
-func (n *node) marked() bool { return n.m["x-type"] == "credential" }
+func (n *node) marked() bool { return n.m["x-type"] == n.mark }
 
 // next returns the subschemas that n applies to its value or to a part of
 // it.
@@ -714,8 +716,8 @@ func (n *node) property(name string) []int {
 // list under items or a map under type, if wrong is true; otherwise a keyword
 // of the wrong form is left out. A list in the place of a subschema is then
 // one that applies each of its elements. A map in another value, such as a
-// default, is data.
-func (x *markIndex) nodes(wrong bool) []*node {
+// default, is data. mark is the value of x-type that is searched.
+func (x *markIndex) nodes(wrong bool, mark string) []*node {
 	var out []*node
 	id := map[string]int{}
 	whole := map[string]bool{} // walked with every map in them
@@ -724,7 +726,7 @@ func (x *markIndex) nodes(wrong bool) []*node {
 		if l, ok := v.([]any); ok && (all || wrong) {
 			if _, seen := id[locKey(loc)]; !all && !seen {
 				id[locKey(loc)] = len(out)
-				out = append(out, &node{schemaAt: schemaAt{loc: loc}, list: len(l)})
+				out = append(out, &node{schemaAt: schemaAt{loc: loc}, list: len(l), mark: mark})
 			}
 			for i, item := range l {
 				walk(item, child(loc, strconv.Itoa(i)), true)
@@ -743,7 +745,7 @@ func (x *markIndex) nodes(wrong bool) []*node {
 			return
 		} else if !seen {
 			id[at] = len(out)
-			out = append(out, &node{schemaAt: schemaAt{loc: loc, m: m}})
+			out = append(out, &node{schemaAt: schemaAt{loc: loc, m: m}, mark: mark})
 		}
 		whole[at] = all
 		for _, k := range slices.Sorted(maps.Keys(m)) {
