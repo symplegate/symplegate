@@ -1319,8 +1319,14 @@ spec:
           trustedRoot: ../files/trusted-roots/github.json   # relative to this file (spec 001)
     verify:
       bundle: { signers: [config-pipeline-prod] }    # mode enforce by default
-      wasm:   { signers: [gatewright-release], mode: warn }
+      wasm:   { signers: [gatewright-release], mode: warn }   # verified from V1 on
 ```
+
+Decided (Andreas, 2026-12-27), three rules for `trust`:
+
+- **No Ed25519 keys.** A signer's key is ECDSA P-256 or P-384, or RSA. cosign 3.1.7 cannot verify the signatures it writes with an Ed25519 key (tested, spec 007), so `gwr validate` rejects the key.
+- **A class that nothing verifies gets a warning.** The MVP verifies only bundles. `gwr validate` warns about every other class listed with `enforce` or `warn`, until the release verifies it. There is no class for the `gwr` binaries, the catalog and the Helm chart: what verifies them reads no `Environment`.
+- **Status records need a key.** An agent signs only with a key, so a keyless signer listed for status records never counts. From V1 on, `gwr validate` reports it.
 
 **Trust never comes from the artifact it protects.** The agent gets `trust` through the workload, not through the bundle, so changing it is a platform pull request and a rollout. Private keys never appear in Git or in a resource, and `gwr` never handles them.
 

@@ -55,7 +55,7 @@ Out of scope:
 
 ## Terms
 
-- **Artifact class:** artifacts with the same producer and the same verification point: `bundle`, `wasm`, `image`, `release`, `receipt`, `status`.
+- **Artifact class:** artifacts with the same producer and the same verification point: `bundle`, `wasm`, `image`, `receipt`, `status`.
 - **Signer:** a named trust anchor, either a public key or a keyless identity (OIDC issuer and subject of a CI job).
 - **Trust:** `Environment.spec.trust`, the signers and the verification mode per class.
 
@@ -68,7 +68,7 @@ Out of scope:
 | Wasm policy modules | `wasm` | release pipeline of the tool repository, or the platform's own module pipeline | that pipeline | agent, before writing the module |
 | Container images: `gwr-agent`, local services such as validators, `gwr` for pipelines | `image` | release pipeline of the tool repository | that pipeline | admission controller of the cluster (I-08); deploy step outside Kubernetes |
 | Envoy image | `image` | upstream | the platform, after mirroring (see Release artifacts) | as above |
-| `gwr` binaries, checksum file, catalog archive, Helm chart | `release` | release pipeline of the tool repository | that pipeline | pipeline templates before running `gwr`; catalog import; deploy step |
+| `gwr` binaries, checksum file, catalog archive, Helm chart | – | release pipeline of the tool repository | that pipeline | pipeline templates before running `gwr`; catalog import; deploy step |
 | Push receipt | `receipt` | `gwr push` | the pipeline, with `cosign sign-blob` | `gwr push --promoted-from` |
 | Status records (spec 004, optional) | `status` | agent | the agent, with a key per environment from the secret store | `gwr push --wait` |
 | Workload output: Envoy bootstrap, Helm values, manifests | – | `gwr workload render` | the pipeline, with cosign | the deploy step or the GitOps tool |
@@ -96,7 +96,7 @@ Tested on 2026-12-27 with cosign 3.1.7, the newest release, against the registry
 - **File.** `cosign sign-blob --bundle <file>.sigstore.json` writes a bundle with a `messageSignature`: the hash of the file and the signature over the file.
 - **Key.** With a key, `verificationMaterial` holds only `publicKey.hint`, the SHA-256 of the key in DER form, in base64. The bundle has no log entry and no timestamp.
 - **Key types.** A signature with an ECDSA P-256 key uses SHA-256, one with a P-384 key SHA-384, and one with an RSA key PKCS #1 v1.5 with SHA-256. cosign verifies all three.
-- **Ed25519 does not work.** cosign writes a signature and then refuses it itself. `cosign sign` signs with the variant Ed25519ph, and `cosign verify` finds no valid signature. `cosign sign-blob` leaves the hash of the file out of the bundle, and `cosign verify-blob` stops at that (see Open questions).
+- **Ed25519 does not work.** cosign writes a signature and then refuses it itself. `cosign sign` signs with the variant Ed25519ph, and `cosign verify` finds no valid signature. `cosign sign-blob` leaves the hash of the file out of the bundle, and `cosign verify-blob` stops at that. An Ed25519 key is therefore no valid signer, and `gwr validate` reports it as `TRUST_SIGNER_INVALID` (decided, Andreas, 2026-12-27). Accepting Ed25519ph in `gwr` and the agent was the alternative; they would then accept signatures that cosign refuses. The rule can go once a release of cosign verifies its own Ed25519 signatures.
 
 ### Why not Notation
 
@@ -145,9 +145,9 @@ spec:
           -----END PUBLIC KEY-----
     verify:
       bundle: { signers: [config-pipeline-prod] }
+      # wasm and image are verified from V1 on; until then gwr validate warns (TRUST_CLASS_UNVERIFIED)
       wasm:   { signers: [gatewright-release] }
       image:  { signers: [gatewright-release, envoy-mirror], mode: warn }
-      release: { signers: [gatewright-release] }
 ```
 
 ```yaml
@@ -164,12 +164,12 @@ spec:
 | Field | Rule |
 | --- | --- |
 | `signers[].name` | name pattern of spec 001, unique within the environment; a duplicate is `TRUST_SIGNER_INVALID` |
-| `signers[].publicKey` | one PEM block of type `PUBLIC KEY`: ECDSA P-256 or P-384, Ed25519, or RSA with at least 2048 bits |
+| `signers[].publicKey` | one PEM block of type `PUBLIC KEY`: ECDSA P-256 or P-384, or RSA with at least 2048 bits; no Ed25519 (see What cosign writes) |
 | `signers[].keyless.issuer` | OIDC issuer URL, compared exactly |
 | `signers[].keyless.subject`, `subjectRegexp` | exactly one of the two; `subject` is compared exactly, `subjectRegexp` is RE2 and must start with `^` and end with an unescaped `$` |
 | `signers[].keyless.trustedRoot` | path of a Sigstore trusted root (JSON), relative to the file of the `Environment` and inside its input (spec 001, Files); required, because no component fetches trust roots at runtime |
 | signer | exactly one of `publicKey` and `keyless` |
-| `verify.<class>` | class is one of `bundle`, `wasm`, `image`, `release`, `receipt`, `status` |
+| `verify.<class>` | class is one of `bundle`, `wasm`, `image`, `receipt`, `status`; any other key is `SCHEMA` |
 | `verify.<class>.mode` | `enforce` (default), `warn` or `off` |
 | `verify.<class>.signers` | required unless `mode: off`; names from `signers`; one valid signature from any listed signer is enough; under `status` only signers with a `publicKey` count (spec 005) |
 | no `trust`, or a class not listed | the class is not verified, as with `mode: off` (decided) |
@@ -201,9 +201,12 @@ Who reads a class:
 | `image` | `gwr workload render --format admission-policy` | V1 |
 | `status` | `gwr render` for the manifest field `status`, `gwr push --wait` | V1; `render` writes the field already |
 | `receipt` | `gwr render`, `gwr push --promoted-from` | Later |
-| `release` | no component of Gatewright | – |
 
-A class takes effect once its reader exists. Until then `gwr validate` accepts it and nothing is verified. `release` has no reader at all: the pipeline templates verify `gwr` before it runs, catalog import takes its signer as an option, and the deploy step verifies the Helm chart. None of them reads an `Environment` (see Open questions).
+A class takes effect once its reader exists. Until then nothing verifies it, and `gwr validate` says so (decided, Andreas, 2026-12-27). A class whose `mode` is `enforce` or `warn`, also by default, gets the warning `TRUST_CLASS_UNVERIFIED` if this release of `gwr` knows no reader for it. In the MVP that is every class except `bundle`. `gwr` holds the list: `wasm`, `image` and `status` leave it with their readers in V1, `receipt` with `push --promoted-from`. A platform that prepares a class before its phase sets `mode: off` and gets no warning. The name of the code is a proposal.
+
+There is no class `release` (decided, Andreas, 2026-12-27). The pipeline templates verify `gwr` before it runs, catalog import takes its signer as an option, and the deploy step verifies the Helm chart. None of them reads an `Environment`, so the class could never verify anything. `verify.release` is an unknown key and gets `SCHEMA`.
+
+Under `verify.status` a keyless signer never counts, because an agent signs only with a key (spec 005). From V1 on, `gwr validate` reports such a signer at its item in `verify.status.signers` as `TRUST_SIGNER_KEYLESS` (decided, Andreas, 2026-12-27; name and severity are a proposal). It comes with V1 because `push --wait` verifies status records from then on.
 
 Rules:
 
@@ -341,11 +344,13 @@ Decided (Andreas, 2026-12-22): status records are optional, written only if the 
 
 | Code | Where | Rule |
 | --- | --- | --- |
-| `TRUST_SIGNER_INVALID` | `validate`, error | `publicKey` is not one PEM block of type `PUBLIC KEY` holding an ECDSA P-256 or P-384, Ed25519 or RSA key of at least 2048 bits; both or neither of `publicKey` and `keyless`; both or neither of `subject` and `subjectRegexp`; a regexp that does not compile or does not start with `^` and end with an unescaped `$`; or a signer name used twice in one environment, at the later `name` |
+| `TRUST_SIGNER_INVALID` | `validate`, error | `publicKey` is not one PEM block of type `PUBLIC KEY` holding an ECDSA P-256 or P-384 key or an RSA key of at least 2048 bits, so an Ed25519 key is invalid; both or neither of `publicKey` and `keyless`; both or neither of `subject` and `subjectRegexp`; a regexp that does not compile or does not start with `^` and end with an unescaped `$`; or a signer name used twice in one environment, at the later `name` |
 | `TRUST_SIGNER_UNKNOWN` | `validate`, error | `verify.<class>.signers` names a signer not in `signers`; checked in every class, also with `mode: off` |
 | `TRUST_SIGNERS_MISSING` | `validate`, error | `mode` is `enforce` or `warn`, also by default, but `signers` is missing or empty |
 | `TRUST_ROOT_MISSING` | `validate`, error | `keyless.trustedRoot` names no existing file, or the file is not a Sigstore trusted root (a JSON object whose `mediaType` starts with `application/vnd.dev.sigstore.trustedroot` and that has a non-empty `certificateAuthorities` list); a path that is absolute or leads outside the input of the `Environment` produces `FILE_LOCATION` (spec 001) |
 | `TRUST_SIGNER_UNUSED` | `validate`, warning | a signer no class refers to, whatever the class's `mode` |
+| `TRUST_CLASS_UNVERIFIED` | `validate`, warning | a class with `mode` `enforce` or `warn`, also by default, that nothing in this release reads; at the key of the class |
+| `TRUST_SIGNER_KEYLESS` | `validate`, error | `verify.status.signers` names a keyless signer; at the item (V1) |
 | `PUSH_SIGNATURE_REQUIRED` | `push`, error | the manifest requires a signature and `push` is called without `--hold` |
 | `PUSH_SIGNATURE_INVALID` | `push --existing`, `push --promoted-from`, error | no valid signature from the environment's signers; for `push --existing` a warning under `warn` (proposal) |
 | `PUSH_STATUS_SIGNATURE` | `push --wait`, warning | a status record without a valid signature from the `status` signers; not counted under `enforce` (V1) |
@@ -378,6 +383,7 @@ Exit codes and output formats follow spec 001.
 15. Status records (V1): with `status.signingKey` set, every status record has a signature referrer before its tag exists. With `status` in `enforce`, `push --wait --min-agents 1` ignores a record signed with another environment's key, reports `PUSH_STATUS_SIGNATURE` and times out; with a correctly signed record it succeeds.
 16. Workload output (V1): in the example pipeline, a Helm values file signed with `cosign sign-blob` passes `cosign verify-blob` in the deploy step, and a changed file fails it.
 17. `gwr push --existing` without `--platform`, and for a bundle whose environment has no `Environment` among the platform inputs, ends with exit code 2 and moves no tag.
+18. `gwr validate` reports an Ed25519 public key as `TRUST_SIGNER_INVALID` and `verify.release` as `SCHEMA`. It reports `wasm: { signers: [...] }` as `TRUST_CLASS_UNVERIFIED`, but not `wasm: { mode: off }` and not a `bundle` class.
 
 ## Changes needed in other specs
 
@@ -392,7 +398,8 @@ Exit codes and output formats follow spec 001.
 | 011 | the classes `bundle` and `wasm` and their trusted roots in the agent configuration; `WORKLOAD_ENV_SIZE` | adopted in spec 011 |
 | 011 | `--format admission-policy` (I-08, V1) | not in spec 011, added with V1 |
 | 005 | `PUSH_SIGNATURE_INVALID` is a warning under `warn`; exit code 2 for `push --existing` without `--platform` or without the `Environment` of the bundle | proposal, in the pull request of the review of 2026-12-27 |
-| 001 | key types of a signer, classes without a reader, keyless signers under `status` | open, see Open questions 6 to 8 |
+| 001 | an Ed25519 key is `TRUST_SIGNER_INVALID`; no class `release`; `TRUST_CLASS_UNVERIFIED` | adopted in spec 001 (decided, Andreas, 2026-12-27); the code follows |
+| 001 | `TRUST_SIGNER_KEYLESS` for a keyless signer under `verify.status` (V1) | named in spec 001, added with V1 |
 
 ## Open questions
 
@@ -401,6 +408,3 @@ Exit codes and output formats follow spec 001.
 3. Should `trust` be able to require build provenance (SLSA) or an SBOM as signed attestations, e.g. for Wasm modules and images (I-12)?
 4. Which admission engine is generated first, Kyverno or the Sigstore policy-controller?
 5. Who refreshes the trusted roots that the environments name, e.g. in `platform/files/trusted-roots/` of the example arrangement, when a Sigstore instance rotates its keys? Proposal: a scheduled pipeline job in the configuration repository opens a pull request.
-6. Ed25519 keys: spec 001 accepts them as signers, but cosign 3.1.7 cannot verify what it signs with one (tested, see What cosign writes). Proposal: an Ed25519 key is `TRUST_SIGNER_INVALID` until a release of cosign verifies its own Ed25519 signatures. The alternative, that `gwr` and the agent accept Ed25519ph, would accept signatures that cosign itself refuses.
-7. A class that nothing reads yet verifies nothing, and nobody is told: `wasm`, `image`, `status` and `receipt` until their phase, `release` for good. Proposal: `gwr validate` warns about a class that this release does not verify, and the class `release` is removed. Both change spec 001.
-8. A keyless signer under `verify.status` never counts, because an agent signs only with a key (spec 005). Proposal: `gwr validate` reports it at the item, with V1.
