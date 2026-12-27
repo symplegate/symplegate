@@ -121,7 +121,7 @@ Work through in order, one pull request per section. Tick off each task when its
 
 Decided on 2026-12-27, after the status was set to "implemented". The spec already says what `gwr validate` does; the code follows with these tasks.
 
-- [ ] An Ed25519 key is `TRUST_SIGNER_INVALID` as a key of the wrong type; the check of its point goes, with its message and its tests; cases and `plan.md` updated
+- [ ] An Ed25519 key is `TRUST_SIGNER_INVALID` as a key of the wrong type; the check of its point goes, with its message and its tests; `plan.md` updated; the example key of the test data, an Ed25519 key in 75 files, becomes an ECDSA P-256 key
 - [ ] No class `release`: removed from `schemas/v1alpha1/environment.json` and the model, so `verify.release` is `SCHEMA`; cases updated
 - [ ] `TRUST_CLASS_UNVERIFIED`: a warning at the key of a class with `mode` `enforce` or `warn` that is not `bundle`; one list of the verified classes in `internal/trust`; a case that holds only this code; the row in the Trust table of `spec.md`, and 57 codes in `TestSpecCodesAreDefined`
 
