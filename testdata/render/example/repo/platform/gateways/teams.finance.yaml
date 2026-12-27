@@ -1,0 +1,5 @@
+# This changes only the output for the bundle finance.
+apiVersion: gatewright.org/v1alpha1
+kind: GatewayOverride
+metadata: { gateway: teams, bundle: finance }
+spec: { listener: { trustedProxies: 2 } }

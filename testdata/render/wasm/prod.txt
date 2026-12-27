@@ -1,0 +1,2 @@
+groups/billing/contracts/old-app-invoices.yaml:3:87: warning CONTRACT_EXPIRED expires: the contract expired at the end of 2027-05-31 and grants no access
+0 errors, 1 warning in 14 files (gateway: main; environment: prod)

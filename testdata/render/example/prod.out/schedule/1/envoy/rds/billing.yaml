@@ -1,0 +1,248 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.3.0"
+                    "slot-04": "gwr-oas-validation@1.1.0"
+          - "match":
+              "headers":
+                - "name": ":method"
+                  "string_match":
+                    "safe_regex":
+                      "regex": "POST"
+              "path_separated_prefix": "/invoices"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.3.0"
+                    "slot-04": "gwr-oas-validation@1.1.0"
+            "name": "billing:invoices POST /invoices"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.prod.internal"
+              "timeout": "15s"
+            "typed_per_filter_config":
+              "slot-05":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+                "filter_chain":
+                  "filters":
+                    - "name": "gwr-rate-limit"
+                      "typed_config":
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                        "filter_enabled":
+                          "default_value":
+                            "numerator": 100
+                        "filter_enforced":
+                          "default_value":
+                            "numerator": 100
+                        "response_headers_to_add":
+                          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+                            "header":
+                              "key": "retry-after"
+                              "value": "1"
+                        "stat_prefix": "billing---invoices"
+                        "token_bucket":
+                          "fill_interval": "1s"
+                          "max_tokens": 5
+                          "tokens_per_fill": 5
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.3.0"
+                    "slot-04": "gwr-oas-validation@1.1.0"
+            "name": "billing:invoices default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.prod.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-client-contract"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                    "config":
+                      "configuration":
+                        "@type": "type.googleapis.com/google.protobuf.StringValue"
+                        "value": "{\"config\":{},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-client-contract@1.3.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[]}"
+                      "failure_policy": "FAIL_RELOAD"
+                      "name": "gwr-client-contract"
+                      "reload_config":
+                        "backoff":
+                          "base_interval": "0.100s"
+                      "vm_config":
+                        "code":
+                          "local":
+                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-4b1e0000000000000000000000000000000000000000000000000000000000aa.wasm"
+                        "runtime": "envoy.wasm.runtime.v8"
+                        "vm_id": "sha256:4b1e0000000000000000000000000000000000000000000000000000000000aa"
+          "slot-02":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-jwt"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication"
+                    "providers":
+                      "jwt":
+                        "audiences":
+                          - "invoices"
+                        "clock_skew_seconds": 60
+                        "from_headers":
+                          - "name": "authorization"
+                            "value_prefix": "Bearer "
+                        "issuer": "https://login.example.com"
+                        "remote_jwks":
+                          "async_fetch":
+                            "failed_refetch_duration": "5s"
+                          "cache_duration": "300s"
+                          "http_uri":
+                            "cluster": "remote---login-example-com---2521892eb843"
+                            "timeout": "5s"
+                            "uri": "https://login.example.com/jwks"
+                        "require_expiration": true
+                      "none":
+                        "from_headers":
+                          - "name": ":none"
+                        "remote_jwks":
+                          "http_uri":
+                            "cluster": "remote---login-example-com---2521892eb843"
+                            "timeout": "5s"
+                            "uri": "https://login.example.com/jwks"
+                    "rules":
+                      - "match":
+                          "headers":
+                            - "name": "authorization"
+                              "string_match":
+                                "safe_regex":
+                                  "regex": "Bearer +[A-Za-z0-9_.-]+"
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "jwt"
+                      - "match":
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "none"
+                    "strip_failure_response": true
+          "slot-03":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-contract-rate-limit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                    "always_consume_default_token_bucket": false
+                    "descriptors":
+                      - "entries":
+                          - "key": "plan"
+                            "value": "basic"
+                          - "key": "client_id"
+                        "token_bucket":
+                          "fill_interval": "1s"
+                          "max_tokens": 10
+                          "tokens_per_fill": 10
+                      - "entries":
+                          - "key": "plan"
+                            "value": "gold"
+                          - "key": "client_id"
+                        "token_bucket":
+                          "fill_interval": "1s"
+                          "max_tokens": 200
+                          "tokens_per_fill": 200
+                    "enable_retry_after_header": true
+                    "filter_enabled":
+                      "default_value":
+                        "numerator": 100
+                    "filter_enforced":
+                      "default_value":
+                        "numerator": 100
+                    "max_dynamic_descriptors": 1024
+                    "rate_limits":
+                      - "actions":
+                          - "extension":
+                              "name": "envoy.rate_limit_descriptors.expr"
+                              "typed_config":
+                                "@type": "type.googleapis.com/envoy.extensions.rate_limit_descriptors.expr.v3.Descriptor"
+                                "descriptor_key": "plan"
+                                "text": "filter_state['wasm.plan']"
+                          - "extension":
+                              "name": "envoy.rate_limit_descriptors.expr"
+                              "typed_config":
+                                "@type": "type.googleapis.com/envoy.extensions.rate_limit_descriptors.expr.v3.Descriptor"
+                                "descriptor_key": "client_id"
+                                "text": "filter_state['wasm.client_id']"
+                    "stat_prefix": "contracts---billing---invoices"
+                    "token_bucket":
+                      "fill_interval": "1s"
+          "slot-04":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "slot-04"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor"
+                    "allow_content_length_header": true
+                    "grpc_service":
+                      "envoy_grpc":
+                        "cluster_name": "service---gwr-oas-validation-1-0-0"
+                      "initial_metadata":
+                        - "key": "x-gwr-config"
+                          "value": "{\"config\":{\"mode\":\"reject\",\"spec\":\"/etc/gwr/files/billing/@2fcbda0a6907/openapi.yaml\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-oas-validation@1.1.0\",\"directions\":[\"request\",\"response\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-oas-validation\",\"logLevel\":\"info\",\"maxRequestBytes\":1048576,\"onFailure\":\"deny\",\"timeoutMs\":5000}}"
+                    "message_timeout": "5s"
+                    "metadata_options":
+                      "receiving_namespaces":
+                        "untyped":
+                          - "gatewright"
+                    "mutation_rules":
+                      "allow_expression":
+                        "regex": "retry-after"
+                      "disallow_all": true
+                    "processing_mode":
+                      "request_body_mode": "FULL_DUPLEX_STREAMED"
+                      "request_header_mode": "SEND"
+                      "request_trailer_mode": "SEND"
+                      "response_header_mode": "SEND"
+                    "request_attributes":
+                      - "xds.route_name"
+                      - "request.id"
+                      - "request.headers['x-correlation-id']"
+                      - "request.headers['traceparent']"
+                      - "filter_state['wasm.client_id']"
+                      - "filter_state['wasm.plan']"
+                    "response_attributes":
+                      - "xds.route_name"
+                      - "request.id"
+                      - "request.headers['x-correlation-id']"
+                      - "request.headers['traceparent']"
+                      - "filter_state['wasm.client_id']"
+                      - "filter_state['wasm.plan']"
+                    "route_cache_action": "RETAIN"
+                    "status_on_error":
+                      "code": "ServiceUnavailable"

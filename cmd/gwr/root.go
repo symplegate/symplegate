@@ -10,14 +10,14 @@ import (
 func newRootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:                "gwr",
-		Short:              "Check Gatewright configurations",
+		Short:              "Check Gatewright configurations and render them for Envoy",
 		SilenceUsage:       true,
 		SilenceErrors:      true,
 		DisableSuggestions: true, // suggestions would add lines to the error
 		CompletionOptions:  cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
 	root.SetHelpCommand(newHelpCommand())
-	root.AddCommand(newValidateCommand(), newExplainCommand(), newGatewayCommand(), newSchemaCommand())
+	root.AddCommand(newValidateCommand(), newExplainCommand(), newGatewayCommand(), newRenderCommand(), newSchemaCommand())
 	return root
 }
 

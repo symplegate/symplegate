@@ -1,0 +1,3 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec: { client: billing:billing-app, api: sales:main, plan: gold }

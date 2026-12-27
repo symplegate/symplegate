@@ -1,0 +1,56 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "billing"
+    "virtual_hosts":
+      - "domains":
+          - "billing.example.com"
+        "name": "billing---main"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:main"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:main"
+            "name": "billing:main default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---main"
+              "host_rewrite_literal": "10.0.0.1"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-ip-allow-list"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
+                    "rules":
+                      "action": "DENY"
+                      "policies":
+                        "gwr-ip-allow-list/allow":
+                          "permissions":
+                            - "any": true
+                          "principals":
+                            - "not_id":
+                                "or_ids":
+                                  "ids":
+                                    - "remote_ip":
+                                        "address_prefix": "10.0.0.0"
+                                        "prefix_len": 8
+                                    - "remote_ip":
+                                        "address_prefix": "::ffff:10.0.0.0"
+                                        "prefix_len": 104

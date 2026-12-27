@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata: { name: external }
+spec:
+  apis: { selector: { exposure: partner }, groups: [billing, sales] }
+  bundle: { repository: registry.example.com/external }
+  envoy: { image: "envoyproxy/envoy:v1.40.2", digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+  agent: { image: "registry.example.com/agent:0.1.0", digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+  bundles:
+    finance: { groups: [billing] }
+    trade: { groups: [sales] }

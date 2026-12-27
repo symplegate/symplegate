@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: billing@example.com
+  clients: { billing-app: {} }
+  apis:
+    main:
+      host: billing.example.com
+      upstream: http://10.0.0.1
+      labels: { exposure: partner }
+      policies: [{ ref: gwr-ip-allow-list@1, config: { allow: [10.0.0.0/8] } }]

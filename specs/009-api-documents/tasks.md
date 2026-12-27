@@ -18,8 +18,8 @@ Work through in order, after the tasks of specs 001, 002 and 008. Tick off each 
 
 ## Files
 
-- [ ] All files a document references, for OpenAPI, WSDL and XSD (spec 001 follows them for `FILE_UNUSED`, through `$ref`, `import`, `include` and `extends`; using them in the bundle is left)
-- [ ] Bundle path with digest in `gwr render`
+- [x] All files a document references, for OpenAPI, WSDL and XSD (spec 001 follows them for `FILE_UNUSED`, through `$ref`, `import`, `include` and `extends`; spec 003 puts them into the bundle)
+- [x] Bundle path with digest in `gwr render`
 
 ## Import
 

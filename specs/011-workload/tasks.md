@@ -11,7 +11,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [x] `agent.ca` with the file rules of spec 001, `GATEWAY_CA`
 - [x] `bundles` in the `Gateway`: `groups` and `except`, names, repositories; `GatewayOverride` with `bundle`; findings `GATEWAY_BUNDLE_EXCEPT`, `GATEWAY_REPOSITORY_DUPLICATE`
 - [x] Findings `GATEWAY_BUNDLE_MISSING`, `GATEWAY_BUNDLE_OVERLAP`
-- [ ] `--bundle` for `render`: scope
+- [x] `--bundle` for `render`: scope
 - [ ] `--bundle` for `workload render`: scope, merged overrides on standard error
 - [x] The name of the bundle in the manifest (spec 005)
 - [ ] The name of the bundle in the push receipt and the agent configuration (specs 004 and 005)

@@ -93,8 +93,8 @@ func runExplain(cmd *cobra.Command, fl explainFlags, args []string) error {
 	if err := checkPiped(fl.piped); err != nil {
 		return err
 	}
-	if fl.context != "repository" && fl.context != "platform" {
-		return fmt.Errorf("invalid value %q for --context: want repository or platform", fl.context)
+	if err := checkContext(fl.context); err != nil {
+		return err
 	}
 	var group, binding string
 	ofGroup := false

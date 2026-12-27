@@ -9,7 +9,7 @@ internal/bundle/          # manifest types, canonical JSON, file list and digest
 internal/bundle/ocilayout # deterministic tar+gzip, OCI image layout writer and reader
 internal/bundle/push      # registry client, tags, receipt, promotion check
 internal/bundle/sign      # verification of signatures; gwr never signs (spec 007)
-internal/render/          # writes the rendered directory and bundle.json (spec 003)
+internal/render/          # builds the files of the bundle and its manifest (spec 003)
 cmd/gwr/                  # bundle and push commands
 ```
 

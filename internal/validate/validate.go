@@ -177,9 +177,9 @@ func Run(o Options) (Result, error) {
 	}
 	s := newScope(o, loaded)
 	if o.HasChanged {
-		dir, err := os.Getwd()
+		dir, err := workingDirectory()
 		if err != nil {
-			return Result{}, fmt.Errorf("cannot read the working directory: %w", err)
+			return Result{}, err
 		}
 		s.selectChanged(lines, dir, a.built, a.files)
 	}

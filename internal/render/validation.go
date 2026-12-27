@@ -1,10 +1,12 @@
 package render
 
 import (
+	"cmp"
 	_ "embed"
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 
 	bootstrap "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
 	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
@@ -22,6 +24,7 @@ import (
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/andreaseri/gatewright/internal/canonical"
+	"github.com/andreaseri/gatewright/internal/model"
 )
 
 // noopModule is the policy of noop.wat.
@@ -64,12 +67,17 @@ func (b *builder) withStaticSecrets(c *cluster.Cluster) *cluster.Cluster {
 	return c
 }
 
-// withoutModules puts noopModule in the place of every module and test values
-// in that of every placeholder. The modules are not at hand, and Envoy loads
-// them when it checks a configuration.
-func (b *builder) withoutModules(listener string, configs map[string]*anypb.Any) {
-	for name, config := range configs {
-		filters, off, ok := filtersOf(config)
+// Modules returns where the module of a definition lies when Envoy checks a
+// configuration.
+type Modules func(*model.PolicyDefinition) (string, error)
+
+// withModules puts these modules in the place of those that the agent
+// fetches, and test values in that of every placeholder: Envoy loads the
+// modules when it checks a configuration. Without them, noopModule stands for
+// every module.
+func (b *builder) withModules(modules Modules, listener string, configs map[string]*anypb.Any) {
+	for _, name := range slices.Sorted(maps.Keys(configs)) {
+		filters, off, ok := filtersOf(configs[name])
 		if !ok || off {
 			continue // the settings that a filter reads from the route
 		}
@@ -83,7 +91,17 @@ func (b *builder) withoutModules(listener string, configs map[string]*anypb.Any)
 				b.fail(listenersFile, listener, "holds a Wasm filter that cannot be read")
 				return
 			}
-			w.Config.GetVmConfig().Code = moduleCode(&core.DataSource{Specifier: &core.DataSource_InlineBytes{InlineBytes: noopModule}})
+			code := &core.DataSource{Specifier: &core.DataSource_InlineBytes{InlineBytes: noopModule}}
+			if modules != nil {
+				path := strings.TrimPrefix(w.GetConfig().GetVmConfig().GetCode().GetLocal().GetFilename(), generatedDir)
+				file, err := modules(b.modules[path])
+				if err != nil {
+					b.err = cmp.Or(b.err, err)
+					return
+				}
+				code = &core.DataSource{Specifier: &core.DataSource_Filename{Filename: file}}
+			}
+			w.Config.GetVmConfig().Code = moduleCode(code)
 			w.Config.Configuration = b.pack(listenersFile, listener, stringValue{wrapperspb.String(withTestValues(document.Value))})
 			f.TypedConfig = b.pack(listenersFile, listener, w)
 		}
@@ -93,9 +111,10 @@ func (b *builder) withoutModules(listener string, configs map[string]*anypb.Any)
 
 // Bootstrap returns a bootstrap that holds the whole state, as canonical
 // YAML: envoy --mode validate does not read the files that a listener refers
-// to (spec 003, Validation with Envoy).
-func (s *State) Bootstrap() ([]byte, error) {
-	b := &builder{}
+// to (spec 003, Validation with Envoy). modules is nil if the real ones are
+// not at hand; its first error is returned as it is.
+func (s *State) Bootstrap(modules Modules) ([]byte, error) {
+	b := &builder{State: State{modules: s.modules}}
 	static := &bootstrap.Bootstrap_StaticResources{}
 	for _, r := range s.Files[clustersFile] {
 		static.Clusters = append(static.Clusters, b.withStaticSecrets(r.(*cluster.Cluster)))
@@ -118,9 +137,9 @@ func (s *State) Bootstrap() ([]byte, error) {
 				for _, routes := range s.Files[routesFile(m.GetRds().GetRouteConfigName())] {
 					rc := proto.Clone(routes).(*route.RouteConfiguration)
 					for _, host := range rc.VirtualHosts {
-						b.withoutModules(l.Name, host.TypedPerFilterConfig)
+						b.withModules(modules, l.Name, host.TypedPerFilterConfig)
 						for _, r := range host.Routes {
-							b.withoutModules(l.Name, r.TypedPerFilterConfig)
+							b.withModules(modules, l.Name, r.TypedPerFilterConfig)
 						}
 					}
 					m.RouteSpecifier = &hcm.HttpConnectionManager_RouteConfig{RouteConfig: rc}

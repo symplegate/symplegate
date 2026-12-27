@@ -48,6 +48,6 @@ envoy-validate:
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version
-	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Explain|GatewayList)?Golden$$' ./cmd/gwr ./internal/render
+	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Explain|GatewayList|Render)?Golden$$' ./cmd/gwr
 
 check: lint test wasm guard-imports

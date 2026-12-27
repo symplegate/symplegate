@@ -1,0 +1,2 @@
+groups/sales/contract.yaml:3:61: error CONTRACT_PLAN plan "gold" does not exist in api main
+1 error, 0 warnings in 6 files (gateway: external; bundle: trade; environment: prod)

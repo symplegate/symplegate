@@ -1,0 +1,4 @@
+groups/billing/group.yaml:13:52: warning API_SUNSET_PASSED apis.invoices.lifecycle.sunset: the last day of the API was 2027-05-31, but it still exists
+groups/legacy/group.yaml:10:52: warning API_SUNSET_PASSED apis.shipping.lifecycle.sunset: the last day of the API was 2027-05-31, but it still exists
+groups/legacy/group.yaml:16:52: warning API_SUNSET_PASSED apis.incomplete.lifecycle.sunset: the last day of the API was 2026-12-31, but it still exists
+0 errors, 3 warnings in 6 files (gateway: legacy; environment: prod)

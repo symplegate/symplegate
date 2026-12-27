@@ -1,4 +1,4 @@
-// Command gwr checks Gatewright configurations.
+// Command gwr checks Gatewright configurations and renders them for Envoy.
 package main
 
 import (
@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"strings"
+
+	"github.com/andreaseri/gatewright/internal/report"
 )
 
 // Exit codes of gwr, as defined in specs/001-resource-model/spec.md.
@@ -51,6 +53,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 	case errors.Is(err, errFindings):
 		return exitFindings
 	}
-	fmt.Fprintf(stderr, "gwr: %s\n", strings.ReplaceAll(err.Error(), "\n", " "))
+	fmt.Fprintf(stderr, "gwr: %s\n", report.OneLine(err.Error()))
 	return exitUsage
 }

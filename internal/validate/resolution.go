@@ -47,11 +47,11 @@ type chainFinding struct {
 	ended []finding.Finding
 	known bool // see chainProblem
 	env   string
-	// bundle is one of the of bundles of the gateway that the finding is
-	// about, "" with of 0 for every other finding.
-	bundle string
-	of     int
-	chain  chainKey
+	// gateway is the name of the gateway that the finding is about, and bundle
+	// one of the of bundles of it, "" with of 0 for every other finding.
+	gateway, bundle string
+	of              int
+	chain           chainKey
 	// route is the name of the route in this environment, "" for a finding
 	// that does not depend on a route chain.
 	route string
@@ -515,7 +515,7 @@ func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Fin
 		o.chain.route, o.route = f.chain.Key, f.chain.Name()
 	}
 	if f.gateway != nil {
-		o.bundle, o.of, ix = f.gateway.BundleName, f.gateway.Of, ix.ForGateway(f.gateway)
+		o.gateway, o.bundle, o.of, ix = f.gateway.ID.Name, f.gateway.BundleName, f.gateway.Of, ix.ForGateway(f.gateway)
 	}
 	o.places = m.places(f, ix, masked)
 	for _, x := range f.ended {

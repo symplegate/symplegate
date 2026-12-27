@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"time"
@@ -43,12 +44,7 @@ func newValidateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "validate --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]... [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--changed-files <file> | --changed-files -] [--context repository|platform] [--base <dir>]",
 		Short: "Check a configuration against the resource model",
-		Args: func(_ *cobra.Command, args []string) error {
-			if len(args) > 0 {
-				return fmt.Errorf("unexpected argument %q: name the inputs with --platform and --source", args[0])
-			}
-			return nil
-		},
+		Args:  noInputArguments,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			fl.nowSet = cmd.Flags().Changed("now")
 			fl.baseSet = cmd.Flags().Changed("base")
@@ -70,23 +66,44 @@ func newValidateCommand() *cobra.Command {
 	return cmd
 }
 
-func runValidate(cmd *cobra.Command, fl validateFlags) error {
-	var write func(*cobra.Command, []finding.Finding, report.Summary) error
-	switch fl.format {
+// noInputArguments refuses every positional argument.
+func noInputArguments(_ *cobra.Command, args []string) error {
+	if len(args) > 0 {
+		return fmt.Errorf("unexpected argument %q: name the inputs with --platform and --source", args[0])
+	}
+	return nil
+}
+
+// reportWriter writes the report of a run.
+type reportWriter func(io.Writer, []finding.Finding, report.Summary) error
+
+// reportFormat returns what writes the --format of a command.
+func reportFormat(format, command string) (reportWriter, error) {
+	switch format {
 	case "text":
-		write = func(c *cobra.Command, fs []finding.Finding, s report.Summary) error {
-			return report.WriteText(c.OutOrStdout(), fs, s)
-		}
+		return report.WriteText, nil
 	case "json":
-		write = func(c *cobra.Command, fs []finding.Finding, s report.Summary) error {
-			return report.WriteJSON(c.OutOrStdout(), fs, s)
-		}
+		return report.WriteJSON, nil
 	case "junit":
-		write = func(c *cobra.Command, fs []finding.Finding, s report.Summary) error {
-			return report.WriteJUnit(c.OutOrStdout(), fs, s)
-		}
-	default:
-		return fmt.Errorf("invalid value %q for --format: want text, json or junit", fl.format)
+		return func(w io.Writer, fs []finding.Finding, s report.Summary) error {
+			return report.WriteJUnit(w, command, fs, s)
+		}, nil
+	}
+	return nil, fmt.Errorf("invalid value %q for --format: want text, json or junit", format)
+}
+
+// checkContext checks the --context value.
+func checkContext(value string) error {
+	if value != "repository" && value != "platform" {
+		return fmt.Errorf("invalid value %q for --context: want repository or platform", value)
+	}
+	return nil
+}
+
+func runValidate(cmd *cobra.Command, fl validateFlags) error {
+	write, err := reportFormat(fl.format, "gwr validate")
+	if err != nil {
+		return err
 	}
 	now, err := validationDate(fl.now, fl.nowSet, time.Now())
 	if err != nil {
@@ -110,8 +127,8 @@ func runValidate(cmd *cobra.Command, fl validateFlags) error {
 	if err := checkChanged(fl.changed, fl.piped); err != nil {
 		return err
 	}
-	if fl.context != "repository" && fl.context != "platform" {
-		return fmt.Errorf("invalid value %q for --context: want repository or platform", fl.context)
+	if err := checkContext(fl.context); err != nil {
+		return err
 	}
 	if fl.baseSet && fl.base == "" {
 		return errors.New(`invalid value "" for --base: want a directory`)
@@ -143,7 +160,7 @@ func runValidate(cmd *cobra.Command, fl validateFlags) error {
 			AllEnvironments: res.AllEnvironments,
 		}
 	}
-	if err := write(cmd, res.Findings, report.NewSummary(res.Findings, res.Files, scope)); err != nil {
+	if err := write(cmd.OutOrStdout(), res.Findings, report.NewSummary(res.Findings, res.Files, scope)); err != nil {
 		return err
 	}
 	if fails(finding.Count(res.Findings), fl.strict) {

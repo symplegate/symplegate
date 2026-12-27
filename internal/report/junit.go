@@ -11,12 +11,12 @@ import (
 	"github.com/andreaseri/gatewright/internal/finding"
 )
 
-// WriteJUnit writes the report as JUnit XML (spec 001, Output): one
-// testsuite, one testcase per counted file and per other file a finding
-// points to, in path order, a failure per error, and warnings and info in
-// system-out, one line each. There is no time, so the same run writes the
-// same bytes.
-func WriteJUnit(w io.Writer, fs []finding.Finding, s Summary) error {
+// WriteJUnit writes the report of a command, e.g. gwr validate, as JUnit XML
+// (spec 001, Output): one testsuite, one testcase per counted file and per
+// other file a finding points to, in path order, a failure per error, and
+// warnings and info in system-out, one line each. There is no time, so the
+// same run writes the same bytes.
+func WriteJUnit(w io.Writer, command string, fs []finding.Finding, s Summary) error {
 	byFile := map[string][]finding.Finding{}
 	names := slices.Clone(s.Files)
 	for _, f := range fs {
@@ -35,7 +35,7 @@ func WriteJUnit(w io.Writer, fs []finding.Finding, s Summary) error {
 	}
 	var b bytes.Buffer
 	b.WriteString(xml.Header)
-	fmt.Fprintf(&b, "<testsuite name=\"gwr validate\" tests=\"%d\" failures=\"%d\"", len(names), failed)
+	fmt.Fprintf(&b, "<testsuite name=\"%s\" tests=\"%d\" failures=\"%d\"", command, len(names), failed)
 	if len(names) == 0 {
 		b.WriteString("/>\n")
 		_, err := w.Write(b.Bytes())
@@ -43,7 +43,7 @@ func WriteJUnit(w io.Writer, fs []finding.Finding, s Summary) error {
 	}
 	b.WriteString(">\n")
 	for _, n := range names {
-		fmt.Fprintf(&b, "  <testcase name=\"%s\" classname=\"gwr validate\"", escape(n))
+		fmt.Fprintf(&b, "  <testcase name=\"%s\" classname=\"%s\"", escape(n), command)
 		var failures, out []string
 		for _, f := range byFile[n] {
 			if f.Severity == finding.Error {

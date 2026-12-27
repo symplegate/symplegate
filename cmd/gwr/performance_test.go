@@ -10,28 +10,22 @@ import (
 	"time"
 )
 
-// Criterion 12 of spec 001: inputs with 50 groups, 200 clients, 100 APIs
-// and 500 contracts validate in under 2 seconds. The run is in process, as
-// the binary runs it, without building it. It is skipped with -short and
-// under the race detector, which slows every run down.
-func TestPerformance(t *testing.T) {
+// enterLargeRepo writes inputs with 50 groups, 200 clients, 100 APIs and 500
+// contracts, of which 50 expire on different days at most, and makes their
+// directory the current one. It skips the test with -short and under the race
+// detector, which slows every run down.
+func enterLargeRepo(t *testing.T, expiring int) {
+	t.Helper()
 	if testing.Short() || raceEnabled {
 		t.Skip("timing is meaningless with -short or the race detector")
 	}
+	platform := os.DirFS(filepath.Join("..", "..", "testdata", "validate", "valid-examples", "repo", "platform"))
 	dir := t.TempDir()
-	write := func(rel, content string) {
-		path := filepath.Join(dir, rel)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	platform := filepath.Join("..", "..", "testdata", "validate", "valid-examples", "repo", "platform")
-	if err := os.CopyFS(filepath.Join(dir, "platform"), os.DirFS(platform)); err != nil {
+	if err := os.CopyFS(filepath.Join(dir, "platform"), platform); err != nil {
 		t.Fatal(err)
 	}
+	t.Chdir(dir)
+	write := func(rel, content string) { write(t, rel, content) }
 	day := func(n int) string {
 		return time.Date(2027, time.July, 10+n, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
 	}
@@ -67,7 +61,7 @@ func TestPerformance(t *testing.T) {
 			for k := range contracts {
 				client := (g + 1 + k) % len(paths)
 				expires := ""
-				if a == 0 && k == 0 { // 50 dates, none within 30 days
+				if a == 0 && k == 0 && g < expiring { // none within 30 days
 					expires = "  expires: " + day(2*g) + "\n"
 				}
 				write(fmt.Sprintf("groups/%s/contracts/g%02d-c%d.a%d.yaml", path, client, k%clients, a),
@@ -107,7 +101,12 @@ func TestPerformance(t *testing.T) {
 	for _, env := range []string{"prod", "stage", "test"} {
 		write("platform/gateways/main."+env+".yaml", "apiVersion: gatewright.org/v1alpha1\nkind: GatewayOverride\nmetadata: { gateway: main, environment: "+env+" }\nspec: { resources: { envoy: { memory: 2Gi } } }\n")
 	}
-	t.Chdir(dir)
+}
+
+// Criterion 12 of spec 001: validation takes less than 2 seconds. The run is
+// in process, as the binary runs it, without building it.
+func TestPerformance(t *testing.T) {
+	enterLargeRepo(t, 50)
 	var stdout, stderr bytes.Buffer
 	start := time.Now()
 	exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/", "--now", goldenNow}, strings.NewReader(""), &stdout, &stderr)
@@ -121,5 +120,50 @@ func TestPerformance(t *testing.T) {
 	t.Logf("validated in %v", elapsed)
 	if elapsed > 2*time.Second {
 		t.Errorf("validated in %v, want under 2s", elapsed)
+	}
+}
+
+// Criterion 19 of spec 003: a gateway with all 100 APIs and three slices is
+// rendered in less than 5 seconds, with the check files.
+func TestRenderPerformance(t *testing.T) {
+	enterLargeRepo(t, 2)
+	const contract = "platform/policy-definitions/gwr-client-contract/1.3.0.yaml"
+	text, err := os.ReadFile(contract)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Without the contracts in its document, no slice would differ.
+	write(t, contract, string(text)+"    needs: [contracts, credentialHashes]\n")
+	const gateway = "platform/gateways/main.yaml"
+	if text, err = os.ReadFile(gateway); err != nil {
+		t.Fatal(err)
+	}
+	whole, _, _ := strings.Cut(string(text), "  bundles:\n")
+	write(t, gateway, whole)
+	others, err := filepath.Glob("platform/gateways/main.b*.yaml")
+	if err != nil || len(others) != 10 {
+		t.Fatal(others, err)
+	}
+	for _, name := range others {
+		if err := os.Remove(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.RemoveAll("platform/exemptions"); err != nil { // they expire as well
+		t.Fatal(err)
+	}
+	start := time.Now()
+	exit, got := gwrRun(t, "", "render", "--platform", "platform", "--source", "groups", "--now", goldenNow, "--env", "prod", "-o", "out", "--validation-dir", "check")
+	elapsed := time.Since(start)
+	if want := "0 errors, 0 warnings in 619 files (gateway: main; environment: prod)\n"; exit != exitOK || got != want {
+		t.Fatalf("exit code %d, got\n%s\nwant\n%s", exit, got, want)
+	}
+	m := manifestOf(t, readDir(t, "out"))
+	if len(m.Schedule) != 2 || len(m.Schedule[0].Files) != 1 || len(m.Schedule[1].Files) != 1 || len(readDir(t, "check")) != 3 {
+		t.Errorf("another schedule: %+v", m.Schedule)
+	}
+	t.Logf("rendered in %v", elapsed)
+	if elapsed > 5*time.Second {
+		t.Errorf("rendered in %v, want under 5s", elapsed)
 	}
 }

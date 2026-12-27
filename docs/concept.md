@@ -574,7 +574,7 @@ Access is always referenced explicitly, never via label selectors. The consuming
 
 ```text
 gwr validate --platform platform/ --source groups/ --group sales/orders,billing --env test,vprod,prod
-gwr render --platform platform/ --source groups/ --gateway external --env prod --group /sales      # preview of the subtree
+gwr render --platform platform/ --source groups/ --gateway external --env prod --group sales -o out/   # preview of the subtree
 ```
 
 ### Environments and Secrets
@@ -1604,6 +1604,7 @@ gatewright/
 │   ├── trust/                    # trust configuration and its checks (spec 001, extended by 007)
 │   ├── resolve/                  # effective policy chain (spec 002)
 │   ├── render/                   # Envoy xDS from the resolved model, a file per adapter (spec 003)
+│   ├── outdir/                   # writes into a new or empty directory and undoes it (spec 003)
 │   ├── bundle/                   # bundle format, OCI push and pull, signatures
 │   ├── agent/                    # sync loop, file writer, admin socket (spec 004)
 │   ├── secrets/                  # secret store clients: file, environment, Vault
