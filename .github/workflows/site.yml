@@ -1,0 +1,100 @@
+name: site
+
+# Spec 012, Checks and Publishing: build and check the documentation site.
+# The paths name what the build and its checks read. gwr schema export
+# takes the schemas from internal/schema. go.mod pins the HTML parser of
+# test/site.
+on:
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'schemas/**'
+      - 'catalog/**'
+      - 'cmd/gwr/**'
+      - 'internal/schema/**'
+      - 'internal/sitedata/**'
+      - 'test/site/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/site.yml'
+      - 'Makefile'
+      - '.tool-versions'
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'schemas/**'
+      - 'catalog/**'
+      - 'cmd/gwr/**'
+      - 'internal/schema/**'
+      - 'internal/sitedata/**'
+      - 'test/site/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/site.yml'
+      - 'Makefile'
+      - '.tool-versions'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .tool-versions
+          cache-dependency-path: '**/go.sum'
+      # The checksum is the line of the archive in hugo_<version>_checksums.txt
+      # of the release. A new Hugo in .tool-versions needs both values here.
+      - name: Install Hugo
+        env:
+          HUGO_VERSION: 0.156.0
+          HUGO_SHA256: 223c970129a33e59df948be9dd0d5287be9937df980487011970f1d536efe865
+        run: |
+          version="$(awk '$1 == "hugo" { print $2 }' .tool-versions)"
+          if [ "$version" != "$HUGO_VERSION" ]; then
+            echo "::error::.tool-versions names hugo ${version:-none}, but site.yml holds the checksum of hugo $HUGO_VERSION: set HUGO_VERSION and HUGO_SHA256 in .github/workflows/site.yml"
+            exit 1
+          fi
+          archive="hugo_${version}_linux-amd64.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" "https://github.com/gohugoio/hugo/releases/download/v$version/$archive"
+          echo "$HUGO_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/hugo"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/hugo" hugo
+          echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
+      - run: make site
+      - run: make site-check
+      # Every run keeps the site, so a reviewer can download what a pull
+      # request builds. The deploy job publishes this artifact.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/public
+          retention-days: 7
+
+  # Spec 012, Publishing: the site goes online when the repository becomes
+  # public (open decision 8). Until then the repository variable PAGES_DEPLOY
+  # stays unset, and nothing is deployed. A Pages site is public even if its
+  # repository is private, and a private repository needs a paid plan for it.
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PAGES_DEPLOY == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # One deploy at a time. A deploy that runs is finished, not cancelled.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

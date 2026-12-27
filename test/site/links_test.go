@@ -1,0 +1,313 @@
+package site_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"golang.org/x/net/html"
+)
+
+// reference is an address that a file of the built site names.
+type reference struct {
+	in    string // the file, below the build
+	where string // how the file names it, such as <a href> or url()
+	url   string
+	link  bool // TestLinks follows it
+	load  bool // a browser loads it to show the page
+}
+
+// scan is what the files of the published site name.
+type scan struct {
+	refs []reference
+	// ids holds, per HTML file, the ids of its elements and the names of its
+	// anchors: what a fragment can name.
+	ids map[string]map[string]bool
+}
+
+var scanned = sync.OnceValues(func() (*scan, error) {
+	public, err := published()
+	if err != nil {
+		return nil, err
+	}
+	s := &scan{ids: map[string]map[string]bool{}}
+	err = filepath.WalkDir(public, func(file string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(public, file)
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		if err := s.add(filepath.ToSlash(rel), data); err != nil {
+			return fmt.Errorf("%s: %w", rel, err)
+		}
+		return nil
+	})
+	return s, err
+})
+
+// scannedSite returns the published site and its scan. Without Hugo it skips
+// the test.
+func scannedSite(t *testing.T) (string, *scan) {
+	t.Helper()
+	public := built(t, published)
+	s, err := scanned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return public, s
+}
+
+// add notes what a file of the build names.
+func (s *scan) add(rel string, data []byte) error {
+	switch path.Ext(rel) {
+	case ".html":
+		return s.html(rel, data)
+	case ".css":
+		s.css(rel, string(data), true)
+	case ".js":
+		s.js(rel, string(data))
+	case ".webmanifest":
+		var m struct {
+			StartURL string `json:"start_url"`
+			Icons    []struct {
+				Src string `json:"src"`
+			} `json:"icons"`
+		}
+		if err := json.Unmarshal(data, &m); err != nil {
+			return err
+		}
+		s.refs = append(s.refs, reference{rel, "start_url", m.StartURL, true, false})
+		for _, i := range m.Icons {
+			s.refs = append(s.refs, reference{rel, "icons src", i.Src, true, true})
+		}
+	}
+	return nil
+}
+
+// urlAttrs are the attributes that name an address.
+var urlAttrs = map[string]bool{
+	"action": true, "data": true, "formaction": true, "href": true, "imagesrcset": true,
+	"poster": true, "src": true, "srcset": true, "xlink:href": true,
+}
+
+// navigational are the types of a link element that do not make the browser
+// load what it names.
+var navigational = map[string]bool{
+	"alternate": true, "author": true, "canonical": true, "help": true,
+	"license": true, "me": true, "next": true, "prev": true,
+}
+
+// refresh finds the address in the content of <meta http-equiv=refresh>.
+var refresh = regexp.MustCompile(`(?i)url\s*=\s*['"]?([^'"]+)`)
+
+func (s *scan) html(rel string, data []byte) error {
+	s.ids[rel] = map[string]bool{}
+	return s.tokens(rel, data, s.ids[rel])
+}
+
+func (s *scan) tokens(rel string, data []byte, ids map[string]bool) error {
+	z := html.NewTokenizer(bytes.NewReader(data))
+	var element string // the element whose text follows
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			if errors.Is(z.Err(), io.EOF) {
+				return nil
+			}
+			return z.Err()
+		case html.TextToken:
+			switch element {
+			case "style":
+				s.css(rel, string(z.Text()), true)
+			case "script":
+				s.js(rel, string(z.Text()))
+			case "noscript": // the tokenizer gives its elements as text
+				if err := s.tokens(rel, z.Text(), ids); err != nil {
+					return err
+				}
+			}
+		case html.StartTagToken, html.SelfClosingTagToken:
+			tok := z.Token()
+			element = tok.Data
+			s.element(rel, tok, ids)
+		default:
+			element = ""
+		}
+	}
+}
+
+// element notes what the attributes of an element name.
+func (s *scan) element(rel string, tok html.Token, ids map[string]bool) {
+	attr := func(key string) string {
+		for _, a := range tok.Attr {
+			if a.Key == key {
+				return a.Val
+			}
+		}
+		return ""
+	}
+	if tok.Data == "meta" && strings.EqualFold(attr("http-equiv"), "refresh") {
+		if m := refresh.FindStringSubmatch(attr("content")); m != nil {
+			s.refs = append(s.refs, reference{rel, "<meta http-equiv=refresh>", strings.TrimSpace(m[1]), true, false})
+		}
+	}
+	for _, a := range tok.Attr {
+		switch {
+		case a.Key == "id" || (a.Key == "name" && tok.Data == "a"):
+			ids[a.Val] = true
+		case a.Key == "style":
+			s.css(rel, a.Val, true)
+		case urlAttrs[a.Key] && (a.Key != "data" || tok.Data == "object"):
+			where := "<" + tok.Data + " " + a.Key + ">"
+			if tok.Data == "link" {
+				where = "<link rel=" + attr("rel") + " " + a.Key + ">"
+			}
+			load := loads(tok.Data, a.Key, strings.Fields(strings.ToLower(attr("rel"))))
+			for _, u := range addresses(a.Key, a.Val) {
+				s.refs = append(s.refs, reference{rel, where, u, true, load})
+			}
+		}
+	}
+}
+
+// loads reports whether a browser loads what an attribute names to show the
+// page, rather than going there when the reader follows it.
+func loads(element, key string, rel []string) bool {
+	switch {
+	case key == "action" || key == "formaction" || element == "a" || element == "area":
+		return false
+	case element == "link":
+		return slices.ContainsFunc(rel, func(r string) bool { return !navigational[r] })
+	}
+	return true
+}
+
+// addresses returns the addresses in the value of an attribute: one, or the
+// candidates of a srcset.
+func addresses(key, val string) []string {
+	if key != "srcset" && key != "imagesrcset" {
+		return []string{val}
+	}
+	var out []string
+	for c := range strings.SplitSeq(val, ",") {
+		if f := strings.Fields(c); len(f) > 0 {
+			out = append(out, f[0])
+		}
+	}
+	return out
+}
+
+// The addresses that style sheets and scripts load: url() and @import in CSS,
+// import, from and importScripts in JavaScript.
+var (
+	cssURL    = regexp.MustCompile(`(?i)url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)`)
+	cssImport = regexp.MustCompile(`(?i)@import\s*(?:"([^"]*)"|'([^']*)')`)
+	jsImport  = regexp.MustCompile("\\b(?:import|from|importScripts)\\s*\\(?\\s*(?:\"([^\"]*)\"|'([^']*)'|`([^`]*)`)")
+)
+
+// css notes what a style sheet loads. link says whether TestLinks follows it.
+func (s *scan) css(rel, text string, link bool) {
+	for _, m := range cssURL.FindAllStringSubmatch(text, -1) {
+		s.refs = append(s.refs, reference{rel, "url()", strings.Join(m[1:], ""), link, true})
+	}
+	for _, m := range cssImport.FindAllStringSubmatch(text, -1) {
+		s.refs = append(s.refs, reference{rel, "@import", strings.Join(m[1:], ""), link, true})
+	}
+}
+
+// js notes what a script loads. Its matches may be pieces of code rather
+// than addresses, so TestLinks does not follow them.
+func (s *scan) js(rel, text string) {
+	s.css(rel, text, false)
+	for _, m := range jsImport.FindAllStringSubmatch(text, -1) {
+		s.refs = append(s.refs, reference{rel, "import", strings.Join(m[1:], ""), false, true})
+	}
+}
+
+// TestLinks checks that every link of the published site leads to a file of
+// the site, and that a fragment names an element of its page (spec 012,
+// Checks). Links to other hosts are left to TestNoOtherHost.
+func TestLinks(t *testing.T) {
+	public, s := scannedSite(t)
+	base := baseURL(t)
+	n := 0
+	for _, r := range s.refs {
+		if !r.link {
+			continue
+		}
+		u, err := url.Parse(strings.TrimSpace(r.url))
+		if err != nil {
+			t.Errorf("%s: %s %q: %v", r.in, r.where, r.url, err)
+			continue
+		}
+		if u.Scheme != "" && u.Scheme != "http" && u.Scheme != "https" {
+			continue // such as data: and mailto:
+		}
+		at := base.ResolveReference(&url.URL{Path: r.in}).ResolveReference(u)
+		if at.Host != base.Host {
+			continue
+		}
+		n++
+		if problem := s.follow(public, base, at); problem != "" {
+			t.Errorf("%s: %s %q %s", r.in, r.where, r.url, problem)
+		}
+	}
+	t.Logf("%d links within the site", n)
+}
+
+// follow returns what is wrong with a link to an address of the site's host,
+// or "".
+func (s *scan) follow(public string, base, at *url.URL) string {
+	rel, ok := strings.CutPrefix(at.Path, base.Path)
+	if !ok {
+		return "leads outside the site, which lies below " + base.Path
+	}
+	if info, err := os.Stat(filepath.Join(public, filepath.FromSlash(rel))); err == nil && info.IsDir() {
+		rel = path.Join(rel, "index.html")
+	}
+	if info, err := os.Stat(filepath.Join(public, filepath.FromSlash(rel))); err != nil || info.IsDir() {
+		return "leads to no file"
+	}
+	if at.Fragment != "" && path.Ext(rel) == ".html" && !s.ids[rel][at.Fragment] {
+		return "names no element of " + rel
+	}
+	return ""
+}
+
+// TestNoOtherHost checks that the published site loads every script, style
+// sheet, font, image, icon and frame from itself (spec 012, Checks). A link
+// that the reader follows may lead elsewhere.
+func TestNoOtherHost(t *testing.T) {
+	_, s := scannedSite(t)
+	base := baseURL(t)
+	n := 0
+	for _, r := range s.refs {
+		if !r.load {
+			continue
+		}
+		n++
+		u, err := url.Parse(strings.TrimSpace(r.url))
+		if err == nil && u.Host != "" && u.Host != base.Host {
+			t.Errorf("%s: %s loads %q from another host", r.in, r.where, r.url)
+		}
+	}
+	t.Logf("%d addresses that a browser loads", n)
+}
