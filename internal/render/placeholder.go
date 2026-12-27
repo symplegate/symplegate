@@ -8,6 +8,7 @@ import (
 
 	"google.golang.org/protobuf/reflect/protopath"
 
+	"github.com/andreaseri/gatewright/internal/canonical"
 	"github.com/andreaseri/gatewright/internal/model"
 )
 
@@ -125,7 +126,7 @@ func withTestValues(document string) string {
 	if d.Decode(&tree) != nil {
 		return document
 	}
-	return compact(replaceStrings(tree, func(s string, _ bool) any {
+	return canonical.JSON(replaceStrings(tree, func(s string, _ bool) any {
 		switch id, ok := idOf(s); {
 		case !ok:
 			return s

@@ -78,38 +78,6 @@ func TestDocumentContracts(t *testing.T) {
 	}
 }
 
-// Whatever a configuration holds, the document says the same in printable
-// ASCII.
-func FuzzCompact(f *testing.F) {
-	for _, s := range []string{`{"a":[1,2.50,"x"]}`, "\"Z\u00fc \u2028\x7f\"", `{"ä":null,"\u0000":"\ud83d\ude00"}`, `12345678901234567890.10`} {
-		f.Add(s)
-	}
-	read := func(s string) (any, error) {
-		d := json.NewDecoder(strings.NewReader(s))
-		d.UseNumber()
-		var v any
-		return v, d.Decode(&v)
-	}
-	f.Fuzz(func(t *testing.T, s string) {
-		v, err := read(s)
-		if err != nil {
-			return
-		}
-		got := compact(v)
-		if strings.ContainsFunc(got, func(r rune) bool { return r < ' ' || r > '~' }) {
-			t.Errorf("%q holds more than printable ASCII", got)
-		}
-		again, err := read(got)
-		if err != nil {
-			t.Fatalf("%q cannot be read: %v", got, err)
-		}
-		a, _ := json.Marshal(v)
-		if b, _ := json.Marshal(again); !bytes.Equal(a, b) {
-			t.Errorf("%q says something else than %q", got, s)
-		}
-	})
-}
-
 func TestPlaceholders(t *testing.T) {
 	b := &builder{}
 	for got, want := range map[string]string{

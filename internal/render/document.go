@@ -1,14 +1,12 @@
 package render
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
-	"unicode/utf16"
 
+	"github.com/andreaseri/gatewright/internal/canonical"
 	"github.com/andreaseri/gatewright/internal/gateway"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -49,7 +47,7 @@ func (b *builder) document(in input) string {
 	if needs(d, "contracts") {
 		out["contracts"] = b.contracts(in.api, needs(d, "credentialHashes"))
 	}
-	return compact(out)
+	return canonical.JSON(out)
 }
 
 // versioned returns the name of a definition with its version.
@@ -117,27 +115,4 @@ func (b *builder) plain(v *resolve.Value, group string) any {
 		}
 		return out
 	}
-}
-
-// compact returns a value as JSON without spaces, with the keys of every map
-// sorted by their bytes, and in the printable characters of ASCII only: the
-// metadata of gRPC takes no others.
-func compact(v any) string {
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(v); err != nil {
-		panic(err) // v holds nothing but what JSON knows
-	}
-	var out strings.Builder
-	for _, r := range strings.TrimSuffix(buf.String(), "\n") {
-		if r >= ' ' && r <= '~' {
-			out.WriteRune(r)
-			continue
-		}
-		for _, unit := range utf16.Encode([]rune{r}) {
-			fmt.Fprintf(&out, `\u%04x`, unit)
-		}
-	}
-	return out.String()
 }

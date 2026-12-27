@@ -9,6 +9,7 @@ import (
 	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	extproc "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 
+	"github.com/andreaseri/gatewright/internal/canonical"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
@@ -209,7 +210,7 @@ func TestDocumentFiles(t *testing.T) {
 	}
 	v := config(t, "{ spec: a.yaml, other: b.yaml }")
 	v.Props["spec"].File = "/repo/a.yaml"
-	if got := compact(b.plain(v, "sales/orders")); got != `{"other":"b.yaml","spec":"/etc/gwr/files/sales/orders/@0123456789ab/a.yaml"}` || b.err != nil {
+	if got := canonical.JSON(b.plain(v, "sales/orders")); got != `{"other":"b.yaml","spec":"/etc/gwr/files/sales/orders/@0123456789ab/a.yaml"}` || b.err != nil {
 		t.Errorf("got %s, %v", got, b.err)
 	}
 	v.Props["other"].File = "/repo/b.yaml"

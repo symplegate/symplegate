@@ -1,5 +1,5 @@
-// Package canonical writes generic trees as canonical YAML (spec 005, Bundle
-// layout): the same tree always gives the same bytes.
+// Package canonical writes generic trees as canonical YAML and JSON (spec
+// 005): the same tree always gives the same bytes.
 package canonical
 
 import (
