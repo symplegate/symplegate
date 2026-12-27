@@ -25,7 +25,8 @@ type Bad struct {
 // map[string]any, []any, string, bool, int64, float64, json.Number or nil.
 // Dates keep their text. A value that JSON cannot represent (.inf, .nan, an integer
 // outside the range of a signed 64-bit integer, also one written as 1e20 or
-// 1.0e19, because JSON Schema counts it as an integer) is returned in bad,
+// 1.0e19, because JSON Schema counts it as an integer, a number beyond the
+// range of float64 and one so small that float64 makes it 0) is returned in bad,
 // in document order. In v it becomes a map with the one key BadKey and the
 // index in bad, so that it equals no other value.
 func (n *Node) Plain() (v any, bad []Bad) {
@@ -82,7 +83,8 @@ func (n *Node) plain(location []string, bad *[]Bad) any {
 
 // floatValue returns the value of a !!float scalar with text and the finite
 // value f, and false for an integer, as JSON Schema counts integers, outside
-// the range of a signed 64-bit integer. The exact text decides where it
+// the range of a signed 64-bit integer and for a number that is 0 only in
+// float64. The exact text decides where it
 // parses, f otherwise. Where float64 would change what the value is, the
 // exact value is returned: an integer of the range as int64, so that
 // 12345678901234567.0 stays that integer, and a number with a fractional
@@ -90,6 +92,9 @@ func (n *Node) plain(location []string, bad *[]Bad) any {
 // library compares exactly.
 func floatValue(text string, f float64) (any, bool) {
 	exact := strings.ReplaceAll(text, "_", "")
+	if digits, _, _ := strings.Cut(strings.ToLower(exact), "e"); f == 0 && strings.ContainsAny(digits, "123456789") {
+		return nil, false
+	}
 	r, parsed := new(big.Rat).SetString(exact)
 	switch {
 	case !parsed:

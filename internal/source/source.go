@@ -12,6 +12,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
+	"strconv"
+	"strings"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -167,6 +170,26 @@ func (c *converter) problem(n *yaml.Node, format string, args ...any) {
 	c.problems = append(c.problems, Problem{Line: n.Line, Column: n.Column, Message: fmt.Sprintf(format, args...)})
 }
 
+// decimal is the form in which the library takes a text for a decimal number.
+var decimal = regexp.MustCompile(`^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$`)
+
+// tooLarge reports whether a plain scalar is a number that fits into no type
+// of the library, which then reads it as a text: a decimal number beyond
+// float64, or an integer in another base beyond 64 bits.
+func tooLarge(text string) bool {
+	if strings.HasPrefix(text, "_") {
+		return false
+	}
+	if !strings.HasPrefix(text, ".") {
+		text = strings.ReplaceAll(text, "_", "")
+	}
+	_, err := strconv.ParseInt(text, 0, 64)
+	if decimal.MatchString(text) {
+		_, err = strconv.ParseFloat(text, 64)
+	}
+	return errors.Is(err, strconv.ErrRange)
+}
+
 // node converts a library node and records what plain YAML does not allow.
 // It never follows an alias.
 func (c *converter) node(n *yaml.Node) *Node {
@@ -191,6 +214,10 @@ func (c *converter) node(n *yaml.Node) *Node {
 		switch out.Tag {
 		case "!!int", "!!float", "!!bool":
 			out.decodedErr = n.Decode(&out.decoded)
+		case "!!str":
+			if n.Style == 0 && tooLarge(n.Value) {
+				out.Tag, out.decodedErr = "!!float", strconv.ErrRange
+			}
 		}
 	case yaml.SequenceNode:
 		out.Kind = Sequence
