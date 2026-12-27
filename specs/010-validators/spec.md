@@ -356,7 +356,12 @@ The validators log by the ground rule for custom policies ([spec 003](../003-ren
 - `debug` adds the steps: media type, SOAP version, base path, waiting time for memory, duration of scan and check, number of values. It contains no names of undeclared properties either.
 - Loading a document gives `document_loaded` with version, size and duration, or `document_failed` with the reason and the line in the document.
 - Never a value, a header, a query string or a part of the body (S-06).
-- Lines are written through a buffer of 1 MiB. If it is full, they are dropped and counted, so slow output never holds a request.
+- **Lines of the service:** `started` once the socket is open, with the version of the image in `data.version`, and `stopped` once the running checks have ended. Like the document lines, they are written whatever the level (spec 003, Logging of custom policies; decided, Andreas, 2026-12-27).
+- **Configuration:** each time the library reads a document of an instance, it writes `config_loaded` at `debug`, or `config_failed` at `error` with the reason, at the level of the instance. A request of a refused configuration still gets its own `failed` line. A document that the library cannot use gives no line of the service; Envoy's line `policy_failed` shows it (spec 003).
+- **No line and no count** for a stream without a usable `x-gwr-config`, and for one that Envoy ends before the library has decided.
+- **`durationMs`** is the time from the end of the body to the line, with the wait for memory, as the time limit counts it (Memory). An answer before the body is complete counts from the arrival of the headers. `gwr_proc_check_duration_seconds` observes the same value for every line, with the default buckets of the Prometheus library, 5 ms to 10 s.
+- **Steps** at `debug`: the library writes the wait for the body budget, the wait for the check budget and the time of the scan and of the check. A policy adds its own through `Request.Step`. A step that comes after the line of its request is dropped.
+- **Lines are written through a buffer of 1 MiB**, counted in the bytes of the encoded lines with their line feed. A line that does not fit is dropped and counted, so slow output never holds a request. One goroutine writes the lines in order to standard output. On `SIGTERM` the service writes `stopped` once the running checks have ended, then empties the buffer within what remains of the 10 seconds. An error before the start, e.g. a missing variable, is plain text on standard error.
 
 | Metric | Type | Labels |
 | --- | --- | --- |
@@ -367,6 +372,9 @@ The validators log by the ground rule for custom policies ([spec 003](../003-ren
 | `gwr_proc_document_load_seconds` | histogram | – |
 | `gwr_proc_log_dropped_total` | counter | – |
 | `gwr_proc_build_info` | gauge, always 1 | `service`, `version` |
+
+- `policy` is the name of the definition without its version, `api` is `context.api`, and `mode` is `report` or `reject` as the policy read it, empty if it refused its configuration.
+- `code` is the code of the verdict, also for a failure that lets the request pass, whose line has none (spec 003): `policy_unavailable` or `policy_overloaded` for `failed`, the code that the rejection would have had for `reported`, empty for `passed` and `unchecked`. In report mode the metric therefore still shows whether memory or a document failed.
 
 `result="unchecked"` and `result="failed"` need an alert: with `report` or `onFailure: allow`, requests pass without a check.
 
@@ -393,6 +401,8 @@ Requests go through a running Envoy unless stated otherwise.
 17. The W3C suite for XSD 1.0 has at least the results of the concept (98.6 % of the schema tests, 99.6 % of the instance tests). It runs whenever the version of the library changes.
 18. After a restart of the container, the service opens its socket although the old file exists.
 19. The WSDL validator answers a violation with JSON and the status of the table above, for SOAP 1.1 and 1.2.
+20. The library passes the log test of spec 003 with a test policy that gives every result (unit test).
+21. A standard output that blocks delays no request, and `gwr_proc_log_dropped_total` counts the lines that were dropped (unit test).
 
 ## Alternatives considered
 
@@ -415,6 +425,7 @@ Requests go through a running Envoy unless stated otherwise.
 | concept, plan of 001 | `go 1.27.0` in `go.mod` instead of `1.26.0`, because `github.com/jacoelho/xsd` requires it (documented, its `go.mod`). Go 1.26 is supported until 1.28 appears, planned for February 2027 (assessed) | with the implementation of this spec |
 | 011 | the contract with the pod, order of the containers, Envoy's memory limit including a quarter of every local service | agreed, in spec 011 |
 | 009 | `DOCUMENT_VERSION` is built with this spec, for the MVP | decided, Andreas, 2026-12-27; adopted in spec 009 |
+| 003 | the lines of a service are written whatever the level, and the log test does not compare their level | decided, Andreas, 2026-12-27; in spec 003 |
 
 ## Open questions
 
