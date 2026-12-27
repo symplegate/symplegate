@@ -85,7 +85,6 @@
             "bundle": { "description": "Verification of the configuration bundles of the environment.", "$ref": "#/$defs/class" },
             "wasm": { "description": "Verification of Wasm policy modules.", "$ref": "#/$defs/class" },
             "image": { "description": "Verification of container images, such as those of the agent, of local services and of Envoy.", "$ref": "#/$defs/class" },
-            "release": { "description": "Verification of release artifacts: gwr binaries, the checksum file, the catalog archive and the Helm chart.", "$ref": "#/$defs/class" },
             "receipt": { "description": "Verification of push receipts.", "$ref": "#/$defs/class" },
             "status": { "description": "Verification of the status records that the agent writes.", "$ref": "#/$defs/class" }
           }

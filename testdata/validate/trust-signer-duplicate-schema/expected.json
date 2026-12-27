@@ -4,7 +4,7 @@
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 19,
+      "line": 20,
       "column": 20,
       "message": "trust.signers[1].publicKey: must be a string"
     }

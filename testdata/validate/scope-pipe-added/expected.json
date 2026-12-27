@@ -57,6 +57,14 @@
       "message": "trust.signers[0].keyless.trustedRoot: \"drafts/roots/staging.json\" is not a Sigstore trusted root: its mediaType must be a string that starts with application/vnd.dev.sigstore.trustedroot"
     },
     {
+      "code": "TRUST_CLASS_UNVERIFIED",
+      "severity": "warning",
+      "file": "drafts/new.yaml",
+      "line": 67,
+      "column": 7,
+      "message": "trust.verify.image: nothing in this release verifies this class; set mode: off until a release does"
+    },
+    {
       "code": "FILE_UNUSED",
       "severity": "warning",
       "file": "groups/billing/files/backslash.yaml",
@@ -91,7 +99,7 @@
   ],
   "summary": {
     "errors": 7,
-    "warnings": 4,
+    "warnings": 5,
     "files": 2
   }
 }

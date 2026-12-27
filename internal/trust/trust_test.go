@@ -8,7 +8,6 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
-	"encoding/hex"
 	"encoding/pem"
 	"math/big"
 	"strings"
@@ -50,17 +49,12 @@ func rsaKey(t *testing.T, bits int, even bool, e int) string {
 	return block("PUBLIC KEY", der(t, &rsa.PublicKey{N: n, E: e}))
 }
 
-func edKey(t *testing.T, b []byte) string {
-	t.Helper()
-	return block("PUBLIC KEY", der(t, ed25519.PublicKey(b)))
-}
-
 func TestCheckPublicKey(t *testing.T) {
 	ed, _, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	valid := edKey(t, ed)
+	valid := ecKey(t, elliptic.P256())
 	x25519, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -71,9 +65,8 @@ func TestCheckPublicKey(t *testing.T) {
 		key  string
 		want KeyProblem
 	}{
-		{"P-256", ecKey(t, elliptic.P256()), None},
+		{"P-256", valid, None},
 		{"P-384", ecKey(t, elliptic.P384()), None},
-		{"Ed25519", valid, None},
 		{"RSA 2048", rsaKey(t, 2048, false, 65537), None},
 		{"RSA 4096 with exponent 3", rsaKey(t, 4096, false, 3), None},
 		{"RSA exponent 2^31-1", rsaKey(t, 2048, false, 1<<31-1), None},
@@ -98,6 +91,7 @@ func TestCheckPublicKey(t *testing.T) {
 		{"a malformed block before a valid one", "-----BEGIN PUBLIC KEY-----\n!!!!\n-----END PUBLIC KEY-----\n" + valid, NotOneBlock},
 
 		{"truncated DER", block("PUBLIC KEY", der(t, ed)[:20]), KeyType},
+		{"Ed25519", block("PUBLIC KEY", der(t, ed)), KeyType},
 		{"P-224", ecKey(t, elliptic.P224()), KeyType},
 		{"P-521", ecKey(t, elliptic.P521()), KeyType},
 		{"X25519", block("PUBLIC KEY", der(t, x25519.PublicKey())), KeyType},
@@ -118,85 +112,10 @@ func TestCheckPublicKey(t *testing.T) {
 	}
 }
 
-// The encodings of small-order points that libsodium 1.0.18 refused, in
-// ge25519_has_small_order, whatever the sign bit: points of order 1, 2, 4
-// and 8, and the non-canonical encodings p and p+1 of 0 and 1.
-var smallOrder = []string{
-	"0000000000000000000000000000000000000000000000000000000000000000",
-	"0100000000000000000000000000000000000000000000000000000000000000",
-	"26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
-	"c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
-	"ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
-	"edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
-	"eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
-}
-
-func TestEd25519Points(t *testing.T) {
-	for _, h := range smallOrder {
-		b, err := hex.DecodeString(h)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, sign := range []byte{0, 0x80} {
-			k := append([]byte(nil), b...)
-			k[31] |= sign
-			if got := CheckPublicKey(edKey(t, k)); got != Ed25519Point {
-				t.Errorf("%x: got %d, want Ed25519Point", k, got)
-			}
-		}
-	}
-	// y = 2 gives no point of the curve; such a key parses but never
-	// verifies a signature.
-	off := make([]byte, 32)
-	off[0] = 2
-	if got := CheckPublicKey(edKey(t, off)); got != Ed25519Point {
-		t.Errorf("y = 2: got %d, want Ed25519Point", got)
-	}
-	// y + p encodes the same point as y, but not canonically; it fits in
-	// 255 bits for y < 19.
-	found := 0
-	for y := range 19 {
-		k := make([]byte, 32)
-		k[0] = byte(y)
-		if CheckPublicKey(edKey(t, k)) != None {
-			continue
-		}
-		found++
-		le := new(big.Int).Add(big.NewInt(int64(y)), fieldP).FillBytes(make([]byte, 32))
-		for i, j := 0, 31; i < j; i, j = i+1, j-1 {
-			le[i], le[j] = le[j], le[i]
-		}
-		if got := CheckPublicKey(edKey(t, le)); got != Ed25519Point {
-			t.Errorf("y = %d + p: got %d, want Ed25519Point", y, got)
-		}
-	}
-	if found == 0 {
-		t.Error("no y below 19 gives a point of large order")
-	}
-	// Generated keys and their negations are of large order.
-	for range 50 {
-		k, _, err := ed25519.GenerateKey(rand.Reader)
-		if err != nil {
-			t.Fatal(err)
-		}
-		neg := append([]byte(nil), k...)
-		neg[31] ^= 0x80
-		for _, key := range [][]byte{k, neg} {
-			if got := CheckPublicKey(edKey(t, key)); got != None {
-				t.Errorf("%x: got %d, want None", key, got)
-			}
-		}
-	}
-}
-
 // The facts of the standard library that the checks rely on (plan.md,
 // Library facts). If one changes, plan.md and the checks are reviewed.
 func TestLibraryFacts(t *testing.T) {
-	ed, _, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	valid := edKey(t, ed)
+	valid := ecKey(t, elliptic.P256())
 
 	// encoding/pem skips text before a block, skips a malformed block and
 	// returns the next one, and accepts header lines.
@@ -224,16 +143,11 @@ func TestLibraryFacts(t *testing.T) {
 			t.Errorf("N even %v, E %d: crypto/rsa gives %v, want a refused key", k.N.Bit(0) == 0, k.E, err)
 		}
 	}
-
-	// crypto/ed25519 accepts a forged signature for a small-order key.
-	if !ed25519.Verify(make([]byte, 32), []byte("x"), make([]byte, 64)) {
-		t.Error("crypto/ed25519 refuses a small-order key")
-	}
 }
 
-// x509 parses an X25519 key into an *ecdh.PublicKey and P-521 and P-224
-// keys into an *ecdsa.PublicKey without an error, so the type and curve
-// are checked after parsing.
+// x509 parses an X25519 key into an *ecdh.PublicKey, an Ed25519 key into an
+// ed25519.PublicKey and P-521 and P-224 keys into an *ecdsa.PublicKey without
+// an error, so the type and curve are checked after parsing.
 func TestX509ParsesKeysOutsideTheAllowedSet(t *testing.T) {
 	x, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
@@ -242,6 +156,14 @@ func TestX509ParsesKeysOutsideTheAllowedSet(t *testing.T) {
 	k, err := x509.ParsePKIXPublicKey(der(t, x.PublicKey()))
 	if _, ok := k.(*ecdh.PublicKey); err != nil || !ok {
 		t.Errorf("X25519: got %T, %v; want *ecdh.PublicKey", k, err)
+	}
+	ed, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err = x509.ParsePKIXPublicKey(der(t, ed))
+	if _, ok := k.(ed25519.PublicKey); err != nil || !ok {
+		t.Errorf("Ed25519: got %T, %v; want ed25519.PublicKey", k, err)
 	}
 	e, err := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
 	if err != nil {

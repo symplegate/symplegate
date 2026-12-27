@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: LabelDefinition
+metadata:
+  name: tier-3f2c1ab9e0d4
+spec:
+  description: Only an Environment must not be named like this
+  values: [gold]

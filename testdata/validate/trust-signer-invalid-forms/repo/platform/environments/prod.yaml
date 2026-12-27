@@ -13,7 +13,8 @@ spec:
       - name: key-then-keyless
         publicKey: |
           -----BEGIN PUBLIC KEY-----
-          MCowBQYDK2VwAyEA8HRzJeiBNn3+QJmnFVmsVpMOipmzOUk3jM3vCTg2k20=
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEICXtitBk5ZF+xFeRsPSGiXY8foXd
+          zRO0SNDe34IEe/+ElD1d8UbZ9ZLHuM8VNVpFgHoQ5sGtE+15hl2FVuKTzQ==
           -----END PUBLIC KEY-----
         keyless:
           issuer: https://token.actions.githubusercontent.com
@@ -26,7 +27,8 @@ spec:
           trustedRoot: ../files/trusted-roots/github.json
         publicKey: |
           -----BEGIN PUBLIC KEY-----
-          MCowBQYDK2VwAyEA8HRzJeiBNn3+QJmnFVmsVpMOipmzOUk3jM3vCTg2k20=
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEICXtitBk5ZF+xFeRsPSGiXY8foXd
+          zRO0SNDe34IEe/+ElD1d8UbZ9ZLHuM8VNVpFgHoQ5sGtE+15hl2FVuKTzQ==
           -----END PUBLIC KEY-----
       - name: neither
       - name: both-subjects

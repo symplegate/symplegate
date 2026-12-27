@@ -4,7 +4,7 @@
       "code": "TRUST_SIGNER_UNKNOWN",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 19,
+      "line": 20,
       "column": 49,
       "message": "trust.verify.bundle.signers[1]: signer \"ghost\" is not in trust.signers"
     },
@@ -12,7 +12,7 @@
       "code": "TRUST_SIGNER_UNKNOWN",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 20,
+      "line": 21,
       "column": 36,
       "message": "trust.verify.wasm.signers[0]: signer \"ghost\" is not in trust.signers"
     },
@@ -20,22 +20,30 @@
       "code": "TRUST_SIGNER_UNKNOWN",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 20,
+      "line": 21,
       "column": 43,
       "message": "trust.verify.wasm.signers[1]: signer \"ghost\" is not in trust.signers"
+    },
+    {
+      "code": "TRUST_CLASS_UNVERIFIED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 22,
+      "column": 7,
+      "message": "trust.verify.image: nothing in this release verifies this class; set mode: off until a release does"
     },
     {
       "code": "TRUST_SIGNER_UNKNOWN",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 24,
+      "line": 25,
       "column": 13,
       "message": "trust.verify.image.signers[1]: names no signer of trust.signers"
     }
   ],
   "summary": {
     "errors": 4,
-    "warnings": 0,
+    "warnings": 1,
     "files": 2
   }
 }

@@ -640,7 +640,7 @@ How the slices reach the gateway (decided; details in the specs named):
 - The renderer renders every slice (spec 003). The bundle holds slice 0 as its configuration and, for every boundary, only the files that differ from the previous slice, with the boundary instant (spec 005).
 - The agent applies the latest slice whose instant has passed: when it loads a bundle, after a restart and at every boundary (spec 004). It knows nothing about contracts or policies; it replaces files at a given instant. Slices whose instant has already passed when the bundle is loaded are applied at once.
 - A new bundle replaces the previous one together with its boundaries. Changing an expiry date therefore takes effect with the next push, like any other change.
-- **Same revision, same bundle:** the pipeline templates (G-11) pass the commit date of the revision as `--now` to `gwr render`. The same revision then always renders the same bundle, and an immutable tag never has to point to different content (spec 005, `PUSH_TAG_CONFLICT`).
+- **Same revision, same bundle:** the pipeline templates (G-11) pass the commit date of the revision as `--now` to `gwr render`. One release of `gwr` then always renders the same bundle for the same revision. Another release can give another one, which its immutable tag refuses (spec 005, Tags, `PUSH_TAG_CONFLICT`) (decided, Andreas, 2026-12-27).
 - No daily pipeline run is needed. A failed pipeline delays changes, never an expiry. The agent depends on the node's clock; Kubernetes nodes are normally synchronized via NTP (assessed).
 
 ### Validation of all slices
@@ -1110,8 +1110,8 @@ The places are those of Reporting, in their order; the key of the API is the las
 | 003 | the bucket of a plan uses the plan's `rateLimit` with the same defaults as the contracts in the resolved model; the order of routes is that of the resolved model | adopted in spec 003 |
 | 005 | `BUNDLE_SCHEDULE` no longer rejects an entry with neither `files` nor `remove`, because a boundary of the environment may change nothing on one gateway | adopted |
 | 008 | the tasks for `gatewright.org/version` and for the sunset as a boundary with `gone` are done with this spec | adopted |
-| 008 | a `Ruleset` whose selector names a group that does not exist gets the same warning as a binding (`RULESET_NO_MATCH`) | open |
-| 009 | `gatewright.org/stage` becomes a built-in label that selectors may use; the golden files of `gwr explain` get it | open |
+| 008 | a `Ruleset` whose selector names a group that does not exist gets the same warning as a binding (`RULESET_NO_MATCH`) | adopted in spec 008 |
+| 009 | `gatewright.org/stage` becomes a built-in label that selectors may use; the golden files of `gwr explain` get it | adopted in spec 009 |
 | 011 | `--bundle`: errors of resolution, and every other error that `gwr explain` lists for an API in the bundle, stop the run also if the finding points to a resource or a file outside the bundle, e.g. to a group above the API, to the client of a contract or to a file that `LOAD_YAML` leaves out; only other errors of a group outside the bundle do not stop it | adopted, see spec 003, Command |
 
 ## Open questions

@@ -47,6 +47,9 @@ jobs:
           "$GITHUB_WORKSPACE/bin/gwr" render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out" --validation-dir "$RUNNER_TEMP/check"
           diff -r ../prod.out "$RUNNER_TEMP/out"
           diff -r ../prod.check "$RUNNER_TEMP/check"
+          # Spec 005, acceptance criterion 1: the digest is that of the tests.
+          digest="$(awk '$1 == "example/prod" { print $2 }' ../../../bundle/digests.txt)"
+          "$GITHUB_WORKSPACE/bin/gwr" bundle "$RUNNER_TEMP/out" --revision 3f2c1ab9e0d4 -o "$RUNNER_TEMP/bundle" | grep -F "digest: $digest)"
         working-directory: testdata/render/example/repo
 
   # Spec 003, Validation with Envoy: Envoy accepts what the renderer writes.
@@ -111,22 +114,27 @@ jobs:
           cd ../../../render/example/repo
           sudo unshare --net -- sudo -u "$(id -un)" \
             ../../../../bin/gwr render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out"
+          sudo unshare --net -- sudo -u "$(id -un)" \
+            ../../../../bin/gwr bundle "$RUNNER_TEMP/out" --revision 3f2c1ab9e0d4 -o "$RUNNER_TEMP/bundle"
       # The sandbox only shows that gwr needs no network; this step also
       # finds an attempt that gwr would tolerate, by tracing the sockets
       # that the tests of cmd/gwr, every golden case among them, open, and
-      # the programs they start: none besides the test binary itself.
+      # the programs they start: none besides the test binary itself. The
+      # tests of the registry client speak HTTP and TLS, but within the
+      # process.
       - name: Check that the tests open no internet socket and start no program
         run: |
           command -v strace >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq strace; }
-          go test -c -o "$RUNNER_TEMP/gwr.test" ./cmd/gwr
-          cd cmd/gwr
-          strace -f -qq --seccomp-bpf -e trace=socket,connect,execve,execveat -o "$RUNNER_TEMP/trace" \
-            "$RUNNER_TEMP/gwr.test" -test.count=1 -test.skip '^TestPerformance$'
-          if grep -E 'AF_INET6?' "$RUNNER_TEMP/trace"; then
-            echo "the tests of cmd/gwr opened an internet socket"
-            exit 1
-          fi
-          if grep -E 'execve(at)?\(' "$RUNNER_TEMP/trace" | grep -v -F "(\"$RUNNER_TEMP/gwr.test\""; then
-            echo "the tests of cmd/gwr started a program"
-            exit 1
-          fi
+          for package in cmd/gwr internal/registry; do
+            go test -c -o "$RUNNER_TEMP/gwr.test" "./$package"
+            (cd "$package" && strace -f -qq --seccomp-bpf -e trace=socket,connect,execve,execveat -o "$RUNNER_TEMP/trace" \
+              "$RUNNER_TEMP/gwr.test" -test.count=1 -test.skip '^TestPerformance$')
+            if grep -E 'AF_INET6?' "$RUNNER_TEMP/trace"; then
+              echo "the tests of $package opened an internet socket"
+              exit 1
+            fi
+            if grep -E 'execve(at)?\(' "$RUNNER_TEMP/trace" | grep -v -F "(\"$RUNNER_TEMP/gwr.test\""; then
+              echo "the tests of $package started a program"
+              exit 1
+            fi
+          done

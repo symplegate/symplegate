@@ -1,5 +1,6 @@
-// Package ocilayout reads OCI image layouts, directories that hold images and
-// artifacts by their digest.
+// Package ocilayout writes and reads OCI image layouts, directories that hold
+// images and artifacts by their digest, and packs a bundle as such an artifact
+// (spec 005, OCI artifact).
 package ocilayout
 
 import (
@@ -7,13 +8,17 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/andreaseri/gatewright/internal/bundle"
 )
 
 // Layout is a directory with an OCI image layout.
@@ -30,6 +35,16 @@ var (
 	ErrDigest = errors.New("the artifact has another digest")
 	// ErrNoModule: the artifact is not one layer with a Wasm module.
 	ErrNoModule = errors.New("the artifact is no Wasm module")
+
+	ErrNoBundle      = errors.New("it holds no bundle")
+	ErrSeveral       = errors.New("it holds several bundles")
+	ErrInvalidBundle = errors.New("the bundle is not valid")
+	ErrLongManifest  = errors.New("the manifest of the bundle is too long")
+
+	errNoIndex   = errors.New("it holds no index.json, which gwr bundle writes last")
+	errNoRegular = errors.New("not a regular file")
+	errForm      = errors.New("the digest has another form")
+	errLong      = errors.New("the content is too long")
 )
 
 // wasmLayer is the media type of the only layer of a module (spec 004, Wasm
@@ -41,8 +56,10 @@ const maxManifest = 4 << 20
 
 var digestForm = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
-// Open returns the layout in a directory.
+// Open returns the layout in a directory. As in the path of -o, "." and ".."
+// are resolved in the text.
 func Open(dir string) (*Layout, error) {
+	dir = filepath.Clean(dir)
 	if _, err := os.ReadDir(dir); err != nil {
 		return nil, reason(err)
 	}
@@ -59,53 +76,225 @@ func Open(dir string) (*Layout, error) {
 // The digest is that of the artifact, whose only layer is the module; the
 // content of both is compared with their digests.
 func (l *Layout) Module(digest string) (string, error) {
-	var manifest bytes.Buffer
-	if _, err := l.blob(digest, &manifest, maxManifest); err != nil {
+	fail := func(err error) (string, error) {
+		switch err {
+		case errForm:
+			err = ErrNoModule
+		case errLong:
+			err = ErrDigest
+		}
 		return "", err
+	}
+	manifest, err := l.read(digest, maxManifest)
+	if err != nil {
+		return fail(err)
 	}
 	var m struct {
 		Layers []struct{ MediaType, Digest string }
 	}
-	if json.Unmarshal(manifest.Bytes(), &m) != nil || len(m.Layers) != 1 || m.Layers[0].MediaType != wasmLayer {
+	if json.Unmarshal(manifest, &m) != nil || len(m.Layers) != 1 || m.Layers[0].MediaType != wasmLayer {
 		return "", ErrNoModule
 	}
-	return l.blob(m.Layers[0].Digest, io.Discard, -1)
-}
-
-// blob copies the content of a digest, returns its path and reports other
-// content than the digest says. A limit of -1 is none.
-func (l *Layout) blob(digest string, to io.Writer, limit int64) (string, error) {
-	if !digestForm.MatchString(digest) {
-		return "", ErrNoModule
-	}
-	hash := strings.TrimPrefix(digest, "sha256:")
-	path := filepath.Join(l.dir, "blobs", "sha256", hash)
-	// Look first: opening a FIFO would block.
-	switch info, err := os.Stat(path); {
-	case errors.Is(err, fs.ErrNotExist):
-		return "", ErrMissing
-	case err != nil:
-		return "", reason(err)
-	case !info.Mode().IsRegular():
-		return "", errors.New("not a regular file")
-	}
-	f, err := os.Open(path)
+	path, f, _, err := l.open(m.Layers[0].Digest, math.MaxInt64)
 	if err != nil {
-		return "", reason(err)
+		return fail(err)
 	}
 	defer f.Close()
-	var from io.Reader = f
-	if limit >= 0 {
-		from = io.LimitReader(f, limit)
-	}
+	// Not in memory: a module can be long.
 	sum := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(to, sum), from); err != nil {
+	if _, err := io.Copy(sum, f); err != nil {
 		return "", reason(err)
 	}
-	if hex.EncodeToString(sum.Sum(nil)) != hash {
+	if "sha256:"+hex.EncodeToString(sum.Sum(nil)) != m.Layers[0].Digest {
 		return "", ErrDigest
 	}
 	return path, nil
+}
+
+// descriptor names a blob. Its type and that of an artifact are read with the
+// second version of encoding/json: it takes a key only as it is written here
+// and refuses one that stands twice. Another program could read another value.
+type descriptor struct {
+	MediaType   string            `json:"mediaType"`
+	Digest      string            `json:"digest"`
+	Size        int               `json:"size"`
+	Annotations map[string]string `json:"annotations"`
+}
+
+// Bundle returns the bundle that index.json names with a tag, or without a tag
+// the only one. The blobs have the digests and the sizes that name them.
+// maxBytes and maxFiles are the limits of Unpack: a longer layer is not read.
+func (l *Layout) Bundle(tag string, maxBytes int64, maxFiles int) (*Packed, error) {
+	index, err := l.index()
+	if err != nil {
+		return nil, err
+	}
+	var found *artifact
+	sizes := map[string]int{} // of the manifests that were read, by their digest
+	for _, e := range index {
+		// Signatures and other tags stand in the same list. Other programs
+		// leave out artifactType there, so only the manifest tells.
+		if e.MediaType != ManifestType || tag != "" && e.Annotations[refName] != tag {
+			continue
+		}
+		if size, ok := sizes[e.Digest]; ok {
+			if e.Size != size {
+				return nil, ErrInvalidBundle
+			}
+			continue
+		}
+		sizes[e.Digest] = e.Size
+		a, err := l.artifact(e)
+		switch {
+		case err != nil:
+			return nil, err
+		case a.ArtifactType != BundleType:
+		case found != nil:
+			return nil, ErrSeveral
+		default:
+			found = a
+		}
+	}
+	if found == nil {
+		return nil, ErrNoBundle
+	}
+	if found.MediaType != ManifestType || found.Config.MediaType != ConfigType || len(found.Layers) != 1 || found.Layers[0].MediaType != LayerType {
+		return nil, ErrInvalidBundle
+	}
+	config, err := l.content(found.Config, bundle.MaxManifest, ErrLongManifest)
+	if err != nil {
+		return nil, err
+	}
+	layer, err := l.content(found.Layers[0], MaxLayer(maxBytes, maxFiles), ErrLimit)
+	if err != nil {
+		return nil, err
+	}
+	return &Packed{Manifest: found.data, Config: config, Layer: layer}, nil
+}
+
+// index returns the entries of index.json.
+func (l *Layout) index() ([]descriptor, error) {
+	data, err := readFile(filepath.Join(l.dir, "index.json"), maxManifest)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, errNoIndex
+	case err == errLong:
+		return nil, ErrNoLayout
+	case err != nil:
+		return nil, err
+	}
+	var index struct {
+		Manifests []descriptor `json:"manifests"`
+	}
+	if jsonv2.Unmarshal(data, &index) != nil {
+		return nil, ErrNoLayout
+	}
+	return index.Manifests, nil
+}
+
+// artifact is the manifest of an artifact.
+type artifact struct {
+	MediaType    string       `json:"mediaType"`
+	ArtifactType string       `json:"artifactType"`
+	Config       descriptor   `json:"config"`
+	Layers       []descriptor `json:"layers"`
+
+	data []byte // its text
+}
+
+// artifact reads the manifest of an entry of the index.
+func (l *Layout) artifact(e descriptor) (*artifact, error) {
+	data, err := l.read(e.Digest, maxManifest)
+	a := &artifact{data: data}
+	switch {
+	case err == errForm || err == errLong || err == nil && (e.Size != len(data) || jsonv2.Unmarshal(data, a) != nil):
+		return nil, ErrInvalidBundle
+	case err != nil:
+		return nil, err
+	}
+	return a, nil
+}
+
+// content returns the blob of a bundle that a descriptor names. The error long
+// says that it is longer than the limit.
+func (l *Layout) content(d descriptor, limit int64, long error) ([]byte, error) {
+	data, err := l.read(d.Digest, limit)
+	switch {
+	case err == errLong:
+		return nil, long
+	case err == errForm || err == nil && d.Size != len(data):
+		return nil, ErrInvalidBundle
+	}
+	return data, err
+}
+
+// read returns the content of a digest and reports another one than the digest
+// says.
+func (l *Layout) read(name string, limit int64) ([]byte, error) {
+	_, f, size, err := l.open(name, limit)
+	if err != nil {
+		return nil, err
+	}
+	data, err := readAll(f, size, limit)
+	if err == nil && digest(data) != name {
+		err = ErrDigest
+	}
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// open opens the blob of a digest, which is no longer than the limit, and
+// returns its path and its size as well.
+func (l *Layout) open(digest string, limit int64) (string, *os.File, int64, error) {
+	if !digestForm.MatchString(digest) {
+		return "", nil, 0, errForm
+	}
+	path := filepath.Join(l.dir, "blobs", "sha256", strings.TrimPrefix(digest, "sha256:"))
+	f, size, err := openFile(path, limit)
+	if errors.Is(err, fs.ErrNotExist) {
+		err = ErrMissing
+	}
+	return path, f, size, err
+}
+
+// openFile opens a regular file that is no longer than the limit.
+func openFile(name string, limit int64) (*os.File, int64, error) {
+	// Look first: opening a FIFO would block.
+	info, err := os.Stat(name)
+	switch {
+	case err != nil:
+		return nil, 0, reason(err)
+	case !info.Mode().IsRegular():
+		return nil, 0, errNoRegular
+	case info.Size() > limit:
+		return nil, 0, errLong
+	}
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, 0, reason(err)
+	}
+	return f, info.Size(), nil
+}
+
+func readFile(name string, limit int64) ([]byte, error) {
+	f, size, err := openFile(name, limit)
+	if err != nil {
+		return nil, err
+	}
+	return readAll(f, size, limit)
+}
+
+// readAll reads and closes a file. The memory is that of its size: a buffer
+// that grows needs three times as much.
+func readAll(f *os.File, size, limit int64) ([]byte, error) {
+	defer f.Close()
+	b := bytes.NewBuffer(make([]byte, 0, size+bytes.MinRead))
+	if _, err := b.ReadFrom(io.LimitReader(f, limit)); err != nil {
+		return nil, reason(err)
+	}
+	return b.Bytes(), nil
 }
 
 // reason leaves out the path of an error of the file system.

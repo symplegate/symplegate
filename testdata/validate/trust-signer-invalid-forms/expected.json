@@ -4,7 +4,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 18,
+      "line": 19,
       "column": 9,
       "message": "trust.signers[0]: has both publicKey and keyless; a signer has one of them"
     },
@@ -12,7 +12,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 27,
+      "line": 28,
       "column": 20,
       "message": "trust.signers[1]: has both publicKey and keyless; a signer has one of them"
     },
@@ -20,7 +20,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 31,
+      "line": 33,
       "column": 9,
       "message": "trust.signers[2]: needs publicKey or keyless"
     },
@@ -28,7 +28,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 36,
+      "line": 38,
       "column": 26,
       "message": "trust.signers[3].keyless: has both subject and subjectRegexp; a keyless signer has one of them"
     },
@@ -36,7 +36,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 39,
+      "line": 41,
       "column": 9,
       "message": "trust.signers[4].keyless: needs subject or subjectRegexp"
     },
@@ -44,7 +44,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 45,
+      "line": 47,
       "column": 20,
       "message": "trust.signers[5].keyless.subject: must not be empty"
     },
@@ -52,7 +52,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 48,
+      "line": 50,
       "column": 20,
       "message": "trust.signers[6].publicKey: must be one PEM block of type PUBLIC KEY, with nothing but whitespace around it and no header lines"
     },
@@ -60,7 +60,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 49,
+      "line": 51,
       "column": 9,
       "message": "trust.signers[6].keyless: needs subject or subjectRegexp"
     },
@@ -68,7 +68,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 49,
+      "line": 51,
       "column": 9,
       "message": "trust.signers[6]: has both publicKey and keyless; a signer has one of them"
     }

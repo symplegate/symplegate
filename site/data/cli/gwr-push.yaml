@@ -1,0 +1,18 @@
+command: gwr push
+use:
+- gwr push <layout> --to <repository> [--hold] [--format text|json|junit] [flags]
+short: Upload a bundle to a registry and move the tag of its environment
+options:
+- name: format
+  type: string
+  repeatable: false
+  default: text
+  usage: 'output format of the findings: text, json or junit'
+- name: hold
+  type: bool
+  repeatable: false
+  usage: set only the immutable tag, so that the bundle can be signed
+- name: to
+  type: string
+  repeatable: false
+  usage: the repository, <host>[:<port>]/<path>

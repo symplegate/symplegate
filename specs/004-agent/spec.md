@@ -78,7 +78,7 @@ Pod
 └── envoy        official image, reads the files, admin interface only via Unix socket
 ```
 
-The agent is not a controller: it reads no Gatewright resources, does not talk to the Kubernetes API and is not an xDS server (decided, concept). It contacts exactly three things: the OCI registry, the secret store and Envoy's admin socket.
+The agent is not a controller: it reads no Gatewright resources, does not talk to the Kubernetes API and is not an xDS server (decided, concept). It contacts exactly three things: the OCI registry, with the hosts that it names in its answers (spec 005, Registry access) (decided, Andreas, 2026-12-27), the secret store and Envoy's admin socket.
 
 ## Configuration
 
@@ -129,7 +129,7 @@ status:                          # V1, optional
 | `bundle.name` | no | name of the bundle, if the gateway has several (decided, Andreas, 2026-12-23, spec 011); the agent refuses a bundle whose manifest has another name, or a name if this field is missing |
 | `bundle.repository` | one of the two | one repository per gateway, or per named bundle (spec 005) |
 | `bundle.layout` | one of the two | directory with an OCI image layout instead of a registry, for `gwr run` (C-05), tests and operation without a registry (R-12) |
-| `bundle.tag` | no | default: the value of `environment` |
+| `bundle.tag` | no | default: the value of `environment`; with `bundle.layout` it is the `org.opencontainers.image.ref.name` in `index.json` (spec 005, Layout) (decided, Andreas, 2026-12-27) |
 | `bundle.pollInterval` | no | default `30s`, from `5s` to `24h`; see Load on registry and secret store |
 | `registry.authFile` | no | registry credentials in Docker config format, mounted from a Kubernetes Secret (decided); without it the agent pulls anonymously. Workload identity of cloud registries comes later |
 | `registry.allowedSources` | yes | repositories, each with everything below it (spec 011, Agent configuration, Sources); the bundle repository and every artifact in the manifest must match one |
@@ -235,7 +235,7 @@ The agent runs steps 1 to 6 of spec 005 before it writes anything: resolve the t
 - **Signatures (spec 007, decided):** verification is opt-in per class. Unless `trust.verify.bundle.mode` is `off` or the class is not listed, the agent lists the referrers of the bundle digest and verifies the Sigstore bundles among them against the bundle signers before it reads the config blob. Under `enforce` a missing or invalid signature refuses the bundle with `AGENT_SIGNATURE`; under `warn` the agent applies it and reports `AGENT_SIGNATURE` as a warning. With `mode: off` or no `trust` it sends no referrers request at all. The same holds for `bundle.layout`, which reads the referrers from the layout's index.
 
 - The bundle repository and every artifact image must match `registry.allowedSources` (`AGENT_SOURCE`).
-- The layer, every module and the number of files must stay within `limits` (`AGENT_CONTENT`). The limits apply while unpacking, so a compressed layer cannot expand beyond them.
+- The layer, every module and the number of files must stay within `limits` (`AGENT_CONTENT`). The limits apply while unpacking, so a compressed layer cannot expand beyond them (spec 005, Layout, Unpacking).
 - Envoy's admin socket must answer, except in First apply (`AGENT_ENVOY_UNAVAILABLE`). Without it the agent cannot confirm, so it does not start.
 
 ### Final content
@@ -625,7 +625,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 12. Changing a file in `/etc/envoy/generated/` by hand is reverted within 60 seconds and reported as `AGENT_DRIFT`.
 13. A second `POST /sync` within 5 seconds returns 429.
 14. Logs, `/status`, `/metrics`, `/envoy/metrics` and status records of a test run contain none of the test's credential values.
-15. In an end-to-end test with network restrictions, the agent contacts only the registry, the secret store and the admin socket, and no Kubernetes API.
+15. In an end-to-end test with network restrictions, the agent contacts only the registry with the hosts that it names, the secret store and the admin socket, and no Kubernetes API.
 16. With a test clock and a bundle with a boundary at `2027-04-01T00:00:00Z`: before the instant slice 0 is applied; within `bundle.pollInterval` after it, the files of slice 1 are confirmed and `/status` shows slice 1.
 17. A bundle loaded after its first boundary is applied as slice 1 directly; the recording file writer shows no write of a file that exists only in slice 0.
 18. An agent restarted after a boundary that passed while it was down applies the effective slice before `/ready` returns 200.

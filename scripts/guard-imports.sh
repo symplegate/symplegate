@@ -1,57 +1,95 @@
 #!/bin/sh
-# Checks, for linux, darwin and windows on amd64 and arm64, and for the
-# binary that make build builds on this machine, that gwr validate can
-# neither open a socket nor start a program (spec 001, criteria 9 and 19):
-# - the packages behind gwr import no package that does either: net/http,
-#   crypto/tls, os/exec, plugin, golang.org/x/sys or golang.org/x/net;
+# Checks, for linux, darwin and windows on amd64 and arm64, that no command of
+# gwr starts a program and that only push opens a socket (spec 001, criteria 9
+# and 19; spec 005, criterion 9 and plan, Network). It builds gwr twice: as it
+# is, and with a cmd/gwr/push.go that does nothing. What only this file reaches
+# belongs to push; every other command consists of the second build. It looks at
+# the packages of gwr and at the registry client. Services with a binary of
+# their own, such as the validators of spec 010, are not checked.
+# - No package depends on one that starts a program, os/exec, plugin,
+#   golang.org/x/sys and golang.org/x/net, and gwr without push also not on one
+#   that opens a socket, net/http and crypto/tls;
 # - no package outside the standard library holds cgo, assembly, .syso or
 #   SWIG files, code that could call the system unseen, or Go files that
 #   only a build with cgo compiles, which the binaries built without cgo
 #   leave out;
 # - only internal/load, which reads stored names, cmd/gwr, which names the
 #   signal of a pipe without a reader, and mousetrap, which comes with
-#   cobra, import syscall or unsafe, and the one raw system call in the
-#   non-test Go files below cmd and internal is getattrlist on macOS;
-#   the generated types of Envoy and the Protobuf library may import unsafe,
-#   which they need for their descriptors, but not syscall;
-# - no binary links a function that starts a program or opens a socket.
-# It also checks that internal/bundle, which the agent links as well, depends
-# on nothing but the standard library, internal/canonical and the comparison
-# of versions (spec 005, plan).
+#   cobra, import syscall or unsafe; the registry client names the errors of
+#   a connection from syscall; the generated types of Envoy and the Protobuf
+#   library may import unsafe, which they need for their descriptors, but not
+#   syscall;
+# - the one raw system call in the non-test Go files below cmd and internal is
+#   getattrlist on macOS;
+# - no non-test Go file below cmd and internal names a function that starts a
+#   program;
+# - no binary links a function that starts a program, and the one without push
+#   none that opens a socket, also not as make build builds them on this
+#   machine;
+# - internal/bundle, which the agent links as well, depends on nothing but the
+#   standard library, internal/canonical and the comparison of versions (spec
+#   005, plan);
+# - only internal/registry and its registry for tests import net/http or
+#   oras-go, and gwr does not depend on the latter (spec 005, plan).
 set -eu
 
-forbidden='net/http|crypto/tls|os/exec|plugin|golang\.org/x/(sys|net)(/.*)?'
-symbols='(os\.[Ss]tartProcess|syscall\.([Ff]orkExec|[Ee]xec|[Ss]tartProcess|[Cc]reateProcess|[Cc]reateProcessAsUser|[Ss]ocket|[Cc]onnect|[Cc]onnectEx)|syscall\.\(\*(Lazy)?Proc\)\.Call|net\.\(\*Dialer\)\.DialContext)(\.abi0)?'
+packages='./cmd/gwr ./internal/registry/...'
+own='github\.com/andreaseri/gatewright'
+programs='os/exec|plugin|golang\.org/x/(sys|net)(/.*)?'
+network='net/http|crypto/tls'
+starts='os\.[Ss]tartProcess|syscall\.([Ff]orkExec|[Ee]xec|[Ss]tartProcess|[Cc]reateProcess|[Cc]reateProcessAsUser)|syscall\.\(\*(Lazy)?Proc\)\.Call'
+opens='syscall\.([Ss]ocket|[Cc]onnect|[Cc]onnectEx)|net\.\(\*Dialer\)\.DialContext'
 generated='google\.golang\.org/protobuf|google\.golang\.org/genproto/googleapis/api|github\.com/envoyproxy/go-control-plane/envoy|github\.com/cncf/xds/go|cel\.dev/expr'
-direct="github\.com/andreaseri/gatewright/internal/load (syscall|unsafe)|github\.com/andreaseri/gatewright/cmd/gwr syscall|github\.com/inconshreveable/mousetrap (syscall|unsafe)|($generated)(/.*)? unsafe"
+direct="$own/internal/load (syscall|unsafe)|$own/cmd/gwr syscall|github\.com/inconshreveable/mousetrap (syscall|unsafe)|($generated)(/.*)? unsafe"
+direct="$direct|($own/internal/registry(/registrytest)?|oras\.land/oras-go/v2/registry/remote/retry) syscall"
 
 fail=0
-links() {
-	bad="$(go tool nm "$2" | awk '{print $NF}' | grep -x -E "$symbols" || true)"
-	if [ -n "$bad" ]; then echo "gwr for $1 can start a program or open a socket:"; echo "$bad"; fail=1; fi
+report() {
+	if [ -n "$2" ]; then echo "$1"; echo "$2"; fail=1; fi
 }
+# links <binary> <functions>
+links() { go tool nm "$1" | awk '{print $NF}' | grep -x -E "($2)(\.abi0)?" || true; }
+
 mkdir -p bin/guard
+cat >bin/guard/push.go.txt <<'EOF'
+package main
+
+import "github.com/spf13/cobra"
+
+func newPushCommand() *cobra.Command { return &cobra.Command{Use: "push"} }
+EOF
+echo '{"Replace": {"cmd/gwr/push.go": "bin/guard/push.go.txt"}}' >bin/guard/overlay.json
+without='-overlay=bin/guard/overlay.json'
+# binaries <system> builds gwr with and without push, for GOOS and GOARCH, and
+# looks at both.
+binaries() {
+	go build -o bin/guard/gwr ./cmd/gwr
+	go build "$without" -o bin/guard/gwr-without-push ./cmd/gwr
+	unset GOOS GOARCH CGO_ENABLED
+	report "gwr for $1 can start a program:" "$(links bin/guard/gwr "$starts")"
+	report "gwr without push for $1 can start a program or open a socket:" "$(links bin/guard/gwr-without-push "$starts|$opens")"
+}
 for os in linux darwin windows; do
 	for arch in amd64 arm64; do
+		export GOOS=$os GOARCH=$arch
 		t="$os/$arch"
-		bad="$(GOOS=$os GOARCH=$arch go list -deps ./... | grep -x -E "$forbidden" || true)"
-		if [ -n "$bad" ]; then echo "gwr for $t depends on:"; echo "$bad"; fail=1; fi
-		bad="$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f '{{if and (not .Standard) (or .CgoFiles .SFiles .SysoFiles .SwigFiles .SwigCXXFiles)}}{{.ImportPath}}{{end}}' ./... | grep -v '^$' || true)"
-		if [ -n "$bad" ]; then echo "gwr for $t holds cgo or code that is not Go in:"; echo "$bad"; fail=1; fi
+		report "for $t a package depends on:" "$(go list -deps $packages | grep -x -E "$programs" || true)"
+		report "gwr without push for $t depends on:" "$(go list -deps "$without" ./cmd/gwr | grep -x -E "$network" || true)"
+		report "for $t there is cgo or code that is not Go in:" "$(CGO_ENABLED=1 go list -deps -f '{{if and (not .Standard) (or .CgoFiles .SFiles .SysoFiles .SwigFiles .SwigCXXFiles)}}{{.ImportPath}}{{end}}' $packages | grep -v '^$' || true)"
 		files='{{if not .Standard}}{{.ImportPath}} {{join .GoFiles " "}}{{end}}'
-		if [ "$(GOOS=$os GOARCH=$arch CGO_ENABLED=0 go list -deps -f "$files" ./...)" != "$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f "$files" ./...)" ]; then
-			echo "gwr for $t holds Go files that only a build with cgo compiles"; fail=1
+		if [ "$(CGO_ENABLED=0 go list -deps -f "$files" $packages)" != "$(CGO_ENABLED=1 go list -deps -f "$files" $packages)" ]; then
+			report "there are Go files that only a build with cgo compiles, for:" "$t"
 		fi
-		bad="$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f '{{if not .Standard}}{{$p := .ImportPath}}{{range .Imports}}{{if or (eq . "syscall") (eq . "unsafe")}}{{$p}} {{.}}{{"\n"}}{{end}}{{end}}{{end}}' ./... | grep -v '^$' | grep -v -x -E "$direct" || true)"
-		if [ -n "$bad" ]; then echo "gwr for $t calls the system directly in:"; echo "$bad"; fail=1; fi
-		GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -o "bin/guard/gwr-$os-$arch" ./cmd/gwr
-		links "$t" "bin/guard/gwr-$os-$arch"
+		imports='{{if not .Standard}}{{$p := .ImportPath}}{{range .Imports}}{{$p}} {{.}}{{"\n"}}{{end}}{{end}}'
+		report "for $t the system is called directly in:" "$(CGO_ENABLED=1 go list -deps -f "$imports" $packages | grep -E ' (syscall|unsafe)$' | grep -v -x -E "$direct" || true)"
+		report "only internal/registry may import net/http or oras-go, but for $t so does:" "$(go list -deps -f "$imports" $packages | grep -E "^$own/.* (net/http(/.*)?|oras\.land/.*)$" | grep -v -E "^$own/internal/registry(/registrytest)? " || true)"
+		export CGO_ENABLED=0
+		binaries "$t"
 	done
 done
-go build -o bin/guard/gwr-native ./cmd/gwr
-links "this machine, as make build builds it" bin/guard/gwr-native
-bad="$(grep -rn --include='*.go' -E 'Syscall' cmd internal | grep -v '_test\.go:' | grep -v 'syscall\.Syscall6(syscall\.SYS_GETATTRLIST, ' || true)"
-if [ -n "$bad" ]; then echo "gwr makes a raw system call:"; echo "$bad"; fail=1; fi
-bad="$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle | grep -v -x -E 'github\.com/andreaseri/gatewright/internal/(bundle|canonical)|golang\.org/x/mod/semver' || true)"
-if [ -n "$bad" ]; then echo "internal/bundle depends on:"; echo "$bad"; fail=1; fi
+binaries "this machine, as make build builds it,"
+report "gwr makes a raw system call:" "$(grep -rn --include='*.go' -E 'Syscall' cmd internal | grep -v '_test\.go:' | grep -v 'syscall\.Syscall6(syscall\.SYS_GETATTRLIST, ' || true)"
+report "a program is started in:" "$(grep -rn --include='*.go' -E 'StartProcess|ForkExec|syscall\.Exec' cmd internal | grep -v '_test\.go:' || true)"
+report "internal/bundle depends on:" "$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle | grep -v -x -E "$own/internal/(bundle|canonical)|golang\.org/x/mod/semver" || true)"
+report "gwr depends on the registry for tests:" "$(go list -deps ./cmd/gwr | grep -E "^$own/internal/registry/registrytest$" || true)"
 exit "$fail"

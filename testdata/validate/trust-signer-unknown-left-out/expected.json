@@ -20,7 +20,7 @@
       "code": "TRUST_SIGNER_UNKNOWN",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 20,
+      "line": 21,
       "column": 36,
       "message": "trust.verify.bundle.signers[1]: signer \"prod\" is not in trust.signers"
     },

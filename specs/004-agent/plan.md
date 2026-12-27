@@ -28,12 +28,13 @@ Assessed, to be confirmed before implementation:
 
 | Purpose | Candidate |
 | --- | --- |
-| Registry access, OCI layout | `oras.land/oras-go/v2` (same as spec 005) |
+| Registry access | none of its own: `internal/registry` (spec 005, plan) (decided, Andreas, 2026-12-27) |
+| OCI layout | none: `internal/bundle/ocilayout` reads it (spec 005, plan) (decided, Andreas, 2026-12-27) |
 | Signature verification | `github.com/sigstore/sigstore-go`, Sigstore bundles as OCI 1.1 referrers (spec 007); its `sign` package with a key pair for status records (assessed) |
 | Vault | plain HTTP client with the three calls needed (login, renew, KV read) instead of `github.com/hashicorp/vault/api`, to keep dependencies small |
 | Metrics | `github.com/prometheus/client_golang` |
 | YAML | `go.yaml.in/yaml/v4` (`yaml.Node`), the library of spec 001 |
-| In-memory registry for tests | `github.com/google/go-containerregistry/pkg/registry` |
+| Registry for tests | none: `internal/registry/registrytest` (spec 005, plan) (decided, Andreas, 2026-12-27) |
 
 ## Sync loop
 

@@ -274,13 +274,20 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 		}
 	}
 	line := regexp.MustCompile(`(?m)^\S+:\d+:\d+: (?:error|warning|info) ([A-Z0-9_]+) `)
+	reports := partsOf(t, bundleRoot+"/findings.txt")
+	for name, text := range partsOf(t, pushRoot+"/findings.txt") {
+		reports["push "+name] = text
+	}
 	for _, r := range renderRuns(t) {
 		text, err := os.ReadFile(r.stem + ".txt")
 		if err != nil {
 			t.Fatal(err)
 		}
+		reports[r.stem] = string(text)
+	}
+	for _, text := range reports {
 		codes := map[string]bool{}
-		for _, m := range line.FindAllStringSubmatch(string(text), -1) {
+		for _, m := range line.FindAllStringSubmatch(text, -1) {
 			codes[m[1]] = true
 		}
 		if len(codes) == 1 {
@@ -299,9 +306,7 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 // later are the codes in the tables of specs 005, 008 and 011 that a later
 // command or a later part of the rulesets or of the workload adds.
 var later = []finding.Code{
-	"BUNDLE_PATH", "BUNDLE_NAME", "BUNDLE_UNLISTED_FILE", "BUNDLE_DIGEST", "BUNDLE_SCHEDULE", "BUNDLE_FORMAT",
-	"BUNDLE_PARTIAL", "BUNDLE_REVISION_MISSING",
-	"PUSH_TAG_CONFLICT", "PUSH_SIGNATURE_REQUIRED", "PUSH_AGENT_VERSION", "PUSH_SIGNATURE_INVALID", "PUSH_STATUS_SIGNATURE",
+	"PUSH_AGENT_VERSION", "PUSH_SIGNATURE_INVALID", "PUSH_STATUS_SIGNATURE",
 	"PROMOTION_REQUIRED", "PROMOTION_RECEIPT", "PROMOTION_ENVIRONMENT", "PROMOTION_REVISION",
 	"API_DOCUMENT_INVALID", "API_VERSION_DUPLICATE", "RULESET_EXPRESSION", "RULESET_OPENAPI", "RULESET_NO_MATCH",
 	"RULE_VIOLATED", "RULE_FAILED", "RULE_NEEDS_BASE", "EXEMPTION_FORM",
@@ -318,7 +323,7 @@ func TestSpecCodesAreDefined(t *testing.T) {
 	for _, spec := range []struct {
 		dir   string
 		codes int
-	}{{"001-resource-model", 56}, {"002-policy-resolution", 32}, {"003-renderer", 14}, {"005-bundle-format", 20}, {"008-api-governance", 11}, {"011-workload", 14}} {
+	}{{"001-resource-model", 57}, {"002-policy-resolution", 32}, {"003-renderer", 14}, {"005-bundle-format", 20}, {"008-api-governance", 11}, {"011-workload", 14}} {
 		data, err := os.ReadFile("../../specs/" + spec.dir + "/spec.md")
 		if err != nil {
 			t.Fatal(err)

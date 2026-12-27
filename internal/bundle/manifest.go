@@ -27,6 +27,9 @@ const (
 	// together and in number: what the agent accepts by default.
 	MaxBytes = 64 << 20
 	MaxFiles = 10000
+
+	// MaxManifest is the most bytes that a manifest may have.
+	MaxManifest = 16 << 20
 )
 
 // TypeWasm is the type of an artifact that is a Wasm module.
@@ -155,6 +158,10 @@ func ModulePath(definition, digest string) string {
 	return "wasm/" + definition + "-" + strings.TrimPrefix(digest, "sha256:") + ".wasm"
 }
 
+// ImmutableTag returns the tag that names this bundle for good: its environment
+// and the first 12 characters of its revision, which must be valid.
+func (m *Manifest) ImmutableTag() string { return m.Environment + "-" + m.Revision[:12] }
+
 // Encode returns the manifest as canonical JSON. A list without entries is
 // [], never null.
 func (m *Manifest) Encode() []byte {
@@ -197,6 +204,26 @@ func Decode(data []byte) (m *Manifest, unknown []string, err error) {
 		return nil, nil, err
 	}
 	return m, slices.Compact(unknown), nil
+}
+
+// Read reads a manifest as gwr accepts it: it knows every field, and the bytes
+// are those that Encode writes. The problems are all of KindFormat; without one,
+// Check says what is wrong with the fields.
+func Read(data []byte) (*Manifest, []Problem) {
+	fail := func(text string) (*Manifest, []Problem) { return nil, []Problem{{Kind: KindFormat, Text: text}} }
+	if len(data) > MaxManifest {
+		return fail(fmt.Sprintf("the manifest has more than %d MiB", MaxManifest>>20))
+	}
+	m, unknown, err := Decode(data)
+	switch {
+	case err != nil:
+		return fail(err.Error())
+	case len(unknown) > 0:
+		return fail("unknown fields: " + strings.Join(unknown, ", "))
+	case !bytes.Equal(m.Encode(), data):
+		return fail("the manifest is not in the form in which gwr writes it")
+	}
+	return m, nil
 }
 
 // decode reads one JSON value with all digits of its numbers.

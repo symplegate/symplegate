@@ -5,8 +5,9 @@ drafts/new.yaml:31:16: error FILE_LOCATION apis.backslash.openapi: the path hold
 drafts/new.yaml:43:16: error POLICY_FILE_NOT_FOUND apis.dot.openapi: the path names no file
 drafts/new.yaml:47:16: error POLICY_FILE_NOT_FOUND apis.lettercase.openapi: "drafts/specs/API.yaml" does not exist; there is "api.yaml", which differs only in letter case
 drafts/new.yaml:65:24: error TRUST_ROOT_MISSING trust.signers[0].keyless.trustedRoot: "drafts/roots/staging.json" is not a Sigstore trusted root: its mediaType must be a string that starts with application/vnd.dev.sigstore.trustedroot
+drafts/new.yaml:67:7: warning TRUST_CLASS_UNVERIFIED trust.verify.image: nothing in this release verifies this class; set mode: off until a release does
 groups/billing/files/backslash.yaml:1:1: warning FILE_UNUSED no resource names this file, and no document it names refers to it
 groups/billing/files/dotref.yaml:1:1: warning FILE_UNUSED no resource names this file, and no document it names refers to it
 groups/billing/files/scheme.yaml:1:1: warning FILE_UNUSED no resource names this file, and no document it names refers to it
 groups/billing/files/unused.yaml:1:1: warning FILE_UNUSED no resource names this file, and no document it names refers to it
-7 errors, 4 warnings in 2 files (scope: groups billing, files drafts/new.yaml; environments: all)
+7 errors, 5 warnings in 2 files (scope: groups billing, files drafts/new.yaml; environments: all)

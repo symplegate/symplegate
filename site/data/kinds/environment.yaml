@@ -168,12 +168,6 @@ levels:
       level: spec.trust.verify.bundle
     required: false
     description: Verification of container images, such as those of the agent, of local services and of Envoy.
-  - name: release
-    type:
-    - text: object
-      level: spec.trust.verify.bundle
-    required: false
-    description: 'Verification of release artifacts: gwr binaries, the checksum file, the catalog archive and the Helm chart.'
   - name: receipt
     type:
     - text: object

@@ -111,11 +111,19 @@ Work through in order, one pull request per section. Tick off each task when its
 ## Report and acceptance
 
 - [x] JUnit writer and `--format junit`, added to the leak tests; scope and environments in the text summary (`TestWriteJUnit`, `TestWriteJUnitEscapesEveryValue`, `TestScopeInTheSummary`, `scope-summary-no-environment`, `scope-summary-left-out-environment`, `scope-pipe-left-out-environments`, `TestScopeSummaryOfPipedInputs`, `expected.txt` of `scope-pipe-written-dir`, `expected.xml` in `valid-examples`, `contract-plan`, `contract-expired`, `context-platform`, `load-yaml-syntax`, `scope-pipe-contract`, `policy-credential-literal-masked`; `expected.txt` in the scope cases)
-- [x] The meta test also fails when one of the 56 codes of `spec.md` is not defined (`TestSpecCodesAreDefined`)
+- [x] The meta test also fails when one of the 57 codes of `spec.md` is not defined (`TestSpecCodesAreDefined`)
 - [x] Cases for clauses that had no case holding only their code (`load-name-entry-keys`, `policy-duplicate-in-chain-lists`, `override-structure-key-name`), for criterion 28 in files and directories named freely (`names-arranged`), and the scope checks of criteria 14, 17 and 20 (`TestContextPlatformWithoutStrict`; an unrelated contract in `changed-override` and `changed-deleted-bound`; an override for prod in `scope-group-env`)
 - [x] Performance test (50 groups, 200 clients, 100 APIs, 500 contracts) under 2 seconds (`TestPerformance`)
 - [x] Run without Git, outside a Git repository (`TestWithoutGit`, CI job `smoke`)
 - [x] Every acceptance criterion names its test; set status in `spec.md` to "implemented" (see the table below)
+
+## Trust decisions
+
+Decided on 2026-12-27, after the status was set to "implemented". The code follows with these tasks.
+
+- [x] An Ed25519 key is `TRUST_SIGNER_INVALID` as a key of the wrong type; the check of its point goes, with its message and its tests; `plan.md` updated; the example key of the test data, an Ed25519 key in 75 files, becomes an ECDSA P-256 key
+- [x] No class `release`: removed from `schemas/v1alpha1/environment.json` and the model, so `verify.release` is `SCHEMA`; cases updated
+- [x] `TRUST_CLASS_UNVERIFIED`: a warning at the key of a class with `mode` `enforce` or `warn` that is not `bundle`; one list of the verified classes in `internal/trust`; a case that holds only this code; the row in the Trust table of `spec.md`, and 57 codes in `TestSpecCodesAreDefined`
 
 ## Acceptance criteria by section
 
@@ -164,7 +172,7 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`; the other n
 | 21 | `group-owner-missing`, `valid-examples` |
 | 22 | `group-depth`, `group-segment`, `group-named-files`, `group-missing` |
 | 23 | `ref-form-contract-client` |
-| 24 | `trust-signer-unknown`, `valid-examples` |
+| 24 | `trust-signer-unknown`, `valid-examples`; an Ed25519 key: `trust-signer-invalid-public-key`; `verify.release`: `trust-class-release`; a class that nothing verifies: `trust-class-unverified` |
 | 25 | `load-duplicate`, `TestTheFirstDuplicateIsUsed` |
 | 26 | `file-location`, `file-override-directory`, `TestResolve` |
 | 27 | `file-unused` |

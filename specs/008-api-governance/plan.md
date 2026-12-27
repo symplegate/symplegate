@@ -10,11 +10,11 @@ How rulesets, the comparison with a base and `gwr report` are built. The spec in
 | OpenAPI rules in Spectral format | `github.com/daveshanley/vacuum` v0.43 | MIT, usable as a library; needs Go 1.26 |
 | Incompatible OpenAPI changes | `github.com/oasdiff/oasdiff` v1.46 | Apache-2.0, usable as a library; needs Go 1.26; one identifier per kind of change, supports `x-sunset` |
 
-- `vacuum` and `oasdiff` raise the minimum Go version of spec 001 from 1.24 to 1.26. They are used only by `gwr`, not by the agent.
+- `vacuum` and `oasdiff` need Go 1.26, which `go.mod` states already. They are used only by `gwr`, not by the agent.
 - `vacuum` describes itself as inspired by Spectral. The example ruleset of the spec works with v0.43.2 and reports the right lines (tested); how completely it covers the rulesets an organization uses is to be tested with those rulesets.
 - The `vacuum` command line tool is a binary of about 130 MB. How much its library adds to `gwr` is to be measured before the decision.
 - `vacuum` can load rulesets from URLs and run JavaScript. `gwr` checks the Spectral file before passing it on: only allowed `extends`, no `functions`, no remote references.
-- Alternative to `oasdiff`: the package `what-changed` of `github.com/pb33f/libopenapi`, which `vacuum` uses anyway. That would save a second OpenAPI parser. To be compared with real documents before the implementation.
+- Alternative to `oasdiff`: the package `what-changed` of `github.com/pb33f/libopenapi`, which `vacuum` uses anyway. It no longer saves a parser: the validators load documents with `github.com/getkin/kin-openapi` (spec 010), `gwr validate` uses the same loader for `API_DOCUMENT_INVALID`, and `oasdiff` builds on it. To be compared with real documents before the implementation.
 
 ## Module layout
 
@@ -27,7 +27,7 @@ internal/ruleset/
   openapi.go             # check Spectral files, run vacuum, map findings
   breaking.go            # openapi-breaking via oasdiff
   enforce.go             # severity from enforce, base and exemptions
-internal/base/           # load groups/ of the base, compare targets by identity
+internal/base/           # read the inputs below the base directory, compare targets by identity
 internal/validate/lifecycle.go  # findings of the lifecycle
 internal/resolve/slices.go      # the sunset as a boundary
 internal/render/lifecycle.go    # headers and 410
@@ -43,7 +43,7 @@ testdata/ruleset/        # one directory per test case
 `validate` runs rulesets after resolution (spec 002), because rules can read resolved policies:
 
 1. **Compile:** load every ruleset and compile every expression once. Which variables an expression reads is taken from the checked syntax tree; reading `old` or `today` makes it a change rule.
-2. **Base:** with `--base`, load `groups/` of the base with the current platform, merge and resolve it like the current state. Findings of this step are discarded.
+2. **Base:** with `--base`, read the inputs below the base directory, take `Group`, `GroupOverride` and `Contract` from them, and merge and resolve them with the current platform like the current state. Findings of this step are discarded.
 3. **Evaluate:** for every environment, API and matching ruleset, evaluate the rules for every target. Change rules only for targets that are new or whose input differs from the base.
 4. **Compare:** for violations with `enforce: new`, evaluate the same rule for the same target in the base. This is needed only for violations, not for every rule.
 5. **Exemptions:** match active and expired exemptions, then determine the severity with the table of the spec.

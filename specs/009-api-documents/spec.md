@@ -14,11 +14,13 @@ The phase column is a proposal.
 
 | ID | Requirement | Phase |
 | --- | --- | --- |
-| G-13 | Version and stage of API documents: `development` or `stable`; stable versions never change, `prod` takes only stable ones | V1 |
+| G-13 | Version and stage of API documents: `development` or `stable`; stable versions never change, `prod` takes only stable ones | V1; the form of the version is checked from the MVP on (decided, Andreas, 2026-12-27) |
 | G-14 | Take over documents from the team's own repository, with all files they reference | V1 |
 | C-15 | `gwr document import` | V1 |
 | E-04, E-12 | Load OAS, WSDL and XSD at runtime | the referenced files, see "On the gateway" |
 | P-05 | Detect incompatible changes | comparison for development versions |
+
+**Built so far.** Spec 001 built the fields `wsdlVersion` and `environments` with `API_ENVIRONMENT` and `CONTRACT_API_ENVIRONMENT`, and it follows the references of a document. Spec 003 puts a document with its files into the bundle, under the path with the digest (spec 005). Of what is left, the MVP needs only `DOCUMENT_VERSION` (see Validation rules). Stages, the rules about them and `gwr document import` are V1.
 
 ## Scope
 
@@ -96,6 +98,9 @@ The stage is available in three places:
 | Rules in CEL (spec 008) | `api.document.stage`: `development`, `stable`, or `""` without a document | `api.document.stage != "development"` |
 | Selectors of bindings, rulesets and gateways | built-in label `gatewright.org/stage`; not set without a document | `gatewright.org/stage: development` |
 | Report | version and stage per environment | `document 1.5.0-dev.3 (development) in test` |
+
+- **Until this spec is built,** no API has the label, and a selector with its key is `LABEL_RESERVED`, so that no binding on a stage is silently without effect (spec 002, Built-in labels).
+- **Unknown stage.** A document whose version cannot be read because of a finding, e.g. `DOCUMENT_VERSION` or `API_DOCUMENT_INVALID`, makes the label unknown. The chains of an API whose bindings depend on the label are then incomplete, as for a selector with an error (decided, Andreas, 2026-12-26, spec 002).
 
 ## Development in test, stable in prod
 
@@ -205,15 +210,15 @@ removed    groups/billing/files/api-specs/invoices/1.5.0-dev.2/
 - **Removes** the directories directly below `<dir>` that are named like a semantic version and hold no file that a resource still names. Otherwise `gwr validate` would report their YAML files as `FILE_UNUSED` (spec 001). Older versions remain in the Git history.
 - **`--version`** is required for WSDL, where it also sets `wsdlVersion`, and not allowed for OpenAPI.
 - **Refuses** a stable version that already exists with other content (`DOCUMENT_CHANGED`) and leaves all files unchanged.
-- **Changes only files.** Like the other team commands (spec 006) it uses neither Git nor the network; the pipeline commits and opens the pull request (decided, concept). All other lines and comments in `group.yaml` stay as they are.
+- **Changes only files.** Like the other team commands (spec 006, not written) it uses neither Git nor the network; the pipeline commits and opens the pull request (decided, concept). All other lines and comments in `group.yaml` stay as they are.
 
 The command is a convenience. Teams that maintain the document in the configuration repository edit it there and need no import.
 
 ## On the gateway
 
 - **All files of a document belong together.** `gwr render` puts the document and every file it references, directly or indirectly, into the bundle: `$ref` in OpenAPI, `import` and `include` in WSDL and XSD. Otherwise a WSDL would arrive without its XSD files.
-- **One directory per content.** The path in the bundle is `files/<group-path>/@<digest>/<path>` (spec 005), where `<digest>` is the start of a SHA-256 over all files of the document. A changed document gets a new path, like a Wasm module. The agent writes it first, then the configuration that points to it, and deletes the old directory last. No request then sees a mix of old and new files, and a rollback of the configuration also brings back the old document (assessed, to be tested with the validator).
-- **Version and stage are not needed on the gateway.** The path alone decides which document applies. The validator writes `info.version` into its log entries, so a rejected request can be traced to a version.
+- **One directory per content.** The path in the bundle is `files/<group-path>/@<digest>/<path>`, with the group of the API (spec 003). `<digest>` is the start of a SHA-256 over the paths and contents of all files of the document, and `<path>` starts at the lowest directory that holds them all (spec 005, Validator data; decided, Andreas, 2026-12-27). A changed document gets a new path, like a Wasm module. The agent writes it first, then the configuration that points to it, and deletes the old directory last. No request then sees a mix of old and new files, and a rollback of the configuration also brings back the old document (assessed, to be tested with the validator).
+- **Version and stage are not needed on the gateway.** The path alone decides which document applies. The validator writes `info.version` into its log entries, for WSDL the digest of the path (spec 010), so a rejected request can be traced to a version.
 - **Origin:** the documents are part of the bundle and therefore covered by its signature (spec 007).
 
 ## Validation rules
@@ -225,17 +230,27 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `DOCUMENT_VERSION` | error | `info.version` of an OpenAPI document or `wsdlVersion` is not a semantic version, or an API with `wsdl` has no `wsdlVersion` |
 | `DOCUMENT_CHANGED` | error | only `gwr document import`: the stable version already exists with other content |
 
-`API_ENVIRONMENT` and `CONTRACT_API_ENVIRONMENT` for the field `environments` are in spec 001. Violations of `released` and `immutable` are `RULE_VIOLATED`, an unreadable document is `API_DOCUMENT_INVALID` (both spec 008).
+**`DOCUMENT_VERSION` is part of the MVP** (decided, Andreas, 2026-12-27). The validators are in the MVP (open decision 3), the rest of this spec is V1. Without the check, a document with `info.version: "1.0"` or a WSDL without `wsdlVersion` would pass in the MVP and fail in V1, although nobody changed it. The details are proposals:
+
+- **Every document.** The check covers every document that an API names, with or without a validator policy. It is built with the check of documents of spec 010.
+- **Form.** A version is `MAJOR.MINOR.PATCH` with an optional pre-release and build part, as [semver.org](https://semver.org/) defines it, without a leading `v`.
+- **Position.** The finding points to the value of `info.version` in the document, to the value of `wsdlVersion`, or to the value of `wsdl` if `wsdlVersion` is missing.
+- **No version to read.** A document that cannot be parsed, or whose `info.version` is missing or no string, gets no `DOCUMENT_VERSION`. It is not a valid document, which `API_DOCUMENT_INVALID` reports.
+- **No effect yet.** Until the rest of this spec is built, the version decides nothing: no stage, no label, no rule.
+
+`API_ENVIRONMENT` and `CONTRACT_API_ENVIRONMENT` for the field `environments` are in spec 001. Violations of `released` and `immutable` are `RULE_VIOLATED`, an invalid document is `API_DOCUMENT_INVALID` (both spec 008).
 
 ## Changes in other specs
 
 | Spec | Change | State |
 | --- | --- | --- |
 | 001 | field `environments` of an API; `API_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT`; versioned paths in the examples | adopted |
-| 002 | built-in label `gatewright.org/stage`; APIs outside their `environments` are missing from the resolved model | adopted |
+| 002 | built-in label `gatewright.org/stage`; APIs outside their `environments` are missing from the resolved model | adopted; spec 002 reserves the label until this spec is built |
+| 003 | the absolute path on the gateway replaces the path in `config`; the group of the API names the directory | adopted in spec 003 |
 | 005 | referenced files in the bundle; path with digest | adopted |
 | 008 | `api.document.stage`; `builtin: document-immutable`; `openapi-breaking` for development documents; standard ruleset `stable-documents`; version and stage in `gwr report` | adopted |
-| 004 | data files under new paths instead of replacing them; delete old directories last | adopted in pull request #6 |
+| 004 | data files under new paths instead of replacing them; delete old directories last | adopted |
+| 010 | the validators log `info.version`, for WSDL the digest of the path | in spec 010 |
 
 ## Alternatives considered
 
@@ -263,4 +278,3 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 ## Open questions
 
 1. Should `released` be part of the platform's standard, or does each organization decide? It is a ruleset and therefore optional so far.
-2. The bundle has one layer for everything (spec 005). With a directory per content, one layer per group would let the agent fetch only what changed. This belongs to the open question in spec 005.
