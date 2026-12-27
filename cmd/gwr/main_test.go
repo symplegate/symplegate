@@ -30,6 +30,7 @@ func TestRun(t *testing.T) {
 		{name: "schema export with two directories", args: []string{"schema", "export", "a", "b"}, exit: exitUsage, stderr: `gwr: unexpected argument "b"`},
 		{name: "unknown flag", args: []string{"validate", "--groups", "billing"}, exit: exitUsage, stderr: "gwr: unknown flag: --groups"},
 		{name: "unknown command", args: []string{"deploy"}, exit: exitUsage, stderr: `gwr: unknown command "deploy"`},
+		{name: "a login in place of a command", args: []string{"-to", "https://ci:s3cret@registry.internal/a", "push", "b"}, exit: exitUsage, stderr: `gwr: unknown command "***@registry.internal/a"`},
 		{name: "misspelled command", args: []string{"valdate"}, exit: exitUsage, stderr: `gwr: unknown command "valdate"`},
 		{name: "unknown subcommand", args: []string{"schema", "bogus"}, exit: exitUsage, stderr: `gwr: unknown command "bogus"`},
 		{name: "unknown help topic", args: []string{"help", "bogus"}, exit: exitUsage, stderr: `gwr: unknown help topic "bogus"`},

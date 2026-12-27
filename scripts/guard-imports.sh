@@ -1,11 +1,14 @@
 #!/bin/sh
-# Checks, for linux, darwin and windows on amd64 and arm64, that gwr can
-# neither open a socket nor start a program (spec 001, criteria 9 and 19). It
-# looks at the packages of gwr and at the registry client. Services with a
-# binary of their own, such as the validators of spec 010, are not checked.
+# Checks, for linux, darwin and windows on amd64 and arm64, that no command of
+# gwr starts a program and that only push opens a socket (spec 001, criteria 9
+# and 19; spec 005, criterion 9 and plan, Network). It builds gwr twice: as it
+# is, and with a cmd/gwr/push.go that does nothing. What only this file reaches
+# belongs to push; every other command consists of the second build. It looks at
+# the packages of gwr and at the registry client. Services with a binary of
+# their own, such as the validators of spec 010, are not checked.
 # - No package depends on one that starts a program, os/exec, plugin,
-#   golang.org/x/sys and golang.org/x/net, and gwr also not on one that opens a
-#   socket, net/http and crypto/tls;
+#   golang.org/x/sys and golang.org/x/net, and gwr without push also not on one
+#   that opens a socket, net/http and crypto/tls;
 # - no package outside the standard library holds cgo, assembly, .syso or
 #   SWIG files, code that could call the system unseen, or Go files that
 #   only a build with cgo compiles, which the binaries built without cgo
@@ -20,8 +23,9 @@
 #   getattrlist on macOS;
 # - no non-test Go file below cmd and internal names a function that starts a
 #   program;
-# - no binary links a function that starts a program or opens a socket, also
-#   not the one that make build builds on this machine;
+# - no binary links a function that starts a program, and the one without push
+#   none that opens a socket, also not as make build builds them on this
+#   machine;
 # - internal/bundle, which the agent links as well, depends on nothing but the
 #   standard library, internal/canonical and the comparison of versions (spec
 #   005, plan);
@@ -47,12 +51,30 @@ report() {
 links() { go tool nm "$1" | awk '{print $NF}' | grep -x -E "($2)(\.abi0)?" || true; }
 
 mkdir -p bin/guard
+cat >bin/guard/push.go.txt <<'EOF'
+package main
+
+import "github.com/spf13/cobra"
+
+func newPushCommand() *cobra.Command { return &cobra.Command{Use: "push"} }
+EOF
+echo '{"Replace": {"cmd/gwr/push.go": "bin/guard/push.go.txt"}}' >bin/guard/overlay.json
+without='-overlay=bin/guard/overlay.json'
+# binaries <system> builds gwr with and without push, for GOOS and GOARCH, and
+# looks at both.
+binaries() {
+	go build -o bin/guard/gwr ./cmd/gwr
+	go build "$without" -o bin/guard/gwr-without-push ./cmd/gwr
+	unset GOOS GOARCH CGO_ENABLED
+	report "gwr for $1 can start a program:" "$(links bin/guard/gwr "$starts")"
+	report "gwr without push for $1 can start a program or open a socket:" "$(links bin/guard/gwr-without-push "$starts|$opens")"
+}
 for os in linux darwin windows; do
 	for arch in amd64 arm64; do
 		export GOOS=$os GOARCH=$arch
 		t="$os/$arch"
 		report "for $t a package depends on:" "$(go list -deps $packages | grep -x -E "$programs" || true)"
-		report "gwr for $t depends on:" "$(go list -deps ./cmd/gwr | grep -x -E "$network" || true)"
+		report "gwr without push for $t depends on:" "$(go list -deps "$without" ./cmd/gwr | grep -x -E "$network" || true)"
 		report "for $t there is cgo or code that is not Go in:" "$(CGO_ENABLED=1 go list -deps -f '{{if and (not .Standard) (or .CgoFiles .SFiles .SysoFiles .SwigFiles .SwigCXXFiles)}}{{.ImportPath}}{{end}}' $packages | grep -v '^$' || true)"
 		files='{{if not .Standard}}{{.ImportPath}} {{join .GoFiles " "}}{{end}}'
 		if [ "$(CGO_ENABLED=0 go list -deps -f "$files" $packages)" != "$(CGO_ENABLED=1 go list -deps -f "$files" $packages)" ]; then
@@ -61,13 +83,11 @@ for os in linux darwin windows; do
 		imports='{{if not .Standard}}{{$p := .ImportPath}}{{range .Imports}}{{$p}} {{.}}{{"\n"}}{{end}}{{end}}'
 		report "for $t the system is called directly in:" "$(CGO_ENABLED=1 go list -deps -f "$imports" $packages | grep -E ' (syscall|unsafe)$' | grep -v -x -E "$direct" || true)"
 		report "only internal/registry may import net/http or oras-go, but for $t so does:" "$(go list -deps -f "$imports" $packages | grep -E "^$own/.* (net/http(/.*)?|oras\.land/.*)$" | grep -v -E "^$own/internal/registry(/registrytest)? " || true)"
-		CGO_ENABLED=0 go build -o bin/guard/gwr ./cmd/gwr
-		unset GOOS GOARCH
-		report "gwr for $t can start a program or open a socket:" "$(links bin/guard/gwr "$starts|$opens")"
+		export CGO_ENABLED=0
+		binaries "$t"
 	done
 done
-go build -o bin/guard/gwr ./cmd/gwr
-report "gwr for this machine, as make build builds it, can start a program or open a socket:" "$(links bin/guard/gwr "$starts|$opens")"
+binaries "this machine, as make build builds it,"
 report "gwr makes a raw system call:" "$(grep -rn --include='*.go' -E 'Syscall' cmd internal | grep -v '_test\.go:' | grep -v 'syscall\.Syscall6(syscall\.SYS_GETATTRLIST, ' || true)"
 report "a program is started in:" "$(grep -rn --include='*.go' -E 'StartProcess|ForkExec|syscall\.Exec' cmd internal | grep -v '_test\.go:' || true)"
 report "internal/bundle depends on:" "$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle | grep -v -x -E "$own/internal/(bundle|canonical)|golang\.org/x/mod/semver" || true)"

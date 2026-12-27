@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/andreaseri/gatewright/internal/report"
@@ -53,6 +54,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 	case errors.Is(err, errFindings):
 		return exitFindings
 	}
-	fmt.Fprintf(stderr, "gwr: %s\n", report.OneLine(err.Error()))
+	fmt.Fprintf(stderr, "gwr: %s\n", login.ReplaceAllString(report.OneLine(err.Error()), "***@"))
 	return exitUsage
 }
+
+// login matches the login in an address and what stands before it. Any message
+// can quote one: an option without its value takes the next argument, such as
+// --to=https://<user>:<password>@<host>/<path> (spec 005, Registry access).
+var login = regexp.MustCompile(`[^\s"]*:\S*(@|%40)`)

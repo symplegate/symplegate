@@ -32,10 +32,9 @@ wasm: go-version
 	@cd wasm && set -e; for p in $$(GOOS=wasip1 GOARCH=wasm go list -f '{{if eq .Name "main"}}{{.ImportPath}}{{end}}' ./...); do \
 		echo "build $$p for wasip1"; GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o /dev/null $$p; done
 
-# gwr opens no socket and starts no program, such as git: for linux, darwin
-# and windows on amd64 and arm64, and as make build builds it here (spec 001,
-# criteria 9 and 19). Of its packages, only internal/registry, which push will
-# need, may import net/http (spec 005, plan).
+# gwr starts no program, such as git, and only gwr push opens a socket: for
+# linux, darwin and windows on amd64 and arm64, and as make build builds it
+# here (spec 001, criteria 9 and 19; spec 005, plan, Network).
 guard-imports: go-version
 	@sh scripts/guard-imports.sh
 
@@ -53,6 +52,6 @@ e2e: go-version
 golden-update: go-version
 	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Explain|GatewayList|Render)?Golden$$' ./cmd/gwr
 	@# They pack what the tests above have written.
-	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'TestBundle(Golden|Findings)$$' ./cmd/gwr
+	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(BundleGolden|BundleFindings|PushFindings)$$' ./cmd/gwr
 
 check: lint test wasm guard-imports

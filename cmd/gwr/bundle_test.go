@@ -375,7 +375,7 @@ func TestBundleFindings(t *testing.T) {
 	var got strings.Builder
 	want := map[string]string{}
 	if !updateGolden {
-		if want = bundleReports(t); len(want) != len(bundleFindings) {
+		if want = partsOf(t, golden); len(want) != len(bundleFindings) {
 			t.Errorf("findings.txt has %d cases, want %d", len(want), len(bundleFindings))
 		}
 	}
@@ -401,10 +401,10 @@ func TestBundleFindings(t *testing.T) {
 	}
 }
 
-// bundleReports returns the reports of findings.txt by the names of the cases.
-func bundleReports(t *testing.T) map[string]string {
+// partsOf returns the reports in a findings.txt by the names of the cases.
+func partsOf(t *testing.T, file string) map[string]string {
 	t.Helper()
-	data, err := os.ReadFile(bundleRoot + "/findings.txt")
+	data, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
