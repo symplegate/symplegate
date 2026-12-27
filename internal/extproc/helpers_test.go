@@ -60,6 +60,11 @@ func (p *policy) Check(ctx context.Context, r *Request) (Outcome, error) {
 	return p.check(ctx, r)
 }
 
+// noLog is the log of an instance that writes nowhere.
+func noLog(c policylog.Context) *policylog.Log {
+	return &policylog.Log{Context: c, Write: func(policylog.Level, []byte) {}, Now: time.Now}
+}
+
 // tested is a server with a policy and the records of its requests.
 type tested struct {
 	*server
@@ -73,8 +78,9 @@ func newTested(p *policy, limit int64) *tested {
 	t.server = newServer(func(*policylog.Document) (Instance, error) { return p, nil }, limit)
 	t.observe = func(r record) {
 		t.mu.Lock()
-		defer t.mu.Unlock()
 		t.records = append(t.records, r)
+		t.mu.Unlock()
+		t.write(r)
 	}
 	return t
 }

@@ -25,6 +25,8 @@ type config struct {
 	// failure says why the instance cannot check, "" if it can. Its text
 	// holds no value of the document.
 	failure string
+	// log writes the lines of the instance, filtered by its level.
+	log *policylog.Log
 }
 
 // configs keeps the documents by their hash, so that each is read once
@@ -33,6 +35,8 @@ type config struct {
 type configs struct {
 	configure Configure
 	limit     int
+	// newLog returns the log of an instance with this context.
+	newLog func(policylog.Context) *policylog.Log
 
 	mu    sync.Mutex
 	byKey map[[sha256.Size]byte]*list.Element
@@ -45,8 +49,8 @@ type entry struct {
 	c    *config // nil for a document that is not one of gwr
 }
 
-func newConfigs(configure Configure, limit int) *configs {
-	return &configs{configure: configure, limit: limit, byKey: map[[sha256.Size]byte]*list.Element{}, order: list.New()}
+func newConfigs(configure Configure, limit int, newLog func(policylog.Context) *policylog.Log) *configs {
+	return &configs{configure: configure, limit: limit, newLog: newLog, byKey: map[[sha256.Size]byte]*list.Element{}, order: list.New()}
 }
 
 // get returns the config of a document, nil for one that is not one of gwr.
@@ -69,12 +73,15 @@ func (cs *configs) get(raw string) *config {
 	}
 	e := el.Value.(*entry)
 	cs.mu.Unlock()
-	e.once.Do(func() { e.c = read(raw, cs.configure) })
+	e.once.Do(func() { e.c = read(raw, cs.configure, cs.newLog) })
 	return e.c
 }
 
-// read parses a document and configures the policy with it.
-func read(raw string, configure Configure) *config {
+// read parses a document and configures the policy with it. It writes
+// config_loaded or config_failed, and nothing for a document that is not
+// one of gwr: Envoy's line policy_failed shows that (spec 010, Logs and
+// metrics).
+func read(raw string, configure Configure, newLog func(policylog.Context) *policylog.Log) *config {
 	c := &config{}
 	if json.Unmarshal([]byte(raw), &c.doc) != nil || !c.doc.Context.LogLevel.Valid() ||
 		c.doc.Context.TimeoutMs <= 0 || (c.doc.Context.OnFailure != "deny" && c.doc.Context.OnFailure != "allow") {
@@ -88,6 +95,12 @@ func read(raw string, configure Configure) *config {
 		c.failure = "the document has no config"
 	default:
 		c.failure = configureSafely(c, configure)
+	}
+	c.log = newLog(c.doc.Context)
+	if c.failure != "" {
+		c.log.Event(policylog.Error, "config_failed", c.failure, nil)
+	} else {
+		c.log.Event(policylog.Debug, "config_loaded", "", nil)
 	}
 	return c
 }

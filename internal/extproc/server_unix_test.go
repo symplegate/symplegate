@@ -34,7 +34,7 @@ func TestStop(t *testing.T) {
 		<-release[r.Values("x-test")[0]] // ignores ctx, as kin-openapi does
 		return Outcome{}, nil
 	}}
-	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: s.socket}
+	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: s.socket, Log: &output{}}
 	go func() {
 		defer close(s.done)
 		s.err = serve(o, func(*policylog.Document) (Instance, error) { return p, nil }, web)

@@ -23,7 +23,7 @@ func TestConfigs(t *testing.T) {
 	}
 	a, b := document(nil), document(func(c *policylog.Context) { c.TimeoutMs = 400 })
 
-	cs := newConfigs(configure, 2)
+	cs := newConfigs(configure, 2, noLog)
 	var wg sync.WaitGroup
 	for range 20 {
 		wg.Go(func() {
@@ -41,7 +41,7 @@ func TestConfigs(t *testing.T) {
 	}
 
 	calls.Store(0)
-	cs = newConfigs(configure, 1)
+	cs = newConfigs(configure, 1, noLog)
 	for _, doc := range []string{a, b, a, a} {
 		cs.get(doc)
 	}

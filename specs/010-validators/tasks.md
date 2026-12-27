@@ -11,8 +11,8 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [x] Budgets for bodies and checks, waiting, `policy_overloaded`, Go memory limit
 - [x] Rejection with status, code and `detail`
 - [x] Mode `report`: violations pass, bodies above the limit are passed on
-- [ ] Documents: cache by path, polling, one load per document, removal, retry after an error, restriction to `/etc/gwr/files/`
-- [ ] Logs by the ground rule of spec 003: fields, levels, results, buffer, life cycle; metrics; the log test for custom policies
+- [ ] Documents: cache by path, polling, one load per document, removal, retry after an error, restriction to `/etc/gwr/files/`; `document_loaded` and `document_failed`, `gwr_proc_documents` and `gwr_proc_document_load_seconds`, the warning when documents take more than their share
+- [x] Logs by the ground rule of spec 003: fields, levels, results, buffer, life cycle of the service and its configurations; metrics per request; the log test for custom policies (`internal/extproc/proctest`)
 
 ## Renderer (spec 003)
 
