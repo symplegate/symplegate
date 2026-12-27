@@ -3,6 +3,14 @@
     {
       "code": "SCHEMA",
       "severity": "error",
+      "file": "platform/policy-definitions/capabilities.yaml",
+      "line": 8,
+      "column": 19,
+      "message": "interface.capabilities: must be a list"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
       "file": "platform/policy-definitions/capability-directions.yaml",
       "line": 8,
       "column": 53,
@@ -23,6 +31,22 @@
       "line": 7,
       "column": 27,
       "message": "interface.directions[1]: must be one of request, response"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/implementation.yaml",
+      "line": 10,
+      "column": 19,
+      "message": "implementation: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/interface.yaml",
+      "line": 5,
+      "column": 14,
+      "message": "interface: must be a map"
     },
     {
       "code": "SCHEMA",
@@ -58,8 +82,8 @@
     }
   ],
   "summary": {
-    "errors": 7,
+    "errors": 10,
     "warnings": 0,
-    "files": 7
+    "files": 10
   }
 }

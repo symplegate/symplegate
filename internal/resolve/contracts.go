@@ -103,11 +103,11 @@ type Limit struct {
 // 002, Effective rate limit): the rateLimit of the plan, then each key of
 // the overrides, then the defaults. It is nil if the plan is not known.
 func (r *Resolver) Limit(c *model.Contract, a *model.API) *Limit {
-	return r.limit(a.Plans.V[c.Plan.V], c.Overrides)
+	return r.limit(a.Plans.V[c.Plan.V], c.Overrides, c.OverridesOut)
 }
 
 // PlanLimit computes the rate limit of a contract without overrides.
-func (r *Resolver) PlanLimit(p *model.Plan) *Limit { return r.limit(p, model.Value[any]{}) }
+func (r *Resolver) PlanLimit(p *model.Plan) *Limit { return r.limit(p, model.Value[any]{}, nil) }
 
 // Plan is a plan in the resolved model of its API.
 type Plan struct {
@@ -125,7 +125,8 @@ func (r *Resolver) plansOf(a *model.API) []*Plan {
 	return out
 }
 
-func (r *Resolver) limit(plan *model.Plan, overrides model.Value[any]) *Limit {
+// limit leaves out the keys of the overrides that leftOut names.
+func (r *Resolver) limit(plan *model.Plan, overrides model.Value[any], leftOut map[string]bool) *Limit {
 	if plan == nil || plan.Unknown || !plan.RateLimit.Set() {
 		return nil
 	}
@@ -144,7 +145,7 @@ func (r *Resolver) limit(plan *model.Plan, overrides model.Value[any]) *Limit {
 		merged := *v
 		merged.Props = maps.Clone(v.Props)
 		for name, p := range own.Props {
-			if _, bad := p.Node.Plain(); len(bad) == 0 { // or SCHEMA reports it
+			if _, ok := leftOut[name]; !ok {
 				merged.Props[name] = p
 			}
 		}

@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: interface, version: 1.0.0 }
+spec:
+  interface: none
+  implementation: 
+    type: extProc
+    service: interface
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders, requestBody]
+    local: { image: registry.internal/interface:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

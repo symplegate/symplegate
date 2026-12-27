@@ -135,8 +135,6 @@ func toInt(v any) (int64, bool) {
 	return 0, false
 }
 
-// raw decodes any value as Plain converts it, for config, rateLimit,
-// overrides and configSchema, which later checks read as JSON.
 // open decodes a map that a rule checks key by key, a contract's
 // overrides: a value inside it that JSON cannot represent leaves out only
 // itself (spec 001, Follow-up findings), so V holds the placeholder of
@@ -150,6 +148,40 @@ func open(c cursor) Value[any] {
 	return value(c, v, true)
 }
 
+// keysOut returns the keys of a map at or below which a SCHEMA finding lies,
+// with true for one that is left out itself.
+func keysOut(c cursor) map[string]bool {
+	out := map[string]bool{}
+	if c.node == nil || c.node.Kind != source.Mapping {
+		return out
+	}
+	for i := 0; i+1 < len(c.node.Content); i += 2 {
+		if f := c.field(c.node.Content[i].Value); f.holdsUnknown() {
+			out[c.node.Content[i].Value] = f.isUnknown()
+		}
+	}
+	return out
+}
+
+func (c cursor) holdsUnknown() bool {
+	if c.isUnknown() {
+		return true
+	}
+	switch c.node.Kind {
+	case source.Mapping:
+		return len(keysOut(c)) > 0
+	case source.Sequence:
+		for i := range c.node.Content {
+			if c.item(i).holdsUnknown() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// raw decodes any value as Plain converts it, for config, rateLimit and
+// configSchema, which later checks read as JSON.
 func raw(c cursor) Value[any] {
 	if c.node == nil {
 		return value[any](c, nil, true)

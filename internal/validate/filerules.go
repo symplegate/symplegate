@@ -224,6 +224,9 @@ func (f *files) overrideFiles(ix *index.Index) []finding.Finding {
 			if len(loc) == 0 || !cs.Declared(loc[0]) {
 				continue
 			}
+			if _, leftOut := c.OverridesOut[loc[0]]; leftOut {
+				continue
+			}
 			if at, p, ok := locate(n, c.Overrides.Path, loc); ok {
 				out = append(out, f.check(at, p, c.Units, codePolicyFileNotFound)...)
 			}

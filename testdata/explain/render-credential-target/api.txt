@@ -1,0 +1,21 @@
+billing:orders in prod from 2027-01-15
+labels
+  gatewright.org/api      orders
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route default
+request
+  custom  acme@1.0.0  ← api
+response
+  none
+contracts
+  none
+changes
+  none
+
+findings
+platform/policy-definitions/acme.yaml:9:64: error RENDER_CREDENTIAL_TARGET interface.configSchema.properties.key.x-type: a policy of type extProc receives no credentials

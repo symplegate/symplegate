@@ -123,11 +123,15 @@ func overrideFindings(cs *schema.ConfigSchema, d *model.PolicyDefinition, c *mod
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		k, v := n.Content[i], n.Content[i+1]
 		path := c.Overrides.Path + "." + k.Value
-		if _, bad := v.Plain(); len(bad) > 0 && len(bad[0].Location) == 0 {
-			continue // SCHEMA reports the value, and the field is left out
+		whole, leftOut := c.OverridesOut[k.Value]
+		if whole {
+			continue
 		}
 		if !cs.Declared(k.Value) {
 			out = append(out, at(codeContractOverride, k, c.Units, "%s: not declared under properties of the configSchema of %s %s", path, rateLimitName, d.ID.Version))
+			continue
+		}
+		if leftOut {
 			continue
 		}
 		vs, err := cs.CheckProperty(k.Value, v, k, path, c.Units, schema.ConfigCheck{Config: codeContractOverride, Credential: codePolicyCredential, Required: true}, marks)
@@ -157,7 +161,9 @@ func effectiveLimits(ix *index.Index, r *resolve.Resolver, masked func(finding.F
 		return func(f finding.Finding) bool { return f.Code == code }
 	}
 	var out []seen
-	add := func(f finding.Finding) { out = append(out, seen{Finding: masked(f), envs: []string{ix.Env}}) }
+	add := func(f finding.Finding) {
+		out = append(out, seen{Finding: withOverrideUnits(masked(f), ix), envs: []string{ix.Env}})
+	}
 	wrong := map[*model.Plan]bool{} // the plans with a finding
 	for _, g := range sortedGroups(ix) {
 		if ix.OverrideLeftOut(g.Path) {

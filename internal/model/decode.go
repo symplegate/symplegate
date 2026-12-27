@@ -46,6 +46,7 @@ func Decode(s Source) any {
 			Suspended:    boolean(spec.field("suspended")),
 			Reason:       str(spec.field("reason")),
 			Overrides:    open(spec.field("overrides")),
+			OverridesOut: keysOut(spec.field("overrides")),
 		}
 	case KindEnvironment:
 		return &Environment{
