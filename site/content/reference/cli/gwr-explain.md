@@ -30,7 +30,7 @@ With a method and a path, gwr explain shows the route that this request takes. `
 
 ### Show the findings of an API
 
-gwr explain lists every error that concerns the API, also one in its contracts, and the warnings of its route chains and exemptions. Here `contract.yaml` names a plan that the API does not offer, and `-f -` puts it in the place of the contract of `orders-app`:
+gwr explain lists every error that concerns the API, also one in its contracts, and the warnings of its route chains. It lists `EXEMPTION_UNUSED` only if it shows every environment of the exemption. Warnings about expiry appear only in gwr validate. Here `contract.yaml` names a plan that the API does not offer, and `-f -` puts it in the place of the contract of `orders-app`:
 
 {{< output "gwr-explain/findings" >}}
 
@@ -81,6 +81,8 @@ A line of a route shows the phase, the policy and, behind `←`, the policy entr
 | `api` | the policies of the API |
 | `route` | the policies of the route |
 | `exemption <name>, replaces <id> (until <date>)` | an exemption that puts this policy in the place of another one |
+
+An entry whose setting a lower level narrowed or changed stands only in the note about that setting, not behind `←`.
 
 A policy is written `<name>@<version>`. One whose id differs from the name of its definition is written by its id, and the line ends with `(<definition>@<version>)`. Then follow notes, each after `;`:
 

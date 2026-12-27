@@ -19,12 +19,3 @@ spec:
             - ref: country-allow-list@1
               config:
                 countries: [DE]
-      plans:
-        basic:
-          rateLimit:
-            requests: 10
-            per: 1s
-        gold:
-          rateLimit:
-            requests: 100
-            per: 1s

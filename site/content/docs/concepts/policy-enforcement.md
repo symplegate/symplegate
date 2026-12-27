@@ -4,7 +4,7 @@ description: "How the platform and groups require, forbid and place policies for
 weight: 5
 ---
 
-Bindings let the platform team and the team of a group set rules for many APIs at once: they require, forbid and move policies, and the API team need not name them.
+Bindings let the platform team and the team of a group require, forbid and move policies for many APIs at once.
 
 ## Bindings
 
@@ -53,13 +53,13 @@ Policies and rules come from five levels, from the highest to the lowest:
 flowchart TB
   levelplatform["platform: platform bindings without environments"]
   levelenvironment["environment: platform bindings with environments"]
-  levelgroup["group: the bindings of the API's group and of the groups above it"]
+  levelgroup["group: the bindings of the API's group and of the groups above it,<br/>each first without and then with environments"]
   levelapi["API: the policies of the API"]
   levelroute["route: the policies of the route"]
   levelplatform -->|may tighten| levelenvironment -->|may tighten| levelgroup -->|may tighten| levelapi -->|may tighten| levelroute
 ```
 
-The API's group and each group above it form levels of their own, from the top down: for an API of `sales/orders`, the level of `sales` comes before that of `sales/orders`.
+The API's group and each group above it form levels of their own, from the top down: for an API of `sales/orders`, the level of `sales` comes before that of `sales/orders`. Within a group, as on the platform, the bindings with `environments` form a level below those without.
 
 **A lower level may only tighten.** The entries for one policy merge into one instance, from the highest level down. A lower level may make a setting stricter, never weaker. The definition says for each setting what stricter means, with `x-merge`:
 
@@ -103,7 +103,7 @@ An exemption lets one API deviate from a binding until a date.
 - **`skip`** removes a required policy, **`replace`** puts another policy in its place, and **`allow`** permits a forbidden one.
 - **The level that issued the rule grants the exemption,** so the team that set a rule approves every deviation from it. An exemption from a platform binding is a resource of the kind `Exemption`, which gwr accepts only from a platform input. One from a group binding stands under `exemptions` in that group.
 - **It covers one API,** all its routes or some of them, in all environments or some.
-- **It always expires.** `expires` lies at most 180 days after the reference date. gwr validate checks today what the configuration will be after that date, and reports what will fail then with `from <date>`. gwr explain lists the change under `changes`.
+- **It always expires.** `expires` lies at most 180 days after the reference date. gwr validate also checks the configuration after that date and marks what fails then with `from <date>`. gwr explain lists the change under `changes`.
 - **A binding with `exemptible: false`** allows no exemption.
 
 A route cannot `drop` a required policy; that takes an exemption as well.

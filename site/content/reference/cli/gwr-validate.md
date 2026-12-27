@@ -80,7 +80,6 @@ gwr reports the findings of the resources in scope. `--group`, `--changed-files`
 - `--group` and `--env` take a list separated by commas and can be repeated. gwr takes each item as written and removes no spaces.
 - `--strict` makes a warning count as an error for the exit code. A finding with the severity `info` never counts.
 - `--now` sets the [reference date](/docs/overview/terms/#reference-date), which the help of gwr validate calls the validation date. It decides whether a contract or an exemption has expired. Without it, the date is today in UTC.
-- `--base` names a directory with the state before the change. gwr checks that it can read the directory.
 - `--changed-files` can be given once. Every other option that takes one value keeps the last value given.
 
 ## Output

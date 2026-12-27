@@ -8,8 +8,11 @@ Give the API `invoices` another backend and a higher limit in `prod`. When you a
 
 ## What you need
 
-- A group with an API, such as `billing` with `invoices`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
+- An API with plans, such as `invoices` of `billing` with `basic` and `gold`. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
+- The definition of `gwr-rate-limit` among the resources of the platform. Without it, plans give `PLAN_NO_DEFINITION`.
+- The policy `gwr-client-contract` on every route of the API. Without it, plans give the warning `RESOLVE_CONTRACTS_UNENFORCED`.
 - The environment, such as `prod`, among the resources of the platform.
+- For the check, a contract that names `gold`, such as that of `orders-app`. See [Approve and manage access](/docs/guides/api-teams/approve-access/).
 - gwr on your machine. See [Install gwr](/docs/get-started/install/).
 
 ## Steps
@@ -18,7 +21,7 @@ Give the API `invoices` another backend and a higher limit in `prod`. When you a
 
 ### Find the values that differ
 
-`group.yaml` holds the values for every environment. Here the backend is `https://backend.example.com`, and the plan `gold` allows 100 requests per second.
+`group.yaml` holds the values for every environment. Here the backend is `https://backend.example.com`, and the plan `gold` has a rate limit of 100 requests per second.
 
 {{< example "environment-values/groups/billing/group.yaml" >}}
 
@@ -38,7 +41,7 @@ gwr merges maps key by key, so `per` of the plan `gold` stays `1s`. A list, such
 
 gwr validate checks `group.yaml`, and then each environment with its override merged.
 
-An override changes values. It cannot add a client, an API or a plan, so a plan `platinum` that only `group.prod.yaml` names fails:
+A plan `platinum` that only `group.prod.yaml` names fails, because an override cannot add a plan:
 
 {{< example "environment-values-new-plan/groups/billing/group.prod.yaml" >}}
 

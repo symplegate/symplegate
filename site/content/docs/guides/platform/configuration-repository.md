@@ -83,7 +83,7 @@ For each file, the last line that matches wins, so the line of `groups/sales/ord
 gwr has no default inputs: every command, and every job of your pipeline, needs the same `--platform` and `--source` options. Write them down once, such as in a script, and add a `--source` and a line in `CODEOWNERS` for every new team.
 
 {{< callout type="warning" >}}
-gwr reads only what its inputs name. A directory that no `--platform` or `--source` names is not checked.
+gwr checks only the files and directories that `--platform` and `--source` name.
 {{< /callout >}}
 
 {{% /steps %}}
@@ -92,7 +92,7 @@ gwr reads only what its inputs name. A directory that no `--platform` or `--sour
 
 Open a pull request that changes `groups/billing/group.yaml`: your Git host asks the team of `billing` for the review.
 
-Then check that a team cannot define what belongs to another. Here the team of `sales/orders` puts a contract for `billing:invoices` into its own directory:
+Then check that a team cannot define what belongs to another. Here the team of `sales/orders` moves the contract of `orders-app` from `groups/billing/contracts/sales/orders/` into its own directory:
 
 {{< example "configuration-repository-wrong-source/groups/sales/orders/contracts/orders-app.invoices.yaml" >}}
 
@@ -100,7 +100,7 @@ gwr validate rejects it, because a contract belongs to the group of its API:
 
 {{< output "configuration-repository-wrong-source/validate" >}}
 
-With `--source groups/` alone, gwr accepts this file. Only the review of the `sales/orders` team, which asks for the access, would then stand between the file and the main branch.
+With `--source groups/` alone, gwr accepts the moved file. Only the review of the `sales/orders` team, which asks for the access, would then stand between the file and the main branch.
 
 ## Related pages
 

@@ -47,7 +47,7 @@ A contract is a resource of the kind `Contract`:
 - `reason` says why the client needs access.
 - `expires` is the last day of the contract.
 - `overrides` changes the rate limit of the plan for this one client. Each key replaces the value of the plan, so `orders-app` may send 250 requests per second in every environment, more than `gold` allows.
-- `environments`, which this contract leaves out, limits a contract to some environments. Without it, the contract applies wherever its API exists.
+- `environments`, which this contract leaves out, limits a contract to some environments. Without it, the contract applies in every environment.
 
 A contract belongs to the group of its API, not to the group of its client, because the API team decides who calls its API. The client team writes the contract and asks the API team to accept it. With a source per team, only the files of the API team can hold it; see [Bound sources](/docs/concepts/configuration/#bound-sources).
 
@@ -59,7 +59,7 @@ From 30 days before the date in `expires`, gwr validate warns:
 
 {{< output "contracts-and-plans/validate-expiring" >}}
 
-After that day the warning is `CONTRACT_EXPIRED`. Expiry gives warnings, never errors. Time passing therefore never turns a configuration that passes into one that fails, and an old contract cannot block the pull request of another team. Only `--strict` makes gwr fail on warnings.
+After that day the warning is `CONTRACT_EXPIRED`. Expiry gives warnings, never errors, so without `--strict` an old contract blocks no pull request of another team.
 
 ## Time slices
 

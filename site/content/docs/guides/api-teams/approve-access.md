@@ -46,7 +46,7 @@ A contract belongs to the group of its API, so your team approves it. The platfo
 
 Change `plan` in the contract to another plan of your API.
 
-To give one client a limit of its own, add `overrides` to its contract, such as `overrides: { requests: 250 }`. Each key replaces the value of the plan for this client only. A key must be a setting of `gwr-rate-limit`; any other gives `CONTRACT_OVERRIDE`. Like the plan, the override takes effect only where `gwr-contract-rate-limit` runs.
+To give one client a limit of its own, add `overrides` to its contract, such as `overrides: { requests: 250 }`. Each key replaces the value of the plan for this client only. A key must be a setting of `gwr-rate-limit`; any other gives `CONTRACT_OVERRIDE`. Like the plan, `overrides` takes effect only where `gwr-contract-rate-limit` runs.
 
 ### Suspend access
 

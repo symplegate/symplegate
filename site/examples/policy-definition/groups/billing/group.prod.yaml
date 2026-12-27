@@ -7,7 +7,3 @@ spec:
   apis:
     invoices:
       upstream: https://backend.prod.example.com
-      plans:
-        gold:
-          rateLimit:
-            requests: 200

@@ -20,6 +20,6 @@ request
 response
   none
 contracts
-  sales/orders:orders-app  gold  active
+  none
 changes
   none

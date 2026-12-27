@@ -75,9 +75,11 @@ gwr explain shows the policy in the chain of the API, with the binding it comes 
 
 {{< output "require-and-forbid/explain" >}}
 
-An API that breaks the rule fails validation. Here the team of `billing` raises the limit to 2000 and adds the custom policy [`message-log`](/docs/concepts/policies/) with `includeHeaders: true`, which gives it the capability `logs-headers`:
+An API that breaks the rule fails validation. Here the team of `billing` raises the limit to 2000 and adds the custom policy `message-log` with `includeHeaders: true`, which gives it the capability `logs-headers`. To try this, first copy the definition of `message-log` from [Policies](/docs/concepts/policies/) into `platform/policy-definitions/message-log/1.0.0.yaml`.
 
 {{< example "require-and-forbid-mistakes/groups/billing/group.yaml" >}}
+
+With the binding for one group, keep `policyBindings` in the file.
 
 {{< output "require-and-forbid-mistakes/validate" >}}
 

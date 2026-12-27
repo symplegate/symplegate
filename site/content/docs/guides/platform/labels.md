@@ -6,8 +6,6 @@ weight: 6
 
 Restrict a label that your bindings rely on to the values you allow, and make every API set it. gwr validate then rejects an API without the label, and a value that you do not allow, in an API or in a selector.
 
-Without a definition, a label takes any value: a typo such as `exposure: partnr` changes which bindings apply to an API, and no check tells you.
-
 ## What you need
 
 - A configuration repository with the platform and the groups; see [Set up a configuration repository](/docs/guides/platform/configuration-repository/). These pages use `platform/` and `groups/`.
@@ -34,11 +32,11 @@ gwr reads a label definition only from `--platform`.
 
 {{< output "labels-missing/validate" >}}
 
-gwr validate reports each API without the label as `LABEL_MISSING`, and each value that `values` does not list as `LABEL_VALUE`. It fails until every API has the label. To give the teams time, leave out `required` first, and add it once every API has the label.
+gwr validate reports each API without the label as `LABEL_MISSING`, and each value that `values` does not list as `LABEL_VALUE`. It fails until every API has the label, so merge `required: true` only once they all have it.
 
 ### Set the label in every API
 
-The team of each API sets the label under `labels`, in the `group.yaml` of its group:
+Each API team sets the label under `labels`, in the `group.yaml` of its group:
 
 {{< example "labels/groups/billing/group.yaml" >}}
 

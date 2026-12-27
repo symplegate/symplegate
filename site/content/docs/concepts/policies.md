@@ -32,7 +32,7 @@ An API lists its policies under `policies`. Each item is a policy entry: `ref` n
 
 {{< example "policies/groups/billing/group.yaml" >}}
 
-- **Routes.** A route runs the policies of its API and its own. Here only `POST /invoices` limits requests with `gwr-rate-limit`. A request that matches no route takes the default route, which runs the policies of the API.
+- **Routes.** A route runs the policies of the bindings, of its API and its own. Here only `POST /invoices` limits requests with `gwr-rate-limit`. A request that matches no route takes the default route.
 - **Drop.** `drop` leaves out a policy of the API on one route, here `gwr-jwt` on the health check. A route cannot drop a policy that a [binding](/docs/concepts/policy-enforcement/) requires.
 - **Named policies.** A named policy is a definition with its settings under a name of its own. The group `billing` defines `audit-log` under `policies`, and the API uses it with `policy: audit-log`. The platform defines named policies as resources of the kind `Policy`. An entry looks for the name in its own group, then in the groups above it, then on the platform.
 - **Directions.** `directions: [response]` limits an entry to some of the directions of its definition.

@@ -57,7 +57,7 @@ To check only some groups, keep every input and select the groups with `--group`
 A client is an application that calls APIs through the gateway, such as `orders-app` of `sales/orders`. It is an entry under `clients`, and `{}` is enough.
 
 - Its client ID is the ID that it sends to the gateway. It defaults to the name of the client, and `clientId` sets another one.
-- A client ID is unique across all groups (`CLIENT_ID_DUPLICATE`), so the gateway can tell every caller apart.
+- A client ID is unique across all groups (`CLIENT_ID_DUPLICATE`), so the gateway tells every client apart.
 
 A contract gives a client access to an API. [Register a client](/docs/guides/consumers/register-a-client/) shows how to add one.
 

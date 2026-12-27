@@ -8,7 +8,7 @@ Describe a custom policy in a policy definition, so that teams can use it in the
 
 ## What you need
 
-- The module or the service that carries out the policy, as an image in your registry, with its digest. To choose between them, see [Choose how to build a policy](/docs/guides/custom-policies/choose/).
+- The module or the service that carries out the policy, as an image in your registry, with its digest. A built-in filter needs neither. To choose, see [Choose how to build a policy](/docs/guides/custom-policies/choose/).
 - Write access to the platform inputs: gwr reads policy definitions only from `--platform`.
 
 ## Steps
@@ -21,14 +21,14 @@ Write the definition as a resource of the kind `PolicyDefinition` below `platfor
 
 {{< example "policy-definition/platform/policy-definitions/country-allow-list/1.0.0.yaml" >}}
 
-- `metadata.name` says what the policy does, not how it is built, so the implementation can change under the same name. The prefix `gwr-` belongs to the standard policies: gwr validate reports it in any other name as `POLICY_NAME_RESERVED`.
+- `metadata.name` says what the policy does, not how it is built; see [Names and versions](/docs/concepts/policies/#names-and-versions). The prefix `gwr-` belongs to the standard policies: gwr validate reports it in any other name as `POLICY_NAME_RESERVED`.
 - `metadata.version` has the form `MAJOR.MINOR.PATCH`. Entries name the definition with the major version, as `country-allow-list@1`, and get the highest version 1.x. A change that breaks the entries of teams needs version 2.0.0.
 
 ### Set the category, directions and phase
 
 - `category` says what the policy is for: `authentication`, `authorization`, `validation`, `traffic`, `transformation` or `logging`. A binding that requires a category accepts only definitions of that category. `country-allow-list` decides who may call, so it is `authorization`.
 - `directions` says whether the policy runs on the request, the response or both.
-- `defaultPhase` sets the phase per direction; without it, the policy runs in `custom`. [Policies](/docs/concepts/policies/#order) shows the phases and their order. In `pre-auth`, `country-allow-list` turns callers away before any policy checks their credentials. Teams cannot choose a phase; only a platform binding can move the policy to another one.
+- `defaultPhase` sets the phase per direction; without it, the policy runs in `custom`. [Policies](/docs/concepts/policies/#order) shows the phases and their order. In `pre-auth`, `country-allow-list` turns callers away before any policy checks their credentials.
 
 ### Declare what the policy can do
 
@@ -53,13 +53,15 @@ Settings can come from several levels, such as a binding and an API. `x-merge` s
 | `duration` | a time such as `500ms`, `5s` or `1m` |
 | `cidr` | a network such as `10.0.0.0/8` |
 
+A Wasm module reads no files: gwr reports `x-type: file` in a `wasm` definition as `DEF_ADAPTER_SCHEMA`. A service gets no credentials: gwr reports `x-type: credential` in an `extProc` definition as `RENDER_CREDENTIAL_TARGET`.
+
 ### Name the facts
 
-Skip this step if your policy needs no other policy before it. A fact is a name for the result of a policy, such as `client-identity`, which `gwr-client-contract` provides. List the facts that your policy provides under `provides`, and those it needs under `requires`. gwr validate reports `RESOLVE_DEPENDENCY` if no earlier policy of the request provides a fact that a policy requires. It warns with `DEF_FACT_UNPROVIDED` about a fact that no definition provides, such as a misspelled one.
+Skip this step if your policy needs and provides no fact. A fact is a name for the result of a policy, such as `client-identity`, which `gwr-client-contract` provides. List the facts that your policy provides under `provides`, and those it needs under `requires`. gwr validate reports `RESOLVE_DEPENDENCY` if no earlier policy of the request provides a fact that a policy requires. It warns with `DEF_FACT_UNPROVIDED` about a fact that no definition provides, such as a misspelled one.
 
 ### Say how the gateway runs it
 
-`implementation` belongs to you alone: teams never see it. For a Wasm module, `type: wasm` names the module with `image` and `digest`. For a service, `type: extProc` names the `service`, its `timeout`, its `onFailure`, the parts of the message in `needs`, and its image under `local`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/).
+`implementation` belongs to you alone: teams never see it. For a built-in filter, `type: envoy` names the filter with `filter`. The `configSchema` must then fit the settings that the filter accepts, or gwr reports `DEF_ADAPTER_SCHEMA`. [gwr schema export](/reference/cli/gwr-schema-export/) writes these settings into `adapters/<filter>.json`. For a Wasm module, `type: wasm` names the module with `image` and `digest`. For a service, `type: extProc` names the `service`, its `timeout`, its `onFailure`, the parts of the message in `needs`, and its image under `local`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/).
 
 ### Check the definition
 

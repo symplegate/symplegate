@@ -4,7 +4,7 @@ description: "Built-in filter, Wasm module or service: what each way can do, wha
 weight: 1
 ---
 
-A policy runs in one of three ways: as a built-in filter of the gateway, as a Wasm module inside the gateway, or as a service next to it. This page explains what each way can do and what it costs, so that you can choose before you build.
+A policy runs in one of three ways: as a built-in filter of the gateway, as a Wasm module inside the gateway, or as a service next to it.
 
 ## The implementation
 
@@ -27,6 +27,7 @@ flowchart LR
 | Fits | what a filter of the gateway already does | small, fast logic on headers | bodies, large libraries |
 | Runs | inside the gateway | inside the gateway | in a container of its own, in the pod of the gateway |
 | Reads bodies | depends on the filter | no | yes |
+| Gets credentials | no | yes | no |
 | You build | nothing | a module | a container image |
 
 ## Built-in filter
@@ -48,14 +49,14 @@ The definition names the module by its image in an OCI registry, with `image` an
 
 A service runs in a container of its own, next to the gateway, and the gateway calls it for each message. It suits checks and changes of bodies, such as checking a request against its OpenAPI document, and logic that needs large libraries.
 
-- **It gets** its settings and what `needs` lists: `requestHeaders`, `requestBody`, `responseHeaders`, `responseBody`, `contracts`.
+- **It gets** its settings and what `needs` lists: `requestHeaders`, `requestBody`, `responseHeaders`, `responseBody`, `contracts`. It gets no credentials: gwr reports a setting with `x-type: credential` as `RENDER_CREDENTIAL_TARGET`.
 - **A flaw stays in the service.** A parser that fails on a malformed body cannot harm the gateway or other APIs. Bodies from clients therefore go to a service, not to a module.
 - **It costs** one more call per message and a container to build and run.
 - **It has a time limit.** `timeout` bounds its answer. `onFailure` decides what happens when it fails or exceeds the time: `deny` answers `503`, `allow` lets the message pass unchecked. Once part of a body has reached the service, its failure gives `503` either way.
 - **The gateway holds it to its capabilities** as far as it can: without `can-reject`, a rejection by the service counts as its failure, and without `modifies-headers`, the gateway drops its changes to headers.
-- **It runs in the pod of the gateway,** from the image and digest under `local`. gwr reports each use of a service without `local` as `RENDER_SERVICE_ADDRESS`, because no environment gives it an address.
+- **It runs in the pod of the gateway,** from the image and digest under `local`. gwr reports each use of a service without `local` as `RENDER_SERVICE_ADDRESS`.
 
-A service that only decides whether a request may pass has the type `extAuthz` in the schema, but gwr reports such a definition as `DEF_ADAPTER_UNKNOWN`. Write it as `extProc` with `needs: [requestHeaders]` and the capability `can-reject`.
+A service that only decides whether a request may pass is an `extProc` with `needs: [requestHeaders]` and the capability `can-reject`.
 
 ## Related pages
 

@@ -18,7 +18,7 @@ cd first-configuration
 mkdir -p platform/environments platform/policy-definitions/gwr-client-contract groups/billing
 ```
 
-The files of the platform go below `platform/`, those of the groups below `groups/`. gwr learns what a file holds from its content, not from its name or place; these are the names that all pages use.
+The files of the platform go below `platform/`, those of the groups below `groups/`. gwr learns what a file holds from its content, not from its name or place.
 
 ### Describe an environment
 
@@ -42,7 +42,7 @@ A group is a part of your organization that owns APIs and clients. Write the gro
 
 {{< example "first-configuration/groups/billing/group.yaml" >}}
 
-`owner` is the e-mail address of the team that owns the group. Callers reach the API at `host`, and the gateway passes their requests to the backend in `upstream`. Under `policies` the API uses `gwr-client-contract@1`, the highest version 1.x of the definition.
+`owner` is the e-mail address of the team that owns the group. Clients reach the API at `host`, and the gateway passes their requests to the backend in `upstream`. Under `policies` the API uses `gwr-client-contract@1`, the highest version 1.x of the definition.
 
 ### Validate the configuration
 

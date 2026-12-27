@@ -15,7 +15,7 @@ flowchart LR
   render --> files["Files for Envoy"]
 ```
 
-Your pipeline runs gwr in the pull request and after the merge. gwr reads only the files that its command line names: it reads no Git and uses no network.
+Your pipeline runs gwr, which reads only the files that its command line names: no Git, no network.
 
 ## Write YAML
 

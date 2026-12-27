@@ -30,7 +30,7 @@ A configuration has two parts. The groups hold what the teams own: their clients
 | a group | `Group`, `GroupOverride`, `Contract` | API teams and client teams |
 | the platform | every other kind, such as `Environment`, `PolicyDefinition`, `PolicyBinding` and `Gateway` | the platform team |
 
-A resource of the platform is a platform resource. [Groups, APIs and clients](/docs/concepts/groups-apis-clients/) explains the groups.
+Resources of every kind but `Group`, `GroupOverride` and `Contract` are [platform resources](/docs/overview/terms/#platform-resource). [Groups, APIs and clients](/docs/concepts/groups-apis-clients/) explains the groups.
 
 ## Inputs
 

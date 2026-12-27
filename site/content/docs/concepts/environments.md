@@ -47,7 +47,7 @@ And this its override for `prod`:
 
 {{< example "environments/groups/billing/group.prod.yaml" >}}
 
-In `prod`, the API `invoices` sends its requests to another backend, and the plan `gold` allows 200 requests per second instead of 100. `test` has no override, so `group.yaml` applies there as it is.
+In `prod`, the API `invoices` sends its requests to another backend, and the plan `gold` has a rate limit of 200 requests per second instead of 100. `test` has no override, so `group.yaml` applies there as it is.
 
 **Values, not structure.** An override changes values that `group.yaml` sets. It never adds or removes a client, an API or a plan. Every environment therefore has the same clients, APIs and plans. An override merges with `group.yaml` by these rules:
 

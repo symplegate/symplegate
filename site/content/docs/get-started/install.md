@@ -50,7 +50,7 @@ sudo cp bin/gwr /usr/local/bin/
 ```
 {{< /tab >}}
 {{< tab name="A pipeline" >}}
-A pipeline job runs the same binary. Build it in the job with the steps above, or build it once and put it into the image that your jobs use.
+Build gwr in the job with the steps above, or build it once and put it into the image that your jobs use.
 
 To build for the system of your runners, set `GOOS` and `GOARCH`:
 
@@ -58,7 +58,7 @@ To build for the system of your runners, set `GOOS` and `GOARCH`:
 GOOS=linux GOARCH=amd64 make build
 ```
 
-gwr needs no network and no Git, and it starts no other program. A job needs only the binary and the files of your configuration.
+A job needs only the binary and the files of your configuration: no network, no Git, no other program.
 {{< /tab >}}
 {{< /tabs >}}
 

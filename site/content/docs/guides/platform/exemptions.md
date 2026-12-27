@@ -8,9 +8,18 @@ Exempt one API from the rule of a binding until a date. Here the payment provide
 
 ## What you need
 
-- The binding and the policy that the exemption is about. gwr explain names them; see [See which policies apply to an API](/docs/guides/api-teams/explain-policies/).
+- The binding and the policy that the exemption is about. Here the platform binding `client-contract` requires `gwr-client-contract@1` for every API, with `selector: {}`. gwr explain names both; see [See which policies apply to an API](/docs/guides/api-teams/explain-policies/).
+- A binding without `exemptible: false`. A binding with it accepts no exemption, and gwr validate reports one as `EXEMPTION_NOT_EXEMPTIBLE`.
+- The routes of the exemption among the routes of the API. Here `invoices` declares `POST /payments` in the `group.yaml` of `billing`. An excerpt:
+
+  ```yaml
+  routes:
+    - path: /payments
+      methods: [POST]
+  ```
+
 - The approval of whoever set the rule. An exemption from a platform binding is a platform resource, which gwr reads only from `--platform`, so the platform team approves it. An exemption from a group binding stands under `exemptions` in the `group.yaml` of that group.
-- For a replacement, the definition of the policy that takes the place, here `webhook-signature`.
+- For a replacement, the definition of the policy that takes the place, here `webhook-signature`. It must run in every direction of the policy that it replaces, here on the request (`EXEMPTION_DIRECTION`). See [Write a policy definition](/docs/guides/custom-policies/policy-definition/).
 
 ## Steps
 
@@ -54,15 +63,13 @@ gwr explain shows the replacement on the route, and the date on which the exempt
 
 {{< output "exemptions/explain" >}}
 
-`webhook-signature` runs in `auth`, the phase of `gwr-client-contract`. Under `changes`, the route runs `gwr-client-contract` again from 2027-04-01. gwr validate also checks the configuration as it will be from that date: a change that breaks a rule only once the exemption ends fails today, with `from 2027-04-01` in its message.
+`webhook-signature` runs in `auth`, the phase of `gwr-client-contract`. Under `changes`, the route runs `gwr-client-contract` again from 2027-04-01. gwr validate also checks the configuration from that date on: a change that breaks a rule only once the exemption ends fails today, with `from 2027-04-01` in its message.
 
 From 30 days before the end, gwr validate warns:
 
 {{< output "exemptions/validate-later" >}}
 
 After the end, the warning is `EXEMPTION_EXPIRED`: the exemption no longer applies. Delete it, or get a new date approved.
-
-A binding with `exemptible: false` accepts no exemption: gwr validate reports one as `EXEMPTION_NOT_EXEMPTIBLE`.
 
 ## Related pages
 
