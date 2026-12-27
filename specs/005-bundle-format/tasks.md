@@ -19,9 +19,9 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 
 ## Bundle
 
-- [ ] `gwr bundle <dir> --revision <rev> -o <dir>`: verify directory, set revision, write OCI image layout
-- [ ] Deterministic tar+gzip, no timestamps
-- [ ] Findings `BUNDLE_PATH`, `BUNDLE_NAME`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_SCHEDULE`, `BUNDLE_FORMAT`
+- [x] `gwr bundle <dir> --revision <rev> -o <dir>`: verify directory, set revision, write OCI image layout
+- [x] Deterministic tar+gzip, no timestamps
+- [x] Findings `BUNDLE_PATH`, `BUNDLE_NAME`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_SCHEDULE`, `BUNDLE_FORMAT`
 
 ## Push
 
@@ -34,12 +34,12 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 ## Acceptance
 
 - [x] Determinism test of the directories
-- [ ] Determinism test of the manifest digest
+- [x] Determinism test of the manifest digest
 - [x] Slice test against full renders at each boundary date
 - [x] Golden tests for the spec 001 example repository
 - [ ] Registry tests against an in-memory registry
 - [x] Tests with networking disabled for `render`
-- [ ] Tests with networking disabled for `bundle`
+- [x] Tests with networking disabled for `bundle`
 - [ ] Set status in `spec.md` to "implemented"
 
 ## V1
