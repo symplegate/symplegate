@@ -34,10 +34,10 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [x] Adapters `jwt_authn`, `cors` with preflight route, `header_mutation`
 - [x] Adapters `gwr.route` with `RENDER_CONFLICT`, `gwr.access_log`, and `gwr.soap_fault` with the error table in three formats and the `custom_response` filter
 - [x] Escaping of `%` and regular expressions; fuzz test
-- [ ] Reserved text for placeholders, range of `timeout`, client ID that is not empty (spec 001)
-- [ ] JSON document for custom policies, `needs`, `DEF_NEEDS`, `context.logLevel`
-- [ ] Wasm adapter: VM per digest, failure policy, no-op module in the self-contained bootstrap
-- [ ] `gwr.contract_rate_limit` with descriptors per plan and per override; limits of plans and contracts must fit the adapter
+- [x] Reserved text for placeholders, range of `timeout`, client ID that is not empty (spec 001)
+- [x] JSON document for custom policies, `needs`, `DEF_NEEDS`, `context.logLevel`
+- [x] Wasm adapter: VM per digest, failure policy, no-op module in the self-contained bootstrap
+- [x] `gwr.contract_rate_limit` with descriptors per plan and per override; limits of plans and contracts must fit the adapter
 - [ ] `ext_proc` adapter for local services: bodies in full-duplex mode, capabilities, `context.timeoutMs`, `context.onFailure` and the limits for bodies, attributes for the IDs, paths of data files, `RENDER_CONFIG_SIZE`, `RENDER_SERVICE_BUDGET`, `RENDER_SERVICE_ADDRESS`
 - [ ] The `policy_failed` line in every group's HCM, row 2 of the error table
 - [ ] `internal/policylog` with the log test for all custom policies; log helper for Wasm modules with the catch for crashes; `wasm/` in `make check` and CI
@@ -45,7 +45,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## Credentials and TLS
 
-- [ ] Placeholders in the JSON document, `RENDER_CREDENTIAL_TARGET`
+- [x] Placeholders in the JSON document, `RENDER_CREDENTIAL_TARGET`
 - [ ] Placeholders in SDS files, manifest entries
 - [ ] `upstreamTls` with SDS secret and CA (V1)
 

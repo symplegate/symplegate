@@ -80,9 +80,11 @@ type input struct {
     id         string
     directions []string // those in which the filter acts
     api        *resolve.API
+    instance   *resolve.Instance
     config     *resolve.Value // merged and checked
     pack       func(message) *anypb.Any
-    remote     func(upstream) // adds the cluster of a host that the filter calls itself
+    remote     func(upstream)     // adds the cluster of a host that the filter calls itself
+    document   func(input) string // the JSON document of a custom policy
 }
 ```
 
