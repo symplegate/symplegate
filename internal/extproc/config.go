@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +28,9 @@ type config struct {
 	failure string
 	// log writes the lines of the instance, filtered by its level.
 	log *policylog.Log
+	// document is the path of the instance's document below FilesDir, dir
+	// its @<digest> directory and name the path inside it; empty for none.
+	document, dir, name string
 }
 
 // configs keeps the documents by their hash, so that each is read once
@@ -120,5 +124,14 @@ func configureSafely(c *config, configure Configure) (failure string) {
 		return "the policy gave no instance"
 	}
 	c.instance, c.report = instance, instance.Report()
+	if w, ok := instance.(WithDocument); ok {
+		p := w.DocumentPath()
+		dir, name, ok := splitPath(p)
+		if !ok {
+			c.instance, c.report = nil, false
+			return "the path of the document has another form than " + FilesDir + "<group-path>/@<digest>/<path>"
+		}
+		c.document, c.dir, c.name = strings.TrimPrefix(p, FilesDir), dir, name
+	}
 	return ""
 }

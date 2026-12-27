@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -19,14 +22,44 @@ import (
 // its rule, one with "fail" cannot be checked.
 type tested struct{ report bool }
 
+// documented checks against a document.
+type documented struct {
+	*tested
+	path string
+}
+
+func (p documented) DocumentPath() string { return p.path }
+
 func configure(d *policylog.Document) (extproc.Instance, error) {
 	var c struct {
-		Mode string `json:"mode"`
+		Mode     string `json:"mode"`
+		Document string `json:"document"`
 	}
 	if json.Unmarshal(d.Config, &c) != nil || c.Mode != "reject" && c.Mode != "report" {
 		return nil, errors.New("mode is neither reject nor report")
 	}
+	if c.Document != "" {
+		return documented{&tested{report: c.Mode == "report"}, c.Document}, nil
+	}
 	return &tested{report: c.Mode == "report"}, nil
+}
+
+// loader loads a file that starts with "openapi"; any other fails.
+type loader struct{}
+
+type document struct{}
+
+func (document) Version() string { return "1.4.2" }
+func (document) Bytes() int64    { return 1 }
+
+func (loader) Is(dir fs.FS, name string) bool { return true }
+
+func (loader) Load(dir fs.FS, name string) (extproc.Document, error) {
+	b, err := fs.ReadFile(dir, name)
+	if err != nil || !bytes.HasPrefix(b, []byte("openapi")) {
+		return nil, errors.New("no document")
+	}
+	return document{}, nil
 }
 
 func (p *tested) Report() bool { return p.report }
@@ -55,7 +88,22 @@ func TestLibrary(t *testing.T) {
 	reject, report := `{"mode":"reject"}`, `{"mode":"report"}`
 	valid, bad, fails := `{"a":"`+logtest.Marker+`"}`, `{"a":"bad","b":"`+logtest.Marker+`"}`, `{"a":"fail","b":"`+logtest.Marker+`"}`
 	large := `{"a":"` + strings.Repeat(logtest.Marker, 1<<20/len(logtest.Marker)) + `"}`
-	Check(t, configure, []policylog.Result{policylog.Passed, policylog.Rejected, policylog.Reported, policylog.Unchecked, policylog.Failed}, []logtest.Case{
+	files := t.TempDir()
+	for name, content := range map[string]string{"billing/@0123456789ab/openapi.yaml": "openapi: 3.1.0", "billing/@aaaaaaaaaaaa/openapi.yaml": "broken"} {
+		p := filepath.Join(files, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	withDocument := `{"mode":"reject","document":"` + extproc.FilesDir + `billing/@0123456789ab/openapi.yaml"}`
+	brokenDocument := `{"mode":"reject","document":"` + extproc.FilesDir + `billing/@aaaaaaaaaaaa/openapi.yaml"}`
+	Check(t, Service{Configure: configure, Loader: loader{}, Files: files}, []policylog.Result{policylog.Passed, policylog.Rejected, policylog.Reported, policylog.Unchecked, policylog.Failed}, []logtest.Case{
+		{Name: "passed against a document", Config: withDocument, Body: valid, Want: policylog.Pass("", nil)},
+		{Name: "rejected against a document", Config: withDocument, Body: bad, Want: policylog.Reject(400, "request_invalid", "", nil)},
+		{Name: "a document that cannot be loaded", Config: brokenDocument, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 		{Name: "passed", Config: reject, Body: valid, Want: policylog.Pass("", nil)},
 		{Name: "passed without a body", Config: reject, Want: policylog.Pass("", nil)},
 		{Name: "rejected", Config: reject, Body: bad, Want: policylog.Reject(400, "request_invalid", "", nil)},
@@ -77,7 +125,7 @@ func answerTo(c *procv3.CommonResponse) *procv3.ProcessingResponse {
 // with an error, or without one before Envoy closed it.
 func TestSender(t *testing.T) {
 	r := policylog.Request{Route: "billing:invoices default", RequestID: "1e639755-0000-4000-8000-000000000000"}
-	if _, _, err := sender(configure)([]byte(`{"context":{}}`), logtest.Case{Direction: "request"}, r); err == nil || !strings.Contains(err.Error(), "ended the stream with") {
+	if _, _, err := sender(Service{Configure: configure})([]byte(`{"context":{}}`), logtest.Case{Direction: "request"}, r); err == nil || !strings.Contains(err.Error(), "ended the stream with") {
 		t.Errorf("a document that is none of gwr: %v", err)
 	}
 	// A service that answers the headers and ends the stream at once.

@@ -361,7 +361,7 @@ func TestMainSetsTheGoLimit(t *testing.T) {
 	t.Setenv("GWR_PROC_SERVICE", "gwr-test-1-0-0")
 	t.Setenv("GWR_PROC_MEMORY_LIMIT", strconv.Itoa(512*mib))
 	t.Setenv("GWR_PROC_LISTEN", "no address")
-	if code := Main("1.0.0", func(*policylog.Document) (Instance, error) { return &policy{}, nil }); code != 1 {
+	if code := Main("1.0.0", func(*policylog.Document) (Instance, error) { return &policy{}, nil }, nil); code != 1 {
 		t.Errorf("Main returned %d", code)
 	}
 	if got := debug.SetMemoryLimit(-1); got != goLimit(512*mib) {

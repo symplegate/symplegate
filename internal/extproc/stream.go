@@ -55,6 +55,9 @@ type server struct {
 	service string
 	logs    *logBuffer
 	metrics *metrics
+	// documents is the cache of documents, without a loader for a policy
+	// that has none.
+	documents *documents
 }
 
 // record is what became of a request.
@@ -106,6 +109,11 @@ func (s *server) process(stream conn) (err error) {
 	// A request that ends without its line, e.g. one that Envoy ended,
 	// takes no more steps either.
 	defer x.steps.end()
+	defer func() {
+		if x.doc != nil {
+			x.documents.release(x.doc)
+		}
+	}()
 	return x.run()
 }
 
@@ -141,6 +149,9 @@ type exchange struct {
 	answered        bool
 	// steps writes the steps of the request until its line.
 	steps *steps
+	// doc is the document of the instance, nil for none. The request uses
+	// it from its headers on.
+	doc *docEntry
 }
 
 func (x *exchange) run() error {
@@ -175,6 +186,14 @@ func (x *exchange) run() error {
 		return x.fail("the document has no maxRequestBytes", policylog.UnavailableCode)
 	case x.hasBody && x.length > limit:
 		return x.tooLarge()
+	case x.config.document != "" && x.documents.loader == nil:
+		return x.fail("the service loads no documents", policylog.UnavailableCode)
+	case x.config.document != "":
+		// The load runs during the upload (spec 010, Documents).
+		x.doc = x.documents.use(x.config.document, x.config.dir, x.config.name)
+		if x.doc.failedNow() {
+			return x.fail(documentFailure, policylog.UnavailableCode)
+		}
 	}
 	// waited and free are when the latest wait for the body budget began
 	// and ended, zero without one. The library reserves the Content-Length
@@ -357,6 +376,16 @@ func (x *exchange) decide() error {
 	x.pieces = nil
 	ctx, cancel := context.WithDeadline(x.ctx, x.complete.Add(x.config.timeout))
 	defer cancel()
+	if x.doc != nil {
+		if answered, err := x.waitForDocument(ctx); answered {
+			return err
+		}
+		if x.doc.failure != "" {
+			return x.fail(documentFailure, policylog.UnavailableCode)
+		}
+		x.request.Document = x.doc.doc
+		x.documents.pin(x.doc)
+	}
 	c := &check{done: make(chan result, 1)}
 	x.steps.begin(x.facts)
 	x.request.steps = x.steps
@@ -365,8 +394,12 @@ func (x *exchange) decide() error {
 	// The policy gets a copy of the Request, so that it cannot change the
 	// length of what pass returns; the bytes are shared.
 	r := x.request
+	doc := x.doc
 	go c.run(ctx, x.config.instance, &r, x.checks, func() {
 		x.body.done()
+		if doc != nil {
+			x.documents.release(doc)
+		}
 		x.running.Done()
 	})
 	select {
@@ -383,6 +416,39 @@ func (x *exchange) decide() error {
 	}
 }
 
+// waitForDocument waits within the time limit until the load of the
+// document has ended. If the limit passes first, it answers the request and
+// returns true; a stream that Envoy ended meanwhile gets no answer.
+func (x *exchange) waitForDocument(ctx context.Context) (bool, error) {
+	if ended(x.doc) {
+		return false, nil
+	}
+	start := time.Now()
+	select {
+	case <-x.doc.done:
+		x.steps.write(x.facts, "waited for the document", map[string]float64{"ms": ms(time.Since(start))})
+		return false, nil
+	case <-ctx.Done():
+		if x.ctx.Err() != nil {
+			return true, errGone
+		}
+		return true, x.fail("the document was not loaded within the time limit", policylog.UnavailableCode)
+	}
+}
+
+// documentName is data.document of the line: info.version, or the digest in
+// the path while the document is not loaded or has no version (spec 010,
+// Logs and metrics).
+func (x *exchange) documentName() string {
+	switch {
+	case x.doc == nil:
+		return ""
+	case ended(x.doc) && x.doc.version != "":
+		return x.doc.version
+	}
+	return x.doc.digest()
+}
+
 // answer turns the result of a check into the answer.
 func (x *exchange) answer(r result) error {
 	switch {
@@ -390,6 +456,9 @@ func (x *exchange) answer(r result) error {
 		return x.fail(r.failure, policylog.UnavailableCode)
 	case r.overloaded:
 		return x.overloaded()
+	}
+	if r.outcome.Document == "" {
+		r.outcome.Document = x.documentName()
 	}
 	v := verdict(r.outcome, x.config.report, x.size).Checked()
 	switch v.Result {
@@ -450,7 +519,7 @@ func (x *exchange) fail(message, code string) error {
 // data is the field data of a line without a check. A configuration that
 // the policy or the library refused has no mode, as in the metrics.
 func (x *exchange) data() data {
-	d := data{BodyBytes: x.size}
+	d := data{Document: x.documentName(), BodyBytes: x.size}
 	switch {
 	case x.config.instance == nil:
 	case x.config.report:
