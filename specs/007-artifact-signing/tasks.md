@@ -13,11 +13,11 @@ The MVP part of this spec has no milestone of its own. The trust configuration c
 
 ## Sign and verify
 
-- [ ] Test helper: sign fixtures with the `cosign` CLI in a pinned version, or with test code that writes the same bundles (test code only)
-- [ ] Verify the Sigstore bundle of an OCI artifact against a public key, offline: envelope, statement, predicate type and digest of the subject; ECDSA P-256 and P-384, RSA
-- [ ] Read signature referrers from a registry
+- [x] Test helper: sign fixtures with the `cosign` CLI in a pinned version, or with test code that writes the same bundles (test code only)
+- [x] Verify the Sigstore bundle of an OCI artifact against a public key, offline: envelope, statement, predicate type and digest of the subject; ECDSA P-256 and P-384, RSA
+- [x] Read signature referrers from a registry, with and without the referrers API
 - [ ] Read signature referrers from an OCI image layout (with spec 004)
-- [ ] Interoperability tests: signed with `cosign` 3, once per key type, verified by `gwr` and the agent
+- [x] Interoperability tests: signed with `cosign` 3, once per key type, verified by the code that `gwr` and the agent share (`make cosign`)
 
 ## Push (spec 005)
 

@@ -38,7 +38,7 @@ The renderer gets the resolved slices from spec 002 and renders them one after t
 | --- | --- |
 | Registry access | `oras.land/oras-go/v2` v2.7.1, only the client in `registry/remote` with `auth` and the types of its errors (decided, Andreas, 2026-12-27) |
 | OCI layout | none: `internal/bundle/ocilayout` with the standard library (decided, Andreas, 2026-12-27) |
-| Signature verification | `github.com/sigstore/sigstore-go` (assessed, to be confirmed before implementation) |
+| Signature verification | none: `internal/bundle/sign` with the standard library (plan of spec 007) (decided, Andreas, 2026-12-27) |
 | Registry for tests | none: `internal/registry/registrytest` (see Testing) (decided, Andreas, 2026-12-27) |
 
 `gwr bundle` writes the layout itself: four small JSON objects with `internal/canonical`, the tar and gzip with the standard library. The same package reads it. A library is needed only for the registry (decided, Andreas, 2026-12-27).
