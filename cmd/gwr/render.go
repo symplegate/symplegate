@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os/signal"
 	"slices"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -213,6 +215,9 @@ func runRender(cmd *cobra.Command, fl renderFlags) error {
 	if r.Slices == nil {
 		return finish()
 	}
+	// If nobody reads the report any more, writing it fails and the files are
+	// removed; without this line the signal would end the run before.
+	signal.Ignore(syscall.SIGPIPE)
 	if err = writeBundle(r, dirs, finish); err != nil {
 		dirs.out.Undo()
 		if dirs.checks != nil {
@@ -255,13 +260,7 @@ func writeBundle(r *validate.Rendering, dirs directories, finish func() error) e
 	if err != nil {
 		return err
 	}
-	size := 0
-	for _, data := range b.Files {
-		size += len(data)
-	}
-	r.Findings = finding.Sort(append(r.Findings, r.Limits(validate.Finished{
-		Files: len(b.Files), Bytes: size, Watched: b.Watched, Needs: bundle.MinAgent(b.Manifest), Version: release,
-	})...))
+	r.Findings = finding.Sort(append(r.Findings, r.Limits(finished(b, release))...))
 	if fails(finding.Count(r.Findings), false) {
 		return finish()
 	}
@@ -277,4 +276,13 @@ func writeBundle(r *validate.Rendering, dirs directories, finish func() error) e
 		return err
 	}
 	return finish()
+}
+
+// finished returns what the limits need to know of a bundle.
+func finished(b *render.Bundle, release string) validate.Finished {
+	size := 0
+	for _, data := range b.Files {
+		size += len(data)
+	}
+	return validate.Finished{Files: len(b.Files), Bytes: size, Watched: b.Watched, Needs: bundle.MinAgent(b.Manifest), Version: release}
 }

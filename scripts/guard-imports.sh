@@ -8,9 +8,10 @@
 #   SWIG files, code that could call the system unseen, or Go files that
 #   only a build with cgo compiles, which the binaries built without cgo
 #   leave out;
-# - only internal/load, which reads stored names, and mousetrap, which
-#   comes with cobra, import syscall or unsafe, and the one raw system call
-#   in the non-test Go files below cmd and internal is getattrlist on macOS;
+# - only internal/load, which reads stored names, cmd/gwr, which names the
+#   signal of a pipe without a reader, and mousetrap, which comes with
+#   cobra, import syscall or unsafe, and the one raw system call in the
+#   non-test Go files below cmd and internal is getattrlist on macOS;
 #   the generated types of Envoy and the Protobuf library may import unsafe,
 #   which they need for their descriptors, but not syscall;
 # - no binary links a function that starts a program or opens a socket.
@@ -22,7 +23,7 @@ set -eu
 forbidden='net/http|crypto/tls|os/exec|plugin|golang\.org/x/(sys|net)(/.*)?'
 symbols='(os\.[Ss]tartProcess|syscall\.([Ff]orkExec|[Ee]xec|[Ss]tartProcess|[Cc]reateProcess|[Cc]reateProcessAsUser|[Ss]ocket|[Cc]onnect|[Cc]onnectEx)|syscall\.\(\*(Lazy)?Proc\)\.Call|net\.\(\*Dialer\)\.DialContext)(\.abi0)?'
 generated='google\.golang\.org/protobuf|google\.golang\.org/genproto/googleapis/api|github\.com/envoyproxy/go-control-plane/envoy|github\.com/cncf/xds/go|cel\.dev/expr'
-direct="github\.com/andreaseri/gatewright/internal/load (syscall|unsafe)|github\.com/inconshreveable/mousetrap (syscall|unsafe)|($generated)(/.*)? unsafe"
+direct="github\.com/andreaseri/gatewright/internal/load (syscall|unsafe)|github\.com/andreaseri/gatewright/cmd/gwr syscall|github\.com/inconshreveable/mousetrap (syscall|unsafe)|($generated)(/.*)? unsafe"
 
 fail=0
 links() {

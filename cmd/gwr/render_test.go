@@ -9,12 +9,17 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/andreaseri/gatewright/internal/render"
+	"github.com/andreaseri/gatewright/internal/validate"
 )
 
 // scopeCase enters a copy of the repository of testdata/render/scope: the
@@ -113,6 +118,7 @@ func TestRenderExitCode2(t *testing.T) {
 		{"--wasm-dir does not exist", append(ok, "--validation-dir", "check", "--wasm-dir", "nope"), "gwr: cannot read --wasm-dir nope: no such file or directory"},
 		{"an -f input", append(ok, "-f", "nope", "--changed-files", "nope2"), "gwr: cannot read -f nope: no such file or directory"},
 		{"the list of changed files", append(ok, "--changed-files", "nope2", "--group", "nope"), "gwr: cannot read --changed-files nope2: no such file or directory"},
+		{"standard input twice", append(ok, "-f", "-", "--changed-files", "-"), "gwr: --changed-files - and -f - are both given: standard input can be read only once"},
 		{"an unknown group", append(ok, "--group", "nope", "--env", "prod", "--gateway", "nope"), `gwr: unknown value "nope" for --group: no Group of that name is among the inputs`},
 		{"an unknown environment", []string{"--env", "nope", "--gateway", "nope", "-o", "out"}, `gwr: unknown value "nope" for --env: no Environment of that name is among the inputs`},
 		{"an unknown gateway", append(ok, "--gateway", "nope", "--bundle", "nope"), `gwr: unknown value "nope" for --gateway: the inputs hold the gateways external, internal`},
@@ -192,6 +198,54 @@ func TestRenderDirectories(t *testing.T) {
 	args := slices.Concat(scopeInputs, ok, []string{"-o", "x/y", "--validation-dir", "z"})
 	if exit := run(args, strings.NewReader(""), fullWriter{}, &stderr); exit != exitUsage || stderr.String() != "gwr: no space\n" || exists("x") || exists("z") {
 		t.Errorf("exit code %d, %q, x exists: %t, z exists: %t", exit, stderr.String(), exists("x"), exists("z"))
+	}
+}
+
+// TestMain is gwr itself if the variable holds its arguments, so a test can
+// run it as a process without a program besides the test binary.
+func TestMain(m *testing.M) {
+	if args := os.Getenv("GWR_TEST_ARGS"); args != "" {
+		os.Args = append([]string{"gwr"}, strings.Split(args, "\n")...)
+		main()
+	}
+	os.Exit(m.Run())
+}
+
+// If nobody reads the report, e.g. because of "| head", the files are removed
+// again.
+func TestRenderBrokenPipe(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no signal ends a process there")
+	}
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"core", "agent-version"} {
+		dir := t.TempDir()
+		if err := os.CopyFS(dir, os.DirFS(renderRoot+"/"+name+"/repo")); err != nil {
+			t.Fatal(err)
+		}
+		reader, writer, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader.Close()
+		cmd := exec.Command(binary)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GWR_TEST_ARGS="+strings.Join(slices.Concat(scopeInputs, []string{"--env", "prod", "-o", "out", "--validation-dir", "check"}), "\n"))
+		var stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = writer, &stderr
+		err = cmd.Run()
+		writer.Close()
+		if cmd.ProcessState.ExitCode() != exitUsage || !strings.HasPrefix(stderr.String(), "gwr: write ") || strings.Count(stderr.String(), "\n") != 1 {
+			t.Errorf("%s: %v, stderr %q", name, err, stderr.String())
+		}
+		for _, left := range []string{"/out", "/check"} {
+			if exists(dir + left) {
+				t.Errorf("%s: %s is left", name, left)
+			}
+		}
 	}
 }
 
@@ -334,9 +388,7 @@ func TestRenderWasmDir(t *testing.T) {
 	if exit, got := gwrRender(t, "", append(args, "-o", "plain", "--validation-dir", "plain-check")...); exit != exitOK {
 		t.Fatal(got)
 	}
-	// Give every definition with a module the digest of one in the layout.
-	module := put("the module")
-	good := artifact(module)
+	// Give every definition with a module one of its own in the layout.
 	var definitions []string
 	err := filepath.WalkDir("platform", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -362,7 +414,16 @@ func TestRenderWasmDir(t *testing.T) {
 		}
 	}
 
-	use(good)
+	modules := map[string]string{} // by the name of the definition
+	for _, path := range definitions {
+		name := filepath.Base(filepath.Dir(path))
+		modules[name] = put("the module of " + name)
+		text, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, path, digest.ReplaceAllString(string(text), "sha256:"+artifact(modules[name])))
+	}
 	exit, got := gwrRender(t, "", append(args, "-o", "out", "--validation-dir", "check", "--wasm-dir", "./modules/")...)
 	if exit != exitOK {
 		t.Fatal(got)
@@ -377,13 +438,20 @@ func TestRenderWasmDir(t *testing.T) {
 	if len(check) != len(without) || len(check) < 2 {
 		t.Errorf("%d and %d check files", len(check), len(without))
 	}
+	filter := regexp.MustCompile(`(?s)\\"definition\\":\\"([a-z-]+)@.*?"filename": "modules/blobs/sha256/([0-9a-f]+)"`)
 	for name, data := range check {
-		named := bytes.Count(data, []byte(`"filename": "modules/blobs/sha256/`+module+`"`))
-		if named == 0 || named != bytes.Count(without[name], []byte(`"inline_bytes": `)) || bytes.Contains(data, []byte(`"inline_bytes": `)) {
-			t.Errorf("%s names %d modules", name, named)
+		filters := filter.FindAllSubmatch(data, -1)
+		if len(filters) == 0 || len(filters) != bytes.Count(without[name], []byte(`"inline_bytes": `)) || bytes.Contains(data, []byte(`"inline_bytes": `)) {
+			t.Errorf("%s names %d modules", name, len(filters))
+		}
+		for _, m := range filters {
+			if want := modules[string(m[1])]; string(m[2]) != want {
+				t.Errorf("%s: %s has the module %s, want %s", name, m[1], m[2], want)
+			}
 		}
 	}
 
+	module := put("the module")
 	changed := put("before")
 	write(t, "modules/blobs/sha256/"+changed, "after")
 	absent := strings.Repeat("0", 64)
@@ -623,10 +691,81 @@ func TestRenderSmallChanges(t *testing.T) {
 	}
 }
 
+func TestFinished(t *testing.T) {
+	b := &render.Bundle{
+		Files: map[string][]byte{"a": []byte("12"), "b": []byte("345")}, Watched: 7,
+		Manifest: &bundle.Manifest{},
+	}
+	got := finished(b, "1.2.3")
+	if want := (validate.Finished{Files: 2, Bytes: 5, Watched: 7, Needs: bundle.MinAgent(b.Manifest), Version: "1.2.3"}); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+// The files that Envoy watches at once are those of a slice, not those of the
+// whole bundle.
+func TestRenderSubscriptions(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(renderRoot+"/schedule/repo")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	const gateway = "platform/gateways/main.yaml"
+	text, err := os.ReadFile(gateway)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		most   int
+		bundle string
+		exit   int
+		want   string
+	}{
+		{5, "billing", exitOK, ""},
+		{4, "billing", exitFindings, "envoy.maxSubscriptions: too low for the 5 xDS files that Envoy reads (in prod/billing)\n"},
+		{4, "sales", exitOK, ""},
+	} {
+		write(t, gateway, strings.Replace(string(text), "  envoy: { ", fmt.Sprintf("  envoy: { maxSubscriptions: %d, ", c.most), 1))
+		out := fmt.Sprintf("out-%s-%d", c.bundle, c.most)
+		exit, got := gwrRender(t, "", "--gateway", "main", "--bundle", c.bundle, "--env", "prod", "-o", out)
+		if exit != c.exit || !strings.Contains(got, c.want) || strings.Contains(got, "RENDER_SUBSCRIPTIONS") != (c.want != "") {
+			t.Errorf("%s with %d: exit code %d, got\n%s", c.bundle, c.most, exit, got)
+		}
+	}
+}
+
+// A file that a resource names and that cannot be read ends the run.
+func TestRenderUnreadable(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a file without the right to read")
+	}
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(renderRoot+"/example/repo")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	const group, specs = "groups/billing/group.yaml", "groups/billing/files/api-specs/invoices/1.4.2/"
+	text, err := os.ReadFile(group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, group, strings.Replace(string(text), "1.4.2/openapi.yaml", "1.4.2/openapi.json", 1))
+	if err := errors.Join(os.Rename(specs+"openapi.yaml", specs+"openapi.json"), os.Chmod(specs+"openapi.json", 0)); err != nil {
+		t.Fatal(err)
+	}
+	if exit, got := gwrRender(t, "", "--gateway", "main", "--env", "prod", "-o", "out"); exit != exitUsage || !strings.HasPrefix(got, "gwr: cannot read the file named at "+group) || exists("out") {
+		t.Errorf("exit code %d, got %s", exit, got)
+	}
+}
+
 // A directory in which nothing can be written ends the run with nothing left.
 func TestRenderReadOnly(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs a directory without the right to write")
+	}
+	root, err := filepath.Abs(renderRoot)
+	if err != nil {
+		t.Fatal(err)
 	}
 	scopeCase(t)
 	if err := os.Mkdir("ro", 0o555); err != nil {
@@ -644,4 +783,66 @@ func TestRenderReadOnly(t *testing.T) {
 			t.Errorf("%s: a directory is left", want)
 		}
 	}
+
+	// A finding comes before a check file that cannot be written, and so does
+	// a module that is missing, also if only a later slice needs it. Of
+	// several files the first one is named.
+	for _, c := range []struct {
+		name string
+		args []string
+		edit func()
+		want string
+	}{
+		{"agent-version", nil, func() {}, " error BUNDLE_AGENT_VERSION "},
+		{"schedule", []string{"--bundle", "billing"}, func() {}, "gwr: cannot write ro/y/slice-0.yaml: permission denied"},
+		{"wasm", []string{"--wasm-dir", "layout"}, func() { lateModule(t) }, " is not in --wasm-dir layout"},
+	} {
+		dir := t.TempDir()
+		if err := os.CopyFS(dir, os.DirFS(root+"/"+c.name+"/repo")); err != nil {
+			t.Fatal(err)
+		}
+		t.Chdir(dir)
+		if err := os.Mkdir("ro", 0o555); err != nil {
+			t.Fatal(err)
+		}
+		c.edit()
+		if _, got := gwrRender(t, "", append(c.args, "--env", "prod", "-o", "out", "--validation-dir", "ro/y")...); !strings.Contains(got, c.want) {
+			t.Errorf("%s: got %s", c.name, got)
+		}
+	}
+}
+
+// lateModule changes the case wasm so that no slice but a later one uses
+// acme-audit, and writes a layout with every module except that one.
+func lateModule(t *testing.T) {
+	t.Helper()
+	put := func(content string) string {
+		hash := fmt.Sprintf("%x", sha256.Sum256([]byte(content)))
+		write(t, "layout/blobs/sha256/"+hash, content)
+		return hash
+	}
+	write(t, "layout/oci-layout", `{"imageLayoutVersion":"1.0.0"}`)
+	artifact := put(`{"layers":[{"mediaType":"application/wasm","digest":"sha256:` + put("a module") + `"}]}`)
+	edit := func(path string, change func(string) string) {
+		text, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		changed := change(string(text))
+		if changed == string(text) {
+			t.Fatalf("%s does not change", path)
+		}
+		write(t, path, changed)
+	}
+	for _, name := range []string{"acme-hmac", "acme-seal", "gwr-client-contract"} {
+		edit("platform/policy-definitions/"+name+"/1.0.0.yaml", func(text string) string {
+			return regexp.MustCompile(`sha256:[0-9a-f]{64}`).ReplaceAllString(text, "sha256:"+artifact)
+		})
+	}
+	edit("groups/billing/group.yaml", func(text string) string {
+		return regexp.MustCompile(`(?m)^ *- \{ ref: acme-audit@1 \}\n|, \{ ref: acme-audit@1 \}`).ReplaceAllString(text, "")
+	})
+	const head = "apiVersion: gatewright.org/v1alpha1\n"
+	write(t, "platform/audit.yaml", head+"kind: PolicyBinding\nmetadata: { name: audit }\nspec: { selector: { gatewright.org/api: invoices }, reason: x, require: [{ ref: acme-audit@1 }] }\n---\n"+
+		head+"kind: Exemption\nmetadata: { name: audit }\nspec: { ref: acme-audit, mode: skip, scope: { api: \"billing:invoices\" }, expires: 2027-07-31, reason: x }\n")
 }
