@@ -43,3 +43,7 @@ Work through in order. Tick off each task when its tests pass. Tasks that depend
 - [ ] Receipts signed with `cosign sign-blob`, verified by `--promoted-from` against `promotion.signers`
 - [ ] Attestations for provenance and SBOM
 - [ ] Rollback protection with timestamps
+
+## Documentation
+
+- [ ] Its pages on the documentation site (spec 012): Signatures and trust, Sign and verify bundles

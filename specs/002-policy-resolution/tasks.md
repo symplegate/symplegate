@@ -117,3 +117,7 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`, and after "
 | 32 | `resolve-loosened-reference`, explain `merge-reference/tighter`; `def-merge` |
 | 33 | `resolve-scope-group`, `resolve-label-override-all` |
 | 34 | `resolve-incomplete-selector`; explain `left-out/elsewhere` |
+
+## Documentation
+
+- [x] Its pages on the documentation site (spec 012): the concepts of policies and their enforcement, the guides on bindings, labels and exemptions, `gwr explain`, its kinds

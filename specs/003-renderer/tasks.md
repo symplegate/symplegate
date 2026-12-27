@@ -72,3 +72,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [x] End-to-end tests for acceptance criteria 6 to 15 and 20 to 26, every adapter inside a slot
 - [x] Benchmark of acceptance criterion 19
 - [x] Set status in `spec.md` to "implemented"
+
+## Documentation
+
+- [ ] Its pages on the documentation site (spec 012): the policy pages, Gateway error responses, Log formats, Custom policy contract, `gwr render`, How a request passes the gateway, the guides that use policies

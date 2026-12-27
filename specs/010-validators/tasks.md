@@ -52,3 +52,7 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [ ] Memory test of acceptance criterion 11, marker test of 12
 - [ ] Fuzz tests in CI with a short run per pull request
 - [ ] Set status in `spec.md` to "implemented"
+
+## Documentation
+
+- [ ] Its pages on the documentation site (spec 012): `gwr-oas-validation`, `gwr-wsdl-validation`, Validate requests against OpenAPI or WSDL, Build a policy as a service

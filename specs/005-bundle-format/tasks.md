@@ -42,3 +42,7 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 - [x] Tests with networking disabled for `render`
 - [ ] Tests with networking disabled for `bundle`
 - [ ] Set status in `spec.md` to "implemented"
+
+## Documentation
+
+- [ ] Its pages on the documentation site (spec 012): Bundle format, `gwr bundle`, `gwr push`, From Git to the gateway, Roll back a change
