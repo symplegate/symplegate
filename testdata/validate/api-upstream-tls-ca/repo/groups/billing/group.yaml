@@ -1,0 +1,31 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    empty:
+      host: empty.example.com
+      upstream: https://empty.internal
+      upstreamTls: { ca: certs/empty.pem }
+    key:
+      host: key.example.com
+      upstream: https://key.internal
+      upstreamTls: { ca: certs/key.pem }
+    broken:
+      host: broken.example.com
+      upstream: https://broken.internal
+      upstreamTls: { ca: certs/broken.pem }
+    no-x509:
+      host: no-x509.example.com
+      upstream: https://no-x509.internal
+      upstreamTls: { ca: certs/no-x509.pem }
+    headers:
+      host: headers.example.com
+      upstream: https://headers.internal
+      upstreamTls: { ca: certs/headers.pem }
+    text:
+      host: text.example.com
+      upstream: https://text.internal
+      upstreamTls: { ca: certs/text.pem }

@@ -71,7 +71,7 @@ type files struct {
 	content  map[string][]byte
 	followed map[followKey]bool
 	// certificates holds the result for each file of CA certificates, by its
-	// absolute path: every bundle of every environment asks for it.
+	// absolute path: every variant and every bundle asks for it.
 	certificates map[string]trust.CertificatesProblem
 	// refs holds the paths that the references of each followed document
 	// name, for namedBy.

@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 26,
+      "message": "apis.empty.upstreamTls.ca: \"groups/billing/certs/empty.pem\" is no file of CA certificates: it holds no PEM block"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 15,
+      "column": 26,
+      "message": "apis.key.upstreamTls.ca: \"groups/billing/certs/key.pem\" is no file of CA certificates: it holds a PEM block of another type than CERTIFICATE"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 19,
+      "column": 26,
+      "message": "apis.broken.upstreamTls.ca: \"groups/billing/certs/broken.pem\" is no file of CA certificates: it holds a PEM block that does not start, does not end or cannot be read"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 23,
+      "column": 26,
+      "message": "apis.no-x509.upstreamTls.ca: \"groups/billing/certs/no-x509.pem\" is no file of CA certificates: it holds a certificate that cannot be parsed"
+    },
+    {
+      "code": "API_UPSTREAM_TLS",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 27,
+      "column": 26,
+      "message": "apis.headers.upstreamTls.ca: \"groups/billing/certs/headers.pem\" is no file of CA certificates: it holds a certificate with header lines"
+    }
+  ],
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "files": 2
+  }
+}
