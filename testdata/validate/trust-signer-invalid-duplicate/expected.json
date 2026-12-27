@@ -20,7 +20,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 20,
+      "line": 21,
       "column": 15,
       "message": "trust.signers[2].name: signer \"release\" is already defined at trust.signers[0]"
     }

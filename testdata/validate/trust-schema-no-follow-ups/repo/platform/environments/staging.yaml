@@ -13,6 +13,7 @@ spec:
       - name: config-pipeline-staging
         publicKey: |
           -----BEGIN PUBLIC KEY-----
-          MCowBQYDK2VwAyEA8HRzJeiBNn3+QJmnFVmsVpMOipmzOUk3jM3vCTg2k20=
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEICXtitBk5ZF+xFeRsPSGiXY8foXd
+          zRO0SNDe34IEe/+ElD1d8UbZ9ZLHuM8VNVpFgHoQ5sGtE+15hl2FVuKTzQ==
           -----END PUBLIC KEY-----
     verify: []

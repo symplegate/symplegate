@@ -20,7 +20,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 22,
+      "line": 23,
       "column": 20,
       "message": "trust.signers[2].publicKey: must be one PEM block of type PUBLIC KEY, with nothing but whitespace around it and no header lines"
     },
@@ -28,7 +28,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 31,
+      "line": 33,
       "column": 20,
       "message": "trust.signers[3].publicKey: must be one PEM block of type PUBLIC KEY, with nothing but whitespace around it and no header lines"
     },
@@ -36,7 +36,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 36,
+      "line": 38,
       "column": 20,
       "message": "trust.signers[4].publicKey: must hold an ECDSA P-256 or P-384, Ed25519 or RSA public key"
     },
@@ -44,7 +44,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 44,
+      "line": 46,
       "column": 20,
       "message": "trust.signers[5].publicKey: the RSA key must have at least 2048 bits"
     },
@@ -52,7 +52,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 52,
+      "line": 54,
       "column": 20,
       "message": "trust.signers[6].publicKey: the RSA key must have an odd modulus and an odd exponent from 3 to 2147483647"
     },
@@ -60,7 +60,7 @@
       "code": "TRUST_SIGNER_INVALID",
       "severity": "error",
       "file": "platform/environments/prod.yaml",
-      "line": 63,
+      "line": 65,
       "column": 20,
       "message": "trust.signers[7].publicKey: the Ed25519 key must be a canonically encoded point of the curve that is not of small order"
     }
