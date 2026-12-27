@@ -33,7 +33,7 @@ func TestPack(t *testing.T) {
 	} {
 		at, paths := Pack(test.root, test.files)
 		digest, name, _ := strings.Cut(at, "/")
-		if name != test.at || len(digest) != 12 || !maps.Equal(paths, test.paths) {
+		if name != test.at || len(digest) != 13 || digest[0] != '@' || !maps.Equal(paths, test.paths) {
 			t.Errorf("%s: got %s and %v, want %s and %v", test.root, at, paths, test.at, test.paths)
 		}
 		if other := digests[digest]; other != "" {
@@ -45,7 +45,7 @@ func TestPack(t *testing.T) {
 	moved, _ := Pack("/elsewhere/a.yaml", map[string][]byte{"/elsewhere/a.yaml": []byte("a"), "/elsewhere/b/c.yaml": []byte("c")})
 	changed, _ := Pack("/r/a.yaml", map[string][]byte{"/r/a.yaml": []byte("a"), "/r/b/c.yaml": []byte("d")})
 	// sha256 of "a.yaml\0<sha256 of a>\nb/c.yaml\0<sha256 of c>\n"
-	if at != "36e251fef3d4/a.yaml" || moved != at || changed == at {
+	if at != "@36e251fef3d4/a.yaml" || moved != at || changed == at {
 		t.Errorf("got %s, moved %s, changed %s", at, moved, changed)
 	}
 }

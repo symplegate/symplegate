@@ -204,10 +204,12 @@ func TestServiceDocument(t *testing.T) {
 
 func TestDocumentFiles(t *testing.T) {
 	b := testBuilder()
-	b.files = map[string]string{"/repo/a.yaml": "0123456789ab/a.yaml"}
+	b.file = func(v *resolve.Value) string {
+		return map[string]string{"/repo/a.yaml": "@0123456789ab/a.yaml"}[v.File]
+	}
 	v := config(t, "{ spec: a.yaml, other: b.yaml }")
 	v.Props["spec"].File = "/repo/a.yaml"
-	if got := compact(b.plain(v, "sales/orders")); got != `{"other":"b.yaml","spec":"/etc/gwr/files/sales/orders/0123456789ab/a.yaml"}` || b.err != nil {
+	if got := compact(b.plain(v, "sales/orders")); got != `{"other":"b.yaml","spec":"/etc/gwr/files/sales/orders/@0123456789ab/a.yaml"}` || b.err != nil {
 		t.Errorf("got %s, %v", got, b.err)
 	}
 	v.Props["other"].File = "/repo/b.yaml"

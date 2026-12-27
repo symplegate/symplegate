@@ -34,10 +34,10 @@ type Model struct {
 	// APIs are those that the bundle contains, resolved for the slice and
 	// sorted by group path and name.
 	APIs []*resolve.API
-	// Files holds where every file that a config names lies below the files
-	// of a group, <digest>/<path>, by its absolute path (spec 005, Validator
-	// data).
-	Files map[string]string
+	// File returns where the file that a value of a config names lies below
+	// the files of a group, @<digest>/<path> (spec 005, Validator data), "" for
+	// one that was not read.
+	File func(*resolve.Value) string
 }
 
 // State holds the files of one slice by their path below envoy/, each with
@@ -100,7 +100,7 @@ func newBuilder(m Model) *builder {
 		State:       State{Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}},
 		gateway:     m.Gateway,
 		environment: m.Environment,
-		files:       m.Files,
+		file:        m.File,
 	}
 }
 
@@ -158,7 +158,7 @@ type builder struct {
 	err         error
 	gateway     *model.Gateway
 	environment *model.Environment
-	files       map[string]string
+	file        func(*resolve.Value) string
 	// credentials holds, by the id of every placeholder that was written, the
 	// path or the client it stands for.
 	credentials map[string]string

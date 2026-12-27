@@ -49,16 +49,18 @@ func (named) Credential(*source.Node) bool { return false }
 
 // packed returns where the files lie below those of their group. None of them
 // refers to another one.
-func (n named) packed(t *testing.T) map[string]string {
-	out := map[string]string{}
-	for abs := range n {
-		data, err := os.ReadFile(abs)
+func (n named) packed(t *testing.T) func(*resolve.Value) string {
+	return func(v *resolve.Value) string {
+		if !n[v.File] {
+			return ""
+		}
+		data, err := os.ReadFile(v.File)
 		if err != nil {
 			t.Fatal(err)
 		}
-		out[abs], _ = document.Pack(filepath.ToSlash(abs), map[string][]byte{filepath.ToSlash(abs): data})
+		at, _ := document.Pack(filepath.ToSlash(v.File), map[string][]byte{filepath.ToSlash(v.File): data})
+		return at
 	}
-	return out
 }
 
 // TestGolden renders every run below testdata/render, <case>/<run>.args, and
@@ -161,7 +163,7 @@ func slice(t *testing.T, stem string) *render.State {
 		}
 		files := named{}
 		first := resolve.New(ix, files, resolve.NewCache(), nil).Slices(now, gateway.APIs(ix, g, b)...)[0]
-		s, err := render.Slice(render.Model{Gateway: g, Environment: ix.Environments[env], APIs: first.APIs, Files: files.packed(t)})
+		s, err := render.Slice(render.Model{Gateway: g, Environment: ix.Environments[env], APIs: first.APIs, File: files.packed(t)})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -130,8 +130,9 @@ func sources(v *index.GatewayVariant) []string {
 // whether they serve it and in which bundles, at the validation date, and in
 // every slice whether their pods run the services and may load the modules
 // of its route chains, and whether the services get what they need (spec 011,
-// When a rule runs). packed is where a file lies below those of its group.
-func gatewayProblems(ix *index.Index, ctx *index.RuleContext, visits []visit, packed func(string) string) []chainProblem {
+// When a rule runs). packed returns where the file that a value of a config
+// names lies below those of its group.
+func gatewayProblems(ix *index.Index, ctx *index.RuleContext, visits []visit, packed func(*resolve.Value) string) []chainProblem {
 	gateways := servingGateways(ix, ctx)
 	if len(gateways) == 0 {
 		return nil
@@ -264,7 +265,7 @@ func (p *pods) judge(first *resolve.Entry, d *model.PolicyDefinition) []*resolve
 
 // serviceProblems judges what a service gets from the pods on a route: its
 // document and the bodies that it reads.
-func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain, i *resolve.Instance, packed func(string) string) []*resolve.Problem {
+func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain, i *resolve.Instance, packed func(*resolve.Value) string) []*resolve.Problem {
 	if i.Definition.Implementation.V.Type.V != model.TypeExtProc {
 		return nil
 	}
@@ -279,10 +280,7 @@ func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain
 		return resolve.Place{Node: p.APIs.Key, Text: p.APIs.Path + ": " + text, Parts: []*source.Node{p.APIs.Node}}
 	}
 	var out []*resolve.Problem
-	m := render.Model{Gateway: p.Gateway, Environment: ix.Environments[ix.Env], Files: map[string]string{}}
-	for _, file := range filesOf(i.Config) {
-		m.Files[file] = packed(file)
-	}
+	m := render.Model{Gateway: p.Gateway, Environment: ix.Environments[ix.Env], File: packed}
 	if m.Environment != nil && render.DocumentTooLong(m, a, c, i) {
 		at := apis("the document for definition " + i.Definition.ID.Name + "@" + i.Definition.ID.Version + " is longer than 16 KiB")
 		if level := gateway.StatedLogLevel(p.Gateway, i.Definition.ID.Name); level.Set() {
@@ -313,24 +311,6 @@ func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain
 	}
 	return append(out, problem(codeRenderServiceBudget, first,
 		"the service "+quote(s)+" of gateway "+p.ID.Name+" can hold a quarter of its memory, which is less than "+than, at))
-}
-
-// filesOf returns the files that a config names, nil for one with an error.
-func filesOf(v *resolve.Value) []string {
-	if v == nil {
-		return nil
-	}
-	var out []string
-	if v.File != "" {
-		out = append(out, v.File)
-	}
-	for _, p := range v.Props {
-		out = append(out, filesOf(p)...)
-	}
-	for _, item := range v.Items {
-		out = append(out, filesOf(item)...)
-	}
-	return out
 }
 
 // apiUnserved warns about an API that no gateway selects in any environment

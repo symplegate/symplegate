@@ -87,8 +87,8 @@ func metadata(document string) string { return strings.ReplaceAll(document, "%",
 // of the numbers.
 func (b *builder) plain(v *resolve.Value, group string) any {
 	if v.File != "" {
-		at, ok := b.files[v.File]
-		if !ok && b.err == nil {
+		at := b.file(v)
+		if at == "" && b.err == nil {
 			b.err = errors.New("internal error: a policy needs a file that was not read")
 		}
 		return filesDir + group + "/" + at

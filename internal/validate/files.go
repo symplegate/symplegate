@@ -10,6 +10,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
 	"github.com/andreaseri/gatewright/internal/trust"
@@ -76,7 +77,7 @@ type files struct {
 	// name, for namedBy.
 	refs map[followKey][]load.Resolved
 	// packs holds the results of packed.
-	packs map[string]string
+	packs map[followKey]string
 	// namedBy holds the documents that name each file of the inventory,
 	// directly or through documents, and namedAt the same by the absolute
 	// path a value or reference names, also for a file the inventory does
@@ -108,7 +109,7 @@ func collectFiles(b *index.Built) (*files, error) {
 		followed:     map[followKey]bool{},
 		certificates: map[string]trust.CertificatesProblem{},
 		refs:         map[followKey][]load.Resolved{},
-		packs:        map[string]string{},
+		packs:        map[followKey]string{},
 		namedBy:      map[*load.File][]walkDoc{},
 		namedAt:      map[string][]walkDoc{},
 		starts:       map[string][]docStart{},
@@ -395,40 +396,35 @@ func (f *files) lookup(n *source.Node) (load.Resolved, bool) {
 	return res, true
 }
 
-// packed returns where a file that a config names lies below the files of a
-// group (spec 005, Validator data), "" for one that was not read.
-func (f *files) packed(abs string) string {
-	if at, ok := f.packs[abs]; ok {
+// packed returns where the file that a value of a config names lies below the
+// files of a group (spec 005, Validator data), "" for one that was not read.
+// Which files belong to it depends on the input that the value stands in, as
+// only what lies inside is followed.
+func (f *files) packed(v *resolve.Value) string {
+	from := followKey{v.File, f.origin(v.Node).Input}
+	if at, ok := f.packs[from]; ok {
 		return at
 	}
-	var from followKey
-	for k := range f.followed {
-		// A piped resource may name the file as well, which follows it further
-		// than an input does.
-		if k.abs == abs && (from.abs == "" || k.in != nil) {
-			from = k
-		}
-	}
 	all := map[string][]byte{}
-	var collect func(followKey)
-	collect = func(k followKey) {
-		name := filepath.ToSlash(k.abs)
+	var collect func(string)
+	collect = func(abs string) {
+		k, name := followKey{abs, from.in}, filepath.ToSlash(abs)
 		if _, ok := all[name]; ok || !f.followed[k] {
 			return
 		}
-		all[name] = f.content[k.abs]
+		all[name] = f.content[abs]
 		for _, r := range f.refs[k] {
 			if r.Problem == load.PathOK {
-				collect(followKey{r.Abs, k.in})
+				collect(r.Abs)
 			}
 		}
 	}
-	collect(from)
+	collect(v.File)
 	at := ""
 	if len(all) > 0 {
-		at, _ = document.Pack(filepath.ToSlash(abs), all)
+		at, _ = document.Pack(filepath.ToSlash(v.File), all)
 	}
-	f.packs[abs] = at
+	f.packs[from] = at
 	return at
 }
 

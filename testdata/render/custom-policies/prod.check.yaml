@@ -998,7 +998,7 @@
                                           "cluster_name": "service---gwr-oas-validation-1-0-0"
                                         "initial_metadata":
                                           - "key": "x-gwr-config"
-                                            "value": "{\"config\":{\"mode\":\"reject\",\"spec\":\"/etc/gwr/files/billing/bafea86f08bd/invoices.yaml\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-oas-validation@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-oas-validation\",\"logLevel\":\"info\",\"maxRequestBytes\":20971520,\"onFailure\":\"deny\",\"timeoutMs\":5000}}"
+                                            "value": "{\"config\":{\"mode\":\"reject\",\"spec\":\"/etc/gwr/files/billing/@bafea86f08bd/invoices.yaml\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-oas-validation@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-oas-validation\",\"logLevel\":\"info\",\"maxRequestBytes\":20971520,\"onFailure\":\"deny\",\"timeoutMs\":5000}}"
                                       "message_timeout": "5s"
                                       "metadata_options":
                                         "receiving_namespaces":
@@ -1130,7 +1130,7 @@
                                       "cluster_name": "service---gwr-oas-validation-1-0-0"
                                     "initial_metadata":
                                       - "key": "x-gwr-config"
-                                        "value": "{\"config\":{\"mode\":\"reject\",\"spec\":\"/etc/gwr/files/billing/bafea86f08bd/invoices.yaml\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-oas-validation@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-oas-validation\",\"logLevel\":\"info\",\"maxRequestBytes\":1048576,\"onFailure\":\"deny\",\"timeoutMs\":5000}}"
+                                        "value": "{\"config\":{\"mode\":\"reject\",\"spec\":\"/etc/gwr/files/billing/@bafea86f08bd/invoices.yaml\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-oas-validation@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-oas-validation\",\"logLevel\":\"info\",\"maxRequestBytes\":1048576,\"onFailure\":\"deny\",\"timeoutMs\":5000}}"
                                   "message_timeout": "5s"
                                   "metadata_options":
                                     "receiving_namespaces":
