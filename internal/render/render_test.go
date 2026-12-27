@@ -124,6 +124,16 @@ func TestBuilderErrors(t *testing.T) {
 		"internal error: envoy/lds.yaml: resource l holds a Address that cannot be written": func(b *builder) {
 			b.pack(listenersFile, "l", socket("\xff", 80))
 		},
+		"internal error: two containers have the name acme": func(b *builder) {
+			for _, digest := range []string{"sha256:1", "sha256:1", "sha256:2"} {
+				b.need(&State{services: map[string]bundle.Service{"acme": {Name: "acme", Digest: digest}}})
+			}
+		},
+		"internal error: two files have the path sales/@0123456789ab/a.yaml": func(b *builder) {
+			for _, content := range []string{"a", "a", "b"} {
+				b.need(&State{data: map[string][]byte{"sales/@0123456789ab/a.yaml": []byte(content)}})
+			}
+		},
 	} {
 		b := testBuilder()
 		build(b)

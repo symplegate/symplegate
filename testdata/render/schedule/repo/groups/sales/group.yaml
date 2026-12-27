@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: sales }
+spec:
+  owner: team@example.com
+  clients:
+    app: { credential: { path: shared/app, version: 8 } }
+    batch: { credential: { path: shared/app, version: 7 } }
+    web: {}
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: http://orders.internal

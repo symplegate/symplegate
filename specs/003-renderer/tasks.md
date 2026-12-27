@@ -47,14 +47,15 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 ## Credentials and TLS
 
 - [x] Placeholders in the JSON document, `RENDER_CREDENTIAL_TARGET`
-- [ ] Placeholders in SDS files, manifest entries
+- [x] Placeholders in SDS files, manifest entries
 - [x] `upstreamTls` with SDS secret and CA, content of `ca`, TLS 1.3, test certificate in the self-contained bootstrap
 
 ## Lifecycle, slices, manifest
 
 - [x] Lifecycle headers and `410 api_sunset`, as a SOAP fault if the default route has `gwr-soap-fault`; an API that is gone leaves nothing else in the slice
-- [ ] All slices, differences, `schedule`; consistency test against runs with `--now`
-- [ ] Manifest: artifacts (Wasm modules), services, credentials, `agent.minVersion` with `BUNDLE_AGENT_VERSION` and `BUNDLE_AGENT_BEHIND`, fields from `Environment`
+- [x] All slices, differences, `schedule`; consistency test against runs with `--now`
+- [x] Manifest: artifacts (Wasm modules), services, credentials, `agent.minVersion`, fields from `Environment`
+- [ ] `BUNDLE_AGENT_VERSION` and `BUNDLE_AGENT_BEHIND`
 - [ ] `RENDER_SUBSCRIPTIONS`, `BUNDLE_SIZE`
 
 ## Command and validation

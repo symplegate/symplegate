@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata: { name: x }
+spec:
+  binding: x
+  ref: acme-x
+  scope: { api: "billing:invoices" }
+  mode: replace
+  replacement: { ref: acme-x@1.10.0 }
+  reason: test
+  expires: 2027-07-31

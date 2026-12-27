@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"time"
 
 	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/proto"
@@ -47,6 +48,9 @@ type Model struct {
 	// CA returns the certificates of the file that upstreamTls.ca of an API
 	// names, as PEM.
 	CA func(*model.API) string
+	// From is the instant at which the slice begins. Only the manifest says
+	// it: no resource depends on it.
+	From time.Time
 }
 
 // State holds the files of one slice by their path below envoy/, each with
@@ -78,17 +82,7 @@ type message interface {
 
 // Slice renders one slice. The result depends on nothing but m. An error
 // means a bug in gwr, and that nothing may be written.
-func Slice(m Model) (*State, error) {
-	var groups []*State
-	for _, apis := range byGroup(served(m.APIs)) {
-		g, err := group(m, apis)
-		if err != nil {
-			return nil, err
-		}
-		groups = append(groups, g)
-	}
-	return compose(m, groups)
-}
+func Slice(m Model) (*State, error) { return new(slicer).slice(m) }
 
 // group renders what a slice holds of the APIs of one group: its listener,
 // its routes and every cluster and secret that they need. It depends on
@@ -243,6 +237,11 @@ func (b *builder) join(g *State) {
 		}
 	}
 	maps.Copy(b.text, g.text)
+	b.need(g)
+}
+
+// need adds what the resources of a state need besides them.
+func (b *builder) need(g *State) {
 	for _, path := range slices.Sorted(maps.Keys(g.data)) {
 		record(b, b.data, path, g.data[path], "files have the path")
 	}
