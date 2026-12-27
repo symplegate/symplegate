@@ -359,7 +359,7 @@ These are the defaults (assessed). For a service, the order is `Gateway.spec.res
 - **Memory** is request and limit, so a pod never gets less than it was planned with. **CPU** is the request only: a CPU limit would throttle Envoy during short peaks (assessed). An organization that requires CPU limits adds them on top.
 - **Workers:** `--concurrency` is the CPU value rounded up. Without it Envoy would take the number of threads of the node, because the container has no CPU limit (documented, [command line](https://www.envoyproxy.io/docs/envoy/latest/operations/cli)).
 - **Envoy's memory includes the budgets** (decided, spec 003), because Envoy may hold on the way back what the services hold. If `resources.envoy.memory` is set and smaller than 256 MiB plus the budgets of the services of the bundle, it is `GATEWAY_ENVOY_MEMORY`; an equal value passes.
-- **A route may not allow more than the budget.** A request larger than the byte budget of a service could never be accepted. `gwr render` reports a route whose size limit exceeds the budget of a service it uses (`RENDER_SERVICE_BUDGET`, added to spec 003).
+- **A route may not allow more than the budget.** A request larger than the byte budget of a service could never be accepted. A route whose size limit exceeds the budget of a service it uses is `RENDER_SERVICE_BUDGET` (spec 003).
 - **Sizing:** every upload on a route with a size limit can occupy that size in Envoy until it is complete (spec 003). Rule of thumb: 512 MiB plus budgets plus parallel uploads times size limit.
 
 ### Overload protection
@@ -603,6 +603,8 @@ For findings about a gateway, the `Gateway` takes the place of `group.yaml` and 
 | `GATEWAY_BUNDLE_MISSING` | environment | the key `bundles` | the key of the API |
 | `GATEWAY_BUNDLE_OVERLAP` | environment | the first item of `groups` through which the last of these bundles in the file contains the group | – |
 | `GATEWAY_SERVICE_MISSING` | slices | the `ref` or `policy` of the first entry of the instance | the key `policyContainers`; the key of the API |
+| `RENDER_CONFIG_SIZE` (spec 003) | slices | the `ref` or `policy` of the first entry of the instance | the key `apis`; the key of the API |
+| `RENDER_SERVICE_BUDGET` (spec 003) | slices | the entry of the smallest size limit, otherwise the `ref` or `policy` of the policy | the value of the memory, otherwise the key `apis`; the key of the API |
 | `GATEWAY_SOURCE` | slices | the same | the key `allowedSources`, or the key `bundle` without it; the key of the API |
 | `GATEWAY_API_UNSERVED` (spec 003) | all environments together | the key of the API | – |
 

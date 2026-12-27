@@ -72,7 +72,7 @@ out/
 ```
 
 - `envoy/` corresponds to `/etc/envoy/generated/` on the gateway, without the bootstrap (written from the workload) and without `wasm/` (fetched by the agent, see artifacts). `files/` corresponds to `/etc/gwr/files/` and holds only documents that a resolved policy uses; an OpenAPI document that only rulesets read (spec 008) stays out.
-- **Validator data:** a document goes into the bundle with every file it references, directly or indirectly (`$ref` in OpenAPI, `import` and `include` in WSDL and XSD). `<path>` is the path relative to the lowest directory that holds the document and every file it references, so relative references keep working and the bundle does not depend on how the configuration arranges its directories (spec 001). `<digest>` is the first 12 hex characters of the SHA-256 over the sorted list of these paths and the SHA-256 of each file. Changed content therefore gets a new path, and the configuration that points to it changes in the same bundle (spec 009).
+- **Validator data:** a document goes into the bundle with every file it references, directly or indirectly (`$ref` in OpenAPI, `import` and `include` in WSDL and XSD). `<path>` is the path relative to the lowest directory that holds the document and every file it references, so relative references keep working and the bundle does not depend on how the configuration arranges its directories (spec 001). `<digest>` is the first 12 hex characters of the SHA-256 over one line per file, sorted by path byte by byte: the path, a NUL byte, the SHA-256 of the content as 64 lower-case hex characters, and a line feed (decided, Andreas, 2026-12-27). Changed content therefore gets a new path, and the configuration that points to it changes in the same bundle (spec 009).
 - File names are the resource names. RDS, ECDS and SDS files hold exactly one resource each, because Envoy rejects such files with more than one (see concept, chapter 5 revisions).
 - **Names:** listeners, clusters, route configurations, virtual hosts and secrets, their `stat_prefix` and file names (without `.yaml`) use only `a-z`, `0-9` and `-`, so they appear unchanged in Envoy's statistic names, which the agent reads (spec 004). Names of routes are not restricted, because Envoy uses them in no statistic that the agent reads (decided, Andreas, 2026-12-26).
 - **File content:** every xDS file is a `DiscoveryResponse` with `resources` and without `version_info`. The agent sets `version_info` to a hash of the final content after substitution and uses it to confirm that Envoy took the file (spec 004).
@@ -104,7 +104,7 @@ out/
   "artifacts": [
     { "type": "wasm", "name": "gwr-client-contract",
       "image": "registry.internal/gateway/policies/gwr-client-contract",
-      "digest": "sha256:4b1e...", "path": "wasm/client-contract-4b1e....wasm" }
+      "digest": "sha256:4b1e...", "path": "wasm/gwr-client-contract-4b1e....wasm" }
   ],
   "services": [
     { "name": "gwr-oas-validation-1-0-0", "image": "registry.internal/gateway/validators/gwr-oas-validation", "digest": "sha256:9c2f..." }
@@ -168,7 +168,7 @@ Contracts and exemptions expire. So that an expiry takes effect on the gateway a
 
 - **Syntax:** `${gwr:credential:<id>}` as the entire value of a YAML scalar. A placeholder never is part of a longer string and never a map key.
 - **Inside JSON (spec 003):** the configuration of a Wasm policy is a JSON document stored in one YAML string. There a placeholder is the entire value of a JSON string. A scalar that contains `${gwr:credential:` without being a placeholder itself must therefore be a valid JSON document, otherwise the bundle is refused.
-- **Replacement:** the agent replaces the whole YAML node or JSON value with the value encoded according to `format`. For JSON it parses the document, replaces the value and writes it again as compact JSON with sorted keys, so a value can never break out of its position.
+- **Replacement:** the agent replaces the whole YAML node or JSON value with the value encoded according to `format`. For JSON it parses the document, replaces the value and writes it again as compact JSON with sorted keys, so a value can never break out of its position; every other value stays as it is, also all digits of a number (decided, Andreas, 2026-12-27).
 
 | Format | Replacement |
 | --- | --- |
