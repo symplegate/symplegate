@@ -38,8 +38,9 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [x] JSON document for custom policies, `needs`, `DEF_NEEDS`, `context.logLevel`
 - [x] Wasm adapter: VM per digest, failure policy, no-op module in the self-contained bootstrap
 - [x] `gwr.contract_rate_limit` with descriptors per plan and per override; limits of plans and contracts must fit the adapter
-- [ ] `ext_proc` adapter for local services: bodies in full-duplex mode, capabilities, `context.timeoutMs`, `context.onFailure` and the limits for bodies, attributes for the IDs, paths of data files, `RENDER_CONFIG_SIZE`, `RENDER_SERVICE_BUDGET`, `RENDER_SERVICE_ADDRESS`
-- [ ] The `policy_failed` line in every group's HCM, row 2 of the error table
+- [x] `ext_proc` adapter for local services: bodies in full-duplex mode, capabilities, `context.timeoutMs`, `context.onFailure` and the limits for bodies, attributes for the IDs, paths of data files, `RENDER_CONFIG_SIZE`, `RENDER_SERVICE_BUDGET`, `RENDER_SERVICE_ADDRESS`
+- [x] Row 2 of the error table with the answers that Envoy refuses
+- [ ] The `policy_failed` line in every group's HCM
 - [ ] `internal/policylog` with the log test for all custom policies; log helper for Wasm modules with the catch for crashes; `wasm/` in `make check` and CI
 - [ ] `ext_authz` adapter; external services with an address in the `Environment` (V1)
 

@@ -40,8 +40,10 @@ type errorRow struct {
 var errorRows = []errorRow{
 	{code: "unknown_host", exact: []string{"route_not_found"}, notSOAP: true},
 	{code: "policy_unavailable", status: 503,
-		exact:    []string{"wasm_fail_stream", "ext_authz_error", "ext_authz_invalid", "jwt_authn_access_denied{Jwks_remote_fetch_is_failed}"},
-		prefixes: []string{"ext_proc_error"}},
+		exact: []string{"wasm_fail_stream", "ext_authz_error", "ext_authz_invalid", "jwt_authn_access_denied{Jwks_remote_fetch_is_failed}",
+			"unhandled_message", "unhandled_immediate_response_due_to_config_disabled_it",
+			"mismatch_between_content_length_and_the_length_of_the_mutated_body"},
+		prefixes: []string{"ext_proc_error", "spurious_message", "header_mutation_"}},
 	{code: tokenInvalid, prefixes: []string{"jwt_authn_access_denied"}, status: 401},
 	{code: "access_denied", prefixes: []string{"rbac_access_denied_matched_policy"}},
 	{code: "rate_limited", exact: []string{"local_rate_limited"}},

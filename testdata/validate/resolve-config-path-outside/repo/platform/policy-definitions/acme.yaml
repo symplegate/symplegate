@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: acme, version: 1.0.0 }
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: []
+    configSchema: { type: object, properties: { kind: { type: string }, rules: { type: string } }, if: { required: [kind], properties: { kind: { const: file } } }, then: { properties: { rules: { x-type: file } } } }
+  implementation:
+    type: extProc
+    service: acme
+    local: { image: registry.internal/acme:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+    needs: [requestHeaders]
+    timeout: 1s
+    onFailure: deny

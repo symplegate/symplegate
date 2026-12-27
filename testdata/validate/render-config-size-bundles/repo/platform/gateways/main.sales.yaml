@@ -1,0 +1,5 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GatewayOverride
+metadata: { gateway: main, bundle: sales }
+spec:
+  logging: { policies: { acme: warning } }

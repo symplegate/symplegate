@@ -87,7 +87,8 @@ func MinimumEnvoyMemory(ix *index.Index, g *model.Gateway) int64 {
 	sum := int64(envoyMemory)
 	stated := statedMemory(ix)
 	for _, s := range Services(ix, g) {
-		sum = add(sum, stated.of(g, s)/4)
+		memory, _ := stated.of(g, s)
+		sum = add(sum, memory/4)
 	}
 	return sum
 }
@@ -126,27 +127,36 @@ func statedMemory(ix *index.Index) definitionMemory {
 
 // of returns the memory of a local service in bytes: that of the gateway,
 // else the largest that a definition with the service states, else the
-// default. It is 0 if a finding leaves it open.
-func (d definitionMemory) of(g *model.Gateway, name string) int64 {
+// default. It returns false if a finding leaves it open, with the least that
+// it can be.
+func (d definitionMemory) of(g *model.Gateway, name string) (int64, bool) {
 	services := g.Resources.V.Services
 	own := services.V[name]
 	switch {
 	case g.Resources.Unknown || services.Unknown || own.Unknown || own.V != nil && own.V.Memory.Unknown:
-		return 0
+		return 0, false
 	case own.V != nil && own.V.Memory.Node != nil:
 		m, _ := Bytes(own.V.Memory.V)
-		return m
+		return m, true
 	}
 	largest := int64(0)
 	for _, stated := range d.stated[name] {
 		if stated.Unknown {
-			return 0
+			return 0, false
 		}
 		m, _ := Bytes(stated.V)
 		largest = max(largest, m)
 	}
 	if largest == 0 && d.all { // one that is not known might state less than the default
-		return serviceMemory
+		return serviceMemory, true
 	}
-	return largest
+	return largest, d.all
+}
+
+// Budget returns how many bytes of bodies a local service of a gateway may
+// hold at the same time: a quarter of its memory (spec 003, Request bodies).
+// It returns false if a finding leaves that open.
+func Budget(ix *index.Index, g *model.Gateway, service string) (int64, bool) {
+	memory, known := statedMemory(ix).of(g, service)
+	return memory / 4, known
 }

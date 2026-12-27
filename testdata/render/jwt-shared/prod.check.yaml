@@ -299,7 +299,7 @@
                           "name": "envoy.access_loggers.extension_filters.cel"
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error'))"
+                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                       "status_code": 500
                     - "body_format_override":
                         "content_type": "application/soap+xml; charset=utf-8"
@@ -575,7 +575,7 @@
                           "name": "envoy.access_loggers.extension_filters.cel"
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error'))"
+                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                       "status_code": 500
                     - "body_format_override":
                         "content_type": "text/xml; charset=utf-8"
@@ -856,7 +856,7 @@
                           "name": "envoy.access_loggers.extension_filters.cel"
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error')"
+                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
                       "status_code": 503
                     - "body":
                         "inline_string": "token_invalid"
@@ -1236,7 +1236,7 @@
                           "name": "envoy.access_loggers.extension_filters.cel"
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error'))"
+                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                       "status_code": 500
                     - "body_format_override":
                         "content_type": "application/soap+xml; charset=utf-8"
@@ -1512,7 +1512,7 @@
                           "name": "envoy.access_loggers.extension_filters.cel"
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error'))"
+                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                       "status_code": 500
                     - "body_format_override":
                         "content_type": "text/xml; charset=utf-8"
@@ -1793,7 +1793,7 @@
                           "name": "envoy.access_loggers.extension_filters.cel"
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error')"
+                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
                       "status_code": 503
                     - "body":
                         "inline_string": "token_invalid"
@@ -2109,7 +2109,7 @@
                           "name": "envoy.access_loggers.extension_filters.cel"
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error'))"
+                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml') && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                       "status_code": 500
                     - "body_format_override":
                         "content_type": "application/soap+xml; charset=utf-8"
@@ -2385,7 +2385,7 @@
                           "name": "envoy.access_loggers.extension_filters.cel"
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error'))"
+                            "expression": "xds.route_metadata.filter_metadata['gatewright']['soap'] && (response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_'))"
                       "status_code": 500
                     - "body_format_override":
                         "content_type": "text/xml; charset=utf-8"
@@ -2666,7 +2666,7 @@
                           "name": "envoy.access_loggers.extension_filters.cel"
                           "typed_config":
                             "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter"
-                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}'] || response.code_details.startsWith('ext_proc_error')"
+                            "expression": "response.code_details in ['wasm_fail_stream', 'ext_authz_error', 'ext_authz_invalid', 'jwt_authn_access_denied{Jwks_remote_fetch_is_failed}', 'unhandled_message', 'unhandled_immediate_response_due_to_config_disabled_it', 'mismatch_between_content_length_and_the_length_of_the_mutated_body'] || response.code_details.startsWith('ext_proc_error') || response.code_details.startsWith('spurious_message') || response.code_details.startsWith('header_mutation_')"
                       "status_code": 503
                     - "body":
                         "inline_string": "token_invalid"

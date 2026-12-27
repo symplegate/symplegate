@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/pflag"
 	"go.yaml.in/yaml/v4"
 
+	"github.com/andreaseri/gatewright/internal/document"
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/gateway"
 	"github.com/andreaseri/gatewright/internal/index"
@@ -29,12 +30,38 @@ const renderRoot = "../../testdata/render"
 
 var updateGolden = os.Getenv("GWR_UPDATE_GOLDEN") != ""
 
-// builtIn is the knowledge of files and credentials for repositories that use
-// only the built-in filters: their configurations have neither.
-type builtIn struct{}
+// named is the knowledge of the files that configurations name, relative to
+// the file that holds them. It collects their absolute paths. No case has a
+// credential where its definition marks none.
+type named map[string]bool
 
-func (builtIn) File(*source.Node) (string, bool) { panic("a file is asked for") }
-func (builtIn) Credential(*source.Node) bool     { return false }
+func (n named) File(v *source.Node) (string, bool) {
+	text, _ := v.Text()
+	abs, err := filepath.Abs(filepath.Join(filepath.Dir(v.File), text))
+	if err != nil {
+		panic(err)
+	}
+	n[abs] = true
+	return abs, true
+}
+
+func (named) Credential(*source.Node) bool { return false }
+
+// packed returns where the files lie below those of their group. None of them
+// refers to another one.
+func (n named) packed(t *testing.T) func(*resolve.Value) string {
+	return func(v *resolve.Value) string {
+		if !n[v.File] {
+			return ""
+		}
+		data, err := os.ReadFile(v.File)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at, _ := document.Pack(filepath.ToSlash(v.File), map[string][]byte{filepath.ToSlash(v.File): data})
+		return at
+	}
+}
 
 // TestGolden renders every run below testdata/render, <case>/<run>.args, and
 // compares the files with <run>.out and the bootstrap for the check with
@@ -134,8 +161,9 @@ func slice(t *testing.T, stem string) *render.State {
 		if (b == nil) != (bundle == "") {
 			t.Fatalf("no bundle %q", bundle)
 		}
-		first := resolve.New(ix, builtIn{}, resolve.NewCache(), nil).Slices(now, gateway.APIs(ix, g, b)...)[0]
-		s, err := render.Slice(render.Model{Gateway: g, Environment: ix.Environments[env], APIs: first.APIs})
+		files := named{}
+		first := resolve.New(ix, files, resolve.NewCache(), nil).Slices(now, gateway.APIs(ix, g, b)...)[0]
+		s, err := render.Slice(render.Model{Gateway: g, Environment: ix.Environments[env], APIs: first.APIs, File: files.packed(t)})
 		if err != nil {
 			t.Fatal(err)
 		}

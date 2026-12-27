@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: all }
+spec:
+  reason: The same for every API
+  selector: {}
+  exemptible: true
+  require:
+    - { ref: acme@1 }

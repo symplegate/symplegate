@@ -85,6 +85,7 @@ func slotsOf(l *listener.Listener, routes string) ([]string, bool) {
 // a filter reads from it.
 func runs(slots []string, host, own map[string]*anypb.Any, c chain) bool {
 	var run []*core.TypedExtensionConfig
+	var at []string // the slot of each
 	for _, slot := range slots {
 		below, _, ok := filtersOf(host[slot])
 		if !ok {
@@ -103,6 +104,9 @@ func runs(slots []string, host, own map[string]*anypb.Any, c chain) bool {
 			}
 		}
 		run = append(run, above...)
+		for len(at) < len(run) {
+			at = append(at, slot)
+		}
 	}
 	settings := map[string]*anypb.Any{}
 	for name, config := range own {
@@ -119,13 +123,17 @@ func runs(slots []string, host, own map[string]*anypb.Any, c chain) bool {
 		}
 	}
 	acts := map[string][]string{} // the names of the filters by direction
-	for _, f := range run {
+	for k, f := range run {
 		i := slices.IndexFunc(c.filters, func(o *core.TypedExtensionConfig) bool { return proto.Equal(o, f) })
 		if i < 0 {
 			return false
 		}
-		for _, d := range c.parts[i].directions() {
-			acts[d] = append(acts[d], f.Name)
+		p := c.parts[i]
+		if p.instance.Adapter.Name == model.TypeExtProc && f.Name != at[k] {
+			return false // the line of a policy that fails would miss it
+		}
+		for _, d := range p.directions() {
+			acts[d] = append(acts[d], p.name())
 		}
 	}
 	slices.Reverse(acts[model.Response])
@@ -152,9 +160,9 @@ func (c chain) names(order []*resolve.Instance, direction string) []string {
 	var out []string
 	for _, i := range filtered(order) {
 		name := ""
-		for k, p := range c.parts {
+		for _, p := range c.parts {
 			if p.instance == i && slices.Contains(p.directions(), direction) {
-				name = c.filters[k].Name
+				name = p.name()
 			}
 		}
 		out = append(out, name)

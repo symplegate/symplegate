@@ -101,7 +101,7 @@ func TestAcceptedConfigsBuild(t *testing.T) {
 			a := api(func(a *resolve.API) {
 				a.Chains = []*resolve.Chain{policies(t, "/a.b/c", policy), policies(t, "", policy)}
 			})
-			b := newBuilder()
+			b := testBuilder()
 			rc, slots, _ := b.groupRoutes([]*resolve.API{a})
 			b.add(routesFile("g"), rc)
 			if b.err != nil || slots != minSlots {

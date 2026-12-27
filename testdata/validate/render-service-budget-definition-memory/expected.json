@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 16,
+      "column": 35,
+      "message": "implementation.local.resources.memory: must be a Kubernetes quantity greater than 0 of at most 64 characters, such as 500m or 256Mi"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

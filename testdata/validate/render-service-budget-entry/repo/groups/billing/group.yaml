@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    orders:
+      host: orders.example.com
+      upstream: https://orders.internal
+      routes:
+        - { path: /a, policies: [{ ref: gwr-size-limit@1 }] }
+      policies:
+        - { ref: gwr-size-limit@1, config: { maxRequestBytes: 209715200 } }
+        - { ref: acme@1 }

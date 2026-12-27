@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: text }
+spec:
+  reason: "plain rules"
+  selector: { gatewright.org/api: inline }
+  require: [{ ref: acme@1, config: { kind: text } }]

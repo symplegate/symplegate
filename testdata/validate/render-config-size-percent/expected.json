@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_CONFIG_SIZE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 16,
+      "column": 18,
+      "message": "apis.refund.policies[0].ref: the document that gateway main passes to policy acme is longer than 16 KiB on billing:refund default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

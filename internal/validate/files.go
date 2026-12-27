@@ -10,6 +10,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
 	"github.com/andreaseri/gatewright/internal/trust"
@@ -75,6 +76,8 @@ type files struct {
 	// refs holds the paths that the references of each followed document
 	// name, for namedBy.
 	refs map[followKey][]load.Resolved
+	// packs holds the results of packed.
+	packs map[followKey]string
 	// namedBy holds the documents that name each file of the inventory,
 	// directly or through documents, and namedAt the same by the absolute
 	// path a value or reference names, also for a file the inventory does
@@ -106,6 +109,7 @@ func collectFiles(b *index.Built) (*files, error) {
 		followed:     map[followKey]bool{},
 		certificates: map[string]trust.CertificatesProblem{},
 		refs:         map[followKey][]load.Resolved{},
+		packs:        map[followKey]string{},
 		namedBy:      map[*load.File][]walkDoc{},
 		namedAt:      map[string][]walkDoc{},
 		starts:       map[string][]docStart{},
@@ -390,6 +394,38 @@ func (f *files) lookup(n *source.Node) (load.Resolved, bool) {
 		return res, false
 	}
 	return res, true
+}
+
+// packed returns where the file that a value of a config names lies below the
+// files of a group (spec 005, Validator data), "" for one that was not read.
+// Which files belong to it depends on the input that the value stands in, as
+// only what lies inside is followed.
+func (f *files) packed(v *resolve.Value) string {
+	from := followKey{v.File, f.origin(v.Node).Input}
+	if at, ok := f.packs[from]; ok {
+		return at
+	}
+	all := map[string][]byte{}
+	var collect func(string)
+	collect = func(abs string) {
+		k, name := followKey{abs, from.in}, filepath.ToSlash(abs)
+		if _, ok := all[name]; ok || !f.followed[k] {
+			return
+		}
+		all[name] = f.content[abs]
+		for _, r := range f.refs[k] {
+			if r.Problem == load.PathOK {
+				collect(r.Abs)
+			}
+		}
+	}
+	collect(v.File)
+	at := ""
+	if len(all) > 0 {
+		at, _ = document.Pack(filepath.ToSlash(v.File), all)
+	}
+	f.packs[from] = at
+	return at
 }
 
 // where writes the position of a node for the line of exit code 2, which

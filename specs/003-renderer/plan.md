@@ -60,7 +60,7 @@ testdata/render/       # one directory per test case, see Testing
 test/e2e/render/       # tests with a running Envoy
 ```
 
-`internal/validate` imports `internal/render`, never the other way round, and builds no messages. The adapters are files of the package `internal/render` and not packages of their own, because they need its functions for packing, names and clusters. The schemas lie outside, because the resolver needs them and must not import the Envoy types. Until the adapters, `upstreamTls` and the lifecycle are implemented, `Slice` returns an error for an API that needs one of them, so a policy is never left out silently.
+`internal/validate` imports `internal/render`, never the other way round, and builds no messages. The adapters are files of the package `internal/render` and not packages of their own, because they need its functions for packing, names and clusters. The schemas lie outside, because the resolver needs them and must not import the Envoy types. Until `upstreamTls` and the lifecycle are implemented, `Slice` returns an error for an API that needs one of them, so a policy is never left out silently.
 
 ## Adapter interface
 
@@ -81,15 +81,17 @@ type input struct {
     directions []string // those in which the filter acts
     api        *resolve.API
     instance   *resolve.Instance
+    chain      *resolve.Chain
     config     *resolve.Value // merged and checked
     pack       func(message) *anypb.Any
     remote     func(upstream)     // adds the cluster of a host that the filter calls itself
+    service    func(name string)  // adds the cluster of a service in the pod
     document   func(input) string // the JSON document of a custom policy
 }
 ```
 
 - Adapters are pure functions without access to files, time or environment variables. Whatever the schema of an adapter accepts can be built, so they return no error.
-- An adapter without an entry in `builds` is known to `gwr validate`, but not rendered yet: `Slice` refuses an API that uses it and names the policy.
+- Every adapter that has a filter has an entry in `builds`; a test compares the two.
 - `Clashes(api)` returns what is `RENDER_ORDER` or `RENDER_CONFLICT` in the chains of an API. It needs only `Directions`, `Single` and the names of the configured options, so `gwr validate` needs neither a gateway nor a valid configuration for it.
 - `gwr.route` and `gwr.access_log` have no filter and no entry in `builds`. The code for the routes asks the chain for their options (`options`, `logged`) and for the metadata of `gwr.soap_fault` (`soapFaults`). Only `cors` has a message on the route itself, `corsPolicy`.
 

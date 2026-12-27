@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "platform/exemptions/orders.yaml",
+      "line": 8,
+      "column": 12,
+      "message": "expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RENDER_SERVICE_ADDRESS",
+      "severity": "error",
+      "file": "platform/policy-bindings/all.yaml",
+      "line": 9,
+      "column": 14,
+      "message": "require[0].ref: policy acme calls the service \"acme\", which has no local block and no address in the environment on billing:orders default from 2027-07-01 (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 5
+  }
+}

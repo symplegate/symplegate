@@ -84,6 +84,7 @@ func TestFileMarks(t *testing.T) {
 		{"not below a credential", `{properties: {k: {x-type: credential, properties: {f: {x-type: file}}}}}`, `{k: {f: a.yaml}}`, `[]`},
 		{"a pattern that is not RE2 matches every key", `{patternProperties: {"^(?=k)": {x-type: file}}}`, `{key: a, other: b}`, `[[key] [other]]`},
 		{"a mark below a mark of another branch", `{properties: {rules: {anyOf: [{type: string, x-type: file}, {type: object, properties: {path: {x-type: file}}}]}}}`, `{rules: {path: r.yaml}}`, `[[rules] [rules path]]`},
+		{"an element that merging can move", `{properties: {l: {prefixItems: [{x-type: file}, {type: string}], items: {type: string}}, m: {prefixItems: [{type: string}], items: {x-type: file}}}}`, `{l: [a, b, c], m: [d, e]}`, `[[l 0] [l 1] [l 2] [m 0] [m 1]]`},
 	} {
 		schema, _ := configNode(t, c.schema).Plain()
 		config, _ := configNode(t, c.config).Plain()
@@ -115,5 +116,26 @@ func TestDefaultFiles(t *testing.T) {
 	raw, _ := configNode(t, schema).Plain()
 	if s := fmt.Sprint(DefaultFileMarks(raw)); s != `[[properties a default] [properties o default f] [properties rules default]]` {
 		t.Errorf("DefaultFileMarks = %s", s)
+	}
+}
+
+// TestDefaultFileMarksElsewhere checks marks in another subschema than the
+// default, which the merged config can bring to the same value.
+func TestDefaultFileMarksElsewhere(t *testing.T) {
+	for _, c := range []struct{ name, schema, want string }{
+		{"in allOf", `{properties: {v: {type: string, default: a.yaml}, o: {default: {f: b.yaml, g: c.yaml}}}, allOf: [{properties: {v: {x-type: file}, o: {properties: {f: {x-type: file}}}}}]}`, `[[properties o default f] [properties v default]]`},
+		{"in then", `{properties: {v: {default: a.yaml}}, if: {required: [v]}, then: {properties: {v: {x-type: file}}}}`, `[[properties v default]]`},
+		{"in patternProperties", `{properties: {v: {default: a.yaml}, w: {default: b.yaml}}, patternProperties: {"^v": {x-type: file}}}`, `[[properties v default]]`},
+		{"on the map above", `{default: {v: a.yaml}, allOf: [{properties: {v: {x-type: file}}}]}`, `[[default v]]`},
+		{"in the items of a list", `{properties: {l: {default: [a.yaml, b.yaml]}}, allOf: [{properties: {l: {items: {x-type: file}}}}]}`, `[[properties l default 0] [properties l default 1]]`},
+		{"a credential in another branch", `{properties: {v: {default: a.yaml}}, allOf: [{properties: {v: {x-type: file}}}, {properties: {v: {x-type: credential}}}]}`, `[]`},
+		{"of another property", `{properties: {v: {default: a.yaml}}, allOf: [{properties: {w: {x-type: file}}}]}`, `[]`},
+	} {
+		schema, _ := configNode(t, c.schema).Plain()
+		got := DefaultFileMarks(schema)
+		slices.SortFunc(got, slices.Compare)
+		if s := fmt.Sprint(got); s != c.want {
+			t.Errorf("%s: got %s, want %s", c.name, s, c.want)
+		}
 	}
 }

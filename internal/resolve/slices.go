@@ -120,7 +120,7 @@ func (r *Resolver) contractsOf(a *API, at time.Time) []*Contract {
 	if a.Gone {
 		return nil
 	}
-	return r.contractsAt(a.API, at)
+	return r.Granted(a.API, at)
 }
 
 // Next returns an API as it is resolved at the next boundary, without its

@@ -249,22 +249,33 @@ func (cs *ConfigSchema) DefaultFiles() ([][]string, error) {
 
 // DefaultFileMarks returns the locations in a configSchema as written,
 // valid or not, of the values in the default of each subschema, also in a
-// value of the wrong form or of a key that is not allowed, that its file
-// marks name in any branch, as FileMarks finds them, without those at
-// or below a credential.
+// value of the wrong form or of a key that is not allowed, that a file mark
+// may name, without those at or below a credential. The mark may stand in
+// any subschema that can apply to the same value, as for the credential
+// values, because the merged config decides which one does (spec 002, Files).
 func DefaultFileMarks(schema any) [][]string {
 	x := indexMarks(schema)
-	secrets := x.secrets()
+	secrets, files := x.secrets(), x.search("file")
 	var out [][]string
-	for _, n := range x.nodes(true) {
-		d, ok := n.m["default"]
-		if !ok {
-			continue
+	var walk func(v any, loc []string)
+	walk = func(v any, loc []string) {
+		if (files.tooMany || files.marked[locKey(loc)]) && !secrets.covers(loc) {
+			out = append(out, loc)
 		}
-		for _, p := range x.find(n.loc, d, "file") {
-			if p = slices.Concat(n.loc, []string{"default"}, p); !secrets.covers(p) {
-				out = append(out, p)
+		switch v := v.(type) {
+		case map[string]any:
+			for _, k := range slices.Sorted(maps.Keys(v)) {
+				walk(v[k], child(loc, k))
 			}
+		case []any:
+			for i, item := range v {
+				walk(item, child(loc, strconv.Itoa(i)))
+			}
+		}
+	}
+	for _, n := range x.nodes(true, "file") {
+		if d, ok := n.m["default"]; ok {
+			walk(d, child(n.loc, "default"))
 		}
 	}
 	return out

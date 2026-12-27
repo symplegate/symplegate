@@ -1031,6 +1031,12 @@ func (x *markIndex) find(at []string, v any, mark string) [][]string {
 				} else {
 					walk(child(at, "items"), item, child(loc, strconv.Itoa(i)))
 				}
+				if mark == "file" && len(prefix) > 0 { // merging can move an element
+					for j := range prefix {
+						walk(child(child(at, "prefixItems"), strconv.Itoa(j)), item, child(loc, strconv.Itoa(i)))
+					}
+					walk(child(at, "items"), item, child(loc, strconv.Itoa(i)))
+				}
 			}
 		}
 	}

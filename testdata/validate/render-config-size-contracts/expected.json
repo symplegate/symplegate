@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "apis.orders.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:orders default (in prod)"
+    },
+    {
+      "code": "RENDER_CONFIG_SIZE",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 13,
+      "column": 18,
+      "message": "apis.orders.policies[0].ref: the document that gateway main passes to policy acme is longer than 16 KiB on billing:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 6
+  }
+}

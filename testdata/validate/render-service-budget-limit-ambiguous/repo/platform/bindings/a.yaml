@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: a }
+spec:
+  reason: test
+  selector: {}
+  require: [{ ref: gwr-size-limit@1 }, { ref: gwr-size-limit@1 }]

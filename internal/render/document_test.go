@@ -38,12 +38,12 @@ func TestDocumentForm(t *testing.T) {
 		"{ b: 1, a: [2, 1], ä: 3, B: 4 }":                                              `{"B":4,"a":[2,1],"b":1,"\u00e4":3}`,
 		"{ on: 2027-06-01, off: yes, n: 0x10 }":                                        `{"n":16,"off":"yes","on":"2027-06-01"}`,
 	} {
-		if got := documentOf(newBuilder(), nil, config(t, text), func(*resolve.API) {}); got != `{"config":`+want+`,`+context+`}` {
+		if got := documentOf(testBuilder(), nil, config(t, text), func(*resolve.API) {}); got != `{"config":`+want+`,`+context+`}` {
 			t.Errorf("%s: got %s, want the config %s", text, got, want)
 		}
 	}
 	// A definition that takes no configuration.
-	if got := documentOf(newBuilder(), nil, config(t, "null"), func(*resolve.API) {}); !strings.HasPrefix(got, `{"config":{},`) {
+	if got := documentOf(testBuilder(), nil, config(t, "null"), func(*resolve.API) {}); !strings.HasPrefix(got, `{"config":{},`) {
 		t.Errorf("without a configuration: %s", got)
 	}
 }
@@ -67,7 +67,7 @@ func TestDocumentContracts(t *testing.T) {
 		{[]string{"credentialHashes", "contracts"}, contracts, `},"contracts":[{"client":"sales/orders:app","clientId":"app 1","plan":"gold","secretHashes":"${gwr:credential:sales.orders.app}","status":"active"},` +
 			`{"client":"sales:late","clientId":"late","plan":"basic","secretHashes":"${gwr:credential:sales.late}","status":"suspended"}]}`},
 	} {
-		b := newBuilder()
+		b := testBuilder()
 		if got := documentOf(b, test.needs, config(t, "{}"), test.change); !strings.HasSuffix(got, test.want) || b.err != nil {
 			t.Errorf("needs %v: got %s, want %s at the end, %v", test.needs, got, test.want, b.err)
 		}

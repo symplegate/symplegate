@@ -38,7 +38,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] Stages 1 to 5 with confirmation via statistics; `AGENT_ENVOY_UNAVAILABLE`, `AGENT_ENVOY_REJECTED`, `AGENT_ENVOY_TIMEOUT`
 - [ ] Rollback in reverse order, rejected digests
 - [ ] First apply without Envoy, later confirmation
-- [ ] Wasm modules by digest in the CNCF layout; validator data under `<group-path>/<digest>/`, never replaced in place
+- [ ] Wasm modules by digest in the CNCF layout; validator data under `<group-path>/@<digest>/`, never replaced in place
 - [ ] Removal of files no longer listed, unreferenced modules and unreferenced validator data directories
 
 ## Upgrades and versions

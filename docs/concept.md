@@ -706,7 +706,7 @@ Other tools work the same way. Kong's decK takes state files, directories and st
 | --- | --- |
 | Spec 001 | the layout is an example; loading by `--platform` and `--source`; findings as listed above; file references relative to the naming file; `--changed-files` by kind; `[path]` and `--platform <dir>` are gone, and `--context platform` only declares the inputs incomplete; `plan.md` and `tasks.md` follow with the implementation |
 | Spec 002 | an exemption from a platform rule is a platform resource from a platform input instead of a file below `platform/exemptions/`; `gwr explain` takes the inputs |
-| Spec 005 | `<path>` in `files/<group-path>/<digest>/<path>` is relative to the lowest directory that holds the document and every file it refers to |
+| Spec 005 | `<path>` in `files/<group-path>/@<digest>/<path>` is relative to the lowest directory that holds the document and every file it refers to |
 | Spec 007 | `keyless.trustedRoot` is relative to the environment's file |
 | Spec 008 | `--base` reads the same inputs below `<dir>`; `$ref` must stay inside the input instead of the group's `files/`; `gwr report` takes the inputs |
 | Spec 009 | field `wsdlVersion` for WSDL (proposal); `DOCUMENT_VERSION` no longer compares a directory name; `gwr document import --to <dir>` |
@@ -1067,7 +1067,7 @@ The first level covers V-01 and V-02, where the specs change often and the valid
 ```text
 /var/run/gwr/proc/gwr-oas-validation-1-0-0.sock   # OAS validator
 /var/run/gwr/proc/gwr-wsdl-validation-1-0-0.sock  # WSDL validator
-/etc/gwr/files/<group-path>/<digest>/...          # validator data, written by the agent
+/etc/gwr/files/<group-path>/@<digest>/...          # validator data, written by the agent
 ```
 
 As with Wasm, the agent writes the data first and only then the configuration that points to it. The validator watches this directory and loads new documents in advance. It never switches: the configuration of the route contains the path with the digest, so the route decides which version applies ([spec 010](../specs/010-validators/spec.md)).
@@ -1329,8 +1329,8 @@ Decided. All custom policies share one format, so the renderer needs one generic
 | --- | --- | --- |
 | Configuration | one JSON document with `config`, `context` and, on request, `contracts`, as `StringValue` in the plugin `configuration` | the same document in the gRPC `initial_metadata` |
 | Configuration of a route | an own variant of the filter on that route with the merged configuration; the module needs no logic for routes | the same |
-| Client context | `client_id` and `plan` from the filter state that `gwr-client-contract` sets as Wasm properties | the same filter state, sent with `request_attributes` |
-| Data files | – | path under `/etc/gwr/files/<group-path>/<digest>/` in the configuration |
+| Client context | `client_id` and `plan` from the filter state that `gwr-client-contract` sets as Wasm properties | the same filter state, sent with `request_attributes` and, for responses, `response_attributes` |
+| Data files | – | path under `/etc/gwr/files/<group-path>/@<digest>/` in the configuration |
 | Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same, optionally with a line `detail` that names place and rule (proposal, specs 003 and 010) |
 | Failure | always denied | `onFailure: deny` or `allow` |
 | Logging | JSON lines through the helper of the SDK, in Envoy's log | JSON lines through the library, on standard output |

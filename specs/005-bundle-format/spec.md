@@ -67,12 +67,12 @@ out/
 │   ├── rds/<route-config>.yaml    # one resource per file
 │   ├── ecds/<filter-config>.yaml  # one resource per file; not generated at present (spec 003)
 │   └── sds/<secret>.yaml          # one resource per file
-├── files/<group-path>/<digest>/<path>   # validator data referenced via x-type: file, also with x-from; <path>: see Validator data
+├── files/<group-path>/@<digest>/<path>   # validator data referenced via x-type: file, also with x-from; <path>: see Validator data
 └── schedule/<n>/envoy/...         # files that change at boundary n (see Schedule)
 ```
 
 - `envoy/` corresponds to `/etc/envoy/generated/` on the gateway, without the bootstrap (written from the workload) and without `wasm/` (fetched by the agent, see artifacts). `files/` corresponds to `/etc/gwr/files/` and holds only documents that a resolved policy uses; an OpenAPI document that only rulesets read (spec 008) stays out.
-- **Validator data:** a document goes into the bundle with every file it references, directly or indirectly (`$ref` in OpenAPI, `import` and `include` in WSDL and XSD). `<path>` is the path relative to the lowest directory that holds the document and every file it references, so relative references keep working and the bundle does not depend on how the configuration arranges its directories (spec 001). `<digest>` is the first 12 hex characters of the SHA-256 over one line per file, sorted by path byte by byte: the path, a NUL byte, the SHA-256 of the content as 64 lower-case hex characters, and a line feed (decided, Andreas, 2026-12-27). Changed content therefore gets a new path, and the configuration that points to it changes in the same bundle (spec 009).
+- **Validator data:** a document goes into the bundle with every file it references, directly or indirectly (`$ref` in OpenAPI, `import` and `include` in WSDL and XSD). `<path>` is the path relative to the lowest directory that holds the document and every file it references, so relative references keep working and the bundle does not depend on how the configuration arranges its directories (spec 001). `<digest>` is the first 12 hex characters of the SHA-256 over one line per file, sorted by path byte by byte: the path, a NUL byte, the SHA-256 of the content as 64 lower-case hex characters, and a line feed (decided, Andreas, 2026-12-27). The `@` in front of it cannot stand in the name of a group, so a file of the group `sales/orders` never has the path of one of the group `sales` (decided, Andreas, 2026-12-27). Changed content gets a new path, and the configuration that points to it changes in the same bundle (spec 009).
 - File names are the resource names. RDS, ECDS and SDS files hold exactly one resource each, because Envoy rejects such files with more than one (see concept, chapter 5 revisions).
 - **Names:** listeners, clusters, route configurations, virtual hosts and secrets, their `stat_prefix` and file names (without `.yaml`) use only `a-z`, `0-9` and `-`, so they appear unchanged in Envoy's statistic names, which the agent reads (spec 004). Names of routes are not restricted, because Envoy uses them in no statistic that the agent reads (decided, Andreas, 2026-12-26).
 - **File content:** every xDS file is a `DiscoveryResponse` with `resources` and without `version_info`. The agent sets `version_info` to a hash of the final content after substitution and uses it to confirm that Envoy took the file (spec 004).
@@ -99,7 +99,7 @@ out/
   "files": [
     { "path": "envoy/lds.yaml", "type": "lds", "sha256": "..." },
     { "path": "envoy/rds/billing.yaml", "type": "rds", "sha256": "..." },
-    { "path": "files/billing/9f2c4e1ab03d/openapi.yaml", "type": "data", "sha256": "..." }
+    { "path": "files/billing/@9f2c4e1ab03d/openapi.yaml", "type": "data", "sha256": "..." }
   ],
   "artifacts": [
     { "type": "wasm", "name": "gwr-client-contract",

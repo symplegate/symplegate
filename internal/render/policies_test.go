@@ -97,7 +97,7 @@ func TestFill(t *testing.T) {
 			policies(t, "", limit, size),
 		}
 	})
-	b := newBuilder()
+	b := testBuilder()
 	rc, slots, want := b.groupRoutes([]*resolve.API{a})
 	b.selfCheck(b.groupListener([]*resolve.API{a}, rc.Name, slots), rc, want)
 	if b.err != nil || rc.Name != "g" || slots != 32 {
@@ -147,7 +147,7 @@ func TestFillContractLimit(t *testing.T) {
 	a := api(func(a *resolve.API) {
 		a.Chains = []*resolve.Chain{policies(t, "/a", cors, limit), policies(t, "/b", limit), policies(t, "/c", cors), policies(t, "", cors)}
 	})
-	b := newBuilder()
+	b := testBuilder()
 	rc, slots, want := b.groupRoutes([]*resolve.API{a})
 	b.selfCheck(b.groupListener([]*resolve.API{a}, rc.Name, slots), rc, want)
 	if b.err != nil {
@@ -261,7 +261,7 @@ func TestSelfCheck(t *testing.T) {
 			rc.Name = "h"
 		}, "internal error: envoy/lds.yaml: resource g does not use the routes h"},
 	} {
-		b := newBuilder()
+		b := testBuilder()
 		a := api(func(a *resolve.API) {
 			both := []string{"a buffer { maxRequestBytes: 1 }", "b buffer { maxRequestBytes: 11 }"}
 			a.Chains = []*resolve.Chain{policies(t, "/x", both...), policies(t, "", both...)}
@@ -313,6 +313,21 @@ func TestSelfCheckDirections(t *testing.T) {
 	run = chain{Chain: c, parts: sequence(c), filters: []*core.TypedExtensionConfig{filters["b"], filters["log"]}}
 	if !runs(slots, order("b", "log"), nil, run) || runs(slots, order("log", "b"), nil, run) {
 		t.Error("wrong order on the response")
+	}
+}
+
+// The filter of a service has the name of its slot, under which the line of a
+// policy that fails looks for it.
+func TestSelfCheckServiceName(t *testing.T) {
+	c := readChains("a |")[0]
+	c.Instances[0].Adapter = schema.AdapterOf(model.TypeExtProc, "")
+	for name, want := range map[string]bool{"slot-01": true, "slot-02": false, "a": false} {
+		f := &core.TypedExtensionConfig{Name: name}
+		run := chain{Chain: c, parts: sequence(c), filters: []*core.TypedExtensionConfig{f}}
+		host := map[string]*anypb.Any{"slot-01": (&builder{}).pack("f", "r", &filterchain.FilterChainConfigPerRoute{FilterChain: &filterchain.FilterChain{Filters: run.filters}})}
+		if got := runs([]string{"slot-01", "slot-02"}, host, nil, run); got != want {
+			t.Errorf("a filter with the name %s in slot-01: %v", name, got)
+		}
 	}
 }
 
@@ -541,7 +556,7 @@ func TestSelfCheckCors(t *testing.T) {
 			h.Routes[2], h.Routes[3] = h.Routes[3], h.Routes[2]
 		}, problem + "holds the route g:a default preflight of g---a behind another one that could fit"},
 	} {
-		b := newBuilder()
+		b := testBuilder()
 		apis := []*resolve.API{corsAPI(t)}
 		rc, slots, want := b.groupRoutes(apis)
 		l := b.groupListener(apis, rc.Name, slots)
@@ -588,7 +603,7 @@ func TestPreflightOrder(t *testing.T) {
 		return c
 	}
 	names := func(chains ...*resolve.Chain) []string {
-		rc, _, _ := newBuilder().groupRoutes([]*resolve.API{api(func(a *resolve.API) { a.Chains = chains })})
+		rc, _, _ := testBuilder().groupRoutes([]*resolve.API{api(func(a *resolve.API) { a.Chains = chains })})
 		var out []string
 		for _, r := range rc.VirtualHosts[0].Routes[1:] {
 			out = append(out, strings.TrimPrefix(r.Name, "g:a "))

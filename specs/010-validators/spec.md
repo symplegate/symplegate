@@ -227,7 +227,7 @@ SOAP messages are sent with `POST`. Any other method is a violation, with one ex
 
 The package `internal/extproc` implements the service side of spec 003. A policy implements one function that receives the configuration, the request headers and the complete body, and returns a verdict. The library does the rest:
 
-- **Protocol:** collect the body, hold the answer to the headers until the verdict, return the body in pieces of 64 KiB, trailers (all spec 003).
+- **Protocol:** collect the body, hold the answer to the headers until the verdict, return the body in pieces of 64 KiB and, without trailers, its end as an empty piece of its own (all spec 003). A policy cannot send `StreamedImmediateResponse`, end the stream itself or answer the trailers before the headers and the body (spec 003, Custom policies) (decided, Andreas, 2026-12-27).
 - **Unchanged bodies keep their `Content-Length`.** In the mode `FULL_DUPLEX_STREAMED` Envoy removes `content-length` and sends the body chunked, which older SOAP servers may not accept (assessed). With `allow_content_length_header: true` the backend receives the same `Content-Length` as sent by the client (tested). Envoy warns that a wrong length can lead to request smuggling (documented, [ext_proc.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/ext_proc/v3/ext_proc.proto)). The renderer therefore sets it only for definitions without `modifies-body`, and for them the library offers no way to change the body. The library returns the collected bytes unchanged and does not touch `Content-Length` (decided, Andreas, 2026-12-27).
 - **`Expect: 100-continue`**, which .NET clients send, works: Envoy answers it before the service is called (tested).
 - **Configuration:** reads the JSON document from `x-gwr-config` (spec 003) and keeps it by its hash, so it is parsed once.
@@ -264,11 +264,11 @@ One number controls everything: the memory limit of the container. Spec 003 deci
 
 ### Documents
 
-- **Cache by path.** The configuration contains the path of the document, `/etc/gwr/files/<group-path>/<digest>/<path>`. A directory never changes (specs 005 and 009), so a loaded document stays valid as long as it exists, and a changed one has another path. There is no switching inside the service: the route decides which document applies, so a request never sees a mix of old and new.
+- **Cache by path.** The configuration contains the path of the document, `/etc/gwr/files/<group-path>/@<digest>/<path>`. A directory never changes (specs 005 and 009), so a loaded document stays valid as long as it exists, and a changed one has another path. There is no switching inside the service: the route decides which document applies, so a request never sees a mix of old and new.
 - **Loaded in advance.** Every 2 seconds the service looks for new directories and loads the documents of its type: files with `openapi` at the top level, or with the root element `wsdl:definitions`. The agent writes documents before the routes that use them (spec 004), so they are normally ready in time.
 - **Loaded on demand.** If a request arrives earlier, it waits within its `timeout`; several requests wait for one load.
 - **Removed** when the directory is gone and no request uses it.
-- **Restricted.** Only files below `/etc/gwr/files/` are read, references must stay inside the document's `<digest>` directory, and nothing is fetched from the network.
+- **Restricted.** Only files below `/etc/gwr/files/` are read, references must stay inside the document's `@<digest>` directory, and nothing is fetched from the network.
 - **A document that cannot be loaded** affects only the APIs that use it. The error is logged and visible in a metric, and loading is tried again after 60 seconds.
 
 The time to load a document depends on its size and structure (tested, small test machine):

@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: kind }
+spec:
+  reason: test
+  selector: {}
+  require: [{ ref: acme@1, config: { kind: file } }]
