@@ -4,9 +4,9 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 
 ## Decisions
 
-- [ ] (owner) License
+- [x] (owner) License: Apache License 2.0 (2026-12-27)
 - [ ] (owner) Name
-- [ ] (owner) Rights: no part belongs to an employer or a client, or their consent is in writing
+- [x] (owner) Rights: no part belongs to an employer or a client (2026-12-27)
 - [ ] (owner) Owner of the repository: organization or user account
 - [ ] (owner) History: keep it, or start a new repository
 - [ ] (owner) Sign-off on every commit

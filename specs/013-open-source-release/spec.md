@@ -6,7 +6,7 @@ Gatewright becomes an open-source project once the first runnable version with p
 
 Background: [docs/concept.md](../../docs/concept.md), section "Open-Source Project" of the platform wishlist, and open decision 8. The documentation site ([spec 012](../012-documentation-site/spec.md)) goes online with this release.
 
-Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Everything here is a proposal until he decides it. The license and the name are his decisions. Nothing is published by this spec; the repository stays private until he switches it.
+Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Everything else here is a proposal until he decides it; the name is his decision too. Nothing is published by this spec; the repository stays private until he switches it.
 
 Statements are marked. **Tested** means checked on 2026-12-27 with the tool named. **Documented** refers to the documentation, the license text or the source of a project. **Assessed** is neither. The assessments of trademark and copyright law are not legal advice.
 
@@ -14,7 +14,7 @@ Statements are marked. **Tested** means checked on 2026-12-27 with the tool name
 
 | ID | Requirement | Covered here | Phase |
 | --- | --- | --- | --- |
-| F-01 | One open-source license for the whole repository, with `LICENSE` and `NOTICE` in its root | License | MVP |
+| F-01 | One open-source license for the whole repository, with `LICENSE` and `NOTICE` in its root | License | MVP (license decided, Andreas, 2026-12-27) |
 | F-02 | Every release artifact carries the licenses of the third-party code it contains | Third-party code | MVP |
 | F-03 | CI fails if a dependency has a license that is not on the allowed list | Third-party code | MVP |
 | F-04 | Rules for contributions in `CONTRIBUTING.md`; every commit is signed off | Contributions | MVP |
@@ -54,9 +54,9 @@ Tested, with Git and the GitHub API:
 
 ## License
 
-### Proposal: Apache License 2.0
+### Decided: Apache License 2.0
 
-The whole repository is under the Apache License 2.0: code, schemas, catalog, documentation and specs.
+Decided (Andreas, 2026-12-27): Gatewright is published under the Apache License 2.0. Proposal: it covers the whole repository, that is code, schemas, catalog, documentation and specs.
 
 - **It is the license of everything around Gatewright.** Envoy is under it (documented, its `LICENSE` and `NOTICE`). So are 9 of the 13 modules that `gwr` links; the other 4 are under BSD licenses (tested, see Third-party code). A company that has approved Envoy's license has approved this one.
 - **It grants patent rights.** Every contributor licenses the patents that the contribution needs, and loses that license by suing over the work (documented, section 3). A gateway runs inside companies, and their legal departments ask for this. The MIT license has no such clause.
@@ -66,7 +66,7 @@ The whole repository is under the Apache License 2.0: code, schemas, catalog, do
 
 Accepted drawback: anyone may build a closed product or a hosted service from Gatewright and give nothing back.
 
-### Not chosen
+### Rejected
 
 | License | What speaks for it | Why not |
 | --- | --- | --- |
@@ -78,6 +78,8 @@ Accepted drawback: anyone may build a closed product or a hosted service from Ga
 All four are compatible with the dependencies (assessed).
 
 ### What the license needs in the repository
+
+Proposal.
 
 - `LICENSE`: the unchanged text of the Apache License 2.0.
 - `NOTICE`: the name of the project and the line `Copyright 2026 The Gatewright Authors`. Git records who the authors are. Whoever redistributes Gatewright must pass the file on (documented, section 4).
@@ -122,11 +124,9 @@ Rules:
 
 ### Rights to the code
 
-Two questions that only Andreas can answer, and one note:
-
-1. **Was any part written as part of a job or for a client?** Then the employer or client holds the rights of use and must agree to the license in writing (assessed: in Germany, § 69b UrhG gives the employer the economic rights to software an employee writes in the course of the job).
-2. **Do the examples come from real systems?** The tree names only invented hosts (`*.internal`, `example.com`) and addresses at `example.com` (tested with `git grep`). The description of BiPRO in spec 010 rests on an interface that an insurer published.
-3. **Code written with a language model.** Most of the code was written with Claude Code and reviewed by Andreas. Whether such text is protected by copyright is unsettled (assessed). The license grants whatever rights exist, so this does not block the release.
+- **No employer or client holds rights.** Andreas wrote Gatewright in his own time, not as part of a job and not for a client (Andreas, 2026-12-27). The question matters because an employer holds the economic rights to software an employee writes in the course of the job (assessed: in Germany, § 69b UrhG).
+- **The examples are invented.** The tree names only invented hosts (`*.internal`, `example.com`) and addresses at `example.com` (tested with `git grep`). The description of BiPRO in spec 010 rests on an interface that an insurer published.
+- **Code written with a language model.** Most of the code was written with Claude Code and reviewed by Andreas. Whether such text is protected by copyright is unsettled (assessed). The license grants whatever rights exist, so this does not block the release.
 
 ## Name
 
@@ -146,7 +146,7 @@ Tested on 2026-12-27. The sources are the registers and registries themselves.
 | GitHub, organization `gatewright` | taken since 2026-06-29; no public repository, no public member |
 | `gatewright.com` | an IT and R&D services firm in San Francisco: cloud and platform engineering, AI. Registered 2025-06-19. |
 | `gatewright.app` | registered 2026-12-20 |
-| `gatewright.org` | registered 2026-12-21 through united-domains. The API group and the error types of Gatewright use it. Who holds it is not public. |
+| `gatewright.org` | registered 2026-12-21 through united-domains. The API group and the error types of Gatewright use it. It belongs to Andreas (confirmed 2026-12-27). |
 | `gatewright.dev`, `.io`, `.net`, `.de` | not registered. The npm package names `gatewright.dev` as its site. |
 | PyPI, crates.io, RubyGems, Hex, pub.dev | no package `gatewright` |
 
@@ -282,8 +282,8 @@ Set by the owner; not code. Proposal:
 
 ## Order of the steps
 
-1. Decide the license, the name and the owner.
-2. Answer the two questions on rights.
+1. Decide the license (done), the name and the owner.
+2. Confirm the rights to the code (done).
 3. If the name changes: register the domain, create the organization, rename in one commit.
 4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the CI jobs for sign-off, licenses and secrets.
 5. Reach the first runnable version with policies (open decision 8).
@@ -317,11 +317,8 @@ They follow the decisions and are not part of this pull request.
 
 ## Open questions
 
-1. **License.** Apache 2.0, as proposed?
-2. **Name.** Keep Gatewright, or choose a new name before the release? If new: which?
-3. **Rights.** Is any part work for an employer or a client?
-4. **`gatewright.org`.** Is the domain yours? The same question arises for the new name.
-5. **Owner.** An organization, as proposed, or the user account?
-6. **History.** Keep it, as proposed, or start a new repository?
-7. **Sign-off.** Require it, as proposed? It adds a step for every contributor.
-8. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports?
+1. **Name.** Keep Gatewright, or choose a new name before the release? If new: which? Andreas is undecided (2026-12-27). `gatewright.org` is his, so the API group is safe if the name stays.
+2. **Owner.** An organization, as proposed, or the user account?
+3. **History.** Keep it, as proposed, or start a new repository?
+4. **Sign-off.** Require it, as proposed? It adds a step for every contributor.
+5. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports?
