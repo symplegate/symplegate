@@ -281,9 +281,9 @@ func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain
 	}
 	var out []*resolve.Problem
 	m := render.Model{Gateway: p.Gateway, Environment: ix.Environments[ix.Env], File: packed}
-	if m.Environment != nil && render.DocumentTooLong(m, a, c, i) {
+	if level, known := gateway.StatedLogLevel(p.Gateway, i.Definition.ID.Name); known && m.Environment != nil && render.DocumentTooLong(m, a, c, i) {
 		at := apis("the document for definition " + i.Definition.ID.Name + "@" + i.Definition.ID.Version + " is longer than 16 KiB")
-		if level := gateway.StatedLogLevel(p.Gateway, i.Definition.ID.Name); level.Set() {
+		if level.Set() {
 			at.Parts = append(at.Parts, level.Node)
 		}
 		out = append(out, problem(codeRenderConfigSize, i.Entries[0], "the document that gateway "+p.ID.Name+" passes to policy "+i.ID+" is longer than 16 KiB", at))

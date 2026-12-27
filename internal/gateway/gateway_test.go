@@ -244,4 +244,24 @@ func TestLogLevel(t *testing.T) {
 			t.Errorf("got %s and %s, want %s and %s", probe, other, test.probe, test.other)
 		}
 	}
+	// A value that a finding leaves out leaves the level open, but not for a
+	// definition with a level of its own.
+	unknown := model.Value[string]{Node: &source.Node{}, Unknown: true}
+	entry := model.Value[map[string]model.Value[string]]{V: map[string]model.Value[string]{"probe": unknown}, Node: &source.Node{}}
+	for name, test := range map[string]struct {
+		g            *model.Gateway
+		probe, other bool
+	}{
+		"nothing stated":     {&model.Gateway{}, true, true},
+		"logging":            {&model.Gateway{Logging: model.Value[*model.Logging]{Unknown: true}}, false, false},
+		"the level":          {logging(&model.Logging{Level: unknown, Policies: policies}), true, false},
+		"an entry":           {logging(&model.Logging{Level: text("error"), Policies: entry}), false, true},
+		"the map of entries": {logging(&model.Logging{Level: text("error"), Policies: model.Value[map[string]model.Value[string]]{Unknown: true}}), false, false},
+	} {
+		_, probe := StatedLogLevel(test.g, "probe")
+		_, other := StatedLogLevel(test.g, "other")
+		if probe != test.probe || other != test.other {
+			t.Errorf("%s: known = %v and %v, want %v and %v", name, probe, other, test.probe, test.other)
+		}
+	}
 }
