@@ -1,0 +1,45 @@
+command: gwr explain
+use:
+- gwr explain <group-path>:<api> [<method> <path>] --env <env>[,<env>]... --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]... [--context repository|platform]
+- gwr explain --binding <name> | --binding <group-path>:<name> [--env <env>[,<env>]...] --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]... [--context repository|platform] [flags]
+short: Show the policies of an API and where they come from, or the APIs that a binding matches
+options:
+- name: binding
+  type: string
+  repeatable: false
+  usage: 'list the APIs that this binding matches: <name> of the platform, or <group-path>:<name>'
+- name: context
+  type: string
+  repeatable: false
+  default: repository
+  usage: repository, or platform if the inputs hold only part of the groups
+- name: env
+  type: string
+  repeatable: true
+  usage: an environment to show; comma-separated, repeatable; required for an API, by default every one with --binding
+- name: file
+  shorthand: f
+  type: string
+  repeatable: true
+  usage: a file with resources to use in place of those with the same identity, or - for standard input; repeatable
+- name: format
+  type: string
+  repeatable: false
+  default: text
+  usage: 'output format: text or json'
+- name: now
+  type: string
+  repeatable: false
+  usage: 'reference date as YYYY-MM-DD (default: today in UTC)'
+- name: platform
+  type: string
+  repeatable: true
+  usage: a file or directory with platform resources; repeatable, at least one
+- name: slices
+  type: bool
+  repeatable: false
+  usage: show every time slice from the reference date on instead of the changes
+- name: source
+  type: string
+  repeatable: true
+  usage: a file or directory with groups, overrides and contracts, as [<group-path>=]<path>; repeatable

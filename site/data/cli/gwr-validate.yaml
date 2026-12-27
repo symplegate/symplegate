@@ -1,0 +1,52 @@
+command: gwr validate
+use:
+- gwr validate --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]... [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--changed-files <file> | --changed-files -] [--context repository|platform] [--base <dir>] [flags]
+short: Check a configuration against the resource model
+options:
+- name: base
+  type: string
+  repeatable: false
+  usage: a directory with the state before the change
+- name: changed-files
+  type: string
+  repeatable: true
+  usage: a file with the changed paths, one per line, or - for standard input; check what they affect
+- name: context
+  type: string
+  repeatable: false
+  default: repository
+  usage: repository, or platform if the inputs hold only part of the groups
+- name: env
+  type: string
+  repeatable: true
+  usage: merge and check only this environment; comma-separated, repeatable
+- name: file
+  shorthand: f
+  type: string
+  repeatable: true
+  usage: a file with resources to check in place of those with the same identity, or - for standard input; repeatable
+- name: format
+  type: string
+  repeatable: false
+  default: text
+  usage: 'output format: text, json or junit'
+- name: group
+  type: string
+  repeatable: true
+  usage: check the resources of a group, its subgroups and the contracts for their APIs; comma-separated, repeatable
+- name: now
+  type: string
+  repeatable: false
+  usage: 'validation date as YYYY-MM-DD (default: today in UTC)'
+- name: platform
+  type: string
+  repeatable: true
+  usage: a file or directory with platform resources; repeatable, at least one
+- name: source
+  type: string
+  repeatable: true
+  usage: a file or directory with groups, overrides and contracts, as [<group-path>=]<path>; repeatable
+- name: strict
+  type: bool
+  repeatable: false
+  usage: treat warnings as errors for the exit code

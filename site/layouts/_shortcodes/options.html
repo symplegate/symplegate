@@ -1,0 +1,38 @@
+{{- /*
+  Shows the options of a command as a table: option, type, default and
+  description, sorted by name, without --help:
+
+    {{< options "gwr-validate" >}}
+
+  The argument names a file of data/cli without .yaml, which make site-data
+  writes from the commands of gwr. A name without a file fails the build.
+*/ -}}
+{{- $name := .Get 0 | default "" -}}
+{{- if not $name -}}
+  {{- errorf "options needs the name of a command, such as gwr-validate (%s)" .Position -}}
+{{- end -}}
+{{- $cmd := index (site.Data.cli | default dict) $name -}}
+{{- if not $cmd -}}
+  {{- errorf "options %q: there is no data/cli/%s.yaml; run make site-data (%s)" $name $name .Position -}}
+{{- end -}}
+{{- with $cmd.options -}}
+<div class="gwr-options">
+<table>
+  <thead>
+    <tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr>
+  </thead>
+  <tbody>
+    {{- range . }}
+    <tr>
+      <td><code>--{{ .name }}</code>{{ with .shorthand }}, <code>-{{ . }}</code>{{ end }}</td>
+      <td>{{ .type }}{{ if .repeatable }}, repeatable{{ end }}</td>
+      <td>{{ with .default }}<code>{{ . }}</code>{{ end }}</td>
+      <td>{{ .usage }}</td>
+    </tr>
+    {{- end }}
+  </tbody>
+</table>
+</div>
+{{- else -}}
+<p>The command has no options but <code>--help</code>.</p>
+{{- end -}}

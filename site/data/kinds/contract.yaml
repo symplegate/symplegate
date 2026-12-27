@@ -1,0 +1,77 @@
+kind: Contract
+apiVersion: gatewright.org/v1alpha1
+description: 'Grants one client access to one API with one plan. A contract has no name: its client and api identify it.'
+levels:
+- path: ''
+  fields:
+  - name: apiVersion
+    type:
+    - text: '"gatewright.org/v1alpha1"'
+    required: true
+    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+  - name: kind
+    type:
+    - text: '"Contract"'
+    required: true
+    description: 'The kind of the resource: Contract.'
+  - name: metadata
+    type:
+    - text: object
+      level: metadata
+    required: false
+    description: Labels of the contract. A contract has no name.
+  - name: spec
+    type:
+    - text: object
+      level: spec
+    required: true
+    description: The client, the API and the plan, and the terms of the access.
+- path: metadata
+  fields:
+  - name: labels
+    type:
+    - text: map of string
+    required: false
+    description: Labels for information, key to value. Selectors do not read them.
+- path: spec
+  fields:
+  - name: client
+    type:
+    - text: string
+    required: true
+    description: The client that gets access, as <group-path>:<name>, such as sales/orders:orders-app.
+  - name: api
+    type:
+    - text: string
+    required: true
+    description: The API that the client may call, as <group-path>:<name>, such as billing:invoices. The contract belongs to the group of the API.
+  - name: plan
+    type:
+    - text: string
+    required: true
+    description: The name of a plan of the API. Its rate limit applies to the client.
+  - name: environments
+    type:
+    - text: list of string
+    required: false
+    description: 'The environments in which the contract grants access, such as [test, prod]: wherever the API exists without the field, nowhere with [].'
+  - name: expires
+    type:
+    - text: string
+    required: false
+    description: The last day of access, as YYYY-MM-DD in UTC. gwr validate warns from 30 days before it.
+  - name: suspended
+    type:
+    - text: boolean
+    required: false
+    description: Whether access is suspended for a time, false by default. With true, the gateway answers the client with 403 contract_suspended, and reason is required.
+  - name: reason
+    type:
+    - text: string
+    required: false
+    description: 'Why the client has access, or why the contract is suspended. suspended: true needs it.'
+  - name: overrides
+    type:
+    - text: object
+    required: false
+    description: 'Settings of the rate limit for this client in place of those of the plan, such as { requests: 250 }. Each key is a setting of the gwr-rate-limit policy.'

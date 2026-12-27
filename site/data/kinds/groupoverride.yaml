@@ -1,0 +1,319 @@
+kind: GroupOverride
+apiVersion: gatewright.org/v1alpha1
+description: The values of a group that differ in one environment. It changes values that the group sets, but adds no client, API or plan.
+levels:
+- path: ''
+  fields:
+  - name: apiVersion
+    type:
+    - text: '"gatewright.org/v1alpha1"'
+    required: true
+    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+  - name: kind
+    type:
+    - text: '"GroupOverride"'
+    required: true
+    description: 'The kind of the resource: GroupOverride.'
+  - name: metadata
+    type:
+    - text: object
+      level: metadata
+    required: true
+    description: The group and the environment that the override is for. An override has no name of its own.
+  - name: spec
+    type:
+    - text: object
+      level: spec
+    required: true
+    description: The values that differ in this environment, in the structure of a group's spec without bindings, exemptions and rulesets. Maps merge, other values replace those of the group, and a list keeps its length.
+- path: metadata
+  fields:
+  - name: group
+    type:
+    - text: string
+    required: true
+    description: The group path of the group that the override changes, such as sales/orders.
+  - name: environment
+    type:
+    - text: string
+    required: true
+    description: The name of the environment in which the values apply, such as prod.
+  - name: labels
+    type:
+    - text: map of string
+    required: false
+    description: Labels for information, key to value. Selectors do not read them.
+- path: spec
+  fields:
+  - name: owner
+    type:
+    - text: string
+    required: false
+    description: The e-mail address of the team that owns the group, without a display name, such as team-billing@example.com. A top-level group needs one; a subgroup without one inherits the owner of the group above.
+  - name: clients
+    type:
+    - text: map of object
+      level: spec.clients.<name>
+    required: false
+    description: 'The clients of the group, keyed by name: its applications that call APIs. A contract grants a client access to an API.'
+  - name: apis
+    type:
+    - text: map of object
+      level: spec.apis.<name>
+    required: false
+    description: The APIs that the group provides, keyed by name. An incompatible version is an API of its own, with the suffix -v<number>, such as invoices-v2.
+  - name: policies
+    type:
+    - text: map of object
+      level: spec.policies.<name>
+    required: false
+    description: 'Named policies of the group, keyed by name, each with the fields of a Policy''s spec. A policy entry with policy: <name>, in this group or a group below it, uses one.'
+- path: spec.clients.<name>
+  fields:
+  - name: clientId
+    type:
+    - text: string
+    required: false
+    description: The ID that the client sends to the gateway. It defaults to the name of the client and must be unique across all groups.
+  - name: credential
+    type:
+    - text: object
+      level: spec.clients.<name>.credential
+    required: false
+    description: Where the client's credential lies in the environment's secret store. An override can set it for one environment, also where group.yaml has none.
+- path: spec.clients.<name>.credential
+  fields:
+  - name: path
+    type:
+    - text: string
+    required: false
+    description: The path of the credential, relative to the pathPrefix of the secret store. The default is <group-path>/<client>, such as sales/orders/orders-app.
+  - name: version
+    type:
+    - text: integer
+    required: false
+    description: The version of the credential in a vault secret store, 1 or more. It pins the credential, so a rotation takes a commit.
+- path: spec.apis.<name>
+  fields:
+  - name: description
+    type:
+    - text: string
+    required: false
+    description: What the API does, in one or two sentences.
+  - name: docs
+    type:
+    - text: string
+    required: false
+    description: The https URL of the documentation for people who use the API, at most 2048 characters. For an API with a lifecycle, the gateway sends it in a Link header.
+  - name: openapi
+    type:
+    - text: string
+    required: false
+    description: The path of the API's OpenAPI document, in YAML or JSON, relative to the file that sets it. An API has at most one of openapi and wsdl.
+  - name: wsdl
+    type:
+    - text: string
+    required: false
+    description: The path of the API's WSDL document, relative to the file that sets it. An API has at most one of openapi and wsdl.
+  - name: wsdlVersion
+    type:
+    - text: string
+    required: false
+    description: The version of the WSDL document, such as 1.4.2, because WSDL has no version field of its own. It needs wsdl.
+  - name: environments
+    type:
+    - text: list of string
+    required: false
+    description: 'The environments in which the API exists, such as [test]: all without the field, none with []. An override cannot change it.'
+  - name: lifecycle
+    type:
+    - text: object
+      level: spec.apis.<name>.lifecycle
+    required: false
+    description: 'The end of the API, announced to callers in response headers: the day it is deprecated, its last day and its successor. An override cannot change it.'
+  - name: host
+    type:
+    - text: string
+    required: false
+    description: 'The host name that callers use for the API, such as invoices.example.com: lower case, without port, at most 253 characters. No two APIs share a host.'
+  - name: upstream
+    type:
+    - text: string
+    required: false
+    description: 'The URL of the backend: http or https, a host, an optional port and an optional path. The path goes in front of the path of each request, so /api/v1 turns /invoices/7 into /api/v1/invoices/7.'
+  - name: hostHeader
+    type:
+    - text: '"rewrite"'
+    - text: '"preserve"'
+    required: false
+    description: 'The Host header that the backend gets: with rewrite, the default, the host of the upstream; with preserve, the host that the client sent. With rewrite, x-forwarded-host carries the original host.'
+  - name: upstreamTls
+    type:
+    - text: object
+      level: spec.apis.<name>.upstreamTls
+    required: false
+    description: 'How the gateway connects to an https backend: the certificate it presents and the CA certificates it trusts. Only with an https upstream.'
+  - name: labels
+    type:
+    - text: map of string
+    required: false
+    description: 'Labels of the API, such as exposure: partner, that the selectors of bindings and gateways match. The prefix gatewright.org/ is reserved for the built-in labels.'
+  - name: plans
+    type:
+    - text: map of object
+      level: spec.apis.<name>.plans.<name>
+    required: false
+    description: The plans of the API, keyed by name. A contract gives a client one plan, whose rate limit applies to that client.
+  - name: policies
+    type:
+    - text: list of object
+      level: spec.apis.<name>.policies[]
+    required: false
+    description: The policy entries of the API, in order. They apply to every route of the API and to its default route.
+  - name: routes
+    type:
+    - text: list of object
+      level: spec.apis.<name>.routes[]
+    required: false
+    description: The routes of the API that need policies of their own. A request takes the route with the longest matching path, and the default route if none matches.
+- path: spec.apis.<name>.lifecycle
+  fields:
+  - name: deprecated
+    type:
+    - text: string
+    required: false
+    description: The first day on which the API is deprecated, as YYYY-MM-DD; it may lie in the future. The gateway sends it in the Deprecation header.
+  - name: sunset
+    type:
+    - text: string
+    required: false
+    description: The last day on which the API is available, as YYYY-MM-DD, not before deprecated. The gateway sends it in the Sunset header.
+  - name: successor
+    type:
+    - text: string
+    required: false
+    description: The name of the API in the same group that replaces this one, such as invoices-v2. The gateway links to its host in a Link header.
+  - name: afterSunset
+    type:
+    - text: '"keep"'
+    - text: '"gone"'
+    required: false
+    description: 'What the gateway does after the sunset: with keep, the default, the API works as before; with gone, every request gets 410.'
+- path: spec.apis.<name>.upstreamTls
+  fields:
+  - name: clientCertificate
+    type:
+    - text: object
+      level: spec.apis.<name>.upstreamTls.clientCertificate
+    required: false
+    description: The certificate and key that the gateway presents to the backend for mutual TLS, from the environment's secret store.
+  - name: ca
+    type:
+    - text: string
+    required: false
+    description: The path of a PEM file with the CA certificates that the backend's certificate must chain to, relative to the file that sets it. Only these CAs are trusted then, not the public ones.
+- path: spec.apis.<name>.upstreamTls.clientCertificate
+  fields:
+  - name: credential
+    type:
+    - text: string
+    required: false
+    description: The path of the certificate and key in the secret store, relative to its pathPrefix.
+  - name: version
+    type:
+    - text: integer
+    required: false
+    description: The version of the certificate and key in a vault secret store, 1 or more, which pins them. An override can set it, also where group.yaml does not.
+- path: spec.apis.<name>.plans.<name>
+  fields:
+  - name: rateLimit
+    type:
+    - text: object
+    required: false
+    description: 'The rate limit for each client with this plan, in the settings of the gwr-rate-limit policy, such as { requests: 100, per: 1s }.'
+- path: spec.apis.<name>.policies[]
+  fields:
+  - name: ref
+    type:
+    - text: string
+    required: false
+    description: The policy definition to use, as <name>@<major> for its highest version with that major, or <name>@<major>.<minor>.<patch> for exactly that version.
+  - name: policy
+    type:
+    - text: string
+    required: false
+    description: The name of a named policy to use. gwr looks for it in the group of the entry, then in the groups above it, then on the platform; an entry in a platform resource looks only on the platform.
+  - name: config
+    type:
+    - text: object
+    required: false
+    description: The settings of the policy, checked against the configSchema of its definition. A value that a higher level sets can change only as x-merge in the configSchema allows.
+  - name: directions
+    type:
+    - text: list of "request" or "response"
+    required: false
+    description: The directions in which the policy runs, a subset of those of its definition or named policy. Without it, or with [], all of them.
+  - name: id
+    type:
+    - text: string
+    required: false
+    description: Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with gwr-.
+  - name: phase
+    type:
+    - text: string
+    - text: object
+      level: spec.apis.<name>.policies[].phase
+    required: false
+    description: A phase, which only a platform binding may set. In an API, a route or a replacement it is an error.
+- path: spec.apis.<name>.policies[].phase
+  fields:
+  - name: request
+    type:
+    - text: string
+    required: false
+    description: 'The phase on the request: pre-auth, auth, post-auth, custom or pre-upstream.'
+  - name: response
+    type:
+    - text: string
+    required: false
+    description: 'The phase on the response: post-upstream, custom or pre-client.'
+- path: spec.apis.<name>.routes[]
+  fields:
+  - name: path
+    type:
+    - text: string
+    required: true
+    description: The path prefix of the route, such as /invoices. It matches /invoices and /invoices/7, not /invoicesx.
+  - name: methods
+    type:
+    - text: list of string
+    required: false
+    description: The HTTP methods of the route, such as [GET, POST]. Without it, the route takes every method.
+  - name: policies
+    type:
+    - text: list of object
+      level: spec.apis.<name>.policies[]
+    required: false
+    description: The policy entries of the route, in addition to those of the API.
+  - name: drop
+    type:
+    - text: list of string
+    required: false
+    description: The ids of the API's policies that the route leaves out, such as gwr-jwt; policies that a binding requires stay. An override cannot change the list.
+- path: spec.policies.<name>
+  fields:
+  - name: ref
+    type:
+    - text: string
+    required: false
+    description: The policy definition that the policy uses, as <name>@<major> for its highest version with that major, or <name>@<major>.<minor>.<patch> for exactly that version.
+  - name: config
+    type:
+    - text: object
+    required: false
+    description: The settings of the policy, checked against the configSchema of its definition. Entries that use the policy cannot change them.
+  - name: directions
+    type:
+    - text: list of "request" or "response"
+    required: false
+    description: The directions in which the policy runs, a subset of those of its definition. Without it, or with [], all of them; an entry that uses the policy can name fewer.

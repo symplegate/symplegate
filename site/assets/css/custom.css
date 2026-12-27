@@ -1,0 +1,134 @@
+/* The use lines of the shortcode synopsis wrap between words with a
+   hanging indent, so a long line needs no scrolling and each use line
+   starts at the left. */
+.gwr-synopsis pre {
+  white-space: normal;
+}
+
+.gwr-synopsis .gwr-use {
+  display: block;
+  padding-left: 4ch;
+  text-indent: -4ch;
+}
+
+.gwr-synopsis .gwr-use > span {
+  white-space: nowrap;
+}
+
+/* The tables of the shortcodes options and fields. On a wide screen a name
+   stays on one line and the description gets room; a table wider than the
+   page scrolls inside its box, as Hextra sets it. */
+.gwr-options td:first-child,
+.gwr-options td:nth-child(2),
+.gwr-fields td:first-child code {
+  white-space: nowrap;
+}
+
+.gwr-options td:last-child,
+.gwr-fields td:last-child {
+  min-width: 12rem;
+}
+
+/* On a narrow screen every row becomes a box of its cells, one below the
+   other, each but the name and the description with its column as a label,
+   so nothing scrolls sideways. The cells keep Hextra's borders and colors. */
+@media (max-width: 767px) {
+  .gwr-options :is(table, tbody, tr, td),
+  .gwr-fields :is(table, tbody, tr, td) {
+    display: block;
+  }
+
+  .gwr-options thead,
+  .gwr-fields thead,
+  .gwr-options td:empty,
+  .gwr-fields td:empty {
+    display: none;
+  }
+
+  .gwr-options tr,
+  .gwr-fields tr {
+    border: 0;
+  }
+
+  .gwr-options tr + tr,
+  .gwr-fields tr + tr {
+    margin-top: 0.75rem;
+  }
+
+  .gwr-options td + td,
+  .gwr-fields td + td {
+    border-top: 0;
+  }
+
+  .gwr-options td:last-child,
+  .gwr-fields td:last-child {
+    min-width: 0;
+  }
+
+  .gwr-options td:nth-child(2)::before,
+  .gwr-fields td:nth-child(2)::before {
+    content: "Type: ";
+    font-weight: 600;
+  }
+
+  .gwr-options td:nth-child(3)::before,
+  .gwr-fields td:nth-child(4)::before {
+    content: "Default: ";
+    font-weight: 600;
+  }
+
+  .gwr-fields td:nth-child(3)::before {
+    content: "Required: ";
+    font-weight: 600;
+  }
+}
+
+/* The children of a section page: each title with its description. */
+.gwr-children span {
+  display: block;
+  opacity: 0.8;
+}
+
+/* The home page below the hero (spec 012, Layout). Hextra's home is a flex
+   column that sizes its children to their content, so each part takes the
+   full width and may shrink below the width of a code block. */
+.gwr-home-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 3rem;
+}
+
+.gwr-home-api,
+.gwr-home-steps {
+  align-self: stretch;
+  min-width: 0;
+}
+
+.gwr-home-api {
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+  margin: 4rem 0 1rem;
+}
+
+.gwr-home-api > div {
+  min-width: 0;
+}
+
+.gwr-home-api p {
+  margin-bottom: 1rem;
+  font-size: 1.125rem;
+}
+
+.gwr-home-steps h2 {
+  margin: 3rem 0 1.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  .gwr-home-api {
+    grid-template-columns: 3fr 2fr;
+  }
+}

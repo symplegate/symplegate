@@ -1,0 +1,172 @@
+kind: Exemption
+apiVersion: gatewright.org/v1alpha1
+description: Exempts one API from a policy that a binding requires or forbids, until a date. With rule instead of ref, it exempts an API or a client from a rule of a ruleset.
+levels:
+- path: ''
+  fields:
+  - name: apiVersion
+    type:
+    - text: '"gatewright.org/v1alpha1"'
+    required: true
+    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+  - name: kind
+    type:
+    - text: '"Exemption"'
+    required: true
+    description: 'The kind of the resource: Exemption.'
+  - name: metadata
+    type:
+    - text: object
+      level: metadata
+    required: true
+    description: The name of the exemption, and its labels.
+  - name: spec
+    type:
+    - text: object
+      level: spec
+    required: true
+    description: What the exemption covers, what it does, until when and why.
+- path: metadata
+  fields:
+  - name: name
+    type:
+    - text: string
+    required: true
+    description: 'The name of the resource, unique among those of its kind: lower-case letters, digits and hyphens, at most 63 characters.'
+  - name: labels
+    type:
+    - text: map of string
+    required: false
+    description: Labels for information, key to value. Selectors do not read them; they match the labels of APIs.
+- path: spec
+  fields:
+  - name: ref
+    type:
+    - text: string
+    required: false
+    description: The policy definition to exempt from, by its name without a version, such as gwr-client-contract. Needs mode.
+  - name: rule
+    type:
+    - text: string
+    required: false
+    description: The rule of a ruleset to exempt from instead of a policy, as <ruleset>/<rule>. Such an exemption has no effect on policies.
+  - name: binding
+    type:
+    - text: string
+    required: false
+    description: 'Limits the exemption to one binding of its level, by name: a platform binding for a platform exemption, a binding of its own group for a group exemption.'
+  - name: scope
+    type:
+    - text: object
+      level: spec.scope
+    required: true
+    description: 'What the exemption covers: exactly one of api and client, and with api, if needed, only some of its routes.'
+  - name: environments
+    type:
+    - text: list of string
+    required: false
+    description: The environments in which the exemption applies. Without it, all of them, and [] is none.
+  - name: mode
+    type:
+    - text: '"skip"'
+    - text: '"replace"'
+    - text: '"allow"'
+    required: false
+    description: 'What the exemption does: skip removes the policy that a binding requires, replace puts the replacement in its place, and allow lifts what a binding forbids.'
+  - name: replacement
+    type:
+    - text: object
+      level: spec.replacement
+    required: false
+    description: The policy that takes the place of the exempted one with mode replace, as an entry with ref or policy. It runs where the replaced policy ran.
+  - name: reason
+    type:
+    - text: string
+    required: true
+    description: Why the exemption is needed, in a sentence. gwr explain shows it with the exemption.
+  - name: ticket
+    type:
+    - text: string
+    required: false
+    description: Free text, such as the ticket that approved the exemption. gwr does not check it.
+  - name: expires
+    type:
+    - text: string
+    required: false
+    description: The last day on which the exemption applies, as YYYY-MM-DD in UTC. It is required, at most 180 days ahead, and gwr validate warns from 30 days before.
+- path: spec.scope
+  fields:
+  - name: api
+    type:
+    - text: string
+    required: false
+    description: The API that the exemption covers, as <group-path>:<api>, such as billing:invoices, without wildcards. An exemption in a group may name an API of that group by <api> alone.
+  - name: client
+    type:
+    - text: string
+    required: false
+    description: The client that the exemption covers instead of an API, as <group-path>:<client>. Only with rule.
+  - name: routes
+    type:
+    - text: list of object
+      level: spec.scope.routes[]
+    required: false
+    description: The routes of the API that the exemption covers, each equal to a declared route. Without it, or with [], it covers all routes and the default route.
+- path: spec.scope.routes[]
+  fields:
+  - name: path
+    type:
+    - text: string
+    required: true
+    description: The path of the route, exactly as the API declares it.
+  - name: methods
+    type:
+    - text: list of string
+    required: false
+    description: The methods of the route, in any order. An item without methods matches only a route without methods.
+- path: spec.replacement
+  fields:
+  - name: ref
+    type:
+    - text: string
+    required: false
+    description: The policy definition to use, as <name>@<major> for its highest version with that major, or <name>@<major>.<minor>.<patch> for exactly that version.
+  - name: policy
+    type:
+    - text: string
+    required: false
+    description: The name of a named policy to use. gwr looks for it in the group of the entry, then in the groups above it, then on the platform; an entry in a platform resource looks only on the platform.
+  - name: config
+    type:
+    - text: object
+    required: false
+    description: The settings of the policy, checked against the configSchema of its definition. A value that a higher level sets can change only as x-merge in the configSchema allows.
+  - name: directions
+    type:
+    - text: list of "request" or "response"
+    required: false
+    description: The directions in which the policy runs, a subset of those of its definition or named policy. Without it, or with [], all of them.
+  - name: id
+    type:
+    - text: string
+    required: false
+    description: Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with gwr-.
+  - name: phase
+    type:
+    - text: string
+    - text: object
+      level: spec.replacement.phase
+    required: false
+    description: A phase, which only a platform binding may set. In an API, a route or a replacement it is an error.
+- path: spec.replacement.phase
+  fields:
+  - name: request
+    type:
+    - text: string
+    required: false
+    description: 'The phase on the request: pre-auth, auth, post-auth, custom or pre-upstream.'
+  - name: response
+    type:
+    - text: string
+    required: false
+    description: 'The phase on the response: post-upstream, custom or pre-client.'

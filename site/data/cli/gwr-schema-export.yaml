@@ -1,0 +1,5 @@
+command: gwr schema export
+use:
+- gwr schema export <dir> [flags]
+short: Write the JSON Schemas of the kinds and of the policy adapters into a directory
+options: []
