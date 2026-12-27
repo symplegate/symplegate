@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_SERVICE_BUDGET",
+      "severity": "error",
+      "file": "platform/gateways/main.yaml",
+      "line": 9,
+      "column": 44,
+      "message": "resources.services.acme.memory: a policy of an API lets through larger bodies than the service can hold on billing:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}
