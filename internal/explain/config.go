@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"math/big"
 	"slices"
 	"strconv"
 	"strings"
@@ -89,7 +88,7 @@ func (c *config) printed(v *resolve.Value, loc []string) any {
 		return c.know.Path(v.Node)
 	}
 	if n, ok := v.Node.Number(); ok {
-		return json.Number(decimal(n))
+		return json.Number(source.Decimal(n))
 	}
 	out, _ := v.Node.Plain()
 	return out
@@ -108,13 +107,6 @@ func reference(v *resolve.Value) any {
 		}
 	}
 	return "<credential>"
-}
-
-// decimal writes a number with all its digits, without an exponent and
-// without zeros at the end.
-func decimal(n *big.Rat) string {
-	digits, _ := n.FloatPrec() // exact, as every number in YAML is a decimal fraction
-	return n.FloatString(digits)
 }
 
 // sources returns, in the shape of the config, where its values come from:

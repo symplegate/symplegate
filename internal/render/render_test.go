@@ -35,6 +35,13 @@ func api(change func(*resolve.API)) *resolve.API {
 	return a
 }
 
+// newBuilder returns the builder for the gateway main in prod.
+func newBuilder() *builder {
+	b := &builder{State: State{Files: map[string][]Resource{}}, gateway: &model.Gateway{}, environment: &model.Environment{}}
+	b.gateway.ID.Name, b.environment.ID.Name = "main", "prod"
+	return b
+}
+
 // Slice returns an error for what no code renders yet, so that nothing is
 // left out silently.
 func TestSliceRefuses(t *testing.T) {
@@ -60,8 +67,8 @@ func TestSliceRefuses(t *testing.T) {
 		"api g:a cannot be rendered yet: the policies of route /x exclude each other": func(a *resolve.API) {
 			a.Chains = append([]*resolve.Chain{policies(t, "/x", "a gwr.route { timeout: 1s }", "b gwr.route { timeout: 1s }")}, a.Chains...)
 		},
-		"api g:a cannot be rendered yet: the policy acme-geo of route default needs wasm": func(a *resolve.API) {
-			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Adapter: schema.AdapterOf(model.TypeWasm, ""), Config: &resolve.Value{}}}
+		"api g:a cannot be rendered yet: the policy acme-geo of route default needs extProc": func(a *resolve.API) {
+			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Adapter: schema.AdapterOf(model.TypeExtProc, ""), Config: &resolve.Value{}}}
 		},
 	} {
 		gateway := &model.Gateway{Listener: value(&model.Listener{})}
@@ -103,7 +110,7 @@ func TestBuilderErrors(t *testing.T) {
 			b.pack(listenersFile, "l", socket("\xff", 80))
 		},
 	} {
-		b := &builder{State: State{Files: map[string][]Resource{}}}
+		b := newBuilder()
 		build(b)
 		if got := errorText(b.err); got != want {
 			t.Errorf("got  %q\nwant %q", got, want)

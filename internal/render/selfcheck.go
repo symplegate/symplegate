@@ -171,18 +171,25 @@ func (b *builder) checkClusters() {
 	}
 	for _, file := range slices.Sorted(maps.Keys(b.Files)) {
 		for _, r := range b.Files[file] {
-			// The walk also enters the messages in fields for any type.
-			err := protorange.Options{Stable: true}.Range(r.ProtoReflect(), func(at protopath.Values) error {
+			b.walk(file, r, func(at protopath.Values) {
 				last := at.Index(-1)
 				if f := last.Step.FieldDescriptor(); last.Step.Kind() == protopath.FieldAccessStep && f.Kind() == protoreflect.StringKind &&
 					(f.Name() == "cluster" || f.Name() == "cluster_name") && !known[last.Value.String()] {
 					b.fail(file, r.GetName(), "names the missing cluster "+last.Value.String())
 				}
-				return nil
-			}, nil)
-			if err != nil {
-				b.fail(file, r.GetName(), "cannot be read")
-			}
+			})
 		}
+	}
+}
+
+// walk calls f for every value in a resource, also for those of the messages
+// in fields for any type.
+func (b *builder) walk(file string, r Resource, f func(protopath.Values)) {
+	err := protorange.Options{Stable: true}.Range(r.ProtoReflect(), func(at protopath.Values) error {
+		f(at)
+		return nil
+	}, nil)
+	if err != nil {
+		b.fail(file, r.GetName(), "cannot be read")
 	}
 }

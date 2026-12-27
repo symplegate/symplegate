@@ -196,3 +196,10 @@ func Number(v any) (*big.Rat, bool) {
 	}
 	return nil, false
 }
+
+// Decimal writes a number with all its digits, without an exponent and
+// without zeros at the end.
+func Decimal(n *big.Rat) string {
+	digits, _ := n.FloatPrec() // exact, as every number in YAML is a decimal fraction
+	return n.FloatString(digits)
+}

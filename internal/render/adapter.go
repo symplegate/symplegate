@@ -8,6 +8,7 @@ import (
 	cors "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/cors/v3"
 	"google.golang.org/protobuf/types/known/anypb"
 
+	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
@@ -26,12 +27,15 @@ type input struct {
 	// directions are those in which the filter acts.
 	directions []string
 	api        *resolve.API
+	instance   *resolve.Instance
 	// config is merged, and the schema of the adapter accepts it.
 	config *resolve.Value
-	// pack puts a message into a field for any type, and remote adds the
-	// cluster of a host that the filter calls itself.
-	pack   func(message) *anypb.Any
-	remote func(upstream)
+	// pack puts a message into a field for any type, remote adds the cluster
+	// of a host that the filter calls itself, and document returns the JSON
+	// document of a custom policy.
+	pack     func(message) *anypb.Any
+	remote   func(upstream)
+	document func(input) string
 }
 
 // builds are the functions that build the message of a filter, by the name of
@@ -46,6 +50,7 @@ var builds = map[string]func(input) message{
 	corsAdapter:                          func(input) message { return &cors.Cors{} },
 	soapAdapter:                          buildSOAP,
 	contractAdapter:                      buildContractLimit,
+	model.TypeWasm:                       buildWasm,
 }
 
 // rendered reports whether an adapter is more than known to gwr validate.

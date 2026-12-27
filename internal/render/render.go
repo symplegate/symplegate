@@ -63,8 +63,8 @@ func Slice(m Model) (*State, error) {
 	}
 	b := &builder{
 		State:       State{Files: map[string][]Resource{listenersFile: {}, clustersFile: {}}},
-		gateway:     m.Gateway.ID.Name,
-		environment: m.Environment.ID.Name,
+		gateway:     m.Gateway,
+		environment: m.Environment,
 	}
 	b.add(listenersFile, b.publicListener(gateway.Port(m.Gateway), gateway.TrustedProxies(m.Gateway)))
 	b.add(routesFile(ingressName), ingressRoutes(m.APIs))
@@ -80,6 +80,11 @@ func Slice(m Model) (*State, error) {
 		}
 	}
 	b.checkClusters()
+	for file, resources := range b.Files {
+		for _, r := range resources {
+			b.checkPlaceholders(file, r)
+		}
+	}
 	if b.err != nil {
 		return nil, b.err
 	}
@@ -143,9 +148,12 @@ func byGroup(apis []*resolve.API) [][]*resolve.API {
 // builder collects the resources of a slice and the first error.
 type builder struct {
 	State
-	err error
-	// gateway and environment are the names of the two.
-	gateway, environment string
+	err         error
+	gateway     *model.Gateway
+	environment *model.Environment
+	// credentials holds, by the id of every placeholder that was written, the
+	// path or the client it stands for.
+	credentials map[string]string
 	// mappers are the same in every listener.
 	mappers []*hcm.ResponseMapper
 }

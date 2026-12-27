@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: gwr-client-contract, version: 1.0.0 }
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    defaultPhase: { request: auth }
+    capabilities: [can-reject, reads-secrets]
+    provides: [client-identity]
+    configSchema: { type: object, additionalProperties: false, properties: { header: { type: string, default: x-client-id } } }
+  implementation: { type: wasm, image: registry.internal/policies/gwr-client-contract:1.0.0, digest: "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f", needs: [contracts, credentialHashes] }

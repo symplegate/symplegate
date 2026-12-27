@@ -33,7 +33,10 @@ func (b *builder) chains(file string, a *resolve.API) []chain {
 			i := p.instance
 			pack := func(m message) *anypb.Any { return b.pack(file, apiRef(a), m) }
 			remote := func(u upstream) { b.add(clustersFile, b.hostCluster(u.remoteName(), u)) }
-			m := builds[i.Adapter.Name](input{id: i.ID, directions: p.directions(), api: a, config: i.Config, pack: pack, remote: remote})
+			m := builds[i.Adapter.Name](input{
+				id: i.ID, directions: p.directions(), api: a, instance: i, config: i.Config,
+				pack: pack, remote: remote, document: b.document,
+			})
 			r.filters = append(r.filters, &core.TypedExtensionConfig{Name: p.name(), TypedConfig: pack(m)})
 			if i.Adapter.Name == corsAdapter {
 				set(&r.settings, p.name(), pack(corsPolicy(i.Config)))

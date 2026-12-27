@@ -70,14 +70,22 @@
               "filters":
                 - "name": "gwr-client-contract"
                   "typed_config":
-                    "@type": "type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation"
-                    "mutations":
-                      "request_mutations":
-                        - "append":
-                            "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
-                            "header":
-                              "key": "x-identity"
-                              "value": "1"
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                    "config":
+                      "configuration":
+                        "@type": "type.googleapis.com/google.protobuf.StringValue"
+                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"billing:basic-app\",\"clientId\":\"basic-app\",\"plan\":\"basic\",\"secretHashes\":\"${gwr:credential:billing.basic-app}\",\"status\":\"active\"},{\"client\":\"billing:gold-app\",\"clientId\":\"Gold 100%\",\"plan\":\"gold\",\"secretHashes\":\"${gwr:credential:billing.gold-app}\",\"status\":\"active\"},{\"client\":\"billing:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"gold\",\"secretHashes\":\"${gwr:credential:billing.orders-app}\",\"status\":\"active\"},{\"client\":\"billing:suspended-app\",\"clientId\":\"suspended-app\",\"plan\":\"basic\",\"secretHashes\":\"${gwr:credential:billing.suspended-app}\",\"status\":\"suspended\"}]}"
+                      "failure_policy": "FAIL_RELOAD"
+                      "name": "gwr-client-contract"
+                      "reload_config":
+                        "backoff":
+                          "base_interval": "0.100s"
+                      "vm_config":
+                        "code":
+                          "local":
+                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f.wasm"
+                        "runtime": "envoy.wasm.runtime.v8"
+                        "vm_id": "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f"
           "slot-02":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
@@ -188,14 +196,22 @@
               "filters":
                 - "name": "gwr-client-contract"
                   "typed_config":
-                    "@type": "type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation"
-                    "mutations":
-                      "request_mutations":
-                        - "append":
-                            "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
-                            "header":
-                              "key": "x-identity"
-                              "value": "1"
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                    "config":
+                      "configuration":
+                        "@type": "type.googleapis.com/google.protobuf.StringValue"
+                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:no-plans\",\"definition\":\"gwr-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[]}"
+                      "failure_policy": "FAIL_RELOAD"
+                      "name": "gwr-client-contract"
+                      "reload_config":
+                        "backoff":
+                          "base_interval": "0.100s"
+                      "vm_config":
+                        "code":
+                          "local":
+                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f.wasm"
+                        "runtime": "envoy.wasm.runtime.v8"
+                        "vm_id": "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f"
           "slot-02":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
@@ -325,14 +341,22 @@
               "filters":
                 - "name": "gwr-client-contract"
                   "typed_config":
-                    "@type": "type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation"
-                    "mutations":
-                      "request_mutations":
-                        - "append":
-                            "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
-                            "header":
-                              "key": "x-identity"
-                              "value": "1"
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                    "config":
+                      "configuration":
+                        "@type": "type.googleapis.com/google.protobuf.StringValue"
+                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:some-routes\",\"definition\":\"gwr-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"billing:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"basic\",\"secretHashes\":\"${gwr:credential:billing.orders-app}\",\"status\":\"active\"}]}"
+                      "failure_policy": "FAIL_RELOAD"
+                      "name": "gwr-client-contract"
+                      "reload_config":
+                        "backoff":
+                          "base_interval": "0.100s"
+                      "vm_config":
+                        "code":
+                          "local":
+                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f.wasm"
+                        "runtime": "envoy.wasm.runtime.v8"
+                        "vm_id": "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f"
           "slot-02":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
