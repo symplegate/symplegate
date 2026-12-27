@@ -271,6 +271,23 @@ Language models help users write configurations (requested by Andreas, 2026-12-2
 | L-09 | Optional step in the pipeline templates: a summary of the change and a proposed fix per finding in the pull request; it never blocks | Later |
 | L-10 | `gwr lsp`: language server that knows references, policy names and the options of a policy | Later |
 
+### Open-Source Project
+
+What must be in place before the repository becomes public (open decision 8; requested by Andreas, 2026-12-27). Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. The IDs, the phases and the features are a proposal; the reasons for the license, the check of the name and the rules are in [spec 013](../specs/013-open-source-release/spec.md).
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| F-01 | One open-source license for the whole repository, the Apache License 2.0 (decided), with `LICENSE` and `NOTICE` in its root | MVP |
+| F-02 | Every release artifact carries the licenses of the third-party code it contains | MVP |
+| F-03 | CI fails if a dependency has a license that is not on the allowed list | MVP |
+| F-04 | Rules for contributions in `CONTRIBUTING.md`; every commit is signed off | MVP |
+| F-05 | Security reports through a private channel; `SECURITY.md` states the channel, the answer times and the supported versions | MVP |
+| F-06 | A code of conduct | MVP |
+| F-07 | Forms for issues and a template for pull requests | MVP |
+| F-08 | The tree and the history hold no secret; CI scans every pull request | MVP |
+| F-09 | Name, owner, module path, image names and site address are final before the first public release | MVP |
+| F-10 | A statement of who decides and how someone becomes a maintainer | Later |
+
 ## Draft: Standard Policy Format
 
 The format separates **what** a policy offers from **how** Envoy implements it. Teams see only the name and the configuration. The implementation can be swapped later without changing API definitions.
@@ -1529,6 +1546,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Example configuration repository | YAML | examples and test fixture | – | – |
 | Agent skill for configuration repositories | Markdown | `SKILL.md` and `AGENTS.md`, copied into the configuration repository | L-03 | open |
 | Documentation site | Markdown, Hugo | static site on GitHub Pages; serves the JSON Schemas for editors | D-01 to D-08, G-02, E-03 | [012](../specs/012-documentation-site/spec.md), draft |
+| Project files: license, notice, rules for contributions and security reports, code of conduct | text, Markdown | files in the root of the repository and in `.github/` | F-01 to F-10 | [013](../specs/013-open-source-release/spec.md), draft |
 | End-to-end tests | Go, Docker | CI job against the pinned Envoy | chapter 12 | – |
 
 **Used, not built:** Envoy (official image, R-02), `envoyproxy/ratelimit` (T-02, T-03), Vault and cloud secret managers (S-03), an OCI registry, the OpenTelemetry Collector (O-06, O-07), OPA (A-08).
@@ -1709,7 +1727,7 @@ The first three items affect architecture and MVP the most.
 5. **Where are clients managed?** Decided: in Git as entries in `group.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
 6. **May the policy order be free?** Decided: fixed phases per direction; teams cannot choose a phase, their policies go to the definition's default phase. Only platform bindings set a phase, with `phase` in `require` or with `place` (see Enforcing Policies, spec 002).
 7. **What happens on OAS or WSDL violations?** Decided: both must be possible. The validator policies (V-01, V-02, V-04) get a `mode` option: `reject` blocks the request, `report` only logs the violation and lets it pass. Decided: `mode` is merged so that lower levels can only tighten from `report` to `reject`, and a `PolicyBinding` can require `reject`, e.g. in prod. Spec 002 supports this with `x-merge: max` over the order of an `enum`.
-8. **Is the gateway used internally or published?** Decided (Andreas, 2026-12-23): it becomes an open-source project as soon as the first runnable version with policies exists. Until then the repository stays private. Still open: the license, a check of the name, and what must be in place before the repository becomes public, such as contribution and security guidelines.
+8. **Is the gateway used internally or published?** Decided (Andreas, 2026-12-23): it becomes an open-source project as soon as the first runnable version with policies exists. Until then the repository stays private. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0, which is Envoy's license and grants patent rights. Rejected: MIT, which has no patent grant; MPL 2.0 and AGPL 3.0, whose duties to publish changes would raise questions about own policies and keep companies away; and licenses such as the Business Source License, which are not open source. No employer or client holds rights to the code, and the domain `gatewright.org` of the API group belongs to Andreas (both Andreas, 2026-12-27). Still open: the name, and what must be in place before the repository becomes public. Proposals, in [spec 013](../specs/013-open-source-release/spec.md): a new name before the release, because a check on 2026-12-27 found 20 public repositories named Gatewright, two API gateways among them, and the GitHub organization, the npm package and the `.com` domain in other hands; no registered mark was found. The new name keeps the letters of `gwr`, so the command and the prefix of the policies stay. A GitHub organization as owner, decided before the first release, because the module path, the image names and the identity that signs releases contain the owner. Contributions with a sign-off on every commit and without a contributor agreement, and security reports through GitHub's private vulnerability reporting. The history stays: a scan of all commits found no secret.
 9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Decided (Andreas, 2026-12-23): try Go first, one tool chain for the whole project. Rust stays the alternative if Go proves unsuitable for a module. The choice can be made per module and is invisible to teams, because `implementation` names only image and digest.
 10. **Which language for the WSDL validator?** Decided (Andreas, 2026-12-23): Go, with the pure Go library `github.com/jacoelho/xsd` for XSD validation, for the MVP and with safeguards. The library has one author and is younger than a year, so: its version is pinned, the W3C suite for XSD 1.0 and our own samples run in CI on every update, and XSD validation stays behind a narrow internal interface. A Java service remains the way out, because `gwr` and Envoy know a validator only by image, digest and socket. Rejected: Go with libxml2 via cgo. Tests and facts are in "Candidates for XSD Validation". Not checked: whether the BiPRO files in use contain `xs:redefine`, which the library does not support. This is not relevant for now (Andreas, 2026-12-23); such a file would fail in the pipeline when the schema is compiled, not at runtime.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
