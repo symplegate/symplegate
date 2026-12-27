@@ -1349,6 +1349,125 @@ Decided (Andreas, 2026-12-27, open decision 31): `gwr ai` is a command of `gwr`,
 - **A step in the pipeline templates (L-09, G-11).** It writes a summary of the change into the pull request, such as "opens `orders` to partners without a rate limit", and proposes a fix for each finding. It never blocks; only `gwr validate` does.
 - **A language server (L-10).** `gwr lsp` knows references, policy names and the options of a policy from its `configSchema`. It needs no model and helps people and models alike.
 
+### Examples
+
+Proposal: the names of the subcommands, options and variables. Every call also names its inputs as `validate` does, with `--platform` and `--source`; the examples leave them out. The model names are those of December 2026.
+
+**Choosing a model.** The part before the slash names the provider or the local runtime, the rest the model. `openai` stands for any OpenAI-compatible endpoint, which `GWR_AI_URL` names.
+
+```sh
+# Claude
+export GWR_AI_MODEL=claude/claude-opus-5-6
+export GWR_AI_KEY=...        # never in the configuration repository
+
+# Gemini, through its OpenAI-compatible interface
+export GWR_AI_MODEL=gemini/gemini-3.8-flash
+
+# on the user's machine, without internet: Ollama with Gemma 4, no key
+export GWR_AI_MODEL=ollama/gemma4:e4b
+
+# on the user's machine: LM Studio
+export GWR_AI_MODEL=lmstudio/<model>
+
+# any other OpenAI-compatible endpoint, such as one inside the organization
+export GWR_AI_MODEL=openai/<model>
+export GWR_AI_URL=https://llm.example.internal/v1
+
+# for one call
+gwr ai fix --model ollama/gemma4:e4b
+```
+
+**`gwr ai new` adds something.**
+
+```sh
+# from a sentence
+gwr ai new --group billing \
+  "API invoices on invoices.example.com, backend https://invoices.internal, JWT from login.example.com, plans basic 10/s and gold 100/s"
+
+# from an OpenAPI or WSDL document
+gwr ai new --group billing --from files/invoices.openapi.yaml
+gwr ai new --group billing --from files/invoices.wsdl
+
+# a new file, here a contract
+gwr ai new "Contract: client orders-app of sales/orders uses billing:invoices with plan gold in test and prod" \
+  -o groups/billing/contracts/sales/orders/orders-app.invoices.yaml
+```
+
+The command prints a diff and the result of `validate`:
+
+```diff
+--- groups/billing/group.yaml
++++ groups/billing/group.yaml
++    invoices:
++      host: invoices.example.com
++      upstream: https://invoices.internal
++      plans:
++        basic: { rateLimit: { requests: 10, per: 1s } }
++        gold:  { rateLimit: { requests: 100, per: 1s } }
++      policies:
++        - ref: gwr-jwt@1
++          config: { issuer: https://login.example.com, audiences: [invoices], jwksUri: https://login.example.com/jwks }
+2 rounds, 0 errors, 0 warnings
+```
+
+Only `--write` changes files:
+
+```sh
+gwr ai new --group billing --from files/invoices.openapi.yaml --write
+```
+
+**`gwr ai fix` repairs findings.** It selects them like `validate`.
+
+```sh
+gwr ai fix                               # every finding
+gwr ai fix --group billing --env prod    # one group, one environment
+gwr ai fix --changed-files changed.txt   # changed files only
+gwr ai fix --code CONTRACT_PLAN          # one code only
+gwr ai fix --rounds 3 --write            # three rounds at most, then write
+```
+
+```diff
+groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
+--- groups/billing/contracts/sales/orders/orders-app.invoices.yaml
++++ groups/billing/contracts/sales/orders/orders-app.invoices.yaml
+-  plan: platinum
++  plan: gold
+1 round, 0 errors, 0 warnings
+```
+
+Here the model guesses the plan. That is why the command shows a diff before it writes.
+
+**`gwr ai explain` explains.** It takes the arguments of `gwr explain`.
+
+```sh
+gwr ai explain billing:invoices --env prod                   # the policy chain of an API
+gwr ai explain billing:invoices GET /invoices/42 --env prod  # of a route
+gwr ai explain --code CONTRACT_PLAN                          # a finding
+```
+
+```text
+billing:invoices runs four policies in prod.
+1. gwr-client-contract comes from the platform binding prod-baseline. A team can leave it out only with an exemption.
+2. gwr-jwt is set in groups/billing/group.yaml. It meets the binding's demand for authentication.
+3. gwr-contract-rate-limit comes from prod-baseline. It applies the plan of each contract, for orders-app the plan gold.
+4. audit-log is a platform policy that prod-baseline requires.
+```
+
+**Printing instead of sending.** `gwr` then does not see the answer, so the user runs `gwr validate` afterwards.
+
+```sh
+gwr ai fix --print                 # shows what gwr would send
+gwr ai fix --print > request.md    # to paste into a chat window
+gwr ai fix --print | <program>     # into a program that gwr does not reach
+```
+
+**`gwr mcp` and `gwr lsp`.** The agent or the editor starts the server. For an agent that reads `.mcp.json` at the root of the repository, such as Claude Code (documented, [Claude Code](https://code.claude.com/docs/en/mcp)), one file is enough:
+
+```json
+{ "mcpServers": { "gwr": { "command": "gwr",
+  "args": ["mcp", "--platform", "platform/", "--source", "groups/"] } } }
+```
+
 ### Risks
 
 - **Content leaves the organization.** OpenAPI documents and internal host names go to the provider of the model. So `gwr ai` runs only when a user calls it and has named a model, and a model on the user's machine stays possible. Secrets are not in the repository in the first place.
