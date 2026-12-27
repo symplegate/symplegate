@@ -282,7 +282,7 @@ The staged order and the rollback in step 10 are tested (spec 004). File-based x
 | `PUSH_TAG_CONFLICT` | error | `push` | immutable tag exists with a different digest |
 | `PUSH_SIGNATURE_REQUIRED` | error | `push` | `signature.required: true` but no `--hold` |
 | `PUSH_AGENT_VERSION` | error | `push --check-agents` | an agent with a recent presence record is older than the bundle's `agent.minVersion` (optional check, spec 004, Status records) |
-| `PUSH_SIGNATURE_INVALID` | error, warning under `warn` | `push --existing` | the existing bundle has no valid signature from the environment's bundle signers (spec 007) |
+| `PUSH_SIGNATURE_INVALID` | error or warning | `push --existing` | the existing bundle has no valid signature from the environment's bundle signers; a warning under `warn` (proposal, spec 007) |
 | `PUSH_STATUS_SIGNATURE` | warning | `push --wait` | a status record has no valid signature from the `status` signers; under `enforce` it does not count (V1, spec 007) |
 | `PROMOTION_REQUIRED` | error | `push` | `promotion.after` set but no `--promoted-from` |
 | `PROMOTION_RECEIPT` | error | `push` | no readable receipt in `--promoted-from` |
