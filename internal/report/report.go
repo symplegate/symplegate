@@ -25,16 +25,20 @@ type Summary struct {
 	// Scope is the parenthesis of the text summary, nil when neither
 	// --group, -f, --changed-files nor --env is given.
 	Scope *Scope
-	// Rendered takes the place of Scope for gwr render.
+	// Rendered takes the place of Scope for gwr render and gwr bundle.
 	Rendered *Rendered
 }
 
-// Rendered says what gwr render rendered (spec 003, Command, Output).
+// Rendered says what gwr render rendered (spec 003, Command, Output) or gwr
+// bundle packed (spec 005, Command: gwr bundle, Output).
 type Rendered struct {
 	Gateway     string
 	Bundle      string // "" for a gateway without bundles
 	Environment string
 	Partial     bool // a preview
+	// Revision and Digest are "" for gwr render.
+	Revision string
+	Digest   string // of the bundle as an OCI artifact
 }
 
 // text is the parenthesis of the summary line.
@@ -46,6 +50,9 @@ func (r *Rendered) text() string {
 	parts = append(parts, "environment: "+r.Environment)
 	if r.Partial {
 		parts = append(parts, "partial")
+	}
+	if r.Digest != "" {
+		parts = append(parts, "revision: "+r.Revision, "digest: "+r.Digest)
 	}
 	return "(" + strings.Join(parts, "; ") + ")"
 }
@@ -171,16 +178,21 @@ type jsonSummary struct {
 type jsonReport struct {
 	Findings []JSONFinding `json:"findings"`
 	Summary  jsonSummary   `json:"summary"`
+	Digest   string        `json:"digest,omitempty"`
 }
 
 // WriteJSON writes the report as JSON: indented by two spaces, keys in the
 // order of the spec, findings as [] when there are none, and <, > and & not
 // escaped.
 func WriteJSON(w io.Writer, fs []finding.Finding, s Summary) error {
-	return EncodeJSON(w, jsonReport{
+	out := jsonReport{
 		Findings: JSONFindings(fs),
 		Summary:  jsonSummary{Errors: s.Errors, Warnings: s.Warnings, Files: len(s.Files)},
-	})
+	}
+	if s.Rendered != nil {
+		out.Digest = s.Rendered.Digest
+	}
+	return EncodeJSON(w, out)
 }
 
 // JSONFindings returns findings in the form in which the JSON output holds

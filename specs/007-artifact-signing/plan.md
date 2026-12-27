@@ -22,7 +22,8 @@ Assessed, to be confirmed before implementation:
 | Purpose | Candidate |
 | --- | --- |
 | Sigstore bundle verification | `github.com/sigstore/sigstore-go`; for key signatures the standard library is enough, see below |
-| OCI referrers, registry and layout | `oras.land/oras-go/v2` (already planned for spec 005) |
+| OCI referrers in a registry | `oras.land/oras-go/v2` (already planned for spec 005) |
+| OCI referrers in a layout | none: `internal/bundle/ocilayout` reads it (spec 005, plan) (decided, Andreas, 2026-12-27) |
 | In-memory registry with referrers for tests | `github.com/google/go-containerregistry/pkg/registry`, if its referrers support is sufficient; otherwise a `zot` binary in the end-to-end tests |
 | Interoperability tests | `cosign` CLI in a pinned version 3.x, 3.1.7 or later |
 

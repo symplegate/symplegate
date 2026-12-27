@@ -278,4 +278,3 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 ## Open questions
 
 1. Should `released` be part of the platform's standard, or does each organization decide? It is a ruleset and therefore optional so far.
-2. The bundle has one layer for everything (spec 005). With a directory per content, one layer per group would let the agent fetch only what changed. This belongs to the open question in spec 005.

@@ -47,6 +47,9 @@ jobs:
           "$GITHUB_WORKSPACE/bin/gwr" render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out" --validation-dir "$RUNNER_TEMP/check"
           diff -r ../prod.out "$RUNNER_TEMP/out"
           diff -r ../prod.check "$RUNNER_TEMP/check"
+          # Spec 005, acceptance criterion 1: the digest is that of the tests.
+          digest="$(awk '$1 == "example/prod" { print $2 }' ../../../bundle/digests.txt)"
+          "$GITHUB_WORKSPACE/bin/gwr" bundle "$RUNNER_TEMP/out" --revision 3f2c1ab9e0d4 -o "$RUNNER_TEMP/bundle" | grep -F "digest: $digest)"
         working-directory: testdata/render/example/repo
 
   # Spec 003, Validation with Envoy: Envoy accepts what the renderer writes.
@@ -111,6 +114,8 @@ jobs:
           cd ../../../render/example/repo
           sudo unshare --net -- sudo -u "$(id -un)" \
             ../../../../bin/gwr render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out"
+          sudo unshare --net -- sudo -u "$(id -un)" \
+            ../../../../bin/gwr bundle "$RUNNER_TEMP/out" --revision 3f2c1ab9e0d4 -o "$RUNNER_TEMP/bundle"
       # The sandbox only shows that gwr needs no network; this step also
       # finds an attempt that gwr would tolerate, by tracing the sockets
       # that the tests of cmd/gwr, every golden case among them, open, and

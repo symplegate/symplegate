@@ -7,6 +7,7 @@ package finding
 import (
 	"cmp"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -68,6 +69,30 @@ type Position struct {
 	File   string
 	Line   int
 	Column int
+}
+
+// Path is the path of a file as findings write it: the path of an input,
+// followed by the path below it, without a leading "./", "." segments and
+// doubled "/". ".." stays (spec 001, Findings).
+func Path(input, below string) string {
+	p := filepath.ToSlash(input)
+	if below != "" && below != "." {
+		p += "/" + below
+	}
+	var segs []string
+	for _, s := range strings.Split(p, "/") {
+		if s != "" && s != "." {
+			segs = append(segs, s)
+		}
+	}
+	out := strings.Join(segs, "/")
+	if strings.HasPrefix(p, "/") {
+		out = "/" + out
+	}
+	if out == "" {
+		return "."
+	}
+	return out
 }
 
 // ComparePosition orders positions by file (byte by byte), line and column.

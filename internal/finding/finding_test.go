@@ -62,3 +62,21 @@ func TestDefineTwicePanics(t *testing.T) {
 	}()
 	Define(string(testCode))
 }
+
+func TestPath(t *testing.T) {
+	tests := []struct{ input, below, want string }{
+		{"groups/", "billing/group.yaml", "groups/billing/group.yaml"},
+		{"./groups", "billing/group.yaml", "groups/billing/group.yaml"},
+		{"groups//sales/./", "orders.yaml", "groups/sales/orders.yaml"},
+		{"cfg/../groups", "a.yaml", "cfg/../groups/a.yaml"},
+		{"/abs/groups", "a.yaml", "/abs/groups/a.yaml"},
+		{"group.yaml", "", "group.yaml"},
+		{".", "a.yaml", "a.yaml"},
+		{"./", "", "."},
+	}
+	for _, tt := range tests {
+		if got := Path(tt.input, tt.below); got != tt.want {
+			t.Errorf("Path(%q, %q) = %q, want %q", tt.input, tt.below, got, tt.want)
+		}
+	}
+}

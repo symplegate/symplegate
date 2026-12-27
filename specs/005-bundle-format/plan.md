@@ -6,8 +6,9 @@ How bundles are written, packed and pushed. The spec in [spec.md](spec.md) is au
 
 ```text
 internal/bundle/          # manifest types, canonical JSON, file list and digests, path rules, schedule and effective state
-internal/bundle/ocilayout # deterministic tar+gzip, OCI image layout writer and reader
-internal/bundle/push      # registry client, tags, receipt, promotion check
+internal/bundle/pack      # reads and checks a rendered directory, findings BUNDLE_*
+internal/bundle/ocilayout # layer, OCI manifest and layout: Pack, Write, Bundle, Unpack
+internal/bundle/push      # registry client, tags, receipt; promotion check in V1
 internal/bundle/sign      # verification of signatures; gwr never signs (spec 007)
 internal/render/          # builds the files of the bundle and its manifest (spec 003)
 cmd/gwr/                  # bundle and push commands
@@ -27,21 +28,25 @@ Assessed, to be confirmed before implementation:
 
 | Purpose | Candidate |
 | --- | --- |
-| OCI layout and registry access | `oras.land/oras-go/v2` |
+| Registry access | `oras.land/oras-go/v2` |
 | Signature verification | `github.com/sigstore/sigstore-go` |
 | In-memory registry for tests | `github.com/google/go-containerregistry/pkg/registry` |
+
+`gwr bundle` writes the layout itself: four small JSON objects with `internal/canonical`, the tar and gzip with the standard library. The same package reads it. A library is needed only for the registry (decided, Andreas, 2026-12-27).
 
 ## Canonical encoding
 
 - Envoy resources: proto → `protojson` → generic value → canonical YAML with `internal/canonical` (plan of spec 003). The detour removes the deliberate instability of `protojson` output.
 - `bundle.json`: the canonical JSON of `internal/canonical`, the same writer as for the document of a custom policy (spec 003, Form).
-- Tar: entries sorted by path, `ModTime` zero, `Uid`/`Gid` 0, mode 0644/0755, a fixed tar format. Gzip with empty `Name` and zero `ModTime`.
+- Tar: one entry per file, sorted by path, `ModTime` zero, `Uid`/`Gid` 0, mode 0644, `Format: tar.FormatPAX`, which writes a PAX record only where USTAR does not suffice. Gzip with the default level, empty `Name` and zero `ModTime`. The default level packs 7 MB into 278 KB; level 9 saves another 8 percent.
 
 ## Testing
 
 - **Golden tests** for the rendered directory and `bundle.json` of the spec 001 example repository.
 - **Determinism test:** render and bundle twice with the same `--now`, compare digests (acceptance criterion 1).
 - **Slice test:** for every boundary, the effective state equals a full render with `--now` at that date (acceptance criterion 11).
+- **Bundle tests:** the test in `cmd/gwr` packs every directory `testdata/render/<case>/<run>.out` twice with the revision `3f2c1ab9e0d4`, compares the two layouts and unpacks the layer again. `testdata/bundle/digests.txt` has one line per run with its digest. A second reader in the test uses only the standard library and checks criterion 5. A digest changes with the Go release, because the compression does; a failing comparison therefore prints the Go version (decided, Andreas, 2026-12-27).
+- **Findings of `gwr bundle`:** a table test changes a copy of `testdata/render/schedule/billing.out`. Its reports stand in `testdata/bundle/findings.txt`, one part per case, and every code of `gwr bundle` has a case with only that code. `make golden-update` rewrites both files (decided, Andreas, 2026-12-27).
 - **Registry tests** against the in-memory registry: tags, conflict, re-push, `--existing`, signature referrer.
-- **Promotion tests** with receipts written by the test itself.
-- **No network:** `render` and `bundle` tests run with networking disabled; `push` tests use only the in-memory registry.
+- **Promotion tests** (V1) with receipts written by the test itself.
+- **No network:** `render` and `bundle` tests run with networking disabled, and CI runs both commands on the example that way; `push` tests use only the in-memory registry.

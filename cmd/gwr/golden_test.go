@@ -274,13 +274,17 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 		}
 	}
 	line := regexp.MustCompile(`(?m)^\S+:\d+:\d+: (?:error|warning|info) ([A-Z0-9_]+) `)
+	reports := bundleReports(t)
 	for _, r := range renderRuns(t) {
 		text, err := os.ReadFile(r.stem + ".txt")
 		if err != nil {
 			t.Fatal(err)
 		}
+		reports[r.stem] = string(text)
+	}
+	for _, text := range reports {
 		codes := map[string]bool{}
-		for _, m := range line.FindAllStringSubmatch(string(text), -1) {
+		for _, m := range line.FindAllStringSubmatch(text, -1) {
 			codes[m[1]] = true
 		}
 		if len(codes) == 1 {
@@ -299,7 +303,6 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 // later are the codes in the tables of specs 005, 008 and 011 that a later
 // command or a later part of the rulesets or of the workload adds.
 var later = []finding.Code{
-	"BUNDLE_PATH", "BUNDLE_NAME", "BUNDLE_UNLISTED_FILE", "BUNDLE_DIGEST", "BUNDLE_SCHEDULE", "BUNDLE_FORMAT",
 	"BUNDLE_PARTIAL", "BUNDLE_REVISION_MISSING",
 	"PUSH_TAG_CONFLICT", "PUSH_SIGNATURE_REQUIRED", "PUSH_AGENT_VERSION", "PUSH_SIGNATURE_INVALID", "PUSH_STATUS_SIGNATURE",
 	"PROMOTION_REQUIRED", "PROMOTION_RECEIPT", "PROMOTION_ENVIRONMENT", "PROMOTION_REVISION",

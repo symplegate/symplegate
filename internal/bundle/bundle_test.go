@@ -123,11 +123,12 @@ func TestCheck(t *testing.T) {
 		{"file with any name added", content("envoy/../../x", "{}\n"), []string{`unlisted file: "envoy/../../x" is not listed`}},
 		{"file changed", func(_ *Manifest, files map[string][]byte) { files["envoy/cds.yaml"] = []byte("{}\n") }, []string{`digest: files: "envoy/cds.yaml" has another content`}},
 		{"file missing", func(_ *Manifest, files map[string][]byte) { delete(files, "envoy/cds.yaml") }, []string{`digest: files: "envoy/cds.yaml" does not exist`}},
-		{"file outside", renamed(1, "envoy/../../x.yaml"), []string{`format: files: "envoy/../../x.yaml" is not in order`, `path: files: "envoy/../../x.yaml" is no path`}},
+		{"file outside", renamed(3, "envoy/../../x.yaml"), []string{`format: files: "envoy/../../x.yaml" is not in order`, `path: files: "envoy/../../x.yaml" is no path`}},
+		{"another file below envoy/", renamed(2, "envoy/m.yaml"), []string{`name: files: "envoy/m.yaml" is no path`}},
 		{"file elsewhere", renamed(4, "logs/a.yaml"), []string{`path: files: "logs/a.yaml" is no path`}},
-		{"upper case in a name", renamed(1, "envoy/rds/Billing.yaml"), []string{`name: files: "envoy/rds/Billing.yaml" is no path`}},
+		{"upper case in a name", renamed(2, "envoy/rds/Billing.yaml"), []string{`name: files: "envoy/rds/Billing.yaml" is no path`}},
 		{"control character", renamed(4, "files/billing/@73129ce64f94/a\u0085b.yaml"), []string{`path: files: "files/billing/@73129ce64f94/a\u0085b.yaml" is no path`, `digest: files: "files/billing/@73129ce64f94" has files of another digest`}},
-		{"wrong type", field(func(m *Manifest) { m.Files[1].Type = "cds" }), []string{`format: files: "envoy/lds.yaml" has the type "lds", not "cds"`}},
+		{"wrong type", field(func(m *Manifest) { m.Files[1].Type = "cds" }), []string{`format: files: "envoy/lds.yaml" has another type than "lds"`}},
 		{"files out of order", field(func(m *Manifest) { m.Files[0], m.Files[1] = m.Files[1], m.Files[0] }), []string{`format: files: "envoy/cds.yaml" is not in order`}},
 		{"file twice", field(func(m *Manifest) { m.Files = slices.Insert(m.Files, 1, m.Files[0]) }), []string{`format: files: "envoy/cds.yaml" is not in order`}},
 		{"file of the schedule in files", field(func(m *Manifest) { m.Files = append(m.Files, m.Schedule[0].Files...) }), []string{`path: files: "schedule/1/envoy/rds/billing.yaml" does not belong there`}},
@@ -153,7 +154,9 @@ func TestCheck(t *testing.T) {
 		{"file of another slice", field(func(m *Manifest) { m.Schedule[1].Files = m.Schedule[0].Files }), []string{`schedule: schedule: slice 2: "schedule/1/envoy/rds/billing.yaml" does not belong there`}},
 		{"at decreases", field(func(m *Manifest) { m.Schedule[1].At = "2027-07-01T00:00:00Z" }), []string{"schedule: schedule: slice 2 is not in order"}},
 		{"at is the reference date", field(func(m *Manifest) { m.Schedule[0].At = m.ReferenceTime }), []string{"schedule: schedule: slice 1 is not in order"}},
-		{"at is no midnight", field(func(m *Manifest) { m.Schedule[0].At = "2027-08-01T00:00:01Z" }), []string{"schedule: schedule: slice 1 is not in order"}},
+		{"at is no midnight", field(func(m *Manifest) { m.Schedule[0].At = "2027-08-01T00:00:01Z" }), []string{"format: schedule: slice 1: at is missing or invalid"}},
+		{"at after one that is no date", field(func(m *Manifest) { m.Schedule[1].At, m.Schedule[2].At = "x", m.Schedule[0].At }), []string{"format: schedule: slice 2: at is missing or invalid", "schedule: schedule: slice 3 is not in order"}},
+		{"at is no date", field(func(m *Manifest) { m.Schedule[0].At = "x" }), []string{"format: schedule: slice 1: at is missing or invalid"}},
 		{"removes what is not there", field(func(m *Manifest) { m.Schedule[1].Remove = []string{"envoy/rds/other.yaml"} }), []string{`schedule: schedule: slice 2 removes "envoy/rds/other.yaml", which the slice before does not have`}},
 		{"removes data", field(func(m *Manifest) { m.Schedule[1].Remove = []string{data} }), []string{`schedule: schedule: slice 2 removes "` + data + `"`}},
 		{"removes what an earlier slice brings", field(func(m *Manifest) {
@@ -213,6 +216,23 @@ func TestCheck(t *testing.T) {
 		{"version_info further inside", content("envoy/cds.yaml", "\"resources\":\n  - \"version_info\": \"1\"\n"), nil},
 		{"version_info as a value", content("envoy/cds.yaml", "\"version_info\"\n"), nil},
 		{"no canonical YAML", content("envoy/cds.yaml", "resources: []\n"), []string{`format: "envoy/cds.yaml": line 1 is not canonical YAML`}},
+
+		{"without lds.yaml", func(m *Manifest, files map[string][]byte) {
+			delete(files, "envoy/lds.yaml")
+			m.Files = slices.Delete(m.Files, 1, 2)
+		}, []string{`format: files: "envoy/lds.yaml" is missing`}},
+		{"without cds.yaml, which a slice adds", func(m *Manifest, files map[string][]byte) {
+			files["schedule/2/envoy/cds.yaml"] = files["envoy/cds.yaml"]
+			delete(files, "envoy/cds.yaml")
+			m.Files = m.Files[1:]
+			m.Schedule[1].Files = []File{{"schedule/2/envoy/cds.yaml", "cds", Digest(files["schedule/2/envoy/cds.yaml"])}}
+		}, []string{`format: files: "envoy/cds.yaml" is missing`}},
+		{"a slice without lds.yaml", field(func(m *Manifest) { m.Schedule[1].Remove = []string{"envoy/lds.yaml"} }), []string{`schedule: schedule: slice 2 removes "envoy/lds.yaml", which every slice has`}},
+		{"several problems", func(m *Manifest, files map[string][]byte) {
+			files["envoy/cds.yaml"], files["x"] = nil, nil
+			m.Gateway = ""
+			m.Credentials = nil // is looked at only if nothing else is wrong
+		}, []string{"format: gateway is", `digest: files: "envoy/cds.yaml" has another content`, `unlisted file: "x" is not listed`}},
 	} {
 		m, files := example()
 		test.change(m, files)
@@ -222,6 +242,62 @@ func TestCheck(t *testing.T) {
 		}
 		if !slices.EqualFunc(got, test.want, strings.Contains) {
 			t.Errorf("%s: got %q, want %q", test.name, got, test.want)
+		}
+	}
+}
+
+// The path of a problem is that of the file, or "" if the manifest is wrong.
+func TestCheckPath(t *testing.T) {
+	m, files := example()
+	delete(files, "envoy/lds.yaml")
+	files["envoy/cds.yaml"], files["x"] = nil, nil
+	var got []string
+	for _, p := range Check(m, files) {
+		got = append(got, p.Kind+" "+p.Path)
+	}
+	if want := []string{"digest envoy/cds.yaml", "digest ", "unlisted file x"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestRead(t *testing.T) {
+	m, _ := example()
+	good := string(m.Encode())
+	longest := strings.Replace(good, `"gateway":"main"`, `"gateway":"main`+strings.Repeat("a", MaxManifest-len(good))+`"`, 1)
+	for _, c := range []struct{ name, text, want string }{
+		{"as written", good, ""},
+		{"of 16 MiB", longest, ""},
+		{"of 16 MiB and a byte", longest + " ", "the manifest has more than 16 MiB"},
+		{"no JSON", good[1:], "no valid JSON"},
+		{"another version", strings.Replace(good, `"formatVersion":1`, `"formatVersion":2,"x":1`, 1), "formatVersion must be 1"},
+		{"unknown fields", strings.Replace(good, `"files":[{`, `"b":1,"files":[{"a":1,`, 1), "unknown fields: b, files.a"},
+		{"another form", good + "\n", "the manifest is not in the form in which gwr writes it"},
+		{"a key twice", strings.Replace(good, `"gateway":"main"`, `"gateway":"x","gateway":"main"`, 1), "the manifest is not in the form in which gwr writes it"},
+	} {
+		m, problems := Read([]byte(c.text))
+		got := ""
+		for _, p := range problems {
+			got += p.Text
+			if p.Kind != KindFormat || p.Path != "" {
+				t.Errorf("%s: %+v", c.name, p)
+			}
+		}
+		if got != c.want || len(problems) > 1 {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+		if c.want == "" && (m == nil || string(m.Encode()) != c.text) {
+			t.Errorf("%s: it does not read back", c.name)
+		}
+	}
+}
+
+func TestValidRevision(t *testing.T) {
+	for s, want := range map[string]bool{
+		strings.Repeat("a", 11): false, strings.Repeat("a", 12): true, strings.Repeat("0", 40): true, strings.Repeat("9", 64): true, strings.Repeat("a", 65): false,
+		"": false, "3f2c1ab9e0dG": false, "3F2C1AB9E0D4": false, "3f2c1ab9e0d4\n": false, " 3f2c1ab9e0d4": false, "3f2c1ab9e0d4-dirty": false,
+	} {
+		if ValidRevision(s) != want {
+			t.Errorf("%q: got %t", s, !want)
 		}
 	}
 }

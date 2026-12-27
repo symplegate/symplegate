@@ -27,8 +27,9 @@ const (
 	KindFormat   = "format"
 )
 
-// Problem is something that is wrong with a bundle.
-type Problem struct{ Kind, Text string }
+// Problem is something that is wrong with a bundle: with the file at Path, or
+// with the manifest if that is empty.
+type Problem struct{ Kind, Path, Text string }
 
 var (
 	resourceFile = regexp.MustCompile(`^envoy/(?:(lds|cds)|(rds|ecds|sds)/[a-z0-9-]+)\.yaml$`)
@@ -37,7 +38,12 @@ var (
 
 	validName   = regexp.MustCompile(`^[a-z0-9-]+$`)
 	validDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+	validRevision = regexp.MustCompile(`^[0-9a-f]{12,64}$`)
 )
+
+// always are the files that every slice has: the bootstrap of Envoy names them.
+var always = []string{"envoy/cds.yaml", "envoy/lds.yaml"}
 
 // TypeOf returns the type of a file by its path in the bundle, "" for a path
 // that no bundle has.
@@ -83,8 +89,13 @@ func local(path string) bool {
 	return true
 }
 
+// ValidRevision reports whether a text is the hash of a commit as Git writes
+// it, whole or shortened to 12 characters or more.
+func ValidRevision(s string) bool { return validRevision.MatchString(s) }
+
 // Check returns what is wrong with a bundle, in a fixed order. files are the
-// contents of the directory by their path, without the manifest. An agent
+// contents of the directory by their path, without the manifest; that of a
+// file that the manifest does not list is not looked at. An agent
 // first makes sure that it is as new as the manifest asks: what a newer gwr
 // writes can look wrong to it.
 func Check(m *Manifest, files map[string][]byte) []Problem {
@@ -96,14 +107,17 @@ func Check(m *Manifest, files map[string][]byte) []Problem {
 	paths := slices.Sorted(maps.Keys(files))
 	for _, path := range paths {
 		if !c.listed[path] {
-			c.add(KindUnlisted, "%q is not listed", path)
+			c.at(KindUnlisted, path, "%q is not listed", path)
 		}
 		if i, _ := slices.BinarySearch(paths, path+"/"); i < len(paths) && strings.HasPrefix(paths[i], path+"/") {
-			c.add(KindPath, "%q is a file and a directory", path)
+			c.at(KindPath, path, "%q is a file and a directory", path)
 		}
 	}
 	c.parts()
-	c.credentials()
+	// What a file holds counts only if it is the file of the manifest.
+	if len(c.problems) == 0 {
+		c.credentials()
+	}
 	return c.problems
 }
 
@@ -114,8 +128,12 @@ type checker struct {
 	problems []Problem
 }
 
-func (c *checker) add(kind, format string, args ...any) {
-	c.problems = append(c.problems, Problem{kind, fmt.Sprintf(format, args...)})
+// add reports a problem of the manifest.
+func (c *checker) add(kind, format string, args ...any) { c.at(kind, "", format, args...) }
+
+// at reports a problem of a file.
+func (c *checker) at(kind, path, format string, args ...any) {
+	c.problems = append(c.problems, Problem{kind, path, fmt.Sprintf(format, args...)})
 }
 
 // fields checks what stands once in the manifest.
@@ -171,11 +189,11 @@ func (c *checker) list(where, kind string, files []File, here func(File) bool) {
 		case !here(f):
 			c.add(kind, "%s: %q does not belong there", where, f.Path)
 		case t != f.Type:
-			c.add(KindFormat, "%s: %q has the type %q, not %q", where, f.Path, t, f.Type)
+			c.add(KindFormat, "%s: %q has another type than %q", where, f.Path, t)
 		case !exists:
 			c.add(KindDigest, "%s: %q does not exist", where, f.Path)
 		case Digest(data) != f.SHA256:
-			c.add(KindDigest, "%s: %q has another content", where, f.Path)
+			c.at(KindDigest, f.Path, "%s: %q has another content", where, f.Path)
 		}
 	}
 }
@@ -207,14 +225,24 @@ func (c *checker) schedule() {
 	for _, f := range c.m.Files {
 		have[f.Path] = f.Type != TypeData
 	}
+	for _, path := range always {
+		if !have[path] {
+			c.add(KindFormat, "files: %q is missing", path)
+		}
+	}
 	last, _ := midnight(c.m.ReferenceTime)
 	for i, e := range c.m.Schedule {
 		where, prefix := fmt.Sprintf("schedule: slice %d", e.Slice), Prefix(e.Slice)
 		at, ok := midnight(e.At)
-		if e.Slice != i+1 || !ok || !at.After(last) {
+		if !ok {
+			c.add(KindFormat, "%s: at is missing or invalid", where)
+		}
+		if e.Slice != i+1 || ok && !at.After(last) {
 			c.add(KindSchedule, "%s is not in order", where)
 		}
-		last = at
+		if ok {
+			last = at
+		}
 		c.list(where, KindSchedule, e.Files, func(f File) bool { return strings.HasPrefix(f.Path, prefix+"envoy/") })
 		written := map[string]bool{}
 		for _, f := range e.Files {
@@ -228,6 +256,8 @@ func (c *checker) schedule() {
 				c.add(KindSchedule, "%s removes %q, which the slice before does not have", where, target)
 			case written[target]:
 				c.add(KindSchedule, "%s writes and removes %q", where, target)
+			case slices.Contains(always, target):
+				c.add(KindSchedule, "%s removes %q, which every slice has", where, target)
 			}
 			delete(have, target)
 		}
@@ -253,6 +283,14 @@ func (c *checker) parts() {
 			c.add(KindFormat, "services: %q has an invalid value", s.Name)
 		}
 	}
+	for i, s := range c.m.Credentials {
+		if i > 0 && c.m.Credentials[i-1].ID >= s.ID {
+			c.add(KindFormat, "credentials: %q is not in order", s.ID)
+		}
+		if !placeholderID.MatchString(s.ID) || s.Path == "" || s.Version != nil && *s.Version < 1 || !knownFormat(s.Format) {
+			c.add(KindFormat, "credentials: %q has an invalid value", s.ID)
+		}
+	}
 }
 
 // credentials checks that the manifest lists every placeholder with exactly
@@ -261,14 +299,8 @@ func (c *checker) credentials() {
 	places, problems := find(c.files)
 	c.problems = append(c.problems, problems...)
 	known := map[string]bool{}
-	for i, s := range c.m.Credentials {
+	for _, s := range c.m.Credentials {
 		known[s.ID] = true
-		if i > 0 && c.m.Credentials[i-1].ID >= s.ID {
-			c.add(KindFormat, "credentials: %q is not in order", s.ID)
-		}
-		if !placeholderID.MatchString(s.ID) || s.Path == "" || s.Version != nil && *s.Version < 1 || !knownFormat(s.Format) {
-			c.add(KindFormat, "credentials: %q has an invalid value", s.ID)
-		}
 		if len(s.Files) == 0 || !slices.Equal(s.Files, places[s.ID]) {
 			c.add(KindFormat, "credentials: %q does not list the files that hold it", s.ID)
 		}
@@ -313,7 +345,7 @@ func find(files map[string][]byte) (places map[string][]string, problems []Probl
 func scan(file, t string, data []byte) (ids map[string]bool, problems []Problem) {
 	ids = map[string]bool{}
 	add := func(kind, format string, args ...any) {
-		problems = append(problems, Problem{kind, fmt.Sprintf("%q", file) + fmt.Sprintf(format, args...)})
+		problems = append(problems, Problem{kind, file, fmt.Sprintf("%q", file) + fmt.Sprintf(format, args...)})
 	}
 	var reserved, version bool
 	var names, wrong []string

@@ -19,9 +19,9 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 
 ## Bundle
 
-- [ ] `gwr bundle <dir> --revision <rev> -o <dir>`: verify directory, set revision, write OCI image layout
-- [ ] Deterministic tar+gzip, no timestamps
-- [ ] Findings `BUNDLE_PATH`, `BUNDLE_NAME`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_SCHEDULE`, `BUNDLE_FORMAT`
+- [x] `gwr bundle <dir> --revision <rev> -o <dir>`: verify directory, set revision, write OCI image layout
+- [x] Deterministic tar+gzip, no timestamps
+- [x] Findings `BUNDLE_PATH`, `BUNDLE_NAME`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_SCHEDULE`, `BUNDLE_FORMAT`
 
 ## Push
 
@@ -29,16 +29,19 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 - [ ] `--hold`: immutable tag only; `signature.required` and `PUSH_SIGNATURE_REQUIRED` (spec 007)
 - [ ] `--existing --platform <dir>` verifies the cosign signature against the environment's bundle signers, then moves the tag and writes the receipt; `PUSH_SIGNATURE_INVALID`. The code that verifies is in the tasks of spec 007, groups Sign and verify and Push
 - [ ] Receipt `push-receipt.json`
-- [ ] `--promoted-from` and findings `PROMOTION_REQUIRED`, `PROMOTION_RECEIPT`, `PROMOTION_ENVIRONMENT`, `PROMOTION_REVISION`
 - [ ] Refuse `partial: true` (`BUNDLE_PARTIAL`) and a missing revision (`BUNDLE_REVISION_MISSING`)
 
 ## Acceptance
 
 - [x] Determinism test of the directories
-- [ ] Determinism test of the manifest digest
+- [x] Determinism test of the manifest digest
 - [x] Slice test against full renders at each boundary date
 - [x] Golden tests for the spec 001 example repository
 - [ ] Registry tests against an in-memory registry
 - [x] Tests with networking disabled for `render`
-- [ ] Tests with networking disabled for `bundle`
+- [x] Tests with networking disabled for `bundle`
 - [ ] Set status in `spec.md` to "implemented"
+
+## V1
+
+- [ ] `promotion.after` in the `Environment` (spec 001) and in the manifest, `--promoted-from`, and the findings `PROMOTION_REQUIRED`, `PROMOTION_RECEIPT`, `PROMOTION_ENVIRONMENT`, `PROMOTION_REVISION`
