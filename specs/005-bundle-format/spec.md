@@ -76,7 +76,7 @@ out/
 - File names are the resource names. RDS, ECDS and SDS files hold exactly one resource each, because Envoy rejects such files with more than one (see concept, chapter 5 revisions).
 - **Names:** listeners, clusters, route configurations, virtual hosts and secrets, their `stat_prefix` and file names (without `.yaml`) use only `a-z`, `0-9` and `-`, so they appear unchanged in Envoy's statistic names, which the agent reads (spec 004). Names of routes are not restricted, because Envoy uses them in no statistic that the agent reads (decided, Andreas, 2026-12-26).
 - **File content:** every xDS file is a `DiscoveryResponse` with `resources` and without `version_info`. The agent sets `version_info` to a hash of the final content after substitution and uses it to confirm that Envoy took the file (spec 004).
-- `envoy/` holds slice 0, the state at the reference date. `schedule/<n>/` holds what changes at later boundaries.
+- `envoy/` holds slice 0, the state at the reference date. `schedule/<n>/` holds what changes at later boundaries. Every slice has `envoy/cds.yaml` and `envoy/lds.yaml`, because the bootstrap names both (spec 011) (decided, Andreas, 2026-12-27).
 - Only regular files, no symbolic links. A path has segments separated by `/`, none of them empty, `.` or `..`, and is valid UTF-8 without backslashes and control characters (U+0000 to U+001F, U+007F to U+009F). No path of a file is the directory of another one (decided, Andreas, 2026-12-27). The type of a file follows from its path: `lds`, `cds`, `rds`, `ecds` and `sds` below `envoy/`, `data` below `files/<group-path>/@<digest>/`; below `schedule/<n>/` stand only files of `envoy/`. The `path` of an artifact is always `wasm/<name>-<64 hex characters of its digest>.wasm`, because the agent writes to it (decided, Andreas, 2026-12-27).
 - **Canonical YAML:** block style with two spaces per level, list items indented below their key, an empty map as `{}` and an empty list as `[]`. The keys of a map are sorted byte by byte. Every string, also a key, stands in double quotes on one line: `"` and `\` get a backslash, a line break is `\n`, and every other character that cannot be printed is `\uXXXX` or `\UXXXXXXXX` in upper-case hex. A key has at most 1024 characters with its quotes and escapes, the limit of YAML for a key on one line; a longer one is an error, and nothing is written (decided, Andreas, 2026-12-27). Numbers, booleans and `null` have no quotes; 64-bit integers are strings, as in the JSON form of Protobuf. No comments, no document markers, no anchors or aliases, no tags; UTF-8, LF line endings, a final newline. "Can be printed" is `unicode.IsPrint` of Go (decided, Andreas, 2026-12-26). A reader accepts a character above U+00FF in both forms, because a later release of Go can print more characters, and nothing else that differs from this form (decided, Andreas, 2026-12-27). The renderer re-encodes Envoy resources instead of writing the output of `protojson` directly, because that output is deliberately not stable across builds (documented, [protojson](https://pkg.go.dev/google.golang.org/protobuf/encoding/protojson)).
 
@@ -137,7 +137,7 @@ out/
 | `formatVersion` | integer, starts at 1 and matches the version in the media types; raised only if the manifest changes so much that an older agent could not read `agent.minVersion`, never for a new feature; the agent refuses versions it does not know and keeps reading all earlier ones (spec 004, Upgrades and versions) |
 | `agent` | `minVersion`: the lowest agent version that understands every feature the bundle uses, from a table in `gwr`. `gwr render` fails with `BUNDLE_AGENT_VERSION` if the agent in `Gateway.spec.agent.image` of the environment is older; an older agent refuses the bundle and keeps running; unknown fields are ignored with a warning (decided, Andreas, 2026-12-22; spec 004) |
 | `gateway`, `bundle`, `environment` | the agent refuses a bundle for another gateway, name or environment than it is configured for; `bundle` is the name of the bundle and missing if the gateway has only one without a name (decided, Andreas, 2026-12-23, spec 011) |
-| `revision` | source revision, set by `gwr bundle --revision`; opaque string; required by `push` |
+| `revision` | the hash of the commit that was rendered, set by `gwr bundle --revision`: 12 to 64 of the characters `0-9` and `a-f`, as Git writes it, whole or shortened. The manifest keeps it as given. `push` requires it and refuses another form with `BUNDLE_FORMAT`; the agent only shows it and does not check the form (decided, Andreas, 2026-12-27) |
 | `partial` | `true` if rendered with `--group`, `--changed-files`, `-f` or `--context platform` (spec 001); `push` and the agent refuse partial bundles |
 | `generator` | informational |
 | `envoy` | `version`: the Envoy version the bundle was rendered and validated for, from `Gateway.spec.envoy`. The agent refuses a bundle for a newer minor version than its own Envoy (proposal, spec 004) |
@@ -168,7 +168,7 @@ Contracts and exemptions expire. So that an expiry takes effect on the gateway a
 - **`remove`:** targets that the previous slice has and this slice does not have, sorted.
 - **Effective state** at an instant *t*: slice 0, then every entry with `at` ≤ *t* in order, writing its files to their targets and deleting its `remove` paths. The result equals the complete slice of spec 002; the entries only carry the difference.
 - **Everything is loaded up front.** Validator data under `files/`, `artifacts`, `services` and `credentials` cover every slice, so the agent fetches and checks all of them when it loads the bundle. Reaching a boundary then only replaces files and cannot fail on a missing module, socket or secret.
-- **Same revision, same bundle:** `render` has no time-dependent output other than what follows from `--now`. With the commit date as `--now`, the same revision always gives the same bundle, so time passing never causes `PUSH_TAG_CONFLICT`. A bundle that is pushed or loaded after some of its boundaries is still correct: the agent applies the slices whose instant has passed at once.
+- **Same revision, same bundle:** `render` has no time-dependent output other than what follows from `--now`. With the commit date as `--now`, one release of `gwr` always gives the same bundle for the same revision, so time passing never causes `PUSH_TAG_CONFLICT` (decided, Andreas, 2026-12-27). A bundle that is pushed or loaded after some of its boundaries is still correct: the agent applies the slices whose instant has passed at once.
 
 ## Placeholders
 
@@ -198,12 +198,21 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 | --- | --- |
 | `artifactType` | `application/vnd.gatewright.bundle.v1` |
 | `config` | media type `application/vnd.gatewright.bundle.config.v1+json`, content: `bundle.json` |
-| `layers` | exactly one layer, media type `application/vnd.gatewright.bundle.content.v1.tar+gzip`, containing `envoy/`, `files/` and `schedule/` |
-| annotations | `org.opencontainers.image.revision`, `org.gatewright.gateway`, `org.gatewright.environment` |
+| `layers` | exactly one layer, media type `application/vnd.gatewright.bundle.content.v1.tar+gzip`, containing `envoy/`, `files/` and `schedule/`. It also holds the validator data, so any change transfers the whole layer again. The layer is small: 278 KB for 50 groups with 100 APIs and 3 slices (measured) (decided, Andreas, 2026-12-27) |
+| annotations | `org.opencontainers.image.revision`, `org.gatewright.gateway`, `org.gatewright.environment`, and `org.gatewright.bundle` for a named bundle (decided, Andreas, 2026-12-27) |
 
 - The agent can read the manifest from the config blob without downloading the layer.
-- No creation timestamp, neither as annotation nor in the tar. Tar entries are sorted by path, with mode 0644 for files and 0755 for directories, owner 0, modification time 0; the gzip header carries no name and no time.
-- `gwr bundle` writes an OCI image layout (`oci-layout`, `index.json`, `blobs/`) into the output directory.
+- The OCI manifest is written in the form of `bundle.json`, canonical JSON without a line feed at the end. It has the keys `schemaVersion` (2), `mediaType` (`application/vnd.oci.image.manifest.v1+json`), `artifactType`, `config`, `layers` and `annotations`, and no `subject`. A descriptor has `mediaType`, `digest` and `size`. The annotations are for people and for the pages of a registry: `gwr` and the agent read these values only from the config blob (decided, Andreas, 2026-12-27).
+- An artifact is a bundle if its manifest has the `artifactType` above. It then has the config type above and exactly one layer of the type above. Anything else is refused before the config blob is read: by `push` with exit code 2, by the agent with `AGENT_FORMAT` (decided, Andreas, 2026-12-27).
+- No creation timestamp, neither as annotation nor in the tar. The tar has one entry per file and none for directories, which follow from the paths. The entries are sorted by path byte by byte, with mode 0644, owner and group 0 without names, and modification time 0. The format is USTAR; a path that does not fit into it, because it is too long or not ASCII, stands in a PAX record. The gzip header carries no name and no time (decided, Andreas, 2026-12-27).
+- **Same digest:** the same directory and the same revision give the same digest with every run of one release of `gwr`, on every platform. Another release gives another digest, because the manifest names it in `generator.version`. A build of the same release with another Go can compress the layer differently (tested: 1.25 and 1.27) and then gives another digest as well; the published binaries are all built with the Go of `.tool-versions` (decided, Andreas, 2026-12-27).
+
+### Layout
+
+- `gwr bundle` writes an OCI image layout into the output directory: `oci-layout`, three files below `blobs/sha256/` and `index.json`. `index.json` has one entry, the descriptor of the OCI manifest with `artifactType` and the annotation `org.opencontainers.image.ref.name`, whose value is the environment. It stands for the environment tag, so an agent with `bundle.layout` finds the bundle without further settings. Both files are canonical JSON; the digest of the bundle does not depend on them (decided, Andreas, 2026-12-27).
+- **Reading a layout.** Signatures and further tags can stand in the same `index.json`, and other programs leave out `artifactType` there or write another one. Whether an entry is a bundle is therefore read from its manifest. A key counts only as the OCI specification writes it, and a file in which a key stands twice is refused, because two programs could read different values. `push` takes the only bundle of the layout, which may stand there under several names; none or two different ones are exit code 2. The agent takes the bundle whose `ref.name` is `bundle.tag`; it refuses a layout that gives this name to no bundle or to two different ones, also if the layout holds only one bundle without a name. The size and the digest of every blob are checked (decided, Andreas, 2026-12-27).
+- **Unpacking.** The agent unpacks the layer in memory, with a function that it shares with `gwr`. The function accepts regular files only, each path once, and nothing behind the end of the archive. It stops as soon as the contents or the number of the files exceed the limits (spec 004, `limits`). The headers have a limit of their own, 8 KiB for each file that `limits` allows, so a small layer cannot expand without bound. The packed layer may have at most the sum of the two limits and is not read further. Nothing is written before the paths, the hashes and the lists are checked against the manifest, so no path of the archive ever reaches the file system unchecked (decided, Andreas, 2026-12-27).
+- **Manifest.** A manifest of a bundle has at most 16 MiB. `gwr bundle` refuses a longer one with `BUNDLE_FORMAT`. `push` and the agent do not read a longer one: exit code 2 and `AGENT_CONTENT` (decided, Andreas, 2026-12-27).
 
 ## Tags
 
@@ -215,6 +224,8 @@ The bundle follows the artifact guidelines of the OCI image specification 1.1 fo
 - The repository is given by `--to`, one repository per gateway, and one below it per named bundle, e.g. `.../bundles/main/finance` (decided, Andreas, 2026-12-23, spec 011).
 - `push` uploads blobs and the manifest first, then sets the immutable tag and moves the environment tag last. With `--hold` it stops after the immutable tag; the pipeline signs, and `push --existing` moves the environment tag. Agents therefore never see a bundle before its signature.
 - An existing immutable tag with a different digest is an error (`PUSH_TAG_CONFLICT`). With the same digest, nothing is uploaded and only the environment tag is moved.
+- **Two revisions with the same first 12 characters** get the same immutable tag. Their manifests differ, so the second push ends with `PUSH_TAG_CONFLICT`. The same holds for one commit that is given once whole and once shortened. A pipeline therefore always passes the hash in the same length (decided, Andreas, 2026-12-27).
+- A revision that was pushed once cannot be pushed with another content, also not with another version of `gwr`. A pipeline that runs again with a newer `gwr` for an old revision gets `PUSH_TAG_CONFLICT`. `push --existing` moves the environment tag to the bundle that exists, and a new commit gets a new tag. There is no option to overwrite, because the immutable tag promises never to move (decided, Andreas, 2026-12-27).
 - **Rollback:** `gwr push --existing prod-<revision> --platform <path>` verifies the already pushed bundle against the bundle signers of the bundle's `Environment` among the platform inputs (specs 001 and 007) and moves the environment tag to it; without `trust.verify.bundle` it moves the tag without checking. The Git revert (G-08) follows as the permanent fix.
 
 ## Signature
@@ -266,16 +277,40 @@ At every later `at` of the applied bundle, the agent runs steps 7 to 10 again wi
 
 The staged order and the rollback in step 10 are tested (spec 004). File-based xDS applies each file on its own, so a bundle cannot be switched atomically as a whole.
 
+## Command: gwr bundle
+
+```text
+gwr bundle <dir> --revision <rev> -o <dir> [--format text|json|junit]
+```
+
+`gwr bundle` checks a directory that `gwr render` wrote, sets the revision and packs it. It changes nothing in `<dir>`. It needs no network, no Git and no secret store (decided, Andreas, 2026-12-27).
+
+- **Options.** `<dir>`, `--revision` and `-o` (long form `--output`) are required, and an empty value of one of them is invalid. `--format` defaults to `text`. There is no other option: gateway, bundle, environment and date stand in the manifest (decided, Andreas, 2026-12-27).
+- **Order of usage errors:** as in spec 001. In step 1 a missing, empty or second `<dir>` counts as the positional argument, before the options, which come in the order `--format`, `--revision`, `-o`. In step 2, `<dir>` must be a directory that can be read and that holds `bundle.json` as a regular file; `.` and `..` in its path are resolved in the text, as in `-o`. In step 3, `-o` must not exist or must be empty, and it must not lie in `<dir>`, both judged as for `gwr render` (spec 003, Directories). In step 4, a directory below `<dir>` cannot be read. A file that the manifest lists and that cannot be read comes last: `gwr bundle` opens these files only if the entries of the directory and the form of the manifest gave no finding. Each of these is exit code 2 (decided, Andreas, 2026-12-27).
+- **Reading.** `gwr bundle` lists the whole directory and follows no link below it; `<dir>` itself may be a link. It reads every file that the manifest lists once, and what it checks are the bytes that it packs. A file that changes during the run can thus never enter a bundle unchecked. The content of a file that is not listed is not read (decided, Andreas, 2026-12-27).
+- Names are compared byte by byte with those that the directory lists, also on a file system that ignores the letter case. No name is ignored: a file such as `.DS_Store` is `BUNDLE_UNLISTED_FILE`. An empty directory is no error, because a bundle holds only files. The modes do not matter, as long as the files can be read, because many pipelines lose them between two jobs (decided, Andreas, 2026-12-27).
+- `gwr bundle` has no limit for the size of the files: `render` has checked it (`BUNDLE_SIZE`), and a directory with other files fails with another finding (decided, Andreas, 2026-12-27).
+- **Findings.** A finding points to line 1, column 1 of the file that is wrong, or of `bundle.json` if the manifest is wrong or a listed file is missing. The message names paths, fields and the names of resources, and quotes nothing else from a file. The checks run in four steps: links and special files, the form of the manifest, its fields and the paths and hashes of the files, and then what the files hold. A step runs only if the one before found nothing, so a changed file is reported once and not again for what it holds. There is no limit for the number of findings (decided, Andreas, 2026-12-27).
+- **Output.** The findings go to standard output in the format of `--format`, as in spec 001, also if there are none. `files` counts the files and other entries of the directory, with `bundle.json`. After a run without an error the parenthesis of the summary line says what was packed, with `bundle` and `partial` as for `gwr render`; after an error it is missing:
+
+  ```text
+  0 errors, 0 warnings in 8 files (gateway: main; environment: prod; revision: 3f2c1ab9e0d4; digest: sha256:e0f0...)
+  ```
+
+  JSON gets the key `digest` after `summary`, only after a run without an error. The JUnit suite and its test cases have the name `gwr bundle`; JUnit does not show the digest. `digest` is that of the bundle, which `push` uploads and cosign signs. The tags are named by `push`, because only `push` sets them (decided, Andreas, 2026-12-27).
+- **Writing.** With exit code 1 or 2 nothing is written. Otherwise the files are written as by `gwr render`, `index.json` as the last one, and removed again if one of them or the report cannot be written (decided, Andreas, 2026-12-27).
+- **Previews.** A directory with `partial: true` is packed like any other, so that two previews can be compared and criterion 4 can be tested; `push` refuses it (decided, Andreas, 2026-12-27).
+
 ## Findings and exit codes
 
 | Code | Severity | Command | Rule |
 | --- | --- | --- | --- |
-| `BUNDLE_PATH` | error | `bundle` | absolute path, `..`, symbolic link, file outside `envoy/`, `files/` and `schedule/`, or a file whose path is the directory of another one |
-| `BUNDLE_NAME` | error | `bundle` | a name or file name with characters other than `a-z`, `0-9` and `-` (see Names), a file below `rds/`, `ecds/` or `sds/` that does not hold exactly the resource with its name, or a file in `envoy/` with `version_info` |
-| `BUNDLE_UNLISTED_FILE` | error | `bundle` | file in the directory but neither in `files` nor in `schedule` |
-| `BUNDLE_DIGEST` | error | `bundle` | content does not match the SHA-256 in `files` or `schedule`, or the files of a directory `@<digest>` do not give this digest |
-| `BUNDLE_SCHEDULE` | error | `bundle` | entries not numbered 1, 2, … in order; an `at` not after `referenceTime` or not after the previous entry; a target outside `envoy/`; a target both written and removed in one entry; a removal of a target the previous slice does not have |
-| `BUNDLE_FORMAT` | error | `bundle`, `push` | unknown `formatVersion`, a field that this `gwr` does not know, a missing or invalid field, or a manifest that is not in canonical form |
+| `BUNDLE_PATH` | error | `bundle` | a symbolic link or another entry that is neither a file nor a directory; in the manifest, a path that is absolute, has `..` or another form that Rendered directory excludes, or lies neither below `envoy/` nor below `schedule/` nor in a directory `files/<group-path>/@<digest>/`; a path below `schedule/` in `files` (decided, Andreas, 2026-12-27) |
+| `BUNDLE_NAME` | error | `bundle` | a name or file name with characters other than `a-z`, `0-9` and `-` (see Names), another path below `envoy/` that Rendered directory does not name, e.g. `envoy/x.yaml` (decided, Andreas, 2026-12-27), a file below `rds/`, `ecds/` or `sds/` that does not hold exactly the resource with its name, or a file in `envoy/` with `version_info` |
+| `BUNDLE_UNLISTED_FILE` | error | `bundle` | a file in the directory, wherever it lies, but neither in `files` nor in `schedule` (decided, Andreas, 2026-12-27) |
+| `BUNDLE_DIGEST` | error | `bundle` | a listed file is missing or its content does not match the SHA-256 in `files` or `schedule` (decided, Andreas, 2026-12-27), or the files of a directory `@<digest>` do not give this digest |
+| `BUNDLE_SCHEDULE` | error | `bundle` | entries not numbered 1, 2, … in order; an `at` not after `referenceTime` or not after the previous entry; a file that does not lie below `schedule/<n>/envoy/` of its entry; a target both written and removed in one entry; a removal of a target the previous slice does not have, or of `envoy/cds.yaml` or `envoy/lds.yaml` (decided, Andreas, 2026-12-27) |
+| `BUNDLE_FORMAT` | error | `bundle`, `push` | unknown `formatVersion`, a field that this `gwr` does not know, a missing or invalid field, or a manifest that is not in canonical form; for `bundle` also a manifest whose `files` lack `envoy/cds.yaml` or `envoy/lds.yaml`, that already has a `revision` or that has more than 16 MiB (decided, Andreas, 2026-12-27) |
 | `BUNDLE_AGENT_BEHIND` | warning | `render` | `Gateway.spec.agent.image` of the environment is older than `gwr` itself; the pipeline should be upgraded only after all agents (spec 004) |
 | `BUNDLE_AGENT_VERSION` | error | `render` | the bundle needs a newer agent than the version of `Gateway.spec.agent.image` in the environment; the message names the feature and the version it needs |
 | `BUNDLE_SIZE` | error | `render` | the files of the bundle have more than 64 MiB together or are more than 10000, the most that the agent accepts by default (spec 004, `limits`); one finding for each of the two (decided, Andreas, 2026-12-27) |
@@ -317,7 +352,5 @@ Exit codes and output formats follow spec 001: 0 success, 1 at least one error, 
 14. A manifest with `signature.required: true` and `push` without `--hold` fail with `PUSH_SIGNATURE_REQUIRED` and upload no blob. With `--hold`, only the immutable tag is set; after `cosign sign --key`, `push --existing --platform` verifies the signature and moves the environment tag, and without the signature it fails with `PUSH_SIGNATURE_INVALID`.
 
 ## Open questions
-
-- Should validator data get its own layer per group, so a large OAS change does not re-transfer everything?
 
 Answered in spec 003: placeholders stand only in Wasm configuration and SDS secrets, and `gwr render --validation-dir` writes one complete configuration per slice for `envoy --mode validate`.
