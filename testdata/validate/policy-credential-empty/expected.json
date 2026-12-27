@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 42,
+      "message": "apis.orders.policies[0].config.key: must be a reference { credential: <path> } to the secret store"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 9,
+      "column": 85,
+      "message": "interface.configSchema.properties.key.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

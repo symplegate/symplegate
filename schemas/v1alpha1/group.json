@@ -83,7 +83,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "path": { "type": "string" },
+            "path": { "type": "string", "minLength": 1 },
             "version": { "type": "integer" }
           }
         }
@@ -129,7 +129,7 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "credential": { "type": "string" },
+                "credential": { "type": "string", "minLength": 1 },
                 "version": { "type": "integer" }
               }
             },

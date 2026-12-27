@@ -858,14 +858,14 @@ func (c *checker) oneMissing() {
 }
 
 // isCredential reports whether a value is { credential: <path> }: a map
-// with the single key credential whose value is a string.
+// with the single key credential whose value is a text that is not empty.
 func isCredential(v any) bool {
 	m, ok := v.(map[string]any)
 	if !ok || len(m) != 1 {
 		return false
 	}
-	_, ok = m["credential"].(string)
-	return ok
+	path, _ := m["credential"].(string)
+	return path != ""
 }
 
 // prune drops from an error tree every error at or below one of the

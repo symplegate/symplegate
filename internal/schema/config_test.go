@@ -334,7 +334,7 @@ func TestCheckConfig(t *testing.T) {
 		{"false configSchema", `false`, `{a: 1}`, []string{"1 " + p + ": not allowed, as the configSchema is false"}},
 		{"format is not asserted", `{properties: {a: {format: date}}}`, `{a: x}`, nil},
 		{"credential literal", `{properties: {a: {x-type: credential, type: object, required: [credential], properties: {credential: {minLength: 3}}}}}`, `{a: zx81q}`, []string{"5 " + l + ".a" + literal}},
-		{"credential forms", `{properties: {a: {x-type: credential}, b: {x-type: credential}, c: {x-type: credential}, d: {x-type: credential}}}`, `{a: {credential: x}, b: {credential: ""}, c: {credential: x, d: y}, d: {credential: 1}}`, []string{"46 " + l + ".c" + literal, "72 " + l + ".d" + literal}},
+		{"credential forms", `{properties: {a: {x-type: credential}, b: {x-type: credential}, c: {x-type: credential}, d: {x-type: credential}}}`, `{a: {credential: x}, b: {credential: ""}, c: {credential: x, d: y}, d: {credential: 1}}`, []string{"25 " + l + ".b" + literal, "46 " + l + ".c" + literal, "72 " + l + ".d" + literal}},
 		{"credential errors are pruned", `{properties: {a: {x-type: credential, maxProperties: 0}}}`, `{a: {credential: x}}`, nil},
 		{"an anyOf branch that fails only below a credential matches", `{anyOf: [{properties: {a: {x-type: credential, type: string}}}, {required: [b]}]}`, `{a: {credential: x}}`, nil},
 		{"$ref", `{$defs: {s: {x-type: credential}}, properties: {a: {$ref: "#/$defs/s"}}}`, `{a: zx81q}`, []string{"5 " + l + ".a" + literal}},
