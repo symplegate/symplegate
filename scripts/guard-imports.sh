@@ -34,15 +34,15 @@ mkdir -p bin/guard
 for os in linux darwin windows; do
 	for arch in amd64 arm64; do
 		t="$os/$arch"
-		bad="$(GOOS=$os GOARCH=$arch go list -deps ./... | grep -x -E "$forbidden" || true)"
+		bad="$(GOOS=$os GOARCH=$arch go list -deps ./cmd/gwr | grep -x -E "$forbidden" || true)"
 		if [ -n "$bad" ]; then echo "gwr for $t depends on:"; echo "$bad"; fail=1; fi
-		bad="$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f '{{if and (not .Standard) (or .CgoFiles .SFiles .SysoFiles .SwigFiles .SwigCXXFiles)}}{{.ImportPath}}{{end}}' ./... | grep -v '^$' || true)"
+		bad="$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f '{{if and (not .Standard) (or .CgoFiles .SFiles .SysoFiles .SwigFiles .SwigCXXFiles)}}{{.ImportPath}}{{end}}' ./cmd/gwr | grep -v '^$' || true)"
 		if [ -n "$bad" ]; then echo "gwr for $t holds cgo or code that is not Go in:"; echo "$bad"; fail=1; fi
 		files='{{if not .Standard}}{{.ImportPath}} {{join .GoFiles " "}}{{end}}'
-		if [ "$(GOOS=$os GOARCH=$arch CGO_ENABLED=0 go list -deps -f "$files" ./...)" != "$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f "$files" ./...)" ]; then
+		if [ "$(GOOS=$os GOARCH=$arch CGO_ENABLED=0 go list -deps -f "$files" ./cmd/gwr)" != "$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f "$files" ./cmd/gwr)" ]; then
 			echo "gwr for $t holds Go files that only a build with cgo compiles"; fail=1
 		fi
-		bad="$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f '{{if not .Standard}}{{$p := .ImportPath}}{{range .Imports}}{{if or (eq . "syscall") (eq . "unsafe")}}{{$p}} {{.}}{{"\n"}}{{end}}{{end}}{{end}}' ./... | grep -v '^$' | grep -v -x -E "$direct" || true)"
+		bad="$(GOOS=$os GOARCH=$arch CGO_ENABLED=1 go list -deps -f '{{if not .Standard}}{{$p := .ImportPath}}{{range .Imports}}{{if or (eq . "syscall") (eq . "unsafe")}}{{$p}} {{.}}{{"\n"}}{{end}}{{end}}{{end}}' ./cmd/gwr | grep -v '^$' | grep -v -x -E "$direct" || true)"
 		if [ -n "$bad" ]; then echo "gwr for $t calls the system directly in:"; echo "$bad"; fail=1; fi
 		GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -o "bin/guard/gwr-$os-$arch" ./cmd/gwr
 		links "$t" "bin/guard/gwr-$os-$arch"

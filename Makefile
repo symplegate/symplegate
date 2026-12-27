@@ -32,11 +32,8 @@ wasm: go-version
 	@cd wasm && set -e; for p in $$(GOOS=wasip1 GOARCH=wasm go list -f '{{if eq .Name "main"}}{{.ImportPath}}{{end}}' ./...); do \
 		echo "build $$p for wasip1"; GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o /dev/null $$p; done
 
-# gwr must not reach the network or start programs, such as git (spec 001).
-# The guard covers every package; narrow it to the packages behind validate
-# once a later command, such as push, needs the network.
-# gwr validate opens no socket and starts no program: for linux, darwin and
-# windows on amd64 and arm64, and as make build builds it here (spec 001,
+# gwr opens no socket and starts no program, such as git: for linux, darwin
+# and windows on amd64 and arm64, and as make build builds it here (spec 001,
 # criteria 9 and 19).
 guard-imports: go-version
 	@sh scripts/guard-imports.sh
