@@ -177,7 +177,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | MVP for Wasm, OAS, WSDL and XSD, V1 for CA bundles |
 | E-05 | Sources: OCI registry and local OCI image layout (narrowed, decided) | MVP |
 | E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |
-| E-07 | Verify signatures, approved sources only; details in I-01 to I-13 | V1 |
+| E-07 | Verify signatures, approved sources only; details in I-01 to I-15 | MVP for bundles, V1 for Wasm modules |
 | E-08 | Swap at runtime without dropping connections | V1 |
 | E-09 | Local state across agent restarts; new pods start from a registry mirror in the cluster (decided) | V1 |
 | E-10 | SDK and test harness for custom Wasm policies | V1; log helper and log test in the MVP (E-14) |
@@ -1309,7 +1309,7 @@ spec:
 
 **Format.** Decided (Andreas, 2026-12-21): Sigstore bundles as written by cosign 3, stored as OCI 1.1 referrers next to OCI artifacts and as `.sigstore.json` files next to other files. cosign writes every signature, so the agent, `gwr` and admission controllers such as Kyverno verify the same format. Notation was the alternative for organizations with their own PKI (open decision 18). No Gatewright component contacts a Sigstore service; the pipeline configures cosign so that private artifacts do not end up in the public log.
 
-**Envoy does not check signatures.** Files read via `path_config_source` are not verified at all (documented: `PathConfigSource` has only `path` and `watched_directory`, [config_source.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/config_source.proto) in v1.36.2), and remote Wasm code is checked only by SHA-256 (documented: `RemoteDataSource` in [base.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/base.proto)). The agent is therefore the last point where signatures are verified; after that, only the volume's permissions protect the files.
+**Envoy does not check signatures.** Files read via `path_config_source` are not verified at all (documented: `PathConfigSource` has only `path`, `watched_directory` and `poll_interval`, [config_source.proto](https://github.com/envoyproxy/envoy/blob/v1.40.2/api/envoy/config/core/v3/config_source.proto) in v1.40.2), and remote Wasm code is checked only by SHA-256 (documented: `RemoteDataSource` in [base.proto](https://github.com/envoyproxy/envoy/blob/v1.40.2/api/envoy/config/core/v3/base.proto)). The agent is therefore the last point where signatures are verified; after that, only the volume's permissions protect the files.
 
 ## Writing Configurations with a Language Model
 
