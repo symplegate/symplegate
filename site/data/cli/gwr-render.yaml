@@ -9,7 +9,7 @@ options:
   usage: 'the bundle of the gateway to render (default: the only one)'
 - name: changed-files
   type: string
-  repeatable: true
+  repeatable: false
   usage: a file with the changed paths, one per line, or - for standard input; render only the groups that they affect; the result is a preview
 - name: context
   type: string
@@ -18,7 +18,7 @@ options:
   usage: repository, or platform if the inputs hold only part of the groups; the result is then a preview
 - name: env
   type: string
-  repeatable: true
+  repeatable: false
   usage: the environment to render
 - name: file
   shorthand: f

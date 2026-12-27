@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 func newRootCommand() *cobra.Command {
@@ -57,4 +58,18 @@ func newParentCommand(use, short string) *cobra.Command {
 		return err
 	})
 	return cmd
+}
+
+// onceAnnotation is sitedata.OnceAnnotation, which gwr does not link.
+const onceAnnotation = "gatewright.org/once"
+
+// once marks options of a list type that may be given only once: gwr takes
+// a list only to refuse a second value. The command pages of the
+// documentation site show them as not repeatable.
+func once(f *pflag.FlagSet, names ...string) {
+	for _, name := range names {
+		if err := f.SetAnnotation(name, onceAnnotation, []string{"true"}); err != nil {
+			panic(err)
+		}
+	}
 }

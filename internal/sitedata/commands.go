@@ -19,6 +19,11 @@ type command struct {
 	Options []option `yaml:"options"`
 }
 
+// OnceAnnotation marks a flag of a list type that may be given only once,
+// such as --changed-files of gwr validate: gwr takes a list only to refuse a
+// second value. gwr does not link this package and repeats the name.
+const OnceAnnotation = "gatewright.org/once"
+
 // option is a flag of a command. Type is the type of one value; Repeatable
 // says that the flag can be given more than once. Default is empty for the
 // zero values "", false and [].
@@ -72,12 +77,15 @@ func describeCommand(c *cobra.Command) command {
 		if f.ShorthandDeprecated == "" {
 			o.Shorthand = f.Shorthand
 		}
+		list := false
 		for _, suffix := range []string{"Array", "Slice"} {
 			if base, ok := strings.CutSuffix(o.Type, suffix); ok {
-				o.Type, o.Repeatable = base, true
+				o.Type, list = base, true
 			}
 		}
-		zero := f.DefValue == "" || o.Type == "bool" && f.DefValue == "false" || o.Repeatable && f.DefValue == "[]"
+		_, once := f.Annotations[OnceAnnotation]
+		o.Repeatable = list && !once
+		zero := f.DefValue == "" || o.Type == "bool" && f.DefValue == "false" || list && f.DefValue == "[]"
 		if !zero {
 			o.Default = f.DefValue
 		}

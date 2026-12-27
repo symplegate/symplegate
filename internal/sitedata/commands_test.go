@@ -22,6 +22,8 @@ func TestCommands(t *testing.T) {
 	f.StringArrayP("file", "f", nil, "a file; repeatable")
 	f.StringArray("platform", []string{"platform/"}, "a platform")
 	f.String("format", "text", "output format")
+	f.StringArray("changed", nil, "a list of changed paths, given once")
+	_ = f.SetAnnotation("changed", OnceAnnotation, []string{"true"})
 	f.String("now", "", "the date")
 	f.Bool("strict", false, "treat warnings as errors")
 	f.Bool("color", true, "color the output")
@@ -50,6 +52,10 @@ use:
 - gwr check --binding <name> [flags]
 short: Check something
 options:
+- name: changed
+  type: string
+  repeatable: false
+  usage: a list of changed paths, given once
 - name: color
   type: bool
   repeatable: false

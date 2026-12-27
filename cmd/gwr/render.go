@@ -63,6 +63,7 @@ func newRenderCommand() *cobra.Command {
 	f.StringVar(&fl.context, "context", "repository", "repository, or platform if the inputs hold only part of the groups; the result is then a preview")
 	f.StringVar(&fl.format, "format", "text", "output format of the findings: text, json or junit")
 	f.StringVar(&fl.now, "now", "", "reference date as YYYY-MM-DD (default: today in UTC)")
+	once(f, "env", "changed-files")
 	return cmd
 }
 

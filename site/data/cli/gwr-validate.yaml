@@ -9,7 +9,7 @@ options:
   usage: a directory with the state before the change
 - name: changed-files
   type: string
-  repeatable: true
+  repeatable: false
   usage: a file with the changed paths, one per line, or - for standard input; check what they affect
 - name: context
   type: string

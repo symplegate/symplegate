@@ -31,3 +31,11 @@ func TestSiteDataCommands(t *testing.T) {
 		t.Errorf("site/data/cli/%s; run make site-data", d)
 	}
 }
+
+// TestOnceAnnotation checks that gwr marks its options with the name that
+// the generator reads.
+func TestOnceAnnotation(t *testing.T) {
+	if onceAnnotation != sitedata.OnceAnnotation {
+		t.Errorf("onceAnnotation is %q, sitedata reads %q", onceAnnotation, sitedata.OnceAnnotation)
+	}
+}
