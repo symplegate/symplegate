@@ -39,6 +39,15 @@ on:
 permissions:
   contents: read
 
+# One run per branch or pull request at a time. On main the runs keep the
+# order of the pushes, and a run that waits gives way to a newer one, so the
+# newest run deploys last. The group of the deploy job alone cannot keep
+# that order: a deploy joins it only when its build is done. A new push to a
+# pull request cancels the run of the one before.
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -93,7 +102,8 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    # One deploy at a time. A deploy that runs is finished, not cancelled.
+    # One deploy at a time, also across workflows. A deploy that runs is
+    # finished, not cancelled.
     concurrency:
       group: pages
       cancel-in-progress: false

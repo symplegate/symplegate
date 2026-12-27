@@ -13,9 +13,11 @@ package main
 // Any other file at the top level of an example fails the test, and so does
 // a file below that no validate command of the example reads: one outside
 // its inputs, or below an input directory one whose name does not end in
-// .yaml or .yml or whose path holds a name that starts with ".". An excerpt
-// that passes no check belongs in the text of its page. A file or an output
-// that holds {{< or {{% fails too, because Hugo would read a shortcode in it.
+// .yaml or .yml or whose path holds a name that starts with ".". A command
+// with --group, --env or --changed-files checks only part of its inputs and
+// does not count. An excerpt that passes no check belongs in the text of its
+// page. A file or an output that holds {{< or {{% fails too, because Hugo
+// would read a shortcode in it.
 // commands.yaml lists the commands; name and args are required:
 //
 //	commands:
@@ -26,8 +28,9 @@ package main
 //
 // An unknown key fails, and so does an argument that YAML reads as anything
 // but a string, such as a date: Hugo might show it in another form. Every
-// example with a directory has a command that runs gwr validate on it: one
-// that exits with 0 or 1 and does not ask for --help.
+// example with a directory has a command that runs gwr validate on all of
+// it: one that exits with 0 or 1, does not ask for --help and names no
+// --group, --env or --changed-files.
 //
 // Each run of a command starts in a fresh copy of its example, so a command
 // that writes files, such as gwr render, leaves the example as it is. A
@@ -125,7 +128,8 @@ func testExample(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	if !validates && slices.ContainsFunc(entries, fs.DirEntry.IsDir) {
-		t.Error("no command runs gwr validate on the configuration: one that exits with 0 or 1 and does not ask for --help")
+		t.Error("no command runs gwr validate on the whole configuration: one that exits with 0 or 1, " +
+			"does not ask for --help and names no --group, --env or --changed-files")
 	}
 	for _, e := range entries {
 		switch {
@@ -245,13 +249,16 @@ func readExampleCommands(t *testing.T, dir string) []exampleCommand {
 // shortcode finds what Hugo reads as the start of a shortcode.
 var shortcode = regexp.MustCompile(`\{\{[<%]`)
 
-// validates reports whether a command checks its inputs with gwr validate:
-// it runs validate, does not ask for --help and is expected to exit with 0
-// or 1, not with 2 for a command line that gwr refuses.
+// validates reports whether a command checks all its inputs with gwr
+// validate: it runs validate, does not ask for --help and is expected to
+// exit with 0 or 1, not with 2 for a command line that gwr refuses. It names
+// no --group, --env or --changed-files, which leave the files outside their
+// scope unchecked.
 func (c exampleCommand) validates() bool {
 	return c.args[0] == "validate" && (c.exit == 0 || c.exit == 1) &&
 		!slices.ContainsFunc(c.args, func(a string) bool {
-			return a == "-h" || a == "--help" || strings.HasPrefix(a, "--help=")
+			name, _, _ := strings.Cut(a, "=")
+			return name == "-h" || name == "--help" || name == "--group" || name == "--env" || name == "--changed-files"
 		})
 }
 
@@ -379,10 +386,13 @@ func compareExample(t *testing.T, path, got string) {
 
 func TestExampleInputs(t *testing.T) {
 	commands := []exampleCommand{
-		{name: "validate", args: []string{"validate", "--platform", "platform/", "--source", "billing=teams/billing/", "--source=groups/sales", "-f", "-", "--file=change.yaml", "--group", "billing"}},
+		{name: "validate", args: []string{"validate", "--platform", "platform/", "--source", "billing=teams/billing/", "--source=groups/sales", "-f", "-", "--file=change.yaml", "--strict"}},
 		{name: "explain", args: []string{"explain", "billing:invoices", "--platform", "other/"}},
 		{name: "usage", args: []string{"validate", "--platform", "refused/"}, exit: 2},
 		{name: "help", args: []string{"validate", "--help", "--platform", "help/"}},
+		{name: "group", args: []string{"validate", "--platform", "group/", "--group", "billing"}},
+		{name: "env", args: []string{"validate", "--platform", "env/", "--env=prod"}},
+		{name: "changed", args: []string{"validate", "--platform", "changed/", "--changed-files", "-"}},
 	}
 	want := []string{"platform", filepath.Join("teams", "billing"), filepath.Join("groups", "sales"), "change.yaml"}
 	if got := validateInputs(commands); !slices.Equal(got, want) {

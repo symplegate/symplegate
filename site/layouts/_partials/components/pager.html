@@ -2,18 +2,26 @@
   The links to the previous and the next page below an article (spec 012,
   Layout). Hextra's pager stays within one section. This one follows the
   sidebar of the area across its sections, so the last page of a section
-  leads to the next section. prev and next in the front matter still name
-  another page, or false for none.
+  leads to the next section. A page that the sidebar leaves out gets its
+  neighbours in its section, as from Hextra. prev and next in the front
+  matter still name another page, or false for none.
 */ -}}
 {{- $area := cond (eq site.Home.Type "docs") site.Home .FirstSection -}}
 {{- $pages := partialCached "area-pages.html" $area $area.RelPermalink -}}
 {{- $prev := false -}}
 {{- $next := false -}}
+{{- $found := false -}}
 {{- range $i, $p := $pages -}}
   {{- if eq $p.RelPermalink $.RelPermalink -}}
+    {{- $found = true -}}
     {{- if gt $i 0 -}}{{- $prev = index $pages (sub $i 1) -}}{{- end -}}
     {{- if lt (add $i 1) (len $pages) -}}{{- $next = index $pages (add $i 1) -}}{{- end -}}
   {{- end -}}
+{{- end -}}
+{{- if not $found -}}
+  {{- /* Hugo's NextInSection is the page before in the order of weight. */ -}}
+  {{- $prev = .NextInSection -}}
+  {{- $next = .PrevInSection -}}
 {{- end -}}
 
 {{- if eq .Params.prev false -}}

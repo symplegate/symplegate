@@ -46,8 +46,37 @@ func TestCompleteness(t *testing.T) {
 }
 
 // tableShortcode finds a shortcode that shows a generated table, with its
-// name and argument.
-var tableShortcode = regexp.MustCompile(`\{\{[<%]\s*(fields|synopsis|options)\s+"([^"]*)"`)
+// delimiter, its name and its argument.
+var tableShortcode = regexp.MustCompile(`\{\{([<%])\s*(fields|synopsis|options)\s+"([^"]*)"`)
+
+// tableDelimiter is the delimiter that each table shortcode needs. fields
+// returns Markdown, which Hugo renders only from {{% %}}; with {{< >}} the
+// page shows it as text. synopsis and options return HTML.
+var tableDelimiter = map[string]string{"fields": "%", "synopsis": "<", "options": "<"}
+
+// tableCall writes the call of a table shortcode as a page needs it.
+func tableCall(name, arg string) string {
+	if tableDelimiter[name] == "%" {
+		return fmt.Sprintf("{{%% %s %q %%}}", name, arg)
+	}
+	return fmt.Sprintf("{{< %s %q >}}", name, arg)
+}
+
+// TestTableDelimiters checks that every page, not only a reference page,
+// calls each table shortcode with the delimiter it needs.
+func TestTableDelimiters(t *testing.T) {
+	for _, p := range pages(t) {
+		data, err := os.ReadFile(filepath.Join(siteDir, "content", p.content))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range tableShortcode.FindAllStringSubmatch(string(data), -1) {
+			if m[1] != tableDelimiter[m[2]] {
+				t.Errorf("content/%s calls %s with {{%s: write %s", p.content, m[2], m[1], tableCall(m[2], m[3]))
+			}
+		}
+	}
+}
 
 // hasPage checks that a page exists and, unless it is a draft, shows each of
 // the tables and only them: shortcode name to argument.
@@ -66,20 +95,16 @@ func hasPage(t *testing.T, what, page string, tables map[string]string) {
 	}
 	shown := map[string]bool{}
 	for _, m := range tableShortcode.FindAllStringSubmatch(string(data), -1) {
-		want, ok := tables[m[1]]
-		if !ok || m[2] != want {
-			t.Errorf("content/%s shows %s %q, but it is the page of %s", page, m[1], m[2], what)
+		want, ok := tables[m[2]]
+		if !ok || m[3] != want {
+			t.Errorf("content/%s shows %s %q, but it is the page of %s", page, m[2], m[3], what)
 			continue
 		}
-		shown[m[1]] = true
+		shown[m[2]] = true
 	}
 	for _, sc := range slices.Sorted(maps.Keys(tables)) {
 		if !shown[sc] {
-			call := fmt.Sprintf("{{< %s %q >}}", sc, tables[sc])
-			if sc == "fields" {
-				call = fmt.Sprintf("{{%% %s %q %%}}", sc, tables[sc])
-			}
-			t.Errorf("content/%s does not show the %s of %s: %s", page, sc, what, call)
+			t.Errorf("content/%s does not show the %s of %s: %s", page, sc, what, tableCall(sc, tables[sc]))
 		}
 	}
 }

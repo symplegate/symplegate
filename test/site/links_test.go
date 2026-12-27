@@ -32,6 +32,13 @@ type reference struct {
 // scan is what the files of the published site name.
 type scan struct {
 	refs []reference
+	// texts are the addresses of the site in the text of a page, outside a
+	// link, such as those that the shortcode site-url prints into a code
+	// block. A reader copies them, for example into the settings of an
+	// editor.
+	texts []reference
+	// siteText finds an address of the site in a text.
+	siteText *regexp.Regexp
 	// ids holds, per HTML file, the ids of its elements and the names of its
 	// anchors: what a fragment can name.
 	ids map[string]map[string]bool
@@ -46,7 +53,11 @@ var scanned = sync.OnceValues(func() (*scan, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &scan{ids: map[string]map[string]bool{}}
+	base, err := readBaseURL()
+	if err != nil {
+		return nil, err
+	}
+	s := &scan{ids: map[string]map[string]bool{}, siteText: regexp.MustCompile(regexp.QuoteMeta(base.String()) + `[^\s"'<>]*`)}
 	err = filepath.WalkDir(public, func(file string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -146,6 +157,11 @@ func (s *scan) tokens(rel string, data []byte, ids map[string]bool) error {
 			case "noscript": // the tokenizer gives its elements as text
 				if err := s.tokens(rel, z.Text(), ids); err != nil {
 					return err
+				}
+			default:
+				for _, u := range s.siteText.FindAllString(string(z.Text()), -1) {
+					// A sentence may end right after the address.
+					s.texts = append(s.texts, reference{rel, "text", strings.TrimRight(u, ".,;:!?)"), true, false})
 				}
 			}
 		case html.StartTagToken, html.SelfClosingTagToken:
@@ -249,35 +265,88 @@ func (s *scan) js(rel, text string) {
 	}
 }
 
+// resolve returns the absolute address that a reference names, or nil for
+// one that no browser goes to, such as data: and mailto:.
+func (r reference) resolve(base *url.URL) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimSpace(r.url))
+	if err != nil {
+		return nil, err
+	}
+	if u.Scheme != "" && u.Scheme != "http" && u.Scheme != "https" {
+		return nil, nil
+	}
+	return base.ResolveReference(&url.URL{Path: r.in}).ResolveReference(u), nil
+}
+
 // TestLinks checks that every link of the published site leads to a file of
 // the site, and that a fragment names an element of its page (spec 012,
-// Checks). Links to other hosts are left to TestNoOtherHost.
+// Checks). An address of the site in the text of a page counts as a link,
+// but one that ends in / may name a directory without a page. Links to
+// other hosts are left to TestNoOtherHost.
 func TestLinks(t *testing.T) {
 	public, s := scannedSite(t)
 	base := baseURL(t)
 	n := 0
-	for _, r := range s.refs {
+	for _, r := range slices.Concat(s.refs, s.texts) {
 		if !r.link {
 			continue
 		}
-		u, err := url.Parse(strings.TrimSpace(r.url))
+		at, err := r.resolve(base)
 		if err != nil {
 			t.Errorf("%s: %s %q: %v", r.in, r.where, r.url, err)
 			continue
 		}
-		if u.Scheme != "" && u.Scheme != "http" && u.Scheme != "https" {
-			continue // such as data: and mailto:
-		}
-		at := base.ResolveReference(&url.URL{Path: r.in}).ResolveReference(u)
-		if at.Host != base.Host {
+		if at == nil || at.Host != base.Host {
 			continue
 		}
 		n++
+		if r.where == "text" && strings.HasSuffix(at.Path, "/") {
+			rel, _ := strings.CutPrefix(at.Path, base.Path)
+			if info, err := os.Stat(filepath.Join(public, filepath.FromSlash(rel))); err != nil || !info.IsDir() {
+				t.Errorf("%s: %s %q names no directory of the site", r.in, r.where, r.url)
+			}
+			continue
+		}
 		if problem := s.follow(public, base, at); problem != "" {
 			t.Errorf("%s: %s %q %s", r.in, r.where, r.url, problem)
 		}
 	}
-	t.Logf("%d links within the site", n)
+	t.Logf("%d links within the site, %d of them in text", n, len(s.texts))
+}
+
+// TestNoExamples checks that the published site holds no file of
+// site/examples. The shortcodes example and output show such a file in a
+// page. The examples are assets, so a link to /examples/... would publish
+// the file: Hextra's hook for links asks for its address.
+func TestNoExamples(t *testing.T) {
+	public, s := scannedSite(t)
+	base := baseURL(t)
+	examples := filepath.Join(public, "examples")
+	if _, err := os.Stat(examples); errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	err := filepath.WalkDir(examples, func(file string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(public, file)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		var from []string
+		for _, r := range s.refs {
+			if at, err := r.resolve(base); err == nil && at != nil && at.Host == base.Host && at.Path == base.Path+rel {
+				from = append(from, r.in)
+			}
+		}
+		slices.Sort(from)
+		t.Errorf("%s is published, linked from %s: show the file with the shortcode example instead", rel, strings.Join(slices.Compact(from), ", "))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // follow returns what is wrong with a link to an address of the site's host,

@@ -83,6 +83,23 @@
   }
 }
 
+/* The shortcode output: a command and its output, each in a code block.
+   The pair keeps the space that Hextra puts above a code block, and the
+   output sits close below its command. The command shows a prompt that is
+   no part of its text, so the copy button leaves it out. */
+.gwr-output:not(:first-child) {
+  margin-top: 1.5rem;
+}
+
+.gwr-output > .hextra-code-block + .hextra-code-block {
+  margin-top: 0.5rem;
+}
+
+.gwr-output > .hextra-code-block:first-child .cl::before {
+  content: "$ ";
+  opacity: 0.6;
+}
+
 /* The children of a section page: each title with its description. */
 .gwr-children span {
   display: block;

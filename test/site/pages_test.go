@@ -71,21 +71,56 @@ func output(content string) string {
 // isDraft reports whether the front matter of a page sets draft. Every page
 // has YAML front matter, so that no draft goes unseen.
 func isDraft(data []byte) (bool, error) {
-	text, ok := strings.CutPrefix(strings.ReplaceAll(string(data), "\r\n", "\n"), "---\n")
-	if !ok {
-		return false, errors.New("the page has no YAML front matter")
-	}
-	head, _, ok := strings.Cut(text, "\n---")
-	if !ok {
-		return false, errors.New("the front matter has no end")
-	}
 	var front struct {
 		Draft bool `yaml:"draft"`
 	}
-	if err := yaml.Unmarshal([]byte(head), &front); err != nil {
-		return false, err
+	err := frontMatter(data, &front)
+	return front.Draft, err
+}
+
+// frontMatter reads the YAML front matter of a page into v.
+func frontMatter(data []byte, v any) error {
+	text, ok := strings.CutPrefix(strings.ReplaceAll(string(data), "\r\n", "\n"), "---\n")
+	if !ok {
+		return errors.New("the page has no YAML front matter")
 	}
-	return front.Draft, nil
+	head, _, ok := strings.Cut(text, "\n---")
+	if !ok {
+		return errors.New("the front matter has no end")
+	}
+	return yaml.Unmarshal([]byte(head), v)
+}
+
+// TestSiteDescription checks that params.description in hugo.yaml is the
+// description of the home page. llms.txt shows the first, the home page the
+// second, and a page without a description falls back to the first.
+func TestSiteDescription(t *testing.T) {
+	config, err := os.ReadFile(filepath.Join(siteDir, "hugo.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var site struct {
+		Params struct {
+			Description string `yaml:"description"`
+		} `yaml:"params"`
+	}
+	if err := yaml.Unmarshal(config, &site); err != nil {
+		t.Fatalf("hugo.yaml: %v", err)
+	}
+	home, err := os.ReadFile(filepath.Join(siteDir, "content", "_index.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var front struct {
+		Description string `yaml:"description"`
+	}
+	if err := frontMatter(home, &front); err != nil {
+		t.Fatalf("content/_index.md: %v", err)
+	}
+	if site.Params.Description != front.Description {
+		t.Errorf("params.description in hugo.yaml differs from the description of content/_index.md: write the same text in both\nhugo.yaml:         %q\ncontent/_index.md: %q",
+			site.Params.Description, front.Description)
+	}
 }
 
 // TestNoDrafts checks that the published site has a page for every content

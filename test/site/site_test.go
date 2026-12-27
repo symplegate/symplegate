@@ -48,6 +48,13 @@ func run(m *testing.M) int {
 	if hugo == "" {
 		return m.Run()
 	}
+	// Hugo runs in the root of the repository, so a relative path in $HUGO,
+	// which names a file from test/site, becomes absolute.
+	if strings.ContainsRune(hugo, filepath.Separator) {
+		if hugo, err = filepath.Abs(hugo); err != nil {
+			panic(err)
+		}
+	}
 	if dir, err = os.MkdirTemp("", "gwr-site-"); err != nil {
 		panic(err)
 	}
@@ -80,7 +87,10 @@ var warning = regexp.MustCompile(`(?m)^(WARN|ERROR)\b`)
 
 // build builds the site into a directory below dir, as make site does, with
 // more arguments. The build gets no network and an empty cache, so it shows
-// that it needs neither. It writes nothing into the site directory.
+// that it needs neither. It writes nothing into the site directory. Hugo
+// runs in the root of the repository, as for hugoVersion: a version manager
+// such as asdf picks the version of Hugo from .tool-versions above the
+// working directory.
 func build(name string, more ...string) (string, error) {
 	if err := hugoVersion(); err != nil {
 		return "", err
@@ -91,7 +101,7 @@ func build(name string, more ...string) (string, error) {
 	}
 	args := slices.Concat([]string{"--source", siteDir, "--destination", out, "--gc", "--minify", "--panicOnWarning", "--noBuildLock"}, more)
 	cmd := exec.Command(hugo, args...)
-	cmd.Dir = dir
+	cmd.Dir = root
 	// Settings of the caller, such as HUGO_BASEURL, would change the site.
 	// The proxies stop the download of modules. The security policy stops
 	// resources.GetRemote, which the theme uses to fetch scripts and icons
@@ -124,7 +134,9 @@ func hugoVersion() error {
 	if want == "" {
 		return errors.New(".tool-versions names no version of hugo")
 	}
-	have, err := exec.Command(hugo, "version").Output()
+	cmd := exec.Command(hugo, "version")
+	cmd.Dir = root
+	have, err := cmd.Output()
 	if err != nil {
 		return fmt.Errorf("%s version: %v", hugo, err)
 	}
@@ -138,21 +150,29 @@ func hugoVersion() error {
 // address of the site lies below it.
 func baseURL(t *testing.T) *url.URL {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(siteDir, "hugo.yaml"))
+	u, err := readBaseURL()
 	if err != nil {
 		t.Fatal(err)
+	}
+	return u
+}
+
+func readBaseURL() (*url.URL, error) {
+	data, err := os.ReadFile(filepath.Join(siteDir, "hugo.yaml"))
+	if err != nil {
+		return nil, err
 	}
 	var config struct {
 		BaseURL string `yaml:"baseURL"`
 	}
 	if err := yaml.Unmarshal(data, &config); err != nil {
-		t.Fatalf("hugo.yaml: %v", err)
+		return nil, fmt.Errorf("hugo.yaml: %v", err)
 	}
 	u, err := url.Parse(config.BaseURL)
 	if err != nil || u.Host == "" || !strings.HasSuffix(u.Path, "/") {
-		t.Fatalf("hugo.yaml: baseURL %q is no address of a directory: %v", config.BaseURL, err)
+		return nil, fmt.Errorf("hugo.yaml: baseURL %q is no address of a directory: %v", config.BaseURL, err)
 	}
-	return u
+	return u, nil
 }
 
 // readDir returns the files below a directory by their paths.

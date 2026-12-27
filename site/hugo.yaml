@@ -21,9 +21,11 @@ module:
   # The schemas are served as gwr schema export writes them: the kinds and,
   # below them, the adapters. The shortcodes example and output read the
   # examples as assets, so that hugo server rebuilds a page when its example
-  # changes; an asset is published only if a template asks for its address.
-  # A list of mounts replaces the default one, so it names every directory
-  # of the site.
+  # changes. An asset is published only if a template asks for its address.
+  # Hextra's hook for links does so, so a Markdown link to /examples/...
+  # would publish the file; TestNoExamples in test/site forbids it. A list
+  # of mounts replaces the default one, so it names every directory of the
+  # site.
   mounts:
     - { source: content, target: content }
     - { source: data, target: data }
@@ -67,7 +69,9 @@ menu:
         icon: github
 
 params:
-  description: Describe APIs, clients, contracts and policies as YAML in Git. gwr checks every change and writes the configuration for Envoy.
+  # The description of the home page, word for word: llms.txt shows this
+  # one, the home page its own. TestSiteDescription compares them.
+  description: Describe APIs, clients, contracts and policies as YAML in Git, and let gwr check every change and write the configuration for Envoy.
   navbar:
     displayTitle: true
     displayLogo: true

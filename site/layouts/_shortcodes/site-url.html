@@ -9,7 +9,9 @@
   site, without a leading /: absURL would drop the path of baseURL for one.
   It prints text without a link, so it also works inside a code block, such
   as a comment that names a schema. A missing argument, a leading / and an
-  address with a scheme fail the build.
+  address with a scheme fail the build. TestLinks in test/site checks that
+  the site serves a file at the address, or a directory for one that ends
+  in /.
 */ -}}
 {{- $path := .Get 0 | default "" -}}
 {{- if not $path -}}
