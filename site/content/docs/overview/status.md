@@ -17,7 +17,7 @@ This page lists what Gatewright does today, what is being built and what is plan
 | gwr render | Writes the configuration of one gateway in one environment as files for Envoy, without secrets. |
 | [gwr gateway list](/reference/cli/gwr-gateway-list/) | Lists the gateways per environment, and with `--format json` the hosts they serve. |
 | gwr bundle | Packs the files of gwr render into a bundle, an OCI image layout. |
-| gwr push | Uploads a bundle to an OCI registry and moves the tag of its environment to it. |
+| gwr push | Uploads a bundle to an OCI registry and moves the tag of its environment to it. With `--existing`, it moves the tag to a bundle that is already there, after a check of its signature. |
 | [gwr schema export](/reference/cli/gwr-schema-export/) | Writes the JSON Schemas of the kinds into a directory, for editors and other tools. |
 
 No command needs Git. Only gwr push needs network access.
@@ -51,7 +51,7 @@ gwr render also renders custom policies, built as a Wasm module or as a service 
 
 - **Delivery.** An agent next to Envoy loads a bundle from the registry, inserts the secrets from the secret store and lets Envoy take them over without a restart. A rollback returns a gateway to the previous files without rendering again.
 - **Gateways in Kubernetes.** gwr workload render writes what a cluster needs to run a gateway: its containers, as Helm values, as a Kustomize patch or as complete manifests.
-- **Signatures.** Your pipeline signs what it pushes, and the gateway checks the signature before it loads the files, in every environment that requires it.
+- **Signatures at the gateway.** The gateway checks the signature of a bundle before it loads it, in every environment that requires it.
 - **Request validation.** `gwr-oas-validation` checks requests against the OpenAPI document of an API, and `gwr-wsdl-validation` checks SOAP messages against its WSDL, also those with MTOM attachments. Each runs as a service next to Envoy.
 - **The policy catalog.** The definitions of the standard policies with a page for each, and gwr catalog import, which copies the definitions into your configuration repository.
 - **The life of an API.** An API announces its deprecation, its last day and its successor to clients in response headers.

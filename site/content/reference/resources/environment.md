@@ -32,7 +32,7 @@ The type of the secret store decides which other fields it takes:
 
 Every credential path in groups and policies is relative to `pathPrefix`, so the same path works in every environment. gwr never connects to the store.
 
-`trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form.
+`trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form, and gwr push `--existing` checks the signature of a bundle against it.
 
 {{% fields "environment" %}}
 
