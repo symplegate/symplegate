@@ -11,8 +11,11 @@ package main
 //	<directory>/   the configuration, e.g. platform/ and groups/
 //
 // Any other file at the top level of an example fails the test, and so does
-// a file below that no validate command of the example reads: an excerpt
-// that passes no check belongs in the text of its page.
+// a file below that no validate command of the example reads: one outside
+// its inputs, or below an input directory one whose name does not end in
+// .yaml or .yml or whose path holds a name that starts with ".". An excerpt
+// that passes no check belongs in the text of its page. A file or an output
+// that holds {{< or {{% fails too, because Hugo would read a shortcode in it.
 // commands.yaml lists the commands; name and args are required:
 //
 //	commands:
@@ -23,7 +26,8 @@ package main
 //
 // An unknown key fails, and so does an argument that YAML reads as anything
 // but a string, such as a date: Hugo might show it in another form. Every
-// example has a command that runs gwr validate.
+// example with a directory has a command that runs gwr validate on it: one
+// that exits with 0 or 1 and does not ask for --help.
 //
 // Each run of a command starts in a fresh copy of its example, so a command
 // that writes files, such as gwr render, leaves the example as it is. A
@@ -114,14 +118,14 @@ func testExample(t *testing.T, dir string) {
 		if c.stdin != "" {
 			known[c.stdin] = true
 		}
-		validates = validates || c.args[0] == "validate"
-	}
-	if !validates {
-		t.Error("no command runs gwr validate")
+		validates = validates || c.validates()
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !validates && slices.ContainsFunc(entries, fs.DirEntry.IsDir) {
+		t.Error("no command runs gwr validate on the configuration: one that exits with 0 or 1 and does not ask for --help")
 	}
 	for _, e := range entries {
 		switch {
@@ -140,13 +144,20 @@ func testExample(t *testing.T, dir string) {
 			return err
 		}
 		rel, err := filepath.Rel(dir, path)
-		if err != nil || !strings.Contains(filepath.ToSlash(rel), "/") {
+		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(inputs, func(in string) bool {
-			return in == "." || rel == in || strings.HasPrefix(rel, in+string(filepath.Separator))
-		}) {
-			t.Errorf("%s lies in no input of a validate command: name it in one, or show it as an excerpt in the text of the page", filepath.ToSlash(rel))
+		rel = filepath.ToSlash(rel)
+		if data, err := os.ReadFile(path); err != nil {
+			return err
+		} else if shortcode.Match(data) {
+			t.Errorf("%s holds {{< or {{%%, which Hugo reads as a shortcode: the site cannot show it", rel)
+		}
+		if !strings.Contains(rel, "/") {
+			return nil
+		}
+		if problem := readBy(inputs, rel); problem != "" {
+			t.Errorf("%s %s, or show it as an excerpt in the text of the page", rel, problem)
 		}
 		return nil
 	})
@@ -170,6 +181,9 @@ func testExample(t *testing.T, dir string) {
 			}
 			if exit != c.exit {
 				t.Errorf("exit code %d, want %d", exit, c.exit)
+			}
+			if shortcode.MatchString(got) {
+				t.Errorf("the output holds {{< or {{%%, which Hugo reads as a shortcode: the site cannot show it")
 			}
 			compareExample(t, filepath.Join(dir, c.name+".txt"), got)
 		})
@@ -228,13 +242,26 @@ func readExampleCommands(t *testing.T, dir string) []exampleCommand {
 	return commands
 }
 
+// shortcode finds what Hugo reads as the start of a shortcode.
+var shortcode = regexp.MustCompile(`\{\{[<%]`)
+
+// validates reports whether a command checks its inputs with gwr validate:
+// it runs validate, does not ask for --help and is expected to exit with 0
+// or 1, not with 2 for a command line that gwr refuses.
+func (c exampleCommand) validates() bool {
+	return c.args[0] == "validate" && (c.exit == 0 || c.exit == 1) &&
+		!slices.ContainsFunc(c.args, func(a string) bool {
+			return a == "-h" || a == "--help" || strings.HasPrefix(a, "--help=")
+		})
+}
+
 // validateInputs returns the inputs that the validate commands of an
 // example read: the values of --platform, --source without a group path in
 // front, and -f other than standard input.
 func validateInputs(commands []exampleCommand) []string {
 	var inputs []string
 	for _, c := range commands {
-		if c.args[0] != "validate" {
+		if !c.validates() {
 			continue
 		}
 		for i := 1; i < len(c.args); i++ {
@@ -258,6 +285,39 @@ func validateInputs(commands []exampleCommand) []string {
 		}
 	}
 	return inputs
+}
+
+// readBy returns why gwr validate may not read a file of an example with
+// these inputs, or "". gwr reads a file that an input names. Below an input
+// directory it reads the files that end in .yaml or .yml, and skips every
+// name that starts with ".". A file with another ending it reads only if a
+// resource names it, which this test cannot tell. rel and the inputs are
+// relative to the example.
+func readBy(inputs []string, rel string) string {
+	problem := "lies in no input of a validate command: name it in one"
+	for _, in := range inputs {
+		in = filepath.ToSlash(in)
+		below, ok := strings.CutPrefix(rel, in+"/")
+		switch {
+		case rel == in:
+			return ""
+		case in == ".":
+			below, ok = rel, true
+		}
+		if !ok {
+			continue
+		}
+		if slices.ContainsFunc(strings.Split(below, "/"), func(s string) bool { return strings.HasPrefix(s, ".") }) {
+			problem = "has a name in its path that starts with \".\", which gwr validate skips: rename it"
+			continue
+		}
+		if !strings.HasSuffix(below, ".yaml") && !strings.HasSuffix(below, ".yml") {
+			problem = "does not end in .yaml or .yml, so gwr validate may not read it: rename it"
+			continue
+		}
+		return ""
+	}
+	return problem
 }
 
 // acceptsNow reports whether a command takes --now with these arguments.
@@ -321,10 +381,35 @@ func TestExampleInputs(t *testing.T) {
 	commands := []exampleCommand{
 		{name: "validate", args: []string{"validate", "--platform", "platform/", "--source", "billing=teams/billing/", "--source=groups/sales", "-f", "-", "--file=change.yaml", "--group", "billing"}},
 		{name: "explain", args: []string{"explain", "billing:invoices", "--platform", "other/"}},
+		{name: "usage", args: []string{"validate", "--platform", "refused/"}, exit: 2},
+		{name: "help", args: []string{"validate", "--help", "--platform", "help/"}},
 	}
 	want := []string{"platform", filepath.Join("teams", "billing"), filepath.Join("groups", "sales"), "change.yaml"}
 	if got := validateInputs(commands); !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestExampleReads(t *testing.T) {
+	inputs := []string{"platform", "groups", filepath.Join("teams", "billing.yaml"), filepath.Join("data", "ca.pem")}
+	for _, tt := range []struct {
+		rel  string
+		read bool
+	}{
+		{"platform/environments/prod.yaml", true},
+		{"groups/billing/group.yml", true},
+		{"teams/billing.yaml", true},
+		{"data/ca.pem", true},
+		{"groups/billing/notes.md", false},
+		{"groups/billing/group.yaml.bak", false},
+		{"groups/billing/.draft.yaml", false},
+		{"groups/.billing/group.yaml", false},
+		{"teams/sales.yaml", false},
+		{"other/group.yaml", false},
+	} {
+		if got := readBy(inputs, tt.rel) == ""; got != tt.read {
+			t.Errorf("%s: read %v, want %v (%s)", tt.rel, got, tt.read, readBy(inputs, tt.rel))
+		}
 	}
 }
 

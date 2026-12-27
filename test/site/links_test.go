@@ -35,6 +35,10 @@ type scan struct {
 	// ids holds, per HTML file, the ids of its elements and the names of its
 	// anchors: what a fragment can name.
 	ids map[string]map[string]bool
+	// twice lists an id or anchor name that a file holds more than once, as
+	// "<file>: <id>". A fragment then leads to the first, which may be the
+	// wrong one.
+	twice []string
 }
 
 var scanned = sync.OnceValues(func() (*scan, error) {
@@ -172,6 +176,9 @@ func (s *scan) element(rel string, tok html.Token, ids map[string]bool) {
 	for _, a := range tok.Attr {
 		switch {
 		case a.Key == "id" || (a.Key == "name" && tok.Data == "a"):
+			if ids[a.Val] {
+				s.twice = append(s.twice, rel+": "+a.Val)
+			}
 			ids[a.Val] = true
 		case a.Key == "style":
 			s.css(rel, a.Val, true)
@@ -290,6 +297,16 @@ func (s *scan) follow(public string, base, at *url.URL) string {
 		return "names no element of " + rel
 	}
 	return ""
+}
+
+// TestUniqueIDs checks that no page of the published site holds an id twice,
+// such as a heading of a page with the id of a level of a fields table, so
+// that every fragment leads to one element.
+func TestUniqueIDs(t *testing.T) {
+	_, s := scannedSite(t)
+	for _, d := range s.twice {
+		t.Errorf("%s: the id is not unique", d)
+	}
 }
 
 // TestNoOtherHost checks that the published site loads every script, style
