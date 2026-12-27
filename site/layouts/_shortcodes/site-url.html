@@ -1,0 +1,21 @@
+{{- /*
+  Prints the absolute address of a file of the site, built from baseURL in
+  hugo.yaml, so that a page follows the address when it changes:
+
+    {{< site-url "schemas/v1alpha1/group.json" >}}
+
+  gives https://andreaseri.github.io/gatewright/schemas/v1alpha1/group.json
+  with the baseURL of today. The argument is a path below the root of the
+  site, without a leading /: absURL would drop the path of baseURL for one.
+  It prints text without a link, so it also works inside a code block, such
+  as a comment that names a schema. A missing argument, a leading / and an
+  address with a scheme fail the build.
+*/ -}}
+{{- $path := .Get 0 | default "" -}}
+{{- if not $path -}}
+  {{- errorf "%s: site-url needs a path below the root of the site, such as schemas/v1alpha1/group.json" .Position -}}
+{{- else if or (hasPrefix $path "/") (strings.Contains $path "://") -}}
+  {{- errorf "%s: site-url %q: want a path below the root of the site, without a leading / and without a scheme" .Position $path -}}
+{{- else -}}
+  {{- absURL $path -}}
+{{- end -}}

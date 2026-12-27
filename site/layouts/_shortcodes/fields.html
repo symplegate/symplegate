@@ -1,7 +1,8 @@
 {{- /*
   Shows the fields of a kind, level by level: each level as a heading of
   level 3 with its path, and a table of its fields with type, required,
-  default and description. A type that is an object links to the heading of
+  default and description. The column Default is left out if no field of
+  the kind has a default. A type that is an object links to the heading of
   its level.
 
     {{% fields "group" %}}
@@ -53,14 +54,28 @@
   {{- $anchors = merge $anchors (dict $level.path $id) -}}
 {{- end -}}
 
-{{- $out := slice `<div class="gwr-fields">` "" -}}
+{{- $defaults := false -}}
+{{- range $kind.levels -}}
+  {{- range .fields -}}
+    {{- with .default -}}{{- $defaults = true -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $head := "| Field | Type | Required | Description |" -}}
+{{- $rule := "| --- | --- | --- | --- |" -}}
+{{- $class := "gwr-fields" -}}
+{{- if $defaults -}}
+  {{- $head = "| Field | Type | Required | Default | Description |" -}}
+  {{- $rule = "| --- | --- | --- | --- | --- |" -}}
+  {{- $class = "gwr-fields gwr-defaults" -}}
+{{- end -}}
+{{- $out := slice (printf `<div class="%s">` $class) "" -}}
 {{- range $kind.levels -}}
   {{- $title := "Top level" -}}
   {{- with .path -}}
     {{- $title = partial "inline/gwr-fields-code.html" . -}}
   {{- end -}}
   {{- $out = $out | append (printf "### %s {#%s}" $title (index $anchors .path)) "" -}}
-  {{- $out = $out | append "| Field | Type | Required | Default | Description |" "| --- | --- | --- | --- | --- |" -}}
+  {{- $out = $out | append $head $rule -}}
   {{- range .fields -}}
     {{- $types := slice -}}
     {{- range .type -}}
@@ -78,9 +93,11 @@
       (partial "inline/gwr-fields-code.html" .name)
       (delimit $types ", " " or ")
       (cond .required "yes" "")
-      $default
-      (partial "inline/gwr-fields-text.html" .description)
     -}}
+    {{- if $defaults -}}
+      {{- $row = $row | append $default -}}
+    {{- end -}}
+    {{- $row = $row | append (partial "inline/gwr-fields-text.html" .description) -}}
     {{- $out = $out | append (printf "| %s |" (delimit $row " | ")) -}}
   {{- end -}}
   {{- $out = $out | append "" -}}

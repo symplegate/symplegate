@@ -4,6 +4,9 @@ GO_VERSION := $(shell awk '$$1 == "golang" { print $$2 }' .tool-versions)
 # The Hugo version in .tool-versions; the site targets refuse any other.
 HUGO_VERSION := $(shell awk '$$1 == "hugo" { print $$2 }' .tool-versions)
 HUGO ?= hugo
+# HUGO as an absolute path, also if it is given relative: the site targets
+# run it in site/ and in test/site.
+HUGO_BIN = $(abspath $(shell command -v $(HUGO)))
 
 # Never download a tool chain.
 export GOTOOLCHAIN := local
@@ -62,16 +65,16 @@ golden-update: go-version
 check: lint test wasm guard-imports
 
 hugo-version:
-	@v="$$($(HUGO) version 2>/dev/null)"; case "$$v" in "hugo v$(HUGO_VERSION)-"*) ;; *) echo "need hugo $(HUGO_VERSION) from .tool-versions, have: $${v:-none}"; exit 1;; esac
+	@v="$$($(HUGO_BIN) version 2>/dev/null)"; case "$$v" in "hugo v$(HUGO_VERSION)-"*) ;; *) echo "need hugo $(HUGO_VERSION) from .tool-versions, have: $${v:-none}"; exit 1;; esac
 
 # The documentation site (spec 012), written to site/public. The theme lies
 # in site/_vendor, so the build fetches nothing, and a warning fails it.
 site: hugo-version
-	cd site && HUGO_MODULE_PROXY=off GOPROXY=off $(HUGO) --gc --minify --panicOnWarning
+	cd site && HUGO_MODULE_PROXY=off GOPROXY=off $(HUGO_BIN) --gc --minify --panicOnWarning
 
 # Shows the site with its drafts at http://localhost:1313/gatewright/.
 site-serve: hugo-version
-	cd site && HUGO_MODULE_PROXY=off GOPROXY=off $(HUGO) server --buildDrafts --panicOnWarning
+	cd site && HUGO_MODULE_PROXY=off GOPROXY=off $(HUGO_BIN) server --buildDrafts --panicOnWarning
 
 # Writes the generated data below site/data again. go test fails while a
 # file differs from what this writes.
@@ -81,4 +84,4 @@ site-data: go-version
 # Builds the site with Hugo and checks the result: drafts, links, hosts and
 # the schemas. Without HUGO these tests are skipped.
 site-check: go-version hugo-version
-	HUGO="$$(command -v $(HUGO))" go test -count=1 ./test/site
+	HUGO="$(HUGO_BIN)" go test -count=1 ./test/site

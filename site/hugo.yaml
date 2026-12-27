@@ -11,14 +11,25 @@ module:
     min: 0.156.0
   imports:
     - path: github.com/imfing/hextra
+      # The theme without its static directory: its icons and manifest show
+      # the theme's own logo and name. site/static has ours.
+      mounts:
+        - { source: assets, target: assets }
+        - { source: data, target: data }
+        - { source: i18n, target: i18n }
+        - { source: layouts, target: layouts }
   # The schemas are served as gwr schema export writes them: the kinds and,
-  # below them, the adapters. A list of mounts replaces the default one, so
-  # it names every directory of the site.
+  # below them, the adapters. The shortcodes example and output read the
+  # examples as assets, so that hugo server rebuilds a page when its example
+  # changes; an asset is published only if a template asks for its address.
+  # A list of mounts replaces the default one, so it names every directory
+  # of the site.
   mounts:
     - { source: content, target: content }
     - { source: data, target: data }
     - { source: layouts, target: layouts }
     - { source: assets, target: assets }
+    - { source: examples, target: assets/examples }
     - { source: static, target: static }
     - { source: ../schemas/v1alpha1, target: static/schemas/v1alpha1 }
     - { source: ../schemas/adapters, target: static/schemas/v1alpha1/adapters }
@@ -56,7 +67,7 @@ menu:
         icon: github
 
 params:
-  description: Describe APIs, clients, contracts and policies as YAML in Git, check them in every pull request and deliver them to Envoy.
+  description: Describe APIs, clients, contracts and policies as YAML in Git. gwr checks every change and writes the configuration for Envoy.
   navbar:
     displayTitle: true
     displayLogo: true
