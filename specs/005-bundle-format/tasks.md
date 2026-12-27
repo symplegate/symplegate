@@ -27,7 +27,7 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 
 - [x] Upload, immutable tag, environment tag last; `PUSH_TAG_CONFLICT`; skip upload for identical digests
 - [x] `--hold`: immutable tag only; `signature.required` and `PUSH_SIGNATURE_REQUIRED` (spec 007)
-- [ ] `--existing --platform <dir>` verifies the cosign signature against the environment's bundle signers, then moves the tag and writes the receipt; `PUSH_SIGNATURE_INVALID`. The code that verifies is in the tasks of spec 007, groups Sign and verify and Push
+- [x] `--existing --platform <dir>` verifies the cosign signature against the environment's bundle signers, then moves the tag and writes the receipt; `PUSH_SIGNATURE_INVALID`. The code that verifies is in the tasks of spec 007, groups Sign and verify and Push
 - [x] Receipt `push-receipt.json`
 - [x] Refuse `partial: true` (`BUNDLE_PARTIAL`) and a missing revision (`BUNDLE_REVISION_MISSING`)
 

@@ -158,7 +158,7 @@ func (l *Layout) Bundle(tag string, maxBytes int64, maxFiles int) (*Packed, erro
 	if found == nil {
 		return nil, ErrNoBundle
 	}
-	if found.MediaType != ManifestType || found.Config.MediaType != ConfigType || len(found.Layers) != 1 || found.Layers[0].MediaType != LayerType {
+	if !found.valid() {
 		return nil, ErrInvalidBundle
 	}
 	config, err := l.content(found.Config, bundle.MaxManifest, ErrLongManifest)
@@ -200,6 +200,21 @@ type artifact struct {
 	Layers       []descriptor `json:"layers"`
 
 	data []byte // its text
+}
+
+// valid reports whether the artifact has the parts of a bundle.
+func (a *artifact) valid() bool {
+	return a.MediaType == ManifestType && a.Config.MediaType == ConfigType && len(a.Layers) == 1 && a.Layers[0].MediaType == LayerType
+}
+
+// ConfigDigest returns the digest of the config blob that the OCI manifest of a
+// bundle names, or ErrNoBundle for any other content.
+func ConfigDigest(manifest []byte) (string, error) {
+	var a artifact
+	if jsonv2.Unmarshal(manifest, &a) != nil || a.ArtifactType != BundleType || !a.valid() {
+		return "", ErrNoBundle
+	}
+	return a.Config.Digest, nil
 }
 
 // artifact reads the manifest of an entry of the index.

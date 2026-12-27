@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -15,7 +16,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
 	"github.com/andreaseri/gatewright/internal/registry"
 	"github.com/andreaseri/gatewright/internal/registry/registrytest"
 )
@@ -67,10 +67,9 @@ func TestCosign(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		signer, err := sign.NewSigner(name, string(public))
-		if err != nil {
-			t.Fatal(err)
-		}
+		write(t, "prod.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Environment\nmetadata: { name: prod }\nspec:\n  secretStore: { type: file, pathPrefix: /secrets }\n"+
+			"  trust:\n    signers:\n      - name: "+name+"\n        publicKey: |\n          "+strings.ReplaceAll(strings.TrimSpace(string(public)), "\n", "\n          ")+"\n"+
+			"    verify:\n      bundle: { signers: ["+name+"] }\n")
 		for _, api := range []bool{true, false} {
 			reg := registrytest.New()
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
@@ -84,13 +83,13 @@ func TestCosign(t *testing.T) {
 			if exit, got := gwrPush(t, "bundle", "--to", to, "--hold"); exit != exitOK {
 				t.Fatalf("exit code %d, got %s", exit, got)
 			}
-			call("sign", "--yes", "--key", name+".key", "--signing-config", "signing-config.json", to+"@"+b.Digest())
-			r, err := registry.Open(to, nil)
-			if err != nil {
-				t.Fatal(err)
+			move := []string{"--existing", pushTag, "--to", to, "--platform", "prod.yaml"}
+			if exit, got := gwrPush(t, move...); exit != exitFindings || !strings.Contains(got, "PUSH_SIGNATURE_INVALID") || reg.Manifest(pushName, "prod") != nil {
+				t.Errorf("%s, referrers API %t, unsigned: exit code %d, got %s", name, api, exit, got)
 			}
-			if got, err := sign.Find(t.Context(), r.Signatures(), b.Digest(), []sign.Signer{signer}); err != nil || got.Signer != name {
-				t.Errorf("%s, referrers API %t: %+v, %v", name, api, got, err)
+			call("sign", "--yes", "--key", name+".key", "--signing-config", "signing-config.json", to+"@"+b.Digest())
+			if exit, got := gwrPush(t, move...); exit != exitOK || got != pushed(b, pushTag+", prod") || !bytes.Equal(reg.Manifest(pushName, "prod"), b.Manifest) {
+				t.Errorf("%s, referrers API %t: exit code %d, got %s", name, api, exit, got)
 			}
 			server.Close()
 		}
