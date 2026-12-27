@@ -163,6 +163,9 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-16 | Explicit inputs | for all commands that read resources: `--platform <path>` and `--source [<group-path>=]<path>` name the files and what they may define; nothing is derived from directory or file names (decided, open decision 27; details in spec 001) | MVP |
 | C-17 | `catalog import` | copy the standard definitions of a release into the configuration repository, one document per version, without changing existing versions; the result is committed (decided, open decision 12) | MVP without verification; V1 verifies the catalog signature (I-10) |
 | C-18 | `gateway list` | print the bundles of each gateway per environment, with their hosts, as input for the pipeline and the load balancer; details in spec 011 | MVP |
+| C-19 | `ai` | help from a language model at the user's desk, not in pipelines: `ai new`, `ai fix`, `ai explain`; sends to a model the user chooses (decided, open decision 31; the rest is a proposal, see Writing Configurations with a Language Model) | V1 |
+| C-20 | `mcp` | local server for the Model Context Protocol that only reads: `validate`, `explain`, schemas and the policies of the catalog (proposal) | Later |
+| C-21 | `lsp` | language server for editors that knows references, policy names and the options of a policy (proposal) | Later |
 
 ### Extensions and Artifacts
 
@@ -250,6 +253,23 @@ A website for the users of Gatewright, published with GitHub Pages (requested by
 | D-06 | Search without an external service, and a text index for language models | MVP |
 | D-07 | Documentation per release | V1 |
 | D-08 | Prose follows the principles of *On Writing Well* (decided) | MVP |
+
+### Language Model Assistance
+
+Language models help users write configurations (requested by Andreas, 2026-12-27). Decided (open decision 31): `gwr ai` is a command of `gwr`, it sends to a model the user chooses, and no model is built into `gwr`. The IDs, the phases and the other features are a proposal; the design is under Writing Configurations with a Language Model.
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| L-01 | Every field of the JSON Schemas has a description and an example, for editors, the documentation and language models | MVP |
+| L-02 | Every finding carries a hint on how to fix it, in the text and the JSON output | V1 |
+| L-03 | Agent skill and `AGENTS.md` that teach an agent the tasks in a configuration repository; a command copies them in, and the result is committed | V1 |
+| L-04 | `gwr ai`: write an API entry from a sentence or an API document, fix findings, explain a finding or a policy chain; every answer passes `validate`, and the result is a diff | V1 |
+| L-05 | `gwr ai` sends to a model the user chooses, also one on the user's machine; no model is built into `gwr` (decided, open decision 31) | V1 |
+| L-06 | `gwr ai` prints what it would send, for a program that `gwr` does not reach | V1 |
+| L-07 | A set of tasks with expected results that measures whether a model writes valid configurations | V1 |
+| L-08 | `gwr mcp`: local server for the Model Context Protocol that only reads | Later |
+| L-09 | Optional step in the pipeline templates: a summary of the change and a proposed fix per finding in the pull request; it never blocks | Later |
+| L-10 | `gwr lsp`: language server that knows references, policy names and the options of a policy | Later |
 
 ## Draft: Standard Policy Format
 
@@ -1291,6 +1311,197 @@ spec:
 
 **Envoy does not check signatures.** Files read via `path_config_source` are not verified at all (documented: `PathConfigSource` has only `path` and `watched_directory`, [config_source.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/config_source.proto) in v1.36.2), and remote Wasm code is checked only by SHA-256 (documented: `RemoteDataSource` in [base.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/core/v3/base.proto)). The agent is therefore the last point where signatures are verified; after that, only the volume's permissions protect the files.
 
+## Writing Configurations with a Language Model
+
+Proposal, except where marked as decided. A language model helps a user write configurations. It never decides whether a configuration is valid.
+
+**The model proposes, `gwr validate` decides.** No model knows the format, and a model may invent a field, a policy or a reference. A schema catches an invented field; only the rules of `gwr` catch the rest (see "Schemas check structure, rules check meaning" under Layout of the Tool Repository). So everything a model writes passes `gwr validate`, like everything a person writes. `validate`, `render`, `bundle` and `push` never call a model.
+
+### What Every Model Needs
+
+The help starts without a model in `gwr`. What a model needs, an editor and a new user need too.
+
+- **Descriptions and examples in the JSON Schemas (L-01).** Each field says what it is for and shows one value. Today the schemas of the twelve kinds hold 61 descriptions for about 330 fields, and no example (counted on 2026-12-27). The reference pages of the documentation are generated from the same schemas (D-03).
+- **A hint in every finding (L-02).** A finding names its code, its position and its message. A hint adds how to fix it.
+- **Examples and a text index.** The documentation site plans both: examples whose commands run in CI (D-05) and `llms.txt` (D-06).
+
+### The User's Own Agent
+
+Many users have an agent with a shell, in the editor or in the terminal. It can run `gwr` already. It has to learn the tasks.
+
+- **Agent skill and `AGENTS.md` (L-03).** A skill in the open format [`SKILL.md`](https://agentskills.io/) describes the tasks of a configuration repository step by step: add an API from an OpenAPI document, attach a policy, add a contract, fix a finding. A command copies the skill and an `AGENTS.md` into the repository, and the result is committed, like the catalog (open decision 12). Open: which command.
+- **`gwr mcp` (L-08).** A local server for the [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28) that only reads: `validate`, `explain`, the schema of a kind, and the policies of the catalog with their `configSchema`. It serves programs that have no shell.
+
+### `gwr ai`
+
+Decided (Andreas, 2026-12-27, open decision 31): `gwr ai` is a command of `gwr`, in the same code base and the same binary. It sends to a model the user chooses. No model is built into `gwr`.
+
+- **Tasks (L-04).** `gwr ai new` writes an API entry from a sentence or from an OpenAPI or WSDL document; G-10 is the same without a model. `gwr ai fix` repairs findings. `gwr ai explain` explains a finding or a policy chain in prose.
+- **Loop.** The command collects the context: schemas, the policies of the catalog, the files in scope and the findings. It asks the model and runs `validate` on the answer in memory; no file changes. While `validate` reports errors, it asks again with the new findings, at most as often as `--rounds` says. Open: the default.
+- **Result.** `gwr ai new` and `gwr ai fix` print the diff once, after the last round, on standard output. Below it stands a line with the rounds, the findings and the tokens that the calls used, as the API of the model reports them. No diff appears between rounds. Without `--write` the command ends there. With `--write` it prints the same diff and then writes the files. `gwr ai explain` changes nothing and prints only text.
+- **No result is thrown away (decided, Andreas, 2026-12-27).** A call may cost money, and a result with errors can be the input of the next step. If errors remain after the last round, `--write` leaves the files as they are and writes each changed or new file next to its target, as `<file>.invalid`. `gwr` does not load such a draft from a directory, because it reads only `.yaml` and `.yml` there (spec 001), so the configuration stays what it was. `-f` reads the draft in place of the file (spec 001): `gwr validate -f` shows its findings again without a call, and `gwr ai fix -f` goes on from the draft instead of starting over, with another model if the user names one. Once the result has no errors, `gwr` writes it to the file whose name the draft has without `.invalid`, and removes the draft. A run that ends with errors has the exit code of `validate`. Rejected: writing nothing, which loses an answer that was paid for; and writing a result with errors into the files themselves, which needs no second name but replaces a valid file by an invalid one, while `gwr` reads no Git and cannot tell whether the old content is saved.
+- **Any model (L-05, decided).** Two interfaces reach most models (assessed): the Claude API and the OpenAI-compatible interface. Ollama and LM Studio serve the second on the user's machine, and the Gemini API serves it too, in beta (documented: [Ollama](https://docs.ollama.com/capabilities/structured-outputs), [LM Studio](https://lmstudio.ai/docs/developer/openai-compat/structured-output), [Gemini API](https://ai.google.dev/gemini-api/docs/openai)). The user names the endpoint and the model with options or environment variables. The API key comes from the environment and is never stored in the configuration repository.
+- **Without internet.** A model on the user's machine, served by a local runtime, is one such choice. `gwr` neither ships nor starts it.
+- **Printing instead of sending (L-06).** `gwr ai` can print what it would send. A user pipes that into a program that `gwr` does not reach.
+- **The other commands stay offline.** The code that calls a model is a package of its own. `make guard-imports` keeps the packages behind `validate`, `render` and `bundle` from importing it. The `Makefile` already plans this narrowing of the guard for `push`.
+- **Measuring (L-07).** A set of tasks with expected results, such as "add JWT validation to the orders API", runs against a model on demand. It shows whether the context is good enough and which models are.
+
+### Later
+
+- **A step in the pipeline templates (L-09, G-11).** It writes a summary of the change into the pull request, such as "opens `orders` to partners without a rate limit", and proposes a fix for each finding. It never blocks; only `gwr validate` does.
+- **A language server (L-10).** `gwr lsp` knows references, policy names and the options of a policy from its `configSchema`. It needs no model and helps people and models alike.
+
+### Examples
+
+Proposal: the names of the subcommands, options and variables. Every call also names its inputs as `validate` does, with `--platform` and `--source`; the examples leave them out. The model names are those of December 2026.
+
+**Choosing a model.** The part before the slash names the provider or the local runtime, the rest the model. `openai` stands for any OpenAI-compatible endpoint, which `GWR_AI_URL` names.
+
+```sh
+# Claude
+export GWR_AI_MODEL=claude/claude-opus-5-6
+export GWR_AI_KEY=...        # never in the configuration repository
+
+# Gemini, through its OpenAI-compatible interface
+export GWR_AI_MODEL=gemini/gemini-3.8-flash
+
+# on the user's machine, without internet: Ollama with Gemma 4, no key
+export GWR_AI_MODEL=ollama/gemma4:e4b
+
+# on the user's machine: LM Studio
+export GWR_AI_MODEL=lmstudio/<model>
+
+# any other OpenAI-compatible endpoint, such as one inside the organization
+export GWR_AI_MODEL=openai/<model>
+export GWR_AI_URL=https://llm.example.internal/v1
+
+# for one call
+gwr ai fix --model ollama/gemma4:e4b
+```
+
+**`gwr ai new` adds something.**
+
+```sh
+# from a sentence
+gwr ai new --group billing \
+  "API invoices on invoices.example.com, backend https://invoices.internal, JWT from login.example.com, plans basic 10/s and gold 100/s"
+
+# from an OpenAPI or WSDL document
+gwr ai new --group billing --from files/invoices.openapi.yaml
+gwr ai new --group billing --from files/invoices.wsdl
+
+# a new file, here a contract
+gwr ai new "Contract: client orders-app of sales/orders uses billing:invoices with plan gold in test and prod" \
+  -o groups/billing/contracts/sales/orders/orders-app.invoices.yaml
+```
+
+After the last round the command prints the diff once, and below it the rounds, the findings and the tokens:
+
+```diff
+--- groups/billing/group.yaml
++++ groups/billing/group.yaml
++    invoices:
++      host: invoices.example.com
++      upstream: https://invoices.internal
++      plans:
++        basic: { rateLimit: { requests: 10, per: 1s } }
++        gold:  { rateLimit: { requests: 100, per: 1s } }
++      policies:
++        - ref: gwr-jwt@1
++          config: { issuer: https://login.example.com, audiences: [invoices], jwksUri: https://login.example.com/jwks }
+2 rounds, 0 errors, 0 warnings, 9800 tokens in, 700 out
+```
+
+Only `--write` changes files. It prints the same diff first:
+
+```sh
+gwr ai new --group billing --from files/invoices.openapi.yaml --write
+```
+
+If an error remains after the last round, `--write` leaves the files as they are and keeps the result as a draft. Here the model invented the field `jwks`:
+
+```diff
+--- groups/billing/group.yaml
++++ groups/billing/group.yaml.invalid
++    invoices:
++      host: invoices.example.com
++      upstream: https://invoices.internal
++      policies:
++        - ref: gwr-jwt@1
++          config: { issuer: https://login.example.com, audiences: [invoices], jwks: https://login.example.com/jwks }
+groups/billing/group.yaml.invalid:18:74: error POLICY_CONFIG apis.invoices.policies[0].config.jwks: unknown field
+3 rounds, 1 error, 0 warnings, 14200 tokens in, 1100 out
+kept as groups/billing/group.yaml.invalid
+```
+
+The draft is the input of the next step:
+
+```sh
+gwr validate -f groups/billing/group.yaml.invalid          # its findings again, without a call
+gwr ai fix -f groups/billing/group.yaml.invalid --write    # goes on from the draft
+gwr ai fix -f groups/billing/group.yaml.invalid --write \
+  --model claude/claude-opus-5-6                           # with another model
+```
+
+A draft can also be corrected by hand and renamed. A configuration repository lists `*.invalid` in `.gitignore`.
+
+**`gwr ai fix` repairs findings.** It selects them like `validate`.
+
+```sh
+gwr ai fix                               # every finding
+gwr ai fix --group billing --env prod    # one group, one environment
+gwr ai fix --changed-files changed.txt   # changed files only
+gwr ai fix --code CONTRACT_PLAN          # one code only
+gwr ai fix --rounds 3 --write            # three rounds at most, then write
+```
+
+```diff
+groups/billing/contracts/sales/orders/orders-app.invoices.yaml:6:9: error CONTRACT_PLAN plan "platinum" does not exist in api invoices
+--- groups/billing/contracts/sales/orders/orders-app.invoices.yaml
++++ groups/billing/contracts/sales/orders/orders-app.invoices.yaml
+-  plan: platinum
++  plan: gold
+1 round, 0 errors, 0 warnings, 5200 tokens in, 60 out
+```
+
+Here the model guesses the plan. That is why the command shows a diff before it writes.
+
+**`gwr ai explain` explains.** It takes the arguments of `gwr explain`.
+
+```sh
+gwr ai explain billing:invoices --env prod                   # the policy chain of an API
+gwr ai explain billing:invoices GET /invoices/42 --env prod  # of a route
+gwr ai explain --code CONTRACT_PLAN                          # a finding
+```
+
+```text
+billing:invoices runs four policies in prod.
+1. gwr-client-contract comes from the platform binding prod-baseline. A team can leave it out only with an exemption.
+2. gwr-jwt is set in groups/billing/group.yaml. It meets the binding's demand for authentication.
+3. gwr-contract-rate-limit comes from prod-baseline. It applies the plan of each contract, for orders-app the plan gold.
+4. audit-log is a platform policy that prod-baseline requires.
+```
+
+**Printing instead of sending.** `--print` asks no model, so no diff follows. `gwr` does not see the answer, so the user runs `gwr validate` afterwards.
+
+```sh
+gwr ai fix --print                 # shows what gwr would send
+gwr ai fix --print > request.md    # to paste into a chat window
+gwr ai fix --print | <program>     # into a program that gwr does not reach
+```
+
+**`gwr mcp` and `gwr lsp`.** The agent or the editor starts the server. For an agent that reads `.mcp.json` at the root of the repository, such as Claude Code (documented, [Claude Code](https://code.claude.com/docs/en/mcp)), one file is enough:
+
+```json
+{ "mcpServers": { "gwr": { "command": "gwr",
+  "args": ["mcp", "--platform", "platform/", "--source", "groups/"] } } }
+```
+
+### Risks
+
+- **Content leaves the organization.** OpenAPI documents and internal host names go to the provider of the model. So `gwr ai` runs only when a user calls it and has named a model, and a model on the user's machine stays possible. Secrets are not in the repository in the first place.
+- **Small models.** Whether a small model on a laptop writes configurations well enough is not known. The task set (L-07) measures it.
+
 ## Components and Repository Structure
 
 Proposal. Gatewright consists of components that are built in this project, components that are only used and configured, and contracts between them. All code lives in one tool repository (this one, as a mono-repo); teams maintain their resources in separate configuration repositories.
@@ -1316,6 +1527,7 @@ Proposal. Gatewright consists of components that are built in this project, comp
 | Reference Helm chart and Compose setup | YAML | chart as OCI artifact, Compose file | R-03, C-05 | open |
 | Pipeline templates | YAML | GitHub Action, GitLab CI template | G-11 | open |
 | Example configuration repository | YAML | examples and test fixture | – | – |
+| Agent skill for configuration repositories | Markdown | `SKILL.md` and `AGENTS.md`, copied into the configuration repository | L-03 | open |
 | Documentation site | Markdown, Hugo | static site on GitHub Pages; serves the JSON Schemas for editors | D-01 to D-08, G-02, E-03 | [012](../specs/012-documentation-site/spec.md), draft |
 | End-to-end tests | Go, Docker | CI job against the pinned Envoy | chapter 12 | – |
 
@@ -1519,3 +1731,4 @@ The first three items affect architecture and MVP the most.
 28. **In which format do SOAP APIs get errors?** Decided (Andreas, 2026-12-23): the gateway always answers in the same format, JSON, also after WSDL validation (V-02). A policy of its own turns every error response into a valid SOAP fault (O-09), because SOAP clients do not read `application/problem+json`. It makes no difference between errors of policies and of the backend. Rejected: SOAP faults automatically with WSDL validation or for every API that names a `wsdl` document. See [spec 003](../specs/003-renderer/spec.md), section SOAP faults.
 29. **How are policies named?** Decided (Andreas, 2026-12-23): every policy that Gatewright ships has the reserved prefix `gwr-`, e.g. `gwr-jwt`, which own policies of an organization must not use. The name says what a policy does and not how it is built, is written in lower case with hyphens, contains no version, and is the same in definition, image, logs and metrics. Reason: standard and own definitions stand next to each other in the configuration repository (open decision 12), and `gwr` knows some of them by name, e.g. `gwr-rate-limit` for plans. Accepted drawback: longer names. Still proposals: the check in `gwr validate` and the names `gwr-size-limit` and `gwr-cors`. See Names of Policies.
 30. **How is the documentation site built, and when is it published?** The generator is decided (Andreas, 2026-12-27): Hugo with the theme Hextra, because the pair needs no Node or Python tool chain, the theme is pinned like a Go dependency, and search, dark mode and the parts of a home page come with it. Not chosen: Astro Starlight, Docusaurus, Material for MkDocs and Jekyll; the reasons and what a preview showed are in spec 012. When the site is published is open. Proposal: with GitHub Pages when the repository becomes public (open decision 8): a Pages site is public also if its repository is private, and a private repository needs a paid plan for it (documented, GitHub Docs). Until then every pull request builds and checks the site without deploying it.
+31. **How do language models help users write configurations?** Decided (Andreas, 2026-12-27): `gwr ai` is a command of `gwr`, in the same code base and the same binary, and it sends to a model the user chooses. No model is built into `gwr`, also not in a later stage. A model on the user's machine stays possible as one such choice: a local runtime such as Ollama serves it, and `gwr` neither ships nor starts it. Rejected: a binary of its own, which would add a second release artifact although `push` needs the network in the same binary anyway. Rejected: a model built into `gwr`. The weights of a small open model take several gigabytes and llama.cpp is a native library, so neither fits into the binary; `gwr` would have to download both and maintain the library per platform (assessed; the Go binding [yzma](https://github.com/hybridgroup/yzma) loads llama.cpp as shared libraries that are installed apart, documented). Decided as well (Andreas, 2026-12-27): a result that still has errors after the last round is not dropped. `--write` leaves the files as they are and keeps it next to its target as `<file>.invalid`, which `-f` reads again. Still proposals: the rule that the model proposes and `gwr validate` decides, the features L-01 to L-10 with their phases, and the names of the subcommands, options and variables. See Writing Configurations with a Language Model.
