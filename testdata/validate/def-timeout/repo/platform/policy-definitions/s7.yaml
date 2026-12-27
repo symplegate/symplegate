@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: s7, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: []
+    configSchema: { type: object }
+  implementation: 
+    type: extProc
+    service: s7
+    timeout: 5m
+    onFailure: deny
+    needs: [requestHeaders]
+    local: { image: registry.internal/s7:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

@@ -1,0 +1,81 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/s1.yaml",
+      "line": 13,
+      "column": 14,
+      "message": "implementation.timeout: must be a whole number of ms, s or m, such as 200ms, greater than 0 and shorter than 5m"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/s2.yaml",
+      "line": 13,
+      "column": 14,
+      "message": "implementation.timeout: must be a whole number of ms, s or m, such as 200ms, greater than 0 and shorter than 5m"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/s3.yaml",
+      "line": 13,
+      "column": 14,
+      "message": "implementation.timeout: must be a whole number of ms, s or m, such as 200ms, greater than 0 and shorter than 5m"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/s4.yaml",
+      "line": 13,
+      "column": 14,
+      "message": "implementation.timeout: must be a whole number of ms, s or m, such as 200ms, greater than 0 and shorter than 5m"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/s5.yaml",
+      "line": 13,
+      "column": 14,
+      "message": "implementation.timeout: must be a whole number of ms, s or m, such as 200ms, greater than 0 and shorter than 5m"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/s6.yaml",
+      "line": 13,
+      "column": 14,
+      "message": "implementation.timeout: must be a whole number of ms, s or m, such as 200ms, greater than 0 and shorter than 5m"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/s7.yaml",
+      "line": 13,
+      "column": 14,
+      "message": "implementation.timeout: must be a whole number of ms, s or m, such as 200ms, greater than 0 and shorter than 5m"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/s8.yaml",
+      "line": 13,
+      "column": 14,
+      "message": "implementation.timeout: must be a whole number of ms, s or m, such as 200ms, greater than 0 and shorter than 5m"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/s9.yaml",
+      "line": 13,
+      "column": 14,
+      "message": "implementation.timeout: must be a whole number of ms, s or m, such as 200ms, greater than 0 and shorter than 5m"
+    }
+  ],
+  "summary": {
+    "errors": 9,
+    "warnings": 0,
+    "files": 10
+  }
+}
