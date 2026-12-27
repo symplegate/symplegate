@@ -73,14 +73,16 @@ func TestPathFault(t *testing.T) {
 	}
 	for path, want := range map[string]string{
 		"/": "", "/a": "", "/a/b": "", "/...": "", "/.a/a.": "",
-		"/a/":     `must not end with "/"`,
-		"//":      `must not hold "//"`,
-		"/a//":    `must not hold "//"`,
-		"/./{x}":  `must not hold the segment "."`,
-		"/{x}/..": `must not hold "{": a path is a prefix without templates`,
-		"/a}":     `must not hold "}": a path is a prefix without templates`,
-		"/a*/ ":   `must not hold "*": a path is a prefix without wildcards`,
-		"/\u00a0": `must not hold "\u00a0"; a path holds only letters, digits and - . _ ~ between its slashes`,
+		"/" + strings.Repeat("a", 199): "",
+		"/" + strings.Repeat("a", 200): "must have at most 200 characters",
+		"/a/":                          `must not end with "/"`,
+		"//":                           `must not hold "//"`,
+		"/a//":                         `must not hold "//"`,
+		"/./{x}":                       `must not hold the segment "."`,
+		"/{x}/..":                      `must not hold "{": a path is a prefix without templates`,
+		"/a}":                          `must not hold "}": a path is a prefix without templates`,
+		"/a*/ ":                        `must not hold "*": a path is a prefix without wildcards`,
+		"/\u00a0":                      `must not hold "\u00a0"; a path holds only letters, digits and - . _ ~ between its slashes`,
 	} {
 		if got := pathFault(path); got != want {
 			t.Errorf("pathFault(%q) = %q, want %q", path, got, want)

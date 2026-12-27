@@ -47,6 +47,9 @@ var errorRows = []errorRow{
 	{code: "rate_limited", exact: []string{"local_rate_limited"}},
 	{code: "request_too_large", exact: []string{"request_payload_too_large"}},
 	{code: "upstream_unavailable", exact: []string{"no_healthy_upstream", "cluster_not_found"}, prefixes: []string{"upstream_reset_before_response_started"}},
+	// With retries Envoy answers 507 if it cannot keep the whole body for
+	// another attempt.
+	{code: "upstream_unavailable", exact: []string{"request_payload_exceeded_retry_buffer_limit"}, status: 503},
 	{code: "upstream_timeout", exact: []string{"response_timeout", "upstream_per_try_timeout"}},
 	{code: "idle_timeout", exact: []string{"stream_idle_timeout"}},
 	{code: "gateway_overloaded", exact: []string{"overload"}},

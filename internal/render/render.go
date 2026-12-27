@@ -73,7 +73,7 @@ func Slice(m Model) (*State, error) {
 		l := b.groupListener(apis, routes.Name, slots)
 		b.selfCheck(l, routes, chains)
 		b.add(listenersFile, l)
-		b.add(clustersFile, groupCluster(apis[0].Group.Path))
+		b.add(clustersFile, b.groupCluster(apis[0].Group.Path))
 		b.add(routesFile(routes.Name), routes)
 		for _, a := range apis {
 			b.add(clustersFile, b.upstreamCluster(a))

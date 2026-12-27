@@ -20,6 +20,9 @@ spec:
         - path: /gone
           policies:
             - { ref: route-options@1, config: { redirect: { scheme: http, path: /, status: 301 } } }
+        - path: /a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a
+          policies:
+            - { ref: route-options@1, config: { rewrite: { path: / } } }
         - path: /slow
           policies:
             - { ref: route-options@1, config: { timeout: 10m, retries: { max: 2 } } }

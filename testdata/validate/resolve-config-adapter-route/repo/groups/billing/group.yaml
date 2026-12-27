@@ -54,3 +54,18 @@ spec:
       upstream: https://orders-10.internal
       policies:
         - { ref: route-options@1, config: { rewrite: { path: /, host: "a.internal:8443" } } }
+    orders-11:
+      host: orders-11.example.com
+      upstream: https://orders-11.internal
+      policies:
+        - { ref: route-options@1, config: { rewrite: { host: "a:65536" } } }
+    orders-12:
+      host: orders-12.example.com
+      upstream: https://orders-12.internal
+      policies:
+        - { ref: route-options@1, config: { redirect: { host: "a:65536" } } }
+    orders-13:
+      host: orders-13.example.com
+      upstream: https://orders-13.internal
+      policies:
+        - { ref: route-options@1, config: { redirect: { host: "a:65535" } } }

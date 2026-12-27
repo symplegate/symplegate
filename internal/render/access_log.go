@@ -52,9 +52,26 @@ func logLists(apis []*resolve.API) []string {
 	return slices.Compact(lists)
 }
 
+// logCondition returns the CEL expression that is true for the routes with a
+// line with these headers. The line without headers also stands for a list
+// that the listener does not have yet: the agent writes the routes first.
+func logCondition(headers string, lists []string) string {
+	const list = "xds.route_metadata.filter_metadata['gatewright']['log']"
+	if headers != "" {
+		return list + " == '" + headers + "'"
+	}
+	var others []string
+	for _, l := range lists {
+		if l != "" {
+			others = append(others, "'"+l+"'")
+		}
+	}
+	return "!(" + list + " in [" + strings.Join(others, ", ") + "])"
+}
+
 // accessLog returns what writes the line for the routes that log these
-// headers.
-func (b *builder) accessLog(listener, group, headers string) *accesslog.AccessLog {
+// headers, one of the lists of the group.
+func (b *builder) accessLog(listener, group, headers string, lists []string) *accesslog.AccessLog {
 	fields := map[string]*structpb.Value{}
 	for name, format := range map[string]string{
 		"time":        "%START_TIME%",
@@ -85,7 +102,7 @@ func (b *builder) accessLog(listener, group, headers string) *accesslog.AccessLo
 	}
 	return &accesslog.AccessLog{
 		Name:   "envoy.access_loggers.stdout",
-		Filter: b.condition(listener, "xds.route_metadata.filter_metadata['gatewright']['log'] == '"+headers+"'"),
+		Filter: b.condition(listener, logCondition(headers, lists)),
 		ConfigType: &accesslog.AccessLog_TypedConfig{TypedConfig: b.pack(listenersFile, listener, &stream.StdoutAccessLog{
 			AccessLogFormat: &stream.StdoutAccessLog_LogFormat{LogFormat: &core.SubstitutionFormatString{
 				Format:          &core.SubstitutionFormatString_JsonFormat{JsonFormat: &structpb.Struct{Fields: fields}},

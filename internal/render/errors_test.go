@@ -42,6 +42,7 @@ func TestErrorRows(t *testing.T) {
 		{"rate_limited", 0, []string{"local_rate_limited"}},
 		{"request_too_large", 0, []string{"request_payload_too_large"}},
 		{"upstream_unavailable", 0, []string{"upstream_reset_before_response_started{connection_timeout}", "no_healthy_upstream", "cluster_not_found"}},
+		{"upstream_unavailable", 503, []string{"request_payload_exceeded_retry_buffer_limit"}},
 		{"upstream_timeout", 0, []string{"response_timeout", "upstream_per_try_timeout"}},
 		{"idle_timeout", 0, []string{"stream_idle_timeout"}},
 		{"gateway_overloaded", 0, []string{"overload"}},
@@ -132,9 +133,12 @@ func TestErrorMappers(t *testing.T) {
 			if code != "token_invalid" {
 				want = append(want, v[1]+" "+code+" 500")
 			}
+			if code == "upstream_unavailable" { // a body that is too large for another attempt
+				want = append(want, v[1]+" "+code+" 500")
+			}
 		}
 	}
-	want = append(want, "unknown_host 0", "policy_unavailable 503", "token_invalid 401", "access_denied 0", "rate_limited 0", "request_too_large 0", "upstream_unavailable 0", "upstream_timeout 0", "idle_timeout 0", "gateway_overloaded 0", " 0", "gateway_error 0")
+	want = append(want, "unknown_host 0", "policy_unavailable 503", "token_invalid 401", "access_denied 0", "rate_limited 0", "request_too_large 0", "upstream_unavailable 0", "upstream_unavailable 503", "upstream_timeout 0", "idle_timeout 0", "gateway_overloaded 0", " 0", "gateway_error 0")
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
@@ -143,15 +147,15 @@ func TestErrorMappers(t *testing.T) {
 		0:  "response.code < 400",
 		1:  soap + " && request.headers['content-type'].contains('application/soap+xml') && (" + errorRows[1].expression() + ")",
 		3:  soap + " && request.headers['content-type'].contains('application/soap+xml') && response.code < 500 && " + errorRows[3].expression(),
-		44: soap + " && response.code >= 500",
-		56: "true",
+		46: soap + " && response.code >= 500",
+		59: "true",
 	} {
 		if conditions[i] != want {
 			t.Errorf("the condition of mapper %d is %s, want %s", i, conditions[i], want)
 		}
 	}
 	for i, m := range mappers {
-		if (len(m.HeadersToAdd) > 0) != (i == 47) {
+		if (len(m.HeadersToAdd) > 0) != (i == 49) {
 			t.Errorf("mapper %d adds %v", i, m.HeadersToAdd)
 		}
 	}

@@ -13,7 +13,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -40,7 +40,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -67,7 +67,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -94,7 +94,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -121,7 +121,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -152,7 +152,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -179,7 +179,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -206,7 +206,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -233,7 +233,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -264,7 +264,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -295,7 +295,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -326,7 +326,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":

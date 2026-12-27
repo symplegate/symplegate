@@ -13,7 +13,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -58,11 +58,28 @@
                             "timeout": "5s"
                             "uri": "https://login.example.com/a?p=b2c_1"
                         "require_expiration": true
+                      "none":
+                        "from_headers":
+                          - "name": ":none"
+                        "remote_jwks":
+                          "http_uri":
+                            "cluster": "remote---login-example-com---2521892eb843"
+                            "timeout": "5s"
+                            "uri": "https://login.example.com/a?p=b2c_1"
                     "rules":
                       - "match":
+                          "headers":
+                            - "name": "authorization"
+                              "string_match":
+                                "safe_regex":
+                                  "regex": "Bearer +[A-Za-z0-9_.-]+"
                           "prefix": "/"
                         "requires":
                           "provider_name": "jwt"
+                      - "match":
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "none"
                     "strip_failure_response": true
       - "domains":
           - "small.example.com"
@@ -74,7 +91,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -117,9 +134,26 @@
                             "timeout": "5s"
                             "uri": "http://10.0.0.7:8080/keys"
                         "require_expiration": true
+                      "none":
+                        "from_headers":
+                          - "name": ":none"
+                        "remote_jwks":
+                          "http_uri":
+                            "cluster": "remote---10-0-0-7---4805c3f32a63"
+                            "timeout": "5s"
+                            "uri": "http://10.0.0.7:8080/keys"
                     "rules":
                       - "match":
+                          "headers":
+                            - "name": "authorization"
+                              "string_match":
+                                "safe_regex":
+                                  "regex": "Bearer +[A-Za-z0-9_.-]+"
                           "prefix": "/"
                         "requires":
                           "provider_name": "jwt"
+                      - "match":
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "none"
                     "strip_failure_response": true

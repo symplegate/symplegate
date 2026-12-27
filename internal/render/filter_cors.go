@@ -48,6 +48,6 @@ func originMatcher(origin string) *matcher.StringMatcher {
 		return &matcher.StringMatcher{MatchPattern: &matcher.StringMatcher_Exact{Exact: origin}}
 	}
 	return &matcher.StringMatcher{MatchPattern: &matcher.StringMatcher_SafeRegex{SafeRegex: &matcher.RegexMatcher{
-		Regex: regexp.QuoteMeta(scheme) + `://[a-z0-9-]+\.` + regexp.QuoteMeta(host),
+		Regex: regexp.QuoteMeta(scheme) + `://[a-z0-9_-]+\.` + regexp.QuoteMeta(host),
 	}}}
 }

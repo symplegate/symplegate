@@ -13,7 +13,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -56,11 +56,28 @@
                                 "timeout": "5s"
                                 "uri": "https://login.example.com/realms/x/certs"
                             "require_expiration": true
+                          "none":
+                            "from_headers":
+                              - "name": ":none"
+                            "remote_jwks":
+                              "http_uri":
+                                "cluster": "remote---login-example-com---2521892eb843"
+                                "timeout": "5s"
+                                "uri": "https://login.example.com/realms/x/certs"
                         "rules":
                           - "match":
+                              "headers":
+                                - "name": "authorization"
+                                  "string_match":
+                                    "safe_regex":
+                                      "regex": "Bearer +[A-Za-z0-9_.-]+"
                               "prefix": "/"
                             "requires":
                               "provider_name": "jwt"
+                          - "match":
+                              "prefix": "/"
+                            "requires":
+                              "provider_name": "none"
                         "strip_failure_response": true
           - "match":
               "prefix": "/"
@@ -100,11 +117,28 @@
                             "timeout": "5s"
                             "uri": "https://login.example.com/realms/x/certs"
                         "require_expiration": true
+                      "none":
+                        "from_headers":
+                          - "name": ":none"
+                        "remote_jwks":
+                          "http_uri":
+                            "cluster": "remote---login-example-com---2521892eb843"
+                            "timeout": "5s"
+                            "uri": "https://login.example.com/realms/x/certs"
                     "rules":
                       - "match":
+                          "headers":
+                            - "name": "authorization"
+                              "string_match":
+                                "safe_regex":
+                                  "regex": "Bearer +[A-Za-z0-9_.-]+"
                           "prefix": "/"
                         "requires":
                           "provider_name": "jwt"
+                      - "match":
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "none"
                     "strip_failure_response": true
       - "domains":
           - "payments.example.com"
@@ -116,7 +150,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -159,9 +193,26 @@
                             "timeout": "5s"
                             "uri": "https://login.example.com/other"
                         "require_expiration": true
+                      "none":
+                        "from_headers":
+                          - "name": ":none"
+                        "remote_jwks":
+                          "http_uri":
+                            "cluster": "remote---login-example-com---2521892eb843"
+                            "timeout": "5s"
+                            "uri": "https://login.example.com/other"
                     "rules":
                       - "match":
+                          "headers":
+                            - "name": "authorization"
+                              "string_match":
+                                "safe_regex":
+                                  "regex": "Bearer +[A-Za-z0-9_.-]+"
                           "prefix": "/"
                         "requires":
                           "provider_name": "jwt"
+                      - "match":
+                          "prefix": "/"
+                        "requires":
+                          "provider_name": "none"
                     "strip_failure_response": true

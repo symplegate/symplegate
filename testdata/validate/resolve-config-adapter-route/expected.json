@@ -71,10 +71,26 @@
       "line": 51,
       "column": 69,
       "message": "apis.orders-9.policies[0].config.retries.on[0]: must be one of connect-failure, reset-before-request, reset, gateway-error, 5xx (adapter gwr.route) on billing:orders-9 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 61,
+      "column": 62,
+      "message": "apis.orders-11.policies[0].config.rewrite.host: does not have the required form (adapter gwr.route) on billing:orders-11 default (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONFIG",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 66,
+      "column": 63,
+      "message": "apis.orders-12.policies[0].config.redirect.host: does not have the required form (adapter gwr.route) on billing:orders-12 default (in prod)"
     }
   ],
   "summary": {
-    "errors": 9,
+    "errors": 11,
     "warnings": 0,
     "files": 3
   }

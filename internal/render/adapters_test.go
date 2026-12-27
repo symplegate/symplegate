@@ -3,12 +3,14 @@ package render
 import (
 	"math/rand/v2"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	rules "github.com/envoyproxy/go-control-plane/envoy/config/common/mutation_rules/v3"
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	headermutation "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/header_mutation/v3"
+	jwt "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/jwt_authn/v3"
 
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -21,7 +23,7 @@ import (
 func TestAcceptedConfigsBuild(t *testing.T) {
 	r := rand.New(rand.NewPCG(7, 8))
 	durations := []string{"", "", "1s", "0s", "007m", "99999h", "100000s", "100ms", "1d", "5m"}
-	hosts := []string{"", "a.example.com", "a:8443", "A.example.com", "a..b", "10.0.0.1:80", "a:65536"}
+	hosts := []string{"", "a.example.com", "a:8443", "A.example.com", "a..b", "10.0.0.1:80", "a:65536", "a:65535"}
 	paths := []string{"", "/", "/v2", "/v2/", "/a.b/c~d", "/../a", "/a%20b", "v2"}
 	lists := []string{"", "", "[]", "[GET]", "['*']", "[x-a, x-b]", "['a b']"}
 	changes := []string{
@@ -172,9 +174,9 @@ func TestOriginMatcher(t *testing.T) {
 	for origin, want := range map[string]string{
 		"https://a.example.com":           "https://a.example.com",
 		"*":                               "*",
-		"https://*.example.org":           `~https://[a-z0-9-]+\.example\.org`,
-		"http://*.localhost:3000":         `~http://[a-z0-9-]+\.localhost:3000`,
-		"chrome-extension+a.b://*.a_b.c0": `~chrome-extension\+a\.b://[a-z0-9-]+\.a_b\.c0`,
+		"https://*.example.org":           `~https://[a-z0-9_-]+\.example\.org`,
+		"http://*.localhost:3000":         `~http://[a-z0-9_-]+\.localhost:3000`,
+		"chrome-extension+a.b://*.a_b.c0": `~chrome-extension\+a\.b://[a-z0-9_-]+\.a_b\.c0`,
 	} {
 		m := originMatcher(origin)
 		got := m.GetExact()
@@ -254,5 +256,47 @@ func TestLogChangesListeners(t *testing.T) {
 		if none[name] != line[name] || (none[name] == list[name]) != (name != "g") {
 			t.Errorf("the listener %s changes", name)
 		}
+	}
+	// The line without headers also stands for a list that the listener does
+	// not have yet.
+	const key = "xds.route_metadata.filter_metadata['gatewright']['log']"
+	for want, got := range map[string]string{"!(" + key + " in [])": line["g"], "!(" + key + " in ['x-a'])": list["g"], key + " == 'x-a'": list["g"]} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no entry with the condition %s", want)
+		}
+	}
+}
+
+// The first rule that fits decides whether Envoy looks for a token: only for
+// a header that holds nothing else.
+func TestTokenRules(t *testing.T) {
+	m := buildJWT(input{config: config(t, "{ issuer: a, audiences: [b], jwksUri: 'https://a.example.com/k', forward: true }"), remote: func(upstream) {}}).(*jwt.JwtAuthentication)
+	for value, want := range map[string]string{
+		"Bearer a.b-c_D9.e":             "jwt",
+		"Bearer  a.b.c":                 "jwt",
+		"bearer a.b.c":                  "none",
+		"Basic x,Bearer a.b.c":          "none",
+		"Basic x Bearer a.b.c":          "none",
+		"XBearer a.b.c":                 "none",
+		"Bearer a.b.c,Bearer a.b.c":     "none",
+		"bearer forged.b.c Bearer a.bc": "none",
+		"Bearer a.b.c ":                 "none",
+		"Bearer ":                       "none",
+		"":                              "none",
+	} {
+		k := slices.IndexFunc(m.Rules, func(r *jwt.RequirementRule) bool {
+			for _, h := range r.Match.Headers {
+				if h.Name != "authorization" || !regexp.MustCompile("^(?:"+h.GetStringMatch().GetSafeRegex().Regex+")$").MatchString(value) {
+					return false
+				}
+			}
+			return true
+		})
+		if k < 0 || m.Rules[k].GetRequires().GetProviderName() != want {
+			t.Errorf("%q uses the rule %d, want the provider %s", value, k, want)
+		}
+	}
+	if h := m.Providers["none"].FromHeaders; len(h) != 1 || h[0].Name != ":none" {
+		t.Errorf("the provider none reads %v", h)
 	}
 }

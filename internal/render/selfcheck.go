@@ -33,16 +33,27 @@ func (b *builder) selfCheck(l *listener.Listener, rc *route.RouteConfiguration, 
 	for _, host := range rc.VirtualHosts {
 		chains := want[host.Name]
 		count := map[string]int{}
+		copies := 0 // of every route for a preflight, in front of all routes
+		for _, c := range chains {
+			if len(c.settings) > 0 {
+				copies = 1
+			}
+		}
+		others := false // whether one of the routes themselves came already
 		for _, r := range host.Routes {
-			name, _ := strings.CutSuffix(r.Name, preflightSuffix)
+			name, preflight := strings.CutSuffix(r.Name, preflightSuffix)
+			if preflight && others {
+				b.fail(file, rc.Name, "holds the route "+r.Name+" of "+host.Name+" behind another one that could fit")
+			}
 			c, known := chains[name]
 			if !known || !runs(slots, host.TypedPerFilterConfig, r.TypedPerFilterConfig, c) {
 				b.fail(file, rc.Name, "does not run the policies of the route "+r.Name+" of "+host.Name+" as resolved")
 			}
+			others = others || !preflight && name != ""
 			count[r.Name]++
 		}
 		for name := range chains {
-			if count[name] != 1 || count[name+preflightSuffix] > 1 {
+			if count[name] != 1 || name != "" && count[name+preflightSuffix] != copies {
 				b.fail(file, rc.Name, "does not hold every route of "+host.Name+" once")
 			}
 		}

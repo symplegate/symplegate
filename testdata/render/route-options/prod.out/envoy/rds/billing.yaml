@@ -13,11 +13,27 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
                   "api": "billing:invoices"
+          - "match":
+              "path_separated_prefix": "/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "billing:invoices"
+            "name": "billing:invoices /a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---billing---invoices"
+              "host_rewrite_literal": "invoices.internal"
+              "regex_rewrite":
+                "pattern":
+                  "regex": "^/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/a(;[^/]*)?/?"
+                "substitution": "/api/v1/"
+              "timeout": "15s"
           - "match":
               "path_separated_prefix": "/slow/quiet"
             "metadata":
@@ -177,7 +193,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -206,7 +222,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -237,7 +253,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -268,7 +284,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":
@@ -295,7 +311,7 @@
               "status": 400
             "match":
               "safe_regex":
-                "regex": ".*//.*"
+                "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
                 "gatewright":

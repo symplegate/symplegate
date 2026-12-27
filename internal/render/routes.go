@@ -40,19 +40,20 @@ func (b *builder) groupRoutes(apis []*resolve.API) (rc *route.RouteConfiguration
 			routes = append(routes, apiRoute(a, c))
 		}
 		b.fill(file, h, routes, chains)
-		// If any route has a policy for CORS, the default route must not answer
-		// for one that has none.
-		cors := slices.ContainsFunc(chains, func(c chain) bool { return len(c.settings) > 0 })
 		h.Routes = []*route.Route{emptySegment(a, byDefault)}
+		// A preflight uses the chain of the method that it asks for, also if a
+		// route lists OPTIONS or has no policy for CORS itself.
+		if slices.ContainsFunc(chains, func(c chain) bool { return len(c.settings) > 0 }) {
+			for i, r := range routes {
+				h.Routes = append(h.Routes, preflight(r, chains[i].Chain))
+			}
+		}
 		byDefault.settings = nil // Envoy reads none for an answer of its own
 		named := map[string]chain{"": byDefault}
 		for i, r := range routes {
-			if p := preflight(r, chains[i].Chain); cors && p != nil {
-				h.Routes = append(h.Routes, p)
-			}
-			h.Routes = append(h.Routes, r)
 			named[r.Name] = chains[i]
 		}
+		h.Routes = append(h.Routes, routes...)
 		want[h.Name] = named
 	})
 	return &route.RouteConfiguration{
@@ -65,11 +66,12 @@ func (b *builder) groupRoutes(apis []*resolve.API) (rc *route.RouteConfiguration
 }
 
 // emptySegment refuses a path with a segment that holds only path parameters:
-// many backends read /;x/admin as /admin, but Envoy compares it as //admin.
+// many backends read /;x/admin as /admin, but Envoy compares it as //admin. A
+// path of nothing but slashes is no such one: Envoy leaves two of them.
 // The policies of the default route run before it answers.
 func emptySegment(a *resolve.API, byDefault chain) *route.Route {
 	return &route.Route{
-		Match:    &route.RouteMatch{PathSpecifier: &route.RouteMatch_SafeRegex{SafeRegex: &matcher.RegexMatcher{Regex: ".*//.*"}}},
+		Match:    &route.RouteMatch{PathSpecifier: &route.RouteMatch_SafeRegex{SafeRegex: &matcher.RegexMatcher{Regex: ".*//.+|.+//"}}},
 		Metadata: chainMetadata(a, byDefault.Chain),
 		Action: &route.Route_DirectResponse{DirectResponse: &route.DirectResponseAction{
 			Status: 400, Body: inline("gateway_error"),
@@ -81,21 +83,29 @@ func emptySegment(a *resolve.API, byDefault chain) *route.Route {
 // browser whether it may send a request to the route.
 const preflightSuffix = " preflight"
 
-// preflight returns the copy of a route with methods for a preflight, nil for
-// a route without, which takes the question itself.
+// preflight returns the copy of a route for a preflight, which asks for one of
+// its methods.
 func preflight(r *route.Route, c *resolve.Chain) *route.Route {
-	if len(r.Match.Headers) == 0 {
-		return nil
+	// The filter for CORS takes a request with an empty header for no
+	// preflight, so it would pass here without the policies of its own route.
+	filled := func(name string) *route.HeaderMatcher {
+		return &route.HeaderMatcher{Name: name, HeaderMatchSpecifier: &route.HeaderMatcher_StringMatch{StringMatch: &matcher.StringMatcher{
+			MatchPattern: &matcher.StringMatcher_SafeRegex{SafeRegex: &matcher.RegexMatcher{Regex: ".+"}},
+		}}}
 	}
-	methods, _ := resolve.Strings(c.Route.Methods)
+	asked := filled("access-control-request-method")
+	if len(r.Match.Headers) > 0 {
+		methods, _ := resolve.Strings(c.Route.Methods)
+		asked = oneOf(asked.Name, methods)
+	}
 	out := proto.CloneOf(r)
 	out.Name += preflightSuffix
 	out.Match.Headers = []*route.HeaderMatcher{
 		{Name: ":method", HeaderMatchSpecifier: &route.HeaderMatcher_StringMatch{StringMatch: &matcher.StringMatcher{
 			MatchPattern: &matcher.StringMatcher_Exact{Exact: "OPTIONS"},
 		}}},
-		{Name: "origin", HeaderMatchSpecifier: &route.HeaderMatcher_PresentMatch{PresentMatch: true}},
-		oneOf("access-control-request-method", methods),
+		filled("origin"),
+		asked,
 	}
 	return out
 }
@@ -131,6 +141,9 @@ func apiRoute(a *resolve.API, c chain) *route.Route {
 		set(&out.TypedPerFilterConfig, name, c.settings[name])
 		// The answer depends on the origin of the page.
 		out.ResponseHeadersToAdd = []*core.HeaderValueOption{header("vary", "origin", core.HeaderValueOption_APPEND_IF_EXISTS_OR_ADD)}
+		// Envoy replaces only the headers that the policy sets, so those of the
+		// backend could allow more than the policy.
+		out.ResponseHeadersToRemove = []string{"access-control-allow-credentials", "access-control-allow-origin", "access-control-expose-headers"}
 	}
 	return out
 }
