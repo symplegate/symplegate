@@ -10,6 +10,7 @@ Follows the repository layout in [docs/concept.md](../../docs/concept.md), secti
 cmd/gwr-agent/              # main: configuration, signals, HTTP server, wiring
 internal/agent/             # sync loop, state machine, stages, rollback, drift check
 internal/agent/config       # GWR_AGENT_CONFIG and GWR_ENVOY_BOOTSTRAP, defaults, checks
+internal/agent/credentials  # what stands in the place of the placeholders of a bundle
 internal/agent/envoy        # admin socket client: /ready, /stats, /stats/prometheus, /server_info, /drain_listeners
 internal/agent/files        # atomic writer, final content, version_info, removal
 internal/agent/source       # bundles: tag, signature, checks, modules, from a registry or a layout
@@ -28,7 +29,7 @@ internal/version/           # the release that the build got (shared with gwr)
 
 `make guard-imports` holds the agent to this list: of this repository it may import only its own packages and the shared ones above, starts no program, and holds no code of `go-control-plane` or gRPC.
 
-The agent does not import `internal/render` or the Envoy API types from `go-control-plane`. It handles xDS files as YAML trees: it replaces placeholder nodes and sets `version_info`, nothing else. This keeps the image small (concept, "Separate binaries for CLI and agent").
+The agent does not import `internal/render` or the Envoy API types from `go-control-plane`. In an xDS file it replaces placeholders and sets `version_info`, nothing else. This keeps the image small (concept, "Separate binaries for CLI and agent").
 
 ## Libraries
 
@@ -39,7 +40,7 @@ Assessed, to be confirmed before implementation:
 | Registry access | none of its own: `internal/registry` (spec 005, plan) (decided, Andreas, 2026-12-27) |
 | OCI layout | none: `internal/bundle/ocilayout` reads it (spec 005, plan) (decided, Andreas, 2026-12-27) |
 | Signature verification | none: `internal/bundle/sign` (plan of spec 007); signing the status records (V1) needs only the standard library, too (assessed) |
-| Vault | plain HTTP client with the three calls needed (login, renew, KV read) instead of `github.com/hashicorp/vault/api`, to keep dependencies small |
+| Vault | plain HTTP client with the two calls needed (login, KV read) instead of `github.com/hashicorp/vault/api`, to keep dependencies small |
 | Metrics | `github.com/prometheus/client_golang` |
 | YAML | `go.yaml.in/yaml/v4` (`yaml.Node`), the library of spec 001 |
 | Registry for tests | none: `internal/registry/registrytest` (spec 005, plan) (decided, Andreas, 2026-12-27) |
@@ -65,7 +66,7 @@ func (l *Loader) Load(ctx context.Context, digest string, applied []string) (*Bu
 One goroutine owns the state. Everything else sends events to it:
 
 ```text
-events: tick(poll) | tick(refresh) | tick(drift) | boundary due | sync request | envoy restarted | token due
+events: tick(poll) | tick(refresh) | tick(drift) | boundary due | sync request | envoy restarted
 state:  starting → applying → idle ⇄ applying
                           ↘ waiting (store, registry or Envoy unavailable, backoff)
 ```
@@ -85,16 +86,12 @@ state:  starting → applying → idle ⇄ applying
 ## Backoff
 
 - One waiting time per registry, from `Retry-After`, and one pause for each of the two cases, a failed poll and a refused bundle (spec, Running and When a refused bundle is tried again).
-- Credential reads are spread evenly over `refreshInterval` instead of being sent in one burst.
 
 ## Final content and versions
 
-1. Parse the rendered file into a `yaml.Node`.
-2. Walk the tree; for every scalar whose value matches `^\$\{gwr:credential:([^}]+)\}$`, replace the node by a string scalar or a sequence, according to the format of the credential entry.
-3. Remove a top-level `version_info` if present (it should not be), encode, hash, set `version_info: v-<16 hex>`, encode again.
-4. Compare with the bytes on disk.
-
-The encoding must be stable for the same input, so that an unchanged file is not written again. The YAML library with fixed indentation is enough for this; the rendered input is already canonical (spec 005).
+1. `canonical.Replace` walks the text of the rendered file. For every string that is a placeholder it writes the content of the credential, a string or a list, in the canonical form (spec 005). It does not parse and encode the whole file, so everything else stays as it is, byte for byte.
+2. Hash the result and append `"version_info": "v-<16 hex>"`. A bundle has no `version_info` of its own (spec 005).
+3. Compare with the bytes on disk.
 
 ## Confirmation
 
@@ -107,16 +104,20 @@ The encoding must be stable for the same input, so that an unchanged file is not
 ## Secret stores
 
 ```go
-type Store interface {
-    // Get returns ErrNotFound only if the store answered that the path does not exist.
-    Get(ctx context.Context, path string) (map[string]string, error)
-}
+type Reader struct{ ... } // one per process, for one goroutine at a time
+
+// Read reads the credentials of a bundle in one run. It does not read a pinned version again that old has.
+func (r *Reader) Read(ctx context.Context, credentials []bundle.Credential, old Values) (Values, *Error)
 ```
 
-- `file`: `os.ReadFile(filepath.Join(pathPrefix, path))`, JSON object; a directory gives one field per regular file, with `tls.crt` and `tls.key` mapped to `certificate` and `privateKey`. A missing file is `ErrNotFound`.
-- Certificates: `crypto/x509` and `crypto/tls.X509KeyPair` for the PEM and key checks (standard library).
-- `env`: `os.LookupEnv`; the variable name is derived from the path. Two paths that map to the same variable name are a configuration error.
-- `vault`: login `POST /v1/auth/kubernetes/login`, renew `POST /v1/auth/token/renew-self`, read `GET /v1/<mount>/data/<rest>`, with `?version=<n>` for a pinned credential; 404 is `ErrNotFound`, every other non-2xx answer an error. The token never leaves the client struct, and errors are built without request or response bodies.
+- `Values` holds, for every path and version, its fields, or that it is missing or malformed. Several entries of a manifest can have one path. `Values.Of(credential)` gives what stands in the place of the placeholder, or what is wrong. `internal/agent/credentials` knows the code for it.
+- `Read` returns an error only for the store: then there are no values. It pauses and goes on after a `429`, and it checks at the end that the store knows one of the paths.
+- A refresh keeps the pinned values that are there. What to do with an old value whose successor is missing is up to the caller: `internal/agent/credentials` holds what stands in the files, and applies the rules under Missing values.
+
+- `file`: looked at first and read only if it is a regular file, so that a FIFO does not hold up the agent.
+- Certificates: `internal/trust` for the chain, `crypto/tls.X509KeyPair` for the pair, and the checks of the spec for what Envoy refuses.
+- `env`: `os.LookupEnv`.
+- `vault`: login `POST /v1/auth/<mount>/login`, read `GET /v1/<mount>/data/<rest>`, with `?version=<n>` for a pinned credential. The path is escaped. The token never leaves the client struct, and errors are built without request or response bodies.
 
 ## State
 
