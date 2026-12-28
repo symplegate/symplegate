@@ -45,7 +45,7 @@ Tried in the preview and taken over:
 
 ## Generated data
 
-The data is written by tests, as golden files are: `go test` compares, `GWR_UPDATE_GOLDEN=1` writes, and `make site-data` runs exactly these tests with it. A stale file therefore fails `make check` in every pull request.
+The data is written by tests, as golden files are: `go test` compares, `GWR_UPDATE_GOLDEN=1` writes, and `make site-data` runs exactly these tests with it. A stale file therefore fails `make test` in every pull request.
 
 - `TestSiteDataCommands` in `cmd/gwr` gives the command tree of `newRootCommand` to `internal/sitedata`. The tree lives in package `main`, so no other package can build it. It writes one file per command that runs, not for `help` and the parent commands `gateway` and `schema`: name, use line, short text, and every option but `--help` with its type, default, usage and whether it repeats. An option of a list type repeats, unless gwr marks it with the annotation `gatewright.org/once`: `--changed-files`, and `--env` of `gwr render`, are lists only so that gwr can refuse a second value.
 - `TestSiteDataKinds` in `internal/sitedata` reads the schemas of `internal/schema`. Per kind it writes the levels of fields, from the top through `properties`, `items`, `additionalProperties`, `patternProperties`, `$ref`, also into other files, and `allOf`, whose schemas apply to the same value and merge into one level: Group, GroupOverride, Gateway and GatewayOverride hold their `spec` there. Conditions (`if`, `then`, `else`, `anyOf`, `oneOf`, `not`) only restrict and are not followed. A level reached a second time is named, not repeated. Each field has its name, type, whether it is required, its default and its description.

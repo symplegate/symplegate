@@ -6,7 +6,7 @@ Status: implemented
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Delivery" and "Custom Policy Contract". Input is the resolved model of [spec 002](../002-policy-resolution/spec.md) together with the resources it refers to (the merged API entries, the policy definitions, the `Environment` and the `Gateway`), output is the rendered directory of [spec 005](../005-bundle-format/spec.md).
 
-Statements about Envoy are marked: **tested** means tried with throwaway configurations on the official 1.40.2 binary while this spec was written, **documented** refers to Envoy's documentation or API definitions, **assessed** is neither. The end-to-end tests in `test/e2e/render` repeat what the acceptance criteria state, on every pull request. Everything else marked as tested was tried once; whoever changes the pinned version of Envoy tries it again (decided, Andreas, 2026-12-27).
+Statements about Envoy are marked: **tested** means tried with throwaway configurations on the official 1.40.2 binary while this spec was written, **documented** refers to Envoy's documentation or API definitions, **assessed** is neither. The end-to-end tests in `test/e2e/render` repeat what the acceptance criteria state, on every pull request that changes more than documents. Everything else marked as tested was tried once; whoever changes the pinned version of Envoy tries it again (decided, Andreas, 2026-12-27).
 
 ## Requirements covered
 
