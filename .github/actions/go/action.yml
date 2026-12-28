@@ -1,0 +1,43 @@
+name: go
+description: Installs Go and restores the cache that a job of ci.yml saved on main.
+
+inputs:
+  cache:
+    description: The job whose cache it reads.
+    required: true
+
+outputs:
+  key:
+    description: The key under which go-save saves the cache of this state.
+    value: ${{ steps.cache.outputs.cache-primary-key }}
+  hit:
+    description: true if a run has saved the cache of this state before.
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - id: setup
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: .tool-versions
+        cache: false
+    # A cache cannot be overwritten, so every state of main has a key of its
+    # own, and every other run takes the newest one.
+    - id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/.cache/staticcheck
+          ~/go/pkg/mod
+        key: ${{ inputs.cache }}-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup.outputs.go-version }}-${{ github.sha }}
+        restore-keys: |
+          ${{ inputs.cache }}-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup.outputs.go-version }}-
+    # Go and staticcheck mark an entry of their caches that they use with the
+    # time. go-save keeps only those, so everything restored counts as old first.
+    - shell: bash
+      run: |
+        mkdir -p ~/.cache/go-build ~/.cache/staticcheck
+        find ~/.cache/go-build ~/.cache/staticcheck -mindepth 2 -maxdepth 2 -exec touch -d '2 hours ago' {} +
+        touch "$RUNNER_TEMP/go-cache-restored"

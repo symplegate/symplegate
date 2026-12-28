@@ -1,0 +1,22 @@
+name: go-save
+description: Saves the cache of a job on main, with what this run has used.
+
+inputs:
+  key:
+    description: The output key of the action go.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Without this the cache would grow with every state: Go and staticcheck
+    # delete an entry only after five days.
+    - shell: bash
+      run: find ~/.cache/go-build ~/.cache/staticcheck -mindepth 2 -maxdepth 2 ! -newer "$RUNNER_TEMP/go-cache-restored" -exec rm -rf {} +
+    - uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/.cache/staticcheck
+          ~/go/pkg/mod
+        key: ${{ inputs.key }}
