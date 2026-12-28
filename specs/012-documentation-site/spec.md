@@ -89,7 +89,7 @@ Reference                     commands, resources, findings, formats
 2. A headline, one sentence, and two buttons: "Get started" and "How it works".
 3. Six cards with the ground rules of the concept's vision.
 4. One API as YAML next to three sentences.
-5. Three steps: describe, check, render. Deliver takes the place of render once the gateways take their configuration from the pipeline (specs 004 and 005).
+5. Three steps: describe, check, deliver.
 6. Three entries by reader: "I provide an API", "I call an API", "I run the platform".
 
 The home page claims nothing that is not released. What is still being built stands on the page Project status.
@@ -398,7 +398,7 @@ What the preview showed:
 1. **Build.** Without network access and without warnings.
 2. **Links.** Every internal link of the built site leads to a file of the site. In the preview all 21,297 did (tested with a script).
 3. **Generated data.** `make site-data` changes no file.
-4. **Examples.** The sample configurations lie as files under `site/examples/`, and pages show them with a shortcode, not as copied text. A Go test runs the commands of every tutorial and guide against them and compares the output with the files that the pages show. A page can therefore not differ from what `gwr` does.
+4. **Examples.** The sample configurations lie as files under `site/examples/`, and pages show them with a shortcode, not as copied text. A Go test runs the commands of every tutorial and guide against them and compares the output with the files that the pages show. A page can therefore not differ from what `gwr` does. What a running gateway writes, such as `/status`, log lines and metrics, comes from a run with the agent and Envoy, and no test compares it (decided, Andreas, 2026-12-28).
 5. **Completeness.** Every kind has a resource page, every command a command page, every finding code an entry, and every policy of the catalog a policy page.
 6. **No other host.** No script, style, font or image of the built site comes from another host.
 
