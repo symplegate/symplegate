@@ -4,6 +4,6 @@ description: "The commands of gwr, with their options, outputs and exit codes."
 weight: 1
 ---
 
-The commands of gwr: validate, explain, gateway list and schema export.
+Each page describes one command of gwr, with its options, outputs and exit codes.
 
 {{< children >}}

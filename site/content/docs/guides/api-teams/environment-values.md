@@ -54,7 +54,7 @@ Add such a plan to `group.yaml`. An override can then change its values.
 
 ## Check that it works
 
-gwr explain with `--format json` prints the settings of the policies and the rate limit of each contract in one environment. The contract of `orders-app` names the plan `gold`, so its `rateLimit` shows 200 requests in `prod` and 100 in `test`:
+gwr explain with `--format json` prints the settings of the policies and the rate limit of each contract in one environment. `gwr-contract-rate-limit` applies this limit on the routes that run it. The contract of `orders-app` names the plan `gold`, so its `rateLimit` shows 200 requests in `prod` and 100 in `test`:
 
 {{< tabs >}}
 {{< tab name="prod" >}}{{< output "environment-values/explain-prod" >}}{{< /tab >}}

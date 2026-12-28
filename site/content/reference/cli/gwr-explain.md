@@ -85,7 +85,7 @@ A line of a route shows the phase, the policy and, behind `←`, the policy entr
 A policy appears as `<name>@<version>`. A policy whose id differs from the name of its definition appears under its id. Its line ends with `(<definition>@<version>)`. Notes follow, each after `;`:
 
 - `<setting> narrowed from <entry>`: a lower level tightened this setting. `changed from` means that it replaced the setting. `<entry>` is the entry that set the setting first. It does not also stand behind `←`.
-- `<setting> from <field> (<file>:<line>)`: the setting takes the document of the API, such as `api.openapi`, through `x-from`.
+- `<setting> from <field> (<file>:<line>)`: the setting takes the path in this field of the API, such as `api.openapi`, through `x-from`.
 - `placed by platform binding <name>`: the `place` of a binding moved the policy to this phase.
 - `allowed by exemption <name> (until <date>)`: a binding forbids the policy, and an exemption allows it.
 
@@ -105,7 +105,7 @@ One object. `models` holds a model of the API per environment, for the time slic
 - `instances` holds the policies of the route, sorted by id. `request` and `response` hold their ids in the order they run.
 - `sources` lists the entries that an instance is built from, from the highest level to the lowest, each with its level, resource, file and line.
 - `configSources` gives, for each setting, the index in `sources` of the entry that set it, the field of the API for a value from `x-from`, such as `api.openapi`, or `default` for a default of the definition. `apiFields` then gives the file and line of that field.
-- A secret appears only as its reference, `{ "credential": "<path>" }`.
+- A secret appears only as its path in the secret store, `{ "credential": "<path>" }`.
 
 With `--binding`, the object holds the number of APIs and the APIs per environment:
 

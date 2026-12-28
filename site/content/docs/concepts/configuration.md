@@ -4,7 +4,7 @@ description: "What a configuration consists of and how gwr finds its files."
 weight: 1
 ---
 
-A configuration is the set of resources that describe your APIs and their rules. gwr reads exactly the files that you name on the command line. The name or place of a file means nothing to it.
+A configuration consists of the resources that describe your APIs and their rules, and of the data files that they name. gwr reads exactly the files that you name on the command line. The name or place of a file means nothing to it.
 
 ## Resources
 

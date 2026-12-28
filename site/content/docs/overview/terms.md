@@ -28,7 +28,7 @@ A rule that requires, forbids or moves policies for every API that its selector 
 
 ## Bundle
 
-The part of a gateway's APIs that gwr render writes in one run, for one environment. A gateway without `bundles` has one bundle with all the APIs that it serves. See [gwr gateway list](/reference/cli/gwr-gateway-list/).
+The part of a gateway's APIs that gwr render writes in one run, for one environment. A gateway without `bundles` has one bundle with all the APIs that it serves. gwr bundle packs the rendered directory as an OCI image layout. gwr push uploads the bundle to a registry and moves the tag of its environment to it. See [gwr gateway list](/reference/cli/gwr-gateway-list/).
 
 ## Capability
 
@@ -52,7 +52,7 @@ The ID that a client sends to the gateway, in the field `clientId`. It defaults 
 
 ## Client team
 
-The team that owns a client. It registers the client in its group and requests contracts for the APIs it calls. See [For client teams](/docs/guides/consumers/).
+The team that owns a client. It registers the client in its group and requests contracts for the APIs that the client calls. See [For client teams](/docs/guides/consumers/).
 
 ## Configuration
 
@@ -64,7 +64,7 @@ The Git repository that holds the configuration. gwr needs no Git. It reads the 
 
 ## Context
 
-The resources that gwr loads to resolve references: everything that its inputs name. With `--context platform`, you tell gwr that the inputs hold only some of the groups. It then reports each reference that it cannot check as a finding with severity `info`. See [gwr validate](/reference/cli/gwr-validate/).
+The resources that gwr loads to resolve references: everything that its inputs name. With `--context platform`, you tell gwr that the inputs hold only some of the groups. It then reports each check that it cannot make as a finding with severity `info`. See [gwr validate](/reference/cli/gwr-validate/).
 
 ## Contract
 
@@ -72,7 +72,7 @@ A resource of the kind `Contract` that gives one client access to one API with o
 
 ## Credential
 
-A secret, such as the secret of a client or a key that a policy needs. No file holds one. A setting of a policy holds `{ credential: <path> }` instead, a path in the secret store of the environment. gwr reports a secret written in its place as an error. The store holds the hash of a client's secret at `<group-path>/<client>`, unless the client sets `credential.path`. See [Environments and overrides](/docs/concepts/environments/).
+A secret, such as the secret of a client or a key that a policy needs. No file holds one. A setting of a policy holds `{ credential: <path> }` instead, a path in the secret store of the environment. gwr reports a secret written in its place as an error. The store holds the hash of a client's secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. See [Environments and overrides](/docs/concepts/environments/).
 
 ## Custom policy
 
@@ -160,7 +160,7 @@ Where a policy entry comes from. The levels, from the highest to the lowest, are
 
 ## Name
 
-The names of clients, APIs, plans, environments, policies and other resources, and each segment of a group path, have lower-case letters, digits and hyphens. They have at most 63 characters and start and end with a letter or a digit. A segment of a group path also contains no `--`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
+The names of clients, APIs, plans, environments, policies and other resources, and each segment of a group path, consist of lower-case letters, digits and hyphens. They have at most 63 characters and start and end with a letter or a digit. A segment of a group path also contains no `--`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
 
 ## Named policy
 

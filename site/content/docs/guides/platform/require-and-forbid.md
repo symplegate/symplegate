@@ -79,7 +79,7 @@ An API that breaks the rule fails validation. Here the team of `billing` raises 
 
 {{< example "require-and-forbid-mistakes/groups/billing/group.yaml" >}}
 
-With the binding for one group, keep `policyBindings` in the file.
+If you wrote the binding for one group, keep `policyBindings` in `group.yaml`.
 
 {{< output "require-and-forbid-mistakes/validate" >}}
 

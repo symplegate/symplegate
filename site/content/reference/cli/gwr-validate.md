@@ -44,7 +44,7 @@ In a pipeline, pass the output of `git diff --name-only --no-renames origin/main
 
 ### Check a repository that holds only some groups
 
-`--context platform` tells gwr that the inputs hold the platform and only some of the groups. gwr cannot check a reference into a group that it has not loaded. It reports each such reference with the severity `info`:
+`--context platform` tells gwr that the inputs hold the platform and only some of the groups. gwr cannot check a reference into a group that it has not loaded. Nor can it compare a host or a client ID with those of such a group. It reports each check that it cannot make with the severity `info`:
 
 {{< output "gwr-validate/context" >}}
 
@@ -80,6 +80,7 @@ gwr reports the findings of the resources in scope. `--group`, `--changed-files`
 - gwr takes each item of `--group` and `--env` as written and removes no spaces.
 - `--strict` makes a warning count as an error for the exit code. A finding with the severity `info` never counts.
 - `--now` sets the [reference date](/docs/overview/terms/#reference-date), which the help of gwr validate calls the validation date. It decides whether a contract or an exemption has expired.
+- `--base` names a directory with the state before the change. gwr checks only that it can read the directory. It uses nothing in it.
 - You can give `--changed-files` once. Every other option that takes one value keeps the last value given.
 
 ## Output

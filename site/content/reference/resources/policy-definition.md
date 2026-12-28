@@ -30,7 +30,7 @@ In version 1.3.0, the standard policy `gwr-client-contract` runs on the request 
 | --- | --- | --- |
 | `x-merge` | `min`, `max`, `intersect`, `override` | How a lower level may change the setting: `min` to a value no higher, `max` to one no lower, `intersect` to a subset, `override` to any value. Without it, the setting is locked. |
 | `x-type` | `credential`, `file`, `duration`, `cidr` | The setting holds `{ credential: <path> }`, the path of a file, a duration such as `5s`, or a network such as `10.0.0.0/8`. |
-| `x-from` | `api.openapi`, `api.wsdl` | The setting takes the document of the API when no level sets it. It is valid only with `x-type: file`. |
+| `x-from` | `api.openapi`, `api.wsdl` | If no level sets the setting, it takes the path in this field of the API. It is valid only with `x-type: file`. |
 
 {{% fields "policydefinition" %}}
 

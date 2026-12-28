@@ -57,7 +57,7 @@ flowchart LR
   preclient --> client2([Client])
 ```
 
-- **Phase.** A policy runs in the default phase of its definition, or in `custom` if the definition names none. The phases put policies in the order they need: authentication in `auth`, and what depends on the caller's identity after it. Teams cannot choose a phase. Only the platform team can move a policy to another phase, as [How policies are enforced](/docs/concepts/policy-enforcement/#phases) explains.
+- **Phase.** A policy runs in the default phase of its definition, or in `custom` if the definition names none. The phases put policies in the order they need: authentication in `auth`, and what depends on the caller's identity after it. Only a platform binding can set another phase, as [How policies are enforced](/docs/concepts/policy-enforcement/#phases) explains.
 - **Within a phase,** the request runs the policies of the platform first, then those of the groups from the top down, then those of the API and of the route, each list in its order. The response runs them in reverse order, so the policies of the platform are the outermost on both sides.
 
 gwr explain shows the chains of a route, with the phase of each policy and where it comes from:

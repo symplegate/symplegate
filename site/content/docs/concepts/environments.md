@@ -29,11 +29,11 @@ flowchart LR
 
 ## Secrets
 
-No file holds a secret. Where a resource needs one, such as a key in the settings of a policy, it holds a reference: `{ credential: <path> }`, a path in the secret store. The path starts below the `pathPrefix` of the store, if it has one, so the same path works in every environment. gwr validate reports a secret written in place of a reference as `POLICY_CREDENTIAL_LITERAL`.
+No file holds a secret. Where a resource needs one, such as a key in the settings of a policy, it holds `{ credential: <path> }`, a path in the secret store. The path starts below the `pathPrefix` of the store, if it has one, so the same path works in every environment. gwr validate reports a secret written in its place as `POLICY_CREDENTIAL_LITERAL`.
 
-A client needs no reference. The secret store holds the hash of its secret at `<group-path>/<client>`, unless the client sets `credential.path`. For `orders-app` of the group `sales/orders`, that is `kv/gateway/sales/orders/orders-app` in `prod` and `kv/gateway-test/sales/orders/orders-app` in `test`.
+A client needs no such path. The secret store holds the hash of its secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. For `orders-app` of the group `sales/orders`, that is `kv/gateway/sales/orders/orders-app` in `prod` and `kv/gateway-test/sales/orders/orders-app` in `test`.
 
-gwr never connects to a secret store and never sees a secret. It checks only the references.
+gwr never connects to a secret store and never sees a secret. It checks only the paths.
 
 ## Overrides
 

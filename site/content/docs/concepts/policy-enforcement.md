@@ -20,7 +20,7 @@ A binding does one or more of these things:
 - **`forbid`** names capabilities or definitions that no API it matches may use. gwr judges a policy by the capabilities it has with its settings. [`message-log`](/docs/concepts/policies/#definition) logs headers only with `includeHeaders: true`. Only then does a binding that forbids `logs-headers` forbid it.
 - **`place`** moves a policy to another phase wherever an API uses it, without inserting it, as [Phases](#phases) explains.
 
-`environments` limits a binding to some environments. `reason` says why it exists. This platform binding applies in `prod` to every API whose label `exposure` is not `internal`:
+`environments` limits a binding to some environments. `reason` says why it exists. This platform binding applies in `prod` to every API without the label `exposure: internal`:
 
 {{< example "policy-enforcement/platform/policy-bindings/prod-baseline.yaml" >}}
 
@@ -81,7 +81,7 @@ gwr explain shows where each policy comes from, in each environment:
 
 In `prod`, the line of `gwr-rate-limit` says `requests narrowed from platform binding prod-baseline`. In `test`, `prod-baseline` does not apply. The limit of the API is the only one.
 
-**Prohibitions hold on every level.** A lower level cannot lift a prohibition. Only an [exemption](#exemptions) can. If the API raises its limit to 2000 and adds `message-log` with `includeHeaders: true`, gwr validate reports both:
+**Prohibitions hold on every level.** A lower level cannot lift a prohibition. Only an [exemption](#exemptions) can. If the API raises its limit to 2000 and adds `message-log` with `includeHeaders: true`, gwr validate reports the higher limit as `RESOLVE_LOOSENED` and the forbidden policy as `RESOLVE_FORBIDDEN`:
 
 {{< output "policy-enforcement-mistakes/validate" >}}
 

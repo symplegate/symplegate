@@ -42,14 +42,14 @@ An item can depend on a setting. With `when: config.reject`, the policy has `can
 
 Settings can come from several levels, such as a binding and an API. `x-merge` says how a lower level may change a value that a higher level set. [Levels](/docs/concepts/policy-enforcement/#levels) explains the values `min`, `max`, `intersect` and `override`. A setting without `x-merge` is locked.
 
-`min` and `max` work on numbers, booleans (`false` before `true`), durations (`x-type: duration`), and strings with `enum`, in the order of the enum. `intersect` works on arrays. Here a route can tighten the `countries` of its API, and a lower level can turn `reject: false` into `true`, never back. A default does not count as the value of a higher level. A binding that relies on `reject: true` sets it.
+`min` and `max` work on numbers, booleans (`false` before `true`), durations (`x-type: duration`), and strings with `enum`, in the order of the enum. `intersect` works on arrays. Here a route can tighten the `countries` of its API, and a lower level can turn `reject: false` into `true`, never back. A default does not count as the value of a higher level. A binding that relies on `reject: true` must set it.
 
 `x-type` says what a value is, and gwr checks it:
 
 | `x-type` | The value |
 | --- | --- |
 | `credential` | a secret, which an entry gives as `{ credential: <path> }`, a path in the secret store; gwr reports a secret written in its place as `POLICY_CREDENTIAL_LITERAL` |
-| `file` | the path of a data file, relative to the file of the entry; with `x-from: api.openapi` or `api.wsdl`, the document of the API, if no level sets one |
+| `file` | the path of a data file, relative to the file of the entry; with `x-from: api.openapi` or `api.wsdl`, the path in that field of the API, if no level sets one |
 | `duration` | a time such as `500ms`, `5s` or `1m` |
 | `cidr` | a network such as `10.0.0.0/8` |
 

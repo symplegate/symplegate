@@ -4,7 +4,7 @@ description: "Requires, forbids or moves policies for every API that its selecto
 weight: 7
 ---
 
-A `PolicyBinding` sets rules for every API that its selector matches. It can require policies, which gwr adds to every route. It can also forbid policies by definition or by capability, and move a policy to another phase. This kind holds the bindings of the platform, which reach all groups. A group writes its own under `policyBindings` in `group.yaml`, without `phase` and `place`. A group's bindings reach the APIs of the group and the groups below it. [How policies are enforced](/docs/concepts/policy-enforcement/) explains bindings. [Require and forbid policies](/docs/guides/platform/require-and-forbid/) shows how to write one.
+A `PolicyBinding` sets rules for every API that its selector matches. It can require policies, which gwr adds to every route. It can require a category, so that every route needs one of the policies that the binding lists. It can also forbid policies by definition or by capability, and move a policy to another phase. This kind holds the bindings of the platform, which reach all groups. A group writes its own under `policyBindings` in `group.yaml`, without `phase` and `place`. A group's bindings reach the APIs of the group and the groups below it. [How policies are enforced](/docs/concepts/policy-enforcement/) explains bindings. [Require and forbid policies](/docs/guides/platform/require-and-forbid/) shows how to write one.
 
 | Property | Value |
 | --- | --- |
