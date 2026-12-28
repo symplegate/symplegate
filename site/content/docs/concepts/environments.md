@@ -33,7 +33,7 @@ No file holds a secret. Where a resource needs one, such as a key in the setting
 
 A client needs no such path. The secret store holds the hash of its secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. For `orders-app` of the group `sales/orders`, that is `kv/gateway/sales/orders/orders-app` in `prod` and `kv/gateway-test/sales/orders/orders-app` in `test`.
 
-gwr never connects to a secret store and never sees a secret. It checks only the paths.
+gwr never connects to a secret store and never sees a secret. It checks only the paths. [Secrets and credentials](/docs/concepts/credentials/) explains what the store holds and how the agent reads it.
 
 ## Overrides
 

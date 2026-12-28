@@ -55,12 +55,12 @@ The file names the host that clients call, the backend behind it and two plans.
 
 <div class="gwr-home-steps">
 
-## Describe, check, render
+## Describe, check, deliver
 
 {{< hextra/feature-grid >}}
   {{< hextra/feature-card title="1. Describe" subtitle="Teams write their APIs, clients and contracts as YAML in one repository." >}}
   {{< hextra/feature-card title="2. Check" subtitle="gwr validate checks every pull request against the model and the rules of the platform." >}}
-  {{< hextra/feature-card title="3. Render" subtitle="gwr render turns the configuration of a gateway into files for Envoy." >}}
+  {{< hextra/feature-card title="3. Deliver" subtitle="gwr writes the files for Envoy and pushes them to a registry. An agent next to Envoy loads them." >}}
 {{< /hextra/feature-grid >}}
 
 ## Where to start

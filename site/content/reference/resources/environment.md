@@ -32,7 +32,9 @@ The type of the secret store decides which other fields it takes:
 
 Every credential path in groups and policies is relative to `pathPrefix`, so the same path works in every environment. gwr never connects to the store.
 
-`trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form. gwr push `--existing` checks the signature of a bundle against it.
+`trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form. gwr push `--existing` checks the signature of a bundle against it. Today gwr and the agent accept only signers with a public key.
+
+The agent does not read this resource. Its [settings](/reference/agent/#settings) hold a copy of `secretStore` and `trust`, and without `trust` it checks no signature. If you change one of them here, change it there too.
 
 {{% fields "environment" %}}
 

@@ -4,7 +4,7 @@ description: "What works today, what is being built and what is planned."
 weight: 4
 ---
 
-Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry. Nothing loads them into a gateway yet. There is no release. You build gwr from its source, as [Install gwr](/docs/get-started/install/) shows.
+Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry. An agent loads them into Envoy. Nothing sets up the pod of a gateway for you yet. There is no release. You build gwr from its source, as [Install gwr](/docs/get-started/install/) shows.
 
 ## Works today
 
@@ -22,9 +22,15 @@ Today gwr checks a configuration, writes the files for Envoy and uploads them to
 
 No command needs Git. Only gwr push needs network access.
 
+### Agent
+
+[The agent](/reference/agent/) runs next to Envoy. It loads the bundle of its environment from a registry, checks its signature if its settings require one, and inserts the secrets from Vault, from files or from environment variables. A new bundle or a new secret needs no restart of Envoy. If Envoy refuses a file, the agent goes back to the previous files. The agent also begins the next [time slice](/docs/overview/terms/#time-slice) by itself when a contract or an exemption has expired, or when an API with `afterSunset: gone` has passed its last day.
+
 ### Resources
 
 gwr reads and checks these kinds: [Group](/reference/resources/group/), [GroupOverride](/reference/resources/group-override/), [Contract](/reference/resources/contract/), [Environment](/reference/resources/environment/), [PolicyDefinition](/reference/resources/policy-definition/), [Policy](/reference/resources/policy/), [PolicyBinding](/reference/resources/policy-binding/), [Exemption](/reference/resources/exemption/), [LabelDefinition](/reference/resources/label-definition/), and for the gateways `Gateway` and `GatewayOverride`.
+
+An API can announce its end. With [`lifecycle`](/reference/resources/group/#spec-apis-name-lifecycle), the gateway names its deprecation, its last day and its successor in response headers. With `afterSunset: gone`, it answers `410` after the last day.
 
 ### Policies
 
@@ -49,12 +55,10 @@ gwr render also renders custom policies, built as a Wasm module or as a service 
 
 ## Being built
 
-- **Delivery.** An agent next to Envoy loads a bundle from the registry, inserts the secrets from the secret store and lets Envoy take them over without a restart. A rollback returns a gateway to the previous files without rendering again.
 - **Gateways in Kubernetes.** gwr workload render writes what a cluster needs to run a gateway: its containers, as Helm values, as a Kustomize patch or as complete manifests.
-- **Signatures at the gateway.** The gateway checks the signature of a bundle before it loads it, in every environment that requires it.
+- **Signatures without a key,** made with the identity of your pipeline.
 - **Request validation.** `gwr-oas-validation` checks requests against the OpenAPI document of an API. `gwr-wsdl-validation` checks SOAP messages against the WSDL of an API, also those with MTOM attachments. Each runs as a service next to Envoy.
 - **The policy catalog.** The definitions of the standard policies with a page for each, and gwr catalog import, which copies the definitions into your configuration repository.
-- **The life of an API.** An API announces its deprecation, its last day and its successor to clients in response headers.
 - **A first release** of gwr.
 
 ## Planned
@@ -62,7 +66,7 @@ gwr render also renders custom policies, built as a Wasm module or as a service 
 - **More policies:** API keys; access by the scopes, roles and claims of a token; access by client certificate; decisions of an external service such as OPA; rate limits shared by all replicas of a gateway; message logs with bodies (`gwr-message-logging`); HMAC signatures, such as those of webhooks (`gwr-hmac-signature`).
 - **Rules for API definitions.** The platform team sets rules for how APIs are defined, documented, changed and retired. gwr report shows which API meets which rule.
 - **More commands.** gwr diff compares two versions of a gateway's configuration. gwr run starts a gateway on your machine. gwr test sends sample requests to an API. gwr access request writes the contract file for a request. gwr ai helps you write a configuration with a language model that you choose.
-- **Operations:** secrets that change without a restart; a check that the running gateway matches Git; rules for the order of environments, such as `prod` only after `test`; pipeline templates for GitHub Actions and GitLab CI.
+- **Operations:** a check that the running gateway matches Git; signatures of Wasm modules; rules for the order of environments, such as `prod` only after `test`; pipeline templates for GitHub Actions and GitLab CI.
 - **Documentation per release.**
 
 ## Related pages

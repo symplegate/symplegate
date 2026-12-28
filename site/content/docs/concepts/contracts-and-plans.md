@@ -71,7 +71,7 @@ The contract is active until 2027-03-31. From 2027-04-01 on, the API has no cont
 
 The output also shows two policies on the default route that a platform binding requires for every API. `gwr-client-contract` identifies the calling client and checks its contract. `gwr-contract-rate-limit` applies the limit of the contract's plan.
 
-An exemption that expires starts a slice as well. gwr validate checks every slice, so a state that would fail on a later date fails today. [See which policies apply to an API](/docs/guides/api-teams/explain-policies/) shows how to read the slices.
+An exemption that expires starts a slice as well. So does the end of the last day of an API with `afterSunset: gone`. gwr validate checks every slice, so a state that would fail on a later date fails today. [See which policies apply to an API](/docs/guides/api-teams/explain-policies/) shows how to read the slices.
 
 ## Related pages
 

@@ -1,7 +1,7 @@
 ---
 title: "Operate a gateway"
+description: "Tasks of the team that runs the gateways."
 weight: 4
-draft: true
 ---
 
 Tasks of the team that runs the gateways.

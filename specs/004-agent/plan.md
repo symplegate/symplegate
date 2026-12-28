@@ -90,7 +90,7 @@ ask         the registry (tag or parts) and the store (values), each in a gorout
 
 - On load, all files of all slices go through the checks once. `bundle.Manifest.Effective(at)` gives the paths of the files that hold at an instant, and `apply.NewTarget` their content with the values.
 - `sliceAt(now)` returns the index of the last slice whose instant is not after `now`. The loop compares it once a second with the slice that it has judged last. A restart, a load and a boundary thus take the same way.
-- What Envoy rejected is stored in `state.json` as a hash over the files, with the digest and the slice. Another value gives another hash, and another digest behind the tag clears it.
+- What Envoy rejected is stored in `state.json` as a hash over the files, with the digest of the bundle, the status code and the file that failed. Another value gives another hash. Another digest behind the tag clears the marks of every bundle except the one in use. After a restart the marks of the bundle that the tag names stay as well.
 
 ## Backoff
 
@@ -131,7 +131,7 @@ func (e *Engine) Clean(ctx context.Context, t *Target) (done bool, err error)   
 
 ## Confirmation
 
-- `/stats?format=json` lists text readouts such as `version_text`. One request with one fixed regex covers all subscriptions, with 53 files in below 15 ms (tested). It asks for `version_text`, `update_time`, `update_rejected`, `update_failure`, `config_reload` and the two gauges of warming. Only if clusters still warm after 10 seconds does a second one ask for `cluster.<name>.warming_state`.
+- `/stats?format=json` lists text readouts such as `version_text`. One request with one fixed regex covers all subscriptions, with 53 files in below 15 ms (tested). It asks for `version_text`, `update_time`, `update_rejected`, `update_failure`, `config_reload` and the two gauges of warming. Only if clusters still warm after 5 seconds does a second one ask for `cluster.<name>.warming_state`.
 - The agent reads the statistics right before the writes of a stage and compares them afterwards. Envoy leaves out no counter that is 0, but a subscription that does not exist yet has none; a missing one counts as 0.
 - RDS statistics carry the `stat_prefix` of the HCM. The agent takes the name from the part after `rds.` (spec, Confirmation).
 - Poll every 200 ms until confirmed, refused or `confirmTimeout`.

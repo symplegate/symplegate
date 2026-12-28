@@ -6,6 +6,10 @@ weight: 3
 
 This page defines the words that Gatewright and these pages use. Each term has one meaning on every page. Each entry links to the page that explains it.
 
+## Agent
+
+The program that runs next to Envoy in every pod of a gateway. It loads the bundle of its environment from the registry, inserts the secrets and gives the files to Envoy. See [Agent](/reference/agent/).
+
 ## API
 
 A service that a group offers to clients through the gateway, under one host. It is an entry under `apis` in its group, with its backend, plans, policies and routes. Other resources name it `<group-path>:<name>`, such as `billing:invoices`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
@@ -28,7 +32,7 @@ A rule that requires, forbids or moves policies for every API that its selector 
 
 ## Bundle
 
-The part of a gateway's APIs that gwr render writes in one run, for one environment. A gateway without `bundles` has one bundle with all the APIs that it serves. gwr bundle packs the rendered directory as an OCI image layout. gwr push uploads the bundle to a registry and moves the tag of its environment to it. See [gwr gateway list](/reference/cli/gwr-gateway-list/).
+The part of a gateway's APIs that gwr render writes in one run, for one environment. A gateway without `bundles` has one bundle with all the APIs that it serves. gwr bundle packs the rendered directory as an OCI image layout. gwr push uploads the bundle to a registry and moves the [tag](#tag) of its environment to it. The [agent](#agent) loads it. See [gwr gateway list](/reference/cli/gwr-gateway-list/).
 
 ## Capability
 
@@ -72,7 +76,7 @@ A resource of the kind `Contract` that gives one client access to one API with o
 
 ## Credential
 
-A secret, such as the secret of a client or a key that a policy needs. No file holds one. A setting of a policy holds `{ credential: <path> }` instead, a path in the secret store of the environment. gwr reports a secret written in its place as an error. The store holds the hash of a client's secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. See [Environments and overrides](/docs/concepts/environments/).
+A secret, such as the secret of a client or a key that a policy needs. No file holds one. A setting of a policy holds `{ credential: <path> }` instead, a path in the secret store of the environment. gwr reports a secret written in its place as an error. The store holds the hash of a client's secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. See [Secrets and credentials](/docs/concepts/credentials/).
 
 ## Custom policy
 
@@ -240,7 +244,7 @@ The resources whose findings gwr validate reports: everything it reads, or what 
 
 ## Secret store
 
-Where the secrets of an environment lie, such as a Vault. The field `secretStore` of the environment names it. gwr never connects to it. Files hold only paths in it. See [Environments and overrides](/docs/concepts/environments/).
+Where the secrets of an environment lie, such as a Vault. The field `secretStore` of the environment names it. gwr never connects to it. Files hold only paths in it. The [agent](#agent) reads the values. See [Secrets and credentials](/docs/concepts/credentials/).
 
 ## Selector
 
@@ -262,13 +266,17 @@ An input for groups, overrides and contracts, named with `--source`. A bound sou
 
 A policy that Gatewright provides, such as `gwr-jwt` or `gwr-rate-limit`. Your platform team writes its definition. Gatewright reserves the prefix `gwr-` for standard policies. gwr reports it in the name of any other policy definition or named policy, and in the `id` of a policy entry. See [Policies](/docs/concepts/policies/) and [Project status](/docs/overview/status/#policies).
 
+## Tag
+
+The name in the registry that marks the current bundle of an environment, such as `prod`. gwr push moves it to a new bundle, and the [agent](#agent) follows it. See [Agent](/reference/agent/).
+
 ## Tighten
 
 To make a setting stricter than a higher level set it, such as a lower rate limit. The definition says for each setting what stricter means, with `x-merge`: `min`, `max` or `intersect`, or `override` for any value. A setting without `x-merge` is locked. gwr explain writes "narrowed from" behind a tightened setting. See [How policies are enforced](/docs/concepts/policy-enforcement/).
 
 ## Time slice
 
-A period in which the policies and contracts of an environment stay the same. The next one starts when a contract or an exemption expires. gwr validate checks every slice from the reference date on. gwr explain lists the changes at later dates. See [Contracts and plans](/docs/concepts/contracts-and-plans/#time-slices) and [See which policies apply to an API](/docs/guides/api-teams/explain-policies/).
+A period in which the policies and contracts of an environment stay the same. The next one starts when a contract or an exemption expires, or after the last day of an API with `afterSunset: gone`. gwr validate checks every slice from the reference date on. gwr explain lists the changes at later dates. The [agent](#agent) begins the next slice by itself. See [Contracts and plans](/docs/concepts/contracts-and-plans/#time-slices) and [See which policies apply to an API](/docs/guides/api-teams/explain-policies/).
 
 ## Validate
 
