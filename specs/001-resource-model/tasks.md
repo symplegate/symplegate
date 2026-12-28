@@ -125,6 +125,14 @@ Decided on 2026-12-27, after the status was set to "implemented". The code follo
 - [x] No class `release`: removed from `schemas/v1alpha1/environment.json` and the model, so `verify.release` is `SCHEMA`; cases updated
 - [x] `TRUST_CLASS_UNVERIFIED`: a warning at the key of a class with `mode` `enforce` or `warn` that is not `bundle`; one list of the verified classes in `internal/trust`; a case that holds only this code; the row in the Trust table of `spec.md`, and 57 codes in `TestSpecCodesAreDefined`
 
+## Registry of codes
+
+Decided on 2026-12-28, for the page Findings of the documentation site (spec 012).
+
+- [ ] `finding.Define` takes the severity and the meaning of a code, and at most one lower severity with its condition; a finding takes its severity from its code everywhere it is built
+- [ ] Every code gets its severity and one sentence of meaning
+- [ ] `TestSpecCodesAreDefined` compares the severity of each code with its code table; a test fails if code outside `internal/finding` sets a severity of its own
+
 ## Acceptance criteria by section
 
 | Criterion | Section |

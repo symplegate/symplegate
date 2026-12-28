@@ -134,7 +134,7 @@ A guide does not explain a concept, and a concept gives no steps. Each links to 
 
 ## Pages
 
-The site has 98 pages. 38 are written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Two more describe features that exist but wait for the source of their tables: `gwr-jwt` for `catalog/`, Findings for the meaning of every code in the registry (see Changes needed in other specs). The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
+The site has 98 pages. 38 are written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings follows once the registry holds the severity and meaning of every code (spec 001, Validation rules). `gwr-jwt` describes a feature that exists but waits for `catalog/`, the source of its tables. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
 
 **Documentation / Overview**
 
@@ -285,7 +285,7 @@ The site has 98 pages. 38 are written first, because specs 001 and 002 are imple
 
 | Page | Path | Type | Written | Content | Sources |
 | --- | --- | --- | --- | --- | --- |
-| Findings | `reference/findings` | generated | with its source | Every code that gwr reports, with its meaning and its fix. | specs 001, 002, 003, 011: rule tables; internal/finding |
+| Findings | `reference/findings` | generated | with its source | Every code that gwr reports, with its severity and meaning. | specs 001, 002, 003, 011: rule tables; internal/finding |
 | Gateway error responses | `reference/error-responses` | reference | with the feature | The answers that the gateway creates itself. | spec 003: Error format |
 | Log formats | `reference/log-formats` | reference | with the feature | The fields of every log line. | spec 003: Logging of custom policies; spec 004 |
 | Custom policy contract | `reference/custom-policy-contract` | reference | with the feature | What every Wasm module and service receives and returns. | concept: Custom Policy Contract; spec 003 |
@@ -342,7 +342,7 @@ A reference page consists of text written by hand and of tables generated from t
 ## Changes needed in other specs
 
 - **Spec 001:** every field of the schemas of the kinds has a `description` for users, and notes for developers stand in `$comment`. Editors show the text on hover, and the resource pages are built from it. Before the site, 16 of 328 fields had one (counted on 2026-12-27).
-- **Spec 001:** the registry of finding codes in `internal/finding` gets, per code, its severity and one sentence of meaning. Today a finding gets its severity where it is reported, not from its code, so the registry must first say which severity a code has (found on 2026-12-27).
+- **Spec 001:** the registry of finding codes in `internal/finding` gets, per code, its severity and one sentence of meaning. Before, a finding got its severity where it was reported, not from its code (found on 2026-12-27). Spec 001 now states the registry (Validation rules).
 - **Concept, catalog (E-03):** the text of a policy page lives in `site/content/policies/`, the definition in `catalog/` (see Open questions).
 - **All specs:** a task for the pages of the spec at the end of `tasks.md`, added with the site.
 
