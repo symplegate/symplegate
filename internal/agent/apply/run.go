@@ -132,7 +132,8 @@ func (r *run) differs(path string) bool {
 	return !there || sum != want.SHA256 || r.subs[path].exists && r.subs[path].version != want.Version
 }
 
-// differing returns what the run would write in stages 1 to 4, without cds.yaml.
+// differing returns what is not as the target says, on the disk or in Envoy. The
+// clusters that stage 2 keeps are not among it.
 func (r *run) differing() (out []string, err error) {
 	data, err := r.inData()
 	if err != nil {
@@ -152,6 +153,9 @@ func (r *run) differing() (out []string, err error) {
 		if data[path] != sum {
 			out = append(out, inData+path)
 		}
+	}
+	if r.differs(clustersFile) && !r.keeps() {
+		out = append(out, inEnvoy+clustersFile)
 	}
 	slices.Sort(out)
 	return out, nil
@@ -305,6 +309,18 @@ func (r *run) keepClusters() error {
 	r.joined, r.others = all[0], all[1:]
 	r.want[clustersFile] = File{SHA256: sum(r.joined), Version: versionOf(r.joined)}
 	return nil
+}
+
+// keeps reports whether cds.yaml differs from the target only by the clusters
+// that stage 2 keeps.
+func (r *run) keeps() bool {
+	want, err := r.content(clustersFile)
+	if err != nil {
+		return false
+	}
+	disk := join(want, read(r.generated, clustersFile), nil)
+	s := r.subs[clustersFile]
+	return sum(disk) == r.disk[clustersFile] && (!s.exists || s.version == versionOf(disk))
 }
 
 // content returns what the run writes to a file.

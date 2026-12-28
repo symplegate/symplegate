@@ -56,6 +56,8 @@ type Problem struct {
 	// Digest, Revision, File and Credential name what it is about, each "" if
 	// it is about none.
 	Digest, Revision, File, Credential string
+	// Slice is the number of a time slice, "" if it is not about one.
+	Slice string
 }
 
 func (p *Problem) Error() string { return string(p.Code) + ": " + p.Text }
@@ -100,7 +102,7 @@ func (r *Reporter) Report(p *Problem) {
 	if p.Warning {
 		level = slog.LevelWarn
 	}
-	r.write(level, p.Text, "code", string(p.Code), "digest", p.Digest, "revision", p.Revision, "file", p.File, "credential", p.Credential)
+	r.write(level, p.Text, "code", string(p.Code), "digest", p.Digest, "revision", p.Revision, "slice", p.Slice, "file", p.File, "credential", p.Credential)
 	r.errors.WithLabelValues(string(p.Code)).Inc()
 	r.mu.Lock()
 	defer r.mu.Unlock()

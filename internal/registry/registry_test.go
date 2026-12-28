@@ -972,7 +972,7 @@ func TestIdle(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			n := registrytest.NewNet(t)
 			n.Serve("registry.test:443", n.Trusted, registrytest.New())
-			time.Sleep(25 * time.Hour)
+			time.Sleep(400 * 24 * time.Hour)
 			r := open(t, "registry.test/x/main")
 			if _, err := getManifest(t.Context(), r); err == nil || r.Reason(err) != "the certificate of the registry is not trusted: it has expired or is not valid yet" {
 				t.Errorf("got %v", err)

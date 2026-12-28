@@ -126,14 +126,15 @@ const (
 
 // Read reads the credentials of a bundle, every path and version once. A pinned
 // version that old has is not read again, because it never changes. An error is
-// one of the store, and then there are no values.
-func (r *Reader) Read(ctx context.Context, credentials []bundle.Credential, old Values) (Values, *Error) {
-	v, err := r.run(ctx, credentials, old)
+// one of the store, and then there are no values. What seen has was read just now,
+// for another bundle.
+func (r *Reader) Read(ctx context.Context, credentials []bundle.Credential, old, seen Values) (Values, *Error) {
+	v, err := r.run(ctx, credentials, old, seen)
 	r.ended = err != nil
 	return v, err
 }
 
-func (r *Reader) run(ctx context.Context, credentials []bundle.Credential, old Values) (Values, *Error) {
+func (r *Reader) run(ctx context.Context, credentials []bundle.Credential, old, seen Values) (Values, *Error) {
 	out := Values{} // what the store says in this run
 	kept := Values{}
 	var open []key
@@ -144,6 +145,8 @@ func (r *Reader) run(ctx context.Context, credentials []bundle.Credential, old V
 		}
 		if v, ok := old[k]; ok && k.version != 0 && !v.missing {
 			kept[k] = v
+		} else if v, ok := seen[k]; ok {
+			out[k] = v
 		} else if !slices.Contains(open, k) {
 			open = append(open, k)
 		}

@@ -56,25 +56,53 @@ func TestReport(t *testing.T) {
 	}
 }
 
-func TestCredentials(t *testing.T) {
+func TestStatus(t *testing.T) {
 	m := NewMetrics("0.1.0", "1", "1.40.2")
 	lines := func() string {
 		w := httptest.NewRecorder()
 		promhttp.HandlerFor(m.Registry, promhttp.HandlerOpts{}).ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
 		var out []string
 		for line := range strings.Lines(w.Body.String()) {
-			if strings.HasPrefix(line, "gwr_agent_cert") || strings.HasPrefix(line, "gwr_agent_cred") {
-				out = append(out, line)
+			if strings.HasPrefix(line, "gwr_agent_") && !strings.HasPrefix(line, "gwr_agent_build_info") && !strings.HasPrefix(line, "gwr_agent_apply_duration") {
+				out = append(out, strings.TrimPrefix(line, "gwr_agent_"))
 			}
 		}
 		return strings.Join(out, "")
 	}
-	m.Credentials(2, map[string]time.Time{"upstream/a": time.Unix(1803902400, 0), "upstream/b": time.Unix(5, 0)})
-	if got := lines(); got != "gwr_agent_certificate_expiry_timestamp_seconds{credential=\"upstream/a\"} 1.8039024e+09\ngwr_agent_certificate_expiry_timestamp_seconds{credential=\"upstream/b\"} 5\ngwr_agent_credentials_missing 2\n" {
-		t.Errorf("got\n%s", got)
+	const always = `apply_total{result="applied"} 0
+apply_total{result="refused"} 0
+apply_total{result="rejected"} 0
+`
+	const others = `envoy_live 0
+in_sync 0
+registry_throttled_total 0
+`
+	if got, want := lines(), always+"credentials_missing 0\n"+others; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	m.Credentials(0, nil)
-	if got := lines(); got != "gwr_agent_credentials_missing 0\n" {
-		t.Errorf("got\n%s", got)
+	s := &Status{InSync: true, Desired: &Bundle{Digest: "sha256:b", Revision: "r"},
+		Applied:      &Bundle{Digest: "sha256:a", At: time.Unix(7, 0), Slice: &Slice{}},
+		Certificates: []Certificate{{"upstream/a", time.Unix(1803902400, 0)}, {"upstream/b", time.Unix(5, 0)}}}
+	s.Credentials.Missing = []string{"x", "y"}
+	m.SetStatus(s)
+	want := always + `bundle_info{digest="sha256:a",revision="",state="applied"} 1
+bundle_info{digest="sha256:b",revision="r",state="desired"} 1
+certificate_expiry_timestamp_seconds{credential="upstream/a"} 1.8039024e+09
+certificate_expiry_timestamp_seconds{credential="upstream/b"} 5
+credentials_missing 2
+envoy_live 0
+in_sync 1
+last_apply_timestamp_seconds 7
+registry_throttled_total 0
+slice 0
+`
+	if got := lines(); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	s.Applied.Slice, s.NextSlice = &Slice{1, time.Unix(3, 0)}, &Slice{2, time.Unix(9, 0)}
+	for _, line := range []string{"slice 1\n", "slice_from_timestamp_seconds 3\n", "next_slice_timestamp_seconds 9\n"} {
+		if got := lines(); !strings.Contains(got, line) {
+			t.Errorf("no line %q in\n%s", line, got)
+		}
 	}
 }

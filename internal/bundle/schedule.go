@@ -45,6 +45,17 @@ func Diff(previous, next map[string][]byte) (changed, removed []string) {
 	return changed, removed
 }
 
+// Slices returns the instants at which the slices begin, by their number. Slice 0
+// has none, so its instant is zero.
+func (m *Manifest) Slices() []time.Time {
+	out := []time.Time{{}}
+	for _, e := range m.Schedule {
+		from, _ := midnight(e.At)
+		out = append(out, from)
+	}
+	return out
+}
+
 // Effective returns the slice that holds at an instant, and for every file
 // below envoy/ in it the path in the bundle that has its content.
 func (m *Manifest) Effective(at time.Time) (slice int, files map[string]string, err error) {

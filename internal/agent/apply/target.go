@@ -115,6 +115,16 @@ func (t *Target) Mark() string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// Known reports whether the agent knows every value in the files.
+func (t *Target) Known() bool {
+	for _, f := range t.Files {
+		if f.unknown {
+			return false
+		}
+	}
+	return true
+}
+
 func sum(data []byte) string {
 	s := sha256.Sum256(data)
 	return hex.EncodeToString(s[:])

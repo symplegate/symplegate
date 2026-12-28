@@ -17,8 +17,8 @@ import (
 	"github.com/andreaseri/gatewright/internal/agent/status"
 )
 
-const minimal = `{"gateway": "main", "environment": "prod", "envoy": {"version": "1.40.2"}, "bundle": {"repository": "r.io/bundles/main"},
-	"registry": {"allowedSources": ["r.io/bundles/main"]}, "secretStore": {"type": "env"}, "listen": "127.0.0.1:0", "drainListen": "localhost:0"`
+const minimal = `{"gateway": "main", "environment": "prod", "envoy": {"version": "1.40.2"}, "bundle": {"repository": "127.0.0.1:1/bundles/main"},
+	"registry": {"allowedSources": ["127.0.0.1:1/bundles/main"]}, "secretStore": {"type": "env"}, "listen": "127.0.0.1:0", "drainListen": "localhost:0"`
 
 // buffer is a log that a test reads while the agent runs.
 type buffer struct {
@@ -30,6 +30,14 @@ func (b *buffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.b.Write(p)
+}
+
+// take returns the log and empties it.
+func (b *buffer) take() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	defer b.b.Reset()
+	return b.b.String()
 }
 
 func (b *buffer) String() string {

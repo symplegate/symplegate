@@ -36,7 +36,11 @@ func newAgent(t *testing.T) (*Agent, *envoytest.Envoy, *buffer) {
 }
 
 func get(h http.Handler, target string, headers ...string) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(http.MethodGet, target, nil)
+	return request(h, http.MethodGet, target, headers...)
+}
+
+func request(h http.Handler, method, target string, headers ...string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, target, nil)
 	for i := 0; i < len(headers); i += 2 {
 		r.Header.Add(headers[i], headers[i+1])
 	}

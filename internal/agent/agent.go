@@ -45,6 +45,9 @@ type Agent struct {
 	ready, confirmed, changing atomic.Bool
 	readiness                  readiness
 	drain                      drain
+	// syncs tells the loop of a POST /sync.
+	syncs chan struct{}
+	sync  syncLimit
 }
 
 // Run runs an agent until ctx ends. An error is already in the log.
@@ -73,7 +76,12 @@ func Run(ctx context.Context, o Options) error {
 	for _, text := range c.Unused() {
 		report.Report(&status.Problem{Code: status.Config, Warning: true, Text: text})
 	}
-	a := &Agent{config: c, report: report, envoy: envoy.New(o.Root + envoy.Socket)}
+	a := &Agent{config: c, report: report, envoy: envoy.New(o.Root + envoy.Socket), syncs: make(chan struct{}, 1)}
+	report.SetStatus(a.first(version))
+	l, err := a.newLoop(o.Version, o.Root)
+	if err != nil {
+		return fail(status.Config, "secretStore", err)
+	}
 
 	generated := files.Volume{Dir: o.Root + apply.Generated, Mode: files.Mode, DirMode: files.DirMode}
 	if err := generated.Write("bootstrap.yaml", files.Bytes([]byte(o.Bootstrap))); err != nil {
@@ -92,7 +100,7 @@ func Run(ctx context.Context, o Options) error {
 	defer drains.Close()
 
 	report.Info("the agent runs", "version", version, "gateway", c.Gateway, "environment", c.Environment, "listen", at)
-	<-ctx.Done()
+	l.run(ctx, o.Root)
 	report.Info("the agent stops")
 	return nil
 }
