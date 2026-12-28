@@ -4,14 +4,14 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 ## Setup
 
-- [ ] Add `cmd/gwr-agent` with configuration loading, signal handling and the HTTP server (no logic yet)
-- [ ] `GWR_AGENT_CONFIG` and `GWR_ENVOY_BOOTSTRAP`: parse, defaults, checks; `AGENT_CONFIG`, `AGENT_BOOTSTRAP`
-- [ ] Write the bootstrap by atomic rename
+- [x] Add `cmd/gwr-agent` with configuration loading, signal handling and the HTTP server (no logic yet)
+- [x] `GWR_AGENT_CONFIG` and `GWR_ENVOY_BOOTSTRAP`: parse, defaults, checks; `AGENT_CONFIG`, `AGENT_BOOTSTRAP`
+- [x] Write the bootstrap by atomic rename
 
 ## Envoy admin client
 
-- [ ] Client over the Unix socket: `/ready`, `/stats` with filter, `/stats/prometheus`, `/server_info`, `POST /drain_listeners?graceful`
-- [ ] Fake admin server for tests with scripted answers
+- [x] Client over the Unix socket: `/ready`, `/stats` with filter, `/stats/prometheus`, `/server_info`, `POST /drain_listeners?graceful`
+- [x] Fake admin server for tests with scripted answers
 
 ## Bundle source
 
@@ -62,7 +62,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [ ] `429` with `Retry-After`, exponential backoff per remote, `gwr_agent_registry_throttled_total`; credential reads spread over the interval
 - [ ] State in `/var/lib/gwr/`; continue after an agent restart without the registry
 - [ ] Credential rotation: rewrite only affected files
-- [ ] Envoy restart detection via `server.uptime`
+- [ ] Envoy restart detection via the modification time of `admin.sock`
 - [ ] Drift check; `AGENT_DRIFT`; `gwr_agent_in_sync`
 - [ ] `/envoy/drain` on `drainListen`: drain once, `/envoy/ready` 503, no more writes, answer after `drainTime` (acceptance criterion 24)
 
@@ -70,7 +70,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 - [ ] `/ready`, `/healthz`, `/envoy/ready`, `/status`, `/sync` with rate limit
 - [ ] Metrics as in the spec
-- [ ] `/envoy/metrics` from `/stats/prometheus?usedonly`: streamed, gzip, 503 without the admin socket (acceptance criterion 29)
+- [x] `/envoy/metrics` from `/stats/prometheus?usedonly`: streamed, gzip, 503 without the admin socket (acceptance criterion 29; its counters in the end-to-end tests)
 - [ ] JSON logs without values
 - [ ] Status records in the status repository (V1, only with `status.repository`); `AGENT_STATUS_RECORD`
 - [ ] Signed status records with `status.signingKey`: key from the secret store, signature referrer before the tag; `AGENT_STATUS_SIGN`, `gwr_agent_status_records_total` (spec 007, I-14)

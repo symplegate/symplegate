@@ -1,0 +1,46 @@
+// Command gwr-agent runs next to Envoy and gives it its configuration (spec
+// 004).
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/andreaseri/gatewright/internal/agent"
+	"github.com/andreaseri/gatewright/internal/version"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	os.Exit(run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
+}
+
+// run runs the agent until ctx ends and returns the exit code: 0 after a signal,
+// 1 for what the log tells, 2 for a wrong flag.
+func run(ctx context.Context, args []string, env func(string) string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("gwr-agent", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	root := flags.String("root", "", "directory in front of every fixed path, for local runs and tests")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if flags.NArg() > 0 {
+		fmt.Fprintf(stderr, "gwr-agent takes no argument, got %q\n", flags.Arg(0))
+		return 2
+	}
+	release, _ := version.Release()
+	err := agent.Run(ctx, agent.Options{
+		Config: env("GWR_AGENT_CONFIG"), Bootstrap: env("GWR_ENVOY_BOOTSTRAP"),
+		Version: release, Root: *root, Log: stdout,
+	})
+	if err != nil {
+		return 1
+	}
+	return 0
+}

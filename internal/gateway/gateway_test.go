@@ -70,20 +70,6 @@ func TestEnvoyVersion(t *testing.T) {
 	}
 }
 
-func TestCovers(t *testing.T) {
-	for _, tt := range []struct {
-		source, repository string
-		want               bool
-	}{
-		{"r.io/a", "r.io/a", true}, {"r.io/a", "r.io/a/b", true}, {"r.io/a/", "r.io/a", true}, {"r.io/a/", "r.io/a/b", true}, {"r.io", "r.io/a", true}, {"r.io:5000/", "r.io:5000/a", true},
-		{"r.io/a", "r.io/ab", false}, {"r.io/a/b", "r.io/a", false}, {"r.io", "r.io:5000/a", false}, {"r.io/A", "r.io/a", false},
-	} {
-		if got := Covers(tt.source, tt.repository); got != tt.want {
-			t.Errorf("Covers(%q, %q) = %t", tt.source, tt.repository, got)
-		}
-	}
-}
-
 const (
 	header = "apiVersion: gatewright.org/v1alpha1\n"
 	digest = "digest: \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
@@ -211,16 +197,6 @@ func TestAllServices(t *testing.T) {
 				t.Errorf("services %v, all %t", services, all)
 			}
 		})
-	}
-}
-
-func TestRepository(t *testing.T) {
-	for image, want := range map[string]string{
-		"r.io:5000/a/b:1.0.0": "r.io:5000/a/b", "r.io:5000/a/b": "r.io:5000/a/b", "r.io/a:1": "r.io/a", "a:1": "a", "a": "a",
-	} {
-		if got := Repository(image); got != want {
-			t.Errorf("Repository(%q) = %q, want %q", image, got, want)
-		}
 	}
 }
 

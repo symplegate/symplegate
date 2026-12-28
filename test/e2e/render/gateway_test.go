@@ -210,8 +210,7 @@ type gateway struct {
 	ended        chan struct{}
 }
 
-// needEnvoy skips a test without the binary, before it opens a socket: the
-// offline job of CI has not even 127.0.0.1.
+// needEnvoy skips a test without the binary, before it opens a socket.
 func needEnvoy(t *testing.T) {
 	t.Helper()
 	if envoy == "" {

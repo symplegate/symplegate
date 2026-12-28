@@ -39,7 +39,7 @@ func socketDir(t *testing.T) string {
 }
 
 // service runs the library as the pod does, with the endpoints on a Unix
-// socket: the offline job of CI has no loopback.
+// socket, so that a test needs no port.
 type service struct {
 	socket, web string
 	stop        context.CancelFunc

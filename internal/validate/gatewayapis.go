@@ -7,6 +7,7 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/gateway"
+	"github.com/andreaseri/gatewright/internal/imageref"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
@@ -250,7 +251,7 @@ func (p *pods) judge(first *resolve.Entry, d *model.PolicyDefinition) []*resolve
 	}
 	image := d.Implementation.V.Image
 	if d.Implementation.V.Type.V != model.TypeWasm || !image.Set() || p.sources == nil ||
-		slices.ContainsFunc(p.sources, func(s string) bool { return gateway.Covers(s, gateway.Repository(image.V)) }) {
+		slices.ContainsFunc(p.sources, func(s string) bool { return imageref.Covers(s, imageref.Repository(image.V)) }) {
 		return out
 	}
 	name := d.ID.Name + "@" + d.ID.Version

@@ -51,6 +51,18 @@ jobs:
           digest="$(awk '$1 == "example/prod" { print $2 }' ../../../bundle/digests.txt)"
           "$GITHUB_WORKSPACE/bin/gwr" bundle "$RUNNER_TEMP/out" --revision 3f2c1ab9e0d4 -o "$RUNNER_TEMP/bundle" | grep -F "digest: $digest)"
         working-directory: testdata/render/example/repo
+      # Spec 004: the agent starts, writes the bootstrap, waits with /ready for
+      # a bundle and stops on SIGTERM.
+      - run: |
+          export GWR_ENVOY_BOOTSTRAP='node: {id: main}'
+          export GWR_AGENT_CONFIG='{"gateway": "main", "environment": "prod", "envoy": {"version": "1.40.2"}, "bundle": {"layout": "/nonexistent"}, "registry": {"allowedSources": ["registry.internal"]}, "secretStore": {"type": "env"}}'
+          bin/gwr-agent --root "$RUNNER_TEMP/pod" & agent=$!
+          curl -sS --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8081/healthz
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/ready)" = 503
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/envoy/drain)" = 503
+          grep -x "$GWR_ENVOY_BOOTSTRAP" "$RUNNER_TEMP/pod/etc/envoy/generated/bootstrap.yaml"
+          kill "$agent"
+          wait "$agent"
 
   # Spec 003, Validation with Envoy: Envoy accepts what the renderer writes.
   envoy-validate:
@@ -114,7 +126,9 @@ jobs:
           fi
       - name: Run the tests without network
         run: |
-          sudo unshare --net -- sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
+          # The tests of the agent need 127.0.0.1.
+          sudo unshare --net -- sh -c 'ip link set lo up && exec "$@"' sh \
+            sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
             GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local \
             go test -count=1 ./...
       - name: Run gwr without network

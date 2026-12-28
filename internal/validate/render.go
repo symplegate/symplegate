@@ -11,6 +11,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/changed"
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/gateway"
+	"github.com/andreaseri/gatewright/internal/imageref"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
@@ -233,7 +234,7 @@ func (r *Rendering) Limits(b Finished) []finding.Finding {
 		add(codeBundleSize, key, "%s: the bundle has %d files, the agent accepts %d", path, b.Files, bundle.MaxFiles)
 	}
 	image := g.Agent.V.Image
-	switch agent := gateway.Tag(image.V); {
+	switch agent := imageref.Tag(image.V); {
 	case bundle.Compare(agent, b.Needs.Since) < 0:
 		add(codeBundleAgentVersion, image.Node, "%s: agent %s is too old, %s needs at least %s", image.Path, agent, b.Needs.Name, b.Needs.Since)
 	case b.Version != "" && bundle.Compare(agent, b.Version) < 0:
