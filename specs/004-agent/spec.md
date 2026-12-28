@@ -131,9 +131,9 @@ status:                          # V1, optional
 | `bundle.layout` | one of the two | directory with an OCI image layout instead of a registry, for `gwr run` (C-05), tests and operation without a registry (R-12) |
 | `bundle.tag` | no | default: the value of `environment`; with `bundle.layout` it is the `org.opencontainers.image.ref.name` in `index.json` (spec 005, Layout) (decided, Andreas, 2026-12-27) |
 | `bundle.pollInterval` | no | default `30s`, from `5s` to `24h`; see Load on registry and secret store |
-| `registry.authFile` | no | registry credentials in Docker config format, mounted from a Kubernetes Secret (decided); without it the agent pulls anonymously. Workload identity of cloud registries comes later |
+| `registry.authFile` | no | registry credentials in Docker config format, mounted from a Kubernetes Secret (decided); without it the agent pulls anonymously. The agent looks at the file before every poll and every try and logs in again if it changed; a missing or invalid file is `AGENT_REGISTRY`, because the Secret can come later (decided, Andreas, 2026-12-28). Workload identity of cloud registries comes later |
 | `registry.allowedSources` | yes | repositories, each with everything below it (spec 011, Agent configuration, Sources); the bundle repository and every artifact in the manifest must match one |
-| `caBundle` | no | PEM with CA certificates for the registry and the secret store, in addition to the public ones; `gwr workload render` embeds the file `Gateway.spec.agent.ca` (decided, Andreas, 2026-12-23; spec 011) |
+| `caBundle` | no | PEM with CA certificates for the registry and the secret store, in addition to the public ones, which the agent's image holds; `gwr workload render` embeds the file `Gateway.spec.agent.ca` (decided, Andreas, 2026-12-23; spec 011) |
 | `trust` | no | copy of `Environment.spec.trust` (spec 007), reduced to the classes the agent verifies (`bundle`, `wasm`) and their signers, with the trusted roots of keyless signers embedded by `gwr workload render` (spec 011); without it, or for a class not listed under `verify`, nothing is verified (decided) |
 | `secretStore` | yes | copy of `Environment.spec.secretStore` (spec 001), passed through by the workload |
 | `credentials.refreshInterval` | no | default `15m`, from `1m` to `24h`; see Load on registry and secret store |
@@ -173,7 +173,7 @@ The bootstrap must not contain placeholders. The agent checks that it is a YAML 
 4. Otherwise log in to the secret store, resolve the environment tag and apply the bundle as described in First apply.
 5. `/ready` returns 200. Kubernetes then starts Envoy. The validators already run: they stand before the agent in the pod, because step 4 requires their sockets (tested, spec 011).
 
-If step 4 fails, the agent retries with backoff (1 s, doubling up to 30 s) and `/ready` stays 503. The new pod does not start; existing pods keep serving.
+If step 4 fails, `/ready` stays 503, and the agent tries again as described in When a refused bundle is tried again. The new pod does not start; existing pods keep serving.
 
 ### Running
 
@@ -187,7 +187,16 @@ If step 4 fails, the agent retries with backoff (1 s, doubling up to 30 s) and `
 
 All intervals get a random jitter of ±10 %, so replicas do not poll in lockstep. Only one apply runs at a time; triggers that arrive during an apply are merged into one follow-up check.
 
-A failed poll never changes the running configuration (R-05). On `429 Too Many Requests` the agent waits at least as long as `Retry-After` says; on other errors it backs off exponentially from the poll interval up to 5 minutes, with jitter, and returns to the normal interval after the first success. Both are reported as `AGENT_REGISTRY` and counted in `gwr_agent_registry_throttled_total` or `gwr_agent_errors_total`. The same applies to the secret store.
+A failed poll never changes the running configuration (R-05). It is reported as `AGENT_REGISTRY`, and the pause before the next one doubles, from the poll interval up to 5 minutes, or up to the poll interval if that is longer. In a pod that has never applied a bundle it goes from 1 second up to 30 seconds (decided, Andreas, 2026-12-28). The first success brings the normal interval back.
+
+**When a host asks the agent to wait** (decided, Andreas, 2026-12-28):
+
+- `Retry-After` counts on `429` and `503`, as a number or as a date. The agent sends this host no request before that time, not even for `POST /sync`.
+- The agent waits at most 1 hour, because a wrong value would silence it for good. It never waits less than its own pause.
+- Each registry has a waiting time of its own, and its token service, its storage and a proxy before it count as the registry. A `429` for a module in another registry does not stop the polls of the bundle.
+- Every `429` counts in `gwr_agent_registry_throttled_total`.
+
+The same applies to the secret store.
 
 ### Load on registry and secret store
 
@@ -201,6 +210,7 @@ The load grows with the number of agents, i.e. gateways × environments × repli
 | Bundle and module downloads | only when the digest changes | a push to one environment of one gateway: one download per replica |
 | Secret store reads | agents × credentials without a pinned version / `refreshInterval`, plus all credentials once per bundle load | 200 credentials per gateway: 320,000 at 60 s, 21,000 at 15 min, none between bundles if all versions are pinned |
 
+- **What the agent asks a registry.** It resolves the tag with HEAD. If the answer lacks `Docker-Content-Digest`, it reads the manifest with GET and computes the digest. It asks a token service for the right to pull only, because some refuse an anonymous request for more (tested with GHCR). It repeats no request at once, and it ends a poll after 2 minutes and the loading of a bundle after 10 (decided, Andreas, 2026-12-28).
 - **Registry:** cloud registries throttle reads. Azure Container Registry, for example, allows about 10,000 reads (`GET`, `HEAD`) per minute per registry and 5,000 per identity in Basic and Standard, twice that in Premium, and answers `429` with `Retry-After` above it (documented, [service tiers](https://learn.microsoft.com/azure/container-registry/container-registry-skus), best effort without SLA). 9,600 per minute would be at the registry limit and above the limit of a single identity. Recommendation: a longer interval outside prod and one pull identity per environment.
 - **Secret store:** the larger load. Rotation does not need a short interval, because `sha256Previous` keeps the old secret valid during the switch; an urgent block goes through the bundle (suspending the contract) or `POST /sync`. Hence 15 minutes instead of 60 seconds. How much a Vault cluster sustains is assessed only.
 
@@ -235,15 +245,29 @@ Spec 005, section "Applying a bundle", defines the checks and their order. This 
 
 ### Checks before writing
 
-The agent runs steps 1 to 6 of spec 005 before it writes anything: resolve the tag, verify the signature as configured, check manifest, files, artifacts, sockets and credentials. Any failure stops the apply with a status code from the table below, and the files on the gateway stay unchanged (R-05).
+The agent runs steps 1 to 6 of spec 005 before it writes a file for Envoy or a validator: resolve the tag, verify the signature as configured, check manifest, files, artifacts, sockets and credentials. Any failure stops the apply with a status code from the table below, and the files on the gateway stay unchanged (R-05).
 
 **A refused bundle never stops the agent** (Andreas, 2026-12-22). It keeps the applied configuration with its time slices, keeps refreshing credentials, serves its endpoints and keeps polling, and it applies the next bundle that passes. Only a new pod that has never applied a bundle stays not ready until then, because it has no configuration to fall back to. In addition:
 
 - **Signatures (spec 007, decided):** verification is opt-in per class. Unless `trust.verify.bundle.mode` is `off` or the class is not listed, the agent lists the referrers of the bundle digest and verifies the Sigstore bundles among them against the bundle signers before it reads the config blob. Under `enforce` a missing or invalid signature refuses the bundle with `AGENT_SIGNATURE`; under `warn` the agent applies it and reports `AGENT_SIGNATURE` as a warning. With `mode: off` or no `trust` it sends no referrers request at all. The same holds for `bundle.layout`, which reads the referrers from the layout's index.
 
-- The bundle repository and every artifact image must match `registry.allowedSources` (`AGENT_SOURCE`).
+- The bundle repository and every artifact image must match `registry.allowedSources` (`AGENT_SOURCE`). The agent checks a name before it sends a request to it. A `bundle.layout` has no repository, so only the names of its artifacts are compared (decided, Andreas, 2026-12-28).
 - The layer, every module and the number of files must stay within `limits` (`AGENT_CONTENT`). The limits apply while unpacking, so a compressed layer cannot expand beyond them (spec 005, Layout, Unpacking).
+- If the manifest and the files have several mistakes, the first one gives the code (decided, Andreas, 2026-12-28).
 - Envoy's admin socket must answer, except in First apply (`AGENT_ENVOY_UNAVAILABLE`). Without it the agent cannot confirm, so it does not start.
+
+**When a refused bundle is tried again** (decided, Andreas, 2026-12-28). The tag is polled in every case, and a digest that was refused is tried anew as soon as the tag has named another one in between. The agent reports a refusal once, not with every try. Otherwise the reason decides:
+
+| Reason | Codes | Tried again |
+| --- | --- | --- |
+| the bundle and the configuration do not fit each other | `AGENT_SOURCE`, `AGENT_TARGET`, `AGENT_PARTIAL`, `AGENT_FORMAT`, `AGENT_VERSION`, `AGENT_ENVOY_VERSION`, `AGENT_CONTENT`, `AGENT_ARTIFACT` for a module in another format | never |
+| something outside the bundle is missing | `AGENT_REGISTRY` for a part of the bundle or its signatures, `AGENT_SIGNATURE`, `AGENT_ARTIFACT` for a module that is missing, `AGENT_CONTENT` or `AGENT_ARTIFACT` for a content that arrived with another digest than it was asked for, or for a manifest with more than 4 MiB, which can be the page of a proxy, `AGENT_STORAGE` | after 1 second, then after twice the time up to 5 minutes, or up to 30 seconds in a pod that has never applied a bundle; at once on `POST /sync` |
+| something in the pod is missing | `AGENT_SERVICE_MISSING`, `AGENT_ENVOY_UNAVAILABLE` | every 5 seconds, because looking costs no request |
+
+- These pauses do not depend on `pollInterval`. With an interval of a day, a signature that comes a minute late would otherwise wait a day.
+- A try asks only for the parts that the agent does not have yet, and for the signatures until one is valid. It compares the parts on its disk with their digests again and loads a damaged one anew.
+- The agent keeps refusals in memory only. After a restart it judges the bundle once more.
+- Under `warn`, a signature that comes after the bundle was applied changes nothing: the agent does not look again. If a registry asks to wait when it is asked for the signatures, the try after that time does not ask for them, because `warn` never blocks (spec 007).
 
 ### Final content
 
@@ -277,7 +301,7 @@ The agent writes in stages, so that a resource exists before anything references
 - **Removed clusters go last.** If the route file of a group that stays gets another name (spec 003, Slot count), the agent waits `drainTime` after the confirmation of `lds.yaml` before stage 5: until then, requests on connections to the old listener use the old route file with its clusters, modules and data. A route in use thus never points to a cluster that is already gone (tested) (decided, Andreas, 2026-12-27). This concerns hosts that stay as well: an API that moves to another group and a local service with a new release get clusters with new names. If nothing is kept, stage 5 writes no `cds.yaml`. Requests that still run on a removed cluster end normally (tested) (decided, Andreas, 2026-12-27). A changed upstream changes a cluster instead of replacing it, because its name stays the same (spec 003).
 - **Listeners need no such rule.** Envoy lets the listener of a removed group take requests until `drainTime` is over (tested), and `rds/gwr---ingress.yaml` follows in the same stage. A request that still runs then is cut (decided, Andreas, 2026-12-27).
 - **Order of the route files:** `rds/gwr---ingress.yaml` sends each host to its group. It is written once every listener it points to is confirmed. A route file loses a host if its current version has a domain that the new one does not have; it is written after `rds/gwr---ingress.yaml`. So a group can serve a host before requests reach it, and does so until they go elsewhere. A host that is served before and after a change is thus served all the time, also if its API moves to another group or its group gets another name, and an API that is gone changes from its answers to `410` directly (tested). In two cases requests can get `404 unknown_host` for a moment, until the next file is confirmed (tested): an API moves to a group that loses another host in the same change, or a host leaves a group whose slot count changes in the same change (spec 003, Slot count), also after a sunset. If the host, port or path of an `upstream` changes, requests reach the new backend with the path and the `Host` of the old one from the moment Envoy takes over `cds.yaml` until the route file is confirmed (tested). A team that wants to avoid the two `404` cases makes the two changes one after the other; for a changed `upstream`, the new backend accepts the old path and `Host` during the change (decided, Andreas, 2026-12-27).
-- **Writing a file:** write to a temporary file in the same directory, `fsync`, then rename it over the target. Without `watched_directory`, Envoy watches the path of each file for moves onto it (documented in the source, [filesystem_subscription_impl.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/extensions/config_subscription/filesystem/filesystem_subscription_impl.cc)). Files are never edited in place.
+- **Writing a file:** write to the temporary file `.tmp` at the top of the same volume, `fsync`, then rename it over the target. A crash thus leaves at most one such file, and the agent removes it at its start (decided, Andreas, 2026-12-28). Without `watched_directory`, Envoy watches the path of each file for moves onto it (documented in the source, [filesystem_subscription_impl.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/extensions/config_subscription/filesystem/filesystem_subscription_impl.cc)). Files are never edited in place.
 
 ### Confirmation
 
@@ -413,10 +437,11 @@ Decided (S-07, Andreas, 2026-12-27), except for the mounted Kubernetes TLS Secre
 
 ## Artifacts and state
 
-- **Wasm modules:** pulled as `image@digest`. The image must match `allowedSources`. The agent accepts OCI artifacts in the [Wasm OCI artifact layout](https://tag-runtime.cncf.io/wgs/wasm/deliverables/wasm-oci-artifact/) of the CNCF with exactly one layer of media type `application/wasm` (documented there); other formats are refused (decided). It checks the layer digest and `limits.wasmBytes` and writes the module to the path from the manifest (`wasm/<definition>-<digest>.wasm`, spec 003), which is never overwritten.
+- **Wasm modules:** pulled as `image@digest`; the tag in the name does not count. The image must match `allowedSources`. With `bundle.layout` the agent takes a module from the same layout by its digest and contacts no registry; `oras cp <image>@<digest> --to-oci-layout <dir>` puts it there (tested with oras 1.5.0) (decided, Andreas, 2026-12-28). The agent accepts OCI artifacts in the [Wasm OCI artifact layout](https://tag-runtime.cncf.io/wgs/wasm/deliverables/wasm-oci-artifact/) of the CNCF with exactly one layer of media type `application/wasm` (documented there); other formats are refused (decided). It checks the layer digest and `limits.wasmBytes` and writes the module to the path from the manifest (`wasm/<definition>-<digest>.wasm`, spec 003), which is never overwritten.
 - **Module signatures (spec 007, V1):** the signed manifest pins the module's digest, which covers integrity. Unless `verify.wasm.mode` is `off`, the agent also verifies the module's referrers against the `wasm` signers after checking the digest and before writing the file, which proves origin. Under `enforce` a failure refuses the whole bundle with `AGENT_ARTIFACT_SIGNATURE`, under `warn` the module is written and the warning reported. The result is kept in the state per module digest and trust configuration, so a module is verified once, not on every poll.
 - **Validator data:** taken from the bundle layer and written to `/etc/gwr/files/<group-path>/@<digest>/<path>` in stage 1, before the configuration that points to it. `<digest>` changes with the content (spec 005), so changed data always gets a new directory and an existing file is never replaced in place; a document and the files it references switch together. Old directories are removed in stage 5, once the applied bundle does not list them. Each file is still written by atomic rename, so a validator never reads a partly written file.
-- **State in `/var/lib/gwr/`:** `state.json` (applied and previous digest, the valid signature of the applied bundle, Wasm verification results, applied time slice, version and SHA-256 of every written file, rejected digests and slices), the rendered content of the applied and the previous bundle with placeholders, and Wasm modules by digest. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
+- **State in `/var/lib/gwr/`:** `state.json` (applied digest, the valid signature of the applied bundle, Wasm verification results, applied time slice, version and SHA-256 of every written file, rejected digests and slices) and the parts of the bundles. Never values or tokens. The directory is the agent's own volume, not visible to Envoy.
+- **Parts of a bundle** (decided, Andreas, 2026-12-28): the OCI manifest, the config blob, the layer, the valid signature and the modules, each in a file `blobs/sha256/<digest>`, as the source gave them. A part goes to the disk while it arrives and gets its name only once its digest is right. The layer stays packed, and placeholders stay placeholders. A part that is there is not loaded again. Before the agent loads another bundle, and at its start, it deletes every part that does not belong to the applied bundle. If the volume does not take a part, that is `AGENT_STORAGE`.
 - **Registry unreachable:** running pods are not affected (R-05). An agent restart continues from the state without the registry, and an Envoy restart reads the files from its volume. A new pod needs the registry. For that case the installation runs a registry mirror or pull-through cache in the cluster, which also covers the container images; the agent does not change and has no persistent cache volume (E-09, decided, Andreas, 2026-12-22). A persistent volume would not help a new pod on another node anyway.
 
 ## Upgrades and versions
@@ -523,8 +548,8 @@ On `drainListen` (default `:8082`):
 | `gwr_agent_last_apply_timestamp_seconds` | gauge | – | time of the last applied bundle |
 | `gwr_agent_credentials_missing` | gauge | – | number of credential ids without a usable value |
 | `gwr_agent_errors_total` | counter | `code` | status codes of level warning and error |
-| `gwr_agent_registry_throttled_total` | counter | – | registry answers with `429` |
-| `gwr_agent_signature_checks_total` | counter | `class` (`bundle`, `wasm`, `state`), `result` (`valid`, `invalid`, `missing`) | signature checks (spec 007) |
+| `gwr_agent_registry_throttled_total` | counter | – | answers with `429`, also of the token service or the storage of a registry |
+| `gwr_agent_signature_checks_total` | counter | `class` (`bundle`, `wasm`, `state`), `result` (`valid`, `invalid`, `missing`) | signature checks (spec 007); one that could not read the signatures does not count |
 | `gwr_agent_status_records_total` | counter | `signed` (`true`, `false`), `result` (`written`, `failed`) | status records written (V1) |
 | `gwr_agent_envoy_live` | gauge | – | 1 if Envoy's `/ready` answers 200. The agent asks at every request for `/metrics`; a busy Envoy keeps its value as in Endpoints |
 
@@ -555,20 +580,21 @@ JSON lines on standard output with time, level, code, message and, where relevan
 | --- | --- | --- | --- |
 | `AGENT_CONFIG` | error or warning | invalid configuration, or an address that cannot be opened; as a warning, a part of `trust` that the agent does not verify yet | exit 1; the warning has no effect |
 | `AGENT_BOOTSTRAP` | error | bootstrap missing, not one YAML mapping, containing a placeholder, or not writable | exit 1 |
-| `AGENT_REGISTRY` | warning | registry unreachable, throttled (`429`) or authentication failed | retry with backoff, configuration stays |
+| `AGENT_REGISTRY` | warning | the registry or the layout gives no usable answer: unreachable, throttled (`429`), login refused, `registry.authFile` not readable; the tag, the manifest, the config blob or the layer is missing; a layout cannot be read or gives `bundle.tag` to no bundle or to two; under `enforce` the signatures cannot be read (decided, Andreas, 2026-12-28) | retry with backoff, configuration stays |
 | `AGENT_SIGNATURE` | error or warning | bundle signature missing or invalid; error under `enforce`, warning under `warn`, also if the registry does not give the signatures (spec 007) | `enforce`: bundle refused; `warn`: applied |
 | `AGENT_ARTIFACT_SIGNATURE` | error or warning | Wasm module signature missing or invalid; level as above (V1) | `enforce`: bundle refused; `warn`: module written |
 | `AGENT_STATE_SIGNATURE` | error | the stored bundle fails verification after a container restart | state discarded, bundle loaded again; `/ready` 503 until applied |
 | `AGENT_TARGET` | error | manifest names another gateway, bundle or environment | bundle refused |
 | `AGENT_PARTIAL` | error | `partial: true` | bundle refused |
-| `AGENT_FORMAT` | error | unknown `formatVersion` or invalid manifest | bundle refused; the agent keeps running with the applied configuration |
+| `AGENT_FORMAT` | error | in a registry, the tag names something that is no bundle; unknown `formatVersion` or invalid manifest | bundle refused; the agent keeps running with the applied configuration |
 | `AGENT_VERSION` | error | the agent is older than the bundle's `agent.minVersion` | bundle refused; the agent keeps running with the applied configuration |
 | `AGENT_FORMAT_UNKNOWN_FIELD` | warning | the manifest has a field the agent does not know | field ignored, bundle applied |
 | `AGENT_ENVOY_VERSION` | error | the bundle was rendered for a newer Envoy minor version than `envoy.version` | bundle refused before anything is written |
 | `AGENT_ENVOY_MISMATCH` | warning | the running Envoy's `server_info` names another minor version than `envoy.version` | reported; checks keep using `envoy.version` |
-| `AGENT_CONTENT` | error | path rule, digest, unlisted file or limit violated | bundle refused |
+| `AGENT_CONTENT` | error | path rule, digest, unlisted file, schedule or limit violated, also `limits.wasmBytes`; the layer is no archive | bundle refused |
 | `AGENT_SOURCE` | error | bundle repository or artifact outside `allowedSources` | bundle refused |
-| `AGENT_ARTIFACT` | error | module not found, wrong digest or unsupported format | bundle refused |
+| `AGENT_ARTIFACT` | error | module not found, wrong digest or unsupported format; if its registry does not answer, it is `AGENT_REGISTRY` | bundle refused |
+| `AGENT_STORAGE` | error | the volume of the agent does not take a part of the bundle; with the reason of the system (decided, Andreas, 2026-12-28) | bundle refused, retry |
 | `AGENT_SERVICE_MISSING` | error | socket of a service listed in the manifest missing | bundle refused |
 | `AGENT_SECRET_STORE` | warning | store unreachable, login failed or server error | nothing written, retry |
 | `AGENT_CREDENTIAL_MISSING` | warning or error | value not found; level by format, see Missing values | client denied or bundle refused |
@@ -620,17 +646,18 @@ Alternatives:
 - **Endpoints:** no value in any answer; `/sync` takes no input and is rate-limited.
 - **Status signing key:** like a credential value, it never appears in the state, a file, a log, a metric or a status record, and Envoy never sees it.
 - **Drain endpoint:** whoever reaches `/envoy/drain` can take a replica out of service. The workload therefore adds a NetworkPolicy that lets other pods reach only Envoy's listener ports and, from the monitoring system, `listen`, never `drainListen`. Traffic from the pod's own node, which carries the kubelet's hooks and probes, cannot be blocked by a NetworkPolicy (documented, [network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/), "What you can't do"), so the hook keeps working. Processes on the node itself can still reach it.
+- **Text from a bundle:** names in a message are quoted, and a message is cut after 2,000 bytes, so nobody who can push can fill the log (decided, Andreas, 2026-12-28).
 - **Registry rights:** read for the bundle repository and the artifact repositories; push only for the status repository (V1), including the referrers of signed records. One pull identity per environment, so a test environment cannot use up the rate limit of prod.
 
 ## Outside Kubernetes
 
-The same binary works with the same variables in Docker Compose (R-03) and on VMs (R-04). Compose starts Envoy with `depends_on` and `condition: service_healthy` on the agent's `/ready`; on VMs a systemd unit of the agent runs before the Envoy unit. With `bundle.layout` the agent reads a local OCI image layout instead of a registry, e.g. for `gwr run` (C-05), and verifies signatures as configured, unless `mode` is `off`.
+The same binary works with the same variables in Docker Compose (R-03) and on VMs (R-04). Compose starts Envoy with `depends_on` and `condition: service_healthy` on the agent's `/ready`; on VMs a systemd unit of the agent runs before the Envoy unit. With `bundle.layout` the agent reads a local OCI image layout instead of a registry, e.g. for `gwr run` (C-05), and verifies signatures as configured, unless `mode` is `off`. It treats the layout like a registry: with every poll it reads `index.json` and the manifests that carry the tag, and it loads the bundle only if the digest changed (decided, Andreas, 2026-12-28).
 
 ## Acceptance criteria
 
 1. With a valid bundle, the agent writes the bootstrap and all files before `/ready` returns 200. After Envoy starts, `version_text` of every subscription equals the version in the state, and `/envoy/ready` returns 200.
 2. A bundle with an invalid signature under `enforce`, another gateway, bundle name or environment, `partial: true`, an unknown `formatVersion`, a source outside `allowedSources`, a missing socket or an unreachable secret store is not applied, the matching status code is reported, and no file on the gateway changes (together with spec 005, acceptance criterion 10).
-3. A recording file writer shows the order Wasm and data, SDS, CDS, ECDS and the route files that lose no host, LDS, `rds/gwr---ingress.yaml`, the route files that lose a host, CDS without the kept clusters, removals; every write is a rename in the same directory, and no reader ever sees a partly written file.
+3. A recording file writer shows the order Wasm and data, SDS, CDS, ECDS and the route files that lose no host, LDS, `rds/gwr---ingress.yaml`, the route files that lose a host, CDS without the kept clusters, removals; every write is a rename within the same volume, and no reader ever sees a partly written file.
 4. A bundle that changes only one contract rewrites exactly one RDS file; `listener_manager.lds.update_attempt` does not change.
 5. A bundle with an RDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
 6. If Envoy rejects `lds.yaml` or `rds/gwr---ingress.yaml` at its start, Envoy's `/ready` returns 200 but `/envoy/ready` returns 503.

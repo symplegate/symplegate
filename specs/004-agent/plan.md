@@ -12,7 +12,8 @@ internal/agent/             # sync loop, state machine, stages, rollback, drift 
 internal/agent/config       # GWR_AGENT_CONFIG and GWR_ENVOY_BOOTSTRAP, defaults, checks
 internal/agent/envoy        # admin socket client: /ready, /stats, /stats/prometheus, /server_info, /drain_listeners
 internal/agent/files        # atomic writer, final content, version_info, removal
-internal/agent/state        # state.json and cached bundle content in /var/lib/gwr
+internal/agent/source       # bundles: tag, signature, checks, modules, from a registry or a layout
+internal/agent/state        # /var/lib/gwr: the parts of the bundles by digest, state.json
 internal/agent/status       # status codes, log, /status, metrics, status records (V1)
 internal/bundle/            # manifest, path rules, digests (spec 005, shared with gwr)
 internal/bundle/ocilayout   # read OCI image layouts (spec 005, shared with gwr)
@@ -43,6 +44,22 @@ Assessed, to be confirmed before implementation:
 | YAML | `go.yaml.in/yaml/v4` (`yaml.Node`), the library of spec 001 |
 | Registry for tests | none: `internal/registry/registrytest` (spec 005, plan) (decided, Andreas, 2026-12-27) |
 
+## Loading a bundle
+
+`source.Loader` runs steps 1 to 4 of spec 005. The sync loop calls it from one goroutine:
+
+```go
+func (l *Loader) Resolve(ctx context.Context) (digest string, r *Refusal)
+func (l *Loader) Load(ctx context.Context, digest string, applied []string) (*Bundle, *Refusal)
+```
+
+- **One way for both sources.** A registry and a layout give the same four things: the digest of a tag, a manifest, the stream of a blob and the signatures. `internal/registry` and `internal/bundle/ocilayout` each have them, so the checks do not know where a bundle comes from. After a restart the state is a third such source, and the agent checks it with the same code.
+- **`Refusal`** holds the status code and the text, whether another try can help (spec, When a refused bundle is tried again), and until when a host asked the agent to wait.
+- **`internal/registry`** gets options that `gwr` does not use: more CA certificates, only the right to pull, no repeats. `Resolve` and `Download` are new. `Download` never repeats, because it cannot take back what it has written. An answer that asks to wait is a `BusyError`.
+- **One `Repository` per repository** lives until `registry.authFile` changes, so a poll normally costs one HEAD.
+- **The signature to keep** is the last manifest and blob that `sign.Class.Check` read: it stops at the first valid one. A `sign.Source` around the real one takes them down.
+- **`Unpack`** reads the layer from the disk. The contents are in memory only during the checks: at most `limits.bundleBytes`.
+
 ## Sync loop
 
 One goroutine owns the state. Everything else sends events to it:
@@ -67,7 +84,7 @@ state:  starting → applying → idle ⇄ applying
 
 ## Backoff
 
-- One backoff state per remote (registry, secret store). `429` sets the next attempt to now plus `Retry-After` (seconds or HTTP date), never earlier than the exponential step; other errors double the wait from the poll interval up to 5 minutes, with ±10 % jitter.
+- One waiting time per registry, from `Retry-After`, and one pause for each of the two cases, a failed poll and a refused bundle (spec, Running and When a refused bundle is tried again).
 - Credential reads are spread evenly over `refreshInterval` instead of being sent in one burst.
 
 ## Final content and versions
@@ -105,13 +122,13 @@ type Store interface {
 
 ```text
 /var/lib/gwr/
-├── state.json                  # applied and previous digest, file versions and hashes, rejected digests
-├── bundles/<digest>/           # rendered content of the applied and the previous bundle
-└── wasm/<digest>.wasm          # modules, copied into /etc/envoy/generated/wasm/
+├── state.json                  # applied digest, file versions and hashes, rejected digests
+├── blobs/sha256/<digest>       # the parts of the bundles: manifest, config blob, layer, signature, modules
+└── .tmp                        # the part that is just arriving
 ```
 
 - `state.json` is written by atomic rename after every apply and every refresh.
-- Older bundles and modules are removed once they are neither applied nor previous.
+- A blob gets its name by a rename, after its digest was compared. Unpacked directories would have to be hashed file by file before they are used again, up to 10,000 of them.
 
 ## Compatibility
 
