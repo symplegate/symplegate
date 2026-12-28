@@ -37,7 +37,7 @@ clients:
 
 Every client has a secret. The [secret store](/docs/concepts/environments/#secrets) of each environment holds the hash of that secret at `<pathPrefix>/<group-path>/<client>`, where `pathPrefix` stands in the `secretStore` of the environment. With the environments of these pages, the hash of `orders-app` lies at `kv/gateway/sales/orders/orders-app` in `prod` and at `kv/gateway-test/sales/orders/orders-app` in `test`.
 
-Give this path to the people who run your secret store. gwr neither creates the secret nor reads the secret store, so it cannot tell whether the hash is there. If the hash must lie elsewhere, set [`credential.path`](/reference/resources/group/#spec-clients-name-credential), relative to `pathPrefix`.
+Give this path to the people who run your secret store. [Secrets and credentials](/docs/concepts/credentials/#what-the-store-holds) shows the form of the value. gwr neither creates the secret nor reads the secret store, so it cannot tell whether the hash is there. If the hash must lie elsewhere, set [`credential.path`](/reference/resources/group/#spec-clients-name-credential), relative to `pathPrefix`.
 
 ### Check the configuration
 

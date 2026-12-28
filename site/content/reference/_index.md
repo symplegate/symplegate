@@ -1,6 +1,6 @@
 ---
 title: "Reference"
-description: "Commands, resources and JSON Schemas, to look up."
+description: "Commands, resources, the agent and JSON Schemas, to look up."
 weight: 3
 menu:
   main:
@@ -9,6 +9,6 @@ cascade:
   type: docs
 ---
 
-Commands, resources and JSON Schemas, to look up.
+Commands, resources, the agent and JSON Schemas, to look up.
 
 {{< children >}}

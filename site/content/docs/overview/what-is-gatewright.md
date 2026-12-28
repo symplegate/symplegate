@@ -4,7 +4,7 @@ description: "What Gatewright is, who it is for and what it leaves to other tool
 weight: 1
 ---
 
-Gatewright lets your teams describe an API gateway as YAML files in Git. API teams describe their APIs, client teams their clients and the contracts they need, and the platform team the environments, the policies and the rules that every API follows. The command-line tool gwr checks these files in every pull request. From them it writes the configuration of Envoy. Envoy then receives the requests and passes them to your backends.
+Gatewright lets your teams describe an API gateway as YAML files in Git. API teams describe their APIs, client teams their clients and the contracts they need, and the platform team the environments, the policies and the rules that every API follows. The command-line tool gwr checks these files in every pull request. From them it writes the configuration of Envoy. An agent next to Envoy loads it. Envoy then receives the requests and passes them to your backends.
 
 The team billing describes its API `invoices` in the file of its group:
 

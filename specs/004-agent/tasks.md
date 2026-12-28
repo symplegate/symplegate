@@ -74,7 +74,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [x] `/envoy/metrics` from `/stats/prometheus?usedonly`: streamed, gzip, 503 without the admin socket (acceptance criterion 29; its counters in the end-to-end tests)
 - [x] JSON logs without values
 - [ ] Status records in the status repository, with slice, agent, formats and Envoy version (V1, only with `status.repository`); `AGENT_STATUS_RECORD`
-- [ ] Signed status records with `status.signingKey`: key from the secret store, signature referrer before the tag; `AGENT_STATUS_SIGN`, `gwr_agent_status_records_total` (spec 007, I-14)
+- [ ] Signed status records with `status.signingKey`: key from the secret store, signature referrer before the tag (V1, only with status records); `AGENT_STATUS_SIGN`, `gwr_agent_status_records_total` (spec 007, I-14)
 
 ## Acceptance
 
@@ -87,4 +87,4 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 ## Documentation
 
-- [ ] Its pages on the documentation site (spec 012): Agent, Secrets and credentials, Operate a gateway
+- [x] Its pages on the documentation site (spec 012): Agent, Secrets and credentials, Operate a gateway

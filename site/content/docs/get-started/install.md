@@ -37,7 +37,7 @@ asdf install golang
 make build
 ```
 
-make checks the version of Go. With another version it stops and names the version it needs. Otherwise it downloads the Go modules that gwr uses and writes the binary `bin/gwr`.
+make checks the version of Go. With another version it stops and names the version it needs. Otherwise it downloads the Go modules that gwr uses and writes the binary `bin/gwr`. It also writes `bin/gwr-agent`, the [agent](/reference/agent/) that runs next to Envoy.
 
 ### Put gwr where you run it
 

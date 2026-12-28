@@ -1,10 +1,10 @@
 ---
 title: "How it works"
-description: "How a change goes from a pull request to the configuration of a gateway."
+description: "How a change goes from a pull request to a running gateway."
 weight: 2
 ---
 
-A change to your gateways is a change to YAML files in Git. gwr validate checks it in the pull request. After the merge, gwr render turns it into the configuration that Envoy reads.
+A change to your gateways is a change to YAML files in Git. gwr validate checks it in the pull request. After the merge, gwr render turns it into files for Envoy. An agent loads them into the gateway.
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,10 @@ flowchart LR
   validate -->|errors| write
   validate -->|no errors| merge["Review<br>and merge"]
   merge --> render["gwr render<br>per gateway and environment"]
-  render --> files["Files for Envoy"]
+  render --> push["gwr bundle,<br>gwr push"]
+  push --> registry["Registry"]
+  registry --> agent["Agent<br>next to Envoy"]
+  agent --> envoy["Envoy"]
 ```
 
 Your pipeline runs gwr. gwr reads only the files that its command line names. To check and render, it needs no Git and no network.
@@ -49,8 +52,12 @@ For each line, the pipeline runs gwr render. gwr render first repeats the checks
 
 {{< output "how-it-works/render" >}}
 
-The files hold no secrets. gwr bundle packs them. gwr push uploads them to a registry. [Project status](/docs/overview/status/) shows how much of the way to a gateway works today.
+The files hold no secrets. gwr bundle packs them into a [bundle](/docs/overview/terms/#bundle). gwr push uploads it to a registry and moves the [tag](/docs/overview/terms/#tag) of the environment to it.
+
+## Apply
+
+In every pod of a gateway, an agent runs next to Envoy. It looks at the tag of its environment every 30 seconds. If the tag names another bundle, the agent loads it, reads the [secrets](/docs/concepts/credentials/) and writes the files for Envoy. Envoy loads them without a restart. If it refuses a file, the agent goes back to the previous files. [Check status and health](/docs/guides/operations/status-and-health/) shows which bundle a gateway runs.
 
 ## Related pages
 
-{{< next-steps "docs/get-started/first-configuration" "docs/guides/platform/configuration-repository" "reference/cli/gwr-validate" >}}
+{{< next-steps "docs/get-started/first-configuration" "docs/guides/platform/configuration-repository" "docs/guides/operations/status-and-health" "reference/cli/gwr-validate" >}}
