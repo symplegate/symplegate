@@ -1,0 +1,7 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: list
+    args: ["gateway", "list", "--platform", "platform/"]
+  - name: hosts
+    args: ["gateway", "list", "--platform", "platform/", "--source", "groups/", "--env", "prod", "--format", "json"]

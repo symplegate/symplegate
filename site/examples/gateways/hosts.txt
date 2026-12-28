@@ -1,0 +1,25 @@
+[
+  {
+    "gateway": "edge",
+    "environment": "prod",
+    "bundle": "finance",
+    "hosts": [
+      "invoices.example.com"
+    ]
+  },
+  {
+    "gateway": "edge",
+    "environment": "prod",
+    "bundle": "sales",
+    "hosts": [
+      "orders.example.com"
+    ]
+  },
+  {
+    "gateway": "internal",
+    "environment": "prod",
+    "hosts": [
+      "reports.example.com"
+    ]
+  }
+]

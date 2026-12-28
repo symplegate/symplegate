@@ -1,0 +1,33 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata:
+  name: main
+spec:
+  apis:
+    selector: {}
+  bundles:
+    finance:
+      groups: [billing]
+    sales:
+      groups: [sales]
+  listener:
+    port: 8080
+    trustedProxies: 1
+    maxConnections: 10000
+  bundle:
+    repository: registry.example.com/gatewright/bundles/main
+  envoy:
+    image: envoyproxy/envoy:v1.40.2
+    digest: sha256:8de97e6500000000000000000000000000000000000000000000000000000000
+  agent:
+    image: registry.example.com/gatewright/gateway-agent:0.1.0
+    digest: sha256:77aa010000000000000000000000000000000000000000000000000000000000
+  drainTime: 30s
+  replicas: 2
+  resources:
+    envoy: { cpu: "1", memory: 1Gi }
+    services:
+      body-check-1-0-0: { memory: 512Mi }
+  kubernetes:
+    registrySecret: gatewright-registry
+    monitoringNamespaces: [monitoring]

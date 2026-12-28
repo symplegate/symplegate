@@ -49,7 +49,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [x] Test of `kustomize-patch` on a minimal Deployment
 - [x] Format `kubernetes` with ServiceAccount, Deployment, Service and NetworkPolicy
 - [x] Server-side dry run of `kubernetes`
-- [ ] Documentation: template lines for an own chart, order of workload and bundle changes, sizing, `fs.inotify.max_user_instances`
+- [x] Documentation: template lines for an own chart, order of workload and bundle changes, sizing, `fs.inotify.max_user_instances`
 
 ## Cluster tests
 
@@ -65,8 +65,8 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 
 ## Acceptance
 
-- [ ] One test case per finding
-- [ ] All acceptance criteria of the spec
+- [x] One test case per finding
+- [x] All acceptance criteria of the spec
 
 ## Documentation
 

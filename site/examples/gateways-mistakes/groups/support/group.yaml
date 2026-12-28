@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: support
+spec:
+  owner: team-support@example.com
+  apis:
+    tickets:
+      description: Open and answer support tickets
+      host: tickets.example.com
+      upstream: https://tickets.backend.example.com
+      labels:
+        exposure: external

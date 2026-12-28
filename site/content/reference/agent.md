@@ -8,7 +8,7 @@ The agent, the program `gwr-agent`, runs next to Envoy in every pod of a gateway
 
 ## Settings
 
-The agent takes its settings from two environment variables:
+The agent takes its settings from two environment variables. [gwr workload render](/reference/cli/gwr-workload-render/) writes both, from the gateway and its environment:
 
 | Variable | Content |
 | --- | --- |

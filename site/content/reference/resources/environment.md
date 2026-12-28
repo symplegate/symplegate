@@ -34,7 +34,7 @@ Every credential path in groups and policies is relative to `pathPrefix`, so the
 
 `trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form. [gwr push](/reference/cli/gwr-push/#push-a-bundle-that-needs-a-signature) `--existing` checks the signature of a bundle against it. Today gwr and the agent accept only signers with a public key.
 
-The agent does not read this resource. Its [settings](/reference/agent/#settings) hold a copy of `secretStore` and `trust`, and without `trust` it checks no signature. If you change one of them here, change it there too.
+The agent does not read this resource. gwr workload render copies `secretStore` and `trust` into its [settings](/reference/agent/#settings), so a change here needs new pods. Without `trust` the agent checks no signature.
 
 {{% fields "environment" %}}
 

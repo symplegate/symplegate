@@ -1,0 +1,17 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: list
+    args: ["gateway", "list", "--platform", "platform/", "--env", "prod"]
+  - name: kubernetes
+    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "kubernetes", "-o", "gatewright-main--finance.yaml"]
+  - name: helm-values
+    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "helm-values", "-o", "values.yaml"]
+  - name: kustomize-patch
+    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "kustomize-patch", "-o", "patch.yaml"]
+  - name: local
+    args: ["workload", "render", "--platform", "platform/", "--env", "local", "--bundle", "finance", "--format", "kubernetes"]
+    exit: 1
+  - name: no-bundle
+    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--format", "kubernetes"]
+    exit: 2
