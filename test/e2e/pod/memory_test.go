@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"math/rand/v2"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -120,6 +121,8 @@ func TestMemory(t *testing.T) {
 		p.must(os.Rename(filepath.Join(large, "layout/.index"), filepath.Join(large, "layout/index.json")))
 		begin := time.Now()
 		p.eventually("the agent has written bundle "+name, 5*time.Minute, func() bool {
+			// It reads the secrets as well. They stay the same, so this takes no memory.
+			p.ask(http.MethodPost, ":8081/sync")
 			now, err := os.ReadFile(last)
 			return err == nil && !bytes.Equal(now, before)
 		})

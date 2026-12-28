@@ -3,11 +3,13 @@
 package files
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"testing"
 )
@@ -95,6 +97,43 @@ func TestWriteFails(t *testing.T) {
 		}
 		if entries, _ := os.ReadDir(v.Dir); len(entries) != 2 {
 			t.Errorf("%s: files %v", c.name, entries)
+		}
+	}
+}
+
+// A large file goes to the disk in steps, no matter how it is written.
+func TestWriteInSteps(t *testing.T) {
+	content := bytes.Repeat([]byte("0123456789abcdef"), (2*unwritten+unwritten/2)/16)
+	for name, write := range map[string]func(io.Writer) error{
+		"in one piece": Bytes(content),
+		"in many": func(w io.Writer) error {
+			_, err := io.CopyBuffer(struct{ io.Writer }{w}, struct{ io.Reader }{bytes.NewReader(content)}, make([]byte, 30_000))
+			return err
+		},
+	} {
+		f, err := os.Create(filepath.Join(t.TempDir(), "file"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		var at []int64
+		w := &writer{f: f, sync: func() error {
+			info, err := f.Stat()
+			at = append(at, info.Size())
+			return err
+		}}
+		if err := write(w); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if !slices.Equal(at, []int64{unwritten, 2 * unwritten}) {
+			t.Errorf("%s: it waited for the disk at %d", name, at)
+		}
+		if got, err := os.ReadFile(f.Name()); !bytes.Equal(got, content) {
+			t.Errorf("%s: the file has %d bytes, %v", name, len(got), err)
+		}
+		w.sync = func() error { return syscall.EIO }
+		if err := write(w); err != syscall.EIO || w.err != syscall.EIO {
+			t.Errorf("%s: got %v and %v", name, err, w.err)
 		}
 	}
 }

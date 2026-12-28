@@ -1191,7 +1191,14 @@ func (l *loop) refreshed(asks []*ask, began time.Time, all bool) {
 			if cur.fresh != nil {
 				waits = cur.fresh.set
 			}
-			if same := reflect.DeepEqual(waits, set); !same || cur.fresh == nil {
+			same := reflect.DeepEqual(waits, set)
+			slice := sliceAt(cur.bundle.Manifest.Slices())
+			switch {
+			case same && cur.fresh == nil && cur.values != nil && slice == cur.target.Slice && l.ready.Load():
+				// No file changes, so nobody has to unpack the bundle, maybe while the
+				// loader unpacks another one (spec 004, Memory).
+				cur.values = a.values
+			case !same || cur.fresh == nil:
 				cur.fresh = &reading{values: a.values, set: set}
 				if !same {
 					cur.retry.now() // what waited can pass now

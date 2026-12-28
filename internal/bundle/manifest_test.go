@@ -114,8 +114,8 @@ func TestDecode(t *testing.T) {
 }
 
 // Whoever pushes a bundle chooses the shape of its manifest. None of these needs
-// more than half of the 256 MiB that the agent has (spec 011), no matter when the
-// garbage collector comes.
+// more than the 128 MiB that Go has in the container of the agent (spec 004,
+// Memory), no matter when the garbage collector comes.
 func TestDecodeMemory(t *testing.T) {
 	list := func(entry string, n int) string { return "[" + strings.Repeat(entry+",", n-1) + entry + "]" }
 	var names strings.Builder

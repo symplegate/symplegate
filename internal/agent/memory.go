@@ -14,7 +14,7 @@ var cgroups = []string{"/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memor
 const (
 	// besides is the memory of the container that Go does not count: 128 MiB for
 	// the volume with the files for Envoy, and the rest for the kernel.
-	besides   = 156 << 20
+	besides   = 192 << 20
 	leastHeap = 64 << 20
 )
 

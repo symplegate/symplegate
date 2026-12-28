@@ -234,7 +234,7 @@ levels:
     - text: object
       level: spec.resources.envoy
     required: false
-    description: 'The CPU and memory of the agent container. Default: cpu 100m, memory 256Mi.'
+    description: 'The CPU and memory of the agent container. Default: cpu 100m, memory 320Mi.'
   - name: services
     type:
     - text: map of object

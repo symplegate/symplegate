@@ -833,6 +833,35 @@ func TestSync(t *testing.T) {
 	})
 }
 
+// Secrets that stay the same unpack no bundle: the loader can unpack another one
+// at the same time, and there is no memory for two (spec 004, Memory).
+func TestSameSecretsUnpackNothing(t *testing.T) {
+	inPod(t, func(p *pod) {
+		digest := p.running(envoytest.World{"one": {"one.test": "tls-1"}})
+		blobs := p.root + state.Dir + "/blobs"
+		if err := os.Rename(blobs, blobs+"-away"); err != nil {
+			t.Fatal(err)
+		}
+		take(p, &p.reads)
+		p.sync()
+		p.wait(4 * time.Second)
+		if take(p, &p.reads) == nil {
+			t.Error("no value was read")
+		}
+		p.reported()
+		if err := os.Rename(blobs+"-away", blobs); err != nil {
+			t.Fatal(err)
+		}
+		p.secret("secret", "leak-2")
+		p.wait(17 * time.Minute)
+		p.synced(digest, 0, true)
+		p.reported()
+		if got := p.envoy.Subs()["sds/tls-1.yaml"].Resources["tls-1"]["key"]; got != "leak-2" {
+			t.Errorf("Envoy has %q", got)
+		}
+	})
+}
+
 // POST /sync during a request to Vault asks again after it.
 func TestSyncDuringARead(t *testing.T) {
 	inPod(t, func(p *pod) {
