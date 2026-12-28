@@ -129,7 +129,7 @@ spec:
 
 - `listener.port` is an integer from 1024 to 65535; `listener.trustedProxies` and `replicas` are integers from 0, `listener.maxConnections` and `envoy.maxSubscriptions` from 1, each up to 2147483647.
 - `envoy.image` and `agent.image` have the form of `local.image` in a `PolicyDefinition`, `envoy.digest` and `agent.digest` that of `local.digest` (spec 001). The schema does not require a tag; the findings below do.
-- `bundle.repository` has the form of such an image without a tag. An entry of `bundle.allowedSources` is such a repository, or only a host with an optional port, each with an optional `/` at the end.
+- `bundle.repository` has the form of such an image without a tag. `gwr push` and the agent also need a host in it (specs 004 and 005). An entry of `bundle.allowedSources` is such a repository, or only a host with an optional port, each with an optional `/` at the end.
 - `agent.pollInterval` and `agent.credentialRefreshInterval` have the form of `implementation.timeout` (spec 001) and are at least `5s` and `1m`. `drainTime` has the same form without `ms`, because Envoy and Kubernetes take whole seconds. Each of the three is at most `24h`, so that a value which no program can read is found here (decided, Andreas, 2026-12-26).
 - An item of `apis.groups`, `bundles.<name>.groups` and `bundles.<name>.except` is a group path without a leading `/` whose segments have the name pattern.
 - `kubernetes.serviceAccount` and `kubernetes.registrySecret` have the form of an API's `host`, an item of `kubernetes.monitoringNamespaces` has the name pattern.
@@ -300,13 +300,14 @@ Pod
 | Ports | 8091, 8092, … | 8081, and 8082 for draining | `listener.port` |
 | Startup probe | `/ready` on its port | `/ready` on 8081 | – |
 | Liveness probe | `/healthz` on its port | `/healthz` on 8081 | – |
-| Readiness probe | – | – | `/envoy/ready` on 8081 |
+| Readiness probe | – | – | `/envoy/ready` on 8081, every 10 s, limit 1 s, 3 failures |
 | `preStop` | – | – | `GET /envoy/drain` on 8082 |
 
 - **Numbers:** users and ports of the services are assigned in the order of their names. They mean nothing outside the pod, so a new service may shift them.
 - **Startup probes** run every 2 seconds and give up after 30 minutes; the agent then restarts and tries again. A long limit is needed because the agent waits for registry and secret store by itself.
+- **The workload writes the three values of the readiness probe,** although they are the defaults of Kubernetes, because the agent answers within half of the limit (spec 004, Endpoints) (decided, Andreas, 2026-12-28).
 - **No readiness probe on sidecars.** Its result would count for the readiness of the whole pod (documented, same page). A document that breaks a validator would then take every pod out of service, not only the APIs that use it.
-- **No liveness probe on Envoy.** The kubelet cannot reach the admin socket, and a probe through the agent would restart Envoy when the agent has a problem. An Envoy that hangs becomes unready.
+- **No liveness probe on Envoy.** The kubelet cannot reach the admin socket, and a probe through the agent would restart Envoy when the agent has a problem. An Envoy that hangs becomes unready, during a change after at most `confirmTimeout` (spec 004).
 - A service name of more than 55 characters is shortened in the container name like the names of spec 003.
 
 ### Local services
@@ -678,4 +679,5 @@ For findings about a gateway, the `Gateway` takes the place of `group.yaml` and 
 ## Open questions
 
 - **A Vault role per bundle.** The pods of all bundles use the role of the environment and can therefore read the secrets of all clients. In the MVP these are only hashes. Recommendation: an optional role in the `Gateway` together with the private keys of S-07 (V1).
+- **A repository without a host** passes `gwr validate`, and the agent refuses it at its start. Recommendation: `gwr workload render` reports it.
 - **OpenShift** assigns users itself and refuses the fixed ones by default (assessed). It would need the security context constraint `nonroot-v2` or an option without fixed users.

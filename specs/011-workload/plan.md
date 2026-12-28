@@ -6,7 +6,7 @@ How `gwr workload render` is built. The spec in [spec.md](spec.md) is authoritat
 
 ```text
 internal/index/gateways.go # merged Gateway for one bundle and environment
-internal/gateway/      # local services with their memory, defaults, quantities, versions, repositories, bundles with their groups and hosts; used by render, workload render and validate
+internal/gateway/      # local services with their memory, defaults, quantities, versions, bundles with their groups and hosts; used by render, workload render and validate
 internal/workload/
   services.go          # local services from the definitions: image, port, user, resources, byte budget
   pod.go               # the pod as own types: containers, probes, volumes, security contexts
@@ -25,7 +25,8 @@ test/e2e/workload/     # tests with a cluster
 Reused:
 
 - `internal/merge` (spec 001) for `Gateway` and `GatewayOverride`, with a switch that allows keys the base does not have and lists of another length.
-- `internal/agent/config` (spec 004) for `GWR_AGENT_CONFIG`. Command and agent share one Go type, so a renamed field breaks the build and not the gateway. The package must not import anything else of the agent, or `gwr` would link its Vault and registry clients.
+- `internal/agent/config` (spec 004) for `GWR_AGENT_CONFIG`. Command and agent share one Go type, so a renamed field breaks the build and not the gateway. The package must not import anything else of the agent, or `gwr` would link its Vault and registry clients. The type can only be read so far: writing it needs a `MarshalText` for times and `omitzero`, because the agent refuses `null`.
+- `internal/imageref` for names of images and repositories and for the sources that cover them.
 - `internal/canonical` (spec 003) for canonical YAML.
 - Reading images: tag and version come from one function that `render` uses for `RENDER_ENVOY_VERSION` and `BUNDLE_AGENT_VERSION` as well.
 

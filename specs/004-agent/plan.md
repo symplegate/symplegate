@@ -13,12 +13,19 @@ internal/agent/config       # GWR_AGENT_CONFIG and GWR_ENVOY_BOOTSTRAP, defaults
 internal/agent/envoy        # admin socket client: /ready, /stats, /stats/prometheus, /server_info, /drain_listeners
 internal/agent/files        # atomic writer, final content, version_info, removal
 internal/agent/state        # state.json and cached bundle content in /var/lib/gwr
-internal/agent/status       # /status, metrics, status records (V1)
+internal/agent/status       # status codes, log, /status, metrics, status records (V1)
 internal/bundle/            # manifest, path rules, digests (spec 005, shared with gwr)
 internal/bundle/ocilayout   # read OCI image layouts (spec 005, shared with gwr)
 internal/bundle/sign        # signature verification (spec 005, shared with gwr)
+internal/canonical/         # canonical YAML (spec 005, shared with gwr)
+internal/imageref/          # names of images, and which allowedSources cover them (spec 011, shared with gwr)
+internal/registry/          # registry client (spec 005, shared with gwr)
 internal/secrets/           # store interface; file, env, vault
+internal/trust/             # certificates, keys and signers (shared with gwr)
+internal/version/           # the release that the build got (shared with gwr)
 ```
+
+`make guard-imports` holds the agent to this list: of this repository it may import only its own packages and the shared ones above, starts no program, and holds no code of `go-control-plane` or gRPC.
 
 The agent does not import `internal/render` or the Envoy API types from `go-control-plane`. It handles xDS files as YAML trees: it replaces placeholder nodes and sets `version_info`, nothing else. This keeps the image small (concept, "Separate binaries for CLI and agent").
 
@@ -74,11 +81,11 @@ The encoding must be stable for the same input, so that an unchanged file is not
 
 ## Confirmation
 
-- One request per check: `GET /stats?format=json&filter=<regex>` with a regex over the roots of the subscriptions in the stage, the counters `update_success`, `update_rejected` and `update_failure`, `version_text`, `cluster_manager.warming_clusters`, `listener_manager.total_listeners_warming` and `server.uptime`.
+- One request per check: `GET /stats?format=json&filter=<regex>` with a regex over the roots of the subscriptions in the stage, the counters `update_success`, `update_rejected` and `update_failure`, `version_text`, `cluster_manager.warming_clusters` and `listener_manager.total_listeners_warming`.
 - Counters are read once before the stage and compared afterwards.
 - RDS statistics carry the HCM's `stat_prefix`. The agent matches `http\.[^.]+\.rds\.<name>\.` and requires exactly one match per route configuration.
 - Poll every 200 ms until confirmed, rejected or `confirmTimeout`.
-- Whether `/stats?format=json` lists text readouts such as `version_text` is assessed only; if not, the agent uses the text format.
+- `/stats?format=json` lists text readouts such as `version_text`; one request with one fixed regex covers all subscriptions, with 53 files in below 15 ms (tested).
 
 ## Secret stores
 
@@ -133,4 +140,5 @@ How the newest agent keeps applying every older bundle with the same result (spe
   - a changed `upstream`: the new backend sees the old path and `Host` only until the route file is confirmed;
   - a stop of the agent after every single write of an apply, which settles the open question on the order of writing back;
   - a readiness probe of the Envoy container on the agent's port.
+- **Not on macOS:** end-to-end tests in which Envoy is busy, for example with new Wasm modules, run on Linux only. Envoy for macOS ends if a client gives up a request before Envoy has accepted it (tested), and `gwr run` (C-05) has to avoid that as well.
 - **No Kubernetes API:** the end-to-end setup runs the agent without a route to the Kubernetes API (acceptance criterion 15).
