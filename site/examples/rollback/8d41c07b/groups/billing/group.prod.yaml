@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      upstream: https://invoices-v2.prod.example.com
+      plans:
+        premium:
+          rateLimit:
+            requests: 200

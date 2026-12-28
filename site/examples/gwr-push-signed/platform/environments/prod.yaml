@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.example.com:8200
+    auth:
+      method: kubernetes
+      role: gateway-agent
+    pathPrefix: kv/gateway
+  trust:
+    signers:
+      - name: config-pipeline-prod
+        publicKey: |
+          -----BEGIN PUBLIC KEY-----
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEORKUwLWwTnHlTye7tAM7iMTbUhCD
+          O9hA95pnY1P8DXnykYt3VlgyZu/vhT7a585VKcv8COvrIUalStT0shYGLA==
+          -----END PUBLIC KEY-----
+    verify:
+      bundle:
+        signers: [config-pipeline-prod]

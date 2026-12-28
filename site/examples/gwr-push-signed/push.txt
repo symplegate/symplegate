@@ -1,0 +1,2 @@
+bundle:1:1: error PUSH_SIGNATURE_REQUIRED the environment prod requires a signature: push with --hold, sign the digest and move the tag with --existing
+1 error, 0 warnings in 1 file
