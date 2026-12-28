@@ -113,6 +113,27 @@ func TestNamedBundle(t *testing.T) {
 	}
 }
 
+// credentials is the volume of the test below in any format.
+var credentials = regexp.MustCompile(`(?m)^ *- name: gwr-credentials\n *secret:\n *secretName: gateway-credentials$`)
+
+// A credentials volume from a Secret has the key secret, which the volumes
+// of the pod have too; every format writes it.
+func TestSecretCredentialsVolume(t *testing.T) {
+	w := mustBuild(t, "main", "", map[string]string{
+		"main.yaml": gatewayText("main", "  kubernetes: { credentialsVolume: { secret: { secretName: gateway-credentials } } }\n"),
+		"prod.yaml": environmentText("secretStore: { type: file, pathPrefix: /var/run/secrets/gateway }"),
+	})
+	for _, format := range Formats {
+		out, err := w.Write(format)
+		if err != nil {
+			t.Fatalf("%s: %v", format, err)
+		}
+		if !credentials.Match(out) {
+			t.Errorf("%s:\n%s", format, out)
+		}
+	}
+}
+
 // Without a registry Secret nothing names one, and a store of type file has
 // its volume where the store looks.
 func TestFileStore(t *testing.T) {

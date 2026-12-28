@@ -9,6 +9,8 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/source"
+	"go.yaml.in/yaml/v4"
 )
 
 // Input is what a workload is built from: a gateway merged for an
@@ -199,6 +202,40 @@ type Volume struct {
 	Secret    *SecretVolume `yaml:"secret,omitempty"`
 	// Source is kubernetes.credentialsVolume, passed on as it is written.
 	Source map[string]any `yaml:",inline"`
+}
+
+// volume is a Volume without its MarshalYAML.
+type volume Volume
+
+// MarshalYAML writes the name and then the keys of Source, sorted.
+// The encoder refuses a key of an inlined map that a field of the struct
+// has, also an empty one, and the source of a credentials volume is most
+// often secret.
+func (v Volume) MarshalYAML() (any, error) {
+	if v.Source == nil {
+		return volume(v), nil
+	}
+	out := &yaml.Node{Kind: yaml.MappingNode}
+	add := func(key string, value any) error {
+		var k, val yaml.Node
+		if err := k.Encode(key); err != nil {
+			return err
+		}
+		if err := val.Encode(value); err != nil {
+			return err
+		}
+		out.Content = append(out.Content, &k, &val)
+		return nil
+	}
+	if err := add("name", v.Name); err != nil {
+		return nil, err
+	}
+	for _, key := range slices.Sorted(maps.Keys(v.Source)) {
+		if err := add(key, v.Source[key]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // EmptyDir is a volume of the pod's own, in memory or on disk.
