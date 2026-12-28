@@ -4,12 +4,17 @@
 
     {{< findings >}}
 
+  A code with a lower severity shows both, such as "error or warning", and
+  the condition of the lower one after its meaning. In the column Severity,
+  a key such as trust.verify.bundle.mode would widen it in every row.
+
   The data is data/findings/codes.yaml, which make site-data writes from the
-  registry of codes in internal/finding. Without it the build fails.
+  registry of codes in internal/finding. Without a code in it the build
+  fails.
 */ -}}
 {{- $codes := index (site.Data.findings | default dict) "codes" -}}
 {{- if not $codes -}}
-  {{- errorf "findings: there is no data/findings/codes.yaml; run make site-data (%s)" .Position -}}
+  {{- errorf "findings: data/findings/codes.yaml is missing or holds no code; run make site-data (%s)" .Position -}}
 {{- end -}}
 <div class="gwr-findings">
 <table>
@@ -20,8 +25,8 @@
     {{- range $row := $codes }}
     <tr id="{{ $row.code }}">
       <td><code>{{ $row.code }}</code></td>
-      <td>{{ $row.severity }}{{ with $row.lower }}; {{ . }} {{ $.Page.RenderString $row.when }}{{ end }}</td>
-      <td>{{ $.Page.RenderString $row.meaning }}</td>
+      <td>{{ $row.severity }}{{ with $row.lower }} or {{ . }}{{ end }}</td>
+      <td>{{ $.Page.RenderString $row.meaning }}{{ with $row.lower }} {{ $.Page.RenderString (printf "The severity is `%s` %s." . $row.when) }}{{ end }}</td>
     </tr>
     {{- end }}
   </tbody>

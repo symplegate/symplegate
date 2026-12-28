@@ -46,7 +46,8 @@ func TestCompleteness(t *testing.T) {
 		name := strings.TrimSuffix(filepath.Base(c), ".yaml")
 		hasPage(t, "command "+name, "reference/cli/"+name+".md", map[string]string{"synopsis": name, "options": name})
 	}
-	if len(findingCodes(t)) == 0 {
+	codes := findingCodes(t)
+	if len(codes) == 0 {
 		t.Fatal("data/findings/codes.yaml holds no code")
 	}
 	const findings = "reference/findings.md"
@@ -54,29 +55,36 @@ func TestCompleteness(t *testing.T) {
 		if draft, err := isDraft(data); err != nil || draft {
 			t.Errorf("content/%s is a draft, but the registry holds every code: %v", findings, err)
 		}
+		// The page says in its own words which codes have a lower severity.
+		for _, c := range codes {
+			if c.Lower != "" && !strings.Contains(string(data), "`"+c.Code+"`") {
+				t.Errorf("content/%s does not name %s, which has the lower severity %s %s", findings, c.Code, c.Lower, c.When)
+			}
+		}
 	}
 	hasPage(t, "the finding codes", findings, map[string]string{"findings": ""})
 }
 
-// findingCodes returns the codes in data/findings/codes.yaml, which make
+// findingCode is a row of data/findings/codes.yaml.
+type findingCode struct {
+	Code  string `yaml:"code"`
+	Lower string `yaml:"lower"`
+	When  string `yaml:"when"`
+}
+
+// findingCodes returns the rows of data/findings/codes.yaml, which make
 // site-data writes from the registry of codes.
-func findingCodes(t *testing.T) []string {
+func findingCodes(t *testing.T) []findingCode {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(siteDir, "data", "findings", "codes.yaml"))
 	if err != nil {
 		t.Fatal("the site has no data/findings/codes.yaml: make site-data writes it")
 	}
-	var rows []struct {
-		Code string `yaml:"code"`
-	}
+	var rows []findingCode
 	if err := yaml.Unmarshal(data, &rows); err != nil {
 		t.Fatal(err)
 	}
-	var codes []string
-	for _, r := range rows {
-		codes = append(codes, r.Code)
-	}
-	return codes
+	return rows
 }
 
 // TestFindings checks that the built page Findings has one row for each
@@ -92,7 +100,11 @@ func TestFindings(t *testing.T) {
 	for _, m := range rows {
 		got = append(got, m[1])
 	}
-	if want := findingCodes(t); !slices.Equal(got, want) {
+	var want []string
+	for _, c := range findingCodes(t) {
+		want = append(want, c.Code)
+	}
+	if !slices.Equal(got, want) {
 		t.Errorf("the page Findings has the rows\n%v\nwant one per code, in order:\n%v", got, want)
 	}
 }
@@ -109,8 +121,8 @@ var tableDelimiter = map[string]string{"fields": "%", "synopsis": "<", "options"
 // tableCall writes the call of a table shortcode as a page needs it.
 // findings takes no argument.
 func tableCall(name, arg string) string {
-	if arg == "" {
-		return fmt.Sprintf("{{< %s >}}", name)
+	if name == "findings" {
+		return "{{< findings >}}"
 	}
 	if tableDelimiter[name] == "%" {
 		return fmt.Sprintf("{{%% %s %q %%}}", name, arg)

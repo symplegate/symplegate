@@ -4,24 +4,24 @@ description: "Every code that gwr reports, with its severity and meaning."
 weight: 3
 ---
 
-gwr reports each problem that it finds in a configuration or a bundle as a finding. A finding has a code, a severity, the file, line and column, and a message. The code names the rule and stays the same from one release to the next.
+This page lists every code that gwr reports, with its severity and meaning. gwr reports each problem as a finding with a code, a severity, the file, line and column, and a message. The code names the rule. It stays the same from one release to the next.
 
 ## Severities
 
 | Severity | Effect |
 | --- | --- |
-| `error` | The command exits with code 1. |
-| `warning` | Only gwr validate with `--strict` exits with code 1. |
-| `info` | No command fails because of it. |
+| `error` | The command fails with exit code 1. |
+| `warning` | The command does not fail, unless it is gwr validate with `--strict`. |
+| `info` | The command does not fail, not even with `--strict`. |
 
-Each code has one severity. Only `PUSH_SIGNATURE_INVALID` has a lower one, under the condition that the table names.
+Each code has one severity, except [`PUSH_SIGNATURE_INVALID`](#PUSH_SIGNATURE_INVALID). It is a warning if the environment of the bundle sets `trust.verify.bundle.mode` to `warn`.
 
 ## Codes
 
-The link to a code is the address of this page with `#` and the code, such as `#CONTRACT_PLAN`.
+The codes are sorted by name. To link to a code, add `#` and the code to the address of this page, such as [`#CONTRACT_PLAN`](#CONTRACT_PLAN).
 
 {{< findings >}}
 
-## Related pages
+## See also
 
 {{< next-steps "docs/guides/api-teams/fix-findings" "reference/cli/gwr-validate" "docs/overview/terms" >}}

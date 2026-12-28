@@ -31,6 +31,23 @@
   min-width: 12rem;
 }
 
+/* The table of findings follows a paragraph. Hextra removes the space
+   above a table that is the first child of its box, so the box gets it. A
+   link such as #CONTRACT_PLAN stops its row below the sticky top bar, as
+   Hextra stops a heading. The row is marked, so the eye finds it even near
+   the end of the page, where it cannot reach the top. */
+.gwr-findings {
+  margin-top: 1.5rem;
+}
+
+.gwr-findings tr[id] {
+  scroll-margin-top: 5rem;
+}
+
+.gwr-findings tr:target {
+  background-color: color-mix(in oklab, var(--hx-color-primary-500) 10%, transparent);
+}
+
 /* On a narrow screen every row becomes a box of its cells, one below the
    other, each but the name and the description with its column as a label,
    so nothing scrolls sideways. The cells keep Hextra's borders and colors. */

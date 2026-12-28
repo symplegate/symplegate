@@ -46,9 +46,12 @@ gwr validate reports these codes for an environment. Any resource can also get `
 | `LOAD_DUPLICATE` | error | Another environment has the same name. |
 | `SOURCE_KIND` | error | A source holds the environment; only a platform input may. |
 | `TRUST_SIGNER_INVALID` | error | A signer has both or neither of `publicKey` and `keyless`, a `publicKey` that is no supported public key, both or neither of `subject` and `subjectRegexp`, a `subjectRegexp` that does not compile or does not run from `^` to `$`, or the name of another signer. |
+| `TRUST_SIGNER_UNKNOWN` | error | A class under `verify` names a signer that `signers` does not define. |
+| `TRUST_SIGNERS_MISSING` | error | A class under `verify` asks for signatures, with `mode` `enforce` or `warn` or by default, but lists no signer. |
 | `TRUST_ROOT_MISSING` | error | `keyless.trustedRoot` names no file, or the file is no Sigstore trusted root. |
 | `FILE_LOCATION` | error | `keyless.trustedRoot` starts with `/`, holds `://` or a backslash, leads out of the platform input, or goes through a symbolic link or a name that starts with `.`. |
 | `TRUST_SIGNER_UNUSED` | warning | `trust` declares the signer but uses it nowhere. |
+| `TRUST_CLASS_UNVERIFIED` | warning | A class other than `bundle` asks for signatures, which this release of gwr does not check. |
 
 Other kinds get a finding when they name an environment that does not exist, such as `OVERRIDE_ENVIRONMENT` and `CONTRACT_ENVIRONMENT`. A `credential.version` in a group needs a `vault` store, or it is `CLIENT_CREDENTIAL_VERSION`.
 
