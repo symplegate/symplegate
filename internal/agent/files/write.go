@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 // Volume is a directory that only the agent writes to, one file at a time.
@@ -16,6 +17,9 @@ type Volume struct {
 	Dir string
 	// Mode is that of the files, DirMode that of the directories below Dir.
 	Mode, DirMode fs.FileMode
+	// Space is for tests: the volume is full with so many bytes. 0 leaves that to
+	// the disk.
+	Space int64
 }
 
 // The modes of files that hold credentials: Envoy reads them as a member of the
@@ -25,9 +29,9 @@ const (
 	DirMode fs.FileMode = 0o750
 )
 
-// temporary is the name of the file that is being written, at the top of the
+// Temporary is the name of the file that is being written, at the top of the
 // volume. A crash leaves at most this one, which the next write replaces.
-const temporary = ".tmp"
+const Temporary = ".tmp"
 
 // Error is what the system says if the volume does not take a file. The text
 // has no path.
@@ -54,7 +58,7 @@ func (v Volume) Write(path string, content func(io.Writer) error) (err error) {
 	if err := makeDir(filepath.Dir(path), v.DirMode); err != nil {
 		return failed(err)
 	}
-	name := filepath.Join(v.Dir, temporary)
+	name := filepath.Join(v.Dir, Temporary)
 	f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, v.Mode)
 	if err != nil {
 		return failed(err)
@@ -70,6 +74,9 @@ func (v Volume) Write(path string, content func(io.Writer) error) (err error) {
 		return failed(err)
 	}
 	w := &writer{f: f}
+	if v.Space > 0 {
+		w.full, w.left = true, v.Space-used(v.Dir)
+	}
 	err = content(w)
 	if w.err != nil {
 		return failed(w.err)
@@ -91,7 +98,7 @@ func (v Volume) Write(path string, content func(io.Writer) error) (err error) {
 
 // Clean removes the file that a crash left behind.
 func (v Volume) Clean() error {
-	if err := os.Remove(filepath.Join(v.Dir, temporary)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := os.Remove(filepath.Join(v.Dir, Temporary)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return failed(err)
 	}
 	return nil
@@ -120,14 +127,33 @@ func makeDir(dir string, mode fs.FileMode) error {
 type writer struct {
 	f   *os.File
 	err error
+	// full says that only the bytes left fit.
+	full bool
+	left int64
 }
 
 func (w *writer) Write(p []byte) (int, error) {
 	n, err := w.f.Write(p)
+	if w.left -= int64(n); w.full && w.left < 0 {
+		err = syscall.ENOSPC
+	}
 	if w.err == nil {
 		w.err = err
 	}
 	return n, err
+}
+
+// used returns the bytes in the files below a directory.
+func used(dir string) (sum int64) {
+	_ = filepath.WalkDir(dir, func(_ string, e fs.DirEntry, err error) error {
+		if err == nil && e.Type().IsRegular() {
+			if info, err := e.Info(); err == nil {
+				sum += info.Size()
+			}
+		}
+		return nil
+	})
+	return sum
 }
 
 // Bytes returns a content for Write.

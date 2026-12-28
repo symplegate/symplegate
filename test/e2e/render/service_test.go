@@ -63,6 +63,18 @@ type verdict struct {
 	fail   bool              // end the call with an error
 }
 
+// requests returns how many requests the service got. It sees an answer as well.
+func (s *service) requests() (n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.seen {
+		if !m.response {
+			n++
+		}
+	}
+	return n
+}
+
 func (s *service) start(t *testing.T, socket string) {
 	t.Helper()
 	l, err := net.Listen("unix", socket)

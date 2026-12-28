@@ -91,7 +91,7 @@ levels:
     type:
     - text: string
     required: false
-    description: How long a pod that stops keeps serving while it closes its connections, in whole s, m or h, at most 24h. Default 30s.
+    description: How long a pod that stops keeps serving while it closes its connections, in whole s, m or h, at most 24h. With less than 15s, requests can fail while an API changes its group. Default 30s.
   - name: replicas
     type:
     - text: integer

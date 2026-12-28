@@ -38,6 +38,7 @@ const (
 	CredentialForm     Code = "AGENT_CREDENTIAL_MALFORMED"
 	CertificateExpired Code = "AGENT_CERTIFICATE_EXPIRED"
 	EnvoyUnavailable   Code = "AGENT_ENVOY_UNAVAILABLE"
+	EnvoyWarming       Code = "AGENT_ENVOY_WARMING"
 	EnvoyRejected      Code = "AGENT_ENVOY_REJECTED"
 	EnvoyTimeout       Code = "AGENT_ENVOY_TIMEOUT"
 	SliceRejected      Code = "AGENT_SLICE_REJECTED"

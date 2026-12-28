@@ -115,7 +115,7 @@
             "ca": { "description": "A PEM file with the CA certificates of the registry and the secret store, besides the public ones. The path is relative to the file that sets it, and the file holds certificates only.", "type": "string" }
           }
         },
-        "drainTime": { "description": "How long a pod that stops keeps serving while it closes its connections, in whole s, m or h, at most 24h. Default 30s.", "$ref": "#/$defs/drainTime" },
+        "drainTime": { "description": "How long a pod that stops keeps serving while it closes its connections, in whole s, m or h, at most 24h. With less than 15s, requests can fail while an API changes its group. Default 30s.", "$ref": "#/$defs/drainTime" },
         "replicas": { "description": "The number of pods. Leave it out if an autoscaler sets the number.", "$ref": "#/$defs/count" },
         "resources": {
           "description": "The CPU and memory of the containers in the gateway's pods, as Kubernetes quantities such as 500m or 1Gi.",

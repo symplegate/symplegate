@@ -65,6 +65,7 @@ func TestLifecycle(t *testing.T) {
 	if seen[200] == 0 || seen[410] == 0 {
 		t.Errorf("answers while the API goes: %v", seen)
 	}
+	g.clean()
 	for _, path := range []string{"/", "/closed", "/x"} {
 		for _, method := range []string{"GET", "POST", "DELETE", "OPTIONS"} {
 			r = g.send(request{method: method, path: path})
@@ -304,13 +305,13 @@ func TestSOAPFault(t *testing.T) {
 		}
 	}
 
-	listeners := g.written["envoy/lds.yaml"]
+	listeners := g.version("envoy/lds.yaml")
 	g.repo.group("billing", strings.Replace(spec, "policies: [ { ref: gwr-soap-fault@1 } ]\n      routes", "routes", 1))
 	g.repo.edit(t, "groups/billing/group.yaml", "        - { path: /json, drop: [gwr-soap-fault], ", "        - { path: /json, ")
 	g.repo.edit(t, "groups/billing/group.yaml", "        - { path: /json/404, drop: [gwr-soap-fault] }\n", "")
 	g.repo.edit(t, "groups/billing/group.yaml", "        - { path: /json/check, drop: [gwr-soap-fault], ", "        - { path: /json/check, ")
 	g.change()
-	if g.written["envoy/lds.yaml"] != listeners {
+	if g.version("envoy/lds.yaml") != listeners {
 		t.Error("the policy changes the listeners")
 	}
 	g.send(request{method: "POST", path: "/401", headers: [][2]string{{"content-type", "text/xml"}}}).expect(t, "without the policy", 401, "invalid_client")

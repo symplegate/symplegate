@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -26,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andreaseri/gatewright/internal/agent/apply"
 	"github.com/andreaseri/gatewright/internal/bundle"
 )
 
@@ -193,19 +193,23 @@ type setup struct {
 	pairs map[string][2]string
 	// drain is the drain time in seconds, 2 if it is 0.
 	drain int
+	// dns is the port of the DNS server that Envoy asks for unresolved, a host
+	// of the configuration. It asks for no other.
+	dns        int
+	unresolved string
+	// tamper changes a file of the bundle before the agent reads it.
+	tamper func(path string, data []byte) []byte
 }
 
-// gateway is a running Envoy, with the test in the place of the agent.
+// gateway is a running Envoy with the files of an agent.
 type gateway struct {
 	setup
 	t *testing.T
 	// dir holds the files as the agent writes them, and sockets those of the
 	// services: the path of a socket has at most 104 characters.
 	dir, sockets string
-	port, admin  int
-	manifest     *bundle.Manifest
-	files        map[string][]byte // the bundle
-	written      map[string]string // the version of each file that Envoy reads
+	port         int
+	agent        *agent
 	process      *exec.Cmd
 	ended        chan struct{}
 }
@@ -222,7 +226,7 @@ func needEnvoy(t *testing.T) {
 func start(t *testing.T, s setup) *gateway {
 	t.Helper()
 	needEnvoy(t)
-	g := &gateway{setup: s, t: t, dir: t.TempDir(), port: freePort(t), admin: freePort(t), written: map[string]string{}}
+	g := &gateway{setup: s, t: t, dir: t.TempDir(), port: freePort(t)}
 	sockets, err := os.MkdirTemp("", "gwr")
 	if err != nil {
 		t.Fatal(err)
@@ -232,6 +236,7 @@ func start(t *testing.T, s setup) *gateway {
 	for name, s := range g.services {
 		s.start(t, filepath.Join(sockets, name+".sock"))
 	}
+	g.newAgent()
 	g.render()
 	g.write(now)
 	g.launch()
@@ -291,189 +296,14 @@ func (g *gateway) render() {
 	if problems := bundle.Check(m, files); len(problems) > 0 {
 		g.t.Fatalf("the bundle has problems: %v", problems)
 	}
-	g.manifest, g.files = m, files
-}
-
-// write puts the files that are in force on a date where Envoy reads them, in
-// the stages of spec 004. A running Envoy accepts each of them before the next.
-// Files that are no longer in force stay.
-func (g *gateway) write(date string) {
-	g.t.Helper()
-	at, err := time.Parse(time.DateOnly, date)
-	if err != nil {
-		g.t.Fatal(err)
-	}
-	for path, data := range g.files {
-		if bundle.TypeOf(path) == bundle.TypeData {
-			g.replace(path, data)
-		}
-	}
-	for _, a := range g.manifest.Artifacts {
-		module, ok := modules[a.Name]
-		if !ok {
-			g.t.Fatalf("no module for %s", a.Name)
-		}
-		g.replace("envoy/"+a.Path, module)
-	}
-	_, effective, err := g.manifest.Effective(at)
-	if err != nil {
-		g.t.Fatal(err)
-	}
-	const listeners, clusters, ingress = "envoy/lds.yaml", "envoy/cds.yaml", "envoy/rds/gwr---ingress.yaml"
-	next := map[string][]byte{}
-	var secrets, routes, losers []string // losers are the route files that lose a host
-	for _, target := range slices.Sorted(maps.Keys(effective)) {
-		next[target] = g.local(g.fill(g.files[effective[target]]))
-		switch kind := bundle.TypeOf(target); {
-		case kind == "sds":
-			secrets = append(secrets, target)
-		case kind != "rds" || target == ingress:
-		case slices.ContainsFunc(hosts(g.read(target)), func(h string) bool { return !slices.Contains(hosts(next[target]), h) }):
-			losers = append(losers, target)
-		default:
-			routes = append(routes, target)
-		}
-	}
-	// The clusters that go stay until no route uses them any more.
-	last := next[clusters]
-	next[clusters] = keepClusters(last, g.read(clusters))
-	open := g.step(next, append(secrets, clusters)...)
-	g.accepted(open)
-	open = nil
-	for _, target := range routes {
-		known := g.written[target] != ""
-		if v := g.step(next, target); known {
-			g.accepted(v)
-		} else { // Envoy reads the file as soon as a listener names it
-			open = append(open, v...)
-		}
-	}
-	g.accepted(append(g.step(next, listeners), open...))
-	g.accepted(g.step(next, ingress))
-	g.accepted(g.step(next, losers...))
-	next[clusters] = last
-	g.accepted(g.step(next, clusters))
-	maps.DeleteFunc(g.written, func(target, _ string) bool { return effective[target] == "" })
-}
-
-// step writes those of the files that change and returns their versions.
-func (g *gateway) step(next map[string][]byte, targets ...string) []string {
-	g.t.Helper()
-	var versions []string
-	for _, target := range targets {
-		version := bundle.Digest(next[target])[:12]
-		if g.written[target] == version {
-			continue
-		}
-		g.replace(target, fmt.Appendf(slices.Clip(next[target]), "\"version_info\": %q\n", version))
-		g.written[target] = version
-		versions = append(versions, version)
-	}
-	return versions
-}
-
-// read returns a file that Envoy reads now, nil if there is none.
-func (g *gateway) read(target string) []byte {
-	if g.written[target] == "" {
-		return nil
-	}
-	data, err := os.ReadFile(filepath.Join(g.dir, filepath.FromSlash(target)))
-	if err != nil {
-		g.t.Fatal(err)
-	}
-	return data
-}
-
-var domain = regexp.MustCompile(`(?m)^      - "domains":\n((?: {10}- ".*"\n)+)`)
-
-// hosts returns the lines with the domains of a route file.
-func hosts(routes []byte) []string {
-	var out []string
-	for _, m := range domain.FindAllSubmatch(routes, -1) {
-		out = append(out, strings.Fields(string(m[1]))...)
-	}
-	return out
-}
-
-var name = regexp.MustCompile(`(?m)^    "name": .*$`)
-
-// keepClusters adds the clusters of the current file whose name the next one
-// lacks.
-func keepClusters(next, current []byte) []byte {
-	if current == nil {
-		return next
-	}
-	const start = "  - \"@type\""
-	out := slices.Clip(next)
-	text, _, _ := strings.Cut(string(current), "\"version_info\": ")
-	for _, cluster := range strings.Split(text, "\n"+start)[1:] {
-		if !bytes.Contains(next, append(name.Find([]byte(cluster)), '\n')) {
-			out = append(out, start+strings.TrimSuffix(cluster, "\n")+"\n"...)
-		}
-	}
-	return out
-}
-
-// replace writes a file and renames it, as the agent does: Envoy reads a file
-// again when it gets another one under its name.
-func (g *gateway) replace(path string, data []byte) {
-	g.t.Helper()
-	path = filepath.Join(g.dir, filepath.FromSlash(path))
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		g.t.Fatal(err)
-	}
-	if err := os.WriteFile(path+".new", data, 0o644); err != nil {
-		g.t.Fatal(err)
-	}
-	if err := os.Rename(path+".new", path); err != nil {
-		g.t.Fatal(err)
-	}
-}
-
-// reserved finds the strings with a placeholder. They hold only ASCII, so
-// their form in YAML is that in JSON.
-var reserved = regexp.MustCompile(`"(?:\\.|[^"\\])*\$\{gwr:credential:(?:\\.|[^"\\])*"`)
-
-// fill puts the credentials into a file.
-func (g *gateway) fill(data []byte) []byte {
-	g.t.Helper()
-	formats, paths := map[string]string{}, map[string]string{}
-	for _, c := range g.manifest.Credentials {
-		formats[c.ID], paths[c.ID] = c.Format, c.Path
-	}
-	return reserved.ReplaceAllFunc(data, func(found []byte) []byte {
-		var text string
-		if err := json.Unmarshal(found, &text); err != nil {
-			g.t.Fatal(err)
-		}
-		value, ok := bundle.Replace(text, func(id string) any {
-			values, known := g.credentials[id]
-			pair, isPair := g.pairs[paths[id]]
-			switch {
-			case isPair && formats[id] == bundle.FormatCertificate:
-				return pair[0]
-			case isPair && formats[id] == bundle.FormatPrivateKey:
-				return pair[1]
-			case !known:
-				g.t.Fatalf("the test has no credential %s", id)
-			case formats[id] == bundle.FormatHashes:
-				hashes := []string{}
-				for _, v := range values {
-					hashes = append(hashes, bundle.Digest([]byte(v)))
-				}
-				return hashes
+	for path, data := range files {
+		if bundle.TypeOf(path) != bundle.TypeData {
+			if files[path] = g.local(data); g.tamper != nil {
+				files[path] = g.tamper(path, files[path])
 			}
-			return values[0]
-		})
-		if !ok {
-			g.t.Fatalf("no placeholder: %s", found)
 		}
-		out, err := json.Marshal(value)
-		if err != nil {
-			g.t.Fatal(err)
-		}
-		return out
-	})
+	}
+	g.load(m, files)
 }
 
 var address = regexp.MustCompile(`"address": "([^"]*)"\n(\s*)"port_value": (\d+)`)
@@ -481,7 +311,7 @@ var address = regexp.MustCompile(`"address": "([^"]*)"\n(\s*)"port_value": (\d+)
 // local moves the paths, the hosts and the port of a file to this machine.
 func (g *gateway) local(data []byte) []byte {
 	text := strings.NewReplacer(
-		"/etc/envoy/generated/", g.dir+"/envoy/", "/etc/gwr/files/", g.dir+"/files/", "/var/run/gwr/proc/", g.sockets+"/",
+		"/etc/envoy/generated/", g.dir+"/etc/envoy/generated/", "/etc/gwr/files/", g.dir+"/etc/gwr/files/", "/var/run/gwr/proc/", g.sockets+"/",
 		"/etc/ssl/certs/ca-certificates.crt", authority.file(g.t),
 	).Replace(string(data))
 	if runtime.GOOS != "linux" {
@@ -491,6 +321,9 @@ func (g *gateway) local(data []byte) []byte {
 	}
 	return address.ReplaceAllFunc([]byte(text), func(found []byte) []byte {
 		m := address.FindSubmatch(found)
+		if string(m[1]) == g.unresolved && g.unresolved != "" {
+			return found
+		}
 		port := 1 // nobody listens there
 		if b := g.backends[string(m[1])+":"+string(m[3])]; b != nil {
 			port = b.port
@@ -503,24 +336,59 @@ func (g *gateway) local(data []byte) []byte {
 	})
 }
 
-// launch starts Envoy with a bootstrap in the form of spec 011.
+// launch starts Envoy and waits until it serves the files on the disk.
 func (g *gateway) launch() {
 	g.t.Helper()
-	bootstrap, err := json.Marshal(map[string]any{
+	g.boot()
+	g.eventually("Envoy confirms the files", func() bool {
+		settled, err := g.agent.engine.Settle(g.t.Context(), g.agent.applied, nil)
+		if err != nil {
+			g.t.Fatal(err)
+		}
+		return settled
+	})
+	g.eventually("the listener answers", func() bool {
+		c, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(g.port))
+		if err == nil {
+			c.Close()
+		}
+		return err == nil
+	})
+}
+
+// kill ends Envoy.
+func (g *gateway) kill() {
+	_ = g.process.Process.Kill()
+	<-g.ended
+}
+
+// boot starts Envoy with a bootstrap in the form of spec 011.
+func (g *gateway) boot() {
+	g.t.Helper()
+	content := map[string]any{
 		"node":  map[string]any{"id": "main", "cluster": "main-test"},
-		"admin": map[string]any{"address": map[string]any{"socket_address": map[string]any{"address": "127.0.0.1", "port_value": g.admin}}},
+		"admin": map[string]any{"address": map[string]any{"pipe": map[string]any{"path": g.sockets + "/admin.sock"}}},
 		"bootstrap_extensions": []any{map[string]any{"name": "envoy.bootstrap.internal_listener", "typed_config": map[string]any{
 			"@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"}}},
 		"layered_runtime": map[string]any{"layers": []any{map[string]any{"name": "gwr", "static_layer": map[string]any{"re2.max_program_size.error_level": 1000}}}},
 		"dynamic_resources": map[string]any{
-			"lds_config": map[string]any{"resource_api_version": "V3", "path_config_source": map[string]any{"path": g.dir + "/envoy/lds.yaml"}},
-			"cds_config": map[string]any{"resource_api_version": "V3", "path_config_source": map[string]any{"path": g.dir + "/envoy/cds.yaml"}},
+			"lds_config": map[string]any{"resource_api_version": "V3", "path_config_source": map[string]any{"path": g.dir + apply.Generated + "/lds.yaml"}},
+			"cds_config": map[string]any{"resource_api_version": "V3", "path_config_source": map[string]any{"path": g.dir + apply.Generated + "/cds.yaml"}},
 		},
-	})
+	}
+	if g.dns != 0 {
+		content["typed_dns_resolver_config"] = map[string]any{"name": "envoy.network.dns_resolver.cares", "typed_config": map[string]any{
+			"@type":     "type.googleapis.com/envoy.extensions.network.dns_resolver.cares.v3.CaresDnsResolverConfig",
+			"resolvers": []any{map[string]any{"socket_address": map[string]any{"address": "127.0.0.1", "port_value": g.dns}}},
+		}}
+	}
+	bootstrap, err := json.Marshal(content)
 	if err != nil {
 		g.t.Fatal(err)
 	}
-	g.replace("bootstrap.yaml", bootstrap)
+	if err := os.WriteFile(filepath.Join(g.dir, "bootstrap.yaml"), bootstrap, 0o644); err != nil {
+		g.t.Fatal(err)
+	}
 	ctx := context.Background()
 	if end, ok := g.t.Deadline(); ok { // go test ends no process that a test has started
 		var cancel context.CancelFunc
@@ -547,14 +415,6 @@ func (g *gateway) launch() {
 		if g.t.Failed() {
 			g.t.Logf("Envoy's log:\n%s", g.excerpt())
 		}
-	})
-	g.accepted(slices.Collect(maps.Values(g.written)))
-	g.eventually("the listener answers", func() bool {
-		c, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(g.port))
-		if err == nil {
-			c.Close()
-		}
-		return err == nil
 	})
 }
 
@@ -593,23 +453,12 @@ func (g *gateway) eventually(what string, holds func() bool) {
 	}
 }
 
-// accepted waits until Envoy uses the files with these versions. Before Envoy
-// runs, there is nothing to wait for.
-func (g *gateway) accepted(versions []string) {
-	g.t.Helper()
-	if g.process == nil || len(versions) == 0 {
-		return
-	}
-	g.eventually("Envoy accepts the files", func() bool {
-		stats := g.ask("/stats?filter=version_text%7Cwarming")
-		return strings.Contains(stats, "cluster_manager.warming_clusters: 0") && strings.Contains(stats, "listener_manager.total_listeners_warming: 0") &&
-			!slices.ContainsFunc(versions, func(v string) bool { return !strings.Contains(stats, v) })
-	})
-}
-
 // ask returns what the admin interface answers.
 func (g *gateway) ask(path string) string {
-	r, err := http.Get("http://127.0.0.1:" + strconv.Itoa(g.admin) + path)
+	client := http.Client{Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(context.Context, string, string) (net.Conn, error) {
+		return net.Dial("unix", g.sockets+"/admin.sock")
+	}}}
+	r, err := client.Get("http://envoy" + path)
 	if err != nil {
 		return ""
 	}

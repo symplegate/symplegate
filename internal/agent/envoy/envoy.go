@@ -116,7 +116,9 @@ func failed(ctx context.Context, path string, err error) error {
 	idle, hangs := context.Cause(ctx).(slow)
 	switch {
 	case errors.Is(err, syscall.ECONNREFUSED), errors.Is(err, fs.ErrNotExist),
-		errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.EPIPE), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.EPIPE), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF),
+		// net/http does not export the error for an end before the request.
+		strings.Contains(err.Error(), "server closed idle connection"):
 		return ErrDown
 	case hangs:
 		return fmt.Errorf("%w to %s within %s", ErrSilent, path, idle.limit)
