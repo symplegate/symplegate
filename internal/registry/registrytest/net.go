@@ -27,8 +27,8 @@ import (
 
 // Net is a network of hosts, each with a handler.
 type Net struct {
-	// Trusted is a certificate for every host below .test and below
-	// .example.com. The client trusts it.
+	// Trusted is a certificate for each host one label below .test or
+	// .example.com, such as registry.example.com. The client trusts it.
 	Trusted *tls.Certificate
 
 	mu    sync.Mutex
@@ -56,7 +56,7 @@ func NewNet(t testing.TB) *Net {
 	return n
 }
 
-// NewCertificate returns a certificate for every host below .test and below
+// NewCertificate returns a certificate for each host one label below .test or
 // .example.com, the domain of the examples on the documentation site (spec
 // 012), and the pool that trusts it.
 func NewCertificate(t testing.TB) (*tls.Certificate, *x509.CertPool) {
