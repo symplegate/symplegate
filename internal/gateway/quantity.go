@@ -1,6 +1,6 @@
 // Package gateway reads the values of a Gateway: the local services that run
-// in the pods of a bundle and what they need, quantities, image tags and
-// repositories (spec 011). It has no types of Kubernetes or Envoy, so that
+// in the pods of a bundle and what they need, quantities and versions (spec
+// 011). It has no types of Kubernetes or Envoy, so that
 // validate, render and workload render can share it.
 package gateway
 

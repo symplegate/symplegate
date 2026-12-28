@@ -20,6 +20,7 @@ go-version:
 
 build: go-version
 	go build -o bin/gwr ./cmd/gwr
+	go build -o bin/gwr-agent ./cmd/gwr-agent
 
 test: go-version
 	go test ./...
@@ -41,7 +42,8 @@ wasm: go-version
 
 # gwr starts no program, such as git, and only gwr push opens a socket: for
 # linux, darwin and windows on amd64 and arm64, and as make build builds it
-# here (spec 001, criteria 9 and 19; spec 005, plan, Network).
+# here (spec 001, criteria 9 and 19; spec 005, plan, Network). The agent starts
+# no program either (spec 004, plan).
 guard-imports: go-version
 	@sh scripts/guard-imports.sh
 

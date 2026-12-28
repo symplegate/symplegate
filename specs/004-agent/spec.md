@@ -82,7 +82,7 @@ The agent is not a controller: it reads no Gatewright resources, does not talk t
 
 ## Configuration
 
-The workload (`gwr workload render`) passes two environment variables to the agent container. Command-line flags exist only for local runs and tests.
+The workload (`gwr workload render`) passes two environment variables to the agent container. Command-line flags exist only for local runs and tests. The only one is `--root <directory>`: it stands in front of every fixed path (decided, Andreas, 2026-12-28).
 
 | Variable | Content |
 | --- | --- |
@@ -117,7 +117,7 @@ secretStore:                     # copy of Environment.spec.secretStore
   pathPrefix: kv/gateway
 credentials:
   refreshInterval: 15m           # from Gateway.spec.agent, per environment
-confirmTimeout: 30s
+confirmTimeout: 2m
 status:                          # V1, optional
   repository: registry.internal/gatewright/status/main
 ```
@@ -127,7 +127,7 @@ status:                          # V1, optional
 | `gateway`, `environment` | yes | the agent refuses bundles whose manifest names another gateway or environment |
 | `envoy.version` | yes | version of the pod's Envoy image, e.g. `1.40.2`, rendered by the workload from `Gateway.spec.envoy`; see Upgrades and versions |
 | `bundle.name` | no | name of the bundle, if the gateway has several (decided, Andreas, 2026-12-23, spec 011); the agent refuses a bundle whose manifest has another name, or a name if this field is missing |
-| `bundle.repository` | one of the two | one repository per gateway, or per named bundle (spec 005) |
+| `bundle.repository` | one of the two | one repository per gateway, or per named bundle, in the form of `--to` (spec 005): with a host that has a dot or a port or is `localhost`, and without a tag |
 | `bundle.layout` | one of the two | directory with an OCI image layout instead of a registry, for `gwr run` (C-05), tests and operation without a registry (R-12) |
 | `bundle.tag` | no | default: the value of `environment`; with `bundle.layout` it is the `org.opencontainers.image.ref.name` in `index.json` (spec 005, Layout) (decided, Andreas, 2026-12-27) |
 | `bundle.pollInterval` | no | default `30s`, from `5s` to `24h`; see Load on registry and secret store |
@@ -137,14 +137,18 @@ status:                          # V1, optional
 | `trust` | no | copy of `Environment.spec.trust` (spec 007), reduced to the classes the agent verifies (`bundle`, `wasm`) and their signers, with the trusted roots of keyless signers embedded by `gwr workload render` (spec 011); without it, or for a class not listed under `verify`, nothing is verified (decided) |
 | `secretStore` | yes | copy of `Environment.spec.secretStore` (spec 001), passed through by the workload |
 | `credentials.refreshInterval` | no | default `15m`, from `1m` to `24h`; see Load on registry and secret store |
-| `confirmTimeout` | no | default `30s`, for each wait |
+| `confirmTimeout` | no | default `2m`, from `1s` to `24h`, for each wait. Envoy compiles new Wasm modules on the thread that answers the admin socket: five Go modules take 41 to 46 s with one CPU (tested) (decided, Andreas, 2026-12-28) |
 | `status.repository` | no | V1, optional; without it the agent writes no status records, see Status records |
 | `status.presenceInterval` | no | V1, with status records: default `10m`; how often the agent renews its presence record, see Status records |
 | `status.signingKey` | no | V1, with status records: full path of the private signing key in the secret store; without it records are unsigned (spec 007, I-14) |
 | `limits` | no | `bundleBytes` (default 64 MiB) is the sum of the contents of all files in the layer after unpacking, without the headers of the archive, `files` (10000) their number, `wasmBytes` (32 MiB) the size of one module. `gwr render` reports a bundle above the defaults of the first two (`BUNDLE_SIZE`, spec 005) (decided, Andreas, 2026-12-27) |
 | `listen` | no | address of the HTTP endpoints, default `:8081` |
 | `drainListen` | no | address of `/envoy/drain` only, default `:8082`; separate so that a NetworkPolicy can close it to other pods (see Security) |
-| `drainTime` | no | default `30s`; must equal Envoy's `--drain-time-s`, which the workload renders from the same value |
+| `drainTime` | no | default `30s`, whole seconds up to `24h`; must equal Envoy's `--drain-time-s`, which the workload renders from the same value |
+
+- **A mistake is an error.** An unknown field, a `null`, a value outside its range, `listen` equal to `drainListen`, a signer that `trust` does not define: the agent exits with `AGENT_CONFIG`. It names the first field that it cannot read, or else every value that breaks a rule, in one line. An unknown field is no sign of a newer `gwr`, because agents are upgraded first (see Upgrades and versions). `status` is unknown until status records exist (V1) (decided, Andreas, 2026-12-28).
+- **A time** is a whole number followed by `ms`, `s`, `m` or `h`, such as `30s`.
+- **What the agent does not verify yet, it says.** `trust.verify.wasm` and keyless signers come later (spec 007). The agent accepts both and reports each as `AGENT_CONFIG` with the level warning at its start: it does not check modules, and a keyless signer makes no signature valid (decided, Andreas, 2026-12-28).
 
 Paths are fixed by convention and are the same in every pod:
 
@@ -206,7 +210,7 @@ The load grows with the number of agents, i.e. gateways × environments × repli
 
 ### Restart of Envoy
 
-Envoy reads the bootstrap and all files again when its container restarts. The agent notices the restart when `server.uptime` (documented, [statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/statistics)) is lower than at its last read, and confirms all versions again as in First apply.
+Envoy reads the bootstrap and all files again when its container restarts. It also makes its admin socket anew, so the agent notices the restart when the modification time of `admin.sock` is not the one that it saw last (tested, also for an Envoy that was killed). It then confirms all versions again as in First apply. `server.uptime` does not help: Envoy refreshes it only every 5 seconds (tested) (decided, Andreas, 2026-12-28).
 
 ### Shutdown
 
@@ -215,12 +219,15 @@ Kubernetes terminates native sidecars only after the main containers have stoppe
 **Draining** (decided, Andreas, 2026-12-22): the Envoy container's `preStop` hook is an `httpGet` on the agent's `/envoy/drain` at `drainListen`. Kubernetes runs `httpGet` hooks from the kubelet, and the hook must complete before the `TERM` signal is sent to the container (documented, [container lifecycle hooks](https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/)). Envoy Gateway uses the same pattern: its Envoy container's `preStop` is an `httpGet` on a shutdown manager in the pod (documented in source, `internal/infrastructure/kubernetes/proxy/resource.go`).
 
 1. The agent calls `POST /drain_listeners?graceful` on the admin socket. Envoy starts its drain sequence for `--drain-time-s` with `--drain-strategy` and stops its listeners at the end (documented in source v1.36.2, `listeners_handler.cc`, and [admin interface](https://www.envoyproxy.io/docs/envoy/latest/operations/admin)).
-2. From then on `/envoy/ready` answers 503, and the agent writes no more files: no bundle, no time slice, no credential change. Envoy refuses listener changes once its listeners are stopped (documented, admin interface).
+2. From then on `/envoy/ready` answers 503, and the agent writes no more files: no bundle, no time slice, no credential change. Once its listeners are stopped, Envoy still confirms a new `lds.yaml`, but it opens no listener for it (tested).
 3. The agent answers the hook with 200 after `drainTime`. The kubelet then sends `SIGTERM` to Envoy.
 
 - The endpoint is a GET, because `httpGet` hooks send GET requests. A second call during a drain does not call Envoy again and answers when the first one does.
 - `terminationGracePeriodSeconds` counts from before the hook (documented), so the workload sets it above `drainTime` plus Envoy's own shutdown, e.g. 45 seconds for a `drainTime` of 30 seconds.
-- If the admin socket does not answer, the agent answers the hook at once with 503 and logs `AGENT_ENVOY_UNAVAILABLE`; Kubernetes then stops Envoy without draining.
+- `SIGTERM` cuts the requests that still run (tested). `drainTime` must therefore cover the time until the load balancer sends no more requests, and the longest request after that (decided, Andreas, 2026-12-28).
+- The drain belongs to the Envoy that got it. If Envoy starts again in the same pod, it opens its listeners, and the agent works as before (tested) (decided, Andreas, 2026-12-28).
+- If Envoy does not run, the agent answers the hook at once with 503 and logs `AGENT_ENVOY_UNAVAILABLE`; Kubernetes then stops Envoy without draining.
+- If Envoy takes the connection and does not answer within 5 seconds, for example because it compiles modules, the agent logs `AGENT_ENVOY_UNAVAILABLE` and counts this as a drain. Envoy serves meanwhile and begins to drain as soon as it can (tested) (decided, Andreas, 2026-12-28).
 
 ## Applying a bundle
 
@@ -447,6 +454,7 @@ Alternatives considered for agent compatibility (example: backend certificates a
 - **Envoy version (proposal):** the manifest's `envoy.version` names the Envoy version the bundle was rendered and validated for (spec 005). The agent refuses a bundle for a newer minor version than its `envoy.version` with `AGENT_ENVOY_VERSION`, before it writes anything, because the bundle may use fields that this Envoy does not know. Bundles for the same or an older minor version are accepted: in the v3 API no field is ever removed, and Envoy never removes the implementation of a deprecated field (documented, [API versioning](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/API_VERSIONING.md)). Patch versions are ignored.
 - **Why the configured version:** at the first apply Envoy is not running yet, so the agent compares with `envoy.version` from its configuration. Once Envoy runs, it reads `version` from `GET /server_info` (format `<revision>/<version>/<status>/<build type>/<TLS library>`, documented in source v1.36.2, `version.cc`) and reports `AGENT_ENVOY_MISMATCH` if the minor version differs, e.g. because the image was overridden.
 - **During an Envoy upgrade,** new pods start with the bundle that is still tagged, which is older and accepted. If the new bundle is pushed too early, old pods refuse it and keep running unchanged until they are replaced.
+- **An agent without a release** is one that was built from a commit without a tag. It calls itself `dev` and refuses no bundle for `agent.minVersion` (decided, Andreas, 2026-12-28).
 - **Agent upgrades are pod rollouts.** The state lives in the pod's volume, so a new agent never reads the state of an older one. `/status`, `gwr_agent_build_info` and status records report the agent version, the formats it reads and the Envoy version, so the pipeline can see when every agent of an environment runs the new release.
 
 ## Endpoints
@@ -457,13 +465,22 @@ On `listen` (default `:8081`):
 | --- | --- | --- |
 | `/ready` | GET | 200 once the bootstrap and the first bundle are written, or the state was verified after a restart; 503 before. Startup probe of the agent |
 | `/healthz` | GET | 200 while the main loop runs. Liveness probe of the agent |
-| `/envoy/ready` | GET | 200 if Envoy's `/ready` answers 200 via the admin socket and the first bundle has been confirmed once; 503 otherwise. Readiness probe of the Envoy container (proposal) |
+| `/envoy/ready` | GET | 200 if Envoy serves requests, see below; 503 otherwise. Readiness probe of the Envoy container (decided, Andreas, 2026-12-28) |
 | `/status` | GET | status as JSON, see below |
 | `/sync` | POST | `202`; `429` within 5 seconds of the previous call |
 | `/metrics` | GET | metrics of the agent in Prometheus text format |
-| `/envoy/metrics` | GET | Envoy's metrics in Prometheus text format, see Envoy's metrics; 503 if the admin socket does not answer |
+| `/envoy/metrics` | GET | Envoy's metrics in Prometheus text format, see Envoy's metrics; 503 if the admin socket does not answer. The answer ends after one minute at the latest |
 
-`/envoy/ready` exists because the kubelet cannot reach Envoy's admin socket and because Envoy's `/ready` reports LIVE even without listeners after a rejected first LDS file. Envoy's `/ready` returns 200 only in state LIVE (documented, [admin interface](https://www.envoyproxy.io/docs/envoy/latest/operations/admin)). After the first confirmation the endpoint follows only Envoy's `/ready`, so an outage of the registry or the secret store never takes pods out of service. The Envoy container's probe targets the agent's port, which works because the containers of a pod share one network namespace (assessed).
+`/envoy/ready` exists because the kubelet cannot reach Envoy's admin socket and because Envoy's `/ready` says too little: it answers 200 in the state LIVE (documented, [admin interface](https://www.envoyproxy.io/docs/envoy/latest/operations/admin)), which an Envoy without listeners reaches as well. The Envoy container's probe targets the agent's port, which works because the containers of a pod share one network namespace (assessed). The endpoint answers 200 if all of this holds (decided, Andreas, 2026-12-28):
+
+- Envoy's `/ready` answers 200.
+- `version_text` is not empty for `lds.yaml` and for `rds/gwr---ingress.yaml`. If Envoy refuses the public listener or its routes at its start, it is LIVE, and every host gets no connection or `404` (tested). The version of `lds.yaml` is also empty if Envoy refuses only the listener of a group: the pod then stays out of service although it serves the other groups (tested). A refused route file of a group does not count.
+- Envoy has confirmed a bundle once. The state keeps this across a restart of the agent.
+- Envoy does not drain.
+
+The registry and the secret store do not count, so their outage never takes a pod out of service.
+
+**Envoy may be busy.** While it compiles new Wasm modules, it serves all requests and answers nothing on the admin socket, for 44 s in a run with one CPU (tested). Three failed probes would take the pod out of service, and all pods get a new bundle at about the same time. The agent therefore waits 500 ms for Envoy, half the limit of the probe (spec 011). If Envoy takes the connection and does not answer while a change runs, the endpoint repeats its last answer about the same start of Envoy, for at most `confirmTimeout` after Envoy's last one. At any other time no answer means 503 (decided, Andreas, 2026-12-28).
 
 ```json
 {
@@ -488,7 +505,7 @@ On `drainListen` (default `:8082`):
 
 | Path | Method | Answer |
 | --- | --- | --- |
-| `/envoy/drain` | GET | starts the drain of Envoy and answers 200 after `drainTime`, see Shutdown; 503 at once if the admin socket does not answer |
+| `/envoy/drain` | GET | starts the drain of Envoy and answers 200 after `drainTime`, see Shutdown; 503 at once if Envoy does not run |
 
 ## Metrics
 
@@ -509,13 +526,13 @@ On `drainListen` (default `:8082`):
 | `gwr_agent_registry_throttled_total` | counter | – | registry answers with `429` |
 | `gwr_agent_signature_checks_total` | counter | `class` (`bundle`, `wasm`, `state`), `result` (`valid`, `invalid`, `missing`) | signature checks (spec 007) |
 | `gwr_agent_status_records_total` | counter | `signed` (`true`, `false`), `result` (`written`, `failed`) | status records written (V1) |
-| `gwr_agent_envoy_live` | gauge | – | 1 if Envoy's `/ready` answers 200 |
+| `gwr_agent_envoy_live` | gauge | – | 1 if Envoy's `/ready` answers 200. The agent asks at every request for `/metrics`; a busy Envoy keeps its value as in Endpoints |
 
 ### Envoy's metrics
 
 Decided (Andreas, 2026-12-23): `/envoy/metrics` passes on Envoy's own statistics, because nothing outside the pod can reach the admin socket.
 
-- **Request:** `GET /stats/prometheus?usedonly` on the admin socket. The agent streams the answer unchanged and compresses it if the client accepts gzip, which Envoy does not do itself (tested with 1.40.2). It ignores query parameters of the caller. If the socket does not answer within 5 seconds, the endpoint answers 503.
+- **Request:** `GET /stats/prometheus?usedonly` on the admin socket. The agent streams the answer unchanged with its content type and compresses it if the client accepts gzip, which Envoy does not do itself (tested with 1.40.2; Prometheus 3.17 reads the result). Neither the query nor the headers of the caller reach Envoy, which would answer some `Accept` headers with protobuf (tested). If the socket does not answer within 5 seconds, the endpoint answers 503.
 - **`usedonly`** leaves out everything Envoy has not written since its start. Tested with 50 groups and 100 APIs without policies, after one request per group:
 
   | | Size | Time series | Time in Envoy |
@@ -536,8 +553,8 @@ JSON lines on standard output with time, level, code, message and, where relevan
 
 | Code | Level | Meaning | Effect |
 | --- | --- | --- | --- |
-| `AGENT_CONFIG` | error | invalid configuration | exit 1 |
-| `AGENT_BOOTSTRAP` | error | bootstrap missing, not a YAML mapping, or containing a placeholder | exit 1 |
+| `AGENT_CONFIG` | error or warning | invalid configuration, or an address that cannot be opened; as a warning, a part of `trust` that the agent does not verify yet | exit 1; the warning has no effect |
+| `AGENT_BOOTSTRAP` | error | bootstrap missing, not one YAML mapping, containing a placeholder, or not writable | exit 1 |
 | `AGENT_REGISTRY` | warning | registry unreachable, throttled (`429`) or authentication failed | retry with backoff, configuration stays |
 | `AGENT_SIGNATURE` | error or warning | bundle signature missing or invalid; error under `enforce`, warning under `warn`, also if the registry does not give the signatures (spec 007) | `enforce`: bundle refused; `warn`: applied |
 | `AGENT_ARTIFACT_SIGNATURE` | error or warning | Wasm module signature missing or invalid; level as above (V1) | `enforce`: bundle refused; `warn`: module written |
@@ -599,7 +616,7 @@ Alternatives:
 - **Tokens:** the agent is the only container that receives the ServiceAccount token, as a projected volume for Vault; the pod has `automountServiceAccountToken: false` (concept, R-14). The Vault token is kept only in memory.
 - **Untrusted until verified:** where verification is configured, the agent verifies the signature before it reads any other content of the bundle. Path rules, digests and `limits` apply in every mode. Trust comes only from the workload, never from a bundle (spec 007).
 - **File permissions:** files in `/etc/envoy/generated/` get mode 0640 and Envoy's group, directories 0750; validator data gets mode 0644, because it contains no secrets. The agent runs with Envoy's group as its primary group. UIDs and groups are in [spec 011](../011-workload/spec.md) (tested).
-- **Admin socket:** the agent uses only `GET /ready`, `GET /stats`, `GET /stats/prometheus`, `GET /server_info` and, only when `/envoy/drain` is called, `POST /drain_listeners?graceful`. It calls no other mutating endpoint and never `/config_dump`, which shows Wasm configurations including hashes (concept).
+- **Admin socket:** the agent uses only `GET /ready`, `GET /stats`, `GET /stats/prometheus`, `GET /server_info` and, only when `/envoy/drain` is called, `POST /drain_listeners?graceful`. It calls no other mutating endpoint and never `/config_dump`, which shows Wasm configurations including hashes (concept). Envoy must begin each answer within 5 seconds, and within 500 ms for a readiness check. No socket file, a refused connection and one that ends before the answer mean that Envoy does not run (tested) (decided, Andreas, 2026-12-28).
 - **Endpoints:** no value in any answer; `/sync` takes no input and is rate-limited.
 - **Status signing key:** like a credential value, it never appears in the state, a file, a log, a metric or a status record, and Envoy never sees it.
 - **Drain endpoint:** whoever reaches `/envoy/drain` can take a replica out of service. The workload therefore adds a NetworkPolicy that lets other pods reach only Envoy's listener ports and, from the monitoring system, `listen`, never `drainListen`. Traffic from the pod's own node, which carries the kubelet's hooks and probes, cannot be blocked by a NetworkPolicy (documented, [network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/), "What you can't do"), so the hook keeps working. Processes on the node itself can still reach it.
@@ -616,7 +633,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 3. A recording file writer shows the order Wasm and data, SDS, CDS, ECDS and the route files that lose no host, LDS, `rds/gwr---ingress.yaml`, the route files that lose a host, CDS without the kept clusters, removals; every write is a rename in the same directory, and no reader ever sees a partly written file.
 4. A bundle that changes only one contract rewrites exactly one RDS file; `listener_manager.lds.update_attempt` does not change.
 5. A bundle with an RDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
-6. If Envoy rejects the LDS file of the first bundle, Envoy's `/ready` returns 200 but `/envoy/ready` returns 503.
+6. If Envoy rejects `lds.yaml` or `rds/gwr---ingress.yaml` at its start, Envoy's `/ready` returns 200 but `/envoy/ready` returns 503.
 7. A group removed in a new bundle: the RDS file of its HCM is deleted only after LDS is confirmed; a Wasm module or a validator data directory is deleted only once the applied bundle does not list it.
 8. Changing a client's hash in the store changes the RDS file of the group within `refreshInterval` plus confirmation; no other file is written and Envoy does not restart. With `sha256Previous` set, requests with the old and the new secret succeed.
 9. With the secret store unreachable, no file changes, `AGENT_SECRET_STORE` is reported, and the gateway keeps serving; when the store is back, the pending bundle is applied.
@@ -634,7 +651,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 21. Status records (V1): after an apply, the status repository holds a tag `<environment>-<digest>-applied-<pod>`; `push --wait --min-agents 2` succeeds once two pods report `applied` and fails when one reports `rejected`.
 22. Signatures: the agent meets acceptance criteria 2, 3, 4, 6 and 10 of spec 007 (modes `enforce`, `warn` and `off`, no referrers request without `trust`, Wasm module signatures, stored signature after a restart).
 23. Signed status records (V1): with `status.signingKey`, the record's tag appears only after its signature referrer exists, and the signature verifies offline with the environment's public key. With the key missing from the store, the record is written unsigned, `AGENT_STATUS_SIGN` is reported, and `gwr_agent_status_records_total{signed="false"}` increases.
-24. Draining: `GET /envoy/drain` calls `POST /drain_listeners?graceful` on the admin socket exactly once, `/envoy/ready` then answers 503, the hook is answered after `drainTime`, and the recording file writer shows no write afterwards, also when a new bundle or a time slice boundary arrives. A second call during the drain does not reach Envoy. With the admin socket gone, the endpoint answers 503 at once.
+24. Draining: `GET /envoy/drain` calls `POST /drain_listeners?graceful` on the admin socket exactly once, `/envoy/ready` then answers 503, the hook is answered after `drainTime`, and the recording file writer shows no write afterwards, also when a new bundle or a time slice boundary arrives. A second call during the drain does not reach Envoy. With the admin socket gone, the endpoint answers 503 at once. If Envoy starts again, `/envoy/ready` answers 200 and the agent writes again.
 25. Agent version: an agent 0.2.0 applies a bundle with `agent.minVersion: 0.1.0` or `0.2.0` and refuses one with `0.3.0` with `AGENT_VERSION`; nothing is written, the status record reports `rejected`, and afterwards the agent still switches the time slices of the applied bundle, refreshes credentials and applies the next valid bundle. A bundle with an unknown manifest field is applied and reports `AGENT_FORMAT_UNKNOWN_FIELD` with the field path. An unknown `formatVersion` is refused with `AGENT_FORMAT`. Every release keeps the bundles of its acceptance tests as golden inputs; the agent of every later release applies them and writes byte-identical files for Envoy. `gwr` 0.4.0 rendering for a gateway whose `Gateway.spec.agent.image` is 0.3.0 reports `BUNDLE_AGENT_BEHIND`.
 26. Envoy version: with `envoy.version: 1.40.2`, bundles for `1.40.0` and `1.40.1` are applied, a bundle for `1.41.0` is refused with `AGENT_ENVOY_VERSION` before any file is written, also at the first apply while Envoy is not running. A fake admin server reporting `.../1.41.1/Clean/RELEASE/BoringSSL` in `server_info` leads to `AGENT_ENVOY_MISMATCH`.
 27. Certificates: with a store value whose key does not match the certificate, the bundle is refused with `AGENT_CREDENTIAL_MALFORMED`. With a matching pair, the SDS file holds both PEM strings, `gwr_agent_certificate_expiry_timestamp_seconds` equals the leaf's `notAfter`, and a new pair in the store rewrites only that SDS file within `refreshInterval`. Certificate and key always come from one read of the store, also when the value changes between two refreshes. A directory with `tls.crt` and `tls.key` under the `file` store gives the same result.

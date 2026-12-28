@@ -7,6 +7,7 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/gateway"
+	"github.com/andreaseri/gatewright/internal/imageref"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
 )
@@ -261,7 +262,7 @@ func gatewayRepositoryDuplicate(ix *index.Index, _ *index.RuleContext) []finding
 	var out []finding.Finding
 	for i, u := range uses {
 		for _, e := range uses[:i] {
-			if gateway.Covers(e.repository, u.repository) || gateway.Covers(u.repository, e.repository) {
+			if imageref.Covers(e.repository, u.repository) || imageref.Covers(u.repository, e.repository) {
 				f, other := message(u, e), message(e, u)
 				f.Other = &other
 				out = append(out, f)

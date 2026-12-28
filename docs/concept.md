@@ -1039,7 +1039,7 @@ spec:
     - name: envoy
       image: envoyproxy/envoy:v1.40.2
       args: ["--drain-time-s", "30", ...]
-      readinessProbe:                # served by the agent (proposal, spec 004)
+      readinessProbe:                # served by the agent (spec 004)
         httpGet: { path: /envoy/ready, port: 8081 }
       lifecycle:
         preStop:                     # drain before SIGTERM (spec 004)
@@ -1054,7 +1054,7 @@ spec:
 
 Native sidecars are enabled by default from Kubernetes 1.29. Separate containers keep the Vault token away from Envoy: whoever executes code in Envoy through a flaw in a Wasm filter cannot reach the token.
 
-Envoy's readiness is checked through the agent (proposal). The kubelet cannot reach the admin socket, and Envoy reports itself ready even without listeners if it rejects the first LDS file at startup (documented in the source, `lds_api.cc`). The agent's `/envoy/ready` returns 200 only once Envoy is ready and has confirmed the first bundle; after that it follows only Envoy, so an outage of registry or Vault never takes pods out of service.
+Envoy's readiness is checked through the agent (decided, Andreas, 2026-12-28). The kubelet cannot reach the admin socket, and Envoy reports itself ready even if it refused the listeners or the public routes at its start (tested). The agent's `/envoy/ready` returns 200 only if Envoy is ready, has both, and has once confirmed a bundle. Registry and Vault do not count, so their outage never takes pods out of service.
 
 Envoy's metrics take the same way (decided, Andreas, 2026-12-23): the agent's `/envoy/metrics` passes on the statistics of the admin interface in Prometheus format, per group and per backend. Without it nobody outside the pod could read them.
 
@@ -1633,6 +1633,7 @@ gatewright/
 │   ├── outdir/                   # writes into a new or empty directory and undoes it (spec 003)
 │   ├── bundle/                   # bundle format, OCI push and pull, signatures
 │   ├── agent/                    # sync loop, file writer, admin socket (spec 004)
+│   ├── imageref/                 # names of images and the sources that cover them, for gwr and the agent
 │   ├── secrets/                  # secret store clients: file, environment, Vault
 │   ├── workload/                 # workload render and verify, Envoy bootstrap template
 │   ├── policylog/                # document and log lines of custom policies, and their common test (spec 003)

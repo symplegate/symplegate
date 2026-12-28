@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +21,8 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"oras.land/oras-go/v2/registry/remote"
 	"oras.land/oras-go/v2/registry/remote/auth"
+
+	"github.com/andreaseri/gatewright/internal/imageref"
 )
 
 // maxManifest is the longest manifest that the client reads to compare it.
@@ -33,20 +34,6 @@ type Repository struct {
 	repo  *remote.Repository
 	cred  *Credentials
 	sleep func(context.Context, time.Duration) error
-}
-
-// form is that of Gateway.spec.bundle.repository (spec 011), with a host.
-var form = regexp.MustCompile(`^([A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[-A-Za-z0-9]*[A-Za-z0-9])?)*)(?::([0-9]+))?/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$`)
-
-// Valid reports whether a text names a repository with its host. As for Docker
-// and cosign, a first segment without a dot or a port is no host.
-func Valid(name string) bool {
-	m := form.FindStringSubmatch(name)
-	if m == nil || m[2] == "" && !strings.Contains(m[1], ".") && m[1] != "localhost" {
-		return false
-	}
-	port, err := strconv.ParseUint(m[2], 10, 16)
-	return m[2] == "" || err == nil && port > 0
 }
 
 // Open returns the repository with a valid name. It sends nothing.
@@ -121,10 +108,7 @@ func (r *Repository) send(ctx context.Context, method, kind, ref string) (*http.
 const manifestTypes = "application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json, " +
 	"application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json"
 
-var (
-	validDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	validTag    = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`)
-)
+var validDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 // get reads a content. It does so without oras-go, which needs headers that a
 // registry may leave out, and which asks a second time if they are missing.
@@ -133,7 +117,7 @@ func (r *Repository) get(ctx context.Context, kind, ref string, limit int64) ([]
 	switch {
 	case byDigest && !validDigest.MatchString(ref):
 		return nil, ErrDigest
-	case !byDigest && !validTag.MatchString(ref):
+	case !byDigest && !imageref.ValidTag(ref):
 		return nil, ErrNotFound
 	}
 	resp, err := r.send(ctx, http.MethodGet, kind, ref)

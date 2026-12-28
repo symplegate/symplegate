@@ -10,7 +10,6 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -21,6 +20,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
 	"github.com/andreaseri/gatewright/internal/bundle/push"
 	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/andreaseri/gatewright/internal/imageref"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/registry"
 	"github.com/andreaseri/gatewright/internal/report"
@@ -72,9 +72,6 @@ func newPushCommand() *cobra.Command {
 	return cmd
 }
 
-// validTag is the form of a tag in a registry.
-var validTag = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`)
-
 // options checks the command line in the order of spec 005, Command: gwr push.
 func (fl pushFlags) options() (write reportWriter, inputs []load.Input, err error) {
 	if write, err = reportFormat(fl.format, "gwr push"); err != nil {
@@ -83,7 +80,7 @@ func (fl pushFlags) options() (write reportWriter, inputs []load.Input, err erro
 	switch {
 	case !fl.given("to"):
 		return nil, nil, errors.New("--to is required: name the repository")
-	case !registry.Valid(fl.to):
+	case !imageref.Valid(fl.to):
 		return nil, nil, errors.New("invalid value for --to: want <host>[:<port>]/<path> without a tag or a login")
 	}
 	if inputs, err = parseInputs(fl.platforms, fl.sources); err != nil {
@@ -94,7 +91,7 @@ func (fl pushFlags) options() (write reportWriter, inputs []load.Input, err erro
 		return nil, nil, errors.New("--platform is given without --existing")
 	case !existing && fl.given("source"):
 		return nil, nil, errors.New("--source is given without --existing")
-	case existing && !validTag.MatchString(fl.existing):
+	case existing && !imageref.ValidTag(fl.existing):
 		return nil, nil, errors.New("invalid value for --existing: want a tag")
 	case existing && fl.given("hold"):
 		return nil, nil, errors.New("--hold is given with --existing")
