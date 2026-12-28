@@ -120,7 +120,7 @@ A problem that gwr reports: a code such as `CONTRACT_PLAN`, a severity, the file
 
 ## Gateway
 
-An Envoy proxy that receives the requests of clients and passes them to the backends of the APIs it serves. The platform team describes each gateway in a resource of the kind `Gateway`. See [gwr gateway list](/reference/cli/gwr-gateway-list/).
+An Envoy proxy that receives the requests of clients and passes them to the backends of the APIs it serves. The platform team describes each gateway in a resource of the kind `Gateway`. See [Gateways and workloads](/docs/concepts/gateways/) and [Gateway](/reference/resources/gateway/).
 
 ## Group
 
@@ -157,6 +157,10 @@ A key and a value under `labels` of an API, such as `exposure: partner`, that se
 ## Label definition
 
 A resource of the kind `LabelDefinition` that lists the allowed values of a label. It can require every API to set the label. A label without one takes any value. See [Restrict labels](/docs/guides/platform/labels/) and [LabelDefinition](/reference/resources/label-definition/).
+
+## Local service
+
+A service that runs the code of a policy in a container of its own, in the pod of a gateway, such as a check of request bodies. Its definition has a `local` block with image and digest. See [Gateways and workloads](/docs/concepts/gateways/#what-runs-in-the-pod).
 
 ## Level
 
@@ -285,3 +289,7 @@ A period in which the policies and contracts of an environment stay the same. Th
 ## Version
 
 The version of a policy definition, `MAJOR.MINOR.PATCH` in `metadata.version`, such as `1.3.0`. The reference `gwr-jwt@1` takes the highest version 1.x, and `gwr-jwt@1.2.3` exactly that one. The version of an API is part of its name. An incompatible version is an API of its own, such as `invoices-v2`. gwr puts the version into the built-in label `gatewright.org/version`: `v2` for `invoices-v2`, `v1` for a name without suffix. See [Policies](/docs/concepts/policies/).
+
+## Workload
+
+What a cluster runs for one bundle of a gateway: the pod with Envoy, the agent and the local services, and around it a ServiceAccount, a Service and a NetworkPolicy. gwr workload render writes it from the platform. See [Gateways and workloads](/docs/concepts/gateways/) and [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).

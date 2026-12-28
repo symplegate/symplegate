@@ -1,0 +1,1 @@
+gwr: --bundle is required: gateway main has the bundles finance, sales

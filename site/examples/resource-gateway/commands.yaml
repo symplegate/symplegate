@@ -1,0 +1,7 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: finance
+    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "containers", "-o", "finance.yaml"]
+  - name: sales
+    args: ["workload", "render", "--platform", "platform/", "--env", "test", "--bundle", "sales", "--format", "containers", "-o", "sales.yaml"]

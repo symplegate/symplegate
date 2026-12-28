@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales/orders
+spec:
+  apis:
+    orders:
+      description: Place and track orders
+      host: orders.example.com
+      upstream: https://orders.backend.example.com
+      labels:
+        exposure: external
+  clients:
+    orders-app: {}

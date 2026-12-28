@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: body-check
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    capabilities: [reads-body, can-reject]
+    configSchema:
+      type: object
+  implementation:
+    type: extProc
+    service: body-check-1-0-0
+    local:
+      image: registry.example.com/gatewright/policies/body-check:1.0.0
+      digest: sha256:6b9aa90000000000000000000000000000000000000000000000000000000000
+      resources:
+        memory: 256Mi
+    needs: [requestHeaders, requestBody]
+    timeout: 5s
+    onFailure: deny

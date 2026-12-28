@@ -1,0 +1,3 @@
+platform/gateways/edge.yaml:9:3: error GATEWAY_BUNDLE_MISSING bundles: no bundle contains group "support", of which the gateway serves an API (in prod, test)
+platform/gateways/edge.yaml:15:16: warning GATEWAY_BUNDLE_OVERLAP bundles.orders.groups[0]: the APIs of group "sales/orders" are in several bundles: orders, sales (in prod, test)
+1 error, 1 warning in 8 files
