@@ -11,7 +11,7 @@ Run gwr workload render once per bundle and apply what it writes. The pods then 
 - A gateway in the platform. See [Define gateways](/docs/guides/platform/gateways/).
 - A cluster with Kubernetes 1.29 or newer. The local services and the agent run as sidecars, which Kubernetes starts by default from 1.29 on.
 - A namespace for the gateways. The pods meet the Pod Security Standard `restricted`, so the namespace may enforce it.
-- The bundle in the registry, pushed by your pipeline with gwr push. Until it is there, the pods wait.
+- The bundle in the registry, pushed by your pipeline with [gwr push](/reference/cli/gwr-push/). Until it is there, the pods wait.
 
 ## Steps
 

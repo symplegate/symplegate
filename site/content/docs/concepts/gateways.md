@@ -71,4 +71,4 @@ Each container runs as a user of its own, with a read-only root file system, no 
 
 ## Related pages
 
-{{< next-steps "docs/guides/platform/gateways" "docs/guides/platform/deploy-kubernetes" "reference/resources/gateway" >}}
+{{< next-steps "docs/guides/platform/gateways" "docs/guides/platform/deploy-kubernetes" "reference/resources/gateway" "docs/concepts/delivery" >}}
