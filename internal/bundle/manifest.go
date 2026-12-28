@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"maps"
@@ -181,6 +182,9 @@ func (m *Manifest) Encode() []byte {
 // sorted: the agent ignores them, gwr does not accept them. Neither the form
 // of the JSON nor what the fields hold is checked here.
 func Decode(data []byte) (m *Manifest, unknown []string, err error) {
+	if !few(data) {
+		return nil, nil, fmt.Errorf("it has more than %d names and values", maxValues)
+	}
 	tree, err := decode(data)
 	if err != nil {
 		return nil, nil, err
@@ -234,6 +238,28 @@ func decode(data []byte) (tree any, err error) {
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.UseNumber()
 	return tree, d.Decode(&tree)
+}
+
+// maxValues is the most names and values that a manifest may have. One that gwr
+// writes stays far below it at MaxManifest. In memory each can need a hundred
+// times its text.
+const maxValues = 1_000_000
+
+// few reports whether JSON has no more than maxValues before its first mistake.
+func few(data []byte) bool {
+	d := jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	for n := 0; ; {
+		t, err := d.ReadToken()
+		if err != nil {
+			return true // or its end
+		}
+		if k := t.Kind(); k != '}' && k != ']' {
+			n++
+		}
+		if n > maxValues {
+			return false
+		}
+	}
 }
 
 // complete gives every list that is null its entries, none, and removes every

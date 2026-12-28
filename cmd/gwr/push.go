@@ -229,7 +229,7 @@ func (p *pushing) open(dir string) (err error) {
 	if err != nil {
 		return fmt.Errorf("cannot read %s: %w", auth, err)
 	}
-	p.Repository, err = registry.Open(p.to, cred)
+	p.Repository, err = registry.Open(p.to, cred, registry.Options{})
 	return err
 }
 

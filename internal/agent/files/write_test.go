@@ -3,6 +3,8 @@
 package files
 
 import (
+	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,25 +15,27 @@ import (
 func TestWrite(t *testing.T) {
 	old := syscall.Umask(0o077)
 	defer syscall.Umask(old)
-	dir := t.TempDir()
-	path := filepath.Join(dir, "a.yaml")
-	check := func(want string, mode fs.FileMode) {
+	v := Volume{Dir: filepath.Join(t.TempDir(), "etc", "volume"), Mode: Mode, DirMode: DirMode}
+	path := filepath.Join(v.Dir, "a", "b", "c.yaml")
+	check := func(want string) {
 		t.Helper()
 		data, err := os.ReadFile(path)
 		if err != nil || string(data) != want {
 			t.Errorf("got %q, %v, want %q", data, err, want)
 		}
-		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != mode {
-			t.Errorf("mode %v, %v, want %v", info.Mode(), err, mode)
+		for name, mode := range map[string]fs.FileMode{path: 0o640, filepath.Dir(path): 0o750, filepath.Join(v.Dir, "a"): 0o750, v.Dir: 0o750, filepath.Dir(v.Dir): 0o750} {
+			if info, err := os.Stat(name); err != nil || info.Mode().Perm() != mode {
+				t.Errorf("%s: mode %v, %v, want %v", name, info.Mode(), err, mode)
+			}
 		}
-		if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		if entries, _ := os.ReadDir(v.Dir); len(entries) != 1 {
 			t.Errorf("files %v", entries)
 		}
 	}
-	if err := Write(path, []byte("one"), Mode); err != nil {
+	if err := v.Write("a/b/c.yaml", Bytes([]byte("one"))); err != nil {
 		t.Fatal(err)
 	}
-	check("one", 0o640)
+	check("one")
 
 	// A reader keeps the file that it has opened, and what a crash left behind,
 	// with rights of its own, is replaced.
@@ -40,58 +44,57 @@ func TestWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	if err := os.WriteFile(filepath.Join(dir, temporary), []byte("a longer rest"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(v.Dir, temporary), []byte("a longer rest"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := Write(path, []byte("two"), 0o644); err != nil {
+	if err := v.Write("a/b/c.yaml", Bytes([]byte("two"))); err != nil {
 		t.Fatal(err)
 	}
-	check("two", 0o644)
+	check("two")
 	b := make([]byte, 10)
 	if n, _ := reader.Read(b); string(b[:n]) != "one" {
 		t.Errorf("the reader has %q", b[:n])
 	}
 }
 
-func TestMakeDir(t *testing.T) {
-	old := syscall.Umask(0o077)
-	defer syscall.Umask(old)
-	root := t.TempDir()
-	if err := os.Chmod(root, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	for range 2 {
-		if err := MakeDir(filepath.Join(root, "a/b/c")); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for path, want := range map[string]fs.FileMode{"": 0o700, "a": 0o750, "a/b": 0o750, "a/b/c": 0o750} {
-		if info, err := os.Stat(filepath.Join(root, path)); err != nil || info.Mode().Perm() != want {
-			t.Errorf("%s: %v, %v, want %v", path, info.Mode(), err, want)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(root, "file"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := MakeDir(filepath.Join(root, "file/a/b")); err == nil {
-		t.Error("made below a file")
-	}
-}
-
-// A write that fails leaves the old file and nothing else.
+// A write that fails leaves the old file and nothing else, and its error tells
+// the volume from whoever writes.
 func TestWriteFails(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "a.yaml")
-	if err := os.MkdirAll(filepath.Join(path, "x"), 0o755); err != nil {
+	v := Volume{Dir: t.TempDir(), Mode: Mode, DirMode: DirMode}
+	if err := v.Write("file", Bytes([]byte("old"))); err != nil {
 		t.Fatal(err)
 	}
-	if err := Write(path, []byte("one"), Mode); err == nil {
-		t.Error("a directory was replaced")
+	if err := os.MkdirAll(filepath.Join(v.Dir, "directory", "x"), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
-		t.Errorf("files %v", entries)
-	}
-	if err := Write(filepath.Join(dir, "none", "a.yaml"), nil, Mode); err == nil {
-		t.Error("written into a directory that does not exist")
+	stop := errors.New("stop")
+	for _, c := range []struct {
+		name, path string
+		content    func(io.Writer) error
+		volume     error // nil if the error is that of the content
+	}{
+		{"the content ends early", "file", func(w io.Writer) error { _, _ = w.Write([]byte("ne")); return stop }, nil},
+		{"a directory has the name", "directory", Bytes(nil), syscall.EEXIST},
+		{"a file stands where a directory has to be", "file/x/y", Bytes(nil), syscall.ENOTDIR},
+		{"the file is closed", "file", func(w io.Writer) error {
+			_ = w.(*writer).f.Close()
+			_, _ = w.Write([]byte("new"))
+			return stop
+		}, os.ErrClosed},
+	} {
+		err := v.Write(c.path, c.content)
+		own := (*Error)(nil)
+		if c.volume == nil && err != stop || c.volume != nil && (!errors.As(err, &own) || !errors.Is(err, c.volume)) {
+			t.Errorf("%s: got %v", c.name, err)
+		}
+		if own != nil && errors.As(err, new(*fs.PathError)) {
+			t.Errorf("%s: %v holds a path", c.name, err)
+		}
+		if data, err := os.ReadFile(filepath.Join(v.Dir, "file")); string(data) != "old" {
+			t.Errorf("%s: the file holds %q, %v", c.name, data, err)
+		}
+		if entries, _ := os.ReadDir(v.Dir); len(entries) != 2 {
+			t.Errorf("%s: files %v", c.name, entries)
+		}
 	}
 }

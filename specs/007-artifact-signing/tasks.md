@@ -16,7 +16,7 @@ The MVP part of this spec has no milestone of its own. The trust configuration c
 - [x] Test helper: sign fixtures with the `cosign` CLI in a pinned version, or with test code that writes the same bundles (test code only)
 - [x] Verify the Sigstore bundle of an OCI artifact against a public key, offline: envelope, statement, predicate type and digest of the subject; ECDSA P-256 and P-384, RSA
 - [x] Read signature referrers from a registry, with and without the referrers API
-- [ ] Read signature referrers from an OCI image layout (with spec 004)
+- [x] Read signature referrers from an OCI image layout (with spec 004)
 - [x] Interoperability tests: signed with `cosign` 3, once per key type, verified by the code that `gwr` and the agent share (`make cosign`)
 
 ## Push (spec 005)
@@ -31,10 +31,10 @@ The first three are tasks of spec 005 as well; tick them in both lists.
 
 ## Agent (spec 004)
 
-- [ ] Bundle verification with modes `enforce`, `warn`, `off`; `AGENT_SIGNATURE`; metric `gwr_agent_signature_checks_total`
+- [x] Bundle verification with modes `enforce`, `warn`, `off`; `AGENT_SIGNATURE`; metric `gwr_agent_signature_checks_total`
 - [ ] Signature stored in the state, verified after a restart; `AGENT_STATE_SIGNATURE`
 - [ ] Wasm module verification with cache per digest and trust hash; `AGENT_ARTIFACT_SIGNATURE` (V1)
-- [ ] Limits for referrers: count and size
+- [x] Limits for referrers: count and size
 
 ## V1
 

@@ -57,7 +57,7 @@ envoy-validate:
 e2e: go-version
 	@sh scripts/e2e.sh
 
-# Signs bundles with cosign and lets gwr verify them. It needs the binary in
+# Signs bundles with cosign and lets gwr and the agent verify them. It needs the binary in
 # $COSIGN, or downloads the pinned release.
 cosign: go-version
 	@sh scripts/cosign.sh

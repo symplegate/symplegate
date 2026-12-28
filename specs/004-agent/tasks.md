@@ -15,10 +15,10 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 ## Bundle source
 
-- [ ] Resolve the environment tag by HEAD request; registry auth file; `allowedSources`; `AGENT_REGISTRY`, `AGENT_SOURCE`
-- [ ] Local OCI image layout as source (`bundle.layout`)
+- [x] Resolve the environment tag by HEAD request; registry auth file; `allowedSources`; `AGENT_REGISTRY`, `AGENT_SOURCE`
+- [x] Local OCI image layout as source (`bundle.layout`)
 - [ ] Checks of spec 005 steps 1 to 6 with the agent's status codes; `limits` while unpacking
-- [ ] Bundle signatures per `trust.verify.bundle`: `enforce`, `warn`, `off`, no referrers request without trust; also for `bundle.layout`; `AGENT_SIGNATURE`, `gwr_agent_signature_checks_total`
+- [x] Bundle signatures per `trust.verify.bundle`: `enforce`, `warn`, `off`, no referrers request without trust; also for `bundle.layout`; `AGENT_SIGNATURE`, `gwr_agent_signature_checks_total`
 - [ ] Store the valid signature in the state and verify it after a container restart; `AGENT_STATE_SIGNATURE`
 - [ ] Wasm module signatures per `trust.verify.wasm`, cached per digest (V1); `AGENT_ARTIFACT_SIGNATURE`
 
@@ -43,7 +43,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 ## Upgrades and versions
 
-- [ ] Own version and supported `formatVersion`s compiled in; `agent.minVersion` check with `AGENT_VERSION`; unknown fields ignored with `AGENT_FORMAT_UNKNOWN_FIELD`; `AGENT_FORMAT` for unknown format versions
+- [x] Own version and supported `formatVersion`s compiled in; `agent.minVersion` check with `AGENT_VERSION`; unknown fields ignored with `AGENT_FORMAT_UNKNOWN_FIELD`; `AGENT_FORMAT` for unknown format versions
 - [ ] `envoy.version` check before writing; `server_info` version parsing; `AGENT_ENVOY_VERSION`, `AGENT_ENVOY_MISMATCH`
 - [ ] Agent version, formats and Envoy version in `/status`, `gwr_agent_build_info` and status records
 - [ ] Golden bundles of every release as test inputs; later agents must write byte-identical files for them

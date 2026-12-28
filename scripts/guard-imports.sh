@@ -101,8 +101,8 @@ report "internal/bundle/sign depends on:" "$(go list -deps -f '{{if not .Standar
 agent="$own/(cmd/gwr-agent|internal/(agent|secrets|registry|bundle|canonical|imageref|trust|version)(/.*)?)"
 for t in linux/amd64 linux/arm64 darwin/arm64; do
 	export GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0
-	report "for $t the agent depends on a package that starts programs:" "$(go list -deps ./cmd/gwr-agent | grep -x -E 'os/exec|plugin' || true)"
-	report "for $t the agent depends on:" "$(go list -deps ./cmd/gwr-agent | grep -E "^$own/|/go-control-plane|google\.golang\.org/grpc" | grep -v -x -E "$agent" || true)"
+	report "for $t the agent depends on a package that starts programs:" "$(go list -deps ./cmd/gwr-agent ./internal/agent/... | grep -x -E 'os/exec|plugin' || true)"
+	report "for $t the agent depends on:" "$(go list -deps ./cmd/gwr-agent ./internal/agent/... | grep -E "^$own/|/go-control-plane|google\.golang\.org/grpc" | grep -v -x -E "$agent" || true)"
 	go build -o bin/guard/gwr-agent ./cmd/gwr-agent
 	unset GOOS GOARCH CGO_ENABLED
 	report "the agent for $t can start a program:" "$(links bin/guard/gwr-agent "$starts")"

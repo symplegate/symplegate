@@ -9,7 +9,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"sync/atomic"
 	"time"
@@ -78,11 +77,8 @@ func Run(ctx context.Context, o Options) error {
 	}
 	a := &Agent{config: c, report: report, envoy: envoy.New(o.Root + envoy.Socket)}
 
-	generated := o.Root + Generated
-	if err := files.MakeDir(generated); err != nil {
-		return fail(status.Bootstrap, "the bootstrap cannot be written", err)
-	}
-	if err := files.Write(filepath.Join(generated, "bootstrap.yaml"), []byte(o.Bootstrap), files.Mode); err != nil {
+	generated := files.Volume{Dir: o.Root + Generated, Mode: files.Mode, DirMode: files.DirMode}
+	if err := generated.Write("bootstrap.yaml", files.Bytes([]byte(o.Bootstrap))); err != nil {
 		return fail(status.Bootstrap, "the bootstrap cannot be written", err)
 	}
 

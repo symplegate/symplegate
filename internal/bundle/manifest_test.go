@@ -1,6 +1,8 @@
 package bundle
 
 import (
+	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -64,6 +66,13 @@ func TestDecode(t *testing.T) {
 	} {
 		if m, _, err := Decode([]byte(data)); err == nil || err.Error() != want || m != nil {
 			t.Errorf("%s: %v, want %s", data, err, want)
+		}
+	}
+	// The object, two names, a number and a list are five of them.
+	for n, want := range map[int]string{maxValues - 5: "", maxValues - 4: "it has more than 1000000 names and values"} {
+		_, _, err := Decode([]byte(`{"formatVersion":1,"x":[` + strings.Repeat("0,", n-1) + `0]}`))
+		if got := fmt.Sprint(err); got != cmp.Or(want, "<nil>") {
+			t.Errorf("%d values: %s", n, got)
 		}
 	}
 }

@@ -22,6 +22,8 @@ type Problem struct {
 	// Err is why the source did not give the signatures, a reason that Text
 	// leaves out: only the source can put it into words without a secret.
 	Err error
+	// Checked says how many signatures were looked at, 0 if there is none.
+	Checked int
 	// Refused is false under warn: the artifact is used all the same.
 	Refused bool
 }
@@ -46,7 +48,7 @@ func (c Class) Check(ctx context.Context, src Source, name, digest string) (*Pro
 		names = append(names, s.Name)
 	}
 	by := strings.Join(append(names, c.Keyless...), " or ")
-	p := &Problem{Refused: c.Mode != "warn"}
+	p := &Problem{Checked: found.Checked, Refused: c.Mode != "warn"}
 	if found.Checked == 0 {
 		p.Text = fmt.Sprintf("%s has no signature; it needs one from %s for %s", name, by, digest)
 	} else {

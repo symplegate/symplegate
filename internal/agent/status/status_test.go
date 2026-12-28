@@ -2,6 +2,7 @@ package status
 
 import (
 	"bytes"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -42,6 +43,13 @@ func TestReport(t *testing.T) {
 		if !strings.Contains(got.Body.String(), "\n"+line+"\n") {
 			t.Errorf("no line %s in\n%s", line, got.Body)
 		}
+	}
+	// Whoever pushes a bundle can choose a part of a text.
+	log.Reset()
+	long := strings.Repeat("x", 1999) + "é" + "y"
+	r.Info(long, "file", long, "short", long[:2000])
+	if cut := long[:1999] + " ..."; log.String() != fmt.Sprintf(`{"time":"2027-06-01T00:00:00.000005Z","level":"info","message":%q,"file":%q,"short":%q}`+"\n", cut, cut, long[:1999]+"\ufffd") {
+		t.Errorf("got\n%s", log.String())
 	}
 	if got := (&Problem{Code: Config, Text: "x"}).Error(); got != "AGENT_CONFIG: x" {
 		t.Error(got)

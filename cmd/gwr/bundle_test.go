@@ -100,7 +100,7 @@ func TestBundleGolden(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s: tag %q: %v", r.name(), tag, err)
 			}
-			read, err := ocilayout.Unpack(p.Layer, bundle.MaxBytes, bundle.MaxFiles)
+			read, err := ocilayout.Unpack(bytes.NewReader(p.Layer), bundle.MaxBytes, bundle.MaxFiles)
 			if err != nil {
 				t.Fatalf("%s: %v", r.name(), err)
 			}

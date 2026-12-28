@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -34,10 +35,23 @@ type Repository struct {
 	repo  *remote.Repository
 	cred  *Credentials
 	sleep func(context.Context, time.Duration) error
+	opt   Options
+}
+
+// Options are what the agent needs; gwr sets none of it.
+type Options struct {
+	// CAs are certificates in PEM that count besides those of the system.
+	CAs []byte
+	// Pull asks for no more than the right to pull. Some token services refuse
+	// everything if somebody without a login also asks for the right to push.
+	Pull bool
+	// Once repeats no step: the caller waits by its own rules. A host that asks
+	// to wait then gives a BusyError.
+	Once bool
 }
 
 // Open returns the repository with a valid name. It sends nothing.
-func Open(name string, cred *Credentials) (*Repository, error) {
+func Open(name string, cred *Credentials, opt Options) (*Repository, error) {
 	repo, err := remote.NewRepository(name)
 	if err != nil {
 		return nil, err
@@ -49,12 +63,37 @@ func Open(name string, cred *Credentials) (*Repository, error) {
 			return nil, err
 		}
 	}
-	repo.Client = client(repo.Reference.Host(), repo.Reference.Repository, repo.PlainHTTP, cred)
-	r := &Repository{repo, cred, sleep}
+	roots, err := Roots(opt.CAs)
+	if err != nil {
+		return nil, err
+	}
+	repo.Client = client(repo.Reference.Host(), repo.Reference.Repository, repo.PlainHTTP, cred, roots)
+	r := &Repository{repo, cred, sleep, opt}
 	if Testing.Sleep != nil {
 		r.sleep = Testing.Sleep
 	}
 	return r, nil
+}
+
+// Roots returns the CA certificates that count: those of the system and, in PEM,
+// more. It returns nil if there are no more.
+func Roots(more []byte) (*x509.CertPool, error) {
+	pool := Testing.RootCAs
+	if len(more) == 0 {
+		return pool, nil
+	}
+	if pool != nil {
+		pool = pool.Clone()
+	} else {
+		var err error
+		if pool, err = x509.SystemCertPool(); err != nil {
+			return nil, refused("the CA certificates of the system cannot be read")
+		}
+	}
+	if !pool.AppendCertsFromPEM(more) {
+		return nil, refused("there is no CA certificate in PEM")
+	}
+	return pool, nil
 }
 
 // Digest returns the digest of a content.
@@ -72,6 +111,74 @@ func (r *Repository) Manifest(ctx context.Context, ref string, limit int64) (dat
 
 func (r *Repository) manifest(ctx context.Context, ref string, limit int64) ([]byte, error) {
 	return r.get(ctx, "manifests", ref, limit)
+}
+
+// Resolve returns the digest of what a tag names. It asks with HEAD, and reads
+// the manifest only if the answer does not say its digest.
+func (r *Repository) Resolve(ctx context.Context, tag string) (digest string, err error) {
+	if !imageref.ValidTag(tag) {
+		return "", ErrNotFound
+	}
+	err = r.try(ctx, func(ctx context.Context, _ *note, _ bool) error {
+		resp, err := r.send(ctx, http.MethodHead, "manifests", tag)
+		if err != nil {
+			return err
+		}
+		resp.Body.Close()
+		digest = resp.Header.Get("Docker-Content-Digest")
+		switch s := resp.StatusCode; {
+		case s == http.StatusNotFound:
+			return ErrNotFound
+		case s == http.StatusOK && validDigest.MatchString(digest):
+			return nil
+		case s != http.StatusOK && s != http.StatusMethodNotAllowed:
+			return r.answered(s, "")
+		}
+		data, err := r.manifest(ctx, tag, maxManifest)
+		digest = Digest(data)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	return digest, nil
+}
+
+// Download writes the blob with a digest to w while it arrives. An error of w
+// comes back as it is. After an error w holds a part of the blob, more than
+// limit allows or another content, so Download never tries again.
+func (r *Repository) Download(ctx context.Context, digest string, limit int64, w io.Writer) error {
+	if !validDigest.MatchString(digest) {
+		return ErrDigest
+	}
+	once := *r
+	once.opt.Once = true
+	return once.try(ctx, func(ctx context.Context, _ *note, _ bool) error {
+		resp, err := r.send(ctx, http.MethodGet, "blobs", digest)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		switch s := resp.StatusCode; {
+		case s == http.StatusNotFound:
+			return ErrNotFound
+		case s != http.StatusOK:
+			return r.answered(s, codeOf(resp))
+		case resp.ContentLength > limit:
+			return ErrLimit
+		}
+		sum := sha256.New()
+		n, err := io.Copy(io.MultiWriter(w, sum), io.LimitReader(resp.Body, limit+1))
+		switch {
+		case err != nil:
+			return err
+		case n > limit:
+			return ErrLimit
+		case fmt.Sprintf("sha256:%x", sum.Sum(nil)) != digest:
+			return ErrDigest
+		}
+		return nil
+	})
 }
 
 // Blob returns the blob with a digest, or ErrLimit if it is longer than limit.
@@ -139,9 +246,12 @@ func (r *Repository) get(ctx context.Context, kind, ref string, limit int64) ([]
 	switch {
 	case kind == "manifests" && !isJSON(resp.Header.Get("Content-Type")) && digest != ref && digest != named:
 		return nil, errInvalid // such as the page of a login
+	case byDigest && digest == ref: // whatever the header says
+	case validDigest.MatchString(named) && digest != named && byDigest:
+		return nil, errDamaged
 	case validDigest.MatchString(named) && digest != named:
 		return nil, errChanged
-	case byDigest && digest != ref:
+	case byDigest:
 		return nil, ErrDigest
 	}
 	return data, nil
@@ -237,12 +347,16 @@ func (r *Repository) Tag(ctx context.Context, tag, mediaType string, data []byte
 	return err
 }
 
-// try runs a step, and up to five times more while the registry is busy or
-// does not answer. A step that is tried again looks first what is there,
+// try runs a step, and unless Once up to five times more while the registry is
+// busy or does not answer. A step that is tried again looks first what is there,
 // because an attempt without an answer can have worked.
 func (r *Repository) try(ctx context.Context, step func(ctx context.Context, n *note, again bool) error) error {
 	// One token for everything that a run does.
-	ctx = auth.AppendRepositoryScope(ctx, r.repo.Reference, auth.ActionPull, auth.ActionPush)
+	actions := []string{auth.ActionPull, auth.ActionPush}
+	if r.opt.Pull {
+		actions = actions[:1]
+	}
+	ctx = auth.AppendRepositoryScope(ctx, r.repo.Reference, actions...)
 	for i, wait := 0, time.Second; ; i, wait = i+1, wait*2 {
 		n := new(note)
 		err := step(context.WithValue(ctx, noteKey{}, n), n, i > 0)
@@ -253,6 +367,12 @@ func (r *Repository) try(ctx context.Context, step func(ctx context.Context, n *
 			return errTime
 		case ctx.Err() != nil:
 			return errCanceled
+		case r.opt.Once:
+			after := max(0, n.asked)
+			if n.status == http.StatusTooManyRequests || n.status == http.StatusServiceUnavailable && after > 0 {
+				return &BusyError{err, n.status == http.StatusTooManyRequests, after}
+			}
+			return err
 		case i == 5 || !r.fault(err).again || r.sleep(ctx, max(wait, n.asked)) != nil:
 			return err
 		}
