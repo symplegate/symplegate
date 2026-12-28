@@ -1,0 +1,13 @@
+{
+  "findings": [],
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "files": 1
+  },
+  "digest": "sha256:aa5f5b96a19d1f3b6dad354401801189fe2b576dd84562b3a371b2e89312b230",
+  "tags": [
+    "prod-3f2c1ab9e0d4",
+    "prod"
+  ]
+}

@@ -16,8 +16,8 @@ Today gwr checks a configuration, writes the files for Envoy and uploads them to
 | [gwr explain](/reference/cli/gwr-explain/) | Shows the policies of an API on each route and where each one comes from, or the APIs that a binding matches. |
 | gwr render | Writes the configuration of one gateway in one environment as files for Envoy, without secrets. |
 | [gwr gateway list](/reference/cli/gwr-gateway-list/) | Lists the gateways per environment, and with `--format json` the hosts they serve. |
-| gwr bundle | Packs the files of gwr render into a bundle, an OCI image layout. |
-| gwr push | Uploads a bundle to an OCI registry and moves the tag of its environment to it. With `--existing`, it checks the signature of a bundle that is already there and then moves the tag to it. |
+| [gwr bundle](/reference/cli/gwr-bundle/) | Packs the files of gwr render into a bundle, an OCI image layout. |
+| [gwr push](/reference/cli/gwr-push/) | Uploads a bundle to an OCI registry and moves the tag of its environment to it. With `--existing`, it moves the tag to a bundle that is already there, such as an earlier one for a rollback, and first checks its signature if the environment asks for one. |
 | [gwr workload render](/reference/cli/gwr-workload-render/) | Writes the workload of one bundle of a gateway for Kubernetes: its containers, as Helm values, as a Kustomize patch or as complete manifests. |
 | [gwr schema export](/reference/cli/gwr-schema-export/) | Writes the JSON Schemas of the kinds into a directory, for editors and other tools. |
 

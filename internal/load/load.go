@@ -19,7 +19,7 @@ import (
 // The codes of the load stage (spec 001, Loading and schema; Groups).
 var (
 	CodeLoadYAML      = finding.Define("LOAD_YAML", finding.Error, "A file of resources is no valid YAML, uses YAML that gwr does not accept, such as anchors, or holds no document although an input or `-f` names it.")
-	CodeLoadName      = finding.Define("LOAD_NAME", finding.Error, "A name breaks the rules for names, or the name of an environment ends like the tag of a bundle.")
+	CodeLoadName      = finding.Define("LOAD_NAME", finding.Error, "A name breaks the rules for names, or the name of an environment ends like an immutable tag.")
 	CodeLoadDuplicate = finding.Define("LOAD_DUPLICATE", finding.Error, "Two resources among the inputs have the same identity.")
 	CodeSourceKind    = finding.Define("SOURCE_KIND", finding.Error, "A source holds a platform resource, which gwr accepts only from a platform input.")
 	CodeSourceGroup   = finding.Define("SOURCE_GROUP", finding.Error, "A bound source holds a resource of a group that is neither the group of the source nor below it.")
@@ -754,7 +754,7 @@ func (l *loader) checkNames() {
 				} else if !model.ValidName(name) {
 					add(n, "metadata.name: %q is not a valid name (%s)", name, nameRule)
 				} else if r.Kind == model.KindEnvironment && bundle.LikeTag(name) {
-					add(n, `metadata.name: %q ends like the tag of a bundle, with "-" and 12 characters 0-9 and a-f`, name)
+					add(n, `metadata.name: %q ends like an immutable tag, with "-" and 12 characters 0-9 and a-f`, name)
 				}
 			}
 		}

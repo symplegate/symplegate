@@ -1,0 +1,26 @@
+commands:
+  - name: validate-3f2c1ab9
+    args: ["validate", "--platform", "3f2c1ab9/platform/", "--source", "3f2c1ab9/groups/"]
+  - name: validate-8d41c07b
+    args: ["validate", "--platform", "8d41c07b/platform/", "--source", "8d41c07b/groups/"]
+  - name: render-3f2c1ab9
+    args: ["render", "--platform", "3f2c1ab9/platform/", "--source", "3f2c1ab9/groups/", "--gateway", "main", "--env", "prod", "--now", "2027-01-15", "-o", "out/"]
+  - name: bundle-3f2c1ab9
+    args: ["bundle", "out/", "--revision", "3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2", "-o", "bundle/"]
+    in: render-3f2c1ab9
+  - name: push-3f2c1ab9
+    args: ["push", "bundle/", "--to", "registry.example.com/gateway/bundles/main"]
+    in: bundle-3f2c1ab9
+  - name: render-8d41c07b
+    args: ["render", "--platform", "8d41c07b/platform/", "--source", "8d41c07b/groups/", "--gateway", "main", "--env", "prod", "--now", "2027-01-20", "-o", "out/"]
+  - name: bundle-8d41c07b
+    args: ["bundle", "out/", "--revision", "8d41c07b5e2f9a3c6d1e0b7f4a2c9e58d3b6a1f0", "-o", "bundle/"]
+    in: render-8d41c07b
+  - name: push-8d41c07b
+    args: ["push", "bundle/", "--to", "registry.example.com/gateway/bundles/main"]
+    in: bundle-8d41c07b
+  - name: rollback
+    args: ["push", "--existing", "prod-3f2c1ab9e0d4", "--to", "registry.example.com/gateway/bundles/main", "--platform", "8d41c07b/platform/"]
+  - name: rollback-whole-hash
+    args: ["push", "--existing", "prod-3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2", "--to", "registry.example.com/gateway/bundles/main", "--platform", "8d41c07b/platform/"]
+    exit: 2

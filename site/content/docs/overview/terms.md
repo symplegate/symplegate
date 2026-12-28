@@ -8,7 +8,7 @@ This page defines the words that Gatewright and these pages use. Each term has o
 
 ## Agent
 
-The program that runs next to Envoy in every pod of a gateway. It loads the bundle of its environment from the registry, inserts the secrets and gives the files to Envoy. See [Agent](/reference/agent/).
+The program that runs next to Envoy in every pod of a gateway. It loads the bundle of its environment from the registry, inserts the secrets and gives the files to Envoy. See [Agent](/reference/agent/) and [From Git to the gateway](/docs/concepts/delivery/#apply).
 
 ## API
 
@@ -32,7 +32,7 @@ A rule that requires, forbids or moves policies for every API that its selector 
 
 ## Bundle
 
-The part of a gateway's APIs that gwr render writes in one run, for one environment. A gateway without `bundles` has one bundle with all the APIs that it serves. gwr bundle packs the rendered directory as an OCI image layout. gwr push uploads the bundle to a registry and moves the [tag](#tag) of its environment to it. The [agent](#agent) loads it. See [gwr gateway list](/reference/cli/gwr-gateway-list/).
+The part of a gateway's APIs that gwr render writes in one run, for one environment. A gateway without `bundles` has one bundle with all the APIs that it serves. [gwr bundle](/reference/cli/gwr-bundle/) packs the rendered directory as an OCI image layout. [gwr push](/reference/cli/gwr-push/) uploads the bundle to a registry and moves the [tag](#tag) of its environment to it. The [agent](#agent) loads it. See [Bundle format](/reference/bundle/), [From Git to the gateway](/docs/concepts/delivery/) and [gwr gateway list](/reference/cli/gwr-gateway-list/).
 
 ## Capability
 
@@ -86,6 +86,10 @@ A policy that your organization builds itself, as a Wasm module or a service, an
 
 A file that a resource names by its path, such as an OpenAPI document. gwr reads it because a resource names it. gwr warns about a YAML file below an input that nothing names (`FILE_UNUSED`). See [Configuration and inputs](/docs/concepts/configuration/).
 
+## Digest
+
+The name of a bundle by its content: `sha256:` and 64 hexadecimal characters. The image of a Wasm module or a service has a digest too. Unlike a [tag](#tag), a digest never names other content. gwr bundle prints the digest of a bundle, gwr push uploads the bundle under it, and the [agent](#agent) shows it in `/status`. See [Bundle format](/reference/bundle/#digest).
+
 ## Direction
 
 Where a policy runs: on the request, on the response, or on both. A policy definition states its directions. A policy entry can limit a policy to some of them. See [Policies](/docs/concepts/policies/).
@@ -137,6 +141,10 @@ The DNS name under which clients reach an API, such as `invoices.example.com`. N
 ## Identity
 
 What tells two resources apart: `kind` and `metadata.name`, plus `metadata.version` for a policy definition; `metadata.group` and `metadata.environment` for an override; `client` and `api` for a contract. gwr reads it from the content, never from the file name. gwr reports two resources with one identity as `LOAD_DUPLICATE`. See [Configuration and inputs](/docs/concepts/configuration/).
+
+## Immutable tag
+
+The tag that names one bundle for good, such as `prod-3f2c1ab9e0d4`: the environment, a hyphen and the first 12 characters of the [revision](#revision). gwr push sets it before the [tag](#tag) of the environment and never moves it. To roll back, gwr push `--existing` moves the tag of the environment back to the bundle of an earlier immutable tag. See [Bundle format](/reference/bundle/#tags) and [Roll back a change](/docs/guides/platform/rollback/).
 
 ## Input
 
@@ -214,9 +222,17 @@ Someone who builds a custom policy and writes its policy definition. See [Write 
 
 One use of a policy in a list: under `policies` of an API or a route, under `require` of a binding, or as the `replacement` of an exemption. It names a definition with `ref` and its settings with `config`, or a named policy with `policy`. See [Policies](/docs/concepts/policies/).
 
+## Preview
+
+A bundle that gwr render writes for part of the configuration, with `--group`, `--changed-files`, `-f` or `--context platform`. Its manifest has `partial: true`, and the summary lines of gwr render and gwr bundle say `partial`. gwr push and the [agent](#agent) refuse it, because the agent replaces the whole configuration. See [Bundle format](/reference/bundle/#manifest).
+
 ## Rate limit
 
 The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy `gwr-contract-rate-limit` applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
+
+## Receipt
+
+The file `push-receipt.json` that gwr push writes when it moves the [tag](#tag) of an environment. It records which bundle the environment got: the repository, the [digest](#digest), both tags, the gateway, the bundle if the gateway has `bundles`, the environment, the [revision](#revision) and the time. It is not part of the bundle. See [gwr push](/reference/cli/gwr-push/#receipt).
 
 ## Reference
 
@@ -228,7 +244,7 @@ The date for which gwr checks and resolves the configuration: today in UTC, or t
 
 ## Render
 
-`gwr render` turns the configuration of one gateway in one environment into files for Envoy. See [How it works](/docs/overview/how-it-works/#render).
+`gwr render` turns the configuration of one gateway in one environment into files for Envoy. See [How it works](/docs/overview/how-it-works/#render) and [From Git to the gateway](/docs/concepts/delivery/#render).
 
 ## Resolution
 
@@ -237,6 +253,10 @@ What gwr computes for every environment, API and route: which policies apply, in
 ## Resource
 
 One YAML document with `apiVersion: gatewright.org/v1alpha1`, a `kind` and its `spec`. A file can hold several, separated by `---`. See [Configuration and inputs](/docs/concepts/configuration/) and [Resources](/reference/resources/).
+
+## Revision
+
+The hash of the Git commit that was rendered. The pipeline passes it to gwr bundle with `--revision`. The manifest of the bundle and the [receipt](#receipt) hold it, and the [agent](#agent) shows it in `/status`. See [gwr bundle](/reference/cli/gwr-bundle/#pass-the-whole-revision).
 
 ## Route
 
@@ -272,7 +292,7 @@ A policy that Gatewright provides, such as `gwr-jwt` or `gwr-rate-limit`. Your p
 
 ## Tag
 
-The name in the registry that marks the current bundle of an environment, such as `prod`. gwr push moves it to a new bundle, and the [agent](#agent) follows it. See [Agent](/reference/agent/).
+The name in the registry that marks the current bundle of an environment, such as `prod`. gwr push moves it to a new bundle, and the [agent](#agent) follows it. Each bundle also keeps an [immutable tag](#immutable-tag), which never moves. See [gwr push](/reference/cli/gwr-push/), [Bundle format](/reference/bundle/#tags) and [Agent](/reference/agent/).
 
 ## Tighten
 
@@ -280,7 +300,7 @@ To make a setting stricter than a higher level set it, such as a lower rate limi
 
 ## Time slice
 
-A period in which the policies and contracts of an environment stay the same. The next one starts when a contract or an exemption expires, or after the last day of an API with `afterSunset: gone`. gwr validate checks every slice from the reference date on. gwr explain lists the changes at later dates. The [agent](#agent) begins the next slice by itself. See [Contracts and plans](/docs/concepts/contracts-and-plans/#time-slices) and [See which policies apply to an API](/docs/guides/api-teams/explain-policies/).
+A period in which the policies and contracts of an environment stay the same. The next one starts when a contract or an exemption expires, or after the last day of an API with `afterSunset: gone`. gwr validate checks every slice from the reference date on. gwr explain lists the changes at later dates. A bundle holds every later slice, and the [agent](#agent) begins the next one by itself. See [Contracts and plans](/docs/concepts/contracts-and-plans/#time-slices), [See which policies apply to an API](/docs/guides/api-teams/explain-policies/) and [Bundle format](/reference/bundle/#time-slices).
 
 ## Validate
 

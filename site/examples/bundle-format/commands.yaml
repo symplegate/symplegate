@@ -1,0 +1,5 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-15"]
+  - name: render
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "prod", "--now", "2027-01-15", "-o", "out/"]

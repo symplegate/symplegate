@@ -69,4 +69,4 @@ A client changes its secret without an outage, because the store can hold two ha
 
 ## Related pages
 
-{{< next-steps "docs/concepts/environments" "docs/guides/operations/status-and-health" "reference/agent" "reference/resources/environment" >}}
+{{< next-steps "docs/concepts/environments" "docs/guides/operations/status-and-health" "reference/agent" "reference/resources/environment" "reference/bundle" >}}

@@ -32,7 +32,7 @@ The type of the secret store decides which other fields it takes:
 
 Every credential path in groups and policies is relative to `pathPrefix`, so the same path works in every environment. gwr never connects to the store.
 
-`trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form. gwr push `--existing` checks the signature of a bundle against it. Today gwr and the agent accept only signers with a public key.
+`trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form. [gwr push](/reference/cli/gwr-push/#push-a-bundle-that-needs-a-signature) `--existing` checks the signature of a bundle against it. Today gwr and the agent accept only signers with a public key.
 
 The agent does not read this resource. gwr workload render copies `secretStore` and `trust` into its [settings](/reference/agent/#settings), so a change here needs new pods. Without `trust` the agent checks no signature.
 
@@ -44,7 +44,7 @@ gwr validate reports these codes for an environment. Any resource can also get `
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
-| `LOAD_NAME` | error | `metadata.name` is not a valid name, or it ends like the tag of a bundle: `-` and 12 characters from `0-9` and `a-f`. |
+| `LOAD_NAME` | error | `metadata.name` is not a valid name, or it ends like the [immutable tag](/reference/bundle/#tags) of a bundle: `-` and 12 characters from `0-9` and `a-f`. |
 | `LOAD_DUPLICATE` | error | Another environment has the same name. |
 | `SOURCE_KIND` | error | A source holds the environment; only a platform input may. |
 | `TRUST_SIGNER_INVALID` | error | A signer has both or neither of `publicKey` and `keyless`, a `publicKey` that is no supported public key, both or neither of `subject` and `subjectRegexp`, a `subjectRegexp` that does not compile or does not run from `^` to `$`, or the name of another signer. |

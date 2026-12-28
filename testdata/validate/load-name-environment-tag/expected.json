@@ -6,7 +6,7 @@
       "file": "platform/environments/prod.yaml",
       "line": 4,
       "column": 9,
-      "message": "metadata.name: \"prod-3f2c1ab9e0d4\" ends like the tag of a bundle, with \"-\" and 12 characters 0-9 and a-f"
+      "message": "metadata.name: \"prod-3f2c1ab9e0d4\" ends like an immutable tag, with \"-\" and 12 characters 0-9 and a-f"
     }
   ],
   "summary": {
