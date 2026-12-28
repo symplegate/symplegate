@@ -9,7 +9,7 @@ Ask the agent which bundle a gateway runs, whether it is the latest one, and whe
 ## What you need
 
 - Access to port 8081 of the pod, for example with `kubectl port-forward`. The commands below expect it at `localhost:8081`.
-- The digest of the bundle that should run. gwr push prints it.
+- The [digest](/docs/overview/terms/#digest) of the bundle that should run. [gwr push](/reference/cli/gwr-push/) prints it.
 
 ## Steps
 
@@ -75,7 +75,7 @@ curl http://localhost:8081/status
 
 - **`inSync`** is `true` if Envoy runs the bundle that the [tag](/docs/overview/terms/#tag) of this environment names, in the current [time slice](/docs/overview/terms/#time-slice). Here it is `false`.
 - **`desired`** is the bundle that the tag names. Its digest must be the one that gwr push printed. While the registry does not answer, `desired` is the bundle that the tag named last.
-- **`applied`** is the bundle that Envoy runs. Its `revision` is the Git commit that the pipeline gave gwr bundle.
+- **`applied`** is the bundle that Envoy runs. Its `revision` is the Git commit that the pipeline gave [gwr bundle](/reference/cli/gwr-bundle/).
 - **`lastError`** is the last code that the agent reported, even if the problem is over or concerns something else. Here the new bundle has no valid signature, so the gateway keeps the previous one. The [reference](/reference/agent/#status-codes) lists every code.
 - **`nextSlice`** says when the configuration changes next by itself: a contract or an exemption expires, or an API with [`afterSunset: gone`](/reference/resources/group/#spec-apis-name-lifecycle) has passed its last day.
 
@@ -124,4 +124,4 @@ An outage of the registry or of the secret store does not change this answer, be
 
 ## Related pages
 
-{{< next-steps "docs/guides/operations/troubleshooting" "docs/guides/operations/metrics" "reference/agent" >}}
+{{< next-steps "docs/guides/operations/troubleshooting" "docs/guides/operations/metrics" "reference/agent" "docs/concepts/delivery" >}}

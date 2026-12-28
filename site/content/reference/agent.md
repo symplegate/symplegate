@@ -4,7 +4,7 @@ description: "Settings, endpoints and metrics of the agent."
 weight: 7
 ---
 
-The agent, the program `gwr-agent`, runs next to Envoy in every pod of a gateway. [Install gwr](/docs/get-started/install/) shows how to build it. The agent loads the bundle that the [tag](/docs/overview/terms/#tag) of its environment names, inserts the secrets and writes the files for Envoy. If Envoy refuses the new files, the agent goes back to the previous ones.
+The agent, the program `gwr-agent`, runs next to Envoy in every pod of a gateway. [Install gwr](/docs/get-started/install/) shows how to build it. The agent loads the [bundle](/docs/overview/terms/#bundle) that the [tag](/docs/overview/terms/#tag) of its environment names, inserts the secrets and writes the files for Envoy. If Envoy refuses the new files, the agent goes back to the previous ones.
 
 ## Settings
 
@@ -44,7 +44,7 @@ An example of `GWR_AGENT_CONFIG`:
 | `gateway`, `environment` | yes | | The gateway and the environment that the agent serves. It refuses a bundle for another one. |
 | `envoy.version` | yes | | The version of Envoy in the pod, such as `1.40.2`. |
 | `bundle.repository` | one of the two | | The repository with the bundles of this gateway. |
-| `bundle.layout` | one of the two | | A directory with an OCI image layout instead of a registry, such as gwr bundle writes. The agent then takes the Wasm modules from it too. gwr bundle does not put them there, so copy each one with `oras cp <image>@<digest> --to-oci-layout <directory>`. |
+| `bundle.layout` | one of the two | | A directory with an OCI image layout instead of a registry, such as [gwr bundle](/reference/cli/gwr-bundle/) writes. The agent then takes the Wasm modules from it too. gwr bundle does not put them there, so copy each one with `oras cp <image>@<digest> --to-oci-layout <directory>`. |
 | `bundle.name` | no | | The name of the bundle, if the gateway has several. |
 | `bundle.tag` | no | the environment | The tag that names the current bundle. |
 | `bundle.pollInterval` | no | `30s` | How often the agent looks at the tag, from `5s` to `24h`. |
@@ -161,7 +161,7 @@ The agent does not try a refused bundle again until the tag names another one, u
 | `AGENT_SIGNATURE` | error, warning | The bundle lacks a valid signature. As a warning: `trust` only warns. | It refuses the bundle and looks for a signature that comes later. After a warning, it applies the bundle. |
 | `AGENT_TARGET` | error | The bundle is for another gateway, bundle or environment. | It refuses the bundle. |
 | `AGENT_PARTIAL` | error | The bundle holds only a part of the APIs, from a run of gwr render for a preview. | It refuses the bundle. |
-| `AGENT_FORMAT` | error | The tag names something that is no bundle, its `bundle.json` is invalid, or it has a format that the agent does not know. | It refuses the bundle. |
+| `AGENT_FORMAT` | error | The tag names something that is no bundle, its [`bundle.json`](/reference/bundle/#manifest) is invalid, or it has a format that the agent does not know. | It refuses the bundle. |
 | `AGENT_FORMAT_UNKNOWN_FIELD` | warning | The manifest has a field that the agent does not know. | It ignores the field and applies the bundle. |
 | `AGENT_VERSION` | error | The bundle needs a newer agent. | It refuses the bundle. |
 | `AGENT_ENVOY_VERSION` | error | The bundle was rendered for a newer minor version of Envoy than `envoy.version`. | It refuses the bundle. |
@@ -194,4 +194,4 @@ The agent does not try a refused bundle again until the tag names another one, u
 
 ## Related pages
 
-{{< next-steps "docs/guides/operations/status-and-health" "docs/guides/operations/troubleshooting" "docs/concepts/credentials" "reference/resources/environment" >}}
+{{< next-steps "docs/guides/operations/status-and-health" "docs/guides/operations/troubleshooting" "docs/concepts/delivery" "reference/bundle" "docs/concepts/credentials" "reference/resources/environment" >}}

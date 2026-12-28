@@ -31,7 +31,7 @@ If `/ready` answers `200`, the agent has written its files, and Envoy does not s
 
 Compare `desired` and `applied` in `/status`.
 
-- **`desired` is the old bundle.** Either the tag still names it: look at the last step of your pipeline, because gwr push has to move the tag of the environment. Or the agent does not reach the registry: its log then has `AGENT_REGISTRY`.
+- **`desired` is the old bundle.** Either the tag still names it: look at the last step of your pipeline, because [gwr push](/reference/cli/gwr-push/) has to move the tag of the environment. Or the agent does not reach the registry: its log then has `AGENT_REGISTRY`.
 - **`desired` is the new bundle and `applied` the old one.** If `envoy.live` is `false`, the new bundle waits for Envoy: read the log of `envoy`. Otherwise the agent or Envoy refused it, or the secret store does not answer. Search the log of the agent for the digest of `desired`: the agent reports a cause once and not with every try.
 - **Both are the new bundle, and `inSync` is `false`.** If `envoy.live` is `false`, Envoy does not run or is not ready, and its log says why. Otherwise the agent could not apply the current time slice (`AGENT_SLICE_REJECTED`), or it is repairing a file (`AGENT_DRIFT`).
 
@@ -39,7 +39,7 @@ After an outage of the registry or of the secret store, the agent tries again by
 
 | Code | Cause | What to do |
 | --- | --- | --- |
-| `AGENT_SIGNATURE` | No signer from `trust` in the settings of the agent has signed the bundle. | Check the step of your pipeline that signs. A signature that comes late still counts. |
+| `AGENT_SIGNATURE` | No signer from `trust` in the settings of the agent has signed the bundle. | Check the [step of your pipeline that signs](/reference/cli/gwr-push/#push-a-bundle-that-needs-a-signature). A signature that comes late still counts. |
 | `AGENT_TARGET` | The bundle was rendered for another gateway or environment. | Render and push it for this one. |
 | `AGENT_VERSION` | The bundle needs a newer agent. | Upgrade the agent. |
 | `AGENT_ENVOY_VERSION` | The bundle was rendered for a newer Envoy than the setting `envoy.version` names. | Upgrade Envoy and raise `envoy.version`. |
@@ -92,4 +92,4 @@ The agent compares the files of Envoy once a minute with what it wrote, writes b
 
 ## Related pages
 
-{{< next-steps "docs/guides/operations/status-and-health" "docs/guides/operations/logs" "reference/agent" >}}
+{{< next-steps "docs/guides/operations/status-and-health" "docs/guides/operations/logs" "reference/agent" "docs/guides/platform/rollback" >}}

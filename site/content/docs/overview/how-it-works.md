@@ -52,7 +52,7 @@ For each line, the pipeline runs gwr render. gwr render first repeats the checks
 
 {{< output "how-it-works/render" >}}
 
-The files hold no secrets. gwr bundle packs them into a [bundle](/docs/overview/terms/#bundle). gwr push uploads it to a registry and moves the [tag](/docs/overview/terms/#tag) of the environment to it.
+The files hold no secrets. [gwr bundle](/reference/cli/gwr-bundle/) packs them into a [bundle](/docs/overview/terms/#bundle). [gwr push](/reference/cli/gwr-push/) uploads it to a registry and moves the [tag](/docs/overview/terms/#tag) of the environment to it.
 
 ## Apply
 
@@ -60,4 +60,4 @@ In every pod of a gateway, an agent runs next to Envoy. It looks at the tag of i
 
 ## Related pages
 
-{{< next-steps "docs/get-started/first-configuration" "docs/guides/platform/configuration-repository" "docs/guides/operations/status-and-health" "reference/cli/gwr-validate" >}}
+{{< next-steps "docs/get-started/first-configuration" "docs/guides/platform/configuration-repository" "docs/concepts/delivery" "docs/guides/operations/status-and-health" "reference/cli/gwr-validate" >}}

@@ -85,4 +85,4 @@ An empty list would look like success, and a pipeline would deliver nothing. So 
 
 ## See also
 
-{{< next-steps "reference/cli/gwr-validate" "docs/concepts/environments" "docs/overview/how-it-works" >}}
+{{< next-steps "reference/cli/gwr-validate" "docs/concepts/environments" "docs/overview/how-it-works" "docs/concepts/delivery" >}}

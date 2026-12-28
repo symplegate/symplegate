@@ -48,4 +48,4 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 
 ## Documentation
 
-- [ ] Its pages on the documentation site (spec 012): Bundle format, `gwr bundle`, `gwr push`, From Git to the gateway, Roll back a change
+- [x] Its pages on the documentation site (spec 012): Bundle format, `gwr bundle`, `gwr push`, From Git to the gateway, Roll back a change
