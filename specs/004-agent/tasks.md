@@ -24,12 +24,12 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 ## Credentials
 
-- [ ] `Store` interface; `file` and `env` stores
-- [ ] Expected value formats; `AGENT_CREDENTIAL_MISSING`, `AGENT_CREDENTIAL_MALFORMED`, `AGENT_SECRET_STORE`
-- [ ] Missing client credentials: empty list only for that client, never on an unreachable store (decided, open question 2)
-- [ ] `vault` store in the MVP: Kubernetes login before a run, KV version 2, mount from the first segment of `pathPrefix` (decided, open questions 3 and 6)
-- [ ] Pinned credential versions: read on bundle load and `/sync` only, and again with every refresh while they are missing
-- [ ] Certificates (S-07): formats `pem-certificate` and `pem-private-key`, one read per path and version, PEM and key checks, `AGENT_CERTIFICATE_EXPIRED`, expiry metric; `file` store reads a directory as one field per file (`tls.crt`, `tls.key`)
+- [x] `Store` interface; `file` and `env` stores
+- [x] Expected value formats; `AGENT_CREDENTIAL_MISSING`, `AGENT_CREDENTIAL_MALFORMED`, `AGENT_SECRET_STORE`
+- [x] Missing client credentials: empty list only for that client, never on an unreachable store (decided, open question 2)
+- [x] `vault` store in the MVP: Kubernetes login before a run, KV version 2, mount from the first segment of `pathPrefix` (decided, open questions 3 and 6)
+- [x] Pinned credential versions: read on bundle load and `/sync` only, and again with every refresh while they are missing
+- [x] Certificates (S-07): formats `pem-certificate` and `pem-private-key`, one read per path and version, PEM and key checks, `AGENT_CERTIFICATE_EXPIRED`, expiry metric; `file` store reads a directory as one field per file (`tls.crt`, `tls.key`)
 
 ## Apply
 

@@ -25,6 +25,18 @@ const (
 	CertificatesHeaders
 )
 
+// String says what is wrong. It quotes nothing of the file.
+func (p CertificatesProblem) String() string {
+	return [...]string{
+		CertificatesOK:      "it holds certificates",
+		CertificatesNone:    "it holds no PEM block",
+		CertificatesBroken:  "it holds a PEM block that does not start, does not end or cannot be read",
+		CertificatesType:    "it holds a PEM block of another type than CERTIFICATE",
+		CertificatesInvalid: "it holds a certificate that cannot be parsed",
+		CertificatesHeaders: "it holds a certificate with header lines",
+	}[p]
+}
+
 // CheckCertificates checks a file of CA certificates (spec 011, Findings):
 // one or more PEM blocks, each of type CERTIFICATE with one X.509
 // certificate, and other text between them. Whether a certificate has

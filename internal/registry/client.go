@@ -57,7 +57,7 @@ func client(host, repository string, plain bool, cred *Credentials, roots *x509.
 	t.OnProxyConnectResponse = func(ctx context.Context, _ *url.URL, _ *http.Request, resp *http.Response) error {
 		if resp.StatusCode != http.StatusOK {
 			w := wayOf(ctx)
-			w.asked.Store(int64(retryAfter(resp.Header.Get("Retry-After"))))
+			w.asked.Store(int64(RetryAfter(resp.Header.Get("Retry-After"))))
 			w.status.Store(int32(resp.StatusCode))
 			return answered("the proxy", resp.StatusCode, "")
 		}
@@ -245,7 +245,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	resp.Body = &body{resp.Body, moves, end, func(err error) error { return lost(ctx, from.name, err) }}
-	n.asked = retryAfter(resp.Header.Get("Retry-After"))
+	n.asked = RetryAfter(resp.Header.Get("Retry-After"))
 	s := resp.StatusCode
 	n.status = s
 	n.moved = sets && !(s >= 300 && s < 500 || s == http.StatusNotImplemented)
@@ -451,8 +451,9 @@ func port(u *url.URL) string {
 // of a request that leaves the registry.
 func redirect(*http.Request, []*http.Request) error { return nil }
 
-// retryAfter returns the time that a header asks for, 0 if it asks for none.
-func retryAfter(v string) time.Duration {
+// RetryAfter returns the time that the header Retry-After asks for, 0 or less if
+// it asks for none.
+func RetryAfter(v string) time.Duration {
 	s, err := strconv.ParseUint(v, 10, 31)
 	if err == nil {
 		return time.Duration(s) * time.Second

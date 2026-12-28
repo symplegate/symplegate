@@ -76,7 +76,7 @@ levels:
     type:
     - text: string
     required: false
-    description: The path below which the secrets lie in a vault or file store, such as kv/gateway. Every credential path in groups and policies is relative to it.
+    description: 'The path below which the secrets lie: in a vault store the mount and what follows, such as kv/gateway, in a file store an absolute path. Every credential path in groups and policies is relative to it.'
 - path: spec.secretStore.auth
   fields:
   - name: method
@@ -94,6 +94,11 @@ levels:
     - text: string
     required: false
     description: The audience of the token for the login to Vault. Without it, the token has the default audience of the cluster.
+  - name: mount
+    type:
+    - text: string
+    required: false
+    description: The path where Vault has the login method. Default kubernetes.
 - path: spec.trust
   fields:
   - name: signers

@@ -98,6 +98,16 @@ func local(path string) bool {
 	return true
 }
 
+// maxCredentialPath is the most characters that the path of a credential has.
+const maxCredentialPath = 1024
+
+// ValidCredentialPath reports whether a text has the form of a path in a secret
+// store (spec 001, Environment): it stays below the prefix of the store, and no
+// store refuses its characters.
+func ValidCredentialPath(path string) bool {
+	return len(path) <= maxCredentialPath && local(path) && !strings.ContainsFunc(path, func(r rune) bool { return r > unicode.MaxASCII })
+}
+
 // ValidRevision reports whether a text is the hash of a commit as Git writes
 // it, whole or shortened to 12 characters or more.
 func ValidRevision(s string) bool { return validRevision.MatchString(s) }
@@ -347,7 +357,7 @@ func (c *checker) parts() {
 		if i > 0 && c.m.Credentials[i-1].ID >= s.ID {
 			c.add(KindFormat, "credentials: %q is not in order", s.ID)
 		}
-		if !placeholderID.MatchString(s.ID) || s.Path == "" || s.Version != nil && *s.Version < 1 || !knownFormat(s.Format) {
+		if !placeholderID.MatchString(s.ID) || !ValidCredentialPath(s.Path) || s.Version != nil && *s.Version < 1 || !knownFormat(s.Format) {
 			c.add(KindFormat, "credentials: %q has an invalid value", s.ID)
 		}
 	}

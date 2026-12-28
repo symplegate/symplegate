@@ -40,7 +40,7 @@ func TestAllFields(t *testing.T) {
 		"bundle":         map[string]any{"name": "finance", "repository": "registry.internal:5000/bundles/main/finance", "tag": "Prod_1", "pollInterval": "10s"},
 		"registry":       map[string]any{"authFile": "/var/run/secrets/gwr/registry/config.json", "allowedSources": []any{"registry.internal"}},
 		"caBundle":       certificate,
-		"secretStore":    map[string]any{"type": "vault", "address": "https://vault.internal:8200", "auth": map[string]any{"method": "kubernetes", "role": "gateway-agent", "audience": "vault"}, "pathPrefix": "kv/gateway"},
+		"secretStore":    map[string]any{"type": "vault", "address": "https://vault.internal:8200", "auth": map[string]any{"method": "kubernetes", "role": "gateway-agent", "audience": "vault", "mount": "clusters/one"}, "pathPrefix": "kv/gateway"},
 		"credentials":    map[string]any{"refreshInterval": "24h"},
 		"confirmTimeout": "1500ms",
 		"limits":         map[string]any{"bundleBytes": 1000, "files": 10, "wasmBytes": 2000},
@@ -50,7 +50,7 @@ func TestAllFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.Bundle.Name != "finance" || c.Bundle.Tag != "Prod_1" || time.Duration(c.Bundle.PollInterval) != 10*time.Second || c.CABundle != certificate ||
-		c.SecretStore.Auth.Role != "gateway-agent" || c.SecretStore.PathPrefix != "kv/gateway" || time.Duration(c.Credentials.RefreshInterval) != 24*time.Hour ||
+		c.SecretStore.Auth.Role != "gateway-agent" || c.SecretStore.Auth.Mount != "clusters/one" || c.SecretStore.PathPrefix != "kv/gateway" || time.Duration(c.Credentials.RefreshInterval) != 24*time.Hour ||
 		time.Duration(c.ConfirmTimeout) != 1500*time.Millisecond || c.Limits.BundleBytes != 1000 || c.Limits.Files != 10 || c.Limits.WasmBytes != 2000 ||
 		c.Listen != "127.0.0.1:0" || c.DrainListen != "[::1]:8082" || time.Duration(c.DrainTime) != time.Minute || c.Registry.AuthFile == "" {
 		t.Errorf("got %+v", c)
@@ -117,11 +117,15 @@ func TestProblems(t *testing.T) {
 		"no certificate":         {object{"caBundle": "x"}, "caBundle: must be certificates in PEM"},
 		"no store":               {object{"secretStore": nil}, "secretStore.type: must be vault, file or env"},
 		"a store of Kubernetes":  {object{"secretStore": object{"type": "kubernetes"}}, "secretStore.type: must be vault, file or env"},
-		"a file store, no path":  {object{"secretStore": object{"type": "file"}}, "secretStore.pathPrefix: is required with the type file"},
+		"a file store, no path":  {object{"secretStore": object{"type": "file"}}, "secretStore.pathPrefix: must be the absolute path of a directory"},
+		"a file store, relative": {object{"secretStore": object{"type": "file", "pathPrefix": "x"}}, "secretStore.pathPrefix: must be the absolute path of a directory"},
+		"a file store, up":       {object{"secretStore": object{"type": "file", "pathPrefix": "/x/../y"}}, "secretStore.pathPrefix: must be the absolute path of a directory"},
 		"env with a path":        {object{"secretStore": object{"type": "env", "pathPrefix": "x"}}, "secretStore.pathPrefix: is not allowed with the type env"},
-		"file with an address":   {object{"secretStore": object{"type": "file", "pathPrefix": "x", "address": "https://v"}}, "secretStore.address: is allowed only with the type vault"},
-		"file with a login":      {object{"secretStore": object{"type": "file", "pathPrefix": "x", "auth": object{}}}, "secretStore.auth: is allowed only with the type vault"},
-		"vault without a path":   {vault(object{"pathPrefix": ""}), "secretStore.pathPrefix: is required with the type vault"},
+		"file with an address":   {object{"secretStore": object{"type": "file", "pathPrefix": "/x", "address": "https://v"}}, "secretStore.address: is allowed only with the type vault"},
+		"file with a login":      {object{"secretStore": object{"type": "file", "pathPrefix": "/x", "auth": object{}}}, "secretStore.auth: is allowed only with the type vault"},
+		"vault without a path":   {vault(object{"pathPrefix": ""}), "secretStore.pathPrefix: must be a path with the mount first"},
+		"vault with a slash":     {vault(object{"pathPrefix": "/kv"}), "secretStore.pathPrefix: must be a path with the mount first"},
+		"vault, a bad mount":     {vault(object{"auth": object{"method": "kubernetes", "role": "r", "mount": "a//b"}}), "secretStore.auth.mount: must be the path of a mount"},
 		"vault without address":  {vault(object{"address": ""}), "secretStore.address: must be an http or https URL"},
 		"vault with a password":  {vault(object{"address": "https://u:hidden@v"}), "secretStore.address: must be an http or https URL"},
 		"vault with only a user": {vault(object{"address": "https://hidden@v"}), "secretStore.address: must be an http or https URL"},
@@ -189,6 +193,9 @@ func TestBounds(t *testing.T) {
 		if _, err := Read(with(t, fields)); err != nil {
 			t.Error(err)
 		}
+	}
+	if c, err := Read(with(t, low)); err != nil || c.SecretStore.Auth.Mount != "kubernetes" {
+		t.Errorf("the default of auth.mount: %+v, %v", c, err)
 	}
 }
 

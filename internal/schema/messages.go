@@ -21,6 +21,8 @@ var forms = map[string]string{
 	"group.json#/$defs/httpUrl":                                      "an http or https URL with a host of at most 253 characters, an optional port and an optional path",
 	"group.json#/$defs/httpsUrl":                                     "an https URL with a host",
 	"group.json#/$defs/api/properties/host":                          "a lower-case DNS name without port, at most 253 characters",
+	"group.json#/$defs/credentialPath":                               "segments joined by /, none of them empty, . or .., of printable ASCII characters without a backslash, at most 1024 characters in all",
+	"environment.json#/$defs/directory":                              "an absolute path: a / and segments joined by /, none of them empty, . or .., of printable ASCII characters without a backslash, at most 1025 characters in all",
 	"policy.json#/$defs/date":                                        "a date in the form YYYY-MM-DD that exists in the calendar",
 	"group.json#/$defs/route/properties/path":                        "a path that starts with /",
 	"group.json#/$defs/route/properties/methods/items":               "an HTTP method that Envoy accepts, in upper case",

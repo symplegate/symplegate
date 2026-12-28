@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 8,
+      "column": 39,
+      "message": "secretStore.auth.role: must not be empty"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 8,
+      "column": 50,
+      "message": "secretStore.auth.mount: must be segments joined by /, none of them empty, . or .., of printable ASCII characters without a backslash, at most 1024 characters in all"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 9,
+      "column": 17,
+      "message": "secretStore.pathPrefix: must be segments joined by /, none of them empty, . or .., of printable ASCII characters without a backslash, at most 1024 characters in all"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/staging.yaml",
+      "line": 7,
+      "column": 17,
+      "message": "secretStore.pathPrefix: must be an absolute path: a / and segments joined by /, none of them empty, . or .., of printable ASCII characters without a backslash, at most 1025 characters in all"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 4
+  }
+}

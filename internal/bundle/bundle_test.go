@@ -195,6 +195,10 @@ func TestCheck(t *testing.T) {
 		{"unknown value format", field(func(m *Manifest) { m.Credentials[0].Format = "plain" }), []string{`format: credentials: "path/83f172ab5170" has an invalid value`}},
 		{"no value format", field(func(m *Manifest) { m.Credentials[0].Format = "" }), []string{`format: credentials: "path/83f172ab5170" has an invalid value`}},
 		{"credential without a path", field(func(m *Manifest) { m.Credentials[0].Path = "" }), []string{`format: credentials: "path/83f172ab5170" has an invalid value`}},
+		{"credential outside the prefix", field(func(m *Manifest) { m.Credentials[0].Path = "../x" }), []string{`format: credentials: "path/83f172ab5170" has an invalid value`}},
+		{"credential with a path that is not one text", field(func(m *Manifest) { m.Credentials[0].Path = "a//b" }), []string{`format: credentials: "path/83f172ab5170" has an invalid value`}},
+		{"credential with a path that Vault refuses", field(func(m *Manifest) { m.Credentials[0].Path = "a\u00a0b" }), []string{`format: credentials: "path/83f172ab5170" has an invalid value`}},
+		{"credential with a long path", field(func(m *Manifest) { m.Credentials[0].Path = strings.Repeat("a", 1025) }), []string{`format: credentials: "path/83f172ab5170" has an invalid value`}},
 		{"credential of version 0", field(func(m *Manifest) { *m.Credentials[1].Version = 0 }), []string{`format: credentials: "sales.app" has an invalid value`}},
 
 		{"placeholder in a longer text", content("envoy/cds.yaml", "\"a\": \"b "+Placeholder("x")+"\"\n"), []string{`format: "envoy/cds.yaml" has a placeholder that is no whole value`}},

@@ -19,19 +19,70 @@ const maxDepth = 200
 // release of Go, so no other reader finds another value in the same bytes. The
 // error names the first line that has another form.
 func Strings(data []byte, f func(at []string, text string, key bool)) error {
-	r := reader{rest: string(data), f: f}
-	if !r.value(0, true) || r.rest != "" {
-		read := len(data) - len(r.rest)
-		return fmt.Errorf("line %d is not canonical YAML", 1+strings.Count(string(data[:read]), "\n"))
+	return (&reader{f: f}).read(string(data))
+}
+
+// Replace returns canonical YAML in which other values stand in the place of
+// some strings, which are no keys: f returns such a value and true, or false for
+// a string that stays. The result is what YAML writes for the changed tree, and
+// every other line keeps its bytes.
+func Replace(data []byte, f func(text string) (any, bool)) ([]byte, error) {
+	r := reader{f: func([]string, string, bool) {}, swap: f}
+	if err := r.read(string(data)); err != nil {
+		return nil, err
 	}
-	return nil
+	r.out.WriteString(r.data[r.copied:])
+	return r.out.Bytes(), r.out.err
 }
 
 // reader reads what writer writes, method by method.
 type reader struct {
-	rest string
+	data string
+	rest string // of data
 	at   []string
 	f    func(at []string, text string, key bool)
+
+	// For Replace: swap is nil otherwise, and out holds the result for the
+	// first bytes of data, up to copied.
+	swap   func(text string) (any, bool)
+	out    writer
+	copied int
+}
+
+func (r *reader) read(data string) error {
+	r.data, r.rest = data, data
+	if !r.value(0, true) || r.rest != "" {
+		return fmt.Errorf("line %d is not canonical YAML", 1+strings.Count(data[:r.offset()], "\n"))
+	}
+	return nil
+}
+
+// offset is how much of data is read.
+func (r *reader) offset() int { return len(r.data) - len(r.rest) }
+
+// text ends the line of a string that is no key and starts at an offset. behind
+// says that it stands behind its key, and indent is that of further lines.
+func (r *reader) text(text string, start, indent int, behind bool) bool {
+	r.f(r.at, text, false)
+	if !r.take("\n") {
+		return false
+	}
+	if r.swap == nil {
+		return true
+	}
+	v, ok := r.swap(text)
+	if !ok {
+		return true
+	}
+	if behind && nested(v) {
+		r.out.WriteString(r.data[r.copied:start-1] + "\n") // without the space
+		r.out.value(v, indent, false)
+	} else {
+		r.out.WriteString(r.data[r.copied:start])
+		r.out.value(v, indent, true)
+	}
+	r.copied = r.offset()
+	return true
 }
 
 // take skips a text, or returns false if the rest does not start with it.
@@ -63,6 +114,7 @@ func (r *reader) value(indent int, single bool) bool {
 	case strings.HasPrefix(r.rest, "- "):
 		return r.list(indent)
 	case strings.HasPrefix(r.rest, `"`):
+		start := r.offset()
 		text, ok := r.quoted()
 		switch {
 		case !ok:
@@ -70,8 +122,7 @@ func (r *reader) value(indent int, single bool) bool {
 		case strings.HasPrefix(r.rest, ":"):
 			return r.entries(indent, text)
 		}
-		r.f(r.at, text, false)
-		return single && r.take("\n")
+		return single && r.text(text, start, indent, false)
 	}
 	return single && r.plain()
 }
@@ -100,7 +151,7 @@ func (r *reader) entries(indent int, key string) bool {
 		var ok bool
 		switch {
 		case r.take(": "):
-			ok = r.scalar()
+			ok = r.scalar(indent + 2)
 		case r.take(":\n"):
 			ok = (r.pad(indent+2, "- ") || r.pad(indent+2, `"`)) && r.value(indent+2, false)
 		}
@@ -117,16 +168,15 @@ func (r *reader) entries(indent int, key string) bool {
 	}
 }
 
-// scalar reads the value of a key that stands on the line of the key.
-func (r *reader) scalar() bool {
+// scalar reads the value of a key that stands on the line of the key. A value
+// that Replace puts there is indented by indent spaces if it has entries.
+func (r *reader) scalar(indent int) bool {
 	if !strings.HasPrefix(r.rest, `"`) {
 		return r.plain()
 	}
+	start := r.offset()
 	text, ok := r.quoted()
-	if ok {
-		r.f(r.at, text, false)
-	}
-	return ok && r.take("\n")
+	return ok && r.text(text, start, indent, true)
 }
 
 // plain reads a line with a value that is no string.

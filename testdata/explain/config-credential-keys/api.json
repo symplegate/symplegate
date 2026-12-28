@@ -403,6 +403,245 @@
             },
             {
               "route": {
+                "path": "/named"
+              },
+              "instances": [
+                {
+                  "id": "a-path",
+                  "definition": "whole@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "credential": "named/path"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 29
+                    }
+                  ],
+                  "configSources": 0
+                },
+                {
+                  "id": "api-field",
+                  "definition": "api-field@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "doc": "<credential>",
+                    "spec": "<credential>"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.prod.yaml",
+                      "line": 13
+                    }
+                  ],
+                  "configSources": {
+                    "doc": "api.openapi",
+                    "spec": "api.openapi"
+                  },
+                  "apiFields": {
+                    "api.openapi": {
+                      "file": "groups/billing/group.yaml",
+                      "line": 11
+                    }
+                  }
+                },
+                {
+                  "id": "dotted",
+                  "definition": "dotted@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "doc": {
+                      "url": "groups/billing/files/api-specs/invoices.yaml"
+                    },
+                    "doc.url": "groups/billing/files/api-specs/invoices.yaml",
+                    "limits": {
+                      "burst": 8
+                    },
+                    "limits.burst": 8
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 9
+                    },
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.prod.yaml",
+                      "line": 14
+                    }
+                  ],
+                  "configSources": {
+                    "doc": {
+                      "url": "api.openapi"
+                    },
+                    "doc.url": "api.openapi",
+                    "limits": {
+                      "burst": 1
+                    },
+                    "limits.burst": 1
+                  },
+                  "apiFields": {
+                    "api.openapi": {
+                      "file": "groups/billing/group.yaml",
+                      "line": 11
+                    }
+                  }
+                },
+                {
+                  "id": "no-path",
+                  "definition": "whole@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": "<credential>",
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 30
+                    }
+                  ],
+                  "configSources": 0
+                },
+                {
+                  "id": "other",
+                  "definition": "other@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "auth": "<credential>"
+                  },
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.prod.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "configSources": {
+                    "auth": 0
+                  }
+                },
+                {
+                  "id": "whole",
+                  "definition": "whole@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": "<credential>",
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "baseline",
+                      "file": "platform/policy-bindings/baseline.yaml",
+                      "line": 8
+                    },
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.prod.yaml",
+                      "line": 11
+                    }
+                  ],
+                  "configSources": 1
+                },
+                {
+                  "id": "whole-empty",
+                  "definition": "whole@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.prod.yaml",
+                      "line": 12
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "whole",
+                "dotted",
+                "other",
+                "whole-empty",
+                "api-field",
+                "a-path",
+                "no-path"
+              ],
+              "response": []
+            },
+            {
+              "route": {
                 "default": true
               },
               "instances": [

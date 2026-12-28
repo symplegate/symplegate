@@ -179,3 +179,20 @@ type address string
 
 func (address) Network() string  { return "memory" }
 func (a address) String() string { return string(a) }
+
+// Mortal is a connection on which nothing arrives any more when it is dead, and
+// that takes what is written as if it did.
+type Mortal struct {
+	net.Conn
+	// Dead is closed when nothing arrives any more.
+	Dead chan struct{}
+}
+
+func (m *Mortal) Write(p []byte) (int, error) {
+	select {
+	case <-m.Dead:
+		return len(p), nil
+	default:
+		return m.Conn.Write(p)
+	}
+}

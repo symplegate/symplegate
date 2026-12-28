@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/source"
 )
@@ -99,10 +100,11 @@ func (c *config) printed(v *resolve.Value, loc []string) any {
 func empty(v *resolve.Value, loc []string) bool { return len(loc) == 0 && len(v.Props) == 0 }
 
 // reference is what is printed of a credential: { credential: <path> } as it
-// is, and nothing of any other value.
+// is, and nothing of any other value. A text that is no path can be the value
+// itself.
 func reference(v *resolve.Value) any {
 	if p := v.Props["credential"]; p != nil && len(v.Props) == 1 {
-		if path, ok := p.Node.Text(); ok {
+		if path, ok := p.Node.Text(); ok && bundle.ValidCredentialPath(path) {
 			return map[string]any{"credential": path}
 		}
 	}

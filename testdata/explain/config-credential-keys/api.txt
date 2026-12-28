@@ -25,6 +25,17 @@ request
   custom  api-field@1.0.0  ← api; doc from api.openapi (groups/billing/group.yaml:11); spec from api.openapi (groups/billing/group.yaml:11)
 response
   none
+route /named
+request
+  custom  whole@1.0.0      ← api; config changed from platform binding baseline
+  custom  dotted@1.0.0     ← api; limits.burst changed from platform binding baseline; limits.burst narrowed from platform binding baseline; doc.url from api.openapi (groups/billing/group.yaml:11); doc.url from api.openapi (groups/billing/group.yaml:11)
+  custom  other@1.0.0      ← api
+  custom  whole-empty      ← api (whole@1.0.0)
+  custom  api-field@1.0.0  ← api; doc from api.openapi (groups/billing/group.yaml:11); spec from api.openapi (groups/billing/group.yaml:11)
+  custom  a-path           ← route (whole@1.0.0)
+  custom  no-path          ← route (whole@1.0.0)
+response
+  none
 route default
 request
   custom  whole@1.0.0      ← api; config changed from platform binding baseline

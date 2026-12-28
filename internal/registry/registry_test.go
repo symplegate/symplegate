@@ -989,7 +989,7 @@ func TestIdle(t *testing.T) {
 			registry.Testing.Dial = func(ctx context.Context, network, address string) (net.Conn, error) {
 				c, err := dial(ctx, network, address)
 				if dials++; dials == 1 {
-					return &mortal{Conn: c, dead: dead}, err
+					return &registrytest.Mortal{Conn: c, Dead: dead}, err
 				}
 				return c, err
 			}
@@ -1007,15 +1007,15 @@ func TestIdle(t *testing.T) {
 	t.Run("only dead connections", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			n := registrytest.NewNet(t)
-			var last atomic.Pointer[mortal]
+			var last atomic.Pointer[registrytest.Mortal]
 			n.Serve("registry.test:443", n.Trusted, http.HandlerFunc(func(_ http.ResponseWriter, q *http.Request) {
-				close(last.Load().dead)
+				close(last.Load().Dead)
 				<-q.Context().Done()
 			}))
 			dial := registry.Testing.Dial
 			registry.Testing.Dial = func(ctx context.Context, network, address string) (net.Conn, error) {
 				c, err := dial(ctx, network, address)
-				m := &mortal{Conn: c, dead: make(chan struct{})}
+				m := &registrytest.Mortal{Conn: c, Dead: make(chan struct{})}
 				last.Store(m)
 				return m, err
 			}
@@ -1045,22 +1045,6 @@ func TestIdle(t *testing.T) {
 			time.Sleep(time.Minute) // for the last start
 		})
 	})
-}
-
-// mortal is a connection on which nothing arrives any more when it is dead, and
-// that takes what is written as if it did.
-type mortal struct {
-	net.Conn
-	dead chan struct{}
-}
-
-func (m *mortal) Write(p []byte) (int, error) {
-	select {
-	case <-m.dead:
-		return len(p), nil
-	default:
-		return m.Conn.Write(p)
-	}
 }
 
 // A date in Retry-After counts from now.

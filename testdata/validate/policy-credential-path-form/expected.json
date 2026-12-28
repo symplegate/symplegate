@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 42,
+      "message": "apis.orders.policies[0].config.key: must be a reference { credential: <path> } to the secret store; the path must be segments joined by /, none of them empty, . or .., of printable ASCII characters without a backslash, at most 1024 characters in all"
+    },
+    {
+      "code": "POLICY_CREDENTIAL_LITERAL",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 54,
+      "message": "apis.orders.policies[1].config.key: must be a reference { credential: <path> } to the secret store; the path must be segments joined by /, none of them empty, . or .., of printable ASCII characters without a backslash, at most 1024 characters in all"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 9,
+      "column": 85,
+      "message": "interface.configSchema.properties.key.default: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential; the path must be segments joined by /, none of them empty, . or .., of printable ASCII characters without a backslash, at most 1024 characters in all"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 4
+  }
+}

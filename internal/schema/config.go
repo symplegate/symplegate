@@ -14,6 +14,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 
+	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/source"
 )
@@ -417,7 +418,7 @@ func (p *prechecker) credentialValues(value any, secrets secrets) {
 			reference = reference || secrets.marked[locKey(l[:n])] && isCredential(valueAt(value, l[:n]))
 		}
 		if !reference && !atOrBelow(l, p.notAllowed) {
-			p.add(l, p.value(l), "%s: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential", p.path(l))
+			p.add(l, p.value(l), "%s: must be a reference { credential: <path> } to the secret store, as the property is marked x-type: credential%s", p.path(l), badPath(valueAt(value, l)))
 		}
 	}
 }
@@ -822,7 +823,7 @@ func (cs *ConfigSchema) check(s *jsonschema.Schema, value any, n, key *source.No
 			continue
 		}
 		if !isCredential(valueAt(value, loc)) {
-			c.add(loc, c.value(loc), "%s: must be a reference { credential: <path> } to the secret store", c.path(loc))
+			c.add(loc, c.value(loc), "%s: must be a reference { credential: <path> } to the secret store%s", c.path(loc), badPath(valueAt(value, loc)))
 		}
 	}
 	return c.out, nil
@@ -858,14 +859,25 @@ func (c *checker) oneMissing() {
 }
 
 // isCredential reports whether a value is { credential: <path> }: a map
-// with the single key credential whose value is a text that is not empty.
+// with the single key credential whose value has the form of a path in the
+// secret store.
 func isCredential(v any) bool {
 	m, ok := v.(map[string]any)
 	if !ok || len(m) != 1 {
 		return false
 	}
 	path, _ := m["credential"].(string)
-	return path != ""
+	return bundle.ValidCredentialPath(path)
+}
+
+// badPath says what is wrong with a value that is a reference but for the form
+// of its path, "" for any other one.
+func badPath(v any) string {
+	m, _ := v.(map[string]any)
+	if path, _ := m["credential"].(string); path == "" || len(m) != 1 {
+		return ""
+	}
+	return "; the path must be " + forms["group.json#/$defs/credentialPath"]
 }
 
 // prune drops from an error tree every error at or below one of the

@@ -10,7 +10,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -164,6 +166,37 @@ func lost(ctx context.Context, who string, err error) *fault {
 		return refused("the proxy does not open a connection")
 	}
 	return &fault{text: who + " closed the connection", again: true}
+}
+
+// Lost says why a request to a host has no answer, without a text of the host
+// and without a secret, for other clients than the one of this package.
+func Lost(ctx context.Context, who string, err error) string {
+	switch ctx.Err() {
+	case nil:
+		return lost(ctx, who, err).text
+	case context.DeadlineExceeded:
+		return errTime.text
+	}
+	return errCanceled.text
+}
+
+// ProxyError is a proxy that opens no connection, for other clients than the one
+// of this package.
+type ProxyError struct {
+	Status int
+	// After is the time that the proxy asks to wait.
+	After time.Duration
+}
+
+func (e *ProxyError) Error() string { return "the proxy answered " + strconv.Itoa(e.Status) }
+
+// ProxyAnswer returns a ProxyError for every other answer to CONNECT than 200,
+// as http.Transport.OnProxyConnectResponse.
+func ProxyAnswer(_ context.Context, _ *url.URL, _ *http.Request, r *http.Response) error {
+	if r.StatusCode == http.StatusOK {
+		return nil
+	}
+	return &ProxyError{r.StatusCode, max(0, RetryAfter(r.Header.Get("Retry-After")))}
 }
 
 // garbage matches the errors of net/http about an answer that is not HTTP. They
