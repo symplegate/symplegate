@@ -279,7 +279,7 @@ func TestRead(t *testing.T) {
 		{"another version", strings.Replace(good, `"formatVersion":1`, `"formatVersion":2,"x":1`, 1), "formatVersion must be 1"},
 		{"unknown fields", strings.Replace(good, `"files":[{`, `"b":1,"files":[{"a":1,`, 1), "unknown fields: b, files.a"},
 		{"another form", good + "\n", "the manifest is not in the form in which gwr writes it"},
-		{"a key twice", strings.Replace(good, `"gateway":"main"`, `"gateway":"x","gateway":"main"`, 1), "the manifest is not in the form in which gwr writes it"},
+		{"a key twice", strings.Replace(good, `"gateway":"main"`, `"gateway":"x","gateway":"main"`, 1), "gateway stands twice"},
 	} {
 		m, problems := Read([]byte(c.text))
 		got := ""
@@ -309,7 +309,7 @@ func TestValidRevision(t *testing.T) {
 	}
 }
 
-// The text of the problems does not grow faster than the bundle.
+// The text of the problems does not grow with the bundle.
 func TestCheckLength(t *testing.T) {
 	m, files := example()
 	ids := []string{}
@@ -323,8 +323,29 @@ func TestCheckLength(t *testing.T) {
 	for _, p := range problems {
 		length += len(p.Text)
 	}
-	if len(problems) != 1 || !strings.Contains(problems[0].Text, `"client-0999"] is missing`) || length > 2*(len(path)+len(files[path])) {
+	if len(problems) != 1 || !strings.Contains(problems[0].Text, `"client-0009"] and 990 more is missing`) || length > 1000 {
 		t.Errorf("%d problems with %d bytes", len(problems), length)
+	}
+}
+
+func TestCheckManyNames(t *testing.T) {
+	names := strings.Repeat("  - \"name\": \"A\"\n", 11) + "  - \"name\": \"" + strings.Repeat("B", 1000) + "\"\n"
+	list := strings.TrimSuffix(strings.Repeat(`"A" `, 10), " ")
+	for _, c := range []struct{ rows, want string }{
+		{names, "[" + list + "] and 2 more"},
+		{"  - \"name\": \"" + strings.Repeat("B", 1000) + "\"\n", `["` + strings.Repeat("B", 200) + `..."]`},
+	} {
+		m, files := example()
+		const path = "envoy/rds/a.yaml"
+		files[path] = []byte("\"resources\":\n" + c.rows)
+		m.Files = slices.Insert(m.Files, 2, File{path, "rds", Digest(files[path])})
+		want := []Problem{
+			{KindName, path, `"envoy/rds/a.yaml" has names with other characters than a-z, 0-9 and -: ` + c.want},
+			{KindName, path, `"envoy/rds/a.yaml" holds the resources ` + c.want + `, not only "a"`},
+		}
+		if got := Check(m, files); !slices.Equal(got, want) {
+			t.Errorf("got %q", got)
+		}
 	}
 }
 

@@ -10,10 +10,13 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/andreaseri/gatewright/internal/canonical"
 )
@@ -174,41 +177,226 @@ func (m *Manifest) Encode() []byte {
 	if err != nil {
 		panic(err)
 	}
-	complete(tree, reflect.TypeFor[Manifest](), "", nil)
+	complete(tree, reflect.TypeFor[Manifest]())
 	return []byte(canonical.JSON(tree))
 }
 
 // Decode reads a manifest and returns the fields that it does not know,
-// sorted: the agent ignores them, gwr does not accept them. Neither the form
-// of the JSON nor what the fields hold is checked here.
+// sorted: the agent ignores them, gwr does not accept them. It refuses what two
+// programs could read in two ways: a text that is not UTF-8 or that holds half of a
+// surrogate pair, and a known field that stands twice in its object. It checks
+// nothing else of the form, and not what the fields hold.
+//
+// Whoever pushes a bundle chooses how many entries its lists have, and the agent
+// has little memory. So Decode reads the manifest twice, and each list gets its
+// memory once. A list that grows is copied again and again, and what the garbage
+// collector has not freed yet counts as well.
 func Decode(data []byte) (m *Manifest, unknown []string, err error) {
-	if !few(data) {
-		return nil, nil, fmt.Errorf("it has more than %d names and values", maxValues)
+	if err := check(data); err != nil {
+		return nil, nil, err
 	}
-	tree, err := decode(data)
-	if err != nil {
+	r := reader{}
+	if err := r.read(data, reflect.Value{}); err != nil {
 		return nil, nil, err
 	}
 	// Another version may give a field another type.
-	if top, _ := tree.(map[string]any); top["formatVersion"] != json.Number("1") {
+	if !r.one {
 		return nil, nil, fmt.Errorf("formatVersion must be %d", FormatVersion)
 	}
-	complete(tree, reflect.TypeFor[Manifest](), "", &unknown)
-	slices.Sort(unknown)
-	// Without the unknown fields: encoding/json would take Files for files.
-	data, err = json.Marshal(tree)
-	if err != nil {
-		return nil, nil, err
-	}
 	m = &Manifest{}
-	if err := json.Unmarshal(data, m); err != nil {
-		if wrong := (*json.UnmarshalTypeError)(nil); errors.As(err, &wrong) {
-			return nil, nil, fmt.Errorf("%s has a value of another type", wrong.Field)
-		}
+	if err := r.read(data, reflect.ValueOf(m).Elem()); err != nil {
 		return nil, nil, err
 	}
-	return m, slices.Compact(unknown), nil
+	slices.Sort(r.unknown)
+	return m, slices.Compact(r.unknown), nil
 }
+
+// reader reads a manifest twice: first without a value to fill, when it only counts
+// the entries of the lists and collects the unknown fields.
+type reader struct {
+	d *jsontext.Decoder
+	// one says that formatVersion is 1.
+	one bool
+	// path leads to the value that comes next, without the numbers of entries.
+	path    []byte
+	unknown []string
+	// lengths are the numbers of entries of the lists, in the order of the text.
+	lengths []int
+}
+
+func (r *reader) read(data []byte, v reflect.Value) error {
+	r.d = decoder(data)
+	return r.value(reflect.TypeFor[Manifest](), v)
+}
+
+func decoder(data []byte) *jsontext.Decoder {
+	// It reads a buffer in place, without a copy.
+	return jsontext.NewDecoder(bytes.NewBuffer(data), jsontext.AllowDuplicateNames(true))
+}
+
+// value reads the next value, which should have a type, into v if that is valid.
+func (r *reader) value(t reflect.Type, v reflect.Value) error {
+	kind := r.d.PeekKind()
+	if kind == 'n' {
+		return r.d.SkipValue()
+	}
+	if t.Kind() == reflect.Pointer {
+		if t = t.Elem(); v.IsValid() {
+			v.Set(reflect.New(t))
+			v = v.Elem()
+		}
+	}
+	switch {
+	case t.Kind() == reflect.Slice && kind == '[':
+		return r.list(t, v)
+	case t.Kind() == reflect.Struct && kind == '{':
+		return r.object(t, v)
+	case !v.IsValid():
+		return r.d.SkipValue()
+	}
+	text, err := r.d.ReadToken()
+	if err != nil {
+		return err
+	}
+	switch {
+	case t.Kind() == reflect.String && kind == '"':
+		v.SetString(text.String())
+		return nil
+	case t.Kind() == reflect.Bool && (kind == 't' || kind == 'f'):
+		v.SetBool(text.Bool())
+		return nil
+	case v.CanInt() && kind == '0':
+		if n, err := strconv.ParseInt(text.String(), 10, t.Bits()); err == nil {
+			v.SetInt(n)
+			return nil
+		}
+	}
+	return wrongType("")
+}
+
+func (r *reader) list(t reflect.Type, v reflect.Value) error {
+	if _, err := r.d.ReadToken(); err != nil {
+		return err
+	}
+	at, n := len(r.lengths), 0
+	if v.IsValid() {
+		v.Set(reflect.MakeSlice(t, r.lengths[0], r.lengths[0]))
+		r.lengths = r.lengths[1:]
+	} else {
+		r.lengths = append(r.lengths, 0)
+	}
+	for ; r.d.PeekKind() != ']'; n++ {
+		entry := reflect.Value{}
+		if v.IsValid() {
+			entry = v.Index(n)
+		}
+		if err := r.value(t.Elem(), entry); err != nil {
+			return in(strconv.Itoa(n), err)
+		}
+	}
+	if !v.IsValid() {
+		r.lengths[at] = n
+	}
+	_, err := r.d.ReadToken()
+	return err
+}
+
+func (r *reader) object(t reflect.Type, v reflect.Value) error {
+	if _, err := r.d.ReadToken(); err != nil {
+		return err
+	}
+	seen := uint64(0) // a bit for each field that has come
+	for r.d.PeekKind() != '}' {
+		text, err := r.d.ReadValue()
+		if err != nil {
+			return err
+		}
+		above := len(r.path)
+		if above > 0 {
+			r.path = append(r.path, '.')
+		}
+		start := len(r.path)
+		r.path = appendName(r.path, text)
+		f, ok := fields()[t][string(r.path[start:])]
+		switch n := len(r.unknown); {
+		case !ok:
+			if !v.IsValid() && (n == 0 || r.unknown[n-1] != string(r.path)) {
+				r.unknown = append(r.unknown, string(r.path))
+			}
+			err = r.d.SkipValue()
+		case seen&(1<<f.at) != 0:
+			return fmt.Errorf("%s stands twice", r.path)
+		case v.IsValid():
+			err = in(f.name, r.value(f.t, v.Field(f.at)))
+		case string(r.path) == "formatVersion":
+			text, err = r.d.ReadValue()
+			r.one = string(text) == "1"
+		default:
+			err = r.value(f.t, v)
+		}
+		if err != nil {
+			return err
+		}
+		if r.path = r.path[:above]; ok {
+			seen |= 1 << f.at
+		}
+	}
+	_, err := r.d.ReadToken()
+	return err
+}
+
+// appendName appends the name that stands in a text, or the start of a long one.
+// The names that a manifest has are much shorter, however they are written.
+func appendName(name, text []byte) []byte {
+	const most = 200
+	if len(text) > most {
+		return append(append(name, bytes.ToValidUTF8(text[1:most], nil)...), "..."...)
+	}
+	name, _ = jsontext.AppendUnquote(name, text) // Decode has checked the text
+	return name
+}
+
+// wrongType is the path to a value of another type.
+type wrongType string
+
+func (w wrongType) Error() string { return string(w) + " has a value of another type" }
+
+// in adds the name or the number of what holds a value to an error about its type.
+func in(name string, err error) error {
+	if w, ok := err.(wrongType); ok && w != "" {
+		return wrongType(name + "." + string(w))
+	} else if ok {
+		return wrongType(name)
+	}
+	return err
+}
+
+type field struct {
+	name string
+	at   int
+	t    reflect.Type
+}
+
+// fields returns the fields of each type in a manifest, by their name in JSON.
+var fields = sync.OnceValue(func() map[reflect.Type]map[string]field {
+	out := map[reflect.Type]map[string]field{}
+	var add func(t reflect.Type)
+	add = func(t reflect.Type) {
+		switch t.Kind() {
+		case reflect.Pointer, reflect.Slice:
+			add(t.Elem())
+		case reflect.Struct:
+			out[t] = map[string]field{}
+			for i := range t.NumField() {
+				name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+				out[t][name] = field{name, i, t.Field(i).Type}
+				add(t.Field(i).Type)
+			}
+		}
+	}
+	add(reflect.TypeFor[Manifest]())
+	return out
+})
 
 // Read reads a manifest as gwr accepts it: it knows every field, and the bytes
 // are those that Encode writes. The problems are all of KindFormat; without one,
@@ -241,55 +429,48 @@ func decode(data []byte) (tree any, err error) {
 }
 
 // maxValues is the most names and values that a manifest may have. One that gwr
-// writes stays far below it at MaxManifest. In memory each can need a hundred
-// times its text.
+// writes stays far below it at MaxManifest. In memory an entry of three bytes
+// needs 80.
 const maxValues = 1_000_000
 
-// few reports whether JSON has no more than maxValues before its first mistake.
-func few(data []byte) bool {
-	d := jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+// check makes sure that a text is one value in JSON and valid UTF-8, and that it
+// has no more than maxValues before its first mistake.
+func check(data []byte) error {
+	d := decoder(data)
 	for n := 0; ; {
 		t, err := d.ReadToken()
-		if err != nil {
-			return true // or its end
+		if err == io.EOF && n > 0 {
+			return nil
+		}
+		if _, values := d.StackIndex(0); err != nil || values > 1 {
+			return errors.New("no valid JSON")
 		}
 		if k := t.Kind(); k != '}' && k != ']' {
 			n++
 		}
 		if n > maxValues {
-			return false
+			return fmt.Errorf("it has more than %d names and values", maxValues)
 		}
 	}
 }
 
-// complete gives every list that is null its entries, none, and removes every
-// field that the type does not have, whose path it adds to unknown.
-func complete(v any, t reflect.Type, path string, unknown *[]string) {
+// complete gives every list that is null its entries, none.
+func complete(v any, t reflect.Type) {
 	switch t.Kind() {
 	case reflect.Pointer:
-		complete(v, t.Elem(), path, unknown)
+		complete(v, t.Elem())
 	case reflect.Slice:
 		items, _ := v.([]any)
 		for _, item := range items {
-			complete(item, t.Elem(), path, unknown)
+			complete(item, t.Elem())
 		}
 	case reflect.Struct:
-		fields, _ := v.(map[string]any)
-		known := map[string]reflect.Type{}
-		for i := range t.NumField() {
-			name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
-			known[name] = t.Field(i).Type
-		}
-		for name, field := range fields {
-			of, ok := known[name]
-			switch {
-			case !ok:
-				delete(fields, name)
-				*unknown = append(*unknown, path+name)
-			case field == nil && of.Kind() == reflect.Slice:
-				fields[name] = []any{}
-			default:
-				complete(field, of, path+name+".", unknown)
+		object, _ := v.(map[string]any)
+		for name, field := range object {
+			if of := fields()[t][name].t; field == nil && of.Kind() == reflect.Slice {
+				object[name] = []any{}
+			} else {
+				complete(field, of)
 			}
 		}
 	}

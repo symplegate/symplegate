@@ -386,6 +386,10 @@ func TestRefused(t *testing.T) {
 		}), never + "AGENT_CONTENT: "},
 		{"too many bytes", limit("bundleBytes", 2*len(empty)-1, plain), never + "AGENT_CONTENT: the layer holds more than 31 bytes or 10000 files"},
 		{"too many files", limit("files", 1, plain), never + "AGENT_CONTENT: the layer holds more than"},
+		{"too many files in the list", limit("files", 3, manifest(func(m *bundle.Manifest) {
+			m.Files = append(m.Files, bundle.File{Path: "files/x"})
+			m.Schedule = []bundle.Entry{{Slice: 1, Files: []bundle.File{{Path: "schedule/1/envoy/cds.yaml"}}}}
+		})), never + "AGENT_CONTENT: bundle.json lists more than 3 files"},
 		{"a layer longer than any", limit("files", 1, limit("bundleBytes", 1, part(func(b *ocilayout.Packed) { b.Layer = make([]byte, 10<<10) }))), never + "AGENT_CONTENT: the layer has 10240 bytes, and 9217 are allowed"},
 		{"a layer as long as any", limit("files", 1, limit("bundleBytes", 1, part(func(b *ocilayout.Packed) { b.Layer = make([]byte, 9217) }))), never + "AGENT_CONTENT: the layer is no archive of a bundle"},
 		{"an unlisted file", func(p *pod) {
@@ -754,48 +758,84 @@ func TestSignatureUnreadable(t *testing.T) {
 }
 
 func TestUnknownFields(t *testing.T) {
-	p := newPod(t)
+	const ten = `"f0":0,"f1":0,"f2":0,"f3":0,"f4":0,"f5":0,"f6":0,"f7":0,"f8":0,"f9":0,`
+	for fields, want := range map[string]string{
+		`"future":{"x":1},`:  `["future"]`,
+		ten:                  `["f0" "f1" "f2" "f3" "f4" "f5" "f6" "f7" "f8" "f9"]`,
+		`"g":0,"h":0,` + ten: `["f0" "f1" "f2" "f3" "f4" "f5" "f6" "f7" "f8" "f9"] and 2 more`,
+	} {
+		p := newPod(t)
+		p.packed(edited(t, `"gateway":`, fields+`"gateway":`))
+		p.start(false)
+		got, r := p.load()
+		if r != nil || len(got.Warnings) != 1 || !got.Warnings[0].Warning || got.Warnings[0].Error() != "AGENT_FORMAT_UNKNOWN_FIELD: bundle.json has fields that this version of the agent does not know: "+want {
+			t.Errorf("got %+v, %s", got, text(r))
+		}
+	}
+}
+
+// edited returns a bundle with another text in its bundle.json.
+func edited(t *testing.T, old, new string) *ocilayout.Packed {
 	b, err := ocilayout.Pack(contents(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := b.Config
-	b.Config = bytes.Replace(old, []byte(`"gateway":`), []byte(`"future":{"x":1},"gateway":`), 1)
-	b.Manifest = bytes.ReplaceAll(b.Manifest, []byte(registry.Digest(old)), []byte(registry.Digest(b.Config)))
-	b.Manifest = bytes.Replace(b.Manifest, fmt.Appendf(nil, `"size":%d`, len(old)), fmt.Appendf(nil, `"size":%d`, len(b.Config)), 1)
-	p.packed(b)
-	p.start(false)
-	got, r := p.load()
-	if r != nil || len(got.Warnings) != 1 || !got.Warnings[0].Warning || got.Warnings[0].Error() != `AGENT_FORMAT_UNKNOWN_FIELD: bundle.json has fields that this version of the agent does not know: ["future"]` {
-		t.Errorf("got %+v, %s", got, text(r))
-	}
+	before := b.Config
+	b.Config = bytes.Replace(before, []byte(old), []byte(new), 1)
+	b.Manifest = bytes.ReplaceAll(b.Manifest, []byte(registry.Digest(before)), []byte(registry.Digest(b.Config)))
+	b.Manifest = bytes.Replace(b.Manifest, fmt.Appendf(nil, `"size":%d`, len(before)), fmt.Appendf(nil, `"size":%d`, len(b.Config)), 1)
+	return b
 }
 
-// Whoever pushes a bundle chooses how many mistakes it has. They fit into the
-// memory of the agent.
+// Whoever pushes a bundle chooses how many mistakes it has and how long its texts
+// are. None of these bundles needs more than half of the 256 MiB that the agent has
+// (spec 011).
 func TestMemory(t *testing.T) {
+	const credentials = `"credentials":[`
+	entries := func(n int) string { return credentials + strings.Repeat("{},", n) + "{}" }
+	numbered := func(format string, n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, format, i)
+		}
+		return b.String()
+	}
+	long := func(without int) string { return strings.Repeat("\x7f", bundle.MaxManifest-3000-without) }
+	short := strings.Repeat(`\x7f`, 200) + "..."
 	for name, c := range map[string]struct {
-		entries int
-		want    string
+		old  string
+		new  func() string // a test holds no more texts than its own
+		want string
 	}{
-		"a mistake in each entry": {900_000, `0 AGENT_FORMAT: credentials: "" has an invalid value; and 1800000 more`},
-		"too many entries":        {5_000_000, "0 AGENT_FORMAT: bundle.json: it has more than 1000000 names and values"},
+		"a mistake in each entry": {credentials, func() string { return entries(900_000) }, `0 AGENT_FORMAT: credentials: "" has an invalid value; and 1800000 more`},
+		"too many entries":        {credentials, func() string { return entries(5_000_000) }, "0 AGENT_FORMAT: bundle.json: it has more than 1000000 names and values"},
+		"too many files": {`"files":[`, func() string { return `"files":[` + numbered(`{"path":"envoy/rds/%020d.yaml"},`, 330_000) },
+			"0 AGENT_CONTENT: bundle.json lists more than 10000 files"},
+		"a schedule": {`"schedule":[`, func() string { return `"schedule":[` + strings.Repeat("{},", 900_000) + "{}" },
+			"0 AGENT_FORMAT: schedule: slice 0: at is missing or invalid; and 1800001 more"},
+		"unknown fields": {credentials, func() string { return numbered(`"%026d":0,`, 490_000) + credentials }, ""},
+		"a long name":    {credentials, func() string { return `"` + long(0) + `":0,` + credentials }, ""},
+		"a long text":    {credentials, func() string { return credentials + `{"id":"` + long(0) + `"}` }, `0 AGENT_FORMAT: credentials: "` + short + `" has an invalid value`},
+		"a long gateway": {`"gateway":"`, func() string { return `"gateway":"` + long(0) },
+			`0 AGENT_TARGET: the bundle is for gateway "` + short + `", bundle "-", environment "prod", and the agent is for gateway "main", bundle "-", environment "prod"`},
+		"a long image": {`"artifacts":[`, func() string {
+			digest := registry.Digest(nil)
+			return fmt.Sprintf(`"artifacts":[{"name":"a","type":%q,"digest":%q,"path":%q,"image":"%s"}`, bundle.TypeWasm, digest, bundle.ModulePath("a", digest), long(0))
+		}, `0 AGENT_SOURCE: registry.allowedSources does not cover "` + short + `"`},
+		"entries and a long text": {credentials, func() string { return entries(900_000) + `,{"id":"` + long(2_700_000) + `"}` },
+			`0 AGENT_FORMAT: credentials: "" has an invalid value; and 1800001 more`},
 	} {
-		p := newPod(t)
-		b, err := ocilayout.Pack(contents(nil))
-		if err != nil {
-			t.Fatal(err)
-		}
-		old := b.Config
-		b.Config = bytes.Replace(old, []byte(`"credentials":[`), []byte(`"credentials":[`+strings.Repeat("{},", c.entries)+"{}"), 1)
-		b.Manifest = bytes.ReplaceAll(b.Manifest, []byte(registry.Digest(old)), []byte(registry.Digest(b.Config)))
-		b.Manifest = bytes.Replace(b.Manifest, fmt.Appendf(nil, `"size":%d`, len(old)), fmt.Appendf(nil, `"size":%d`, len(b.Config)), 1)
-		p.packed(b)
-		p.start(true)
-		var r *Refusal
-		if used := registrytest.Peak(func() { _, r = p.load() }); text(r) != c.want || used > 200<<20 {
-			t.Errorf("%s: got %s with %d MiB", name, text(r), used>>20)
-		}
+		t.Run(name, func(t *testing.T) {
+			p := newPod(t)
+			p.packed(edited(t, c.old, c.new()))
+			p.start(true)
+			var r *Refusal
+			used := registrytest.Allocated(func() { _, r = p.load() })
+			t.Logf("%d MiB", used>>20)
+			if got := text(r); got != c.want || used > 128<<20 {
+				t.Errorf("got %.60s ... %s", got, got[max(0, len(got)-60):])
+			}
+		})
 	}
 }
 
@@ -882,10 +922,17 @@ func TestRegistryOnly(t *testing.T) {
 		t.Errorf("got %s", text(r))
 	}
 	module := p.module("a module", "application/wasm")
-	module.Image = "registry.test/gateway/GeoIP:1"
-	p.push(func(m *bundle.Manifest, _ map[string][]byte) { m.Artifacts = []bundle.Artifact{module} })
-	if _, r := p.load(); text(r) != `0 AGENT_ARTIFACT: the module geoip from "registry.test/gateway/GeoIP:1": its name is no repository with its host` {
-		t.Errorf("got %s", text(r))
+	long := "registry.test/gateway/" + strings.Repeat("a", 1002)
+	for name, want := range map[string]string{
+		"registry.test/gateway/GeoIP:1": `0 AGENT_ARTIFACT: the module geoip from "registry.test/gateway/GeoIP:1": its name is no repository with its host`,
+		long + "a:1":                    `0 AGENT_ARTIFACT: the module geoip from "` + long[:200] + `...": its name has more than 1024 bytes`,
+		long + ":1":                     `1 AGENT_ARTIFACT: the manifest of the module geoip from "` + long[:200] + `..." is missing`,
+	} {
+		module.Image = name
+		p.push(func(m *bundle.Manifest, _ map[string][]byte) { m.Artifacts = []bundle.Artifact{module} })
+		if _, r := p.load(); text(r) != want {
+			t.Errorf("%s: got %s", name, text(r))
+		}
 	}
 }
 
