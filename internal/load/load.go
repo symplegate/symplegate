@@ -18,14 +18,14 @@ import (
 
 // The codes of the load stage (spec 001, Loading and schema; Groups).
 var (
-	CodeLoadYAML      = finding.Define("LOAD_YAML")
-	CodeLoadName      = finding.Define("LOAD_NAME")
-	CodeLoadDuplicate = finding.Define("LOAD_DUPLICATE")
-	CodeSourceKind    = finding.Define("SOURCE_KIND")
-	CodeSourceGroup   = finding.Define("SOURCE_GROUP")
-	CodeGroupMissing  = finding.Define("GROUP_MISSING")
-	CodeGroupSegment  = finding.Define("GROUP_SEGMENT")
-	CodeGroupDepth    = finding.Define("GROUP_DEPTH")
+	CodeLoadYAML      = finding.Define("LOAD_YAML", finding.Error, "A file is no valid YAML, uses YAML that gwr does not accept, such as anchors, or holds no document.")
+	CodeLoadName      = finding.Define("LOAD_NAME", finding.Error, "A name breaks the rules for names, or the name of an environment ends like the tag of a bundle.")
+	CodeLoadDuplicate = finding.Define("LOAD_DUPLICATE", finding.Error, "Two resources among the inputs have the same identity.")
+	CodeSourceKind    = finding.Define("SOURCE_KIND", finding.Error, "A source holds a platform resource, which gwr reads only from a platform input.")
+	CodeSourceGroup   = finding.Define("SOURCE_GROUP", finding.Error, "A bound source holds a resource of a group outside the group it is bound to.")
+	CodeGroupMissing  = finding.Define("GROUP_MISSING", finding.Error, "The group above a group, or the group of an override, has no `group.yaml` among the inputs.")
+	CodeGroupSegment  = finding.Define("GROUP_SEGMENT", finding.Error, "A segment of a group path contains `--`.")
+	CodeGroupDepth    = finding.Define("GROUP_DEPTH", finding.Error, "A group path has more than four segments.")
 )
 
 // File is one file of the inventory.
@@ -496,7 +496,7 @@ func (r *Resource) Unit() finding.Unit {
 func at(code finding.Code, n *source.Node, units []finding.Unit, format string, args ...any) finding.Finding {
 	return finding.Finding{
 		Code:     code,
-		Severity: finding.Error,
+		Severity: code.Severity(),
 		Position: finding.Position{File: n.File, Line: n.Line, Column: n.Column},
 		Message:  fmt.Sprintf(format, args...),
 		Units:    units,
@@ -506,7 +506,7 @@ func at(code finding.Code, n *source.Node, units []finding.Unit, format string, 
 func fileFinding(code finding.Code, f *File, line, column int, message string) finding.Finding {
 	return finding.Finding{
 		Code:     code,
-		Severity: finding.Error,
+		Severity: code.Severity(),
 		Position: finding.Position{File: f.Path, Line: line, Column: column},
 		Message:  message,
 		Units:    []finding.Unit{fileUnit(f)},

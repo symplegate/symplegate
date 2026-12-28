@@ -544,22 +544,15 @@ func (s seen) suffixed() finding.Finding {
 	return f
 }
 
-// at builds an error finding at a node.
+// at builds a finding at a node, with the severity of its code.
 func at(code finding.Code, n *source.Node, units []finding.Unit, format string, args ...any) finding.Finding {
 	return finding.Finding{
 		Code:     code,
-		Severity: finding.Error,
+		Severity: code.Severity(),
 		Position: pos(n),
 		Message:  fmt.Sprintf(format, args...),
 		Units:    units,
 	}
-}
-
-// warning builds a warning finding at a node.
-func warning(code finding.Code, n *source.Node, units []finding.Unit, format string, args ...any) finding.Finding {
-	f := at(code, n, units, format, args...)
-	f.Severity = finding.Warning
-	return f
 }
 
 // quote quotes a name for a message.

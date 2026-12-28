@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/schema"
@@ -221,7 +220,7 @@ func (r *Resolver) misfits(l *Limit, s *schema.ConfigSchema, adapter string) []M
 	c := &checked{at: map[string]int{}, adapter: adapter}
 	root := c.tree(l.Value, base, nil, 0)
 	key := &source.Node{File: base, Column: columnKey}
-	const literal = finding.Code("credential") // the plan or the contract has a finding about it
+	literal := schema.CodeCredentialLiteral // the plan or the contract has a finding about it
 	vs, err := s.CheckConfig(root, key, base, nil, schema.ConfigCheck{Config: codeConfig, Credential: literal, Required: true})
 	must(err)
 	var out []Misfit

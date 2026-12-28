@@ -13,9 +13,9 @@ import (
 // The codes of what cannot be rendered whatever gateway serves an API (spec
 // 003, Findings).
 var (
-	codeRenderOrder          = finding.Define("RENDER_ORDER")
-	codeRenderConflict       = finding.Define("RENDER_CONFLICT")
-	codeRenderServiceAddress = finding.Define("RENDER_SERVICE_ADDRESS")
+	codeRenderOrder          = finding.Define("RENDER_ORDER", finding.Error, "Two policies of a route need an order on the request and the response that the gateway cannot give them, or a policy that needs both directions runs in one.")
+	codeRenderConflict       = finding.Define("RENDER_CONFLICT", finding.Error, "Two policies of a route set the same setting of the whole route, such as its timeout.")
+	codeRenderServiceAddress = finding.Define("RENDER_SERVICE_ADDRESS", finding.Error, "A route uses a policy whose service has no `local` block, and gwr knows no address for that service.")
 )
 
 // renderProblems returns what keeps the route chains of the APIs from being
@@ -51,7 +51,7 @@ func renderProblems(visits []visit) []chainProblem {
 // orderProblem reports a policy whose filter cannot run where the chain needs
 // it.
 func orderProblem(c render.Clash) *resolve.Problem {
-	p := &resolve.Problem{Code: codeRenderOrder, Severity: finding.Error, Policy: c.Later.ID, Bindings: bindingsOf(c.Later.Entries[0])}
+	p := &resolve.Problem{Code: codeRenderOrder, Policy: c.Later.ID, Bindings: bindingsOf(c.Later.Entries[0])}
 	var text string
 	if c.First == nil {
 		text = "policy " + c.Later.ID + " runs only on the " + c.Later.Directions[0] + ", but its filter needs both directions"
@@ -86,7 +86,7 @@ func conflictProblem(c render.Clash) *resolve.Problem {
 	}
 	later, first := entry(c.Later, c.LaterValue), entry(c.First, c.FirstValue)
 	return &resolve.Problem{
-		Code: codeRenderConflict, Severity: finding.Error, Policy: c.Later.ID, Lacks: c.First.ID,
+		Code: codeRenderConflict, Policy: c.Later.ID, Lacks: c.First.ID,
 		Places:   []resolve.Place{later.ReferencePlace(text(c.Later, c.First)), first.ReferencePlace(text(c.First, c.Later))},
 		About:    func(*model.Group) string { return text(c.Later, c.First) },
 		Bindings: bindingsOf(later, first),
@@ -102,7 +102,7 @@ func addressProblem(i *resolve.Instance) *resolve.Problem {
 	}
 	text := "policy " + i.ID + " calls the service " + quote(d.V.Service.V) + ", which has no local block and no address in the environment"
 	return &resolve.Problem{
-		Code: codeRenderServiceAddress, Severity: finding.Error, Policy: i.ID, Bindings: bindingsOf(i.Entries[0]),
+		Code: codeRenderServiceAddress, Policy: i.ID, Bindings: bindingsOf(i.Entries[0]),
 		Places: []resolve.Place{i.Entries[0].ReferencePlace(text)}, About: func(*model.Group) string { return text },
 	}
 }

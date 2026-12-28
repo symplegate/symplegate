@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/source"
@@ -105,7 +104,7 @@ func (c *chains) unmet(chains []*Chain) {
 func (c *chains) requirementUnmet(q *requirement, route *model.Route, atAPI bool) *Problem {
 	text := fmt.Sprintf("binding %s requires one of %s for the category %s", q.binding.FullName(), q.names, q.category.V)
 	p := &Problem{
-		Code: codeRequirementUnmet, Severity: finding.Error, Parts: c.policies(route), Bindings: []*Binding{q.binding},
+		Code: codeRequirementUnmet, Parts: c.policies(route), Bindings: []*Binding{q.binding},
 		Lacks: fmt.Sprintf("%s:%d:%d", q.category.Node.File, q.category.Node.Line, q.category.Node.Column),
 	}
 	second := Place{
@@ -197,11 +196,10 @@ func (c *chains) dependency(chain *Chain, i *Instance, fact string, later *Insta
 	}
 	t := e.target()
 	p := &Problem{
-		Code:     codeDependency,
-		Severity: finding.Error,
-		Policy:   i.ID,
-		Lacks:    fact,
-		Places:   []Place{e.place(t.Node, "%s: the policy %s needs the fact %s, %s", t.Path, i.ID, fact, why)},
+		Code:   codeDependency,
+		Policy: i.ID,
+		Lacks:  fact,
+		Places: []Place{e.place(t.Node, "%s: the policy %s needs the fact %s, %s", t.Path, i.ID, fact, why)},
 		About: func(g *model.Group) string {
 			return fmt.Sprintf("policy %s, which %s adds, needs the fact %s, %s", i.ID, e.seenIn(g), fact, why)
 		},
@@ -242,8 +240,7 @@ func (c *chains) unenforced(chain *Chain, before []*Instance) []*Problem {
 		return nil
 	}
 	return []*Problem{{
-		Code:     codeUnenforced,
-		Severity: finding.Warning,
+		Code: codeUnenforced,
 		About: func(*model.Group) string {
 			return "no policy provides " + clientIdentity + ", so contracts grant nothing and plans limit nothing"
 		},

@@ -13,7 +13,7 @@ import (
 
 // The prefix gwr- belongs to the policies that Gatewright ships (spec 002,
 // Reserved names). A finding leaves the resource or entry in.
-var codePolicyNameReserved = finding.Define("POLICY_NAME_RESERVED")
+var codePolicyNameReserved = finding.Define("POLICY_NAME_RESERVED", finding.Error, "A name or id starts with `gwr-`, which only standard policies may use.")
 
 const reservedPrefix = "has the prefix " + catalog.Prefix + ", which is reserved for standard policies"
 

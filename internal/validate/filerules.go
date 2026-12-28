@@ -18,10 +18,10 @@ import (
 
 // The codes of the rules on files (spec 001, Files; Trust).
 var (
-	codeFileLocation       = finding.Define("FILE_LOCATION")
-	codePolicyFileNotFound = finding.Define("POLICY_FILE_NOT_FOUND")
-	codeFileUnused         = finding.Define("FILE_UNUSED")
-	codeTrustRootMissing   = finding.Define("TRUST_ROOT_MISSING")
+	codeFileLocation       = finding.Define("FILE_LOCATION", finding.Error, "A path names a file outside the input of its resource, or in a form that gwr refuses, such as an absolute path or a symbolic link.")
+	codePolicyFileNotFound = finding.Define("POLICY_FILE_NOT_FOUND", finding.Error, "A resource names a data file that does not exist.")
+	codeFileUnused         = finding.Define("FILE_UNUSED", finding.Warning, "A YAML file below an input is no resource, and no resource names it.")
+	codeTrustRootMissing   = finding.Define("TRUST_ROOT_MISSING", finding.Error, "`keyless.trustedRoot` names no file, or the file is no Sigstore trusted root.")
 )
 
 // rootProblems are the messages of TRUST_ROOT_MISSING for a file that is
@@ -376,7 +376,7 @@ func (f *files) unused(ix *index.Index, _ *index.RuleContext) []finding.Finding 
 		}
 		out = append(out, finding.Finding{
 			Code:     codeFileUnused,
-			Severity: finding.Warning,
+			Severity: codeFileUnused.Severity(),
 			Position: finding.Position{File: file.Path, Line: 1, Column: 1},
 			Message:  "no resource names this file, and no document it names refers to it",
 			Units:    []finding.Unit{file.Unit()},

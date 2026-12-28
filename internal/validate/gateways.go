@@ -15,15 +15,15 @@ import (
 // The codes of the rules on a gateway itself (spec 011, Findings); those on
 // the APIs behind it are in gatewayapis.go.
 var (
-	codeGatewayAgentVersion        = finding.Define("GATEWAY_AGENT_VERSION")
-	codeGatewayPort                = finding.Define("GATEWAY_PORT")
-	codeGatewayRepositoryDuplicate = finding.Define("GATEWAY_REPOSITORY_DUPLICATE")
-	codeGatewayPolicyContainer     = finding.Define("GATEWAY_POLICY_CONTAINER")
-	codeGatewayBundleExcept        = finding.Define("GATEWAY_BUNDLE_EXCEPT")
-	codeGatewayServiceUnknown      = finding.Define("GATEWAY_SERVICE_UNKNOWN")
-	codeGatewayEnvoyMemory         = finding.Define("GATEWAY_ENVOY_MEMORY")
-	codeGatewayCA                  = finding.Define("GATEWAY_CA")
-	codeRenderEnvoyVersion         = finding.Define("RENDER_ENVOY_VERSION")
+	codeGatewayAgentVersion        = finding.Define("GATEWAY_AGENT_VERSION", finding.Error, "The tag of a gateway's `agent.image` is no release version such as `0.4.0`.")
+	codeGatewayPort                = finding.Define("GATEWAY_PORT", finding.Error, "A gateway listens on a port that the agent or a service in its pod already takes.")
+	codeGatewayRepositoryDuplicate = finding.Define("GATEWAY_REPOSITORY_DUPLICATE", finding.Error, "Two gateways have the same `bundle.repository`, or the repository of one lies below that of the other.")
+	codeGatewayPolicyContainer     = finding.Define("GATEWAY_POLICY_CONTAINER", finding.Error, "`policyContainers` of a gateway names a policy definition without a `local` block, so no container runs it.")
+	codeGatewayBundleExcept        = finding.Define("GATEWAY_BUNDLE_EXCEPT", finding.Error, "A group in `except` of a bundle lies below none of the groups of that bundle.")
+	codeGatewayServiceUnknown      = finding.Define("GATEWAY_SERVICE_UNKNOWN", finding.Error, "`resources.services` of a gateway names a service that no policy definition with a `local` block has.")
+	codeGatewayEnvoyMemory         = finding.Define("GATEWAY_ENVOY_MEMORY", finding.Error, "`resources.envoy.memory` of a gateway is less than 256 MiB plus a quarter of the memory of each service in its pod.")
+	codeGatewayCA                  = finding.Define("GATEWAY_CA", finding.Error, "The file that `agent.ca` of a gateway names holds something other than CA certificates.")
+	codeRenderEnvoyVersion         = finding.Define("RENDER_ENVOY_VERSION", finding.Error, "The tag of a gateway's `envoy.image` is no version such as `v1.40.2`, or the version is older than 1.40.0.")
 )
 
 // The ports that the agent and the local services take in a pod (spec 011,
@@ -79,7 +79,7 @@ func gatewayGroups(ix *index.Index, ctx *index.RuleContext) []finding.Finding {
 				_, st := ix.Group(v.V)
 				switch {
 				case st == index.NotFound && ctx.Platform:
-					out = append(out, info(codeScopeUnchecked, v.Node, g.Units, "%s: group %q is not loaded, so it is not checked", v.Path, v.V))
+					out = append(out, at(codeScopeUnchecked, v.Node, g.Units, "%s: group %q is not loaded, so it is not checked", v.Path, v.V))
 				case st == index.NotFound:
 					out = append(out, at(codeRefNotFound, v.Node, g.Units, "%s: group %q does not exist", v.Path, v.V))
 					continue

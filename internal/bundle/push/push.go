@@ -15,16 +15,16 @@ import (
 )
 
 var (
-	codePartial   = finding.Define("BUNDLE_PARTIAL")
-	codeRevision  = finding.Define("BUNDLE_REVISION_MISSING")
-	codeConflict  = finding.Define("PUSH_TAG_CONFLICT")
-	codeSignature = finding.Define("PUSH_SIGNATURE_REQUIRED")
+	codePartial   = finding.Define("BUNDLE_PARTIAL", finding.Error, "The bundle is a preview, such as one rendered with `--group`, and cannot be pushed.")
+	codeRevision  = finding.Define("BUNDLE_REVISION_MISSING", finding.Error, "The bundle names no revision, the commit it was rendered from.")
+	codeConflict  = finding.Define("PUSH_TAG_CONFLICT", finding.Error, "The registry already holds another bundle under the tag of this revision.")
+	codeSignature = finding.Define("PUSH_SIGNATURE_REQUIRED", finding.Error, "The environment requires a signed bundle, but gwr push runs without `--hold`.")
 )
 
 // at returns a finding about a bundle as a whole. file is what the command line
 // names it.
 func at(file string, code finding.Code, text string) finding.Finding {
-	return finding.Finding{Code: code, Severity: finding.Error, Message: text, Position: finding.Position{File: file, Line: 1, Column: 1}}
+	return finding.Finding{Code: code, Severity: code.Severity(), Message: text, Position: finding.Position{File: file, Line: 1, Column: 1}}
 }
 
 // Check reads the manifest of a bundle and returns why it cannot be pushed.

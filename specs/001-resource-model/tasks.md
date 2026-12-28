@@ -129,9 +129,9 @@ Decided on 2026-12-27, after the status was set to "implemented". The code follo
 
 Decided on 2026-12-28, for the page Findings of the documentation site (spec 012).
 
-- [ ] `finding.Define` takes the severity and the meaning of a code, and at most one lower severity with its condition; a finding takes its severity from its code everywhere it is built
-- [ ] Every code gets its severity and one sentence of meaning
-- [ ] `TestSpecCodesAreDefined` compares the severity of each code with its code table; a test fails if code outside `internal/finding` sets a severity of its own
+- [x] `finding.Define` takes the severity and the meaning of a code, and at most one lower severity with its condition; a finding takes its severity from its code everywhere it is built (`TestDefineNeedsSeverityAndMeaning`, `TestCodeSeverity`); `DEF_MERGE` and `POLICY_CREDENTIAL_LITERAL` move to `internal/schema`, because index and resolve pass them
+- [x] Every code gets its severity and one sentence of meaning
+- [x] `TestSpecCodesAreDefined` compares the severity of each code with its code table; a test fails if code outside `internal/finding` sets a severity of its own (`TestSeverityComesFromTheCode`, `TestChosenSeverities`)
 
 ## Acceptance criteria by section
 

@@ -7,8 +7,8 @@ import (
 
 // The codes of the lifecycle of an API (spec 008).
 var (
-	codeAPILifecycleDates = finding.Define("API_LIFECYCLE_DATES")
-	codeAPISunsetPassed   = finding.Define("API_SUNSET_PASSED")
+	codeAPILifecycleDates = finding.Define("API_LIFECYCLE_DATES", finding.Error, "The sunset date of an API lies before its deprecation date.")
+	codeAPISunsetPassed   = finding.Define("API_SUNSET_PASSED", finding.Warning, "The sunset date of an API has passed, but the API still exists.")
 )
 
 // lifecycle checks the dates and the successor of every API. No environment
@@ -26,7 +26,7 @@ func lifecycle(ix *index.Index, ctx *index.RuleContext) []finding.Finding {
 					out = append(out, at(codeAPILifecycleDates, l.Sunset.Node, g.Units, "%s: %s lies before %s, the first day on which the API is deprecated", l.Sunset.Path, l.Sunset.V, l.Deprecated.V))
 				}
 				if expiryOf(last, ctx.Now) == expired {
-					out = append(out, warning(codeAPISunsetPassed, l.Sunset.Node, g.Units, "%s: the last day of the API was %s, but it still exists", l.Sunset.Path, l.Sunset.V))
+					out = append(out, at(codeAPISunsetPassed, l.Sunset.Node, g.Units, "%s: the last day of the API was %s, but it still exists", l.Sunset.Path, l.Sunset.V))
 				}
 			}
 			if s := l.Successor; s.Set() && index.APIIn(g, s.V) == index.NotFound {

@@ -7,6 +7,7 @@ package finding
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -37,28 +38,89 @@ func (s Severity) String() string {
 // Code is the stable identifier of a rule, such as CONTRACT_PLAN.
 type Code string
 
-var defined = map[Code]bool{}
+// Lower is the one condition under which a code is reported with a lower
+// severity than its own (spec 001, The registry of codes).
+type Lower struct {
+	Severity Severity
+	// When states the condition for users, in Markdown, such as "if
+	// `trust.verify.bundle.mode` is `warn`".
+	When string
+}
 
-// Define registers a code and returns it. A package that reports findings
-// defines each of its codes once, in a package-level variable; defining a
-// code twice panics.
-func Define(name string) Code {
+// rule is what the registry holds of a code.
+type rule struct {
+	severity Severity
+	meaning  string
+	lower    *Lower
+}
+
+var defined = map[Code]rule{}
+
+// Define registers a code with its severity and its meaning, one sentence
+// in Markdown for users, and returns it. lower names at most one condition
+// under which the code has a lower severity. A package that reports
+// findings defines each of its codes once, in a package-level variable.
+// Defining a code twice, or without a meaning, panics.
+func Define(name string, severity Severity, meaning string, lower ...Lower) Code {
 	c := Code(name)
-	if defined[c] {
+	if _, ok := defined[c]; ok {
 		panic(fmt.Sprintf("finding: code %s defined twice", name))
 	}
-	defined[c] = true
+	if severity < Info || severity > Error || meaning == "" {
+		panic(fmt.Sprintf("finding: code %s needs a severity and a meaning", name))
+	}
+	r := rule{severity: severity, meaning: meaning}
+	switch {
+	case len(lower) > 1:
+		panic(fmt.Sprintf("finding: code %s has more than one lower severity", name))
+	case len(lower) == 1:
+		if lower[0].Severity < Info || lower[0].Severity >= severity || lower[0].When == "" {
+			panic(fmt.Sprintf("finding: code %s needs a lower severity and its condition", name))
+		}
+		r.lower = &lower[0]
+	}
+	defined[c] = r
 	return c
 }
 
 // Defined returns every defined code, sorted.
 func Defined() []Code {
-	codes := make([]Code, 0, len(defined))
-	for c := range defined {
-		codes = append(codes, c)
+	return slices.Sorted(maps.Keys(defined))
+}
+
+// lookup returns the rule of a defined code and panics for any other: a
+// finding with a code that nobody defined is a bug.
+func (c Code) lookup() rule {
+	r, ok := defined[c]
+	if !ok {
+		panic(fmt.Sprintf("finding: code %s is not defined", string(c)))
 	}
-	slices.Sort(codes)
-	return codes
+	return r
+}
+
+// Severity is the severity of every finding of the code.
+func (c Code) Severity() Severity { return c.lookup().severity }
+
+// Meaning says in one sentence what the code means.
+func (c Code) Meaning() string { return c.lookup().meaning }
+
+// Lower returns the condition under which the code has a lower severity,
+// if it has one.
+func (c Code) Lower() (Lower, bool) {
+	if l := c.lookup().lower; l != nil {
+		return *l, true
+	}
+	return Lower{}, false
+}
+
+// Lowered is the lower severity of a code that has one. It panics for any
+// other code, so that no report site invents a severity.
+func (c Code) Lowered() Severity {
+	l, ok := c.Lower()
+	if !ok {
+		panic(fmt.Sprintf("finding: code %s has no lower severity", string(c)))
+	}
+	return l.Severity
 }
 
 // Position is where a finding points. File is the path of the file as the

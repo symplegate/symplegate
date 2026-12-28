@@ -12,10 +12,10 @@ import (
 
 // The codes of the rules on references (spec 001, References).
 var (
-	codeRefNotFound   = finding.Define("REF_NOT_FOUND")
-	codeRefCrossGroup = finding.Define("REF_CROSS_GROUP")
-	codeRefVersion    = finding.Define("REF_VERSION")
-	codeRefForm       = finding.Define("REF_FORM")
+	codeRefNotFound   = finding.Define("REF_NOT_FOUND", finding.Error, "A reference names something that does not exist, such as a group, an API, an environment or a policy definition.")
+	codeRefCrossGroup = finding.Define("REF_CROSS_GROUP", finding.Error, "A reference reaches into another group with `<group-path>:<name>`, which only a contract and the scope of an exemption may do.")
+	codeRefVersion    = finding.Define("REF_VERSION", finding.Error, "A reference asks for a version of a policy definition that does not exist.")
+	codeRefForm       = finding.Define("REF_FORM", finding.Error, "A reference has a form that its field does not allow, such as a version where only a name may stand.")
 )
 
 // forms are the definition-reference forms a field allows (spec 001,
@@ -63,7 +63,7 @@ func member(ix *index.Index, ctx *index.RuleContext, v model.Value[string], unit
 	g, st := ix.Group(path)
 	switch {
 	case st == index.NotFound && ctx != nil && ctx.Platform:
-		return []finding.Finding{info(codeScopeUnchecked, v.Node, units, "%s: group %q is not loaded, so %s %q is not checked", v.Path, path, what, name)}
+		return []finding.Finding{at(codeScopeUnchecked, v.Node, units, "%s: group %q is not loaded, so %s %q is not checked", v.Path, path, what, name)}
 	case st == index.NotFound:
 		return []finding.Finding{at(codeRefNotFound, v.Node, units, "%s: group %q does not exist", v.Path, path)}
 	case st == index.Unknown:

@@ -12,28 +12,27 @@ import (
 
 // The codes of resolving a route chain (spec 002, Resolution).
 var (
-	codeAmbiguous       = finding.Define("RESOLVE_AMBIGUOUS")
-	codeVersionConflict = finding.Define("RESOLVE_VERSION_CONFLICT")
-	codeLocked          = finding.Define("RESOLVE_LOCKED")
-	codeLoosened        = finding.Define("RESOLVE_LOOSENED")
-	codeConflict        = finding.Define("RESOLVE_CONFLICT")
-	codeConfig          = finding.Define("RESOLVE_CONFIG")
-	codeDropRequired    = finding.Define("RESOLVE_DROP_REQUIRED")
-	codeDropUnknown     = finding.Define("RESOLVE_DROP_UNKNOWN")
+	codeAmbiguous       = finding.Define("RESOLVE_AMBIGUOUS", finding.Error, "A policy entry could belong to more than one instance, or two instances on a route get the same id.")
+	codeVersionConflict = finding.Define("RESOLVE_VERSION_CONFLICT", finding.Error, "The policy entries of one instance resolve to different policy definitions or versions.")
+	codeLocked          = finding.Define("RESOLVE_LOCKED", finding.Error, "A lower level changes a locked setting that a higher level set.")
+	codeLoosened        = finding.Define("RESOLVE_LOOSENED", finding.Error, "A lower level makes a setting less strict than a higher level set it.")
+	codeConflict        = finding.Define("RESOLVE_CONFLICT", finding.Error, "Two entries on the same level set different values for one setting of a policy, or two platform bindings set different phases for it.")
+	codeConfig          = finding.Define("RESOLVE_CONFIG", finding.Error, "The merged settings of a policy on a route break the rules of its definition, for example a required setting is missing.")
+	codeDropRequired    = finding.Define("RESOLVE_DROP_REQUIRED", finding.Error, "A route drops a policy that a binding requires.")
+	codeDropUnknown     = finding.Define("RESOLVE_DROP_UNKNOWN", finding.Error, "A route drops a policy that neither its API nor a binding has.")
 
-	codeForbidden        = finding.Define("RESOLVE_FORBIDDEN")
-	codeRequireForbid    = finding.Define("RESOLVE_REQUIRE_FORBID_CONFLICT")
-	codeAllowExpired     = finding.Define("RESOLVE_ALLOW_EXPIRED")
-	codeRequirementUnmet = finding.Define("RESOLVE_REQUIREMENT_UNMET")
-	codeDependency       = finding.Define("RESOLVE_DEPENDENCY")
-	codeUnenforced       = finding.Define("RESOLVE_CONTRACTS_UNENFORCED")
+	codeForbidden        = finding.Define("RESOLVE_FORBIDDEN", finding.Error, "An API, a route or an exemption adds a policy that a binding forbids.")
+	codeRequireForbid    = finding.Define("RESOLVE_REQUIRE_FORBID_CONFLICT", finding.Error, "A binding requires a policy that the same or another binding forbids.")
+	codeAllowExpired     = finding.Define("RESOLVE_ALLOW_EXPIRED", finding.Warning, "An exemption that allowed a forbidden policy has expired, so gwr leaves the policy entry out.")
+	codeRequirementUnmet = finding.Define("RESOLVE_REQUIREMENT_UNMET", finding.Error, "A route has none of the policies that a binding requires for a category.")
+	codeDependency       = finding.Define("RESOLVE_DEPENDENCY", finding.Error, "A policy needs a fact that no earlier policy on the request provides.")
+	codeUnenforced       = finding.Define("RESOLVE_CONTRACTS_UNENFORCED", finding.Warning, "An API offers plans, but on a route no policy provides `client-identity`, so contracts grant nothing and plans limit nothing.")
 )
 
 // Problem is a finding of resolution in one route chain, before the scope
-// and the suffixes (spec 002, Reporting).
+// and the suffixes (spec 002, Reporting). Its severity is that of its code.
 type Problem struct {
-	Code     finding.Code
-	Severity finding.Severity
+	Code finding.Code
 	// Places are where the finding may point, the first one in scope wins.
 	// After them comes the key of each API in whose route chains it occurs.
 	Places []Place

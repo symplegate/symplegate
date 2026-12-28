@@ -508,7 +508,7 @@ func (m *mover) labels(f chainProblem) []*source.Node {
 func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Finding) chainFinding {
 	ix := m.ix
 	o := chainFinding{
-		code: f.Code, severity: f.Severity, env: m.ix.Env, from: f.from, ownAPI: f.About != nil && !f.Placed,
+		code: f.Code, severity: f.Code.Severity(), env: m.ix.Env, from: f.from, ownAPI: f.About != nil && !f.Placed,
 		known: f.known, chain: chainKey{group: f.group.Path, api: f.api.Name},
 	}
 	if f.chain != nil {
@@ -520,7 +520,7 @@ func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Fin
 	o.places = m.places(f, ix, masked)
 	for _, x := range f.ended {
 		o.ended = append(o.ended, masked(finding.Finding{
-			Code: f.Code, Severity: f.Severity, Position: pos(x.Expires.Node), Units: x.Units,
+			Code: f.Code, Severity: f.Code.Severity(), Position: pos(x.Expires.Node), Units: x.Units,
 			Message: x.Expires.Path + ": after this date, " + f.About(x.Group),
 		}))
 	}
@@ -535,7 +535,7 @@ func (m *mover) places(f chainProblem, ix *index.Index, masked func(finding.Find
 	}
 	var out []finding.Finding
 	for n, pl := range f.places() {
-		x := masked(finding.Finding{Code: f.Code, Severity: f.Severity, Position: pos(pl.Node), Message: pl.Text, Units: pl.Units})
+		x := masked(finding.Finding{Code: f.Code, Severity: f.Code.Severity(), Position: pos(pl.Node), Message: pl.Text, Units: pl.Units})
 		if to, ok := m.to[placeKey(f.Code, pl)]; ok {
 			x.Position = to
 		}

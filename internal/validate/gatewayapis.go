@@ -19,14 +19,14 @@ import (
 // The codes of the rules on the APIs behind a gateway (spec 003, Selecting
 // the APIs and Findings, and spec 011, Findings).
 var (
-	codeGatewayGroupNotListed = finding.Define("GATEWAY_GROUP_NOT_LISTED")
-	codeGatewayAPIUnserved    = finding.Define("GATEWAY_API_UNSERVED")
-	codeGatewayBundleMissing  = finding.Define("GATEWAY_BUNDLE_MISSING")
-	codeGatewayBundleOverlap  = finding.Define("GATEWAY_BUNDLE_OVERLAP")
-	codeGatewayServiceMissing = finding.Define("GATEWAY_SERVICE_MISSING")
-	codeGatewaySource         = finding.Define("GATEWAY_SOURCE")
-	codeRenderConfigSize      = finding.Define("RENDER_CONFIG_SIZE")
-	codeRenderServiceBudget   = finding.Define("RENDER_SERVICE_BUDGET")
+	codeGatewayGroupNotListed = finding.Define("GATEWAY_GROUP_NOT_LISTED", finding.Error, "A gateway's selector matches an API, but its `apis.groups` does not list the group of the API.")
+	codeGatewayAPIUnserved    = finding.Define("GATEWAY_API_UNSERVED", finding.Warning, "No gateway selects the API in any environment.")
+	codeGatewayBundleMissing  = finding.Define("GATEWAY_BUNDLE_MISSING", finding.Error, "A gateway serves an API that none of its bundles contains.")
+	codeGatewayBundleOverlap  = finding.Define("GATEWAY_BUNDLE_OVERLAP", finding.Warning, "The APIs of a group are in several bundles of one gateway.")
+	codeGatewayServiceMissing = finding.Define("GATEWAY_SERVICE_MISSING", finding.Error, "An API uses a policy whose service does not run in the gateway's pods.")
+	codeGatewaySource         = finding.Define("GATEWAY_SOURCE", finding.Error, "An API uses a Wasm module from a repository that the gateway's agent may not load from.")
+	codeRenderConfigSize      = finding.Define("RENDER_CONFIG_SIZE", finding.Error, "The settings that a gateway passes to a policy that runs as a service are longer than 16 KiB.")
+	codeRenderServiceBudget   = finding.Define("RENDER_SERVICE_BUDGET", finding.Error, "A route lets through larger request bodies than the service of a policy that reads them can hold.")
 )
 
 // servingGateway is a gateway that selects a known set of APIs, in one
@@ -179,7 +179,7 @@ func gatewayProblems(ix *index.Index, ctx *index.RuleContext, visits []visit, pa
 // selects, and in which of its bundles they are.
 func (x *servingGateway) placement(group string) []*resolve.Problem {
 	problem := func(code finding.Code, place resolve.Place, api string) *resolve.Problem {
-		return &resolve.Problem{Code: code, Severity: finding.Error, Places: []resolve.Place{place}, About: func(*model.Group) string { return api }}
+		return &resolve.Problem{Code: code, Places: []resolve.Place{place}, About: func(*model.Group) string { return api }}
 	}
 	if !gateway.Serves(x.Gateway, group) {
 		if !x.groupsKnown {
@@ -214,7 +214,7 @@ func (x *servingGateway) placement(group string) []*resolve.Problem {
 	case 1:
 		return nil
 	}
-	return []*resolve.Problem{{Code: codeGatewayBundleOverlap, Severity: finding.Warning, Places: []resolve.Place{
+	return []*resolve.Problem{{Code: codeGatewayBundleOverlap, Places: []resolve.Place{
 		{Node: item.Node, Text: item.Path + ": the APIs of group " + quote(group) + " are in several bundles: " + strings.Join(in, ", "), Units: x.Units},
 	}}}
 }
@@ -235,7 +235,7 @@ func (p *pods) problems(i *resolve.Instance) []*resolve.Problem {
 func (p *pods) judge(first *resolve.Entry, d *model.PolicyDefinition) []*resolve.Problem {
 	problem := func(code finding.Code, at, about string, in resolve.Place) *resolve.Problem {
 		in.Units = p.Units
-		out := &resolve.Problem{Code: code, Severity: finding.Error, Places: []resolve.Place{first.ReferencePlace(at), in}, About: func(*model.Group) string { return about }}
+		out := &resolve.Problem{Code: code, Places: []resolve.Place{first.ReferencePlace(at), in}, About: func(*model.Group) string { return about }}
 		if first.Binding != nil {
 			out.Bindings = []*resolve.Binding{first.Binding}
 		}
@@ -273,7 +273,7 @@ func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain
 	problem := func(code finding.Code, first *resolve.Entry, text string, in resolve.Place) *resolve.Problem {
 		in.Units = p.Units
 		return &resolve.Problem{
-			Code: code, Severity: finding.Error, Bindings: bindingsOf(first),
+			Code: code, Bindings: bindingsOf(first),
 			Places: []resolve.Place{first.ReferencePlace(text), in}, About: func(*model.Group) string { return text },
 		}
 	}
@@ -349,7 +349,7 @@ func apiUnserved(b *index.Built, dropped map[*load.File]bool) []finding.Finding 
 				return slices.ContainsFunc(selectors, func(s resolve.Selector) bool { return s.Matches(labels) })
 			}
 			if known && len(checked) > 0 && !slices.ContainsFunc(checked, open) {
-				out = append(out, warning(codeGatewayAPIUnserved, a.Key, g.Units, "%s: no gateway selects this API", a.Path))
+				out = append(out, at(codeGatewayAPIUnserved, a.Key, g.Units, "%s: no gateway selects this API", a.Path))
 			}
 		}
 	}

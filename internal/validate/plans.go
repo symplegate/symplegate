@@ -8,8 +8,8 @@ import (
 )
 
 var (
-	codePlanRateLimit    = finding.Define("PLAN_RATE_LIMIT")
-	codePlanNoDefinition = finding.Define("PLAN_NO_DEFINITION")
+	codePlanRateLimit    = finding.Define("PLAN_RATE_LIMIT", finding.Error, "The rate limit of a plan has a value that the policy `gwr-rate-limit` does not accept.")
+	codePlanNoDefinition = finding.Define("PLAN_NO_DEFINITION", finding.Error, "An API offers plans, but no policy definition `gwr-rate-limit` exists to check their rate limits.")
 )
 
 // rateLimitName is the standard policy that plans and contract overrides

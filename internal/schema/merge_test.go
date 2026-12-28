@@ -21,7 +21,7 @@ func mergeProblems(t *testing.T, text string) []string {
 		t.Fatalf("%q: DEF_SCHEMA_INVALID: %v", text, invalid)
 	}
 	n := configNode(t, text)
-	vs := cs.MergeProblems(n, n, "s", nil, finding.Code("DEF_MERGE"))
+	vs := cs.MergeProblems(n, n, "s", nil, CodeDefMerge)
 	slices.SortFunc(vs, func(a, b Violation) int { return finding.ComparePosition(a.Position, b.Position) })
 	var out []string
 	for _, v := range vs {
@@ -243,7 +243,7 @@ func TestMergeProblemsBound(t *testing.T) {
 		}
 		root := configNode(t, text)
 		key := &source.Node{File: "f", Line: 7, Column: 3}
-		vs := cs.MergeProblems(root, key, "s", nil, finding.Code("DEF_MERGE"))
+		vs := cs.MergeProblems(root, key, "s", nil, CodeDefMerge)
 		if len(vs) != 1 || vs[0].Message != want || n == 60 && vs[0].Line != 7 {
 			t.Errorf("n = %d: %v, want %q", n, vs, want)
 		}
@@ -284,7 +284,7 @@ func TestMergeProblemsBoundsDefaults(t *testing.T) {
 			t.Fatalf("%s: DEF_SCHEMA_INVALID: %v", tt.name, invalid)
 		}
 		key := &source.Node{File: "f", Line: 7, Column: 3}
-		vs := cs.MergeProblems(configNode(t, tt.text), key, "s", nil, finding.Code("DEF_MERGE"))
+		vs := cs.MergeProblems(configNode(t, tt.text), key, "s", nil, CodeDefMerge)
 		const want = "s: its defaults bring in each other in more than 5000 ways, so a config cannot be filled in"
 		if got := len(vs) == 1 && vs[0].Message == want && vs[0].Line == 7; got != tt.tooMany || !got && len(vs) != 0 {
 			t.Errorf("%s: %v", tt.name, vs)
@@ -456,10 +456,10 @@ func TestSchemaChecksStayFast(t *testing.T) {
 	} {
 		n := configNode(t, text)
 		start := time.Now()
-		cs, problems, err := CompileConfig(n, n, "s", nil, "C")
+		cs, problems, err := CompileConfig(n, n, "s", nil, testCodeConfig)
 		switch {
 		case err == nil && cs != nil:
-			cs.MergeProblems(n, n, "s", nil, "C")
+			cs.MergeProblems(n, n, "s", nil, CodeDefMerge)
 		case err != nil || len(problems) != 1 || problems[0].Message != tooMany || name != "credentials in many places":
 			t.Fatal(name, len(problems), err)
 		}

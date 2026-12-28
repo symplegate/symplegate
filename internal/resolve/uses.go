@@ -13,9 +13,9 @@ import (
 // The codes of the exemptions that depend on the route chains of an API
 // (spec 002, Exemptions).
 var (
-	codeNotExemptible = finding.Define("EXEMPTION_NOT_EXEMPTIBLE")
-	codeDirection     = finding.Define("EXEMPTION_DIRECTION")
-	codeRouteNotFound = finding.Define("EXEMPTION_ROUTE_NOT_FOUND")
+	codeNotExemptible = finding.Define("EXEMPTION_NOT_EXEMPTIBLE", finding.Error, "An exemption applies to a binding that allows no exemptions.")
+	codeDirection     = finding.Define("EXEMPTION_DIRECTION", finding.Error, "The replacement in an exemption lacks a direction of the policy it replaces.")
+	codeRouteNotFound = finding.Define("EXEMPTION_ROUTE_NOT_FOUND", finding.Error, "An exemption names a route that its API does not have.")
 )
 
 // Use says what an exemption meets in the route chains of its API in one
@@ -214,8 +214,7 @@ func (c *chains) report(p *Problem) { c.problems = append(c.problems, p) }
 func routeNotFound(x *Exemption, s *model.ScopeRoute, g *model.Group, a *model.API) *Problem {
 	name := routeName(s.RoutePath, s.Methods)
 	p := &Problem{
-		Code:     codeRouteNotFound,
-		Severity: finding.Error,
+		Code: codeRouteNotFound,
 		Places: []Place{
 			x.place(s.RoutePath.Node, "%s: the API has no route %s", s.RoutePath.Path, name),
 			apiPlace(g, a, "has no route %s, which exemption %s names", name, x.FullName()),
@@ -234,8 +233,7 @@ func direction(x *Exemption, missing []string) *Problem {
 		node, path = r.Directions.Node, r.Directions.Path
 	}
 	return &Problem{
-		Code:     codeDirection,
-		Severity: finding.Error,
+		Code: codeDirection,
 		Places: []Place{{
 			Node: node, Text: fmt.Sprintf("%s: the replacement does not run on the %s, as the policy it replaces does", path, strings.Join(missing, " and the ")),
 			Units: x.Units, Group: x.Group, Parts: x.replacement.parts(),
@@ -250,8 +248,7 @@ func (c *chains) notExemptible(u *Use, b *Binding) {
 	}
 	u.notExemptible[b], u.Reported = true, true
 	c.report(&Problem{
-		Code:     codeNotExemptible,
-		Severity: finding.Error,
+		Code: codeNotExemptible,
 		Places: []Place{
 			u.place(u.Ref.Node, "%s: binding %s allows no exemption", u.Ref.Path, b.FullName()),
 			{Node: b.Exemptible.Node, Text: b.Exemptible.Path + ": the binding allows no exemption, but " + u.FullName() + " is one from it", Units: b.Units, Group: b.Group},

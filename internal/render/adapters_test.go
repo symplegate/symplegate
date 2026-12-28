@@ -12,6 +12,7 @@ import (
 	headermutation "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/header_mutation/v3"
 	jwt "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/jwt_authn/v3"
 
+	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/schema"
@@ -20,6 +21,9 @@ import (
 
 // Whatever the schema of an adapter accepts can be built, and the messages
 // follow the rules of Envoy's API.
+// testCodeConfig marks the problems of the config checks below.
+var testCodeConfig = finding.Define("TEST_CONFIG", finding.Error, "A test code.")
+
 func TestAcceptedConfigsBuild(t *testing.T) {
 	r := rand.New(rand.NewPCG(7, 8))
 	durations := []string{"", "", "1s", "0s", "007m", "99999h", "100000s", "100ms", "1d", "5m"}
@@ -89,7 +93,7 @@ func TestAcceptedConfigsBuild(t *testing.T) {
 			text := "{ " + strings.Join(parts, ", ") + " }"
 			docs, _ := source.Parse("config", []byte(text))
 			root := docs[0].Root
-			problems, err := schema.AdapterOf(model.TypeEnvoy, filter).Config.CheckConfig(root, root, "config", nil, schema.ConfigCheck{Required: true})
+			problems, err := schema.AdapterOf(model.TypeEnvoy, filter).Config.CheckConfig(root, root, "config", nil, schema.ConfigCheck{Config: testCodeConfig, Credential: schema.CodeCredentialLiteral, Required: true})
 			if err != nil {
 				t.Fatal(err)
 			}

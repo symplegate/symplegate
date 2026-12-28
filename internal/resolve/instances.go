@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
@@ -207,8 +206,7 @@ func ambiguous(e, other *Entry, sameID bool) *Problem {
 		return "could belong to several instances of its definition, see " + see + "; an id solves this"
 	}
 	return &Problem{
-		Code:     codeAmbiguous,
-		Severity: finding.Error,
+		Code: codeAmbiguous,
 		Places: []Place{
 			e.place(a.Node, "%s: %s", a.Path, text(other.seenFrom(e))),
 			other.place(b.Node, "%s: %s cannot be told apart from this entry", b.Path, e.seenFrom(other)),
@@ -240,8 +238,7 @@ func (i *Instance) versions() []*Problem {
 		a, b := e.target(), first.target()
 		of, is := versionOf(e.Definition), versionOf(first.Definition)
 		out = append(out, &Problem{
-			Code:     codeVersionConflict,
-			Severity: finding.Error,
+			Code: codeVersionConflict,
 			Places: []Place{
 				e.place(a.Node, "%s: resolves to %s, but %s to %s", a.Path, of, first.seenFrom(e), is),
 				first.place(b.Node, "%s: resolves to %s, but %s to %s", b.Path, is, e.seenFrom(first), of),
@@ -360,8 +357,7 @@ func (i *Instance) differingPhase(p, first phaseAt, a, b *Binding) *Problem {
 	}
 	name := i.Definition.ID.Name
 	return &Problem{
-		Code:     codeConflict,
-		Severity: finding.Error,
+		Code: codeConflict,
 		Places: []Place{
 			{Node: p.node, Text: fmt.Sprintf("%s: policy %s has another phase in %s", p.path, name, see(a, b, first.path)), Units: a.Units, Parts: []*source.Node{p.node}},
 			{Node: first.node, Text: fmt.Sprintf("%s: policy %s has another phase in %s", first.path, name, see(b, a, p.path)), Units: b.Units, Parts: []*source.Node{first.node}},

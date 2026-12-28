@@ -319,10 +319,13 @@ var later = []finding.Code{
 // The codes in the tables of specs 001, 002, 003, 005, 008 and 011 are the
 // codes gwr defines, except those that come later, so a code that a spec
 // names but no rule reports, or one that gwr reports but no spec lists, fails
-// (acceptance criterion 2 of specs 001 and 002).
+// (acceptance criterion 2 of specs 001 and 002). Each has the severity of its
+// row in the registry, and "error or warning" is a code with a lower
+// severity (spec 001, The registry of codes).
 func TestSpecCodesAreDefined(t *testing.T) {
-	row := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| (?:error|warning|info|error or warning) \\|")
+	row := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| (error|warning|info|error or warning) \\|")
 	inSpec := map[finding.Code]string{}
+	severity := map[finding.Code]string{}
 	for _, spec := range []struct {
 		dir   string
 		codes int
@@ -341,6 +344,7 @@ func TestSpecCodesAreDefined(t *testing.T) {
 				t.Errorf("%s is listed in %s and in %s", code, other, spec.dir)
 			}
 			inSpec[code] = spec.dir
+			severity[code] = m[2]
 		}
 	}
 	defined := map[finding.Code]bool{}
@@ -348,6 +352,14 @@ func TestSpecCodesAreDefined(t *testing.T) {
 		defined[code] = true
 		if inSpec[code] == "" {
 			t.Errorf("%s is defined but listed in no spec", code)
+			continue
+		}
+		want := code.Severity().String()
+		if l, ok := code.Lower(); ok {
+			want += " or " + l.Severity.String()
+		}
+		if severity[code] != want {
+			t.Errorf("%s is %s in the registry, but %s in %s", code, want, severity[code], inSpec[code])
 		}
 	}
 	for code, spec := range inSpec {

@@ -15,13 +15,13 @@ import (
 // The codes of the rules on plans and contracts (spec 001, Plans and
 // contracts).
 var (
-	codeContractPlan            = finding.Define("CONTRACT_PLAN")
-	codeContractEnvironment     = finding.Define("CONTRACT_ENVIRONMENT")
-	codeContractAPIEnvironment  = finding.Define("CONTRACT_API_ENVIRONMENT")
-	codeContractSuspendedReason = finding.Define("CONTRACT_SUSPENDED_REASON")
-	codeContractOverride        = finding.Define("CONTRACT_OVERRIDE")
-	codeContractExpired         = finding.Define("CONTRACT_EXPIRED")
-	codeContractExpiring        = finding.Define("CONTRACT_EXPIRING")
+	codeContractPlan            = finding.Define("CONTRACT_PLAN", finding.Error, "A contract names a plan that its API does not offer.")
+	codeContractEnvironment     = finding.Define("CONTRACT_ENVIRONMENT", finding.Error, "A contract lists an environment that does not exist.")
+	codeContractAPIEnvironment  = finding.Define("CONTRACT_API_ENVIRONMENT", finding.Error, "A contract lists an environment in which its API does not exist.")
+	codeContractSuspendedReason = finding.Define("CONTRACT_SUSPENDED_REASON", finding.Error, "A suspended contract has no `reason`.")
+	codeContractOverride        = finding.Define("CONTRACT_OVERRIDE", finding.Error, "A contract's `overrides` hold a setting that the `gwr-rate-limit` definition does not declare, or give the client a rate limit that the definition does not accept.")
+	codeContractExpired         = finding.Define("CONTRACT_EXPIRED", finding.Warning, "A contract has expired and grants no access.")
+	codeContractExpiring        = finding.Define("CONTRACT_EXPIRING", finding.Warning, "A contract expires within 30 days of the reference date.")
 )
 
 // contractPlan reports a contract whose plan does not exist in its API. It
@@ -239,9 +239,9 @@ func contractExpiry(ix *index.Index, ctx *index.RuleContext) []finding.Finding {
 		}
 		switch expiryOf(date, ctx.Now) {
 		case expired:
-			out = append(out, warning(codeContractExpired, c.Expires.Node, c.Units, "%s: the contract expired at the end of %s and grants no access", c.Expires.Path, c.Expires.V))
+			out = append(out, at(codeContractExpired, c.Expires.Node, c.Units, "%s: the contract expired at the end of %s and grants no access", c.Expires.Path, c.Expires.V))
 		case expiresSoon:
-			out = append(out, warning(codeContractExpiring, c.Expires.Node, c.Units, "%s: the contract expires at the end of %s, %s", c.Expires.Path, c.Expires.V, until(ctx.Now, date)))
+			out = append(out, at(codeContractExpiring, c.Expires.Node, c.Units, "%s: the contract expires at the end of %s, %s", c.Expires.Path, c.Expires.V, until(ctx.Now, date)))
 		}
 	}
 	return out

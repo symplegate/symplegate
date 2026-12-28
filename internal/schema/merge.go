@@ -12,6 +12,15 @@ import (
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
+// DEF_MERGE and POLICY_CREDENTIAL_LITERAL are reported by validate but
+// defined here, because index and resolve pass them too: to ask whether a
+// configSchema has merge problems, and to skip the findings about
+// credentials.
+var (
+	CodeDefMerge          = finding.Define("DEF_MERGE", finding.Error, "A policy definition's `configSchema` uses `x-merge` or `x-from` where merging does not follow it or on a type it does not fit, or gives one setting contradicting rules.")
+	CodeCredentialLiteral = finding.Define("POLICY_CREDENTIAL_LITERAL", finding.Error, "A setting marked as a credential holds a value instead of a `{ credential: <path> }` reference to the secret store.")
+)
+
 // How merging reads a configSchema (spec 002, Where the keywords are found).
 // How a property is merged must be certain before its value is known, so
 // merging reads its keywords only from the subschemas that apply to it
