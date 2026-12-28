@@ -1,8 +1,11 @@
+// This file was changed for gatewright; see third_party/README.md.
+
 package jsonschema
 
 import (
 	"fmt"
 	"regexp"
+	"regexp/syntax"
 	"slices"
 )
 
@@ -325,6 +328,21 @@ func (re RegexpEngine) validate(v any) error {
 	}
 	_, err := re(s)
 	return err
+}
+
+// programSize gives the instructions of the program that Go's regexp
+// package compiles for pattern. A pattern that only another RegexpEngine
+// compiles counts its bytes (changed for gatewright, see patternUnits).
+func programSize(pattern string) int {
+	re, err := syntax.Parse(pattern, syntax.Perl)
+	if err != nil {
+		return len(pattern)
+	}
+	prog, err := syntax.Compile(re.Simplify())
+	if err != nil {
+		return len(pattern)
+	}
+	return len(prog.Inst)
 }
 
 func goRegexpCompile(s string) (Regexp, error) {

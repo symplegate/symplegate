@@ -185,6 +185,45 @@ func TestReject(t *testing.T) {
 	}
 }
 
+// The operation that Cost names goes into the line of a violation that Cost
+// finds, of a request too complex for the budget, and of an Outcome of Check
+// that names none (spec 010, Logs and metrics).
+func TestOperationOfCost(t *testing.T) {
+	scan := &Violation{Code: "request_invalid", Status: 400, In: "body", Rule: "duplicateName"}
+	named := func(r *Request) { r.SetOperation("POST /invoices") }
+	for _, c := range []struct {
+		name string
+		p    *policy
+		want string
+	}{
+		{"a violation of Cost", &policy{counting: named, counted: scan}, "POST /invoices"},
+		{"too complex", &policy{counting: named, cost: 2 * limit}, "POST /invoices"},
+		{"an Outcome without one", &policy{counting: named, check: func(context.Context, *Request) (Outcome, error) {
+			return Outcome{Violations: []Violation{*scan}, Total: 1}, nil
+		}}, "POST /invoices"},
+		{"an Outcome with its own", &policy{counting: named, check: func(context.Context, *Request) (Outcome, error) {
+			return Outcome{Violations: []Violation{*scan}, Total: 1, Operation: "PUT /other"}, nil
+		}}, "PUT /other"},
+		{"none", &policy{counted: scan}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ts := newTested(c.p, limit)
+			call := ts.open(t, document(nil))
+			call.send(requestHeaders(false), requestBody([]byte(`{"a":1,"a":2}`), true))
+			if _, err := call.wait(); err != nil {
+				t.Fatal(err)
+			}
+			records := ts.recorded()
+			if len(records) != 1 {
+				t.Fatalf("%d records", len(records))
+			}
+			if d, ok := records[0].verdict.Data.(data); !ok || d.Operation != c.want {
+				t.Errorf("the record is %+v, want the operation %q", records[0].verdict, c.want)
+			}
+		})
+	}
+}
+
 // TestReport checks that a violation in report mode passes, with the code in
 // the record.
 func TestReport(t *testing.T) {

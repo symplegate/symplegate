@@ -1,9 +1,12 @@
+// This file was changed for gatewright; see third_party/README.md.
+
 package jsonschema
 
 import (
 	"encoding/json"
 	"fmt"
 	"math/big"
+	"slices"
 	"strconv"
 )
 
@@ -114,6 +117,11 @@ func (c *objCompiler) compileDraft4(s *Schema) error {
 		}
 
 		s.Properties = c.enqueueMap("properties")
+		// Changed for gatewright: the names in order, see walkDeclared.
+		for pname := range s.Properties {
+			s.propNames = append(s.propNames, pname)
+		}
+		slices.Sort(s.propNames)
 		if m := c.enqueueMap("patternProperties"); m != nil {
 			s.PatternProperties = map[Regexp]*Schema{}
 			for pname, sch := range m {
@@ -122,6 +130,7 @@ func (c *objCompiler) compileDraft4(s *Schema) error {
 					return &InvalidRegexError{c.up.format("patternProperties"), pname, err}
 				}
 				s.PatternProperties[re] = sch
+				s.patternPropertiesSize += programSize(pname) // changed for gatewright
 			}
 		}
 		s.AdditionalProperties = c.enqueueAdditional("additionalProperties")
@@ -161,6 +170,7 @@ func (c *objCompiler) compileDraft4(s *Schema) error {
 		} else {
 			s.ExclusiveMinimum = c.numVal("exclusiveMinimum")
 		}
+		s.floats = floatsOf(s) // changed for gatewright
 
 		s.MinLength = c.intVal("minLength")
 		s.MaxLength = c.intVal("maxLength")
@@ -169,6 +179,7 @@ func (c *objCompiler) compileDraft4(s *Schema) error {
 			if err != nil {
 				return &InvalidRegexError{c.up.format("pattern"), *pat, err}
 			}
+			s.patternSize = programSize(*pat) // changed for gatewright
 		}
 
 		s.MinItems = c.intVal("minItems")
@@ -217,6 +228,7 @@ func (c *objCompiler) compileDraft6(s *Schema) error {
 	if c.hasVocab("validation") {
 		if v, ok := c.obj["const"]; ok {
 			s.Const = &v
+			s.constEnum = newEnum([]any{v}) // changed for gatewright
 		}
 	}
 	return nil

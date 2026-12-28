@@ -1,9 +1,12 @@
+// This file was changed for gatewright; see third_party/README.md.
+
 package jsonschema
 
 import (
 	"encoding/json"
 	"fmt"
 	"hash/maphash"
+	"math"
 	"math/big"
 	gourl "net/url"
 	"path/filepath"
@@ -270,6 +273,12 @@ func strVal(obj map[string]any, prop string) (string, bool) {
 }
 
 func isInteger(num any) bool {
+	// changed for gatewright: a float64 is an integer if it has no
+	// fraction, which is what its decimal form below says too, without
+	// building it.
+	if f, ok := num.(float64); ok {
+		return !math.IsInf(f, 0) && math.Trunc(f) == f
+	}
 	rat, ok := new(big.Rat).SetString(fmt.Sprint(num))
 	return ok && rat.IsInt()
 }
@@ -284,6 +293,17 @@ func quote(s string) string {
 }
 
 func equals(v1, v2 any) (bool, ErrorKind) {
+	// Changed for gatewright: a float64 against a float64 or a json.Number
+	// without a big.Rat where the result is plain, see floatEquals.
+	if f, ok := v1.(float64); ok {
+		if equal, known := floatEquals(f, v2); known {
+			return equal, nil
+		}
+	} else if f, ok := v2.(float64); ok {
+		if equal, known := floatEquals(f, v1); known {
+			return equal, nil
+		}
+	}
 	switch v1 := v1.(type) {
 	case map[string]any:
 		v2, ok := v2.(map[string]any)
@@ -331,9 +351,82 @@ func equals(v1, v2 any) (bool, ErrorKind) {
 	}
 }
 
+// floatEquals compares a finite float64 with a float64 or a json.Number as
+// equals does, and reports whether it could without a big.Rat (changed for
+// gatewright). equals compares the shortest decimal form of f, which rounds
+// to f and to no other float64. So two float64 are equal exactly when they
+// are, and a json.Number that rounds to another float64 differs from f.
+func floatEquals(f float64, v any) (equal, known bool) {
+	if math.IsInf(f, 0) || math.IsNaN(f) {
+		return false, false
+	}
+	switch v := v.(type) {
+	case float64:
+		if !math.IsInf(v, 0) && !math.IsNaN(v) {
+			return f == v, true
+		}
+	case json.Number:
+		if g, err := strconv.ParseFloat(string(v), 64); err == nil && g != f {
+			return false, true
+		}
+	}
+	return false, false
+}
+
+// index sorts the members of e by the type of value that can equal them,
+// so that a string or a float64 is looked up and not compared with each
+// member (changed for gatewright). A float64 x equals a number exactly when
+// the number is the shortest decimal form of x, as equals compares them.
+// That form rounds to x, so the number is a key of floats under x: the
+// float64 it rounds to, if it is the shortest decimal form of that float64.
+// A number beyond the range of float64, or one that rounds to 0 without
+// being 0, equals no float64 and is no key; that test needs no big.Rat,
+// whose exponents can be costly.
+func (e *Enum) index() {
+	e.strings = map[string]bool{}
+	e.floats = map[float64]bool{}
+	for _, m := range e.Values {
+		switch typeOf(m) {
+		case stringType:
+			e.strings[m.(string)] = true
+		case numberType:
+			e.numbers = append(e.numbers, m)
+			text := fmt.Sprint(m)
+			f, err := strconv.ParseFloat(text, 64)
+			switch {
+			case err != nil:
+			case f == 0:
+				if mantissa, _, _ := strings.Cut(strings.ToLower(text), "e"); strings.Trim(mantissa, "+-0.") == "" {
+					e.floats[0] = true
+				}
+			default:
+				r, ok := new(big.Rat).SetString(text)
+				if d, ok2 := new(big.Rat).SetString(strconv.FormatFloat(f, 'g', -1, 64)); ok && ok2 && d.Cmp(r) == 0 {
+					e.floats[f] = true
+				}
+			}
+		default:
+			e.others = append(e.others, m)
+			e.widest = max(e.widest, values(m))
+		}
+	}
+}
+
 func duplicates(arr []any) (int, int, ErrorKind) {
+	return duplicatesWithin(arr, nil)
+}
+
+// duplicatesWithin is duplicates that counts the values it hashes and
+// compares in l, and stops once l is spent; the result is then of no use.
+// A comparison of two items reads at most the values of the first.
+//
+// Changed for gatewright: new, see ValidateFirstWithin.
+func duplicatesWithin(arr []any, l *limit) (int, int, ErrorKind) {
 	if len(arr) <= 20 {
 		for i := 1; i < len(arr); i++ {
+			if l != nil && !l.take(hashUnits*int64(i)*values(arr[i])) {
+				return -1, -1, nil
+			}
 			for j := 0; j < i; j++ {
 				if ok, k := equals(arr[i], arr[j]); ok || k != nil {
 					return j, i, k
@@ -343,24 +436,85 @@ func duplicates(arr []any) (int, int, ErrorKind) {
 		return -1, -1, nil
 	}
 
-	m := make(map[uint64][]int)
+	// Changed for gatewright: the first index of each hash, and a list only
+	// for a hash that several distinct items share, instead of a list for
+	// every item. The release held a slice per item, which made the check
+	// of 8 MB of distinct numbers need more than the 128 bytes per value
+	// that internal/oas reserves.
+	first := make(map[uint64]int, len(arr))
+	var more map[uint64][]int
 	h := new(maphash.Hash)
 	for i, item := range arr {
 		h.Reset()
 		writeHash(item, h)
 		hash := h.Sum64()
-		indexes, ok := m[hash]
-		if ok {
-			for _, j := range indexes {
-				if ok, k := equals(item, arr[j]); ok || k != nil {
-					return j, i, k
-				}
+		j, ok := first[hash]
+		// Changed for gatewright: the hash and each comparison read the
+		// values of the item. A value hashed costs about three times what
+		// a schema met on a value costs, a number more (tested,
+		// 2026-12-29), so it counts three units.
+		n := int64(hashUnits)
+		if l != nil {
+			n *= values(item)
+		}
+		if !ok {
+			if !l.take(n) {
+				return -1, -1, nil
+			}
+			first[hash] = i
+			continue
+		}
+		if !l.take(n * int64(2+len(more[hash]))) {
+			return -1, -1, nil
+		}
+		if ok, k := equals(item, arr[j]); ok || k != nil {
+			return j, i, k
+		}
+		for _, j := range more[hash] {
+			if ok, k := equals(item, arr[j]); ok || k != nil {
+				return j, i, k
 			}
 		}
-		indexes = append(indexes, i)
-		m[hash] = indexes
+		if more == nil {
+			more = map[uint64][]int{}
+		}
+		more[hash] = append(more[hash], i)
 	}
 	return -1, -1, nil
+}
+
+// hashUnits are the units of work for each value that duplicatesWithin
+// hashes or compares (changed for gatewright).
+const hashUnits = 3
+
+// values counts the units of hashing or comparing v: one for v itself and
+// for every value below it, and the share of the bytes of each string and
+// name (changed for gatewright).
+func values(v any) int64 { return valuesUpTo(v, math.MaxInt64) }
+
+// valuesUpTo is values, but stops counting at most, so that it costs no
+// more than it gives (changed for gatewright).
+func valuesUpTo(v any, most int64) int64 {
+	n := int64(1)
+	switch v := v.(type) {
+	case string:
+		n += int64(hashShare(v))
+	case map[string]any:
+		for k, x := range v {
+			if n >= most {
+				break
+			}
+			n += int64(hashShare(k)) + valuesUpTo(x, most-n)
+		}
+	case []any:
+		for _, x := range v {
+			if n >= most {
+				break
+			}
+			n += valuesUpTo(x, most-n)
+		}
+	}
+	return min(n, most)
 }
 
 func writeHash(v any, h *maphash.Hash) ErrorKind {

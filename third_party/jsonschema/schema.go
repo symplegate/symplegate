@@ -1,3 +1,5 @@
+// This file was changed for gatewright; see third_party/README.md.
+
 /*
 Package jsonschema provides json-schema compilation and validation.
 
@@ -63,7 +65,9 @@ type Schema struct {
 	Required              []string
 	PropertyNames         *Schema
 	Properties            map[string]*Schema
+	propNames             []string // changed for gatewright: the names of Properties in order, see walkDeclared
 	PatternProperties     map[Regexp]*Schema
+	patternPropertiesSize int            // changed for gatewright: the instructions of all the patterns of PatternProperties, see patternUnits
 	AdditionalProperties  any            // nil or bool or *Schema
 	Dependencies          map[string]any // value is []string or *Schema
 	DependentRequired     map[string][]string
@@ -87,6 +91,7 @@ type Schema struct {
 	MinLength        *int
 	MaxLength        *int
 	Pattern          Regexp
+	patternSize      int // changed for gatewright: the instructions of Pattern, see patternUnits
 	ContentEncoding  *Decoder
 	ContentMediaType *MediaType
 	ContentSchema    *Schema
@@ -97,6 +102,8 @@ type Schema struct {
 	ExclusiveMaximum *big.Rat
 	ExclusiveMinimum *big.Rat
 	MultipleOf       *big.Rat
+	floats           numFloats // changed for gatewright: the bounds as float64, see numValidate
+	constEnum        *Enum     // changed for gatewright: Const as an enum of one, see inEnum
 
 	Extensions []SchemaExt
 
@@ -259,6 +266,14 @@ func (tt Types) String() string {
 type Enum struct {
 	Values []any
 	types  Types
+
+	// Changed for gatewright: the members by the type of value that can
+	// equal them, see inEnum.
+	strings map[string]bool  // the strings
+	floats  map[float64]bool // the numbers that a float64 can equal
+	numbers []any            // the numbers
+	others  []any            // the members that are no string and no number
+	widest  int64            // the most values of a member of others
 }
 
 func newEnum(arr []any) *Enum {
@@ -266,7 +281,9 @@ func newEnum(arr []any) *Enum {
 	for _, item := range arr {
 		types.add(typeOf(item))
 	}
-	return &Enum{arr, types}
+	e := &Enum{Values: arr, types: types}
+	e.index() // changed for gatewright
+	return e
 }
 
 // --
