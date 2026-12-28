@@ -448,23 +448,27 @@ func (l *Loader) accepts(b *Bundle, data []byte) *Refusal {
 	c := l.c
 	switch {
 	case l.version != "" && bundle.Compare(l.version, m.Agent.MinVersion) < 0:
-		return refusal(Never, status.Version, "the bundle needs the agent %q or a newer one, and this is %s", m.Agent.MinVersion, l.version)
+		return refusal(Never, status.Version, "the bundle needs the agent %q or a newer one, and this is %s", bundle.Short(m.Agent.MinVersion), l.version)
 	case m.Gateway != c.Gateway || m.Bundle != c.Bundle.Name || m.Environment != c.Environment:
 		return refusal(Never, status.Target, "the bundle is for %s, and the agent is for %s",
 			target(m.Gateway, m.Bundle, m.Environment), target(c.Gateway, c.Bundle.Name, c.Environment))
 	case m.Partial:
 		return refusal(Never, status.Partial, "the bundle holds only a part of the gateway")
 	case semver.Compare(semver.MajorMinor("v"+m.Envoy.Version), semver.MajorMinor("v"+c.Envoy.Version)) > 0:
-		return refusal(Never, status.EnvoyVersion, "the bundle was rendered for Envoy %q, and envoy.version is %s", m.Envoy.Version, c.Envoy.Version)
+		return refusal(Never, status.EnvoyVersion, "the bundle was rendered for Envoy %q, and envoy.version is %s", bundle.Short(m.Envoy.Version), c.Envoy.Version)
 	}
-	if len(unknown) > 0 {
-		b.Warnings = append(b.Warnings, &status.Problem{Code: status.UnknownField, Warning: true, Text: fmt.Sprintf("bundle.json has fields that this version of the agent does not know: %q", unknown)})
+	if n := len(unknown); n > 0 {
+		text := fmt.Sprintf("bundle.json has fields that this version of the agent does not know: %q", unknown[:min(n, 10)])
+		if n > 10 {
+			text += fmt.Sprintf(" and %d more", n-10)
+		}
+		b.Warnings = append(b.Warnings, &status.Problem{Code: status.UnknownField, Warning: true, Text: text})
 	}
 	return nil
 }
 
 func target(gateway, name, environment string) string {
-	return fmt.Sprintf("gateway %q, bundle %q, environment %q", gateway, cmp.Or(name, "-"), environment)
+	return fmt.Sprintf("gateway %q, bundle %q, environment %q", bundle.Short(gateway), bundle.Short(cmp.Or(name, "-")), bundle.Short(environment))
 }
 
 // contents checks the files of the bundle.
@@ -478,6 +482,15 @@ func (l *Loader) contents(b *Bundle) *Refusal {
 		return refusal(Never, status.Content, "%v", err)
 	default:
 		return stored(err)
+	}
+	// The layer has all files or the bundle is refused, but the lists alone can need
+	// more memory than the agent has.
+	listed := len(b.Manifest.Files)
+	for _, slice := range b.Manifest.Schedule {
+		listed += len(slice.Files)
+	}
+	if listed > l.c.Limits.Files {
+		return refusal(Never, status.Content, "bundle.json lists more than %d files", l.c.Limits.Files)
 	}
 	first, found := bundle.First(b.Manifest, unpacked)
 	if found == 0 {
@@ -495,17 +508,24 @@ func (l *Loader) contents(b *Bundle) *Refusal {
 	return r
 }
 
+// maxName is how long the name of a repository may be, because it stands in every
+// request. A registry takes 255 characters.
+const maxName = 1024
+
 // modules gets the modules that the bundle names.
 func (l *Loader) modules(ctx context.Context, s source, b *Bundle) *Refusal {
 	for _, a := range b.Manifest.Artifacts {
 		if !l.c.Allowed(a.Image) {
-			return refusal(Never, status.Source, "registry.allowedSources does not cover %q", a.Image)
+			return refusal(Never, status.Source, "registry.allowedSources does not cover %q", bundle.Short(a.Image))
 		}
 	}
 	for _, a := range b.Manifest.Artifacts {
-		from, what := s, fmt.Sprintf("the module %s from %q", a.Name, a.Image)
+		from, what := s, fmt.Sprintf("the module %s from %q", bundle.Short(a.Name), bundle.Short(a.Image))
 		if l.c.Bundle.Layout == "" {
 			name := imageref.Repository(a.Image)
+			if len(name) > maxName {
+				return refusal(Never, status.Artifact, "%s: its name has more than %d bytes", what, maxName)
+			}
 			if !imageref.Valid(name) {
 				return refusal(Never, status.Artifact, "%s: its name is no repository with its host", what)
 			}
@@ -551,7 +571,7 @@ func Services(dir string, m *bundle.Manifest) *Refusal {
 	for _, s := range m.Services {
 		info, err := os.Stat(filepath.Join(dir, s.Name+".sock"))
 		if err != nil || info.Mode()&os.ModeSocket == 0 {
-			missing[s.Name] = true
+			missing[bundle.Short(s.Name)] = true
 		}
 	}
 	if len(missing) == 0 {

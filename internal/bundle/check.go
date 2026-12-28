@@ -7,6 +7,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -176,6 +177,36 @@ func CheckNames(m *Manifest) []Problem {
 	return c.problems
 }
 
+// Short returns a text of a manifest for a message: only its start if it is long.
+// Whoever pushes a bundle chooses its texts, and a quoted one can need four times
+// its length.
+func Short(text string) string {
+	const most = 200
+	if len(text) <= most {
+		return text
+	}
+	return strings.ToValidUTF8(text[:most], "") + "..."
+}
+
+// some are texts for a message, which names the first ten.
+type some struct {
+	first []string
+	n     int
+}
+
+func (s *some) add(text string) {
+	if s.n++; s.n <= 10 {
+		s.first = append(s.first, Short(text))
+	}
+}
+
+func (s *some) String() string {
+	if more := s.n - len(s.first); more > 0 {
+		return fmt.Sprintf("%q and %d more", s.first, more)
+	}
+	return fmt.Sprintf("%q", s.first)
+}
+
 type checker struct {
 	m      *Manifest
 	files  map[string][]byte
@@ -190,8 +221,21 @@ func (c *checker) add(kind, format string, args ...any) { c.at(kind, "", format,
 
 // at reports a problem of a file.
 func (c *checker) at(kind, path, format string, args ...any) {
+	if c.found >= c.most {
+		c.found++ // the text costs more than the number
+		return
+	}
+	for i := range args {
+		if text, ok := args[i].(string); ok {
+			args[i] = Short(text)
+		}
+	}
+	c.keep(Problem{kind, path, fmt.Sprintf(format, args...)})
+}
+
+func (c *checker) keep(p Problem) {
 	if c.found++; c.found <= c.most {
-		c.problems = append(c.problems, Problem{kind, path, fmt.Sprintf(format, args...)})
+		c.problems = append(c.problems, p)
 	}
 }
 
@@ -246,7 +290,7 @@ func validSigners(signers []Signer) bool {
 
 // list checks files that the manifest lists. here reports whether a file
 // belongs into this list; one that does not is of the given kind.
-func (c *checker) list(where, kind string, files []File, here func(File) bool) {
+func (c *checker) list(where any, kind string, files []File, here func(File) bool) {
 	for i, f := range files {
 		c.listed[f.Path] = true
 		if i > 0 && files[i-1].Path >= f.Path {
@@ -289,6 +333,12 @@ func (c *checker) data() {
 	}
 }
 
+// slice is the number of a slice for a message. Its text is made only for a
+// problem that is kept.
+type slice int
+
+func (s slice) String() string { return "schedule: slice " + strconv.Itoa(int(s)) }
+
 // schedule checks that every entry follows from the slice before it.
 func (c *checker) schedule() {
 	have := map[string]bool{} // the files below envoy/ of the slice before
@@ -302,7 +352,7 @@ func (c *checker) schedule() {
 	}
 	last, _ := midnight(c.m.ReferenceTime)
 	for i, e := range c.m.Schedule {
-		where, prefix := fmt.Sprintf("schedule: slice %d", e.Slice), Prefix(e.Slice)
+		where := slice(e.Slice)
 		at, ok := midnight(e.At)
 		if !ok {
 			c.add(KindFormat, "%s: at is missing or invalid", where)
@@ -313,10 +363,14 @@ func (c *checker) schedule() {
 		if ok {
 			last = at
 		}
-		c.list(where, KindSchedule, e.Files, func(f File) bool { return strings.HasPrefix(f.Path, prefix+"envoy/") })
-		written := map[string]bool{}
-		for _, f := range e.Files {
-			written[strings.TrimPrefix(f.Path, prefix)] = true
+		var written map[string]bool
+		if len(e.Files) > 0 {
+			prefix := Prefix(e.Slice)
+			c.list(where, KindSchedule, e.Files, func(f File) bool { return strings.HasPrefix(f.Path, prefix+"envoy/") })
+			written = map[string]bool{}
+			for _, f := range e.Files {
+				written[strings.TrimPrefix(f.Path, prefix)] = true
+			}
 		}
 		for j, target := range e.Remove {
 			switch {
@@ -368,7 +422,7 @@ func (c *checker) parts() {
 func (c *checker) credentials() {
 	places, problems := find(c.files)
 	for _, p := range problems {
-		c.at(p.Kind, p.Path, "%s", p.Text)
+		c.keep(p)
 	}
 	known := map[string]bool{}
 	for _, s := range c.m.Credentials {
@@ -377,15 +431,19 @@ func (c *checker) credentials() {
 			c.add(KindFormat, "credentials: %q does not list the files that hold it", s.ID)
 		}
 	}
-	// One problem for each file, so that the text stays as short as the files.
-	missing := map[string][]string{}
+	// One problem for each file.
+	missing := map[string]*some{}
 	for _, id := range slices.Sorted(maps.Keys(places)) {
 		if !known[id] {
-			missing[places[id][0]] = append(missing[places[id][0]], id)
+			path := places[id][0]
+			if missing[path] == nil {
+				missing[path] = &some{}
+			}
+			missing[path].add(id)
 		}
 	}
 	for _, path := range slices.Sorted(maps.Keys(missing)) {
-		c.add(KindFormat, "credentials: %q is missing, which %q holds", missing[path], path)
+		c.add(KindFormat, "credentials: %s is missing, which %q holds", missing[path], path)
 	}
 }
 
@@ -417,10 +475,12 @@ func find(files map[string][]byte) (places map[string][]string, problems []Probl
 func scan(file, t string, data []byte) (ids map[string]bool, problems []Problem) {
 	ids = map[string]bool{}
 	add := func(kind, format string, args ...any) {
-		problems = append(problems, Problem{kind, file, fmt.Sprintf("%q", file) + fmt.Sprintf(format, args...)})
+		problems = append(problems, Problem{kind, file, fmt.Sprintf("%q", Short(file)) + fmt.Sprintf(format, args...)})
 	}
 	var reserved, version bool
-	var names, wrong []string
+	var names, wrong some
+	own := strings.TrimSuffix(path.Base(file), ".yaml")
+	others := false // of the resources have another name
 	err := canonical.Strings(data, func(at []string, text string, key bool) {
 		// Envoy reads both names.
 		version = version || key && len(at) == 0 && (text == "version_info" || text == "versionInfo")
@@ -434,10 +494,11 @@ func scan(file, t string, data []byte) (ids map[string]bool, problems []Problem)
 		}
 		resource := slices.Equal(at, []string{"resources", "-", "name"})
 		if resource {
-			names = append(names, text)
+			names.add(text)
+			others = others || text != own
 		}
 		if (resource || at[len(at)-1] == "stat_prefix" || slices.Equal(at, []string{"resources", "-", "virtual_hosts", "-", "name"})) && !validName.MatchString(text) {
-			wrong = append(wrong, text)
+			wrong.add(text)
 		}
 	})
 	if err != nil {
@@ -446,11 +507,11 @@ func scan(file, t string, data []byte) (ids map[string]bool, problems []Problem)
 	if version {
 		add(KindName, " has version_info, which only the agent sets")
 	}
-	if len(wrong) > 0 {
-		add(KindName, " has names with other characters than a-z, 0-9 and -: %q", wrong)
+	if wrong.n > 0 {
+		add(KindName, " has names with other characters than a-z, 0-9 and -: %s", &wrong)
 	}
-	if own := strings.TrimSuffix(path.Base(file), ".yaml"); err == nil && t != "lds" && t != "cds" && !slices.Equal(names, []string{own}) {
-		add(KindName, " holds the resources %q, not only %q", names, own)
+	if err == nil && t != "lds" && t != "cds" && (others || names.n != 1) {
+		add(KindName, " holds the resources %s, not only %q", &names, Short(own))
 	}
 	if reserved {
 		add(KindFormat, " has a placeholder that is no whole value")
