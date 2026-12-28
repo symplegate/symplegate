@@ -94,6 +94,7 @@ type SecretStore struct {
 		Role   string `json:"role"`
 		// Audience is for the workload, which asks for the token (spec 011).
 		Audience string `json:"audience"`
+		Mount    string `json:"mount"`
 	} `json:"auth"`
 	PathPrefix string `json:"pathPrefix"`
 }
@@ -150,6 +151,9 @@ func Read(text string) (*Config, error) {
 		return nil, unreadable(err)
 	}
 	c.Bundle.Tag = cmp.Or(c.Bundle.Tag, c.Environment)
+	if a := c.SecretStore.Auth; a != nil {
+		a.Mount = cmp.Or(a.Mount, "kubernetes")
+	}
 	var k checks
 	c.check(&k)
 	if len(k) > 0 {
@@ -318,8 +322,11 @@ func (t *Trust) Bundles() sign.Class {
 func (s *SecretStore) check(k *checks) {
 	vault := s.Type == "vault"
 	switch s.Type {
-	case "vault", "file":
-		k.that(s.PathPrefix != "", "secretStore.pathPrefix", "is required with the type %s", s.Type)
+	case "vault":
+		k.that(bundle.ValidCredentialPath(s.PathPrefix), "secretStore.pathPrefix", "must be a path with the mount first, such as kv/gateway")
+	case "file":
+		path, ok := strings.CutPrefix(s.PathPrefix, "/")
+		k.that(ok && bundle.ValidCredentialPath(path), "secretStore.pathPrefix", "must be the absolute path of a directory")
 	case "env":
 		k.that(s.PathPrefix == "", "secretStore.pathPrefix", "is not allowed with the type env")
 	default:
@@ -335,6 +342,7 @@ func (s *SecretStore) check(k *checks) {
 	k.that(err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "", "secretStore.address", "must be an http or https URL")
 	k.that(s.Auth != nil && s.Auth.Method == "kubernetes", "secretStore.auth.method", "must be kubernetes")
 	k.that(s.Auth != nil && s.Auth.Role != "", "secretStore.auth.role", "is required")
+	k.that(s.Auth == nil || bundle.ValidCredentialPath(s.Auth.Mount), "secretStore.auth.mount", "must be the path of a mount, such as kubernetes")
 }
 
 // Allowed reports whether an image or a repository lies in one of the allowed

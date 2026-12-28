@@ -55,3 +55,26 @@ func TestReport(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestCredentials(t *testing.T) {
+	m := NewMetrics("0.1.0", "1", "1.40.2")
+	lines := func() string {
+		w := httptest.NewRecorder()
+		promhttp.HandlerFor(m.Registry, promhttp.HandlerOpts{}).ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
+		var out []string
+		for line := range strings.Lines(w.Body.String()) {
+			if strings.HasPrefix(line, "gwr_agent_cert") || strings.HasPrefix(line, "gwr_agent_cred") {
+				out = append(out, line)
+			}
+		}
+		return strings.Join(out, "")
+	}
+	m.Credentials(2, map[string]time.Time{"upstream/a": time.Unix(1803902400, 0), "upstream/b": time.Unix(5, 0)})
+	if got := lines(); got != "gwr_agent_certificate_expiry_timestamp_seconds{credential=\"upstream/a\"} 1.8039024e+09\ngwr_agent_certificate_expiry_timestamp_seconds{credential=\"upstream/b\"} 5\ngwr_agent_credentials_missing 2\n" {
+		t.Errorf("got\n%s", got)
+	}
+	m.Credentials(0, nil)
+	if got := lines(); got != "gwr_agent_credentials_missing 0\n" {
+		t.Errorf("got\n%s", got)
+	}
+}

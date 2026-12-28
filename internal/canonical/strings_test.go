@@ -144,3 +144,66 @@ func TestStringsAsYAML(t *testing.T) {
 		t.Errorf("%d texts are accepted", accepted)
 	}
 }
+
+// Replace gives what YAML writes for the changed tree.
+func TestReplace(t *testing.T) {
+	r := rand.New(rand.NewPCG(5, 6))
+	tree := randomTrees(r)
+	var other func(v any, swap func(string) (any, bool)) any
+	other = func(v any, swap func(string) (any, bool)) any {
+		switch v := v.(type) {
+		case map[string]any:
+			out := map[string]any{}
+			for key, item := range v {
+				out[key] = other(item, swap)
+			}
+			return out
+		case []any:
+			out := []any{}
+			for _, item := range v {
+				out = append(out, other(item, swap))
+			}
+			return out
+		case string:
+			if x, ok := swap(v); ok {
+				return x
+			}
+		}
+		return v
+	}
+	changed := 0
+	for range 20000 {
+		v := tree(4)
+		data, err := YAML(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		values := map[string]any{}
+		swap := func(text string) (any, bool) {
+			if _, ok := values[text]; !ok {
+				values[text] = []any{tree(2), nil}[r.IntN(2)]
+			}
+			return values[text], values[text] != nil
+		}
+		want, err := YAML(other(v, swap))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := Replace(data, swap)
+		if err != nil || string(got) != string(want) {
+			t.Fatalf("%v, got\n%s\nwant\n%s\nfrom\n%s", err, got, want, data)
+		}
+		if string(got) != string(data) {
+			changed++
+		}
+	}
+	if changed < 4000 {
+		t.Errorf("only %d of the trees changed", changed)
+	}
+	if _, err := Replace([]byte("a: 1\n"), func(string) (any, bool) { return nil, false }); err == nil || err.Error() != "line 1 is not canonical YAML" {
+		t.Errorf("another form: %v", err)
+	}
+	if _, err := Replace([]byte("\"a\"\n"), func(string) (any, bool) { return 1, true }); err == nil {
+		t.Error("a value of another type passed")
+	}
+}

@@ -36,17 +36,6 @@ var rootProblems = map[trust.RootProblem]string{
 	trust.RootAuthorities:  "its certificateAuthorities must be a non-empty list",
 }
 
-// certificateProblems are the messages of GATEWAY_CA, and of API_UPSTREAM_TLS for
-// upstreamTls.ca, for a file that holds something else than CA certificates.
-// They are gwr's own and quote nothing of the file.
-var certificateProblems = map[trust.CertificatesProblem]string{
-	trust.CertificatesNone:    "it holds no PEM block",
-	trust.CertificatesBroken:  "it holds a PEM block that does not start, does not end or cannot be read",
-	trust.CertificatesType:    "it holds a PEM block of another type than CERTIFICATE",
-	trust.CertificatesInvalid: "it holds a certificate that cannot be parsed",
-	trust.CertificatesHeaders: "it holds a certificate with header lines",
-}
-
 // rules returns the rules on files, which look up what the stage found.
 func (f *files) rules() []rule {
 	return []rule{
@@ -325,7 +314,7 @@ func (f *files) caFile(ca model.Value[string], units []finding.Unit, code findin
 		f.certificates[res.Abs] = p
 	}
 	if p != trust.CertificatesOK {
-		return []finding.Finding{at(code, ca.Node, units, "%s: %q is no file of CA certificates: %s", ca.Path, res.Written, certificateProblems[p])}
+		return []finding.Finding{at(code, ca.Node, units, "%s: %q is no file of CA certificates: %s", ca.Path, res.Written, p)}
 	}
 	return nil
 }

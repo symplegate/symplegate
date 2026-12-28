@@ -24,3 +24,7 @@ spec:
           policies: [{ ref: other@1, config: { auth: { zx81q-key: new } } }]
         - path: /added
           policies: [{ ref: other@1, config: { auth: { zone: eu } } }]
+        - path: /named
+          policies:
+            - { ref: whole@1, id: a-path, config: { credential: named/path } }
+            - { ref: whole@1, id: no-path, config: { credential: "zx81q paß" } }

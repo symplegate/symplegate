@@ -36,27 +36,31 @@
           "required": ["method", "role"],
           "properties": {
             "method": { "description": "The login method: kubernetes, with the token of a Kubernetes service account.", "const": "kubernetes" },
-            "role": { "description": "The Vault role to log in with.", "type": "string" },
+            "role": { "description": "The Vault role to log in with.", "type": "string", "minLength": 1 },
             "audience": {
               "description": "The audience of the token for the login to Vault. Without it, the token has the default audience of the cluster.",
               "$comment": "Spec 011.",
               "type": "string",
               "minLength": 1
-            }
+            },
+            "mount": { "description": "The path where Vault has the login method. Default kubernetes.", "$ref": "group.json#/$defs/credentialPath" }
           }
         },
-        "pathPrefix": { "description": "The path below which the secrets lie in a vault or file store, such as kv/gateway. Every credential path in groups and policies is relative to it.", "type": "string" }
+        "pathPrefix": { "description": "The path below which the secrets lie: in a vault store the mount and what follows, such as kv/gateway, in a file store an absolute path. Every credential path in groups and policies is relative to it.", "type": "string" }
       },
       "allOf": [
         {
           "if": { "required": ["type"], "properties": { "type": { "const": "vault" } } },
-          "then": { "required": ["address", "auth", "pathPrefix"] }
+          "then": {
+            "required": ["address", "auth", "pathPrefix"],
+            "properties": { "pathPrefix": { "$ref": "group.json#/$defs/credentialPath" } }
+          }
         },
         {
           "if": { "required": ["type"], "properties": { "type": { "const": "file" } } },
           "then": {
             "required": ["pathPrefix"],
-            "properties": { "address": false, "auth": false }
+            "properties": { "address": false, "auth": false, "pathPrefix": { "$ref": "#/$defs/directory" } }
           }
         },
         {
@@ -66,6 +70,13 @@
           }
         }
       ]
+    },
+    "directory": {
+      "description": "An absolute path: a / and then the form of a credential path.",
+      "type": "string",
+      "maxLength": 1025,
+      "pattern": "^/[ -\\[\\]-~]+$",
+      "not": { "pattern": "/\\.{0,2}(?:/|$)" }
     },
     "trust": {
       "$comment": "Checked by the TRUST_* rules (specs 001 and 007).",
