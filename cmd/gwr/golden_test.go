@@ -288,6 +288,13 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 		}
 		reports[r.stem] = string(text)
 	}
+	for _, r := range workloadRuns(t) {
+		text, err := os.ReadFile(r.stem + ".err")
+		if err != nil {
+			t.Fatal(err)
+		}
+		reports["workload "+r.stem] = string(text)
+	}
 	for _, text := range reports {
 		codes := map[string]bool{}
 		for _, m := range line.FindAllStringSubmatch(text, -1) {
@@ -306,14 +313,13 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 	}
 }
 
-// later are the codes in the tables of specs 005, 008 and 011 that a later
-// command or a later part of the rulesets or of the workload adds.
+// later are the codes in the tables of specs 005 and 008 that a later
+// command or a later part of the rulesets adds.
 var later = []finding.Code{
 	"PUSH_AGENT_VERSION", "PUSH_STATUS_SIGNATURE",
 	"PROMOTION_REQUIRED", "PROMOTION_RECEIPT", "PROMOTION_ENVIRONMENT", "PROMOTION_REVISION",
 	"API_DOCUMENT_INVALID", "API_VERSION_DUPLICATE", "RULESET_EXPRESSION", "RULESET_OPENAPI", "RULESET_NO_MATCH",
 	"RULE_VIOLATED", "RULE_FAILED", "RULE_NEEDS_BASE", "EXEMPTION_FORM",
-	"WORKLOAD_SECRET_STORE", "WORKLOAD_ENV_SIZE",
 }
 
 // The codes in the tables of specs 001, 002, 003, 005, 008 and 011 are the

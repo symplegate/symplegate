@@ -12,12 +12,12 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [x] `bundles` in the `Gateway`: `groups` and `except`, names, repositories; `GatewayOverride` with `bundle`; findings `GATEWAY_BUNDLE_EXCEPT`, `GATEWAY_REPOSITORY_DUPLICATE`
 - [x] Findings `GATEWAY_BUNDLE_MISSING`, `GATEWAY_BUNDLE_OVERLAP`
 - [x] `--bundle` for `render`: scope
-- [ ] `--bundle` for `workload render`: scope, merged overrides on standard error
+- [x] `--bundle` for `workload render`: scope, merged overrides on standard error
 - [x] The name of the bundle in the manifest (spec 005)
 - [x] The name of the bundle in the push receipt (`TestPushReceipt`) and the agent configuration (`TestNamedBundle`) (specs 004 and 005)
 - [x] `gwr gateway list` with bundles and hosts
 - [x] `logging` with levels, its references
-- [ ] `logging` has no effect on the workload output
+- [x] `logging` has no effect on the workload output
 - [x] `policyContainers`; finding `GATEWAY_POLICY_CONTAINER`
 - [x] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`; `gwr validate` checks every gateway in every environment, with each of its bundles
 - [x] Findings `GATEWAY_SERVICE_MISSING`, `GATEWAY_SOURCE` from the resolved route chains, in every slice
@@ -36,16 +36,19 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [x] Bootstrap with admin socket, internal listener extension, file sources, overload manager and connection limit; `envoy --mode validate` in CI
 - [x] Type of the agent configuration shared with spec 004; mapping of all fields, `trust` reduced to `bundle` and `wasm`
 - [x] Escaping of `$`, property test
-- [ ] `WORKLOAD_ENV_SIZE`
-- [ ] `WORKLOAD_SECRET_STORE`
+- [x] `WORKLOAD_ENV_SIZE`
+- [x] `WORKLOAD_SECRET_STORE`
 
 ## Command and formats
 
-- [ ] `gwr workload render` with `--platform`, `--source`, `--gateway` (optional with a single `Gateway`, as in `render`), `--env`, `--format`, `-o`, `--findings`
-- [ ] Format `containers`
-- [ ] Format `helm-values`, test with the template of the spec and Helm 3 and 4
-- [ ] Format `kustomize-patch`, test on a minimal Deployment
-- [ ] Format `kubernetes` with ServiceAccount, Deployment, Service and NetworkPolicy, server-side dry run
+- [x] `gwr workload render` with `--platform`, `--source`, `--gateway` (optional with a single `Gateway`, as in `render`), `--env`, `--format`, `-o`, `--findings`
+- [x] Format `containers`
+- [x] Format `helm-values`
+- [ ] Test of `helm-values` with the template of the spec and Helm 3 and 4
+- [x] Format `kustomize-patch`
+- [ ] Test of `kustomize-patch` on a minimal Deployment
+- [x] Format `kubernetes` with ServiceAccount, Deployment, Service and NetworkPolicy
+- [ ] Server-side dry run of `kubernetes`
 - [ ] Documentation: template lines for an own chart, order of workload and bundle changes, sizing, `fs.inotify.max_user_instances`
 
 ## Cluster tests

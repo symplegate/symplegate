@@ -15,6 +15,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/canonical"
 	"github.com/andreaseri/gatewright/internal/gateway"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/source"
 )
 
 // authFile is where the agent finds the credentials of the registry.
@@ -25,12 +26,12 @@ var agentClasses = []string{"bundle", "wasm"}
 
 // agentConfig returns GWR_AGENT_CONFIG as JSON on one line (spec 011, Agent
 // configuration), after the agent has read it as it will.
-func agentConfig(in Input, drain int64) (string, error) {
+func agentConfig(in Input, drain int64) (string, []part, error) {
 	g := in.Gateway
 	c := &config.Config{Gateway: g.ID.Name, Environment: in.Index.Env}
 	version, ok := gateway.EnvoyVersion(g.Envoy.V.Image.V)
 	if !ok {
-		return "", errors.New("the tag of envoy.image is no version")
+		return "", nil, errors.New("the tag of envoy.image is no version")
 	}
 	c.Envoy.Version = version
 	repository := strings.TrimSuffix(g.Bundle.V.Repository.V, "/")
@@ -42,11 +43,12 @@ func agentConfig(in Input, drain int64) (string, error) {
 	a := g.Agent.V
 	var err error
 	if c.Bundle.PollInterval, err = interval(a.PollInterval, "30s"); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if c.Credentials.RefreshInterval, err = interval(a.CredentialRefreshInterval, "15m"); err != nil {
-		return "", err
+		return "", nil, err
 	}
+	var parts []part
 	if k := g.Kubernetes.V; k != nil && k.RegistrySecret.Set() {
 		c.Registry.AuthFile = authFile
 	}
@@ -58,24 +60,35 @@ func agentConfig(in Input, drain int64) (string, error) {
 	if a.CA.Set() {
 		data, ok := in.File(a.CA.Node)
 		if !ok {
-			return "", errors.New("the file of agent.ca cannot be read")
+			return "", nil, errors.New("the file of agent.ca cannot be read")
 		}
 		c.CABundle = string(data)
+		parts = append(parts, part{a.CA.Node, a.CA.Path, len(data)})
 	}
-	if c.Trust, err = agentTrust(in); err != nil {
-		return "", err
+	var signers []part
+	if c.Trust, signers, err = agentTrust(in); err != nil {
+		return "", nil, err
 	}
+	parts = append(parts, signers...)
 	c.SecretStore = secretStore(in.Environment.SecretStore.V)
 	c.DrainTime = config.Duration(time.Duration(drain) * time.Second)
 	data, err := jsonv2.Marshal(c)
 	if err != nil {
-		return "", fmt.Errorf("the configuration of the agent cannot be written: %w", err)
+		return "", nil, fmt.Errorf("the configuration of the agent cannot be written: %w", err)
 	}
 	text := string(data)
 	if _, err := config.Read(text); err != nil {
-		return "", errors.New("the agent would refuse its configuration: " + err.Error())
+		return "", nil, errors.New("the agent would refuse its configuration: " + err.Error())
 	}
-	return text, nil
+	return text, parts, nil
+}
+
+// part is a value whose text or file goes into the configuration of the
+// agent, with the number of its bytes.
+type part struct {
+	node  *source.Node
+	path  string
+	bytes int
 }
 
 // interval reads a time of the gateway, or its default.
@@ -94,11 +107,12 @@ func interval(v model.Value[string], fallback string) (config.Duration, error) {
 // agentTrust copies the classes bundle and wasm of the environment's trust
 // with the signers that they name, in the order of trust.signers, and embeds
 // the trusted roots of the keyless ones (spec 007, Trust).
-func agentTrust(in Input) (config.Trust, error) {
+func agentTrust(in Input) (config.Trust, []part, error) {
 	var out config.Trust
+	var parts []part
 	t := in.Environment.Trust.V
 	if t == nil {
-		return out, nil
+		return out, nil, nil
 	}
 	named := map[string]bool{}
 	for _, class := range agentClasses {
@@ -124,16 +138,20 @@ func agentTrust(in Input) (config.Trust, error) {
 			continue
 		}
 		signer := config.Signer{Name: name, PublicKey: s.PublicKey.V}
+		if s.PublicKey.Set() {
+			parts = append(parts, part{s.PublicKey.Node, s.PublicKey.Path, len(s.PublicKey.V)})
+		}
 		if k := s.Keyless.V; s.Keyless.Set() {
 			root, err := trustedRoot(in, k)
 			if err != nil {
-				return out, err
+				return out, nil, err
 			}
+			parts = append(parts, part{k.TrustedRoot.Node, k.TrustedRoot.Path, len(root)})
 			signer.Keyless = &config.Keyless{Issuer: k.Issuer.V, Subject: k.Subject.V, SubjectRegexp: k.SubjectRegexp.V, TrustedRoot: root}
 		}
 		out.Signers = append(out.Signers, signer)
 	}
-	return out, nil
+	return out, parts, nil
 }
 
 // trustedRoot returns the trusted root of a keyless signer as canonical

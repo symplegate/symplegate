@@ -393,3 +393,9 @@
 - code: TRUST_SIGNER_UNUSED
   severity: warning
   meaning: No class under `trust.verify` lists the signer.
+- code: WORKLOAD_ENV_SIZE
+  severity: error
+  meaning: '`GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` does not fit into the 128 KiB that Linux takes for an environment variable.'
+- code: WORKLOAD_SECRET_STORE
+  severity: error
+  meaning: 'A pod cannot use the secret store of the environment: `env` is for local runs, and `file` needs `kubernetes.credentialsVolume` in the gateway.'

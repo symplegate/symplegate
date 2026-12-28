@@ -145,6 +145,42 @@ func TestScopeInTheSummary(t *testing.T) {
 	}
 }
 
+// gwr workload render names the overrides that it merged, in their order,
+// in the text and in JSON (spec 011, Overview).
+func TestOverridesInTheSummary(t *testing.T) {
+	s := NewSummary(nil, files5, nil)
+	s.Rendered = &Rendered{Gateway: "main", Bundle: "finance", Environment: "prod", Overrides: []string{"main.prod.yaml", "main.finance.yaml"}}
+	var text, js bytes.Buffer
+	if err := WriteText(&text, nil, s); err != nil {
+		t.Fatal(err)
+	}
+	if want := "0 errors, 0 warnings in 5 files (gateway: main; bundle: finance; environment: prod; overrides: main.prod.yaml, main.finance.yaml)\n"; text.String() != want {
+		t.Errorf("got %q, want %q", text.String(), want)
+	}
+	if err := WriteJSON(&js, nil, s); err != nil {
+		t.Fatal(err)
+	}
+	want := `  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "files": 5
+  },
+  "overrides": [
+    "main.prod.yaml",
+    "main.finance.yaml"
+  ]
+}
+`
+	if !strings.HasSuffix(js.String(), want) {
+		t.Errorf("got\n%s\nwant it to end with\n%s", js.String(), want)
+	}
+	s.Rendered.Overrides = nil
+	js.Reset()
+	if err := WriteJSON(&js, nil, s); err != nil || strings.Contains(js.String(), "overrides") {
+		t.Errorf("without overrides: %s, %v", js.String(), err)
+	}
+}
+
 // The JUnit form of spec 001, Output: a testcase per counted file and per
 // other file with a finding, in path order; a failure per error; warnings
 // and info in system-out; values escaped.

@@ -1,0 +1,2 @@
+platform/environments/local.yaml:7:11: error WORKLOAD_SECRET_STORE secretStore.type: a store of type env is for local runs; a pod needs vault or file (in local)
+1 error, 0 warnings in 2 files (gateway: main; environment: local)

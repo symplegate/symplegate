@@ -1,10 +1,11 @@
 package workload
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
@@ -65,33 +66,23 @@ func readFile(n *source.Node) ([]byte, bool) {
 	return data, err == nil
 }
 
-// golden compares data with a file below testdata/workload, or writes it
-// with GWR_UPDATE_GOLDEN=1.
-func golden(t *testing.T, name string, data []byte) {
-	t.Helper()
-	path := filepath.Join(root, name)
-	if os.Getenv("GWR_UPDATE_GOLDEN") != "" {
-		if err := os.WriteFile(path, data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	want, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(data, want) {
-		t.Errorf("%s differs; GWR_UPDATE_GOLDEN=1 rewrites it. Got:\n%s", name, data)
-	}
-}
-
 // The example of spec 011, criterion 1: the sidecars in their order, and the
-// values of the override for prod.
+// values of the override for prod. TestWorkloadGolden in cmd/gwr compares
+// its bytes.
 func TestExample(t *testing.T) {
 	w := built(t, "example", "main", "prod", "")
-	data, err := w.Containers()
-	if err != nil {
-		t.Fatal(err)
+	var names []string
+	for _, c := range w.InitContainers {
+		names = append(names, c.Name)
 	}
-	golden(t, "example/prod.containers.yaml", data)
+	want := []string{"service-gwr-oas-validation-1-0-0", "service-gwr-wsdl-validation-1-0-0", "gateway-agent"}
+	if !slices.Equal(names, want) {
+		t.Errorf("sidecars %q, want %q", names, want)
+	}
+	if w.Replicas == nil || *w.Replicas != 4 {
+		t.Errorf("replicas %v, want 4", w.Replicas)
+	}
+	if c := agentConfigOf(t, w); time.Duration(c.Bundle.PollInterval) != 10*time.Second {
+		t.Errorf("pollInterval %v, want 10s", c.Bundle.PollInterval)
+	}
 }
