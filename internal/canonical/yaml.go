@@ -101,6 +101,7 @@ func nested(v any) bool {
 // quote returns a string in double quotes on one line.
 func quote(s string) string {
 	var b strings.Builder
+	b.Grow(len(s) + 2) // a long text is not copied again and again
 	b.WriteByte('"')
 	for _, r := range s {
 		switch {

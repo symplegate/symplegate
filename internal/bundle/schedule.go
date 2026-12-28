@@ -16,6 +16,9 @@ func Instant(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 // midnight reads an instant and reports whether it is a midnight UTC in the
 // form that Instant writes.
 func midnight(s string) (time.Time, bool) {
+	if len(s) != len("2006-01-02T00:00:00Z") {
+		return time.Time{}, false // an error of Parse for each of many entries needs memory
+	}
 	t, err := time.Parse(time.RFC3339, s)
 	return t, err == nil && Instant(t) == s && t.Truncate(24*time.Hour).Equal(t)
 }

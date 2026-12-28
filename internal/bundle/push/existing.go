@@ -46,7 +46,7 @@ func Existing(ctx context.Context, r *registry.Repository, file, tag string) (m 
 		return fail(err)
 	}
 	// An older or a newer gwr may have written it, so a field that is not known
-	// and the form do not matter.
+	// does not matter, and neither do the order of the fields and the spaces.
 	m, _, err = bundle.Decode(config)
 	if err != nil {
 		return nil, nil, []finding.Finding{at(file, pack.CodeFormat, err.Error())}, nil
