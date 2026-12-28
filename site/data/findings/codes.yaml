@@ -228,7 +228,7 @@
   meaning: Two resources among the inputs have the same identity.
 - code: LOAD_NAME
   severity: error
-  meaning: A name breaks the rules for names, or the name of an environment ends like the tag of a bundle.
+  meaning: A name breaks the rules for names, or the name of an environment ends like an immutable tag.
 - code: LOAD_YAML
   severity: error
   meaning: A file of resources is no valid YAML, uses YAML that gwr does not accept, such as anchors, or holds no document although an input or `-f` names it.
