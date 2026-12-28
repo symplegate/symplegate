@@ -319,10 +319,14 @@ var later = []finding.Code{
 // The codes in the tables of specs 001, 002, 003, 005, 008 and 011 are the
 // codes gwr defines, except those that come later, so a code that a spec
 // names but no rule reports, or one that gwr reports but no spec lists, fails
-// (acceptance criterion 2 of specs 001 and 002).
+// (acceptance criterion 2 of specs 001 and 002). Each has the severity of its
+// row in the registry, also where spec 007 repeats it, and "error or
+// warning" is a code with a lower severity (spec 001, The registry of
+// codes).
 func TestSpecCodesAreDefined(t *testing.T) {
-	row := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| (?:error|warning|info|error or warning) \\|")
+	row := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| (error|warning|info|error or warning) \\|")
 	inSpec := map[finding.Code]string{}
+	severity := map[finding.Code]string{}
 	for _, spec := range []struct {
 		dir   string
 		codes int
@@ -341,6 +345,7 @@ func TestSpecCodesAreDefined(t *testing.T) {
 				t.Errorf("%s is listed in %s and in %s", code, other, spec.dir)
 			}
 			inSpec[code] = spec.dir
+			severity[code] = m[2]
 		}
 	}
 	defined := map[finding.Code]bool{}
@@ -348,6 +353,14 @@ func TestSpecCodesAreDefined(t *testing.T) {
 		defined[code] = true
 		if inSpec[code] == "" {
 			t.Errorf("%s is defined but listed in no spec", code)
+			continue
+		}
+		want := code.Severity().String()
+		if l, ok := code.Lower(); ok {
+			want += " or " + l.Severity.String()
+		}
+		if severity[code] != want {
+			t.Errorf("%s is %s in the registry, but %s in %s", code, want, severity[code], inSpec[code])
 		}
 	}
 	for code, spec := range inSpec {
@@ -359,6 +372,26 @@ func TestSpecCodesAreDefined(t *testing.T) {
 		if defined[code] || inSpec[code] == "" {
 			t.Errorf("%s is defined or in no table, so it does not come later", code)
 		}
+	}
+	// Spec 007 repeats codes of specs 001 and 005 with the command and the
+	// severity in one column, such as "`validate`, error". A code with a
+	// lower severity states the lower one in its rule.
+	data, err := os.ReadFile("../../specs/007-artifact-signing/spec.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| [^|]*, (error|warning|info) \\|").FindAllStringSubmatch(string(data), -1)
+	checked := 0
+	for _, m := range rows {
+		if code := finding.Code(m[1]); defined[code] {
+			checked++
+			if got := code.Severity().String(); got != m[2] {
+				t.Errorf("%s is %s in the registry, but %s in 007-artifact-signing", code, got, m[2])
+			}
+		}
+	}
+	if checked != 8 {
+		t.Errorf("007-artifact-signing repeats %d defined codes with a severity, want 8", checked)
 	}
 }
 

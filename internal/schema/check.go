@@ -17,12 +17,12 @@ import (
 )
 
 // CodeSchema is the finding of the schema stage.
-var CodeSchema = finding.Define("SCHEMA")
+var CodeSchema = finding.Define("SCHEMA", finding.Error, "A resource breaks the JSON Schema of its kind, for example a field is missing, unknown or of the wrong type.")
 
 // CodeDefSchemaInvalid is the finding of a configSchema that is no valid
 // JSON Schema of draft 2020-12, refers outside itself or uses an extension
 // wrongly (spec 001, Policies and definitions).
-var CodeDefSchemaInvalid = finding.Define("DEF_SCHEMA_INVALID")
+var CodeDefSchemaInvalid = finding.Define("DEF_SCHEMA_INVALID", finding.Error, "The `configSchema` of a policy definition is no valid JSON Schema of draft 2020-12, holds an unknown keyword, refers outside itself, or uses an extension wrongly.")
 
 // Violation is a SCHEMA finding and the instance location it is about: map
 // keys and list indexes, one token each, from the root of the document. The
@@ -174,7 +174,7 @@ func (c *checker) add(location []string, n *source.Node, format string, args ...
 	c.out = append(c.out, Violation{
 		Finding: finding.Finding{
 			Code:     c.code,
-			Severity: finding.Error,
+			Severity: c.code.Severity(),
 			Position: finding.Position{File: n.File, Line: n.Line, Column: n.Column},
 			Message:  fmt.Sprintf(format, args...),
 			Units:    c.units,

@@ -112,7 +112,7 @@ A name that a policy provides to the policies after it, such as `client-identity
 
 ## Finding
 
-A problem that gwr reports: a code such as `CONTRACT_PLAN`, a severity, the file, line and column, and a message. gwr validate reports every finding in one run. See [Fix validation findings](/docs/guides/api-teams/fix-findings/).
+A problem that gwr reports: a code such as `CONTRACT_PLAN`, a severity, the file, line and column, and a message. gwr validate reports every finding in one run. See [Fix validation findings](/docs/guides/api-teams/fix-findings/) and [Findings](/reference/findings/), which lists every code.
 
 ## Gateway
 
@@ -252,7 +252,7 @@ The values that adjust a policy, such as `requests: 100`, in the field `config` 
 
 ## Severity
 
-How serious a finding is: `error`, `warning` or `info`. An error makes gwr exit with code 1, a warning only with `--strict`, and `info` never. See [Fix validation findings](/docs/guides/api-teams/fix-findings/).
+How serious a finding is: `error`, `warning` or `info`. An error makes gwr exit with code 1, a warning only with `--strict`, and `info` never. See [Fix validation findings](/docs/guides/api-teams/fix-findings/) and [Findings](/reference/findings/#severities).
 
 ## Source
 
@@ -260,7 +260,7 @@ An input for groups, overrides and contracts, named with `--source`. A bound sou
 
 ## Standard policy
 
-A policy that Gatewright provides, such as `gwr-jwt` or `gwr-rate-limit`. Your platform team writes its definition. Gatewright reserves the prefix `gwr-` for standard policies. gwr reports it in any other name. See [Policies](/docs/concepts/policies/) and [Project status](/docs/overview/status/#policies).
+A policy that Gatewright provides, such as `gwr-jwt` or `gwr-rate-limit`. Your platform team writes its definition. Gatewright reserves the prefix `gwr-` for standard policies. gwr reports it in the name of any other policy definition or named policy, and in the `id` of a policy entry. See [Policies](/docs/concepts/policies/) and [Project status](/docs/overview/status/#policies).
 
 ## Tighten
 

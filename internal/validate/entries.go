@@ -13,12 +13,12 @@ import (
 
 // The codes of the rules on policy entries (spec 001, Policy entries).
 var (
-	codePolicyEntryForm     = finding.Define("POLICY_ENTRY_FORM")
-	codePolicyConfig        = finding.Define("POLICY_CONFIG")
-	codePolicyDirection     = finding.Define("POLICY_DIRECTION")
-	codePolicyPhaseOutside  = finding.Define("POLICY_PHASE_OUTSIDE_BINDING")
-	codePolicyCredential    = finding.Define("POLICY_CREDENTIAL_LITERAL")
-	codePolicyDuplicateList = finding.Define("POLICY_DUPLICATE_IN_CHAIN")
+	codePolicyEntryForm     = finding.Define("POLICY_ENTRY_FORM", finding.Error, "A policy entry has none or more than one of `ref`, `policy` and `category`, a field that its form does not take, or `category` without `oneOf`.")
+	codePolicyConfig        = finding.Define("POLICY_CONFIG", finding.Error, "A setting of a policy entry breaks the `configSchema` of its policy definition.")
+	codePolicyDirection     = finding.Define("POLICY_DIRECTION", finding.Error, "A policy entry lists a direction in which its policy does not run.")
+	codePolicyPhaseOutside  = finding.Define("POLICY_PHASE_OUTSIDE_BINDING", finding.Error, "A policy entry sets `phase`, or a group binding sets `place`, which only a platform binding may do.")
+	codePolicyCredential    = schema.CodeCredentialLiteral
+	codePolicyDuplicateList = finding.Define("POLICY_DUPLICATE_IN_CHAIN", finding.Warning, "One list of policy entries names the same policy definition twice without an `id`, whatever the version, or two entries share an `id`.")
 )
 
 // groupEntries checks the policy entries of every group of the variant, and
@@ -220,7 +220,7 @@ func duplicatesInList(l index.EntryList, entries []*model.Entry) []finding.Findi
 				continue
 			}
 			if first, ok := byID[e.ID.V]; ok {
-				out = append(out, warning(codePolicyDuplicateList, e.ID.Node, l.Units, "%s: %s has the same id", e.ID.Path, first.Path))
+				out = append(out, at(codePolicyDuplicateList, e.ID.Node, l.Units, "%s: %s has the same id", e.ID.Path, first.Path))
 				continue
 			}
 			byID[e.ID.V] = e
@@ -231,7 +231,7 @@ func duplicatesInList(l index.EntryList, entries []*model.Entry) []finding.Findi
 			continue
 		}
 		if first, ok := byName[r.Name]; ok {
-			out = append(out, warning(codePolicyDuplicateList, e.Ref.Node, l.Units, "%s: definition %q is also in %s, and neither has an id", e.Ref.Path, r.Name, first.Path))
+			out = append(out, at(codePolicyDuplicateList, e.Ref.Node, l.Units, "%s: definition %q is also in %s, and neither has an id", e.Ref.Path, r.Name, first.Path))
 			continue
 		}
 		byName[r.Name] = e

@@ -9,6 +9,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/andreaseri/gatewright/internal/schema"
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
@@ -16,11 +17,11 @@ import (
 // definitions; spec 002, Bindings and definitions). They run once, because
 // definitions are platform resources.
 var (
-	codeDefWhen                 = finding.Define("DEF_WHEN")
-	codeDefPhase                = finding.Define("DEF_PHASE")
-	codeDefServiceImageConflict = finding.Define("DEF_SERVICE_IMAGE_CONFLICT")
-	codeDefMerge                = finding.Define("DEF_MERGE")
-	codeDefFactUnprovided       = finding.Define("DEF_FACT_UNPROVIDED")
+	codeDefWhen                 = finding.Define("DEF_WHEN", finding.Error, "A capability's `when` names a setting that does not exist or is not a boolean.")
+	codeDefPhase                = finding.Define("DEF_PHASE", finding.Error, "A policy definition's `defaultPhase` names a phase that does not exist for its direction, or a direction the definition does not have.")
+	codeDefServiceImageConflict = finding.Define("DEF_SERVICE_IMAGE_CONFLICT", finding.Error, "Two policy definitions use the same service but run it differently: one inside the gateway pod and one outside, or with another image or digest.")
+	codeDefMerge                = schema.CodeDefMerge
+	codeDefFactUnprovided       = finding.Define("DEF_FACT_UNPROVIDED", finding.Warning, "A policy definition requires a fact that no policy definition provides.")
 )
 
 // definitions returns every active definition by name and version.
@@ -112,7 +113,7 @@ func definitionFacts(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 		}
 		for _, fact := range d.Interface.V.Requires.V {
 			if fact.Set() && !provided[fact.V] {
-				out = append(out, warning(codeDefFactUnprovided, fact.Node, d.Units, "%s: no definition provides the fact %q", fact.Path, fact.V))
+				out = append(out, at(codeDefFactUnprovided, fact.Node, d.Units, "%s: no definition provides the fact %q", fact.Path, fact.V))
 			}
 		}
 	}

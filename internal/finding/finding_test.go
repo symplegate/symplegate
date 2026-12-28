@@ -52,15 +52,79 @@ func TestSeverityString(t *testing.T) {
 	}
 }
 
-var testCode = Define("TEST_DEFINE_TWICE")
+var (
+	testCode  = Define("TEST_DEFINE_TWICE", Error, "A test code.")
+	testLower = Define("TEST_LOWER", Error, "A test code with a lower severity.", Lower{Severity: Warning, When: "if `mode` is `warn`"})
+)
+
+// panics reports whether f panics.
+func panics(f func()) (did bool) {
+	defer func() { did = recover() != nil }()
+	f()
+	return false
+}
 
 func TestDefineTwicePanics(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("defining a code twice did not panic")
+	if !panics(func() { Define(string(testCode), Error, "Again.") }) {
+		t.Error("defining a code twice did not panic")
+	}
+}
+
+// TestDefineNeedsSeverityAndMeaning checks that a code cannot be defined
+// without what the page Findings shows (spec 001, The registry of codes).
+func TestDefineNeedsSeverityAndMeaning(t *testing.T) {
+	for name, define := range map[string]func(){
+		"no severity":          func() { Define("TEST_NO_SEVERITY", 0, "A code.") },
+		"unknown severity":     func() { Define("TEST_UNKNOWN_SEVERITY", Error+1, "A code.") },
+		"no meaning":           func() { Define("TEST_NO_MEANING", Error, "") },
+		"two lower severities": func() { Define("TEST_TWO_LOWER", Error, "A code.", Lower{Warning, "if a"}, Lower{Info, "if b"}) },
+		"a lower that is not":  func() { Define("TEST_NOT_LOWER", Warning, "A code.", Lower{Warning, "if a"}) },
+		"a higher one":         func() { Define("TEST_HIGHER", Warning, "A code.", Lower{Error, "if a"}) },
+		"no condition":         func() { Define("TEST_NO_CONDITION", Error, "A code.", Lower{Severity: Warning}) },
+		"no lower severity":    func() { Define("TEST_NO_LOWER", Error, "A code.", Lower{When: "if a"}) },
+	} {
+		if !panics(define) {
+			t.Errorf("%s: Define did not panic", name)
 		}
-	}()
-	Define(string(testCode))
+	}
+	for _, c := range []Code{"TEST_NO_SEVERITY", "TEST_NO_MEANING", "TEST_TWO_LOWER", "TEST_NO_CONDITION"} {
+		if _, ok := defined[c]; ok {
+			t.Errorf("%s is defined after a panic", c)
+		}
+	}
+}
+
+func TestCodeSeverity(t *testing.T) {
+	if got := testCode.Severity(); got != Error {
+		t.Errorf("Severity: got %v, want error", got)
+	}
+	if got := testCode.Meaning(); got != "A test code." {
+		t.Errorf("Meaning: got %q", got)
+	}
+	if _, ok := testCode.Lower(); ok {
+		t.Error("a code without a lower severity has one")
+	}
+	if !panics(func() { testCode.Lowered() }) {
+		t.Error("Lowered of a code without a lower severity did not panic")
+	}
+	if l, ok := testLower.Lower(); !ok || l.Severity != Warning || l.When != "if `mode` is `warn`" {
+		t.Errorf("Lower: got %+v, %v", l, ok)
+	}
+	if got := testLower.Lowered(); got != Warning {
+		t.Errorf("Lowered: got %v, want warning", got)
+	}
+	if got := testLower.Severity(); got != Error {
+		t.Errorf("Severity of a code with a lower severity: got %v, want error", got)
+	}
+	for name, f := range map[string]func(){
+		"Severity": func() { Code("TEST_UNDEFINED").Severity() },
+		"Meaning":  func() { Code("TEST_UNDEFINED").Meaning() },
+		"Lower":    func() { Code("TEST_UNDEFINED").Lower() },
+	} {
+		if !panics(f) {
+			t.Errorf("%s of a code that nobody defined did not panic", name)
+		}
+	}
 }
 
 func TestPath(t *testing.T) {

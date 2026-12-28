@@ -49,7 +49,7 @@ gwr validate reports these codes for a group. Any resource can also get `SCHEMA`
 | `API_HOST_DUPLICATE` | error | Another API, in any group, has the same host. |
 | `API_ROUTE_DUPLICATE` | error | Two routes of the API have the same `path` and a method in common. A route without `methods` has every method. |
 | `API_ROUTE_PATH` | error | The `path` of a route other than `/` ends with `/`, holds `//` or a segment `.` or `..`, or holds a character such as `%`, `*` or `{`. Between its slashes, a path holds only letters, digits and `- . _ ~`. |
-| `API_UPSTREAM_TLS` | error | `upstreamTls` stands next to an `http` upstream, `clientCertificate.version` is below 1 or set for a secret store other than `vault`, or the file in `ca` holds no CA certificates. |
+| `API_UPSTREAM_TLS` | error | `upstreamTls` stands next to an `http` upstream, `clientCertificate.version` is below 1 or set for a secret store other than `vault`, or the file in `ca` is no file of CA certificates. |
 | `LABEL_VALUE` | error | A label has a value that its label definition does not list. |
 | `LABEL_RESERVED` | error | A label key starts with `gatewright.org/`, which belongs to the built-in labels. |
 | `LABEL_MISSING` | error | The API lacks a label that a label definition requires. |
@@ -65,7 +65,7 @@ These codes apply to every policy entry of the group: under `policies` of an API
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
-| `POLICY_ENTRY_FORM` | error | The entry has none or more than one of `ref`, `policy` and `category`, or a field that its form does not take, such as `config` next to `policy`. |
+| `POLICY_ENTRY_FORM` | error | The entry has none or more than one of `ref`, `policy` and `category`, `category` without `oneOf`, or a field that its form does not take, such as `config` next to `policy`. |
 | `POLICY_CONFIG` | error | `config` breaks the `configSchema` of the definition. Required settings may be missing in one entry. |
 | `POLICY_CREDENTIAL_LITERAL` | error | A setting for a secret holds a value instead of `{ credential: <path> }`. |
 | `POLICY_FILE_NOT_FOUND` | error | A setting that takes a file names no file that exists. |
@@ -87,7 +87,7 @@ gwr resolves the chain of every route in every environment, from the reference d
 | --- | --- | --- |
 | `RESOLVE_LOCKED` | error | An entry changes a setting that a higher level set and that the definition locks. |
 | `RESOLVE_LOOSENED` | error | An entry loosens a setting that a higher level set, such as a higher rate limit. |
-| `RESOLVE_CONFLICT` | error | Two entries of one level set different values for one setting. |
+| `RESOLVE_CONFLICT` | error | Two entries of one level set one setting to values that gwr cannot merge, such as two values of a setting without `x-merge`. |
 | `RESOLVE_CONFIG` | error | The merged settings of a policy break its `configSchema`, such as a required setting that no level sets. |
 | `RESOLVE_VERSION_CONFLICT` | error | The entries of one policy resolve to different versions of its definition. |
 | `RESOLVE_AMBIGUOUS` | error | An entry could tighten two instances of its definition, or two instances of a chain have the same id. An `id` solves it. |

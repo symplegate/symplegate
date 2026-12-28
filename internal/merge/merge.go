@@ -16,8 +16,8 @@ import (
 
 // The codes of the merge.
 var (
-	CodeEnvironment = finding.Define("OVERRIDE_ENVIRONMENT")
-	CodeStructure   = finding.Define("OVERRIDE_STRUCTURE")
+	CodeEnvironment = finding.Define("OVERRIDE_ENVIRONMENT", finding.Error, "A `GroupOverride` or `GatewayOverride` names an environment that does not exist.")
+	CodeStructure   = finding.Define("OVERRIDE_STRUCTURE", finding.Error, "An override adds a key that its group lacks, changes the shape of a value, or changes a field that cannot differ per environment.")
 )
 
 // Problem is a part of an override that breaks a merge rule

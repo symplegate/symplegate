@@ -40,7 +40,7 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 	var out []finding.Finding
 	add := func(code finding.Code, n *source.Node, message string) {
 		out = append(out, finding.Finding{
-			Code: code, Severity: finding.Error, Units: d.Units, Message: message,
+			Code: code, Severity: code.Severity(), Units: d.Units, Message: message,
 			Position: finding.Position{File: n.File, Line: n.Line, Column: n.Column},
 		})
 	}
@@ -84,7 +84,7 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 		return a, out
 	}
 	c := d.Interface.V.ConfigSchema
-	if len(cs.MergeProblems(c.Node, c.Key, c.Path, nil, "")) > 0 {
+	if len(cs.MergeProblems(c.Node, c.Key, c.Path, nil, schema.CodeDefMerge)) > 0 {
 		return a, out
 	}
 	for _, p := range a.Misfits(cs, c.Node, c.Key, c.Path, d.Units) {

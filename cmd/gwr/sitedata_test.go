@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/sitedata"
 )
 
@@ -29,6 +30,30 @@ func TestSiteDataCommands(t *testing.T) {
 	}
 	for _, d := range diffs {
 		t.Errorf("site/data/cli/%s; run make site-data", d)
+	}
+}
+
+// TestSiteDataFindings compares site/data/findings with the registry of
+// codes, which the page Findings shows (spec 012, Generated pages). It lives
+// here because only package main links every package that defines codes.
+func TestSiteDataFindings(t *testing.T) {
+	const dir = "../../site/data/findings"
+	files, err := sitedata.Findings(finding.Defined())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updateGolden {
+		if err := sitedata.Write(dir, files); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	diffs, err := sitedata.Check(dir, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range diffs {
+		t.Errorf("site/data/findings/%s; run make site-data", d)
 	}
 }
 

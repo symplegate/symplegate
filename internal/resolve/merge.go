@@ -276,7 +276,6 @@ func (m *merger) inherited(code finding.Code, v, above *Value, text string) {
 }
 
 func (m *merger) add(p *Problem) {
-	p.Severity = finding.Error
 	m.problems = append(m.problems, p)
 }
 

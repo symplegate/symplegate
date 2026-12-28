@@ -431,7 +431,7 @@ func (ix *Index) API(ref string) (*model.API, Status) {
 func at(code finding.Code, n *source.Node, units []finding.Unit, format string, args ...any) finding.Finding {
 	return finding.Finding{
 		Code:     code,
-		Severity: finding.Error,
+		Severity: code.Severity(),
 		Position: finding.Position{File: n.File, Line: n.Line, Column: n.Column},
 		Message:  fmt.Sprintf(format, args...),
 		Units:    units,

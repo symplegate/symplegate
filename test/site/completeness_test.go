@@ -13,13 +13,16 @@ import (
 	"unicode"
 
 	"github.com/andreaseri/gatewright/internal/schema"
+	"go.yaml.in/yaml/v4"
 )
 
 // TestCompleteness checks that every kind and every command has its
 // reference page (spec 012, Checks), and that a published one shows the
 // tables of its own kind or command: fields on a resource page, synopsis
-// and options on a command page. It reads the sources, not a build.
-// Finding codes and policies follow, once they have data to check against.
+// and options on a command page. The page Findings is published and shows
+// the codes of the registry. It reads the sources, not a build; TestFindings
+// checks the row of each code in the build. Policies follow, once they have
+// data to check against.
 func TestCompleteness(t *testing.T) {
 	files, err := schema.Files()
 	if err != nil {
@@ -43,19 +46,84 @@ func TestCompleteness(t *testing.T) {
 		name := strings.TrimSuffix(filepath.Base(c), ".yaml")
 		hasPage(t, "command "+name, "reference/cli/"+name+".md", map[string]string{"synopsis": name, "options": name})
 	}
+	codes := findingCodes(t)
+	if len(codes) == 0 {
+		t.Fatal("data/findings/codes.yaml holds no code")
+	}
+	const findings = "reference/findings.md"
+	if data, err := os.ReadFile(filepath.Join(siteDir, "content", findings)); err == nil {
+		if draft, err := isDraft(data); err != nil || draft {
+			t.Errorf("content/%s is a draft, but the registry holds every code: %v", findings, err)
+		}
+		// The page says in its own words which codes have a lower severity.
+		for _, c := range codes {
+			if c.Lower != "" && !strings.Contains(string(data), "`"+c.Code+"`") {
+				t.Errorf("content/%s does not name %s, which has the lower severity %s %s", findings, c.Code, c.Lower, c.When)
+			}
+		}
+	}
+	hasPage(t, "the finding codes", findings, map[string]string{"findings": ""})
+}
+
+// findingCode is a row of data/findings/codes.yaml.
+type findingCode struct {
+	Code  string `yaml:"code"`
+	Lower string `yaml:"lower"`
+	When  string `yaml:"when"`
+}
+
+// findingCodes returns the rows of data/findings/codes.yaml, which make
+// site-data writes from the registry of codes.
+func findingCodes(t *testing.T) []findingCode {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(siteDir, "data", "findings", "codes.yaml"))
+	if err != nil {
+		t.Fatal("the site has no data/findings/codes.yaml: make site-data writes it")
+	}
+	var rows []findingCode
+	if err := yaml.Unmarshal(data, &rows); err != nil {
+		t.Fatal(err)
+	}
+	return rows
+}
+
+// TestFindings checks that the built page Findings has one row for each
+// code, with the code as its id, so that a link such as #CONTRACT_PLAN leads
+// to it.
+func TestFindings(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(built(t, published), "reference", "findings", "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := regexp.MustCompile(`<tr id="?([A-Z][A-Z0-9_]*)"?>`).FindAllStringSubmatch(string(data), -1)
+	var got []string
+	for _, m := range rows {
+		got = append(got, m[1])
+	}
+	var want []string
+	for _, c := range findingCodes(t) {
+		want = append(want, c.Code)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the page Findings has the rows\n%v\nwant one per code, in order:\n%v", got, want)
+	}
 }
 
 // tableShortcode finds a shortcode that shows a generated table, with its
-// delimiter, its name and its argument.
-var tableShortcode = regexp.MustCompile(`\{\{([<%])\s*(fields|synopsis|options)\s+"([^"]*)"`)
+// delimiter, its name and its argument, which is empty for findings.
+var tableShortcode = regexp.MustCompile(`\{\{([<%])\s*(fields|synopsis|options|findings)\b(?:\s+"([^"]*)")?`)
 
 // tableDelimiter is the delimiter that each table shortcode needs. fields
 // returns Markdown, which Hugo renders only from {{% %}}; with {{< >}} the
 // page shows it as text. synopsis and options return HTML.
-var tableDelimiter = map[string]string{"fields": "%", "synopsis": "<", "options": "<"}
+var tableDelimiter = map[string]string{"fields": "%", "synopsis": "<", "options": "<", "findings": "<"}
 
 // tableCall writes the call of a table shortcode as a page needs it.
+// findings takes no argument.
 func tableCall(name, arg string) string {
+	if name == "findings" {
+		return "{{< findings >}}"
+	}
 	if tableDelimiter[name] == "%" {
 		return fmt.Sprintf("{{%% %s %q %%}}", name, arg)
 	}

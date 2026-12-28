@@ -15,21 +15,21 @@ import (
 
 // The codes of the rules on exemptions (spec 001, Exemptions).
 var (
-	codeExemptionExpiresMissing = finding.Define("EXEMPTION_EXPIRES_MISSING")
-	codeExemptionTooLong        = finding.Define("EXEMPTION_TOO_LONG")
-	codeExemptionWildcard       = finding.Define("EXEMPTION_WILDCARD")
-	codeExemptionReplacement    = finding.Define("EXEMPTION_REPLACEMENT")
-	codeExemptionExpired        = finding.Define("EXEMPTION_EXPIRED")
-	codeExemptionExpiring       = finding.Define("EXEMPTION_EXPIRING")
+	codeExemptionExpiresMissing = finding.Define("EXEMPTION_EXPIRES_MISSING", finding.Error, "An exemption has no `expires` date.")
+	codeExemptionTooLong        = finding.Define("EXEMPTION_TOO_LONG", finding.Error, "An exemption expires more than 180 days after the reference date.")
+	codeExemptionWildcard       = finding.Define("EXEMPTION_WILDCARD", finding.Error, "An exemption uses `*` in its API, client or route path instead of naming one.")
+	codeExemptionReplacement    = finding.Define("EXEMPTION_REPLACEMENT", finding.Error, "An exemption with `mode: replace` has no `replacement`, or an exemption with another mode has one.")
+	codeExemptionExpired        = finding.Define("EXEMPTION_EXPIRED", finding.Warning, "An exemption has expired and no longer applies.")
+	codeExemptionExpiring       = finding.Define("EXEMPTION_EXPIRING", finding.Warning, "An exemption expires on the reference date or in the 30 days after it.")
 )
 
 // The codes of spec 002, Exemptions, that are judged here: the first one
 // needs no route chain, the others are judged over all environments of an
 // exemption. internal/resolve reports the rest.
 var (
-	codeExemptionScope  = finding.Define("EXEMPTION_SCOPE")
-	codeExemptionLevel  = finding.Define("EXEMPTION_LEVEL")
-	codeExemptionUnused = finding.Define("EXEMPTION_UNUSED")
+	codeExemptionScope  = finding.Define("EXEMPTION_SCOPE", finding.Error, "A group's exemption names an API outside the group and the groups below it.")
+	codeExemptionLevel  = finding.Define("EXEMPTION_LEVEL", finding.Error, "A group's exemption covers a policy that only a binding of the platform or of another group requires or forbids.")
+	codeExemptionUnused = finding.Define("EXEMPTION_UNUSED", finding.Warning, "An active exemption matches nothing in any of its environments.")
 )
 
 // platformExemptions checks the platform's Exemption resources. They are
@@ -130,7 +130,7 @@ func oneExemptionUse(base *index.Index, x *resolve.Exemption, checked []*index.I
 	if !idle {
 		return nil
 	}
-	return []finding.Finding{warning(codeExemptionUnused, x.Ref.Node, x.Units, "%s: the exemption matches nothing in any of its environments", x.Ref.Path)}
+	return []finding.Finding{at(codeExemptionUnused, x.Ref.Node, x.Units, "%s: the exemption matches nothing in any of its environments", x.Ref.Path)}
 }
 
 // bySliceOf returns, for each day on which a slice begins in one of the
@@ -172,9 +172,9 @@ func exemptionChecks(e *model.ExemptionSpec, units []finding.Unit, now time.Time
 		case tooLong(date, now):
 			out = append(out, at(codeExemptionTooLong, e.Expires.Node, units, "%s: more than %d days after the validation date; the latest allowed is %s", e.Expires.Path, maxExemptionDays, now.AddDate(0, 0, maxExemptionDays).Format(time.DateOnly)))
 		case expiryOf(date, now) == expired:
-			out = append(out, warning(codeExemptionExpired, e.Expires.Node, units, "%s: the exemption expired at the end of %s and no longer applies", e.Expires.Path, e.Expires.V))
+			out = append(out, at(codeExemptionExpired, e.Expires.Node, units, "%s: the exemption expired at the end of %s and no longer applies", e.Expires.Path, e.Expires.V))
 		case expiryOf(date, now) == expiresSoon:
-			out = append(out, warning(codeExemptionExpiring, e.Expires.Node, units, "%s: the exemption expires at the end of %s, %s", e.Expires.Path, e.Expires.V, until(now, date)))
+			out = append(out, at(codeExemptionExpiring, e.Expires.Node, units, "%s: the exemption expires at the end of %s, %s", e.Expires.Path, e.Expires.V, until(now, date)))
 		}
 	}
 	out = append(out, wildcards(e, units)...)

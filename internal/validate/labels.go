@@ -15,8 +15,8 @@ import (
 // The codes of the rules on labels (spec 002, Labels and selectors); those
 // on selectors are defined in internal/resolve.
 var (
-	codeLabelValue   = finding.Define("LABEL_VALUE")
-	codeLabelMissing = finding.Define("LABEL_MISSING")
+	codeLabelValue   = finding.Define("LABEL_VALUE", finding.Error, "An API label has a value that its label definition does not allow.")
+	codeLabelMissing = finding.Define("LABEL_MISSING", finding.Error, "An API lacks a label that a label definition requires.")
 )
 
 // labels checks the labels of every API of the variant: a key with the

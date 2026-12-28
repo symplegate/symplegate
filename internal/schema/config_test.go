@@ -31,8 +31,13 @@ func lines(vs []Violation) []string {
 }
 
 var (
-	testCodeConfig     = finding.Code("POLICY_CONFIG")
-	testCodeCredential = finding.Code("POLICY_CREDENTIAL_LITERAL")
+	testCodeConfig     = finding.Define("POLICY_CONFIG", finding.Error, "A test code; validate, which defines it, is not linked here.")
+	testCodeCredential = CodeCredentialLiteral
+	// The codes of the checks of a contract's overrides: CONTRACT_OVERRIDE,
+	// and a code of its own for credentials, so that a test can tell the two
+	// apart.
+	testCodeOverride           = finding.Define("CONTRACT_OVERRIDE", finding.Error, "A test code; validate, which defines it, is not linked here.")
+	testCodeCredentialOverride = finding.Define("CREDENTIAL", finding.Error, "A test code.")
 )
 
 func compileConfig(t *testing.T, text string) (*ConfigSchema, []string) {
@@ -632,7 +637,7 @@ func TestCheckProperty(t *testing.T) {
 		n := configNode(t, c.value)
 		v, _ := n.Plain()
 		marks := cs.Credentials(map[string]any{c.name: v})
-		vs, err := cs.CheckProperty(c.name, n, n, "overrides."+c.name, nil, ConfigCheck{Config: "CONTRACT_OVERRIDE", Credential: "CREDENTIAL", Required: true}, marks)
+		vs, err := cs.CheckProperty(c.name, n, n, "overrides."+c.name, nil, ConfigCheck{Config: testCodeOverride, Credential: testCodeCredentialOverride, Required: true}, marks)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -755,7 +760,7 @@ func TestPropertyNamesLocations(t *testing.T) {
 	for range 50 {
 		n := configNode(t, `{a: {zx81q-secret: 1}, n: 1, m: 2}`)
 		v, _ := n.Plain()
-		vs, err := cs.CheckProperty("keys", n, n, "overrides.keys", nil, ConfigCheck{Config: "CONTRACT_OVERRIDE", Credential: "CREDENTIAL", Required: true}, cs.Credentials(map[string]any{"keys": v}))
+		vs, err := cs.CheckProperty("keys", n, n, "overrides.keys", nil, ConfigCheck{Config: testCodeOverride, Credential: testCodeCredentialOverride, Required: true}, cs.Credentials(map[string]any{"keys": v}))
 		if err != nil {
 			t.Fatal(err)
 		}

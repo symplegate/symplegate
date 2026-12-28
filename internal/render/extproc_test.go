@@ -146,7 +146,7 @@ func TestProtectedHeaders(t *testing.T) {
 	adapter := schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.header_mutation")
 	accepted := func(name string) bool {
 		docs, _ := source.Parse("config", []byte("{ request: { set: { "+name+": x } } }"))
-		found, err := adapter.Config.CheckConfig(docs[0].Root, nil, "config", nil, schema.ConfigCheck{})
+		found, err := adapter.Config.CheckConfig(docs[0].Root, nil, "config", nil, schema.ConfigCheck{Config: testCodeConfig, Credential: schema.CodeCredentialLiteral})
 		if err != nil {
 			t.Fatal(err)
 		}

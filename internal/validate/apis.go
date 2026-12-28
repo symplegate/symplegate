@@ -10,11 +10,11 @@ import (
 )
 
 var (
-	codeAPIHostDuplicate  = finding.Define("API_HOST_DUPLICATE")
-	codeAPIRouteDuplicate = finding.Define("API_ROUTE_DUPLICATE")
-	codeAPIRoutePath      = finding.Define("API_ROUTE_PATH")
-	codeAPIEnvironment    = finding.Define("API_ENVIRONMENT")
-	codeAPIUpstreamTLS    = finding.Define("API_UPSTREAM_TLS")
+	codeAPIHostDuplicate  = finding.Define("API_HOST_DUPLICATE", finding.Error, "Two APIs use the same host.")
+	codeAPIRouteDuplicate = finding.Define("API_ROUTE_DUPLICATE", finding.Error, "Two routes of an API have the same path and share a method.")
+	codeAPIRoutePath      = finding.Define("API_ROUTE_PATH", finding.Error, "A route path has a form that the gateway could never match or that lets a client avoid the policies of the route, or has more than 200 characters.")
+	codeAPIEnvironment    = finding.Define("API_ENVIRONMENT", finding.Error, "An API lists an environment that does not exist.")
+	codeAPIUpstreamTLS    = finding.Define("API_UPSTREAM_TLS", finding.Error, "An API sets `upstreamTls` although its backend uses `http`, gives its client certificate a version that the secret store cannot have, or names a file in `ca` that is no file of CA certificates.")
 )
 
 // apiHostDuplicate reports two APIs with the same host, across all groups:

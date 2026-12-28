@@ -11,7 +11,7 @@ import (
 
 // The codes of the rules on groups, clients and APIs (spec 001, Groups,
 // clients and APIs).
-var codeGroupOwner = finding.Define("GROUP_OWNER")
+var codeGroupOwner = finding.Define("GROUP_OWNER", finding.Error, "The owner of a group is not a single e-mail address without a display name, or a top-level group has no owner.")
 
 // groupOwner reports an owner that is not a single e-mail address without
 // display name, and a top-level group without owner, at its key spec. A

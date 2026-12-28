@@ -15,11 +15,11 @@ import (
 // The codes of the rules on an environment's trust (spec 001, Trust; spec
 // 007). TRUST_ROOT_MISSING belongs to the rules on files.
 var (
-	codeTrustSignerInvalid   = finding.Define("TRUST_SIGNER_INVALID")
-	codeTrustSignerUnknown   = finding.Define("TRUST_SIGNER_UNKNOWN")
-	codeTrustSignersMissing  = finding.Define("TRUST_SIGNERS_MISSING")
-	codeTrustSignerUnused    = finding.Define("TRUST_SIGNER_UNUSED")
-	codeTrustClassUnverified = finding.Define("TRUST_CLASS_UNVERIFIED")
+	codeTrustSignerInvalid   = finding.Define("TRUST_SIGNER_INVALID", finding.Error, "A signer in an environment's `trust` has a wrong key or subject, such as both or neither of `publicKey` and `keyless`, or it has the name of another signer.")
+	codeTrustSignerUnknown   = finding.Define("TRUST_SIGNER_UNKNOWN", finding.Error, "A class under `trust.verify` names a signer that `trust.signers` does not define.")
+	codeTrustSignersMissing  = finding.Define("TRUST_SIGNERS_MISSING", finding.Error, "A class under `trust.verify` asks for signatures but lists no signer.")
+	codeTrustSignerUnused    = finding.Define("TRUST_SIGNER_UNUSED", finding.Warning, "No class under `trust.verify` lists the signer.")
+	codeTrustClassUnverified = finding.Define("TRUST_CLASS_UNVERIFIED", finding.Warning, "A class under `trust.verify` asks for signatures that nothing in this release of gwr checks.")
 )
 
 // keyProblems are the messages of TRUST_SIGNER_INVALID for a publicKey.
@@ -183,7 +183,7 @@ func classChecks(t *model.Trust, units []finding.Unit) []finding.Finding {
 			continue
 		}
 		if !trust.Verified(c.Key.Value) {
-			out = append(out, warning(codeTrustClassUnverified, c.Key, units, "%s: nothing in this release verifies this class; set mode: off until a release does", c.Path))
+			out = append(out, at(codeTrustClassUnverified, c.Key, units, "%s: nothing in this release verifies this class; set mode: off until a release does", c.Path))
 		}
 		switch {
 		case c.Signers.Node == nil:
@@ -231,7 +231,7 @@ func unusedSigners(node *source.Node, t *model.Trust, units []finding.Unit) []fi
 	var out []finding.Finding
 	for _, s := range knownSigners(t) {
 		if s.SignerName.Set() && !used[s.SignerName.V] {
-			out = append(out, warning(codeTrustSignerUnused, s.SignerName.Node, units, "%s: signer %s is listed by no class under verify", s.SignerName.Path, quote(s.SignerName.V)))
+			out = append(out, at(codeTrustSignerUnused, s.SignerName.Node, units, "%s: signer %s is listed by no class under verify", s.SignerName.Path, quote(s.SignerName.V)))
 		}
 	}
 	return out

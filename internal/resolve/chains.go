@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/source"
@@ -493,9 +492,8 @@ func (c *chains) dropUnknown(route *model.Route, item model.Value[string]) *Prob
 		}
 	}
 	return &Problem{
-		Code:     codeDropUnknown,
-		Severity: finding.Error,
-		Places:   []Place{{Node: item.Node, Text: fmt.Sprintf("%s: neither the API nor a binding has the policy %q", item.Path, item.V), Units: c.group.Units, Group: c.group}},
+		Code:   codeDropUnknown,
+		Places: []Place{{Node: item.Node, Text: fmt.Sprintf("%s: neither the API nor a binding has the policy %q", item.Path, item.V), Units: c.group.Units, Group: c.group}},
 		About: func(*model.Group) string {
 			return fmt.Sprintf("a route drops the policy %q, which neither the API nor a binding has", item.V)
 		},
@@ -507,8 +505,7 @@ func (c *chains) dropUnknown(route *model.Route, item model.Value[string]) *Prob
 func (c *chains) dropRequired(item model.Value[string], e *Entry) *Problem {
 	t := e.target()
 	return &Problem{
-		Code:     codeDropRequired,
-		Severity: finding.Error,
+		Code: codeDropRequired,
 		Places: []Place{
 			{
 				Node:  item.Node,

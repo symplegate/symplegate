@@ -23,7 +23,7 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 - [x] `internal/sitedata` and `make site-data` for commands; shortcode for options
 - [x] The same for kinds; shortcode for fields
 - [x] `description` for every property of the JSON Schemas (spec 001)
-- [ ] The same for findings, with severity and meaning in the registry (spec 001)
+- [x] The same for findings, with severity and meaning in the registry (spec 001): `site/data/findings/codes.yaml`, the shortcode `findings` (`TestSiteDataFindings`, `TestFindings`)
 - [ ] The same for policies, once `catalog/` exists
 - [x] Completeness test for kinds and commands
 - [ ] The same for codes and policies, with their data
@@ -50,7 +50,7 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 - [x] Guides for platform teams: Set up a configuration repository, Require and forbid policies, Restrict labels, Grant exemptions
 - [x] Write your own policies: Choose how to build a policy, Write a policy definition
 - [x] Reference: `gwr validate`, `gwr explain`, `gwr gateway list`, `gwr schema export`; the kinds of specs 001 and 002; JSON Schemas
-- [ ] Reference: Findings, once the registry holds the meaning of every code
+- [x] Reference: Findings, once the registry holds the meaning of every code
 
 ## Pages with their features
 

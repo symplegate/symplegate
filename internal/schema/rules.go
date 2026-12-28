@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
@@ -27,7 +26,7 @@ type Rules struct {
 // MergeRules returns the rules of a config as a whole, or nil if the
 // configSchema has DEF_MERGE. n, key and path name it as in CompileConfig.
 func (cs *ConfigSchema) MergeRules(n, key *source.Node, path string) *Rules {
-	if len(cs.MergeProblems(n, key, path, nil, finding.Code(""))) > 0 {
+	if len(cs.MergeProblems(n, key, path, nil, CodeDefMerge)) > 0 {
 		return nil
 	}
 	view := newMergeView(cs.raw)

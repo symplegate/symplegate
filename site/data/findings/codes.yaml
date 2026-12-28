@@ -1,0 +1,395 @@
+- code: API_ENVIRONMENT
+  severity: error
+  meaning: An API lists an environment that does not exist.
+- code: API_HOST_DUPLICATE
+  severity: error
+  meaning: Two APIs use the same host.
+- code: API_LIFECYCLE_DATES
+  severity: error
+  meaning: The sunset date of an API lies before its deprecation date.
+- code: API_ROUTE_DUPLICATE
+  severity: error
+  meaning: Two routes of an API have the same path and share a method.
+- code: API_ROUTE_PATH
+  severity: error
+  meaning: A route path has a form that the gateway could never match or that lets a client avoid the policies of the route, or has more than 200 characters.
+- code: API_SUNSET_PASSED
+  severity: warning
+  meaning: The sunset date of an API has passed, but the API still exists.
+- code: API_UPSTREAM_TLS
+  severity: error
+  meaning: An API sets `upstreamTls` although its backend uses `http`, gives its client certificate a version that the secret store cannot have, or names a file in `ca` that is no file of CA certificates.
+- code: BINDING_EMPTY
+  severity: error
+  meaning: A binding requires, forbids and moves no policy.
+- code: BINDING_NO_MATCH
+  severity: warning
+  meaning: A binding matches no API in any of its environments, or its selector names a group that does not exist.
+- code: BINDING_ONEOF_CATEGORY
+  severity: error
+  meaning: A binding requires a category but lists a policy of another category under `oneOf`.
+- code: BINDING_PHASE
+  severity: error
+  meaning: A platform binding sets a phase that does not exist for a direction of the policy, or names a direction that the policy does not have.
+- code: BUNDLE_AGENT_BEHIND
+  severity: warning
+  meaning: The agent in the gateway's `agent.image` is older than this gwr.
+- code: BUNDLE_AGENT_VERSION
+  severity: error
+  meaning: The bundle needs a newer agent than the version in the gateway's `agent.image`.
+- code: BUNDLE_DIGEST
+  severity: error
+  meaning: A file that `bundle.json` lists is missing or has another content, or the files of a directory `@<digest>` do not give that digest.
+- code: BUNDLE_FORMAT
+  severity: error
+  meaning: The `bundle.json` of a bundle, or a file it lists, is not in the form that gwr writes.
+- code: BUNDLE_NAME
+  severity: error
+  meaning: A file below `envoy/` has a wrong name, or holds a name or a field that gwr render never writes.
+- code: BUNDLE_PARTIAL
+  severity: error
+  meaning: The bundle is a preview, such as one rendered with `--group`, and cannot be pushed.
+- code: BUNDLE_PATH
+  severity: error
+  meaning: A bundle holds a link or another entry that is neither a file nor a directory, or `bundle.json` lists a path that no bundle has, or a path below `schedule/` in `files`.
+- code: BUNDLE_REVISION_MISSING
+  severity: error
+  meaning: The bundle names no revision, the commit it was rendered from.
+- code: BUNDLE_SCHEDULE
+  severity: error
+  meaning: The time slices in `bundle.json` are out of order, or one writes or removes a file it may not.
+- code: BUNDLE_SIZE
+  severity: error
+  meaning: The bundle has more than 64 MiB of files, or more than 10000 files, the most that the agent accepts by default.
+- code: BUNDLE_UNLISTED_FILE
+  severity: error
+  meaning: The directory holds a file that `bundle.json` does not list.
+- code: CLIENT_CREDENTIAL_VERSION
+  severity: error
+  meaning: The credential version of a client is below 1, or is set for an environment whose secret store has no versions.
+- code: CLIENT_ID_DUPLICATE
+  severity: error
+  meaning: Two clients have the same client ID.
+- code: CONTRACT_API_ENVIRONMENT
+  severity: error
+  meaning: A contract lists an environment in which its API does not exist.
+- code: CONTRACT_ENVIRONMENT
+  severity: error
+  meaning: A contract lists an environment that does not exist.
+- code: CONTRACT_EXPIRED
+  severity: warning
+  meaning: A contract has expired and grants no access.
+- code: CONTRACT_EXPIRING
+  severity: warning
+  meaning: A contract expires on the reference date or in the 30 days after it.
+- code: CONTRACT_OVERRIDE
+  severity: error
+  meaning: A contract's `overrides` hold a setting that the `gwr-rate-limit` definition does not declare, or the definition does not accept the rate limit that results for the client.
+- code: CONTRACT_PLAN
+  severity: error
+  meaning: A contract names a plan that its API does not offer.
+- code: CONTRACT_SUSPENDED_REASON
+  severity: error
+  meaning: A suspended contract has no `reason`.
+- code: DEF_ADAPTER_SCHEMA
+  severity: error
+  meaning: A policy definition does not fit the filter or type that carries it out, for example in its settings or directions.
+- code: DEF_ADAPTER_UNKNOWN
+  severity: error
+  meaning: A policy definition names a filter that gwr does not know, or the type `extAuthz`, which gwr cannot render.
+- code: DEF_FACT_UNPROVIDED
+  severity: warning
+  meaning: A policy definition requires a fact that no policy definition provides.
+- code: DEF_MERGE
+  severity: error
+  meaning: The `configSchema` of a policy definition breaks a rule of merging, such as `x-merge` on a type it does not fit, `x-merge` or `x-from` where merging does not read it, or two parts that contradict each other for one setting.
+- code: DEF_NEEDS
+  severity: error
+  meaning: An item of `needs` does not fit its policy definition, such as `requestBody` without `reads-body`, or an `extProc` definition lacks the headers of a direction it runs in.
+- code: DEF_PHASE
+  severity: error
+  meaning: A policy definition's `defaultPhase` names a phase that does not exist for its direction, or a direction the definition does not have.
+- code: DEF_SCHEMA_INVALID
+  severity: error
+  meaning: The `configSchema` of a policy definition is no valid JSON Schema of draft 2020-12, holds an unknown keyword, refers outside itself, or uses an extension wrongly.
+- code: DEF_SERVICE_IMAGE_CONFLICT
+  severity: error
+  meaning: 'Two policy definitions use the same service but run it differently: one inside the gateway pod and one outside, or with another image or digest.'
+- code: DEF_WHEN
+  severity: error
+  meaning: A capability's `when` names a setting that does not exist or is not a boolean.
+- code: EXEMPTION_DIRECTION
+  severity: error
+  meaning: The replacement in an exemption lacks a direction of the policy it replaces.
+- code: EXEMPTION_EXPIRED
+  severity: warning
+  meaning: An exemption has expired and no longer applies.
+- code: EXEMPTION_EXPIRES_MISSING
+  severity: error
+  meaning: An exemption has no `expires` date.
+- code: EXEMPTION_EXPIRING
+  severity: warning
+  meaning: An exemption expires on the reference date or in the 30 days after it.
+- code: EXEMPTION_LEVEL
+  severity: error
+  meaning: A group's exemption covers a policy that only a binding of the platform or of another group requires or forbids.
+- code: EXEMPTION_NOT_EXEMPTIBLE
+  severity: error
+  meaning: 'An exemption would cover a binding with `exemptible: false`.'
+- code: EXEMPTION_REPLACEMENT
+  severity: error
+  meaning: 'An exemption with `mode: replace` has no `replacement`, or an exemption with another mode has one.'
+- code: EXEMPTION_ROUTE_NOT_FOUND
+  severity: error
+  meaning: An exemption names a route that its API does not have.
+- code: EXEMPTION_SCOPE
+  severity: error
+  meaning: A group's exemption names an API outside the group and the groups below it.
+- code: EXEMPTION_TOO_LONG
+  severity: error
+  meaning: An exemption expires more than 180 days after the reference date.
+- code: EXEMPTION_UNUSED
+  severity: warning
+  meaning: An active exemption matches nothing in any of its environments.
+- code: EXEMPTION_WILDCARD
+  severity: error
+  meaning: An exemption uses `*` in its API, client or route path instead of naming one.
+- code: FILE_LOCATION
+  severity: error
+  meaning: A path leads outside the input of its resource, goes through a symbolic link, or has a form that gwr refuses, such as an absolute path.
+- code: FILE_UNUSED
+  severity: warning
+  meaning: A YAML file below an input is no resource, and no resource refers to it, directly or through a document.
+- code: GATEWAY_AGENT_VERSION
+  severity: error
+  meaning: The tag of a gateway's `agent.image` is no release version such as `0.4.0`.
+- code: GATEWAY_API_UNSERVED
+  severity: warning
+  meaning: No gateway selects the API in any environment.
+- code: GATEWAY_BUNDLE_EXCEPT
+  severity: error
+  meaning: A group in `except` of a bundle lies below none of the groups of that bundle.
+- code: GATEWAY_BUNDLE_MISSING
+  severity: error
+  meaning: A gateway serves an API that none of its bundles contains.
+- code: GATEWAY_BUNDLE_OVERLAP
+  severity: warning
+  meaning: The APIs of a group are in several bundles of one gateway.
+- code: GATEWAY_CA
+  severity: error
+  meaning: The file that `agent.ca` of a gateway names holds no PEM block, or a block that is no usable certificate, such as a private key.
+- code: GATEWAY_ENVOY_MEMORY
+  severity: error
+  meaning: '`resources.envoy.memory` of a gateway is less than 256 MiB plus a quarter of the memory of each service in its pod.'
+- code: GATEWAY_GROUP_NOT_LISTED
+  severity: error
+  meaning: A gateway's selector matches an API, but its `apis.groups` lists neither the group of the API nor a group above it.
+- code: GATEWAY_POLICY_CONTAINER
+  severity: error
+  meaning: '`policyContainers` of a gateway names a policy definition of which no version has a `local` block, so no container runs it.'
+- code: GATEWAY_PORT
+  severity: error
+  meaning: A gateway listens on a port that the agent or a service in its pod already takes.
+- code: GATEWAY_REPOSITORY_DUPLICATE
+  severity: error
+  meaning: Two gateways have the same `bundle.repository`, or the repository of one lies below that of the other.
+- code: GATEWAY_SERVICE_MISSING
+  severity: error
+  meaning: An API uses a policy whose service has a `local` block but does not run in the pods of its bundle.
+- code: GATEWAY_SERVICE_UNKNOWN
+  severity: error
+  meaning: '`resources.services` of a gateway names a service that no policy definition with a `local` block has.'
+- code: GATEWAY_SOURCE
+  severity: error
+  meaning: An API uses a Wasm module from outside the repository of its bundle and `bundle.allowedSources`, so the agent would refuse it.
+- code: GROUP_DEPTH
+  severity: error
+  meaning: A group path has more than four segments.
+- code: GROUP_MISSING
+  severity: error
+  meaning: The group above a group, or the group of an override, has no `group.yaml` among the inputs.
+- code: GROUP_OWNER
+  severity: error
+  meaning: The owner of a group is not a single e-mail address without a display name, or a top-level group has no owner.
+- code: GROUP_SEGMENT
+  severity: error
+  meaning: A segment of a group path contains `--`.
+- code: LABEL_MISSING
+  severity: error
+  meaning: An API lacks a label that a label definition requires.
+- code: LABEL_RESERVED
+  severity: error
+  meaning: A label key of an API starts with `gatewright.org/`, or a selector names a key with this prefix that is no built-in label.
+- code: LABEL_VALUE
+  severity: error
+  meaning: An API label has a value that its label definition does not allow.
+- code: LOAD_DUPLICATE
+  severity: error
+  meaning: Two resources among the inputs have the same identity.
+- code: LOAD_NAME
+  severity: error
+  meaning: A name breaks the rules for names, or the name of an environment ends like the tag of a bundle.
+- code: LOAD_YAML
+  severity: error
+  meaning: A file of resources is no valid YAML, uses YAML that gwr does not accept, such as anchors, or holds no document although an input or `-f` names it.
+- code: OVERRIDE_ENVIRONMENT
+  severity: error
+  meaning: A `GroupOverride` or `GatewayOverride` names an environment that does not exist.
+- code: OVERRIDE_STRUCTURE
+  severity: error
+  meaning: An override adds a key that its group lacks, changes the shape of a value, or changes a field that cannot differ per environment.
+- code: PLAN_NO_DEFINITION
+  severity: error
+  meaning: An API offers plans, but no policy definition `gwr-rate-limit` exists to check their rate limits.
+- code: PLAN_RATE_LIMIT
+  severity: error
+  meaning: The `gwr-rate-limit` definition does not accept the rate limit of a plan.
+- code: POLICY_CONFIG
+  severity: error
+  meaning: A setting of a policy entry breaks the `configSchema` of its policy definition.
+- code: POLICY_CREDENTIAL_LITERAL
+  severity: error
+  meaning: 'A setting marked as a credential holds a value instead of `{ credential: <path> }`, a path in the secret store.'
+- code: POLICY_DIRECTION
+  severity: error
+  meaning: A policy entry lists a direction in which its policy does not run.
+- code: POLICY_DUPLICATE_IN_CHAIN
+  severity: warning
+  meaning: One list of policy entries names the same policy definition twice without an `id`, whatever the version, or two entries share an `id`.
+- code: POLICY_ENTRY_FORM
+  severity: error
+  meaning: A policy entry has none or more than one of `ref`, `policy` and `category`, a field that its form does not take, or `category` without `oneOf`.
+- code: POLICY_FILE_NOT_FOUND
+  severity: error
+  meaning: A resource names a data file that does not exist.
+- code: POLICY_NAME_RESERVED
+  severity: error
+  meaning: The name of a policy definition or a named policy, or the `id` of a policy entry, starts with `gwr-`, which only standard policies may use.
+- code: POLICY_PHASE_OUTSIDE_BINDING
+  severity: error
+  meaning: A policy entry sets `phase`, or a group binding sets `place`, which only a platform binding may do.
+- code: PUSH_SIGNATURE_INVALID
+  severity: error
+  lower: warning
+  when: if `trust.verify.bundle.mode` is `warn`
+  meaning: The bundle has no valid signature from a signer that its environment lists under `trust.verify.bundle`, or the registry does not give its signatures and the mode is `warn`.
+- code: PUSH_SIGNATURE_REQUIRED
+  severity: error
+  meaning: The environment requires a signed bundle, but gwr push runs without `--hold`.
+- code: PUSH_TAG_CONFLICT
+  severity: error
+  meaning: The registry already holds another bundle under the tag of this revision.
+- code: REF_CROSS_GROUP
+  severity: error
+  meaning: A reference has the form `<group-path>:<name>`, which only a contract and the `scope` of an exemption may use.
+- code: REF_FORM
+  severity: error
+  meaning: A reference has a form that its field does not allow, such as a version where only a name may stand.
+- code: REF_NOT_FOUND
+  severity: error
+  meaning: A reference names something that does not exist, such as a group, an API, an environment or a policy definition.
+- code: REF_VERSION
+  severity: error
+  meaning: A reference names a policy definition that exists, but no version of it matches.
+- code: RENDER_CONFIG_SIZE
+  severity: error
+  meaning: The document that a gateway passes to a policy that runs as a service is longer than 16 KiB, for example because of large settings or many contracts.
+- code: RENDER_CONFLICT
+  severity: error
+  meaning: Two policies of a route set the same setting of the whole route, such as its timeout.
+- code: RENDER_CREDENTIAL_TARGET
+  severity: error
+  meaning: A policy definition of type `extProc` marks a setting as a credential, but a policy of this type receives no credentials.
+- code: RENDER_ENVOY_VERSION
+  severity: error
+  meaning: The tag of a gateway's `envoy.image` is no version such as `v1.40.2`, or the version is older than 1.40.0.
+- code: RENDER_ORDER
+  severity: error
+  meaning: Two policies of a route need an order on the request and the response that the gateway cannot give them, or a policy that needs both directions runs in one.
+- code: RENDER_SERVICE_ADDRESS
+  severity: error
+  meaning: A route uses a policy whose service has no `local` block, and gwr knows no address for that service.
+- code: RENDER_SERVICE_BUDGET
+  severity: error
+  meaning: A route lets through larger request bodies than the service of a policy that reads them can hold.
+- code: RENDER_SUBSCRIPTIONS
+  severity: error
+  meaning: Envoy has to watch more files of the bundle at once than `envoy.maxSubscriptions` of the gateway allows, 60 by default.
+- code: RESOLVE_ALLOW_EXPIRED
+  severity: warning
+  meaning: An exemption that allowed a forbidden policy has expired, so gwr leaves the policy entry out.
+- code: RESOLVE_AMBIGUOUS
+  severity: error
+  meaning: A policy entry could belong to more than one instance, or two instances on a route get the same id.
+- code: RESOLVE_CONFIG
+  severity: error
+  meaning: The merged settings of a policy on a route break the rules of its definition, for example a required setting is missing.
+- code: RESOLVE_CONFLICT
+  severity: error
+  meaning: Entries on the same level set one setting to values that gwr cannot merge, or platform bindings set different phases for one policy.
+- code: RESOLVE_CONTRACTS_UNENFORCED
+  severity: warning
+  meaning: An API offers plans, but on a route no policy provides `client-identity`, so contracts grant nothing and plans limit nothing.
+- code: RESOLVE_DEPENDENCY
+  severity: error
+  meaning: A policy requires a fact that no earlier policy on the request provides.
+- code: RESOLVE_DROP_REQUIRED
+  severity: error
+  meaning: A route drops a policy that a binding requires.
+- code: RESOLVE_DROP_UNKNOWN
+  severity: error
+  meaning: A route drops a policy that neither its API nor a binding has.
+- code: RESOLVE_FORBIDDEN
+  severity: error
+  meaning: An API, a route or an exemption adds a policy that a binding forbids.
+- code: RESOLVE_LOCKED
+  severity: error
+  meaning: A lower level changes a locked setting that a higher level set.
+- code: RESOLVE_LOOSENED
+  severity: error
+  meaning: A lower level makes a setting less strict than a higher level set it.
+- code: RESOLVE_REQUIREMENT_UNMET
+  severity: error
+  meaning: A route has none of the policies that a binding requires for a category.
+- code: RESOLVE_REQUIRE_FORBID_CONFLICT
+  severity: error
+  meaning: A binding requires a policy that the same or another binding forbids.
+- code: RESOLVE_VERSION_CONFLICT
+  severity: error
+  meaning: The policy entries of one instance resolve to different policy definitions or versions.
+- code: SCHEMA
+  severity: error
+  meaning: A resource breaks the JSON Schema of its kind, for example a field is missing, unknown or of the wrong type.
+- code: SCOPE_UNCHECKED
+  severity: info
+  meaning: With `--context platform`, gwr cannot check a reference into a group it has not loaded, or compare a host or a client ID with such groups.
+- code: SELECTOR_SYNTAX
+  severity: error
+  meaning: An expression in a selector has a form that gwr does not accept.
+- code: SELECTOR_VALUE
+  severity: error
+  meaning: A selector names a label value that the label definition does not allow.
+- code: SOURCE_GROUP
+  severity: error
+  meaning: A bound source holds a resource of a group that is neither the group of the source nor below it.
+- code: SOURCE_KIND
+  severity: error
+  meaning: A source holds a platform resource, which gwr accepts only from a platform input.
+- code: TRUST_CLASS_UNVERIFIED
+  severity: warning
+  meaning: A class under `trust.verify` asks for signatures that nothing in this release of gwr checks.
+- code: TRUST_ROOT_MISSING
+  severity: error
+  meaning: '`keyless.trustedRoot` names no file, or the file is no Sigstore trusted root.'
+- code: TRUST_SIGNERS_MISSING
+  severity: error
+  meaning: A class under `trust.verify` asks for signatures but lists no signer.
+- code: TRUST_SIGNER_INVALID
+  severity: error
+  meaning: A signer in an environment's `trust` has a wrong key or subject, such as both or neither of `publicKey` and `keyless`, or it has the name of another signer.
+- code: TRUST_SIGNER_UNKNOWN
+  severity: error
+  meaning: A class under `trust.verify` names a signer that `trust.signers` does not define.
+- code: TRUST_SIGNER_UNUSED
+  severity: warning
+  meaning: No class under `trust.verify` lists the signer.

@@ -462,6 +462,8 @@ A reference finds the `PolicyDefinition` resources of its name, also those the l
 
 Every finding has a stable code, a severity, the file, line and column, and a message. All rules run; validation does not stop at the first error.
 
+**The registry of codes.** `internal/finding` holds every code with its severity and one sentence that says what it means. The documentation site shows them on its page Findings (spec 012). A finding takes its severity from its code, the one that the code tables state. One code has a lower severity under a condition that the registry names: `PUSH_SIGNATURE_INVALID` is a warning if `trust.verify.bundle.mode` is `warn` (spec 007). A test compares the registry with the code tables of the specs (decided, Andreas, 2026-12-28).
+
 ### Findings
 
 **Position.**

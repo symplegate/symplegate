@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/source"
 )
@@ -37,7 +36,7 @@ func TestAdapterSchemas(t *testing.T) {
 		if err != nil || cs == nil {
 			t.Fatalf("%s: %v %v", name, problems, err)
 		}
-		if vs := append(cs.MergeProblems(n, n, "s", nil, finding.Code("DEF_MERGE")), a.Misfits(cs, n, n, "s", nil)...); len(vs) > 0 {
+		if vs := append(cs.MergeProblems(n, n, "s", nil, CodeDefMerge), a.Misfits(cs, n, n, "s", nil)...); len(vs) > 0 {
 			t.Errorf("%s does not fit itself: %v", name, lines(vs))
 		}
 	}
@@ -65,7 +64,7 @@ func TestAdapterConfigs(t *testing.T) {
 					t.Fatal(name, string(config), bad)
 				}
 				n := docs[0].Root
-				vs, err := AdapterOf(model.TypeEnvoy, name).Config.CheckConfig(n, n, "config", nil, ConfigCheck{Config: "C", Credential: "C", Required: true})
+				vs, err := AdapterOf(model.TypeEnvoy, name).Config.CheckConfig(n, n, "config", nil, ConfigCheck{Config: testCodeConfig, Credential: testCodeCredential, Required: true})
 				if err != nil {
 					t.Fatal(err)
 				}

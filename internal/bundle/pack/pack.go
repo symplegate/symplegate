@@ -17,14 +17,14 @@ import (
 )
 
 // CodeFormat is reported by gwr push as well.
-var CodeFormat = finding.Define("BUNDLE_FORMAT")
+var CodeFormat = finding.Define("BUNDLE_FORMAT", finding.Error, "The `bundle.json` of a bundle, or a file it lists, is not in the form that gwr writes.")
 
 var codes = map[string]finding.Code{
-	bundle.KindPath:     finding.Define("BUNDLE_PATH"),
-	bundle.KindName:     finding.Define("BUNDLE_NAME"),
-	bundle.KindUnlisted: finding.Define("BUNDLE_UNLISTED_FILE"),
-	bundle.KindDigest:   finding.Define("BUNDLE_DIGEST"),
-	bundle.KindSchedule: finding.Define("BUNDLE_SCHEDULE"),
+	bundle.KindPath:     finding.Define("BUNDLE_PATH", finding.Error, "A bundle holds a link or another entry that is neither a file nor a directory, or `bundle.json` lists a path that no bundle has, or a path below `schedule/` in `files`."),
+	bundle.KindName:     finding.Define("BUNDLE_NAME", finding.Error, "A file below `envoy/` has a wrong name, or holds a name or a field that gwr render never writes."),
+	bundle.KindUnlisted: finding.Define("BUNDLE_UNLISTED_FILE", finding.Error, "The directory holds a file that `bundle.json` does not list."),
+	bundle.KindDigest:   finding.Define("BUNDLE_DIGEST", finding.Error, "A file that `bundle.json` lists is missing or has another content, or the files of a directory `@<digest>` do not give that digest."),
+	bundle.KindSchedule: finding.Define("BUNDLE_SCHEDULE", finding.Error, "The time slices in `bundle.json` are out of order, or one writes or removes a file it may not."),
 	bundle.KindFormat:   CodeFormat,
 }
 
@@ -149,7 +149,7 @@ func (d *Dir) add(b *Bundle, problems ...bundle.Problem) {
 			name = bundle.ManifestFile
 		}
 		b.Findings = append(b.Findings, finding.Finding{
-			Code: codes[p.Kind], Severity: finding.Error, Message: p.Text,
+			Code: codes[p.Kind], Severity: codes[p.Kind].Severity(), Message: p.Text,
 			Position: finding.Position{File: d.at(name), Line: 1, Column: 1},
 		})
 	}

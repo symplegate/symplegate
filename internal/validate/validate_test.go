@@ -29,8 +29,14 @@ func runRules(ixs []*index.Index, rules []rule, now time.Time, mask func(finding
 	return out
 }
 
+// Codes of the tests below, defined like those of the rules.
+var (
+	testCodeVariants = finding.Define("TEST_VARIANTS", finding.Error, "A test code.")
+	testCodeParts    = finding.Define("TEST_PARTS", finding.Error, "A test code.")
+)
+
 func TestFindingsOfSeveralVariants(t *testing.T) {
-	var code = finding.Code("TEST_VARIANTS")
+	code := testCodeVariants
 	f := func(line int, message, unit string) finding.Finding {
 		return finding.Finding{Code: code, Severity: finding.Error, Position: finding.Position{File: "g.yaml", Line: line, Column: 1}, Message: message, Units: []finding.Unit{{Kind: finding.UnitGroup, Key: unit}}}
 	}
@@ -233,7 +239,7 @@ func TestMovedToTheFirstPart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code := finding.Code("TEST_PARTS")
+	code := testCodeParts
 	parts := func(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 		g := ix.Groups["a"]
 		f := at(code, g.Owner.Node, g.Units, "parts")

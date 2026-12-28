@@ -180,10 +180,10 @@ func listOf(noun string, names []string) string {
 // The codes that only gwr render reports, because they need the finished
 // bundle.
 var (
-	codeRenderSubscriptions = finding.Define("RENDER_SUBSCRIPTIONS")
-	codeBundleSize          = finding.Define("BUNDLE_SIZE")
-	codeBundleAgentVersion  = finding.Define("BUNDLE_AGENT_VERSION")
-	codeBundleAgentBehind   = finding.Define("BUNDLE_AGENT_BEHIND")
+	codeRenderSubscriptions = finding.Define("RENDER_SUBSCRIPTIONS", finding.Error, "Envoy has to watch more files of the bundle at once than `envoy.maxSubscriptions` of the gateway allows, 60 by default.")
+	codeBundleSize          = finding.Define("BUNDLE_SIZE", finding.Error, "The bundle has more than 64 MiB of files, or more than 10000 files, the most that the agent accepts by default.")
+	codeBundleAgentVersion  = finding.Define("BUNDLE_AGENT_VERSION", finding.Error, "The bundle needs a newer agent than the version in the gateway's `agent.image`.")
+	codeBundleAgentBehind   = finding.Define("BUNDLE_AGENT_BEHIND", finding.Warning, "The agent in the gateway's `agent.image` is older than this gwr.")
 )
 
 // Finished is what Limits needs to know of a finished bundle.
@@ -239,7 +239,6 @@ func (r *Rendering) Limits(b Finished) []finding.Finding {
 		add(codeBundleAgentVersion, image.Node, "%s: agent %s is too old, %s needs at least %s", image.Path, agent, b.Needs.Name, b.Needs.Since)
 	case b.Version != "" && bundle.Compare(agent, b.Version) < 0:
 		add(codeBundleAgentBehind, image.Node, "%s: agent %s is older than gwr %s, upgrade the agents first", image.Path, agent, b.Version)
-		out[len(out)-1].Severity = finding.Warning
 	}
 	return finding.Sort(out)
 }

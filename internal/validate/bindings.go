@@ -14,10 +14,10 @@ import (
 
 // The codes of the rules on bindings (spec 002, Bindings and definitions).
 var (
-	codeBindingEmpty         = finding.Define("BINDING_EMPTY")
-	codeBindingPhase         = finding.Define("BINDING_PHASE")
-	codeBindingOneOfCategory = finding.Define("BINDING_ONEOF_CATEGORY")
-	codeBindingNoMatch       = finding.Define("BINDING_NO_MATCH")
+	codeBindingEmpty         = finding.Define("BINDING_EMPTY", finding.Error, "A binding requires, forbids and moves no policy.")
+	codeBindingPhase         = finding.Define("BINDING_PHASE", finding.Error, "A platform binding sets a phase that does not exist for a direction of the policy, or names a direction that the policy does not have.")
+	codeBindingOneOfCategory = finding.Define("BINDING_ONEOF_CATEGORY", finding.Error, "A binding requires a category but lists a policy of another category under `oneOf`.")
+	codeBindingNoMatch       = finding.Define("BINDING_NO_MATCH", finding.Warning, "A binding matches no API in any of its environments, or its selector names a group that does not exist.")
 )
 
 // platformBindings checks each PolicyBinding of the platform on its own.
@@ -131,7 +131,7 @@ func bindingNoMatch(b *index.Built, dropped map[*load.File]bool) []finding.Findi
 			continue
 		}
 		if known && !slices.ContainsFunc(checked, func(ix *index.Index) bool { return matchesAny(ix, bd) }) {
-			out = append(out, warning(codeBindingNoMatch, bd.Selector.Key, bd.Units, "%s: matches no API in any environment of the binding", bd.Selector.Path))
+			out = append(out, at(codeBindingNoMatch, bd.Selector.Key, bd.Units, "%s: matches no API in any environment of the binding", bd.Selector.Path))
 		}
 	}
 	return out
@@ -244,12 +244,12 @@ func unknownGroup(ix *index.Index, b *resolve.Binding) (finding.Finding, bool) {
 	case 0:
 		return finding.Finding{}, false
 	case 1:
-		return warning(codeBindingNoMatch, v.Node, b.Units, "%s: group %q does not exist", v.Path, missing[0]), true
+		return at(codeBindingNoMatch, v.Node, b.Units, "%s: group %q does not exist", v.Path, missing[0]), true
 	}
 	for i := range missing {
 		missing[i] = quote(missing[i])
 	}
-	return warning(codeBindingNoMatch, v.Node, b.Units, "%s: groups %s do not exist", v.Path, strings.Join(missing, ", ")), true
+	return at(codeBindingNoMatch, v.Node, b.Units, "%s: groups %s do not exist", v.Path, strings.Join(missing, ", ")), true
 }
 
 // unreadGroups returns where a Group or a GroupOverride may be that cannot
