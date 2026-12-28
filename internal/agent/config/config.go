@@ -57,9 +57,10 @@ type Config struct {
 		Files       int   `json:"files,omitzero"`
 		WasmBytes   int64 `json:"wasmBytes,omitzero"`
 	} `json:"limits,omitzero"`
-	Listen      string   `json:"listen,omitzero"`
-	DrainListen string   `json:"drainListen,omitzero"`
-	DrainTime   Duration `json:"drainTime,omitzero"`
+	Listen      string `json:"listen,omitzero"`
+	DrainListen string `json:"drainListen,omitzero"`
+	// DrainTime is always written: 0s is a value of its own.
+	DrainTime Duration `json:"drainTime"`
 }
 
 // Trust is the part of Environment.spec.trust that the agent gets (spec 007).
@@ -135,8 +136,11 @@ var errDuration = errors.New("must be a whole number of ms, s, m or h, such as 3
 // unit that holds it exactly.
 func (d Duration) MarshalText() ([]byte, error) {
 	v := time.Duration(d)
-	if v < 0 {
+	switch {
+	case v < 0:
 		return nil, errDuration
+	case v == 0:
+		return []byte("0s"), nil
 	}
 	for _, u := range []struct {
 		unit   time.Duration

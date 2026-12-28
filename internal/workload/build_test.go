@@ -289,6 +289,17 @@ func TestServices(t *testing.T) {
 	}
 }
 
+// A drain of 0 seconds reaches the agent as 0s, not as its default.
+func TestNoDrain(t *testing.T) {
+	w := mustBuild(t, "main", "", map[string]string{"main.yaml": gatewayText("main", "  drainTime: 0s\n"), "prod.yaml": environmentText(vault)})
+	if c := agentConfigOf(t, w); c.DrainTime != 0 || !strings.Contains(w.AgentConfig, `"drainTime":"0s"`) {
+		t.Errorf("drainTime of the agent %v in %s", c.DrainTime, w.AgentConfig)
+	}
+	if w.Pod.TerminationGracePeriodSeconds != 15 || !slices.Contains(w.Envoy.Args, "0") {
+		t.Errorf("grace %d, args %q", w.Pod.TerminationGracePeriodSeconds, w.Envoy.Args)
+	}
+}
+
 func TestShortened(t *testing.T) {
 	if got := shortened(strings.Repeat("a", 63)); got != strings.Repeat("a", 63) {
 		t.Errorf("63 characters: %q", got)
