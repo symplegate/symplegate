@@ -1264,6 +1264,47 @@ func TestDrainStopsAChange(t *testing.T) {
 	})
 }
 
+// Neither the next time slice nor a new value of a secret is written while Envoy
+// drains. The next Envoy gets both (spec 004, acceptance criterion 24).
+func TestDrainStopsASlice(t *testing.T) {
+	inPod(t, func(p *pod) {
+		time.Sleep(24*time.Hour - 10*time.Second)
+		one, two := envoytest.World{"one": {"one.test": "tls-1"}}, envoytest.World{"one": {"one.test": "b", "two.test": "tls-1"}}
+		digest := p.running(one, two)
+		drained := make(chan int, 1)
+		go func() { drained <- get(p.agent.drainEndpoints(), "/envoy/drain").Code }()
+		p.wait(time.Second)
+		if !p.agent.draining() {
+			t.Fatal("nothing drains")
+		}
+		before := p.files()
+		p.secret("secret", "leak-2")
+		p.sync()
+		p.wait(20 * time.Minute) // over the boundary and the next refresh
+		if code := <-drained; code != http.StatusOK {
+			t.Error(code)
+		}
+		if got := p.changed(before); got != nil {
+			t.Errorf("written: %q", got)
+		}
+		if s := p.status(); s.Applied.Slice.Index != 0 {
+			t.Errorf("slice %d", s.Applied.Slice.Index)
+		}
+		p.runs(one)
+		p.reported()
+
+		p.envoyEnds()
+		p.envoyStarts()
+		p.wait(3 * time.Second)
+		p.synced(digest, 1, true)
+		p.runs(two)
+		if got := p.envoy.Subs()["sds/tls-1.yaml"].Resources["tls-1"]["key"]; got != "leak-2" {
+			t.Errorf("Envoy has %q", got)
+		}
+		p.reported()
+	})
+}
+
 func TestDamagedState(t *testing.T) {
 	for name, damage := range map[string]func(p *pod) error{
 		"state.json": func(p *pod) error { return os.WriteFile(p.root+state.Dir+"/state.json", []byte("{"), 0o600) },
