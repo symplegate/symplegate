@@ -151,7 +151,7 @@ func (g *gateway) target(date string) *apply.Target {
 	if err != nil {
 		g.t.Fatal(err)
 	}
-	values, failed := reader.Read(g.t.Context(), m.Credentials, nil)
+	values, failed := reader.Read(g.t.Context(), m.Credentials, nil, nil)
 	if failed != nil {
 		g.t.Fatal(failed)
 	}

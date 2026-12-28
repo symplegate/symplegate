@@ -29,6 +29,11 @@ const (
 	DirMode fs.FileMode = 0o750
 )
 
+// unwritten is how much of a file may wait for the disk. It counts as memory of
+// the agent, and a kernel can end a container that is full of it instead of
+// writing it (spec 004, Memory).
+const unwritten = 4 << 20
+
 // Temporary is the name of the file that is being written, at the top of the
 // volume. A crash leaves at most this one, which the next write replaces.
 const Temporary = ".tmp"
@@ -73,7 +78,7 @@ func (v Volume) Write(path string, content func(io.Writer) error) (err error) {
 	if err := f.Chmod(v.Mode); err != nil {
 		return failed(err)
 	}
-	w := &writer{f: f}
+	w := &writer{f: f, sync: f.Sync}
 	if v.Space > 0 {
 		w.full, w.left = true, v.Space-used(v.Dir)
 	}
@@ -125,17 +130,27 @@ func makeDir(dir string, mode fs.FileMode) error {
 // writer keeps the first error of the file, to tell it from those of whoever
 // writes.
 type writer struct {
-	f   *os.File
-	err error
+	f    *os.File
+	sync func() error
+	err  error
 	// full says that only the bytes left fit.
 	full bool
 	left int64
+	// waiting is the number of bytes since the last Sync.
+	waiting int
 }
 
-func (w *writer) Write(p []byte) (int, error) {
-	n, err := w.f.Write(p)
-	if w.left -= int64(n); w.full && w.left < 0 {
-		err = syscall.ENOSPC
+func (w *writer) Write(p []byte) (n int, err error) {
+	for n < len(p) && err == nil {
+		var k int
+		k, err = w.f.Write(p[n:min(len(p), n+unwritten-w.waiting)])
+		n += k
+		if w.left -= int64(k); w.full && w.left < 0 {
+			err = syscall.ENOSPC
+		}
+		if w.waiting += k; err == nil && w.waiting == unwritten {
+			err, w.waiting = w.sync(), 0
+		}
 	}
 	if w.err == nil {
 		w.err = err

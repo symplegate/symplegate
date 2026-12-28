@@ -205,6 +205,18 @@ func (e *Engine) Settle(ctx context.Context, next, last *Target) (settled bool, 
 	return e.back(r, r.ended("Envoy read the files and ended"), nil)
 }
 
+// Drift returns the files that are not as t says, on the disk or in Envoy, and
+// whether Envoy answers. What only waits for stage 5 is not among them.
+func (e *Engine) Drift(ctx context.Context, t *Target) (differ []string, live bool, err error) {
+	defer t.drop()
+	r := e.run(ctx, t, true)
+	if err := r.look(); err != nil {
+		return nil, false, err
+	}
+	differ, err = r.differing()
+	return differ, err == nil && !r.blind, err
+}
+
 // Clean is stage 5: it removes what t does not need. The caller waits drainTime
 // after the last file of stage 4. done is false if something had to stay: the
 // disk or Envoy differs from t, or Envoy does not take the file of clusters.

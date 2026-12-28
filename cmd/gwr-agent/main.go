@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 
 	"github.com/andreaseri/gatewright/internal/agent"
@@ -16,6 +17,7 @@ import (
 )
 
 func main() {
+	debug.SetMemoryLimit(agent.MemoryLimit(os.Getenv("GOMEMLIMIT")))
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	os.Exit(run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr))

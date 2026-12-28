@@ -3,7 +3,10 @@
 package credentials
 
 import (
+	"maps"
+	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/andreaseri/gatewright/internal/agent/status"
@@ -14,8 +17,8 @@ import (
 // Set is what stands in the place of the placeholders of one bundle.
 type Set struct {
 	contents map[string]any
-	// Unusable are the ids without a usable value in the store, sorted. An old
-	// value can still be in use.
+	// Unusable are the ids without a usable value in the store, sorted. Envoy can
+	// have refused it, too. An old value can still be in use.
 	Unusable []string
 	// Ends says when the certificates end, by the id of the credential.
 	Ends map[string]time.Time
@@ -43,6 +46,42 @@ func Load(credentials []bundle.Credential, v secrets.Values, now time.Time) (*Se
 // a new pod; for any other one the content of before stays, if there is one.
 func (s *Set) Refresh(credentials []bundle.Credential, v secrets.Values, now time.Time) (*Set, []*status.Problem) {
 	return build(credentials, v, s, now)
+}
+
+// Keep returns the set with the contents of before for the credentials of a file
+// that Envoy has refused, or nil if that changes nothing. A client does not get
+// its former secret back.
+func (s *Set) Keep(credentials []bundle.Credential, file string, before *Set) *Set {
+	paths := map[string]bool{}
+	for _, c := range credentials {
+		if slices.ContainsFunc(c.Files, func(f string) bool { return f == file || strings.HasSuffix(f, "/"+file) }) {
+			paths[c.Path] = true // a certificate and its key change together
+		}
+	}
+	out := &Set{contents: maps.Clone(s.contents), Unusable: slices.Clone(s.Unusable), Ends: maps.Clone(s.Ends)}
+	changed := false
+	for _, c := range credentials {
+		if !paths[c.Path] || c.Format == bundle.FormatHashes || reflect.DeepEqual(s.contents[c.ID], before.contents[c.ID]) {
+			continue
+		}
+		changed = true
+		delete(out.contents, c.ID)
+		delete(out.Ends, c.ID)
+		if old, ok := before.contents[c.ID]; ok {
+			out.contents[c.ID] = old
+		}
+		if end, ok := before.Ends[c.ID]; ok {
+			out.Ends[c.ID] = end
+		}
+		if !slices.Contains(out.Unusable, c.ID) {
+			out.Unusable = append(out.Unusable, c.ID)
+		}
+	}
+	if !changed {
+		return nil
+	}
+	slices.Sort(out.Unusable)
+	return out
 }
 
 func build(credentials []bundle.Credential, v secrets.Values, before *Set, now time.Time) (*Set, []*status.Problem) {

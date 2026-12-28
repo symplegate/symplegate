@@ -75,7 +75,7 @@ func TestBlobs(t *testing.T) {
 	}
 
 	// Keep leaves nothing else, also not what a crash left behind.
-	if err := os.WriteFile(filepath.Join(dir, ".tmp"), nil, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "blobs/.tmp"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.Keep(one, missing); err != nil {
@@ -87,7 +87,7 @@ func TestBlobs(t *testing.T) {
 	if _, ok := b.Size(one); !ok {
 		t.Error("a part that somebody needs is gone")
 	}
-	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+	if entries, _ := os.ReadDir(filepath.Join(dir, "blobs")); len(entries) != 1 {
 		t.Errorf("files %v", entries)
 	}
 	if err := NewBlobs(t.TempDir()).Keep(); err != nil {
@@ -96,3 +96,36 @@ func TestBlobs(t *testing.T) {
 }
 
 func sum(content string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(content))) }
+
+// TestStateMeanwhile writes the state while a part arrives. Neither gets into the
+// file of the other.
+func TestStateMeanwhile(t *testing.T) {
+	dir := t.TempDir()
+	b, s := NewBlobs(dir), NewStore(dir)
+	digest := "sha256:" + sum("one two")
+	err := b.Put(digest, func(w io.Writer) error {
+		_, err := io.WriteString(w, "one ")
+		err = errors.Join(err, s.Begin(State{Digest: digest}), s.Commit())
+		_, last := io.WriteString(w, "two")
+		return errors.Join(err, last)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := NewBlobs(dir).Read(digest, 100); string(got) != "one two" {
+		t.Errorf("the part is %q %v", got, err)
+	}
+	if st, _, err := s.Read(); st.Digest != digest || err != nil {
+		t.Errorf("the state is %+v %v", st, err)
+	}
+	// What a crash left behind is gone at the next start.
+	if err := os.WriteFile(filepath.Join(dir, ".tmp"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Read(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".tmp")); err == nil {
+		t.Error("the file of a crash is still there")
+	}
+}

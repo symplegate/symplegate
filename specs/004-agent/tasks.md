@@ -17,9 +17,9 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 - [x] Resolve the environment tag by HEAD request; registry auth file; `allowedSources`; `AGENT_REGISTRY`, `AGENT_SOURCE`
 - [x] Local OCI image layout as source (`bundle.layout`)
-- [ ] Checks of spec 005 steps 1 to 6 with the agent's status codes; `limits` while unpacking
+- [x] Checks of spec 005 steps 1 to 6 with the agent's status codes; `limits` while unpacking
 - [x] Bundle signatures per `trust.verify.bundle`: `enforce`, `warn`, `off`, no referrers request without trust; also for `bundle.layout`; `AGENT_SIGNATURE`, `gwr_agent_signature_checks_total`
-- [ ] Store the valid signature in the state and verify it after a container restart; `AGENT_STATE_SIGNATURE`
+- [x] Store the valid signature in the state and verify it after a container restart; `AGENT_STATE_SIGNATURE`
 - [ ] Wasm module signatures per `trust.verify.wasm`, cached per digest (V1); `AGENT_ARTIFACT_SIGNATURE`
 
 ## Credentials
@@ -37,7 +37,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [x] Atomic file writer with `fsync` and rename
 - [x] Stages 1 to 5 with confirmation via statistics; `AGENT_ENVOY_UNAVAILABLE`, `AGENT_ENVOY_REJECTED`, `AGENT_ENVOY_TIMEOUT`, `AGENT_ENVOY_WARMING`, `AGENT_STORAGE`
 - [x] Rollback in the same order, from the files on the disk
-- [ ] A mark on the final files that Envoy refused, which are not tried again
+- [x] A mark on the final files that Envoy refused, which are not tried again
 - [x] A change without Envoy, also the first one, later confirmation
 - [x] Wasm modules by digest in the CNCF layout; validator data under `<group-path>/@<digest>/`, never replaced in place
 - [x] Removal of xDS files outside the effective state, and of modules and data directories that the applied bundle does not list (spec, Removals)
@@ -45,45 +45,45 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 ## Upgrades and versions
 
 - [x] Own version and supported `formatVersion`s compiled in; `agent.minVersion` check with `AGENT_VERSION`; unknown fields ignored with `AGENT_FORMAT_UNKNOWN_FIELD`; `AGENT_FORMAT` for unknown format versions
-- [ ] `envoy.version` check before writing; `server_info` version parsing; `AGENT_ENVOY_VERSION`, `AGENT_ENVOY_MISMATCH`
-- [ ] Agent version, formats and Envoy version in `/status`, `gwr_agent_build_info` and status records
-- [ ] Golden bundles of every release as test inputs; later agents must write byte-identical files for them
+- [x] `envoy.version` check before writing; `server_info` version parsing; `AGENT_ENVOY_VERSION`, `AGENT_ENVOY_MISMATCH`
+- [x] Agent version, formats and Envoy version in `/status` and `gwr_agent_build_info`
+- [x] Golden bundles of every release as test inputs; later agents must write byte-identical files for them
 - [ ] Presence record `<environment>-presence-<pod>` every `status.presenceInterval` (V1, optional, with status records)
 
 ## Time slices
 
-- [ ] Build the file sets of all slices on load; checks cover every slice
-- [ ] Effective slice for now; apply it directly on load, first apply and restart
-- [ ] Boundary timer plus wall-clock check on every poll tick; `Clock` interface for tests
-- [ ] `AGENT_SLICE_REJECTED`; slice in state, `/status`, metrics and status records
+- [x] Checks cover the files of every slice on load
+- [x] Effective slice for now; apply it directly on load, first apply and restart
+- [x] Boundaries compared with the wall clock once a second
+- [x] `AGENT_SLICE_REJECTED`; slice in state, `/status` and metrics
 
 ## Running
 
-- [ ] Sync loop with poll, refresh and drift ticks, jitter and backoff
-- [ ] `429` with `Retry-After`, exponential backoff per remote, `gwr_agent_registry_throttled_total`
-- [ ] State in `/var/lib/gwr/`; continue after an agent restart without the registry
-- [ ] Credential rotation: rewrite only affected files
-- [ ] Envoy restart detection via the modification time of `admin.sock`
-- [ ] Drift check; `AGENT_DRIFT`; `gwr_agent_in_sync`
-- [ ] `/envoy/drain` on `drainListen`: drain once, `/envoy/ready` 503, no more writes, answer after `drainTime` (acceptance criterion 24)
+- [x] Sync loop with poll, refresh and drift ticks, jitter and backoff
+- [x] `429` with `Retry-After`, exponential backoff per remote, `gwr_agent_registry_throttled_total`
+- [x] State in `/var/lib/gwr/`; continue after an agent restart without the registry
+- [x] Credential rotation: rewrite only affected files
+- [x] Envoy restart detection via the modification time of `admin.sock`
+- [x] Drift check; `AGENT_DRIFT`; `gwr_agent_in_sync`
+- [x] `/envoy/drain` on `drainListen`: drain once, `/envoy/ready` 503, no more writes, answer after `drainTime` (acceptance criterion 24)
 
 ## Status
 
-- [ ] `/ready`, `/healthz`, `/envoy/ready`, `/status`, `/sync` with rate limit
-- [ ] Metrics as in the spec
+- [x] `/ready`, `/healthz`, `/envoy/ready`, `/status`, `/sync` with rate limit
+- [x] Metrics as in the spec
 - [x] `/envoy/metrics` from `/stats/prometheus?usedonly`: streamed, gzip, 503 without the admin socket (acceptance criterion 29; its counters in the end-to-end tests)
-- [ ] JSON logs without values
-- [ ] Status records in the status repository (V1, only with `status.repository`); `AGENT_STATUS_RECORD`
+- [x] JSON logs without values
+- [ ] Status records in the status repository, with slice, agent, formats and Envoy version (V1, only with `status.repository`); `AGENT_STATUS_RECORD`
 - [ ] Signed status records with `status.signingKey`: key from the secret store, signature referrer before the tag; `AGENT_STATUS_SIGN`, `gwr_agent_status_records_total` (spec 007, I-14)
 
 ## Acceptance
 
-- [ ] Unit tests for every status code
-- [ ] Write order and partial-write tests
-- [ ] Leak test for credential values
-- [ ] End-to-end tests with the pinned Envoy, a local registry and a Vault dev server, incl. the assessed points listed in the plan
-- [ ] End-to-end test without a route to the Kubernetes API
-- [ ] Set status in `spec.md` to "implemented"
+- [x] Unit tests for every status code
+- [x] Write order and partial-write tests
+- [x] Leak test for credential values
+- [x] End-to-end tests with the pinned Envoy, a local registry and a Vault dev server, incl. the assessed points listed in the plan
+- [x] End-to-end test without a route to the Kubernetes API
+- [x] Set status in `spec.md` to "implemented"
 
 ## Documentation
 

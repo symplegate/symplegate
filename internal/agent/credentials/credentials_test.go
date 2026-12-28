@@ -40,7 +40,7 @@ func values(t *testing.T, app, billing, key, pair string) secrets.Values {
 			there = append(there, c)
 		}
 	}
-	v, failed := r.Read(t.Context(), there, nil)
+	v, failed := r.Read(t.Context(), there, nil, nil)
 	if failed != nil {
 		t.Fatal(failed)
 	}
@@ -55,6 +55,61 @@ func text(problems []*status.Problem) string {
 		out = append(out, fmt.Sprintf("%s %t %s", p.Code, p.Warning, p.Credential))
 	}
 	return strings.Join(out, ", ")
+}
+
+// Envoy has refused the certificate.
+func TestKeep(t *testing.T) {
+	now := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	before, _ := Load(all, values(t, hashes(hash), hashes(other), `{"value": "k"}`, pair(t, "2027-03-01T12:00:00Z")), now)
+	after, _ := Load(all, values(t, hashes(other), hashes(hash), `{"value": "l"}`, pair(t, "2027-04-01T12:00:00Z")), now)
+	const id, key = "upstream/a/certificate", "upstream/a/private-key"
+	files := slices.Clone(all)
+	for i := range files {
+		files[i].Files = []string{"schedule/1/envoy/sds/x.yaml", "envoy/rds/x.yaml"}
+		if files[i].ID == id {
+			files[i].Files = []string{"envoy/sds/a.yaml", "schedule/1/envoy/sds/a.yaml"}
+		}
+	}
+	for _, c := range []struct {
+		file string
+		old  []string // the ids with their old value
+	}{
+		{"envoy/sds/a.yaml", []string{id, key}},
+		{"envoy/sds/x.yaml", []string{"path/1", id, key}},
+		{"envoy/sds/b.yaml", nil},
+		{"", nil},
+	} {
+		s := after.Keep(files, c.file, before)
+		if c.old == nil {
+			if s != nil {
+				t.Errorf("%s: %+v", c.file, s)
+			}
+			continue
+		}
+		if s == nil {
+			t.Fatal(c.file)
+		}
+		for _, f := range all {
+			want := after
+			if slices.Contains(c.old, f.ID) {
+				want = before
+			}
+			if got := content(s, f.ID); got != content(want, f.ID) {
+				t.Errorf("%s: %s is %q", c.file, f.ID, got)
+			}
+		}
+		if !slices.Equal(s.Unusable, c.old) || !s.Ends[id].Equal(before.Ends[id]) || len(after.Unusable) != 0 {
+			t.Errorf("%s: %+v", c.file, s)
+		}
+		if s.Keep(files, c.file, before) != nil {
+			t.Error("the same again")
+		}
+	}
+	// After a restart the agent does not know the old value.
+	s := after.Keep(files, "envoy/sds/a.yaml", &Set{})
+	if _, ok := s.Content(id); ok || !s.Ends[id].IsZero() || content(s, "path/1") != content(after, "path/1") {
+		t.Errorf("%+v", s)
+	}
 }
 
 func content(s *Set, id string) string {

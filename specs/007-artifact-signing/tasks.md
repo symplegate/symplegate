@@ -32,7 +32,7 @@ The first three are tasks of spec 005 as well; tick them in both lists.
 ## Agent (spec 004)
 
 - [x] Bundle verification with modes `enforce`, `warn`, `off`; `AGENT_SIGNATURE`; metric `gwr_agent_signature_checks_total`
-- [ ] Signature stored in the state, verified after a restart; `AGENT_STATE_SIGNATURE`
+- [x] Signature stored in the state, verified after a restart; `AGENT_STATE_SIGNATURE`
 - [ ] Wasm module verification with cache per digest and trust hash; `AGENT_ARTIFACT_SIGNATURE` (V1)
 - [x] Limits for referrers: count and size
 

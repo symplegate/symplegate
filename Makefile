@@ -13,7 +13,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign golden-update check hugo-version site site-serve site-data site-check
+.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign pod golden-update check hugo-version site site-serve site-data site-check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -61,6 +61,11 @@ e2e: go-version
 # $COSIGN, or downloads the pinned release.
 cosign: go-version
 	@sh scripts/cosign.sh
+
+# Runs the agent as in a pod, with Envoy, a registry and Vault, and applies the
+# largest bundles with the memory that it has there (spec 004). It needs Docker.
+pod: go-version
+	@sh scripts/pod.sh
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version

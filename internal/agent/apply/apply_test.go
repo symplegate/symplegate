@@ -23,71 +23,14 @@ import (
 	"github.com/andreaseri/gatewright/internal/agent/state"
 	"github.com/andreaseri/gatewright/internal/agent/status"
 	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/canonical"
 )
 
-// world is a small gateway: groups by the name of their route file, each with
-// its hosts and the backend of each host. The listener of a group has the name
-// of its route file without the number of slots, as in a---40.
-type world map[string]map[string]string
+type world = envoytest.World
 
-func (w world) hosts() map[string]string {
-	out := map[string]string{}
-	for group, hosts := range w {
-		for host := range hosts {
-			out[host] = group
-		}
-	}
-	return out
-}
-
-func yaml(t testing.TB, resources ...any) []byte {
-	t.Helper()
-	data, err := canonical.YAML(map[string]any{"resources": slices.Concat([]any{}, resources)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
-}
+func yaml(t testing.TB, resources ...any) []byte { return envoytest.YAML(t, resources...) }
 
 func routes(name string, clusters map[string]string) map[string]any {
-	hosts := []any{}
-	for _, host := range slices.Sorted(maps.Keys(clusters)) {
-		hosts = append(hosts, map[string]any{"domains": []any{host}, "name": host, "routes": []any{map[string]any{"route": map[string]any{"cluster": clusters[host]}}}})
-	}
-	return map[string]any{"name": name, "virtual_hosts": hosts}
-}
-
-// files returns the rendered files. A backend with the name tls-<n> has an SDS
-// file with the credential secret in it.
-func (w world) files(t testing.TB) map[string][]byte {
-	clusters, listeners := map[string]any{}, []any{map[string]any{"name": "gwr---ingress", "path": Generated + "/" + publicFile}}
-	out := map[string][]byte{}
-	public := map[string]string{}
-	for _, group := range slices.Sorted(maps.Keys(w)) {
-		listener, _, _ := strings.Cut(group, "---")
-		listeners = append(listeners, map[string]any{"name": listener, "path": Generated + "/rds/" + group + ".yaml"})
-		clusters["hcm---"+listener] = map[string]any{"name": "hcm---" + listener, "listener": listener}
-		to := map[string]string{}
-		for host, backend := range w[group] {
-			name := "upstream---" + backend
-			c := map[string]any{"name": name}
-			if strings.HasPrefix(backend, "tls-") {
-				c["path"] = Generated + "/sds/" + backend + ".yaml"
-				out["envoy/sds/"+backend+".yaml"] = yaml(t, map[string]any{"name": backend, "key": bundle.Placeholder("secret")})
-			}
-			clusters[name], to[host], public[host] = c, name, "hcm---"+listener
-		}
-		out["envoy/rds/"+group+".yaml"] = yaml(t, routes(group, to))
-	}
-	sorted := []any{}
-	for _, name := range slices.Sorted(maps.Keys(clusters)) {
-		sorted = append(sorted, clusters[name])
-	}
-	out["envoy/cds.yaml"] = yaml(t, sorted...)
-	out["envoy/lds.yaml"] = yaml(t, listeners...)
-	out["envoy/rds/gwr---ingress.yaml"] = yaml(t, routes("gwr---ingress", public))
-	return out
+	return envoytest.Routes(name, clusters)
 }
 
 // pod is a volume with an Envoy next to it.
@@ -173,7 +116,7 @@ func (p *pod) target(contents map[string][]byte, change ...func(b *source.Bundle
 	return target
 }
 
-func (p *pod) world(w world) *Target { p.t.Helper(); return p.target(w.files(p.t)) }
+func (p *pod) world(w world) *Target { p.t.Helper(); return p.target(w.Files(p.t)) }
 
 // applied applies a first target to an Envoy that then runs.
 func (p *pod) applied(t *Target) {
@@ -285,7 +228,7 @@ func (p *pod) stay(a, b world) {
 	p.onWrite = func(path string) {
 		for _, host := range hosts {
 			cluster, fault := p.envoy.Request(host)
-			if x, y := a[a.hosts()[host]][host], b[b.hosts()[host]][host]; cluster != "upstream---"+x && cluster != "upstream---"+y {
+			if x, y := a[a.Hosts()[host]][host], b[b.Hosts()[host]][host]; cluster != "upstream---"+x && cluster != "upstream---"+y {
 				p.t.Errorf("%s after %q: %q %s, want %s or %s", host, p.wrote, cluster, fault, x, y)
 			}
 		}
@@ -499,7 +442,7 @@ func stays(a, b world) []string {
 		return false
 	}
 	var out []string
-	from, to := a.hosts(), b.hosts()
+	from, to := a.Hosts(), b.Hosts()
 	for host, group := range from {
 		other, ok := to[host]
 		if !ok {
@@ -1106,7 +1049,7 @@ func TestWarming(t *testing.T) {
 	if d := time.Since(began); d < p.engine.use || d > p.engine.confirm {
 		t.Errorf("it took %s", d)
 	}
-	if log := p.log.String(); !strings.Contains(log, "and their hosts can answer 503 until then: upstream---y, upstream---z\"") || !strings.Contains(log, `"level":"warning"`) {
+	if log := p.log.String(); !strings.Contains(log, "still wait for DNS after 30ms, and their hosts can answer 503 until then: upstream---y, upstream---z\"") || !strings.Contains(log, `"level":"warning"`) {
 		t.Error(log)
 	}
 	if got, want := p.problems(), []string{"AGENT_ENVOY_WARMING"}; !slices.Equal(got, want) {
@@ -1124,6 +1067,38 @@ func TestWarming(t *testing.T) {
 	}
 	if d := time.Since(began); d >= 2*p.engine.use {
 		t.Errorf("it took %s", d)
+	}
+}
+
+// Envoy gives up on DNS before the agent goes on. That is reported as well.
+func TestNoDNS(t *testing.T) {
+	p := newPod(t)
+	one := p.world(world{"a": {"one": "x"}})
+	p.applied(one)
+	p.engine.use = 2 * time.Second
+	p.envoy.Warming("upstream---y")
+	time.AfterFunc(1500*time.Millisecond, func() { p.envoy.Warming() })
+	began := time.Now()
+	if settled, err := p.engine.Apply(t.Context(), p.world(world{"a": {"one": "x", "two": "y"}}), one); !settled || err != nil {
+		t.Fatal(settled, err)
+	}
+	if d := time.Since(began); d < 1500*time.Millisecond {
+		t.Errorf("it took %s", d)
+	}
+	if got, want := p.problems(), []string{"AGENT_ENVOY_WARMING"}; !slices.Equal(got, want) {
+		t.Errorf("problems: %q", got)
+	}
+
+	// DNS that only takes its time is no problem.
+	last := p.world(world{"a": {"one": "x"}, "b": {"three": "z"}})
+	p.log.Reset()
+	p.envoy.Warming("upstream---z")
+	time.AfterFunc(500*time.Millisecond, func() { p.envoy.Warming() })
+	if settled, err := p.engine.Apply(t.Context(), last, one); !settled || err != nil {
+		t.Fatal(settled, err)
+	}
+	if got := p.problems(); len(got) > 0 {
+		t.Errorf("problems: %q", got)
 	}
 }
 
@@ -1285,7 +1260,7 @@ func TestExtension(t *testing.T) {
 	p := newPod(t)
 	with := func(text string, more ...string) *Target {
 		w := world{"a": {"one": "x"}}
-		contents := w.files(t)
+		contents := w.Files(t)
 		listeners := []any{map[string]any{"name": "gwr---ingress", "path": Generated + "/" + publicFile}}
 		for _, name := range append([]string{"a"}, more...) {
 			contents["envoy/ecds/"+name+".yaml"] = yaml(t, map[string]any{"name": name, "text": text})
@@ -1328,7 +1303,7 @@ func (p *pod) parts(module, data string, backend ...string) *Target {
 
 func (p *pod) partsOf(w world, module, data string) *Target {
 	p.t.Helper()
-	contents := w.files(p.t)
+	contents := w.Files(p.t)
 	small := []byte("small")
 	dir := "files/a/" + bundle.DataDir(map[string]string{"a": bundle.Digest(small), "x": bundle.Digest([]byte(data))})
 	contents[dir+"/a"], contents[dir+"/x"] = small, []byte(data)
@@ -1394,7 +1369,7 @@ func TestStorage(t *testing.T) {
 		p.parts("module 2", "data") // the parts of the next bundle
 		p.applied(one)
 		// The module still fits, and the data, but no file after them.
-		contents := world{"a": {"one": "y"}}.files(t)
+		contents := world{"a": {"one": "y"}}.Files(t)
 		digest := bundle.Digest([]byte("module 2"))
 		two := p.target(contents, func(b *source.Bundle) { b.Modules[bundle.ModulePath("m", digest)] = "sha256:" + digest })
 		p.onWrite = func(string) { p.onWrite = nil; lock(t, p.dir+Generated) }
@@ -1490,6 +1465,10 @@ func TestDrift(t *testing.T) {
 			if err := c.do(p, func(path string) string { return filepath.Join(p.dir+Generated, path) }); err != nil {
 				t.Fatal(err)
 			}
+			// Stage 5 leaves it to the drift check, which reports it.
+			if done, err := p.engine.Clean(t.Context(), one); done != (c.want == nil) || err != nil || p.wrote != nil {
+				t.Error(done, err, p.wrote)
+			}
 			if settled, err := p.engine.Restore(t.Context(), one); !settled || err != nil {
 				t.Error(settled, err, p.log)
 			}
@@ -1521,13 +1500,17 @@ func TestDriftBefore(t *testing.T) {
 
 // TestCleanLeaves does not remove anything while something else is wrong.
 func TestCleanLeaves(t *testing.T) {
-	p := newPod(t)
-	one, two := p.world(world{"a": {"one": "x"}, "b": {"two": "x"}}), p.world(world{"a": {"one": "x"}})
-	p.applied(one)
-	if settled, err := p.engine.Apply(t.Context(), two, one); !settled || err != nil {
-		t.Fatal(settled, err)
+	start := func() (*pod, *Target) {
+		p := newPod(t)
+		one, two := p.world(world{"a": {"one": "x"}, "b": {"two": "x"}}), p.world(world{"a": {"one": "x"}})
+		p.applied(one)
+		if settled, err := p.engine.Apply(t.Context(), two, one); !settled || err != nil {
+			t.Fatal(settled, err)
+		}
+		p.wrote = nil
+		return p, two
 	}
-	p.wrote = nil
+	p, two := start()
 	name := p.dir + Generated + "/rds/a.yaml"
 	data, err := os.ReadFile(name)
 	if err := errors.Join(err, os.Remove(name)); err != nil {
@@ -1547,10 +1530,9 @@ func TestCleanLeaves(t *testing.T) {
 	if got, want := p.problems(), []string{"AGENT_ENVOY_REJECTED envoy/cds.yaml"}; !slices.Equal(got, want) {
 		t.Errorf("problems: %q", got)
 	}
-	p.envoy.Refuse(nil)
+	p, two = start()
 	ctx, cancel := context.WithCancel(t.Context())
 	p.onWrite = func(string) { cancel() }
-	p.wrote = nil
 	if done, err := p.engine.Clean(ctx, two); done || err != context.Canceled || !slices.Equal(p.wrote, []string{"envoy/cds.yaml"}) {
 		t.Error(done, err, p.wrote)
 	}
@@ -2088,7 +2070,7 @@ func TestUnknownBack(t *testing.T) {
 // keyed is a world whose route file a has a value in it.
 func (p *pod) keyed(w world) *Target {
 	p.t.Helper()
-	contents, to := w.files(p.t), map[string]string{}
+	contents, to := w.Files(p.t), map[string]string{}
 	for host, backend := range w["a"] {
 		to[host] = "upstream---" + backend
 	}

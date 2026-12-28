@@ -788,8 +788,8 @@ func edited(t *testing.T, old, new string) *ocilayout.Packed {
 }
 
 // Whoever pushes a bundle chooses how many mistakes it has and how long its texts
-// are. None of these bundles needs more than half of the 256 MiB that the agent has
-// (spec 011).
+// are. None of these bundles needs more than the 128 MiB that Go has in the container
+// of the agent (spec 004, Memory).
 func TestMemory(t *testing.T) {
 	const credentials = `"credentials":[`
 	entries := func(n int) string { return credentials + strings.Repeat("{},", n) + "{}" }

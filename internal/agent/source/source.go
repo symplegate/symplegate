@@ -9,6 +9,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/andreaseri/gatewright/internal/agent/state"
 	"github.com/andreaseri/gatewright/internal/agent/status"
 	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
 	"github.com/andreaseri/gatewright/internal/bundle/sign"
@@ -138,6 +139,41 @@ func (s remoteSignatures) Blob(ctx context.Context, digest string, limit int64) 
 		return err
 	})
 	return data, err
+}
+
+// kept is the volume of the agent, which holds every part of the applied bundle.
+// The loader looks there before it asks a source, so what is missing there is
+// missing here.
+type kept struct {
+	blobs *state.Blobs
+	// signature is the digest of its manifest, "" if there is none.
+	signature string
+}
+
+func (kept) Manifest(context.Context, string, int64) ([]byte, error)  { return nil, errMissing }
+func (kept) Download(context.Context, string, int64, io.Writer) error { return errMissing }
+func (k kept) Signatures() sign.Source                                { return keptSignature(k) }
+func (kept) reason(err error) string                                  { return err.Error() }
+
+type keptSignature kept
+
+func (k keptSignature) Referrers(context.Context, string, string, int) ([]sign.Referrer, error) {
+	if k.signature == "" {
+		return nil, nil
+	}
+	return []sign.Referrer{{Digest: k.signature}}, nil
+}
+
+func (k keptSignature) Manifest(ctx context.Context, digest string, limit int64) ([]byte, error) {
+	return k.Blob(ctx, digest, limit)
+}
+
+func (k keptSignature) Blob(_ context.Context, digest string, limit int64) ([]byte, error) {
+	data, err := k.blobs.Read(digest, limit)
+	if err != nil {
+		return nil, sign.ErrContent
+	}
+	return data, nil
 }
 
 // longestWait is the most that a host can make the agent wait: a wrong value

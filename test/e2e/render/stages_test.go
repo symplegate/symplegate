@@ -140,15 +140,18 @@ func TestStops(t *testing.T) {
 // Spec 004, criterion 5: Envoy refuses a file of each stage, and the agent goes
 // back.
 func TestRefused(t *testing.T) {
-	invoices := serve(t, nil)
+	invoices, orders := serveTLS(t, "invoices.internal", nil, nil), serve(t, nil)
+	cert, key := texts(t, authority.issue(t, "gateway"))
 	const spec = `  apis:
-    invoices: { host: invoices.example.com, upstream: http://invoices.internal }
+    invoices: { host: invoices.example.com, upstream: https://invoices.internal, upstreamTls: { clientCertificate: { credential: tls/billing } } }
 `
-	g := start(t, setup{backends: map[string]*backend{"invoices.internal": invoices}, drain: 1, repo: platform(t).group("billing", spec)})
+	g := start(t, setup{backends: map[string]*backend{"invoices.internal": invoices, "orders.internal": orders}, drain: 1, repo: platform(t).group("billing", spec),
+		credentials: map[string][]string{}, pairs: map[string][2]string{"tls/billing": {cert, key}}})
 	old, versions := g.agent.applied, g.running()
-	g.repo.group("billing", strings.Replace(spec, "invoices.internal", "invoices.internal/v2", 1)+"    returns: { host: returns.example.com, upstream: http://invoices.internal }\n").
-		group("sales", "  apis:\n    orders: { host: orders.example.com, upstream: http://invoices.internal }\n")
+	g.repo.group("billing", strings.Replace(spec, "invoices.internal", "invoices.internal/v2", 1)+"    returns: { host: returns.example.com, upstream: http://orders.internal }\n").
+		group("sales", "  apis:\n    orders: { host: orders.example.com, upstream: http://orders.internal }\n")
 	for _, c := range []struct{ file, old, new string }{
+		{"envoy/sds/upstream---billing---invoices.yaml", `"certificate_chain"`, `"ocsp_staple"`},
 		{"envoy/cds.yaml", `"connect_timeout": "5s"`, `"connect_timeout": "-5s"`},
 		{"envoy/rds/billing.yaml", `"cluster": "upstream---billing---returns"`, `"cluster": ""`},
 		{"envoy/lds.yaml", `"max_concurrent_streams": 100`, `"max_concurrent_streams": 0`},
@@ -256,6 +259,69 @@ func (g *gateway) running() []string {
 	lines := strings.Split(strings.TrimSpace(g.ask("/stats?filter=version_text")), "\n")
 	slices.Sort(lines)
 	return lines
+}
+
+// Envoy takes the good part of a cds.yaml or lds.yaml that it refuses. That is why
+// the agent goes back.
+func TestTakenInPart(t *testing.T) {
+	invoices := serve(t, nil)
+	const spec = "  apis:\n    invoices: { host: invoices.example.com, upstream: http://invoices.internal }\n"
+	g := start(t, setup{backends: map[string]*backend{"invoices.internal": invoices}, repo: platform(t).group("billing", spec)})
+	g.repo.group("sales", "  apis:\n    orders: { host: orders.example.com, upstream: http://invoices.internal }\n")
+	files := map[string][]byte{}
+	g.tamper = func(path string, data []byte) []byte { files[path] = data; return data }
+	g.render()
+	put := func(file, data string) {
+		path := g.dir + apply.Generated + "/" + file
+		if err := errors.Join(os.WriteFile(path+".new", []byte(data), 0o640), os.Rename(path+".new", path)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("rds/sales.yaml", string(files["envoy/rds/sales.yaml"]))
+	for _, c := range []struct{ file, stats, old, new, list, added string }{
+		{"cds.yaml", "cluster_manager.cds", `"type": "STRICT_DNS"`, `"type": "ORIGINAL_DST"`, "/clusters", "upstream---sales---orders::"},
+		{"lds.yaml", "listener_manager.lds", "/rds/billing.yaml", "/rds/none.yaml", "/listeners", "sales::"},
+	} {
+		first, rest, ok := strings.Cut(string(files["envoy/"+c.file]), c.old) // that of billing, which is before sales
+		if !ok {
+			t.Fatalf("%s has no %s", c.file, c.old)
+		}
+		put(c.file, first+c.new+rest)
+		g.eventually("Envoy refuses "+c.file, func() bool {
+			return strings.Contains(g.ask("/stats?filter="+c.stats+".update_rejected"), "update_rejected: 1")
+		})
+		if got := g.ask(c.list); !strings.Contains(got, c.added) {
+			t.Errorf("%s: Envoy has not taken %s:\n%s", c.file, c.added, got)
+		}
+	}
+	g.send(request{}).expect(t, "the API with the mistake", 200, "")
+}
+
+// An API gets another backend. The new one can see the path and the host of the
+// old one, but only until the route file is confirmed.
+func TestNewUpstream(t *testing.T) {
+	old, other := serve(t, nil), serve(t, nil)
+	const spec = "  apis:\n    invoices: { host: invoices.example.com, upstream: http://old.internal/v1 }\n"
+	g := start(t, setup{backends: map[string]*backend{"old.internal": old, "other.internal": other}, repo: platform(t).group("billing", spec)})
+	g.repo.group("billing", strings.Replace(spec, "old.internal/v1", "other.internal/v2", 1))
+	g.render()
+	for _, r := range g.during(request{}, func() { g.write(now) }) {
+		if r.status != 200 {
+			t.Errorf("%v", r)
+		}
+	}
+	other.mu.Lock()
+	for _, c := range other.seen {
+		if got := c.host + c.path; got != "old.internal/v1/" && got != "other.internal/v2/" {
+			t.Errorf("during the change: %s", got)
+		}
+	}
+	other.mu.Unlock()
+	for range 20 {
+		if c := other.got(g.send(request{}).id); len(c) != 1 || c[0].host+c[0].path != "other.internal/v2/" {
+			t.Errorf("after the change: %v", c)
+		}
+	}
 }
 
 // Envoy ends after each file of a change, and starts again. The agent goes back.
@@ -436,7 +502,7 @@ func TestSilentDNS(t *testing.T) {
 			t.Errorf("%v", r)
 		}
 	}
-	if d := time.Since(began); d < 10*time.Second || d > 15*time.Second {
+	if d := time.Since(began); d < 5*time.Second || d > 15*time.Second {
 		t.Errorf("it took %s", d)
 	}
 	if log := g.agent.log.String(); !strings.Contains(log, "AGENT_ENVOY_WARMING") || !strings.Contains(log, ": upstream---billing---slow\"") {

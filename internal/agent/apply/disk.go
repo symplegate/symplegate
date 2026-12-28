@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/andreaseri/gatewright/internal/agent/files"
+	"github.com/andreaseri/gatewright/internal/bundle"
 )
 
 // other is what stands in the place of a hash for something that is not a file
@@ -62,6 +63,16 @@ func hash(path string, mode fs.FileMode) string {
 		return other
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// Bootstrap writes the file with which Envoy starts, unless it lies there as it
+// should. It reports whether it had to.
+func (e *Engine) Bootstrap(text string) (wrote bool, err error) {
+	if hash(filepath.Join(e.generated.Dir, bootstrapFile), e.generated.Mode) == bundle.Digest([]byte(text)) {
+		return false, nil
+	}
+	free(e.generated, bootstrapFile)
+	return true, e.generated.Write(bootstrapFile, files.Bytes([]byte(text)))
 }
 
 // inGenerated scans the volume of Envoy, without what no change touches.

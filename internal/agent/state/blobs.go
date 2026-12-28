@@ -19,8 +19,13 @@ import (
 // Dir is the volume of the agent.
 const Dir = "/var/lib/gwr"
 
-// blobs is the directory with the parts, as an OCI image layout has it.
-const blobs = "blobs/sha256"
+// The directory with the parts, as an OCI image layout has it. It is a volume of
+// its own for package files, because a part arrives while the agent writes its
+// state, and each volume takes one file at a time.
+const (
+	blobs = "blobs"
+	below = "sha256"
+)
 
 // Blobs are the parts of bundles as their source gave them, each under its
 // digest.
@@ -33,11 +38,11 @@ type Blobs struct {
 
 // NewBlobs returns the parts in a volume.
 func NewBlobs(dir string) *Blobs {
-	return &Blobs{files.Volume{Dir: dir, Mode: 0o600, DirMode: 0o700}, ocilayout.At(dir), map[string]bool{}}
+	return &Blobs{files.Volume{Dir: filepath.Join(dir, blobs), Mode: 0o600, DirMode: 0o700}, ocilayout.At(dir), map[string]bool{}}
 }
 
 func (b *Blobs) path(digest string) string {
-	return filepath.Join(b.volume.Dir, blobs, name(digest))
+	return filepath.Join(b.volume.Dir, below, name(digest))
 }
 
 func name(digest string) string { return strings.TrimPrefix(digest, "sha256:") }
@@ -61,7 +66,7 @@ func (b *Blobs) Size(digest string) (int64, bool) {
 // Put keeps what content writes. content compares it with the digest, and its
 // error comes back as it is; one of the volume is a files.Error.
 func (b *Blobs) Put(digest string, content func(io.Writer) error) error {
-	if err := b.volume.Write(filepath.Join(blobs, name(digest)), content); err != nil {
+	if err := b.volume.Write(filepath.Join(below, name(digest)), content); err != nil {
 		return err
 	}
 	b.whole[digest] = true
@@ -93,7 +98,7 @@ func (b *Blobs) Keep(digests ...string) error {
 	for _, d := range digests {
 		keep[name(d)] = true
 	}
-	dir := filepath.Join(b.volume.Dir, blobs)
+	dir := filepath.Join(b.volume.Dir, below)
 	entries, err := os.ReadDir(dir)
 	if err != nil && !os.IsNotExist(err) {
 		return err

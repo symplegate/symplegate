@@ -132,7 +132,8 @@ func (r *run) differs(path string) bool {
 	return !there || sum != want.SHA256 || r.subs[path].exists && r.subs[path].version != want.Version
 }
 
-// differing returns what the run would write in stages 1 to 4, without cds.yaml.
+// differing returns what is not as the target says, on the disk or in Envoy. The
+// clusters that stage 2 keeps are not among it.
 func (r *run) differing() (out []string, err error) {
 	data, err := r.inData()
 	if err != nil {
@@ -152,6 +153,9 @@ func (r *run) differing() (out []string, err error) {
 		if data[path] != sum {
 			out = append(out, inData+path)
 		}
+	}
+	if r.differs(clustersFile) && !r.keeps() {
+		out = append(out, inEnvoy+clustersFile)
 	}
 	slices.Sort(out)
 	return out, nil
@@ -305,6 +309,18 @@ func (r *run) keepClusters() error {
 	r.joined, r.others = all[0], all[1:]
 	r.want[clustersFile] = File{SHA256: sum(r.joined), Version: versionOf(r.joined)}
 	return nil
+}
+
+// keeps reports whether cds.yaml differs from the target only by the clusters
+// that stage 2 keeps.
+func (r *run) keeps() bool {
+	want, err := r.content(clustersFile)
+	if err != nil {
+		return false
+	}
+	disk := join(want, read(r.generated, clustersFile), nil)
+	s := r.subs[clustersFile]
+	return sum(disk) == r.disk[clustersFile] && (!s.exists || s.version == versionOf(disk))
 }
 
 // content returns what the run writes to a file.
@@ -505,6 +521,7 @@ func (r *run) wait(paths []string, open bool, gauge string) error {
 		return nil
 	}
 	var used time.Time
+	warned := false
 	for end := time.Now().Add(r.confirm); !r.blind; r.sleep(r.poll) {
 		answered, err := r.ask()
 		if err != nil || r.blind {
@@ -545,7 +562,12 @@ func (r *run) wait(paths []string, open bool, gauge string) error {
 		case used.IsZero():
 			used = time.Now().Add(r.use)
 		case !time.Now().Before(used):
-			return r.warm(gauge)
+			return nil
+		case !warned && gauge == warmingClusters && !time.Now().Before(used.Add(-r.use/2)):
+			// Envoy can give up on DNS before the agent goes on, and then no
+			// statistic says so.
+			warned = true
+			r.warm()
 		}
 	}
 	return nil
@@ -561,16 +583,12 @@ func (r *run) uses(paths []string) bool {
 	})
 }
 
-// warm says what Envoy does not use yet, and lets the run go on.
-func (r *run) warm(gauge string) error {
-	if gauge != warmingClusters || r.gauges[gauge] == 0 {
-		return nil
-	}
+// warm reports the clusters that Envoy does not use yet.
+func (r *run) warm() {
 	names, _ := r.warming(r.ctx)
-	p := r.refusal(source.Never, status.EnvoyWarming, "", "these clusters still wait for DNS after %s, and their hosts can answer 503 until then: %s", r.use, strings.Join(names, ", ")).Problem
+	p := r.refusal(source.Never, status.EnvoyWarming, "", "these clusters still wait for DNS after %s, and their hosts can answer 503 until then: %s", r.use/2, strings.Join(names, ", ")).Problem
 	p.Warning = true
 	r.tell(p)
-	return nil
 }
 
 // remove removes the files that no part of the target names.

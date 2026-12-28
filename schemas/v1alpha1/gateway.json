@@ -123,7 +123,7 @@
           "additionalProperties": false,
           "properties": {
             "envoy": { "description": "The CPU and memory of the Envoy container. Default: cpu 1, memory 512Mi plus a quarter of the memory of each local service in the pod; a memory below 256Mi plus that quarter is an error.", "$ref": "policydefinition.json#/$defs/resources" },
-            "agent": { "description": "The CPU and memory of the agent container. Default: cpu 100m, memory 256Mi.", "$ref": "policydefinition.json#/$defs/resources" },
+            "agent": { "description": "The CPU and memory of the agent container. Default: cpu 100m, memory 320Mi.", "$ref": "policydefinition.json#/$defs/resources" },
             "services": {
               "description": "The CPU and memory of local services by service name, such as gwr-wsdl-validation-1-0-0. Default: local.resources of the policy definition, otherwise cpu 250m, memory 512Mi.",
               "$comment": "Which services exist is checked by GATEWAY_SERVICE_UNKNOWN.",

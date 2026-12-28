@@ -126,6 +126,26 @@ jobs:
         with:
           key: ${{ steps.go.outputs.key }}
 
+  # Spec 004, end-to-end tests: the agent with Envoy, a registry and Vault, in a
+  # container without a network, and with the memory that it has in a pod.
+  pod:
+    needs: smoke
+    if: ${{ !cancelled() && needs.smoke.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: go
+        uses: ./.github/actions/go
+        with:
+          cache: pod
+      - run: make pod
+      - if: github.ref == 'refs/heads/main' && steps.go.outputs.hit != 'true'
+        uses: ./.github/actions/go-save
+        with:
+          key: ${{ steps.go.outputs.key }}
+
   # Spec 001, acceptance criterion 9: gwr validate performs no network access.
   test-offline:
     needs: smoke

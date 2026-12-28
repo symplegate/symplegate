@@ -87,7 +87,7 @@ func TestFilesFail(t *testing.T) {
 	r, dir := files(t, map[string]string{"a": `{"sha256": "` + hashA + `"}`, "closed/b": "", "directory/sha256": ""})
 	fails := func(want string, credentials ...bundle.Credential) {
 		t.Helper()
-		if v, err := r.Read(t.Context(), credentials, nil); v != nil || err == nil || err.Text != want || strings.Contains(err.Text, dir) {
+		if v, err := r.Read(t.Context(), credentials, nil, nil); v != nil || err == nil || err.Text != want || strings.Contains(err.Text, dir) {
 			t.Errorf("got %v, %v, want %s", v, err, want)
 		}
 	}
@@ -124,7 +124,7 @@ func TestFilesFail(t *testing.T) {
 	}
 	for _, name := range []string{"a", "pipe"} {
 		r.store = directory(filepath.Join(dir, name))
-		if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil); err == nil || !strings.HasPrefix(err.Text, "secretStore.pathPrefix is no directory that can be read: ") {
+		if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil, nil); err == nil || !strings.HasPrefix(err.Text, "secretStore.pathPrefix is no directory that can be read: ") {
 			t.Errorf("%s as the directory: %v", name, err)
 		}
 	}

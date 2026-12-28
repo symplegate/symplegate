@@ -132,7 +132,7 @@ func result(v Values, c bundle.Credential) string {
 
 func mustRead(t *testing.T, r *Reader, old Values, credentials ...bundle.Credential) Values {
 	t.Helper()
-	v, err := r.Read(t.Context(), credentials, old)
+	v, err := r.Read(t.Context(), credentials, old, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestVaultAnswers(t *testing.T) {
 				r, s := open(t, nil)
 				s.read = func(w http.ResponseWriter, _ string) { tt.answer(w) }
 				got := ""
-				v, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil)
+				v, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil, nil)
 				if err != nil {
 					got = err.Text
 				} else {
@@ -309,7 +309,7 @@ func TestVaultForbidden(t *testing.T) {
 
 		// The role lacks a path.
 		s.answers(map[string]func(http.ResponseWriter){"/a": says(200, found), "/b": says(403, `{"errors":["permission denied"]}`)})
-		v, err := r.Read(t.Context(), []bundle.Credential{client("a"), client("b"), client("c")}, nil)
+		v, err := r.Read(t.Context(), []bundle.Credential{client("a"), client("b"), client("c")}, nil, nil)
 		if v != nil || err == nil || err.Text != `the store answered 403 for "b"; the role "agent" must be allowed to read everything below secretStore.pathPrefix` {
 			t.Errorf("got %v, %v", v, err)
 		}
@@ -319,7 +319,7 @@ func TestVaultForbidden(t *testing.T) {
 
 		// The next login fails, too.
 		s.login = says(403, "hidden")
-		if _, err := r.Read(t.Context(), []bundle.Credential{client("b")}, nil); err == nil || err.Text != `the store answered 403 to the login at auth/kubernetes/login with the role "agent"` {
+		if _, err := r.Read(t.Context(), []bundle.Credential{client("b")}, nil, nil); err == nil || err.Text != `the store answered 403 to the login at auth/kubernetes/login with the role "agent"` {
 			t.Errorf("got %v", err)
 		}
 	})
@@ -345,7 +345,7 @@ func TestVaultLoginFails(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				r, s := open(t, nil)
 				s.login = tt.login
-				if v, err := r.Read(t.Context(), []bundle.Credential{client("a"), client("b")}, nil); v != nil || err == nil || err.Text != tt.want {
+				if v, err := r.Read(t.Context(), []bundle.Credential{client("a"), client("b")}, nil, nil); v != nil || err == nil || err.Text != tt.want {
 					t.Errorf("got %v, %v", v, err)
 				}
 				if got := s.requests(); strings.Contains(got, "\n") {
@@ -356,13 +356,13 @@ func TestVaultLoginFails(t *testing.T) {
 	}
 	synctest.Test(t, func(t *testing.T) {
 		r, _ := open(t, func(o *Options) { o.TokenFile += "x" })
-		if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil); err == nil || err.Text != "the token of the ServiceAccount cannot be read: no such file or directory" {
+		if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil, nil); err == nil || err.Text != "the token of the ServiceAccount cannot be read: no such file or directory" {
 			t.Errorf("got %v", err)
 		}
 	})
 	synctest.Test(t, func(t *testing.T) {
 		r, s := open(t, func(o *Options) { _ = os.WriteFile(o.TokenFile, []byte("\xff"), 0o600) })
-		if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil); err == nil || err.Text != "the token of the ServiceAccount is not in UTF-8" || s.requests() != "" {
+		if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil, nil); err == nil || err.Text != "the token of the ServiceAccount is not in UTF-8" || s.requests() != "" {
 			t.Errorf("got %v", err)
 		}
 	})
@@ -386,7 +386,7 @@ func TestVaultBusy(t *testing.T) {
 			t.Helper()
 			busy, after = answers, header
 			start := time.Now()
-			_, err := r.Read(t.Context(), []bundle.Credential{client("a"), client("b"), client("c")}, nil)
+			_, err := r.Read(t.Context(), []bundle.Credential{client("a"), client("b"), client("c")}, nil, nil)
 			if got := time.Since(start); got != took {
 				t.Errorf("%s: took %s, want %s", name, got, took)
 			}
@@ -406,11 +406,11 @@ func TestVaultBusy(t *testing.T) {
 		run("with a long wait", 1, "61", 0, 2, "the store answered 429")
 
 		busy, after = 1, "61"
-		if _, err := r.Read(t.Context(), []bundle.Credential{client("b")}, nil); err == nil || err.After != 61*time.Second {
+		if _, err := r.Read(t.Context(), []bundle.Credential{client("b")}, nil, nil); err == nil || err.After != 61*time.Second {
 			t.Errorf("got %+v", err)
 		}
 		s.answers(map[string]func(http.ResponseWriter){"/b": says(503, "", "Retry-After", "7")})
-		if _, err := r.Read(t.Context(), []bundle.Credential{client("b")}, nil); err == nil || err.After != 7*time.Second || err.Text != "the store answered 503" {
+		if _, err := r.Read(t.Context(), []bundle.Credential{client("b")}, nil, nil); err == nil || err.After != 7*time.Second || err.Text != "the store answered 503" {
 			t.Errorf("got %+v", err)
 		}
 
@@ -434,7 +434,7 @@ func TestVaultBusy(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 		defer cancel()
 		s2.read = func(w http.ResponseWriter, _ string) { says(429, "")(w) }
-		if _, err := r2.Read(ctx, []bundle.Credential{client("a")}, nil); err == nil || err.Text != "the time limit is over" {
+		if _, err := r2.Read(ctx, []bundle.Credential{client("a")}, nil, nil); err == nil || err.Text != "the time limit is over" {
 			t.Errorf("got %v", err)
 		}
 	})
@@ -461,7 +461,7 @@ func TestVaultLoginBusy(t *testing.T) {
 			}
 			// The error of a run is no warning besides.
 			s.read = func(w http.ResponseWriter, _ string) { says(500, "")(w) }
-			if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil); err == nil || r.Warning() != nil {
+			if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil, nil); err == nil || r.Warning() != nil {
 				t.Errorf("got %v and the warning %v", err, r.Warning())
 			}
 		})
@@ -525,7 +525,7 @@ func TestVaultCanceled(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan struct{})
 		s.read = func(http.ResponseWriter, string) { cancel(); <-done }
-		_, err := r.Read(ctx, []bundle.Credential{client("a")}, nil)
+		_, err := r.Read(ctx, []bundle.Credential{client("a")}, nil, nil)
 		close(done)
 		if err == nil || err.Text != "the run was canceled" {
 			t.Errorf("got %v", err)
@@ -555,7 +555,7 @@ func TestVaultProxy(t *testing.T) {
 		}
 		for s, requests := range map[int]int{407: 1, 503: 1, 429: 5} {
 			status, asked = s, 0
-			if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil); err == nil || err.Text != fmt.Sprintf("the proxy answered %d", s) || err.After != 30*time.Second || asked != requests {
+			if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil, nil); err == nil || err.Text != fmt.Sprintf("the proxy answered %d", s) || err.After != 30*time.Second || asked != requests {
 				t.Errorf("%d: got %+v after %d requests", s, err, asked)
 			}
 		}
@@ -583,7 +583,7 @@ func TestVaultCertificates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil); (err == nil) != trusted {
+		if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil, nil); (err == nil) != trusted {
 			t.Errorf("trusted %t: %v", trusted, err)
 		}
 	}
@@ -595,7 +595,7 @@ func TestVaultHangs(t *testing.T) {
 		mustRead(t, r, nil, client("a"))
 		start, done := time.Now(), make(chan struct{})
 		s.read = func(http.ResponseWriter, string) { <-done }
-		_, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil)
+		_, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil, nil)
 		close(done)
 		if took := time.Since(start); err == nil || err.Text != "the secret store does not answer" || took != 10*time.Second {
 			t.Errorf("got %q after %s", err.Text, took)
@@ -611,7 +611,7 @@ func TestVaultConnection(t *testing.T) {
 			"http://vault.test:8200":     "the store answered 400",
 		} {
 			r, _ := open(t, func(o *Options) { o.Address = address })
-			if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil); err == nil || !strings.HasPrefix(err.Text, want) {
+			if _, err := r.Read(t.Context(), []bundle.Credential{client("a")}, nil, nil); err == nil || !strings.HasPrefix(err.Text, want) {
 				t.Errorf("%s: got %v, want %s", address, err, want)
 			}
 		}
@@ -664,7 +664,7 @@ func TestVaultKnowsNothing(t *testing.T) {
 		if got := result(mustRead(t, r, nil, client("a"), pinned("a", 1)), client("a")); got != `the value at "a" is missing` {
 			t.Error("one path is enough:", got)
 		}
-		v, err := r.Read(t.Context(), []bundle.Credential{client("b"), client("a"), client("a")}, nil)
+		v, err := r.Read(t.Context(), []bundle.Credential{client("b"), client("a"), client("a")}, nil, nil)
 		if v != nil || err == nil || err.Text != `the store knows none of the 2 paths of the bundle, such as "a"; check secretStore.pathPrefix, and that a mount of Vault has KV version 2` {
 			t.Errorf("got %v, %v", v, err)
 		}
@@ -681,7 +681,7 @@ func TestVaultKnowsNothing(t *testing.T) {
 			t.Errorf("requests\n%s", got)
 		}
 		s.answers(nil)
-		if v, err := r.Read(t.Context(), all, old); v != nil || err == nil || !strings.HasPrefix(err.Text, "the store knows none of the 3 paths of the bundle") {
+		if v, err := r.Read(t.Context(), all, old, nil); v != nil || err == nil || !strings.HasPrefix(err.Text, "the store knows none of the 3 paths of the bundle") {
 			t.Errorf("got %v, %v", v, err)
 		}
 		s.answers(map[string]func(http.ResponseWriter){"/a": says(200, found)})

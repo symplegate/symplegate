@@ -3,6 +3,8 @@ package agent
 import (
 	"compress/gzip"
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"net/http"
@@ -28,7 +30,49 @@ func (a *Agent) endpoints() http.Handler {
 		metrics.ServeHTTP(w, r)
 	})
 	mux.HandleFunc("GET /envoy/metrics", a.envoyMetrics)
+	mux.HandleFunc("GET /status", a.answerStatus)
+	mux.HandleFunc("POST /sync", a.answerSync)
 	return mux
+}
+
+// syncEvery is the shortest time between two calls of /sync.
+const syncEvery = 5 * time.Second
+
+type syncLimit struct {
+	mu   sync.Mutex
+	last time.Time
+}
+
+// answerSync lets the loop ask for the tag and the credentials at once. It reads
+// nothing of the request.
+func (a *Agent) answerSync(w http.ResponseWriter, _ *http.Request) {
+	a.sync.mu.Lock()
+	defer a.sync.mu.Unlock()
+	if !a.sync.last.IsZero() && time.Since(a.sync.last) < syncEvery {
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
+	a.sync.last = time.Now()
+	select {
+	case a.syncs <- struct{}{}:
+	default: // the loop has not taken the last one yet
+	}
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// answerStatus answers with what the loop said last, and with what Envoy says
+// now.
+func (a *Agent) answerStatus(w http.ResponseWriter, _ *http.Request) {
+	s := *a.report.Status()
+	s.Envoy.Live, s.Envoy.Confirmed = a.live(), a.confirmed.Load()
+	s.LastError = a.report.Last()
+	data, err := json.Marshal(s, json.Deterministic(true), jsontext.WithIndent("  "))
+	if err != nil {
+		answer(w, false)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(append(data, '\n'))
 }
 
 // drainEndpoints are those on drainListen.
@@ -67,9 +111,21 @@ func (a *Agent) envoyReady() bool {
 	return a.serves() && a.confirmed.Load() && !a.draining()
 }
 
-// serves reports whether Envoy answers requests, as far as it says so. The
-// check goes on without its caller: one who leaves early is no answer of Envoy.
+// live reports whether Envoy's /ready answers 200.
+func (a *Agent) live() bool {
+	_, live := a.ask()
+	return live
+}
+
+// serves reports whether Envoy answers requests, as far as it says so.
 func (a *Agent) serves() bool {
+	serves, _ := a.ask()
+	return serves
+}
+
+// ask asks Envoy for both. It goes on without its caller: one who leaves early is
+// no answer of Envoy.
+func (a *Agent) ask() (serves, live bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), readyLimit)
 	defer cancel()
 	started, _ := a.envoy.Started()
@@ -91,11 +147,11 @@ func (a *Agent) serves() bool {
 		started.Equal(r.of) && time.Since(r.at) < time.Duration(a.config.ConfirmTimeout) {
 		// Envoy compiles new modules on the thread that answers here, and
 		// serves requests meanwhile.
-		return true
+		return true, true
 	}
 	a.report.EnvoyLive.Set(map[bool]float64{true: 1}[live])
 	r.last, r.at, r.of = err == nil && versions == 2, time.Now(), started
-	return r.last
+	return r.last, live
 }
 
 // envoyMetrics passes on Envoy's own metrics. The query of the caller stays
@@ -143,6 +199,20 @@ type drain struct {
 	mu sync.Mutex
 	// last is nil before the first drain.
 	last *drainRun
+	// stop ends the change that runs, nil if none does.
+	stop func()
+}
+
+// guard keeps the function that ends a change, nil at its end. It returns false
+// if no change may begin, because Envoy drains.
+func (a *Agent) guard(stop func()) bool {
+	a.drain.mu.Lock()
+	defer a.drain.mu.Unlock()
+	if stop != nil && a.drainingLocked() {
+		return false
+	}
+	a.drain.stop = stop
+	return true
 }
 
 // drainRun is one drain, for everybody who asks for it.
@@ -177,6 +247,9 @@ func (a *Agent) drainEnvoy(ctx context.Context) bool {
 	if !a.drainingLocked() {
 		started, _ := a.envoy.Started()
 		a.drain.last = &drainRun{of: started, over: make(chan struct{})}
+		if a.drain.stop != nil {
+			a.drain.stop()
+		}
 		// Envoy drains also if the caller is gone meanwhile.
 		go a.runDrain(a.drain.last)
 	}

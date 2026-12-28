@@ -219,7 +219,7 @@ Proposal:
 
 - **Keep the history.** It shows how each decision led to a spec and to code, and nothing in it is secret. The alternative is a new repository with one first commit and the old one as a private archive. It is the only way to remove the personal e-mail address from the commits, and it removes the old name from public view.
 - **Keep the name of the decider** in the docs. A public project may say who decided.
-- **Scan in CI (F-08).** A job runs gitleaks on every pull request, with the 24 places on an allow list in `.gitleaks.toml`.
+- **Scan in CI (F-08).** A job runs gitleaks on every pull request, with the 24 places on an allow list in `.gitleaks.toml`. The list also has the directory `testdata/bundles/`, whose keys are made for the tests: every release adds a bundle there (spec 004).
 
 ## Contributions
 

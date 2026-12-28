@@ -243,11 +243,24 @@ func (l *Loader) Load(ctx context.Context, digest string, applied []string) (*Bu
 	if r != nil {
 		return nil, r
 	}
-	b := &Bundle{Digest: digest, Modules: map[string]string{}, blobs: l.blobs, c: l.c}
-	r = l.load(ctx, s, b)
+	b, r := l.from(ctx, s, digest)
 	if r == nil || r.Until.IsZero() {
 		l.skipped = nil
 	}
+	return b, r
+}
+
+// Stored returns the bundle that the volume of the agent holds after a restart.
+// It passes the same checks as one that has just come. signature is the digest
+// of the manifest of its signature, "" if it had none.
+func (l *Loader) Stored(ctx context.Context, digest, signature string) (*Bundle, *Refusal) {
+	defer func() { l.signed = nil }()
+	return l.from(ctx, kept{l.blobs, signature}, digest)
+}
+
+func (l *Loader) from(ctx context.Context, s source, digest string) (*Bundle, *Refusal) {
+	b := &Bundle{Digest: digest, Modules: map[string]string{}, blobs: l.blobs, c: l.c}
+	r := l.load(ctx, s, b)
 	revision := ""
 	if b.Manifest != nil && bundle.ValidRevision(b.Manifest.Revision) {
 		revision = b.Manifest.Revision
@@ -368,6 +381,10 @@ func (l *Loader) part(ctx context.Context, s source, b *Bundle, p ocilayout.Part
 // anything else of the bundle is read.
 func (l *Loader) signature(ctx context.Context, s source, b *Bundle) *Refusal {
 	b.parts = append(b.parts, b.Digest)
+	class := "bundle"
+	if _, ok := s.(kept); ok {
+		class = "state"
+	}
 	if l.skipped != nil {
 		b.Warnings = append(b.Warnings, l.skipped)
 		return nil
@@ -381,7 +398,10 @@ func (l *Loader) signature(ctx context.Context, s source, b *Bundle) *Refusal {
 		case p == nil && l.class.Mode == "off":
 			return nil
 		case p == nil:
-			l.report.Signature("bundle", status.Valid)
+			l.report.Signature(class, status.Valid)
+			if class == "state" {
+				return nil // the volume has them already, and may be full
+			}
 			for _, n := range []note{notes.manifest, notes.data} {
 				if err := l.blobs.Put(n.digest, files.Bytes(n.content)); err != nil {
 					return l.failed(s, err, "", "", "")
@@ -400,7 +420,7 @@ func (l *Loader) signature(ctx context.Context, s source, b *Bundle) *Refusal {
 			if p.Checked == 0 {
 				result = status.Missing
 			}
-			l.report.Signature("bundle", result)
+			l.report.Signature(class, result)
 			if p.Refused {
 				return refusal(Later, status.Signature, "%s", p.Text)
 			}
@@ -521,7 +541,7 @@ func (l *Loader) modules(ctx context.Context, s source, b *Bundle) *Refusal {
 	}
 	for _, a := range b.Manifest.Artifacts {
 		from, what := s, fmt.Sprintf("the module %s from %q", bundle.Short(a.Name), bundle.Short(a.Image))
-		if l.c.Bundle.Layout == "" {
+		if _, ok := s.(remote); ok {
 			name := imageref.Repository(a.Image)
 			if len(name) > maxName {
 				return refusal(Never, status.Artifact, "%s: its name has more than %d bytes", what, maxName)
