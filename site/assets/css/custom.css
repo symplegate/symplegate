@@ -15,17 +15,19 @@
   white-space: nowrap;
 }
 
-/* The tables of the shortcodes options and fields. On a wide screen a name
-   stays on one line and the description gets room; a table wider than the
-   page scrolls inside its box, as Hextra sets it. */
+/* The tables of the shortcodes options, fields and findings. On a wide
+   screen a name stays on one line and the description gets room; a table
+   wider than the page scrolls inside its box, as Hextra sets it. */
 .gwr-options td:first-child,
 .gwr-options td:nth-child(2),
-.gwr-fields td:first-child code {
+.gwr-fields td:first-child code,
+.gwr-findings td:first-child {
   white-space: nowrap;
 }
 
 .gwr-options td:last-child,
-.gwr-fields td:last-child {
+.gwr-fields td:last-child,
+.gwr-findings td:last-child {
   min-width: 12rem;
 }
 
@@ -34,35 +36,46 @@
    so nothing scrolls sideways. The cells keep Hextra's borders and colors. */
 @media (max-width: 767px) {
   .gwr-options :is(table, tbody, tr, td),
-  .gwr-fields :is(table, tbody, tr, td) {
+  .gwr-fields :is(table, tbody, tr, td),
+  .gwr-findings :is(table, tbody, tr, td) {
     display: block;
   }
 
   .gwr-options thead,
   .gwr-fields thead,
+  .gwr-findings thead,
   .gwr-options td:empty,
   .gwr-fields td:empty {
     display: none;
   }
 
   .gwr-options tr,
-  .gwr-fields tr {
+  .gwr-fields tr,
+  .gwr-findings tr {
     border: 0;
   }
 
   .gwr-options tr + tr,
-  .gwr-fields tr + tr {
+  .gwr-fields tr + tr,
+  .gwr-findings tr + tr {
     margin-top: 0.75rem;
   }
 
   .gwr-options td + td,
-  .gwr-fields td + td {
+  .gwr-fields td + td,
+  .gwr-findings td + td {
     border-top: 0;
   }
 
   .gwr-options td:last-child,
-  .gwr-fields td:last-child {
+  .gwr-fields td:last-child,
+  .gwr-findings td:last-child {
     min-width: 0;
+  }
+
+  .gwr-findings td:nth-child(2)::before {
+    content: "Severity: ";
+    font-weight: 600;
   }
 
   .gwr-options td:nth-child(2)::before,

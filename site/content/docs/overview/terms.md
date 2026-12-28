@@ -112,7 +112,7 @@ A name that a policy provides to the policies after it, such as `client-identity
 
 ## Finding
 
-A problem that gwr reports: a code such as `CONTRACT_PLAN`, a severity, the file, line and column, and a message. gwr validate reports every finding in one run. See [Fix validation findings](/docs/guides/api-teams/fix-findings/).
+A problem that gwr reports: a code such as `CONTRACT_PLAN`, a severity, the file, line and column, and a message. gwr validate reports every finding in one run. See [Fix validation findings](/docs/guides/api-teams/fix-findings/) and [Findings](/reference/findings/), which lists every code.
 
 ## Gateway
 

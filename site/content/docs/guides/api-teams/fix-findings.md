@@ -28,7 +28,7 @@ Each line is one finding. In the first one:
 - `groups/billing/contracts/sales/orders/orders-app.invoices.yaml` is the file, written from the path you named with `--source`.
 - `6:9` is the line and the column of the value at fault.
 - `error` is the severity: `error`, `warning` or `info`.
-- `CONTRACT_PLAN` is the code of the rule.
+- `CONTRACT_PLAN` is the code of the rule. [Findings](/reference/findings/#CONTRACT_PLAN) says what each code means.
 - The rest is the message. It names fields by their path, such as `apis.invoices.plans.gold.rateLimit.per`.
 
 A finding that gwr checks per environment ends with the environments where it occurs, such as `(in prod)` or `(in prod, test)`. Findings about the policies of a route are among them. So are findings that occur only once gwr merges an override.

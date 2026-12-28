@@ -1,0 +1,29 @@
+{{- /*
+  Shows every finding code as a table: code, severity and meaning, sorted by
+  code, each row with the code as its id, so that #CONTRACT_PLAN leads to it:
+
+    {{< findings >}}
+
+  The data is data/findings/codes.yaml, which make site-data writes from the
+  registry of codes in internal/finding. Without it the build fails.
+*/ -}}
+{{- $codes := index (site.Data.findings | default dict) "codes" -}}
+{{- if not $codes -}}
+  {{- errorf "findings: there is no data/findings/codes.yaml; run make site-data (%s)" .Position -}}
+{{- end -}}
+<div class="gwr-findings">
+<table>
+  <thead>
+    <tr><th>Code</th><th>Severity</th><th>Meaning</th></tr>
+  </thead>
+  <tbody>
+    {{- range $row := $codes }}
+    <tr id="{{ $row.code }}">
+      <td><code>{{ $row.code }}</code></td>
+      <td>{{ $row.severity }}{{ with $row.lower }}; {{ . }} {{ $.Page.RenderString $row.when }}{{ end }}</td>
+      <td>{{ $.Page.RenderString $row.meaning }}</td>
+    </tr>
+    {{- end }}
+  </tbody>
+</table>
+</div>
