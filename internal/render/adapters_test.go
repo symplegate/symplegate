@@ -19,11 +19,11 @@ import (
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
-// Whatever the schema of an adapter accepts can be built, and the messages
-// follow the rules of Envoy's API.
 // testCodeConfig marks the problems of the config checks below.
 var testCodeConfig = finding.Define("TEST_CONFIG", finding.Error, "A test code.")
 
+// Whatever the schema of an adapter accepts can be built, and the messages
+// follow the rules of Envoy's API.
 func TestAcceptedConfigsBuild(t *testing.T) {
 	r := rand.New(rand.NewPCG(7, 8))
 	durations := []string{"", "", "1s", "0s", "007m", "99999h", "100000s", "100ms", "1d", "5m"}

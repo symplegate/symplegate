@@ -15,7 +15,7 @@ import (
 // The codes of the rules on bindings (spec 002, Bindings and definitions).
 var (
 	codeBindingEmpty         = finding.Define("BINDING_EMPTY", finding.Error, "A binding requires, forbids and moves no policy.")
-	codeBindingPhase         = finding.Define("BINDING_PHASE", finding.Error, "A platform binding puts a policy into a phase or a direction that the policy does not have.")
+	codeBindingPhase         = finding.Define("BINDING_PHASE", finding.Error, "A platform binding sets a phase that does not exist for a direction of the policy, or names a direction that the policy does not have.")
 	codeBindingOneOfCategory = finding.Define("BINDING_ONEOF_CATEGORY", finding.Error, "A binding requires a category but lists a policy of another category under `oneOf`.")
 	codeBindingNoMatch       = finding.Define("BINDING_NO_MATCH", finding.Warning, "A binding matches no API in any of its environments, or its selector names a group that does not exist.")
 )

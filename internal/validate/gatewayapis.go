@@ -19,13 +19,13 @@ import (
 // The codes of the rules on the APIs behind a gateway (spec 003, Selecting
 // the APIs and Findings, and spec 011, Findings).
 var (
-	codeGatewayGroupNotListed = finding.Define("GATEWAY_GROUP_NOT_LISTED", finding.Error, "A gateway's selector matches an API, but its `apis.groups` does not list the group of the API.")
+	codeGatewayGroupNotListed = finding.Define("GATEWAY_GROUP_NOT_LISTED", finding.Error, "A gateway's selector matches an API, but its `apis.groups` lists neither the group of the API nor a group above it.")
 	codeGatewayAPIUnserved    = finding.Define("GATEWAY_API_UNSERVED", finding.Warning, "No gateway selects the API in any environment.")
 	codeGatewayBundleMissing  = finding.Define("GATEWAY_BUNDLE_MISSING", finding.Error, "A gateway serves an API that none of its bundles contains.")
 	codeGatewayBundleOverlap  = finding.Define("GATEWAY_BUNDLE_OVERLAP", finding.Warning, "The APIs of a group are in several bundles of one gateway.")
-	codeGatewayServiceMissing = finding.Define("GATEWAY_SERVICE_MISSING", finding.Error, "An API uses a policy whose service does not run in the gateway's pods.")
-	codeGatewaySource         = finding.Define("GATEWAY_SOURCE", finding.Error, "An API uses a Wasm module from a repository that the gateway's agent may not load from.")
-	codeRenderConfigSize      = finding.Define("RENDER_CONFIG_SIZE", finding.Error, "The settings that a gateway passes to a policy that runs as a service are longer than 16 KiB.")
+	codeGatewayServiceMissing = finding.Define("GATEWAY_SERVICE_MISSING", finding.Error, "An API uses a policy whose service has a `local` block but does not run in the pods of its bundle.")
+	codeGatewaySource         = finding.Define("GATEWAY_SOURCE", finding.Error, "An API uses a Wasm module from outside the repository of its bundle and `bundle.allowedSources`, so the agent would refuse it.")
+	codeRenderConfigSize      = finding.Define("RENDER_CONFIG_SIZE", finding.Error, "The document that a gateway passes to a policy that runs as a service is longer than 16 KiB, for example because of large settings or many contracts.")
 	codeRenderServiceBudget   = finding.Define("RENDER_SERVICE_BUDGET", finding.Error, "A route lets through larger request bodies than the service of a policy that reads them can hold.")
 )
 

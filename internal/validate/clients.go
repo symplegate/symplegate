@@ -10,7 +10,7 @@ import (
 
 var (
 	codeClientIDDuplicate       = finding.Define("CLIENT_ID_DUPLICATE", finding.Error, "Two clients have the same client ID.")
-	codeClientCredentialVersion = finding.Define("CLIENT_CREDENTIAL_VERSION", finding.Error, "The credential version of a client is below 1, or is set in an environment whose secret store has no versions.")
+	codeClientCredentialVersion = finding.Define("CLIENT_CREDENTIAL_VERSION", finding.Error, "The credential version of a client is below 1, or is set for an environment whose secret store has no versions.")
 )
 
 // occurrence is one side of a finding that involves two resources: the node

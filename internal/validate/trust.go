@@ -15,9 +15,9 @@ import (
 // The codes of the rules on an environment's trust (spec 001, Trust; spec
 // 007). TRUST_ROOT_MISSING belongs to the rules on files.
 var (
-	codeTrustSignerInvalid   = finding.Define("TRUST_SIGNER_INVALID", finding.Error, "A signer in an environment's `trust` has an invalid key, subject or name.")
+	codeTrustSignerInvalid   = finding.Define("TRUST_SIGNER_INVALID", finding.Error, "A signer in an environment's `trust` has a wrong key or subject, such as both or neither of `publicKey` and `keyless`, or it has the name of another signer.")
 	codeTrustSignerUnknown   = finding.Define("TRUST_SIGNER_UNKNOWN", finding.Error, "A class under `trust.verify` names a signer that `trust.signers` does not define.")
-	codeTrustSignersMissing  = finding.Define("TRUST_SIGNERS_MISSING", finding.Error, "A class under `trust.verify` checks signatures but lists no signer.")
+	codeTrustSignersMissing  = finding.Define("TRUST_SIGNERS_MISSING", finding.Error, "A class under `trust.verify` asks for signatures but lists no signer.")
 	codeTrustSignerUnused    = finding.Define("TRUST_SIGNER_UNUSED", finding.Warning, "No class under `trust.verify` lists the signer.")
 	codeTrustClassUnverified = finding.Define("TRUST_CLASS_UNVERIFIED", finding.Warning, "A class under `trust.verify` asks for signatures that nothing in this release of gwr checks.")
 )

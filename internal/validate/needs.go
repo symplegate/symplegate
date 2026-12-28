@@ -10,7 +10,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
-var codeDefNeeds = finding.Define("DEF_NEEDS", finding.Error, "The `needs` of a policy definition list something that its type or directions do not allow, or lack the headers of a direction it runs in.")
+var codeDefNeeds = finding.Define("DEF_NEEDS", finding.Error, "An item of `needs` does not fit its policy definition, such as `requestBody` without `reads-body`, or an `extProc` definition lacks the headers of a direction it runs in.")
 
 // needsOf are the values of needs by the type of the implementation (spec
 // 003, Custom policies).

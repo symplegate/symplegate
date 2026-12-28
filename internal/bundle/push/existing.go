@@ -13,7 +13,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/registry"
 )
 
-var codeInvalid = finding.Define("PUSH_SIGNATURE_INVALID", finding.Error, "The bundle has no valid signature from a signer that its environment trusts.",
+var codeInvalid = finding.Define("PUSH_SIGNATURE_INVALID", finding.Error, "The bundle has no valid signature from a signer that its environment lists under `trust.verify.bundle`, or the registry does not give its signatures and the mode is `warn`.",
 	finding.Lower{Severity: finding.Warning, When: "if `trust.verify.bundle.mode` is `warn`"})
 
 // Mismatch says why a tag cannot be used, as a reason next to those of

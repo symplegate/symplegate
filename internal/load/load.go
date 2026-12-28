@@ -18,11 +18,11 @@ import (
 
 // The codes of the load stage (spec 001, Loading and schema; Groups).
 var (
-	CodeLoadYAML      = finding.Define("LOAD_YAML", finding.Error, "A file is no valid YAML, uses YAML that gwr does not accept, such as anchors, or holds no document.")
+	CodeLoadYAML      = finding.Define("LOAD_YAML", finding.Error, "A file of resources is no valid YAML, uses YAML that gwr does not accept, such as anchors, or holds no document although an input or `-f` names it.")
 	CodeLoadName      = finding.Define("LOAD_NAME", finding.Error, "A name breaks the rules for names, or the name of an environment ends like the tag of a bundle.")
 	CodeLoadDuplicate = finding.Define("LOAD_DUPLICATE", finding.Error, "Two resources among the inputs have the same identity.")
-	CodeSourceKind    = finding.Define("SOURCE_KIND", finding.Error, "A source holds a platform resource, which gwr reads only from a platform input.")
-	CodeSourceGroup   = finding.Define("SOURCE_GROUP", finding.Error, "A bound source holds a resource of a group outside the group it is bound to.")
+	CodeSourceKind    = finding.Define("SOURCE_KIND", finding.Error, "A source holds a platform resource, which gwr accepts only from a platform input.")
+	CodeSourceGroup   = finding.Define("SOURCE_GROUP", finding.Error, "A bound source holds a resource of a group that is neither the group of the source nor below it.")
 	CodeGroupMissing  = finding.Define("GROUP_MISSING", finding.Error, "The group above a group, or the group of an override, has no `group.yaml` among the inputs.")
 	CodeGroupSegment  = finding.Define("GROUP_SEGMENT", finding.Error, "A segment of a group path contains `--`.")
 	CodeGroupDepth    = finding.Define("GROUP_DEPTH", finding.Error, "A group path has more than four segments.")

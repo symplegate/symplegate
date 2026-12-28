@@ -20,7 +20,7 @@ var (
 	codeExemptionWildcard       = finding.Define("EXEMPTION_WILDCARD", finding.Error, "An exemption uses `*` in its API, client or route path instead of naming one.")
 	codeExemptionReplacement    = finding.Define("EXEMPTION_REPLACEMENT", finding.Error, "An exemption with `mode: replace` has no `replacement`, or an exemption with another mode has one.")
 	codeExemptionExpired        = finding.Define("EXEMPTION_EXPIRED", finding.Warning, "An exemption has expired and no longer applies.")
-	codeExemptionExpiring       = finding.Define("EXEMPTION_EXPIRING", finding.Warning, "An exemption expires within 30 days of the reference date.")
+	codeExemptionExpiring       = finding.Define("EXEMPTION_EXPIRING", finding.Warning, "An exemption expires on the reference date or in the 30 days after it.")
 )
 
 // The codes of spec 002, Exemptions, that are judged here: the first one

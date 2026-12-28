@@ -16,7 +16,7 @@ var (
 	codeVersionConflict = finding.Define("RESOLVE_VERSION_CONFLICT", finding.Error, "The policy entries of one instance resolve to different policy definitions or versions.")
 	codeLocked          = finding.Define("RESOLVE_LOCKED", finding.Error, "A lower level changes a locked setting that a higher level set.")
 	codeLoosened        = finding.Define("RESOLVE_LOOSENED", finding.Error, "A lower level makes a setting less strict than a higher level set it.")
-	codeConflict        = finding.Define("RESOLVE_CONFLICT", finding.Error, "Two entries on the same level set different values for one setting of a policy, or two platform bindings set different phases for it.")
+	codeConflict        = finding.Define("RESOLVE_CONFLICT", finding.Error, "Entries on the same level set one setting to values that gwr cannot merge, or platform bindings set different phases for one policy.")
 	codeConfig          = finding.Define("RESOLVE_CONFIG", finding.Error, "The merged settings of a policy on a route break the rules of its definition, for example a required setting is missing.")
 	codeDropRequired    = finding.Define("RESOLVE_DROP_REQUIRED", finding.Error, "A route drops a policy that a binding requires.")
 	codeDropUnknown     = finding.Define("RESOLVE_DROP_UNKNOWN", finding.Error, "A route drops a policy that neither its API nor a binding has.")
@@ -25,7 +25,7 @@ var (
 	codeRequireForbid    = finding.Define("RESOLVE_REQUIRE_FORBID_CONFLICT", finding.Error, "A binding requires a policy that the same or another binding forbids.")
 	codeAllowExpired     = finding.Define("RESOLVE_ALLOW_EXPIRED", finding.Warning, "An exemption that allowed a forbidden policy has expired, so gwr leaves the policy entry out.")
 	codeRequirementUnmet = finding.Define("RESOLVE_REQUIREMENT_UNMET", finding.Error, "A route has none of the policies that a binding requires for a category.")
-	codeDependency       = finding.Define("RESOLVE_DEPENDENCY", finding.Error, "A policy needs a fact that no earlier policy on the request provides.")
+	codeDependency       = finding.Define("RESOLVE_DEPENDENCY", finding.Error, "A policy requires a fact that no earlier policy on the request provides.")
 	codeUnenforced       = finding.Define("RESOLVE_CONTRACTS_UNENFORCED", finding.Warning, "An API offers plans, but on a route no policy provides `client-identity`, so contracts grant nothing and plans limit nothing.")
 )
 

@@ -13,7 +13,7 @@ import (
 // The codes of the exemptions that depend on the route chains of an API
 // (spec 002, Exemptions).
 var (
-	codeNotExemptible = finding.Define("EXEMPTION_NOT_EXEMPTIBLE", finding.Error, "An exemption applies to a binding that allows no exemptions.")
+	codeNotExemptible = finding.Define("EXEMPTION_NOT_EXEMPTIBLE", finding.Error, "An exemption would cover a binding with `exemptible: false`.")
 	codeDirection     = finding.Define("EXEMPTION_DIRECTION", finding.Error, "The replacement in an exemption lacks a direction of the policy it replaces.")
 	codeRouteNotFound = finding.Define("EXEMPTION_ROUTE_NOT_FOUND", finding.Error, "An exemption names a route that its API does not have.")
 )

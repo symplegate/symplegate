@@ -180,8 +180,8 @@ func listOf(noun string, names []string) string {
 // The codes that only gwr render reports, because they need the finished
 // bundle.
 var (
-	codeRenderSubscriptions = finding.Define("RENDER_SUBSCRIPTIONS", finding.Error, "The bundle has more files for Envoy to watch than `envoy.maxSubscriptions` of the gateway allows.")
-	codeBundleSize          = finding.Define("BUNDLE_SIZE", finding.Error, "The bundle has more than 64 MiB of files, or more than 10000 files, which the agent refuses.")
+	codeRenderSubscriptions = finding.Define("RENDER_SUBSCRIPTIONS", finding.Error, "Envoy has to watch more files of the bundle at once than `envoy.maxSubscriptions` of the gateway allows, 60 by default.")
+	codeBundleSize          = finding.Define("BUNDLE_SIZE", finding.Error, "The bundle has more than 64 MiB of files, or more than 10000 files, the most that the agent accepts by default.")
 	codeBundleAgentVersion  = finding.Define("BUNDLE_AGENT_VERSION", finding.Error, "The bundle needs a newer agent than the version in the gateway's `agent.image`.")
 	codeBundleAgentBehind   = finding.Define("BUNDLE_AGENT_BEHIND", finding.Warning, "The agent in the gateway's `agent.image` is older than this gwr.")
 )

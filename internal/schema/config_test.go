@@ -33,8 +33,9 @@ func lines(vs []Violation) []string {
 var (
 	testCodeConfig     = finding.Define("POLICY_CONFIG", finding.Error, "A test code; validate, which defines it, is not linked here.")
 	testCodeCredential = CodeCredentialLiteral
-	// The codes of TestCheckProperty: CONTRACT_OVERRIDE, and a code of its
-	// own for credentials, so that a test can tell the two apart.
+	// The codes of the checks of a contract's overrides: CONTRACT_OVERRIDE,
+	// and a code of its own for credentials, so that a test can tell the two
+	// apart.
 	testCodeOverride           = finding.Define("CONTRACT_OVERRIDE", finding.Error, "A test code; validate, which defines it, is not linked here.")
 	testCodeCredentialOverride = finding.Define("CREDENTIAL", finding.Error, "A test code.")
 )

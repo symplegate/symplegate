@@ -19,9 +19,9 @@ var (
 	codeContractEnvironment     = finding.Define("CONTRACT_ENVIRONMENT", finding.Error, "A contract lists an environment that does not exist.")
 	codeContractAPIEnvironment  = finding.Define("CONTRACT_API_ENVIRONMENT", finding.Error, "A contract lists an environment in which its API does not exist.")
 	codeContractSuspendedReason = finding.Define("CONTRACT_SUSPENDED_REASON", finding.Error, "A suspended contract has no `reason`.")
-	codeContractOverride        = finding.Define("CONTRACT_OVERRIDE", finding.Error, "A contract's `overrides` hold a setting that the `gwr-rate-limit` definition does not declare, or give the client a rate limit that the definition does not accept.")
+	codeContractOverride        = finding.Define("CONTRACT_OVERRIDE", finding.Error, "A contract's `overrides` hold a setting that the `gwr-rate-limit` definition does not declare, or the definition does not accept the rate limit that results for the client.")
 	codeContractExpired         = finding.Define("CONTRACT_EXPIRED", finding.Warning, "A contract has expired and grants no access.")
-	codeContractExpiring        = finding.Define("CONTRACT_EXPIRING", finding.Warning, "A contract expires within 30 days of the reference date.")
+	codeContractExpiring        = finding.Define("CONTRACT_EXPIRING", finding.Warning, "A contract expires on the reference date or in the 30 days after it.")
 )
 
 // contractPlan reports a contract whose plan does not exist in its API. It

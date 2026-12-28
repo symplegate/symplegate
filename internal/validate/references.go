@@ -13,8 +13,8 @@ import (
 // The codes of the rules on references (spec 001, References).
 var (
 	codeRefNotFound   = finding.Define("REF_NOT_FOUND", finding.Error, "A reference names something that does not exist, such as a group, an API, an environment or a policy definition.")
-	codeRefCrossGroup = finding.Define("REF_CROSS_GROUP", finding.Error, "A reference reaches into another group with `<group-path>:<name>`, which only a contract and the scope of an exemption may do.")
-	codeRefVersion    = finding.Define("REF_VERSION", finding.Error, "A reference asks for a version of a policy definition that does not exist.")
+	codeRefCrossGroup = finding.Define("REF_CROSS_GROUP", finding.Error, "A reference has the form `<group-path>:<name>`, which only a contract and the `scope` of an exemption may use.")
+	codeRefVersion    = finding.Define("REF_VERSION", finding.Error, "A reference names a policy definition that exists, but no version of it matches.")
 	codeRefForm       = finding.Define("REF_FORM", finding.Error, "A reference has a form that its field does not allow, such as a version where only a name may stand.")
 )
 

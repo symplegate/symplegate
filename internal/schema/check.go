@@ -22,7 +22,7 @@ var CodeSchema = finding.Define("SCHEMA", finding.Error, "A resource breaks the 
 // CodeDefSchemaInvalid is the finding of a configSchema that is no valid
 // JSON Schema of draft 2020-12, refers outside itself or uses an extension
 // wrongly (spec 001, Policies and definitions).
-var CodeDefSchemaInvalid = finding.Define("DEF_SCHEMA_INVALID", finding.Error, "The `configSchema` of a policy definition is no valid JSON Schema, or uses an extension wrongly.")
+var CodeDefSchemaInvalid = finding.Define("DEF_SCHEMA_INVALID", finding.Error, "The `configSchema` of a policy definition is no valid JSON Schema of draft 2020-12, holds an unknown keyword, refers outside itself, or uses an extension wrongly.")
 
 // Violation is a SCHEMA finding and the instance location it is about: map
 // keys and list indexes, one token each, from the root of the document. The

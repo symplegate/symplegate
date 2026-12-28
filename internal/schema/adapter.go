@@ -19,7 +19,7 @@ import (
 // does not fit it (spec 003, Adapters).
 var (
 	CodeDefAdapterUnknown = finding.Define("DEF_ADAPTER_UNKNOWN", finding.Error, "A policy definition names a filter that gwr does not know, or the type `extAuthz`, which gwr cannot render.")
-	CodeDefAdapterSchema  = finding.Define("DEF_ADAPTER_SCHEMA", finding.Error, "The settings or directions of a policy definition do not fit the filter or type that carries it out.")
+	CodeDefAdapterSchema  = finding.Define("DEF_ADAPTER_SCHEMA", finding.Error, "A policy definition does not fit the filter or type that carries it out, for example in its settings or directions.")
 	// A credential in a policy that must not receive one (spec 003,
 	// Placeholders).
 	CodeRenderCredentialTarget = finding.Define("RENDER_CREDENTIAL_TARGET", finding.Error, "A policy definition of type `extProc` marks a setting as a credential, but a policy of this type receives no credentials.")

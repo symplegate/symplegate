@@ -17,7 +17,7 @@ import (
 var (
 	// CodeLabelReserved is also the code of an API that sets a built-in
 	// label.
-	CodeLabelReserved  = finding.Define("LABEL_RESERVED", finding.Error, "A label key in an API or a selector starts with `gatewright.org/`, which gwr keeps for its built-in labels.")
+	CodeLabelReserved  = finding.Define("LABEL_RESERVED", finding.Error, "A label key of an API starts with `gatewright.org/`, or a selector names a key with this prefix that is no built-in label.")
 	CodeSelectorSyntax = finding.Define("SELECTOR_SYNTAX", finding.Error, "An expression in a selector has a form that gwr does not accept.")
 	CodeSelectorValue  = finding.Define("SELECTOR_VALUE", finding.Error, "A selector names a label value that the label definition does not allow.")
 )

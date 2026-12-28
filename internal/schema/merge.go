@@ -17,8 +17,8 @@ import (
 // configSchema has merge problems, and to skip the findings about
 // credentials.
 var (
-	CodeDefMerge          = finding.Define("DEF_MERGE", finding.Error, "A policy definition's `configSchema` uses `x-merge` or `x-from` where merging does not follow it or on a type it does not fit, or gives one setting contradicting rules.")
-	CodeCredentialLiteral = finding.Define("POLICY_CREDENTIAL_LITERAL", finding.Error, "A setting marked as a credential holds a value instead of a `{ credential: <path> }` reference to the secret store.")
+	CodeDefMerge          = finding.Define("DEF_MERGE", finding.Error, "The `configSchema` of a policy definition breaks a rule of merging, such as `x-merge` on a type it does not fit, `x-merge` or `x-from` where merging does not read it, or two parts that contradict each other for one setting.")
+	CodeCredentialLiteral = finding.Define("POLICY_CREDENTIAL_LITERAL", finding.Error, "A setting marked as a credential holds a value instead of `{ credential: <path> }`, a path in the secret store.")
 )
 
 // How merging reads a configSchema (spec 002, Where the keywords are found).

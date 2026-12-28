@@ -60,7 +60,8 @@ var defined = map[Code]rule{}
 // in Markdown for users, and returns it. lower names at most one condition
 // under which the code has a lower severity. A package that reports
 // findings defines each of its codes once, in a package-level variable.
-// Defining a code twice, or without a meaning, panics.
+// Defining a code twice, without a severity or a meaning, or with a lower
+// severity that is not lower or has no condition, panics.
 func Define(name string, severity Severity, meaning string, lower ...Lower) Code {
 	c := Code(name)
 	if _, ok := defined[c]; ok {
@@ -98,7 +99,8 @@ func (c Code) lookup() rule {
 	return r
 }
 
-// Severity is the severity of every finding of the code.
+// Severity is the severity of the code. A finding of a code with a Lower
+// has the lower severity while the condition of the Lower holds.
 func (c Code) Severity() Severity { return c.lookup().severity }
 
 // Meaning says in one sentence what the code means.
