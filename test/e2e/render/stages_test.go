@@ -315,7 +315,7 @@ func TestStartRefused(t *testing.T) {
 		g.boot()
 		refusal := (*source.Refusal)(nil)
 		g.eventually("the agent sees that Envoy refuses "+c.file, func() bool {
-			settled, err := g.agent.engine.Settle(t.Context(), next, nil)
+			settled, err := g.settle(next)
 			if settled {
 				t.Fatalf("%s is confirmed", c.file)
 			}

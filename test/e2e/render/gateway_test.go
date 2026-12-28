@@ -341,7 +341,7 @@ func (g *gateway) launch() {
 	g.t.Helper()
 	g.boot()
 	g.eventually("Envoy confirms the files", func() bool {
-		settled, err := g.agent.engine.Settle(g.t.Context(), g.agent.applied, nil)
+		settled, err := g.settle(g.agent.applied)
 		if err != nil {
 			g.t.Fatal(err)
 		}

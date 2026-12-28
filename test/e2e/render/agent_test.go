@@ -178,6 +178,17 @@ func (g *gateway) write(date string) {
 	g.agent.applied = next
 }
 
+// settle asks Envoy once for the files that lie there. Like the loop of the agent,
+// a test asks again if Envoy does not answer: it compiles the modules first, and
+// that takes a slow machine more than 5 seconds.
+func (g *gateway) settle(next *apply.Target) (settled bool, err error) {
+	settled, err = g.agent.engine.Settle(g.t.Context(), next, nil)
+	if refusal := (*source.Refusal)(nil); errors.As(err, &refusal) && refusal.Again == source.Soon {
+		return false, nil
+	}
+	return settled, err
+}
+
 // clean removes what is no longer in force. The drain time is over.
 func (g *gateway) clean() {
 	g.t.Helper()
