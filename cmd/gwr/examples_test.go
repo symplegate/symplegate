@@ -50,6 +50,9 @@ package main
 // test. Each example that pushes starts with an empty registry, which its
 // commands share in their order, and without a login of the user.
 //
+// A command fails if -run leaves out an earlier command that it needs: the
+// one whose files it starts in, and for gwr push every earlier push.
+//
 // GWR_UPDATE_GOLDEN=1 writes the .txt files and removes those of commands
 // that no longer exist. make site-data does not run this test.
 
@@ -186,17 +189,22 @@ func testExample(t *testing.T, dir string) {
 	if slices.ContainsFunc(commands, func(c exampleCommand) bool { return c.args[0] == "push" }) {
 		serveExampleRegistry(t)
 	}
-	// left holds the files that each command left, once it passed.
+	// ran holds the commands that ran, and left the files that each command
+	// left once it passed. -run can leave out a command.
+	ran := map[string]bool{}
 	left := map[string]string{}
-	for _, c := range commands {
-		from := dir
-		if c.in != "" {
-			from = left[c.in]
-		}
+	for i, c := range commands {
 		work := t.TempDir()
-		passed := t.Run(c.name, func(t *testing.T) {
-			if from == "" {
-				t.Fatalf("starts in the files that %s left, but %s failed", c.in, c.in)
+		t.Run(c.name, func(t *testing.T) {
+			ran[c.name] = true
+			if problem := notRun(commands, i, ran); problem != "" {
+				t.Fatalf("%s: run the whole example, -run 'TestSiteExamples/%s$'", problem, filepath.Base(dir))
+			}
+			from := dir
+			if c.in != "" {
+				if from = left[c.in]; from == "" {
+					t.Fatalf("starts in the files that %s left, but %s failed", c.in, c.in)
+				}
 			}
 			var got string
 			var exit int
@@ -218,11 +226,31 @@ func testExample(t *testing.T, dir string) {
 				t.Errorf("the output holds {{< or {{%%, which Hugo reads as a shortcode: the site cannot show it")
 			}
 			compareExample(t, filepath.Join(dir, c.name+".txt"), got)
+			if !t.Failed() {
+				left[c.name] = work
+			}
 		})
-		if passed {
-			left[c.name] = work
+	}
+}
+
+// notRun returns why command i of an example cannot run, because -run left
+// out an earlier command that it needs, or "". It needs the command whose
+// files it starts in, and gwr push needs every earlier push, because the
+// registry holds what that one pushed.
+func notRun(commands []exampleCommand, i int, ran map[string]bool) string {
+	c := commands[i]
+	if c.in != "" && !ran[c.in] {
+		return fmt.Sprintf("starts in the files that %s left, but %s did not run", c.in, c.in)
+	}
+	if c.args[0] != "push" {
+		return ""
+	}
+	for _, e := range commands[:i] {
+		if e.args[0] == "push" && !ran[e.name] {
+			return fmt.Sprintf("%s did not run, and the registry holds what it pushed", e.name)
 		}
 	}
+	return ""
 }
 
 // chainProblem returns what is wrong with the in of the commands of an
@@ -534,6 +562,36 @@ func TestChainProblem(t *testing.T) {
 		got := chainProblem(tt.commands)
 		if (tt.want == "") != (got == "") || !strings.Contains(got, tt.want) {
 			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestNotRun(t *testing.T) {
+	commands := []exampleCommand{
+		{name: "render", args: []string{"render", "-o", "out/", "--now", "2027-01-01"}},
+		{name: "bundle", args: []string{"bundle", "out/", "-o", "bundle/"}, in: "render"},
+		{name: "push", args: []string{"push", "bundle/", "--to", "registry.example.com/a"}, in: "bundle"},
+		{name: "list", args: []string{"gateway", "list", "--platform", "platform/"}},
+		{name: "existing", args: []string{"push", "--existing", "prod-3f2c1ab9e0d4", "--to", "registry.example.com/a"}},
+	}
+	for _, tt := range []struct {
+		i    int
+		ran  []string
+		want string
+	}{
+		{1, []string{"render", "bundle"}, ""},
+		{1, []string{"bundle"}, "starts in the files that render left, but render did not run"},
+		{2, []string{"push"}, "starts in the files that bundle left, but bundle did not run"},
+		{3, []string{"list"}, ""},
+		{4, []string{"render", "bundle", "push", "existing"}, ""},
+		{4, []string{"existing"}, "push did not run, and the registry holds what it pushed"},
+	} {
+		ran := map[string]bool{}
+		for _, name := range tt.ran {
+			ran[name] = true
+		}
+		if got := notRun(commands, tt.i, ran); got != tt.want {
+			t.Errorf("%s after %q: got %q, want %q", commands[tt.i].name, tt.ran, got, tt.want)
 		}
 	}
 }
