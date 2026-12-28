@@ -160,6 +160,13 @@ func TestDown(t *testing.T) {
 // An Envoy that ends while the request waits unread resets the connection. On
 // macOS this is a plain end.
 func TestReset(t *testing.T) {
+	// It can also end before it has the request.
+	for _, wait := range []time.Duration{50 * time.Millisecond, 0} {
+		reset(t, wait)
+	}
+}
+
+func reset(t *testing.T, wait time.Duration) {
 	e := envoytest.New(t)
 	l, err := net.Listen("unix", e.Socket)
 	if err != nil {
@@ -172,12 +179,14 @@ func TestReset(t *testing.T) {
 			if err != nil {
 				return
 			}
-			time.Sleep(50 * time.Millisecond) // the request is there by then
+			time.Sleep(wait) // after 50 ms the request is there
 			conn.Close()
 		}
 	}()
-	if _, err := New(e.Socket).Ready(t.Context()); err != ErrDown {
-		t.Error(err)
+	for range 20 {
+		if _, err := New(e.Socket).Ready(t.Context()); err != ErrDown {
+			t.Errorf("after %s: %v", wait, err)
+		}
 	}
 }
 

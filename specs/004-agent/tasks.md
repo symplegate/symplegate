@@ -33,13 +33,14 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 ## Apply
 
-- [ ] Final content: placeholder replacement, `version_info`, comparison with disk
-- [ ] Atomic file writer with `fsync` and rename
-- [ ] Stages 1 to 5 with confirmation via statistics; `AGENT_ENVOY_UNAVAILABLE`, `AGENT_ENVOY_REJECTED`, `AGENT_ENVOY_TIMEOUT`
-- [ ] Rollback in reverse order, rejected digests
-- [ ] First apply without Envoy, later confirmation
-- [ ] Wasm modules by digest in the CNCF layout; validator data under `<group-path>/@<digest>/`, never replaced in place
-- [ ] Removal of xDS files outside the effective state, and of modules and data directories that the applied bundle does not list (spec, Removals)
+- [x] Final content: placeholder replacement, `version_info`, comparison with disk
+- [x] Atomic file writer with `fsync` and rename
+- [x] Stages 1 to 5 with confirmation via statistics; `AGENT_ENVOY_UNAVAILABLE`, `AGENT_ENVOY_REJECTED`, `AGENT_ENVOY_TIMEOUT`, `AGENT_ENVOY_WARMING`, `AGENT_STORAGE`
+- [x] Rollback in the same order, from the files on the disk
+- [ ] A mark on the final files that Envoy refused, which are not tried again
+- [x] A change without Envoy, also the first one, later confirmation
+- [x] Wasm modules by digest in the CNCF layout; validator data under `<group-path>/@<digest>/`, never replaced in place
+- [x] Removal of xDS files outside the effective state, and of modules and data directories that the applied bundle does not list (spec, Removals)
 
 ## Upgrades and versions
 

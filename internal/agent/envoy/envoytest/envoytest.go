@@ -16,6 +16,7 @@ type Envoy struct {
 	// Socket is the path of the socket.
 	Socket string
 
+	listener net.Listener
 	server   *http.Server
 	mu       sync.Mutex
 	answers  map[string]http.HandlerFunc
@@ -58,7 +59,7 @@ func (e *Envoy) Start(t testing.TB) {
 	l.(*net.UnixListener).SetUnlinkOnClose(false)
 	s := &http.Server{Handler: http.HandlerFunc(e.serve)}
 	e.mu.Lock()
-	e.server = s
+	e.listener, e.server = l, s
 	e.mu.Unlock()
 	go func() { _ = s.Serve(l) }()
 }
@@ -68,6 +69,8 @@ func (e *Envoy) Stop() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.server != nil {
+		// The server may not know its listener yet.
+		_ = e.listener.Close()
 		_ = e.server.Close()
 		e.server = nil
 	}

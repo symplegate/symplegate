@@ -289,8 +289,8 @@ The agent (spec 004) applies a bundle in this order. Any failure before step 8 l
 6. Resolve every entry in `credentials`, including those that only later slices use. A missing or malformed value of format `sha256-hex-list` (a client's hash) becomes an empty list, so only that client is denied; any other missing or malformed value refuses the whole bundle (fail closed). An unreachable store never counts as missing, and neither does one that knows none of several paths: then nothing is written (decided, Andreas, 2026-12-22, the second 2026-12-28; spec 004, Missing values).
 7. Compute the effective state for the current time (see Schedule).
 8. Write files of the effective state that changed after substitution, each by atomic rename, in the stages of spec 004, so that referenced resources exist before the resources that reference them. Each stage is confirmed via Envoy's statistics before the next one starts.
-9. Remove what is not needed any more (spec 004, Stages, Removals).
-10. If Envoy rejects an update, rewrite the files of the previous state and report both digests, and at a boundary the slice.
+9. Remove what is not needed any more, once requests that began with the old files have ended (spec 004, Stages).
+10. If Envoy refuses a file in step 8, go back to the files of the previous state and report both digests, and at a boundary the slice.
 
 At every later `at` of the applied bundle, the agent runs steps 7 to 10 again with the bundle it has already verified; it fetches nothing. How it times this and what it does after a restart is defined in spec 004.
 

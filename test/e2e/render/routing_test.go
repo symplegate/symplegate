@@ -178,11 +178,17 @@ func TestStream(t *testing.T) {
 		}
 	}
 	read(5)
+	// Spec 004, criterion 4.
 	g.repo.contract("sales:web", "billing:invoices", "basic", "")
-	listeners := g.written["envoy/lds.yaml"]
+	attempts := g.ask("/stats?filter=listener_manager.lds.update_attempt")
+	var written []string
+	g.agent.engine.After = func(path string) { written = append(written, path) }
 	g.change()
-	if g.written["envoy/lds.yaml"] != listeners {
-		t.Error("a contract changes the listeners")
+	if !slices.Equal(written, []string{"envoy/rds/billing.yaml"}) {
+		t.Errorf("a contract changes %q", written)
+	}
+	if got := g.ask("/stats?filter=listener_manager.lds.update_attempt"); got != attempts || !strings.Contains(got, "update_attempt: ") {
+		t.Errorf("Envoy read the listeners: %q, %q before", got, attempts)
 	}
 	web, err := g.connect()
 	if err != nil {
@@ -211,7 +217,7 @@ func TestListenerChange(t *testing.T) {
 `)
 	const drain = 10
 	g := start(t, setup{repo: repo, backends: map[string]*backend{"invoices.internal": invoices}, drain: drain})
-	listeners := g.written["envoy/lds.yaml"]
+	listeners := g.version("envoy/lds.yaml")
 	var policies strings.Builder
 	for i := range 33 {
 		fmt.Fprintf(&policies, "        - { ref: gwr-header-mutation@1, id: h%d, config: { request: { set: { x-h%d: \"1\" } } } }\n", i, i)
@@ -220,8 +226,10 @@ func TestListenerChange(t *testing.T) {
 	answers := g.during(request{method: "POST", body: []byte("{}")}, func() {
 		g.change()
 		time.Sleep((drain + 1) * time.Second) // then the old listener is gone
+		g.clean()
+		time.Sleep(time.Second)
 	})
-	if g.written["envoy/lds.yaml"] == listeners {
+	if g.version("envoy/lds.yaml") == listeners {
 		t.Error("the listeners are the same")
 	}
 	total, changed := 0, 0

@@ -44,7 +44,7 @@ func TestWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	if err := os.WriteFile(filepath.Join(v.Dir, temporary), []byte("a longer rest"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(v.Dir, Temporary), []byte("a longer rest"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := v.Write("a/b/c.yaml", Bytes([]byte("two"))); err != nil {

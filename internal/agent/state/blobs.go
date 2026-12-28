@@ -51,7 +51,7 @@ func (b *Blobs) Size(digest string) (int64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	if !b.whole[digest] && b.layout.Download(context.Background(), digest, info.Size(), io.Discard) != nil {
+	if !b.whole[digest] && b.Copy(digest, io.Discard) != nil {
 		return 0, false
 	}
 	b.whole[digest] = true
@@ -66,6 +66,16 @@ func (b *Blobs) Put(digest string, content func(io.Writer) error) error {
 	}
 	b.whole[digest] = true
 	return nil
+}
+
+// Copy writes a part to w, and fails at the end if it is damaged. An error of w
+// comes back as it is.
+func (b *Blobs) Copy(digest string, w io.Writer) error {
+	info, err := os.Stat(b.path(digest))
+	if err != nil {
+		return err
+	}
+	return b.layout.Download(context.Background(), digest, info.Size(), w)
 }
 
 // Open returns the content of a part.

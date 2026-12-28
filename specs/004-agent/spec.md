@@ -144,7 +144,7 @@ status:                          # V1, optional
 | `limits` | no | `bundleBytes` (default 64 MiB) is the sum of the contents of all files in the layer after unpacking, without the headers of the archive, `files` (10000) their number, `wasmBytes` (32 MiB) the size of one module. `gwr render` reports a bundle above the defaults of the first two (`BUNDLE_SIZE`, spec 005) (decided, Andreas, 2026-12-27) |
 | `listen` | no | address of the HTTP endpoints, default `:8081` |
 | `drainListen` | no | address of `/envoy/drain` only, default `:8082`; separate so that a NetworkPolicy can close it to other pods (see Security) |
-| `drainTime` | no | default `30s`, whole seconds up to `24h`; must equal Envoy's `--drain-time-s`, which the workload renders from the same value |
+| `drainTime` | no | default `30s`, whole seconds up to `24h`, better not below `15s` (see Stages); must equal Envoy's `--drain-time-s`, which the workload renders from the same value |
 
 - **A mistake is an error.** An unknown field, a `null`, a value outside its range, `listen` equal to `drainListen`, a signer that `trust` does not define: the agent exits with `AGENT_CONFIG`. It names the first field that it cannot read, or else every value that breaks a rule, in one line. An unknown field is no sign of a newer `gwr`, because agents are upgraded first (see Upgrades and versions). `status` is unknown until status records exist (V1) (decided, Andreas, 2026-12-28).
 - **A time** is a whole number followed by `ms`, `s`, `m` or `h`, such as `30s`.
@@ -169,8 +169,8 @@ The bootstrap must not contain placeholders. The agent checks that it is a YAML 
 
 1. Read and check the configuration. On error log `AGENT_CONFIG` and exit with code 1; Kubernetes restarts the container.
 2. Write `/etc/envoy/generated/bootstrap.yaml` by atomic rename.
-3. If `/var/lib/gwr/state.json` exists, the agent container restarted while the pod kept running. Load the state; unless `verify.bundle.mode` is `off`, verify the stored bundle against its stored signature first, and if that fails report `AGENT_STATE_SIGNATURE`, discard the state and continue with step 4 (spec 007). Check the files on disk against the state (see Drift; order: see Open questions), switch to the effective time slice if a boundary passed meanwhile, and continue with Running. `/ready` returns 200 as soon as the files match.
-4. Otherwise resolve the environment tag and apply the bundle as described in First apply. The agent logs in to the secret store before its first read, so a bundle without credentials needs no store (decided, Andreas, 2026-12-28).
+3. If `/var/lib/gwr/state.json` exists, the agent container restarted while the pod kept running. Load the state; unless `verify.bundle.mode` is `off`, verify the stored bundle against its stored signature first, and if that fails report `AGENT_STATE_SIGNATURE`, discard the state and continue with step 4 (spec 007). Check the files on disk against the state (see Drift), switch to the effective time slice if a boundary passed meanwhile, and continue with Running. `/ready` returns 200 as soon as the files match.
+4. Otherwise resolve the environment tag and apply the bundle as described in If Envoy does not run. The agent logs in to the secret store before its first read, so a bundle without credentials needs no store (decided, Andreas, 2026-12-28).
 5. `/ready` returns 200. Kubernetes then starts Envoy. The validators already run: they stand before the agent in the pod, because step 4 requires their sockets (tested, spec 011).
 
 If step 4 fails, `/ready` stays 503, and the agent tries again as described in When a refused bundle is tried again. The new pod does not start; existing pods keep serving.
@@ -219,7 +219,7 @@ The load grows with the number of agents, i.e. gateways × environments × repli
 
 ### Restart of Envoy
 
-Envoy reads the bootstrap and all files again when its container restarts. It also makes its admin socket anew, so the agent notices the restart when the modification time of `admin.sock` is not the one that it saw last (tested, also for an Envoy that was killed). It then confirms all versions again as in First apply. `server.uptime` does not help: Envoy refreshes it only every 5 seconds (tested) (decided, Andreas, 2026-12-28).
+Envoy reads the bootstrap and all files again when its container restarts. It also makes its admin socket anew, so the agent notices the restart when the modification time of `admin.sock` is not the one that it saw last (tested, also for an Envoy that was killed). Once its `/ready` answers 200, the agent confirms all versions again. `server.uptime` does not help: Envoy refreshes it only every 5 seconds (tested) (decided, Andreas, 2026-12-28).
 
 ### Shutdown
 
@@ -253,14 +253,15 @@ The agent runs steps 1 to 6 of spec 005 before it writes a file for Envoy or a v
 - The bundle repository and every artifact image must match `registry.allowedSources` (`AGENT_SOURCE`). The agent checks a name before it sends a request to it. A `bundle.layout` has no repository, so only the names of its artifacts are compared (decided, Andreas, 2026-12-28).
 - The layer, every module and the number of files must stay within `limits` (`AGENT_CONTENT`). The limits apply while unpacking, so a compressed layer cannot expand beyond them (spec 005, Layout, Unpacking).
 - If the manifest and the files have several mistakes, the first one gives the code (decided, Andreas, 2026-12-28).
-- Envoy's admin socket must answer, except in First apply (`AGENT_ENVOY_UNAVAILABLE`). Without it the agent cannot confirm, so it does not start.
+- If Envoy takes the connection on its admin socket and does not answer, the change waits (`AGENT_ENVOY_UNAVAILABLE`). If nobody takes it, see If Envoy does not run.
 
 **When a refused bundle is tried again** (decided, Andreas, 2026-12-28). The tag is polled in every case, and a digest that was refused is tried anew as soon as the tag has named another one in between. The agent reports a refusal once, not with every try. Otherwise the reason decides:
 
 | Reason | Codes | Tried again |
 | --- | --- | --- |
 | the bundle and the configuration do not fit each other | `AGENT_SOURCE`, `AGENT_TARGET`, `AGENT_PARTIAL`, `AGENT_FORMAT`, `AGENT_VERSION`, `AGENT_ENVOY_VERSION`, `AGENT_CONTENT`, `AGENT_ARTIFACT` for a module in another format | never |
-| something outside the bundle is missing | `AGENT_SECRET_STORE`, `AGENT_CREDENTIAL_MISSING`, `AGENT_CREDENTIAL_MALFORMED`, `AGENT_REGISTRY` for a part of the bundle or its signatures, `AGENT_SIGNATURE`, `AGENT_ARTIFACT` for a module that is missing, `AGENT_CONTENT` or `AGENT_ARTIFACT` for a content that arrived with another digest than it was asked for, or for a manifest with more than 4 MiB, which can be the page of a proxy, `AGENT_STORAGE` | after 1 second, then after twice the time up to 5 minutes, or up to 30 seconds in a pod that has never applied a bundle; at once on `POST /sync` |
+| something outside the bundle is missing | `AGENT_SECRET_STORE`, `AGENT_CREDENTIAL_MISSING`, `AGENT_CREDENTIAL_MALFORMED`, `AGENT_REGISTRY` for a part of the bundle or its signatures, `AGENT_SIGNATURE`, `AGENT_ARTIFACT` for a module that is missing, `AGENT_CONTENT` or `AGENT_ARTIFACT` for a content that arrived with another digest than it was asked for, or for a manifest with more than 4 MiB, which can be the page of a proxy, `AGENT_STORAGE` for the volumes of the agent and the validators, `AGENT_ENVOY_TIMEOUT` | after 1 second, then after twice the time up to 5 minutes, or up to 30 seconds in a pod that has never applied a bundle; at once on `POST /sync` |
+| Envoy does not take the files | `AGENT_ENVOY_REJECTED`, `AGENT_STORAGE` for the volume of Envoy | when a credential value changes one of the files |
 | something in the pod is missing | `AGENT_SERVICE_MISSING`, `AGENT_ENVOY_UNAVAILABLE` | every 5 seconds, because looking costs no request |
 
 - These pauses do not depend on `pollInterval`. With an interval of a day, a signature that comes a minute late would otherwise wait a day.
@@ -275,33 +276,53 @@ Every xDS file in the bundle is a `DiscoveryResponse` with `resources` and witho
 
 1. replaces every placeholder with its value, also inside the JSON documents of Wasm policies (spec 005, Placeholders);
 2. sets `version_info` to `v-` followed by the first 16 hex characters of the SHA-256 of the final content without `version_info`;
-3. compares the result with the file on disk and writes it only if it differs.
+3. writes the result if the file on disk or the version that Envoy reports differs from it. The disk alone is not enough: Envoy may have refused the file, or not read it yet (tested) (decided, Andreas, 2026-12-28).
 
 The version thus depends only on what Envoy receives. A file that is the same in two bundles is not written again, and a changed credential value produces a new version without a new bundle.
 
 ### Stages
 
-The agent writes in stages, so that a resource exists before anything references it, and waits between stages until Envoy has applied the previous one.
+The agent writes in stages, so that a resource exists before anything references it. Before the next stage it waits until Envoy has confirmed the previous one and uses it.
 
-| Stage | Writes | Then waits until |
+| Stage | Writes | Then waits for |
 | --- | --- | --- |
 | 1 | Wasm modules and validator data under new paths, never overwriting an existing one | – |
-| 2 | the SDS files, then `cds.yaml` with the clusters of the new state and those of the current file whose name the new state lacks | all written versions are confirmed and `cluster_manager.warming_clusters` is 0 |
-| 3 | ECDS files, and the route files except those of stage 4 | all written versions are confirmed whose subscription already exists |
-| 4 | `lds.yaml`, then `rds/gwr---ingress.yaml`, then the route files that lose a host; each of the three steps is confirmed before the next | after `lds.yaml` also the versions still open from stage 3 are confirmed and `listener_manager.total_listeners_warming` is 0 |
-| 5 | `cds.yaml` without the kept clusters; once it is confirmed, removes files, see Removals | – |
+| 2 | the SDS files, then `cds.yaml` with the clusters of the new state and every cluster of the file on disk whose name the new state lacks | all files of the stage, and the clusters |
+| 3 | ECDS files, and the route files except those of stage 4 | all files whose subscription already exists |
+| 4 | `lds.yaml`, then `rds/gwr---ingress.yaml`, then the route files that lose a host; each of the three steps is confirmed before the next, and the last comes a second later | after `lds.yaml` also every route file and ECDS file of stage 3, whether this change wrote it or not, and the listeners |
+| 5 | at least `drainTime` after stage 4: `cds.yaml` without the kept clusters; once it is confirmed, removes files, see Removals | – |
+
+**One order for every change** (decided, Andreas, 2026-12-28). A new bundle, a time slice, a credential value, a rollback, a restart of the agent and drift all go this way. The agent compares the files that should be there with the files on the disk, and writes what differs. It can thus stop at any moment, and whatever it does next starts from the disk. In 19 scenarios it was stopped 345 times, right before, at and after every write, and then went back or on: 4.7 million requests, no wrong answer. With `cds.yaml` first, 106 of 282 stops lost requests, and in the reverse order of the stages 42 (tested).
+
+**Applied** is a bundle or a slice once stage 4 is confirmed. The agent writes its state then. Stage 5 only tidies up: if it fails, the drift check repeats it, and nothing goes back (decided, Andreas, 2026-12-28).
 
 **Removals:** stage 5 removes xDS files that are not in the effective state, Wasm modules that `artifacts` of the applied bundle does not list, and data directories that its `files` do not list. A module that only a later slice uses thus stays, because the agent fetches nothing at a boundary. `bootstrap.yaml` is never removed (decided, Andreas, 2026-12-27).
 
-- **Why this order:** routes and filter configurations reference clusters (e.g. `ext_authz`, the JWKS cluster of `jwt_authn`), clusters reference SDS secrets, listeners reference RDS and ECDS files. An HTTP filter whose ECDS configuration is missing answers `500` (documented, [extension configuration](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/extension)). Both gauges are documented ([cluster manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/upstream/cluster_manager/cluster_stats), [listener manager statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/listeners/stats)).
+- **Why this order:** routes and filter configurations reference clusters (e.g. `ext_authz`, the JWKS cluster of `jwt_authn`), clusters reference SDS secrets, listeners reference RDS and ECDS files. An HTTP filter whose ECDS configuration is missing answers `500` (documented, [extension configuration](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/extension)).
 - **Same order in spec 005:** spec 005, step 8 of "Applying a bundle", uses these stages; this section adds what the agent waits for.
 - **ECDS** is part of the bundle format, but the renderer generates no such files at present (spec 003).
 - **New subscriptions:** an RDS or ECDS file of a new HCM has no subscription until LDS references it. Its version is confirmed in stage 4.
 - **SDS files come before `cds.yaml`,** because Envoy refuses a cluster whose SDS file does not exist and does not try again when the file appears (tested). A new SDS file has no subscription until `cds.yaml` names it, so both are confirmed together (decided, Andreas, 2026-12-27).
-- **Removed clusters go last.** If the route file of a group that stays gets another name (spec 003, Slot count), the agent waits `drainTime` after the confirmation of `lds.yaml` before stage 5: until then, requests on connections to the old listener use the old route file with its clusters, modules and data. A route in use thus never points to a cluster that is already gone (tested) (decided, Andreas, 2026-12-27). This concerns hosts that stay as well: an API that moves to another group and a local service with a new release get clusters with new names. If nothing is kept, stage 5 writes no `cds.yaml`. Requests that still run on a removed cluster end normally (tested) (decided, Andreas, 2026-12-27). A changed upstream changes a cluster instead of replacing it, because its name stays the same (spec 003).
-- **Listeners need no such rule.** Envoy lets the listener of a removed group take requests until `drainTime` is over (tested), and `rds/gwr---ingress.yaml` follows in the same stage. A request that still runs then is cut (decided, Andreas, 2026-12-27).
-- **Order of the route files:** `rds/gwr---ingress.yaml` sends each host to its group. It is written once every listener it points to is confirmed. A route file loses a host if its current version has a domain that the new one does not have; it is written after `rds/gwr---ingress.yaml`. So a group can serve a host before requests reach it, and does so until they go elsewhere. A host that is served before and after a change is thus served all the time, also if its API moves to another group or its group gets another name, and an API that is gone changes from its answers to `410` directly (tested). In two cases requests can get `404 unknown_host` for a moment, until the next file is confirmed (tested): an API moves to a group that loses another host in the same change, or a host leaves a group whose slot count changes in the same change (spec 003, Slot count), also after a sunset. If the host, port or path of an `upstream` changes, requests reach the new backend with the path and the `Host` of the old one from the moment Envoy takes over `cds.yaml` until the route file is confirmed (tested). A team that wants to avoid the two `404` cases makes the two changes one after the other; for a changed `upstream`, the new backend accepts the old path and `Host` during the change (decided, Andreas, 2026-12-27).
+- **Removed clusters go last.** A route in use thus never points to a cluster that is already gone (tested) (decided, Andreas, 2026-12-27). This concerns hosts that stay as well: an API that moves to another group and a local service with a new release get clusters with new names. A changed upstream changes a cluster instead of replacing it, because its name stays the same (spec 003). If nothing is kept, stage 5 writes no `cds.yaml`.
+- **A kept cluster can be a refused one.** It can come from a bundle that Envoy never took, for example because the agent stopped at that moment or because it was the first one of the pod. Envoy then refuses the whole `cds.yaml`, also that of a good bundle (tested). So the agent writes the file once more. In a change it keeps only the clusters of the last confirmed bundle then. In one that restores it keeps none, but writes that file only after stage 4, because Envoy has taken over the good clusters of the refused file, and its routes can still need them: at once, 76 of 1,453 requests got `503` (tested). If Envoy refuses this file, too, or if it had confirmed the file on the disk before, the fault lies in the target (decided, Andreas, 2026-12-28).
+- **The wait before stage 5.** A request that began with the old files needs their clusters, modules and data for its checks. Without the wait, 18 of 57 changes lost requests, and with `onFailure: allow` some passed unchecked (tested). So the agent always waits `drainTime` if stage 5 removes a cluster or a file. A new change may begin meanwhile. It takes the place of this stage 5 and keeps the clusters again (decided, Andreas, 2026-12-28).
+- **Listeners need no such rule.** Envoy lets the listener of a removed group take requests until `drainTime` is over (tested), and `rds/gwr---ingress.yaml` follows in the same stage. A request that still runs then is cut (decided, Andreas, 2026-12-27). `rds/gwr---ingress.yaml` can come up to 10 seconds after `lds.yaml` (see In use), so with a `drainTime` below 15 seconds a host that changes its group can lose requests (tested) (decided, Andreas, 2026-12-28).
+- **Order of the route files:** `rds/gwr---ingress.yaml` sends each host to its group. It is written once every listener it points to is confirmed. A route file loses a host if the file on disk has a domain that the new one does not have; it is written after `rds/gwr---ingress.yaml`. That holds only for a file that a listener in the `lds.yaml` on the disk names. Any other file is left over from an earlier bundle, and the listener must open with the new one: otherwise it sent requests past a new policy for a moment (tested) (decided, Andreas, 2026-12-28). So a group can serve a host before requests reach it, and does so until they go elsewhere. A host that is served before and after a change is thus served all the time, also if its API moves to another group or its group gets another name, and an API that is gone changes from its answers to `410` directly (tested) (decided, Andreas, 2026-12-27).
+- **A second for requests on their way.** Envoy may have sent a request to a group just before it took over the new `rds/gwr---ingress.yaml`. If the group then loses the host at once, that request gets `404`. On a busy machine this hit 11 of 11,400 requests, and none after a second (tested). So the agent waits a second before it writes the route files that lose a host (decided, Andreas, 2026-12-28).
+- **A route file that is not on the disk yet** is always written in stage 3, also `rds/gwr---ingress.yaml`. Envoy refuses a listener whose route file does not exist, and does not try again when the file appears (tested) (decided, Andreas, 2026-12-28).
+- **Three cases with `404`.** Requests can get `404 unknown_host` for a moment (tested; decided, Andreas, 2026-12-27, the third 2026-12-28):
+  - An API moves to a group that loses another host in the same change: until the next file is confirmed.
+  - A host leaves a group whose slot count changes in the same change (spec 003, Slot count), also after a sunset: until the next file is confirmed.
+  - An API moves to a group whose slot count changes in the same change: for up to `drainTime`, on connections that still lead to the old listener. A wait before `rds/gwr---ingress.yaml` would avoid that and make the second case as long.
+
+  A team that wants to avoid them makes the two changes one after the other.
+- **A changed `upstream`.** If its host, port or path changes, requests reach the new backend with the path and the `Host` of the old one from the moment Envoy takes over `cds.yaml` until the route file is confirmed (tested). The new backend should accept them during the change (decided, Andreas, 2026-12-27).
 - **Writing a file:** write to the temporary file `.tmp` at the top of the same volume, `fsync`, then rename it over the target. A crash thus leaves at most one such file, and the agent removes it at its start (decided, Andreas, 2026-12-28). Without `watched_directory`, Envoy watches the path of each file for moves onto it (documented in the source, [filesystem_subscription_impl.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/extensions/config_subscription/filesystem/filesystem_subscription_impl.cc)). Files are never edited in place.
+
+**Two kinds of change** (decided, Andreas, 2026-12-28):
+
+- **A new bundle, slice or value** stops at the first file that Envoy refuses or does not confirm, and the agent goes back (see Rollback). Before such a change begins, the agent compares the disk with what it wrote last. If something differs, it restores that first, up to stage 4. Otherwise a route file that is missing on the disk loses its hosts for the time of the change (tested).
+- **A change that restores** what the agent wrote last, after a refusal, a restart or drift, never stops. It reports a file that Envoy refuses and goes on with the next one. It reports each fault once, until everything is as it should be. It waits for `confirmTimeout` only once. After that it writes the rest as if Envoy did not run, and the next drift check looks again. If Envoy hangs in the middle of a change, the files of before are thus back after two time-outs, and not after nine (tested) (decided, Andreas, 2026-12-28).
 
 ### Confirmation
 
@@ -319,35 +340,51 @@ The `stat_prefix` of a route file is that of the group and can differ from `<nam
 
 The roots are documented in Envoy's configuration reference for LDS, CDS, RDS, ECDS and SDS; the counters below are documented as [xDS subscription statistics](https://www.envoyproxy.io/docs/envoy/latest/configuration/overview/mgmt_server#xds-subscription-statistics).
 
-- **Confirmed:** `version_text` equals the version the agent wrote. For file subscriptions Envoy sets it from `version_info` after a successful update (documented in the source, same file as above).
-- **Rejected:** `update_rejected` or `update_failure` increased. For file subscriptions `update_failure` also counts files Envoy could not load or parse, not only network errors as the documentation says (documented in the source).
-- **Timeout:** neither within `confirmTimeout`. Treated like a rejection.
+- **Confirmed:** `version_text` equals the version of the file and, if the agent wrote the file, `update_time` is no longer the value of before. Envoy sets `version_text` from `version_info` (documented in the source, same file as above) and both only after it took over a file, also one with the version that it already had. So one rule holds for new files, for files that are written back, and after a restart of Envoy (tested) (decided, Andreas, 2026-12-28).
+- **Refused:** `update_rejected` or `update_failure` is higher than before the write. For file subscriptions `update_failure` also counts files Envoy could not load or parse, not only network errors as the documentation says (documented in the source).
+- **In use:** Envoy can confirm a file and use it later. It uses new routes only once the JWKS hosts in them have answered, or after 5 seconds, and a new cluster only once it has asked DNS. Going on at once gave 5 seconds of `404` or `503` for hosts that stay (tested). So the agent also waits until `config_reload` of every route file with a new version is higher than before, `cluster_manager.warming_clusters` is 0 after `cds.yaml`, and `listener_manager.total_listeners_warming` is 0 after `lds.yaml`. In each step it waits at most 10 seconds for that and then goes on (decided, Andreas, 2026-12-28).
+- **A host without DNS holds up nobody else.** If clusters still warm after these 10 seconds, the agent reports `AGENT_ENVOY_WARMING` with their names. A DNS server that never answers would otherwise block every bundle of the gateway for up to 2 minutes. Only the hosts of these clusters are concerned: a new API, and one whose cluster got a new name, answers `503` until DNS answers. A changed upstream keeps the old backend until Envoy gives up on DNS, and then answers `503` (tested) (decided, Andreas, 2026-12-28).
+- **Envoy ends** during stages 2 to 4: that counts as refused. Envoy ends mostly because of the new files, for example because their modules need more memory than it has, and it would end again with them. The agent sees it when nobody listens on the admin socket any more, or when that socket is a new one. If it goes back at once, the gateway is away for about 11 seconds (computed from a run with a tenth of the times), and if it waited for the time-out first, for up to `confirmTimeout` longer. If Envoy ends during the wait before stage 5, nothing goes back (decided, Andreas, 2026-12-28). If it ends before the agent has written the first file for a subscription, that says nothing about the bundle, and the change goes on without Envoy (decided, Andreas, 2026-12-28).
+- **Time-out:** neither of these within `confirmTimeout`.
 
 Resource names, and therefore file names, consist only of `a-z`, `0-9` and `-`, so they appear unchanged in statistic names. Whether Envoy rewrites other characters in statistic names is assessed only; the restriction avoids the question.
 
 ### Rollback
 
-When a stage is rejected or times out, the agent:
+If Envoy refuses a file in stages 2 to 4, ends or does not confirm in time, the agent:
 
-1. writes back the previous content of every file it wrote in this apply, in the reverse of the order in which it first wrote them, so `cds.yaml` and the SDS files come last, and removes the files this apply created; if `lds.yaml` is written back and the route file of a group had got another name, the agent waits `drainTime` before it writes back `cds.yaml` and removes files (tested) (decided, Andreas, 2026-12-27);
-2. confirms the previous versions; if that fails within `confirmTimeout`, step 4 reports `AGENT_ENVOY_TIMEOUT`;
-3. marks the digest as rejected and does not apply it again until the environment tag points to another digest or a credential value changes;
-4. reports `AGENT_ENVOY_REJECTED` or `AGENT_ENVOY_TIMEOUT` with the applied and the rejected digest and the file that failed.
+1. goes back to the files that it wrote last, from what is on the disk, in the order of Stages. If Envoy has ended, it does not wait for confirmations (see If Envoy does not run) (tested) (decided, Andreas, 2026-12-28);
+2. marks what Envoy refused and does not apply it again until the environment tag points to another digest or a credential value changes one of the files. After a time-out it marks nothing, because the reason can pass, such as a node that is too busy: it tries again (see When a refused bundle is tried again) (decided, Andreas, 2026-12-28);
+3. reports `AGENT_ENVOY_REJECTED` or `AGENT_ENVOY_TIMEOUT` with the applied and the rejected digest and the file that failed.
 
-Files on disk and Envoy's running configuration then match again. This matters because Envoy reads the files again when it restarts. A rejected route or SDS file leaves its previous version active. A rejected `cds.yaml` or `lds.yaml` does not: Envoy takes over every resource it accepts, keeps a known one whose new version it refuses, and removes every one that the file lacks. Only a file that it cannot read changes nothing. Writing back the previous file restores all of them, so the rollback is always needed. `version_text` shows the previous version all the time, so for these two files the agent waits until `update_success` is higher than before it wrote the file back (tested with 1.40.2); if Envoy restarted since then, its counters started again at 0, and `version_text` is enough (see Restart of Envoy) (decided, Andreas, 2026-12-27). A bundle still cannot be switched atomically as a whole: between stages Envoy runs a mix of both bundles (spec 005).
+- **A refused cluster does not stay.** If the change fails in stage 2, the agent writes back the `cds.yaml` of before, because no route uses a new cluster yet. If the agent restarts at that moment, it no longer has that file. Then the rule for kept clusters holds (see Stages). If Envoy has ended with the files, the agent keeps no other cluster, because one of them can be the reason, and Envoy would end again (decided, Andreas, 2026-12-28).
+- **Values that nobody knows.** After a restart the store can lack a value that a file on the disk still has. Before a change overwrites such a file, the agent takes its content into memory until Envoy has confirmed the change, and it goes back to that. A time slice that changes such a file has to wait for the value: the change does not begin, and the agent reports `AGENT_CREDENTIAL_MISSING`. If the agent had stopped in the middle of a change, so that the file on the disk is not the one in its state, it reports the same and leaves the file and all clusters. A change that is about other files does not wait for this one, unless the file is gone and Envoy does not run: an Envoy that starts refuses a cluster without its SDS file (decided, Andreas, 2026-12-28).
+- **The mark names the final files.** A refresh therefore also reads the credentials of the refused bundle. If a new value changes one of its files, the agent tries it once more (decided, Andreas, 2026-12-28).
+- **Why it is always needed.** Files on disk and Envoy's running configuration match again afterwards, and Envoy reads the files when it restarts. A refused route or SDS file leaves its previous version active. A refused `cds.yaml` or `lds.yaml` does not: Envoy takes over every resource it accepts, keeps a known one whose new version it refuses, and removes every one that the file lacks. Only a file that it cannot read changes nothing. Writing back the previous file restores all of them (tested) (decided, Andreas, 2026-12-27).
+- **A route file with a new name has no previous version.** If Envoy refuses it, its hosts get `404` on connections that already lead to the new listener, until that has drained (tested). The check with Envoy in the pipeline finds such a file before (spec 003).
+- **If the volume of Envoy is full,** the agent first deletes what neither the new nor the last bundle names, such as modules that wait for stage 5: Envoy has loaded them and does not miss the files (tested). Then it tries the file once more. If it still does not fit, the agent goes back, reports `AGENT_STORAGE` and marks the files. On the way back it deletes everything that the last bundle does not name, except SDS files, or there might be no room for the old files. In the volume of the validators it deletes nothing before stage 5, because a request that still runs can need it. The bundle is tried again instead (decided, Andreas, 2026-12-28).
+- A bundle cannot be switched atomically as a whole: between stages Envoy runs a mix of both bundles (spec 005).
 
-### First apply
+### If Envoy does not run
 
-At startup Envoy is not running yet. The agent runs the checks, computes the effective time slice, writes all files in stage order without waiting and makes `/ready` return 200. As soon as the admin socket answers, it confirms all versions.
+When a change begins, Envoy may not run: there is no socket file, or it refuses the connection. Or Envoy starts and its `/ready` does not answer 200 yet, for example because it waits for DNS. The agent then does everything in the same order and leaves out only the confirmations (tested; decided, Andreas, 2026-12-28):
 
-If Envoy rejected a file at startup, there is no previous configuration to return to. A rejected LDS file does not stop Envoy from starting: it becomes LIVE without listeners (documented in the source, `LdsApiImpl::onConfigUpdateFailed` in [lds_api.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/common/listener_manager/lds_api.cc)). Envoy's own `/ready` would then report ready. `/envoy/ready` of the agent therefore stays 503 until the first bundle is confirmed, so the pod never receives traffic. The agent reports `AGENT_ENVOY_REJECTED` and waits for a new digest.
+- It writes stages 1 to 4 without waiting, and reports `AGENT_ENVOY_UNAVAILABLE` if it had seen this Envoy before. Such an Envoy serves nobody, and it may need the new files to start at all.
+- It keeps the clusters of the last confirmed bundle and waits `drainTime` before stage 5 all the same. That makes the rule safe even if Envoy starts at this moment, or serves and only looks as if it had ended: without it, 12 of 24 changes lost requests then. A cluster whose SDS file is gone does not stay, because an Envoy that starts would refuse the whole file for it.
+- Once `/ready` of Envoy answers 200, the agent confirms all files. `confirmTimeout` counts from then. If Envoy refuses one, the agent goes back as after any refusal. It does the same if an Envoy that started with these files ends before it has confirmed them. An Envoy that began to start before the last write says nothing about them, and neither does one that has confirmed them and ends later. An Envoy that has just made its socket does not listen on it for a moment, up to 20 ms under load (tested), and looks as if it had ended. So the agent draws this conclusion only once the socket is 5 seconds old, or once a still newer one has taken its place.
+
+If Envoy takes the connection and does not answer, it is busy, and the change waits (`AGENT_ENVOY_UNAVAILABLE`).
+
+**First apply** is this case with empty directories. The agent runs the checks, computes the effective time slice and writes all files; then `/ready` returns 200, and Kubernetes starts Envoy.
+
+If Envoy refuses a file then, there is nothing to go back to. The files stay as they are, and the agent reports `AGENT_ENVOY_REJECTED` and waits for another digest or another value (decided, Andreas, 2026-12-28). If this Envoy only ended before it had confirmed the files, that can have had another reason. The agent reports it, and the next Envoy decides (decided, Andreas, 2026-12-28). A refused LDS file does not stop Envoy from starting: it becomes LIVE without listeners (documented in the source, `LdsApiImpl::onConfigUpdateFailed` in [lds_api.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/common/listener_manager/lds_api.cc)). Envoy's own `/ready` would then report ready. `/envoy/ready` of the agent therefore stays 503 until the first bundle is confirmed, so the pod never receives traffic.
 
 ## Time slices
 
 Contracts and exemptions expire at midnight UTC after their `expires` date. So that an expiry takes effect even if no pipeline runs, a bundle holds slice 0 and, for every later boundary, the instant and the files that differ from the previous slice (decided, spec 002; stored as `schedule` in the manifest, spec 005). The agent knows nothing about contracts or policies: it replaces files at an instant.
 
 - **Effective slice:** the last slice whose instant is not after the current time in UTC. The agent computes the files of the effective slice by applying the differences of all passed slices in order to slice 0.
-- **Loading a bundle:** the agent applies the effective slice directly. It never writes slice 0 first and the later slices afterwards, so an expired contract is not active even for a moment. This also holds for First apply and after an agent restart.
+- **Loading a bundle:** the agent applies the effective slice directly. It never writes slice 0 first and the later slices afterwards, so an expired contract is not active even for a moment. This also holds in a new pod and after an agent restart.
 - **Checks once per bundle:** all checks before writing (signature, digests, paths, limits, artifacts, credentials) cover every slice when the bundle is loaded, so a later slice cannot fail on them.
 - **At a boundary:** the agent runs steps 7 to 10 of spec 005 again with the bundle it has already verified and fetches nothing: it writes the files that change with the same stages, confirmation and rollback as a new bundle, and removes the files the slice no longer has in stage 5.
 - **Timing:** a timer is set to the next boundary, and every poll tick also compares the wall clock with it, so a clock correction cannot delay a switch by more than `bundle.pollInterval`. A slice is thus active within seconds after its instant, plus the time for confirmation.
@@ -627,15 +664,16 @@ JSON lines on standard output with time, level, code, message and, where relevan
 | `AGENT_CONTENT` | error | path rule, digest, unlisted file, schedule or limit violated, also `limits.wasmBytes`; the layer is no archive | bundle refused |
 | `AGENT_SOURCE` | error | bundle repository or artifact outside `allowedSources` | bundle refused |
 | `AGENT_ARTIFACT` | error | module not found, wrong digest or unsupported format; if its registry does not answer, it is `AGENT_REGISTRY` | bundle refused |
-| `AGENT_STORAGE` | error | the volume of the agent does not take a part of the bundle; with the reason of the system (decided, Andreas, 2026-12-28) | bundle refused, retry |
+| `AGENT_STORAGE` | error | the volume of the agent does not take a part of the bundle, that of the validators no data, or that of Envoy no file; with the reason of the system (decided, Andreas, 2026-12-28) | bundle refused, retry; for the volume of Envoy rollback, files marked |
 | `AGENT_SERVICE_MISSING` | error | socket of a service listed in the manifest missing | bundle refused |
 | `AGENT_SECRET_STORE` | warning | store unreachable, login failed and no token left, or server error; it knows none of several paths; the bundle pins a version, and the store is not `vault` | nothing written, retry |
-| `AGENT_CREDENTIAL_MISSING` | warning or error | value not found; level by format, see Missing values | client denied or bundle refused; on a refresh, the old value of another format stays |
+| `AGENT_CREDENTIAL_MISSING` | warning or error | value not found; level by format, see Missing values. Also a file that has to be written with a value that the agent does not know after a restart | client denied or bundle refused; on a refresh, the old value of another format stays |
 | `AGENT_CREDENTIAL_MALFORMED` | warning or error | value has the wrong form, or a private key does not match its certificate | same as above |
 | `AGENT_CERTIFICATE_EXPIRED` | warning | an applied leaf certificate is past its `notAfter` (S-07) | applied anyway; the backend decides |
-| `AGENT_ENVOY_UNAVAILABLE` | warning | admin socket does not answer | no apply, retry |
-| `AGENT_ENVOY_REJECTED` | error | Envoy rejected a file | rollback, digest marked |
-| `AGENT_ENVOY_TIMEOUT` | error | no confirmation within `confirmTimeout` | rollback, digest marked |
+| `AGENT_ENVOY_UNAVAILABLE` | warning | Envoy does not run, is not ready yet or does not answer | files written without confirmation; if it only does not answer, the change waits |
+| `AGENT_ENVOY_WARMING` | warning | clusters still wait for DNS 10 seconds after `cds.yaml`; with their names (decided, Andreas, 2026-12-28) | the change goes on; their hosts can answer `503` |
+| `AGENT_ENVOY_REJECTED` | error | Envoy refused a file, or ended during the change | rollback, files marked; without a previous bundle the files stay |
+| `AGENT_ENVOY_TIMEOUT` | error | no confirmation within `confirmTimeout` | rollback, retry |
 | `AGENT_SLICE_REJECTED` | error | Envoy rejected the files of a time slice | previous slice stays active, retry on credential change or new bundle |
 | `AGENT_DRIFT` | warning | file on disk or version in Envoy differs from the state | file written again |
 | `AGENT_STATUS_RECORD` | warning | status record could not be written (V1) | retry, no effect on the gateway |
@@ -645,8 +683,12 @@ JSON lines on standard output with time, level, code, message and, where relevan
 
 Every 60 seconds the agent compares:
 
-- the SHA-256 of every file on disk with its state; a difference is written back with the content from the state (order: see Open questions) and reported as `AGENT_DRIFT`;
-- the `version_text` of every subscription with the version in its state; a difference after an Envoy restart is treated like a rejection in First apply.
+- the SHA-256 of every file on disk with its state; a difference is written back in the order of Stages and reported as `AGENT_DRIFT`;
+- the `version_text` of every subscription with the version in its state; a difference is repaired in the same way.
+
+The clusters and files that wait for stage 5 are no drift (decided, Andreas, 2026-12-28).
+
+A directory is not repaired, also not its mode, which counts when Envoy starts again. Envoy watches the directory itself, so if somebody deletes or replaces one, it sees no change in it any more until it restarts (tested). The next change then ends with `AGENT_ENVOY_TIMEOUT` (decided, Andreas, 2026-12-28).
 
 Together with the comparison of desired and applied digest and of effective and applied time slice this gives `gwr_agent_in_sync`. Each agent thus detects drift between the environment tag and its own gateway (G-07) without a central component; an alert on `gwr_agent_in_sync == 0` for some minutes covers it in monitoring. The comparison of rendered bundles stays with `gwr diff` (C-03), and drift of the pod spec with `gwr workload verify` (C-10).
 
@@ -691,9 +733,9 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 
 1. With a valid bundle, the agent writes the bootstrap and all files before `/ready` returns 200. After Envoy starts, `version_text` of every subscription equals the version in the state, and `/envoy/ready` returns 200.
 2. A bundle with an invalid signature under `enforce`, another gateway, bundle name or environment, `partial: true`, an unknown `formatVersion`, a source outside `allowedSources`, a missing socket or an unreachable secret store is not applied, the matching status code is reported, and no file on the gateway changes (together with spec 005, acceptance criterion 10).
-3. A recording file writer shows the order Wasm and data, SDS, CDS, ECDS and the route files that lose no host, LDS, `rds/gwr---ingress.yaml`, the route files that lose a host, CDS without the kept clusters, removals; every write is a rename within the same volume, and no reader ever sees a partly written file.
+3. A recording file writer shows the order Wasm and data, SDS, CDS, ECDS and the route files that lose no host, LDS, `rds/gwr---ingress.yaml`, the route files that lose a host and, at least `drainTime` later, CDS without the kept clusters and the removals; every write is a rename within the same volume, and no reader ever sees a partly written file.
 4. A bundle that changes only one contract rewrites exactly one RDS file; `listener_manager.lds.update_attempt` does not change.
-5. A bundle with an RDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes.
+5. A bundle with an RDS file that Envoy rejects leads to: previous files restored, all versions equal to the previous state, `AGENT_ENVOY_REJECTED`, `gwr_agent_apply_total{result="rejected"}` incremented. The agent does not apply the digest again until the tag moves or a credential value changes one of its files. The same holds if Envoy ends during stages 2 to 4. After a time-out the agent also goes back, but tries the digest again.
 6. If Envoy rejects `lds.yaml` or `rds/gwr---ingress.yaml` at its start, Envoy's `/ready` returns 200 but `/envoy/ready` returns 503.
 7. A group removed in a new bundle: the RDS file of its HCM is deleted only after LDS is confirmed; a Wasm module or a validator data directory is deleted only once the applied bundle does not list it.
 8. Changing a client's hash in the store changes the RDS file of the group within `refreshInterval` plus confirmation; no other file is written and Envoy does not restart. With `sha256Previous` set, requests with the old and the new secret succeed.
@@ -718,6 +760,8 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 27. Certificates: with a store value whose key does not match the certificate, the bundle is refused with `AGENT_CREDENTIAL_MALFORMED`. With a matching pair, the SDS file holds both in PEM, in the form that the agent writes, `gwr_agent_certificate_expiry_timestamp_seconds` equals the leaf's `notAfter`, and a new pair in the store rewrites only that SDS file within `refreshInterval`. Certificate and key always come from one read of the store, also when the value changes between two refreshes. A directory with `tls.crt` and `tls.key` under the `file` store gives the same result.
 28. Presence (V1, optional): an agent with status records renews `<environment>-presence-<pod>` every `status.presenceInterval`. `push --check-agents` with the bundle's `agent.minVersion: 0.4.0` refuses with `PUSH_AGENT_VERSION` while a presence record younger than two intervals names agent 0.3.0, and moves the tag once only 0.4.0 records are that young.
 29. Envoy's metrics: after a request to an API, `/envoy/metrics` contains the request counter of its group and of its backend cluster in a form that a Prometheus parser accepts. Query parameters of the caller do not reach the admin socket. With the admin socket gone, it answers 503 while `/metrics` still answers 200.
+30. Stops: the agent is stopped at every single write of a change, before the rename and after it, and then goes back to the old bundle or on to the new one. With requests all the time, a host that is served before and after the change is served all the time, apart from the cases that Stages names, and no request passes a policy unchecked.
+31. A host whose DNS server never answers delays a bundle by at most 10 seconds and is reported with `AGENT_ENVOY_WARMING`. The other hosts are served all the time.
 
 ## Changes needed in other specs
 
@@ -747,7 +791,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 
 ## Open questions
 
-One: in which order the agent writes several files back if they differ from its state, after a restart in the middle of an apply (Startup, step 3) or after drift. If `cds.yaml` comes first, routes in use lose their clusters; in the reverse order of the stages the same happens if stage 5 had already written `cds.yaml` (both tested). Still a proposal, to be confirmed in review: the Envoy version check in "Upgrades and versions"; the rest of the section is decided. Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
+None. The order in which the agent writes files back after a restart or after drift is that of every other change (see Stages; 2026-12-28). Still a proposal, to be confirmed in review: the Envoy version check in "Upgrades and versions"; the rest of the section is decided. Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
 
 1. **Status records:** optional status records in a separate repository of the registry, read by `push --wait`; signed only with `status.signingKey`. Prometheus and the Kubernetes API were the alternatives.
 2. **Missing client hash:** only that client is denied; spec 005 step 6 refuses the whole bundle only for other formats.

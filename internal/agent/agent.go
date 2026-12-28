@@ -13,15 +13,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/andreaseri/gatewright/internal/agent/apply"
 	"github.com/andreaseri/gatewright/internal/agent/config"
 	"github.com/andreaseri/gatewright/internal/agent/envoy"
 	"github.com/andreaseri/gatewright/internal/agent/files"
 	"github.com/andreaseri/gatewright/internal/agent/status"
 	"github.com/andreaseri/gatewright/internal/bundle"
 )
-
-// Generated is the directory of the files for Envoy.
-const Generated = "/etc/envoy/generated"
 
 // Options are what an agent learns from its pod.
 type Options struct {
@@ -77,7 +75,7 @@ func Run(ctx context.Context, o Options) error {
 	}
 	a := &Agent{config: c, report: report, envoy: envoy.New(o.Root + envoy.Socket)}
 
-	generated := files.Volume{Dir: o.Root + Generated, Mode: files.Mode, DirMode: files.DirMode}
+	generated := files.Volume{Dir: o.Root + apply.Generated, Mode: files.Mode, DirMode: files.DirMode}
 	if err := generated.Write("bootstrap.yaml", files.Bytes([]byte(o.Bootstrap))); err != nil {
 		return fail(status.Bootstrap, "the bootstrap cannot be written", err)
 	}

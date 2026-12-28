@@ -91,14 +91,6 @@ func TestPolicyLines(t *testing.T) {
 	}
 }
 
-func (g *gateway) versions() map[string]string {
-	out := map[string]string{}
-	for path, version := range g.written {
-		out[path] = version
-	}
-	return out
-}
-
 // settled returns the lines when no more of them come: Envoy writes them after
 // it has answered.
 func (g *gateway) settled(read func() []map[string]any) []map[string]any {
