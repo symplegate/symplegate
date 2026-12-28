@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // Code is a status code (spec 004, Status codes).
@@ -41,6 +42,7 @@ const (
 	EnvoyTimeout       Code = "AGENT_ENVOY_TIMEOUT"
 	SliceRejected      Code = "AGENT_SLICE_REJECTED"
 	Drift              Code = "AGENT_DRIFT"
+	Storage            Code = "AGENT_STORAGE"
 )
 
 // Problem is something with a status code.
@@ -109,13 +111,29 @@ func (r *Reporter) Report(p *Problem) {
 func (r *Reporter) Info(text string, fields ...string) { r.write(slog.LevelInfo, text, fields...) }
 
 func (r *Reporter) write(level slog.Level, text string, fields ...string) {
-	line := slog.NewRecord(r.now(), level, text, 0)
+	line := slog.NewRecord(r.now(), level, short(text), 0)
 	for i := 0; i < len(fields); i += 2 {
 		if fields[i+1] != "" {
-			line.Add(fields[i], fields[i+1])
+			line.Add(fields[i], short(fields[i+1]))
 		}
 	}
 	_ = r.log.Handler().Handle(context.Background(), line)
+}
+
+// longest is the most bytes that a text in the log has.
+const longest = 2000
+
+// short cuts a text that is too long: parts of it can come from whoever pushed
+// a bundle.
+func short(text string) string {
+	if len(text) <= longest {
+		return text
+	}
+	end := longest
+	for !utf8.RuneStart(text[end]) {
+		end--
+	}
+	return text[:end] + " ..."
 }
 
 // Last returns the last problem, nil if there was none.

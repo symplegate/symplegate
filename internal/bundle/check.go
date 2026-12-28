@@ -3,6 +3,7 @@ package bundle
 import (
 	"fmt"
 	"maps"
+	"math"
 	"path"
 	"regexp"
 	"slices"
@@ -107,7 +108,24 @@ func ValidRevision(s string) bool { return validRevision.MatchString(s) }
 // first makes sure that it is as new as the manifest asks: what a newer gwr
 // writes can look wrong to it.
 func Check(m *Manifest, files map[string][]byte) []Problem {
-	c := &checker{m: m, files: files, listed: map[string]bool{}}
+	c := &checker{m: m, files: files, most: math.MaxInt}
+	c.check()
+	return c.problems
+}
+
+// First returns the first problem that Check finds, and how many there are. It
+// keeps no other: whoever pushes a bundle chooses how many it has.
+func First(m *Manifest, files map[string][]byte) (Problem, int) {
+	c := &checker{m: m, files: files, most: 1}
+	if c.check(); c.found == 0 {
+		return Problem{}, 0
+	}
+	return c.problems[0], c.found
+}
+
+func (c *checker) check() {
+	c.listed = map[string]bool{}
+	m, files := c.m, c.files
 	c.fields()
 	c.list("files", KindPath, m.Files, func(f File) bool { return !strings.HasPrefix(f.Path, "schedule/") })
 	c.data()
@@ -123,17 +141,16 @@ func Check(m *Manifest, files map[string][]byte) []Problem {
 	}
 	c.parts()
 	// What a file holds counts only if it is the file of the manifest.
-	if len(c.problems) == 0 {
+	if c.found == 0 {
 		c.credentials()
 	}
-	return c.problems
 }
 
 // CheckFields returns what is wrong with what stands once in a manifest, for
 // gwr push, which does not look at the files. The agent does not check the
 // form of the revision, so Check does not either.
 func CheckFields(m *Manifest) []Problem {
-	c := &checker{m: m}
+	c := &checker{m: m, most: math.MaxInt}
 	c.fields()
 	c.tags()
 	return c.problems
@@ -143,17 +160,19 @@ func CheckFields(m *Manifest) []Problem {
 // belongs and which tags it has. gwr push --existing checks no others, because
 // an older or a newer gwr may have written them by other rules.
 func CheckNames(m *Manifest) []Problem {
-	c := &checker{m: m}
+	c := &checker{m: m, most: math.MaxInt}
 	c.names()
 	c.tags()
 	return c.problems
 }
 
 type checker struct {
-	m        *Manifest
-	files    map[string][]byte
-	listed   map[string]bool
-	problems []Problem
+	m      *Manifest
+	files  map[string][]byte
+	listed map[string]bool
+	// problems are the first of those that were found, most at the most.
+	problems    []Problem
+	found, most int
 }
 
 // add reports a problem of the manifest.
@@ -161,7 +180,9 @@ func (c *checker) add(kind, format string, args ...any) { c.at(kind, "", format,
 
 // at reports a problem of a file.
 func (c *checker) at(kind, path, format string, args ...any) {
-	c.problems = append(c.problems, Problem{kind, path, fmt.Sprintf(format, args...)})
+	if c.found++; c.found <= c.most {
+		c.problems = append(c.problems, Problem{kind, path, fmt.Sprintf(format, args...)})
+	}
 }
 
 // fields checks what stands once in the manifest.
@@ -336,7 +357,9 @@ func (c *checker) parts() {
 // the files that hold it, and what else the files of Envoy may not hold.
 func (c *checker) credentials() {
 	places, problems := find(c.files)
-	c.problems = append(c.problems, problems...)
+	for _, p := range problems {
+		c.at(p.Kind, p.Path, "%s", p.Text)
+	}
 	known := map[string]bool{}
 	for _, s := range c.m.Credentials {
 		known[s.ID] = true

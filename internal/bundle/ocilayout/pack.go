@@ -2,6 +2,7 @@ package ocilayout
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
@@ -135,12 +136,43 @@ func MaxLayer(maxBytes int64, maxFiles int) int64 { return maxBytes + around(max
 // Unpack returns the files of a layer by their path. It accepts only regular
 // files, each once, and stops as soon as the contents have more than maxBytes
 // together or the files are more than maxFiles. It writes nothing and does not
-// check the paths: bundle.Check does.
-func Unpack(layer []byte, maxBytes int64, maxFiles int) (map[string][]byte, error) {
-	if int64(len(layer)) > MaxLayer(maxBytes, maxFiles) {
-		return nil, ErrLimit
+// check the paths: bundle.Check does. An error of the reader comes back as it
+// is, and nothing is read behind MaxLayer.
+func Unpack(layer io.Reader, maxBytes int64, maxFiles int) (map[string][]byte, error) {
+	packed := &limited{r: layer, left: MaxLayer(maxBytes, maxFiles)}
+	files, err := unpack(bufio.NewReader(packed), maxBytes, maxFiles)
+	if packed.err != nil {
+		return nil, packed.err
 	}
-	in := bytes.NewReader(layer)
+	return files, err
+}
+
+// limited reads no more than left bytes, and keeps why it stopped before the
+// end of its reader: the packages for archives have errors of their own then.
+type limited struct {
+	r    io.Reader
+	left int64
+	err  error
+}
+
+func (l *limited) Read(p []byte) (int, error) {
+	if l.err != nil {
+		return 0, l.err
+	}
+	// One byte more than allowed tells a layer that is too long.
+	n, err := l.r.Read(p[:min(int64(len(p)), l.left+1)])
+	if l.left -= int64(n); l.left < 0 {
+		err = ErrLimit
+	}
+	if err != nil && err != io.EOF {
+		l.err = err
+	}
+	return n, err
+}
+
+// unpack needs a reader of single bytes: only from one does gzip take no more
+// than it needs.
+func unpack(in *bufio.Reader, maxBytes int64, maxFiles int) (map[string][]byte, error) {
 	z, err := gzip.NewReader(in)
 	if err != nil {
 		return nil, ErrArchive
@@ -179,7 +211,10 @@ func Unpack(layer []byte, maxBytes int64, maxFiles int) (map[string][]byte, erro
 		files[h.Name] = data
 	}
 	// Nothing may follow, and the checksum of gzip stands at the end.
-	if n, err := io.Copy(io.Discard, all); n > 0 || err != nil || in.Len() > 0 {
+	if n, err := io.Copy(io.Discard, all); n > 0 || err != nil {
+		return nil, ErrArchive
+	}
+	if _, err := in.ReadByte(); err != io.EOF {
 		return nil, ErrArchive
 	}
 	return files, nil

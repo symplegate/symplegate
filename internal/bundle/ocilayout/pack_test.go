@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/andreaseri/gatewright/internal/bundle"
 )
@@ -159,6 +161,11 @@ func TestBundle(t *testing.T) {
 			long := string(billing.Manifest) + strings.Repeat(" ", maxManifest)
 			return []string{entry(put(t, dir, long), len(long), "prod")}
 		}, ErrInvalidBundle},
+		{"a manifest that is too long for a bundle", "", func(t *testing.T, dir string) []string {
+			save(t, dir, billing)
+			long := string(billing.Manifest) + strings.Repeat(" ", maxOwn+1-len(billing.Manifest))
+			return []string{entry(put(t, dir, long), len(long), "prod")}
+		}, ErrNoBundle},
 		{"a changed manifest", "", func(t *testing.T, dir string) []string {
 			e := save(t, dir, billing)
 			write(t, filepath.Join(dir, "blobs", "sha256", billing.Digest()[7:]), string(sales.Manifest))
@@ -252,6 +259,13 @@ func TestBundle(t *testing.T) {
 			if p != nil && (p.Digest() != billing.Digest() || !bytes.Equal(p.Config, billing.Config) || !bytes.Equal(p.Layer, billing.Layer)) {
 				t.Error("got another bundle")
 			}
+			// Resolve chooses the same one, but does not look at its blobs.
+			name, err := l.Resolve(c.tag)
+			switch {
+			case p != nil && name != p.Digest(), err != nil && err != c.want, (name == "") != (err != nil),
+				err == nil && (c.want == ErrNoBundle || c.want == ErrSeveral), err != nil && (c.want == ErrLimit || c.want == ErrLongManifest):
+				t.Errorf("Resolve: got %s, %v", name, err)
+			}
 		})
 	}
 }
@@ -311,7 +325,7 @@ func TestBundleCost(t *testing.T) {
 	if n := allocated(func() { blob, err = l.read(digest, 32<<20) }); err != nil || len(blob) != 32<<20 || n > 33<<20 {
 		t.Errorf("%v, %d bytes with %d bytes of memory", err, len(blob), n)
 	}
-	if _, err := l.read(digest, 32<<20-1); err != errLong {
+	if _, err := l.read(digest, 32<<20-1); err != ErrLong {
 		t.Errorf("got %v", err)
 	}
 }
@@ -407,7 +421,7 @@ func TestUnpack(t *testing.T) {
 		// Here the limit falls between two blocks.
 		{"headers up to the limit", zip(t, record(8192, strings.Repeat("1", 511))), 1 << 20, 1, nil, ErrLimit},
 	} {
-		got, err := Unpack(c.layer, c.bytes, c.files)
+		got, err := Unpack(bytes.NewReader(c.layer), c.bytes, c.files)
 		if err != c.err || !maps.EqualFunc(got, c.want, func(a []byte, b string) bool { return string(a) == b }) {
 			t.Errorf("%s: got %q, %v, want %q, %v", c.name, got, err, c.want, c.err)
 		}
@@ -429,7 +443,7 @@ func TestUnpackHeaders(t *testing.T) {
 	if err := errors.Join(w.Close(), z.Close()); err != nil {
 		t.Fatal(err)
 	}
-	if files, err := Unpack(out.Bytes(), 1<<20, 1000); err != ErrLimit || files != nil {
+	if files, err := Unpack(&out, 1<<20, 1000); err != ErrLimit || files != nil {
 		t.Errorf("got %d files, %v", len(files), err)
 	}
 }
@@ -450,7 +464,12 @@ func TestUnpackPacked(t *testing.T) {
 	if int64(len(p.Layer)) <= 1<<20 || int64(len(p.Layer)) > MaxLayer(1<<20, 2) {
 		t.Errorf("the layer has %d bytes", len(p.Layer))
 	}
-	got, err := Unpack(p.Layer, 1<<20, 2)
+	// A reader that fails is no fault of the archive.
+	broken := errors.New("broken")
+	if _, err := Unpack(io.MultiReader(bytes.NewReader(p.Layer[:len(p.Layer)/2]), iotest.ErrReader(broken)), 1<<20, 2); err != broken {
+		t.Errorf("got %v", err)
+	}
+	got, err := Unpack(bytes.NewReader(p.Layer), 1<<20, 2)
 	if err != nil || !maps.EqualFunc(got, files, bytes.Equal) {
 		t.Errorf("got %d files, %v", len(got), err)
 	}

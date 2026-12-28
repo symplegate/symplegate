@@ -43,8 +43,9 @@ const (
 )
 
 // client returns the client for a repository of the registry at a host. plain
-// says that it is contacted without TLS.
-func client(host, repository string, plain bool, cred *Credentials) *auth.Client {
+// says that it is contacted without TLS. roots are the CA certificates that
+// count, nil for those of the system.
+func client(host, repository string, plain bool, cred *Credentials, roots *x509.CertPool) *auth.Client {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.TLSHandshakeTimeout = connectLimit
 	// Without it, every attempt would use the same dead connection again. The
@@ -55,14 +56,18 @@ func client(host, repository string, plain bool, cred *Credentials) *auth.Client
 	t.DisableCompression = true
 	t.OnProxyConnectResponse = func(ctx context.Context, _ *url.URL, _ *http.Request, resp *http.Response) error {
 		if resp.StatusCode != http.StatusOK {
-			wayOf(ctx).asked.Store(int64(retryAfter(resp.Header.Get("Retry-After"))))
+			w := wayOf(ctx)
+			w.asked.Store(int64(retryAfter(resp.Header.Get("Retry-After"))))
+			w.status.Store(int32(resp.StatusCode))
 			return answered("the proxy", resp.StatusCode, "")
 		}
 		return nil
 	}
+	if roots != nil {
+		t.TLSClientConfig = &tls.Config{RootCAs: roots}
+	}
 	if Testing.Dial != nil {
 		t.Proxy, t.DialContext = Testing.Proxy, Testing.Dial
-		t.TLSClientConfig = &tls.Config{RootCAs: Testing.RootCAs}
 	}
 	if proxy := t.Proxy; proxy != nil {
 		t.Proxy = func(r *http.Request) (*url.URL, error) {
@@ -134,6 +139,8 @@ func loopback(host string) bool {
 type note struct {
 	// asked is how long to wait, says the last answer.
 	asked time.Duration
+	// status is that of the last answer, 0 without one.
+	status int
 	// moved says that the last request to set a tag may have been sent, and
 	// that no answer says it failed.
 	moved bool
@@ -155,6 +162,8 @@ type way struct {
 	there atomic.Bool
 	// asked is how long to wait, says the proxy, in nanoseconds.
 	asked atomic.Int64
+	// status is that of a proxy that opens no connection, 0 otherwise.
+	status atomic.Int32
 	// tunnel is the connection to the proxy.
 	tunnel net.Conn
 }
@@ -229,7 +238,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 		if w.proxy.Load() > 0 && !w.there.Load() {
 			from.name = "the proxy"
 		}
-		n.asked = time.Duration(w.asked.Load())
+		n.asked, n.status = time.Duration(w.asked.Load()), int(w.status.Load())
 		n.moved = sets && w.conn.Load()
 		err = lost(ctx, from.name, err)
 		end()
@@ -238,6 +247,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	resp.Body = &body{resp.Body, moves, end, func(err error) error { return lost(ctx, from.name, err) }}
 	n.asked = retryAfter(resp.Header.Get("Retry-After"))
 	s := resp.StatusCode
+	n.status = s
 	n.moved = sets && !(s >= 300 && s < 500 || s == http.StatusNotImplemented)
 	if err := t.check(resp, from); err != nil {
 		resp.Body.Close()

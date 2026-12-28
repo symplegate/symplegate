@@ -246,8 +246,9 @@ func (c *Config) check(k *checks) {
 	k.that(c.Limits.BundleBytes > 0, "limits.bundleBytes", positive)
 	k.that(c.Limits.Files > 0, "limits.files", positive)
 	k.that(c.Limits.WasmBytes > 0, "limits.wasmBytes", positive)
-	// Whoever checks a limit reads one byte more.
-	k.that(c.Limits.BundleBytes < math.MaxInt64, "limits.bundleBytes", below, math.MaxInt64)
+	// Whoever checks a limit adds to it: one byte, or 8 KiB for each file.
+	k.that(c.Limits.BundleBytes < 1<<62, "limits.bundleBytes", below, int64(1<<62))
+	k.that(c.Limits.Files < math.MaxInt32, "limits.files", below, math.MaxInt32)
 	k.that(c.Limits.WasmBytes < math.MaxInt64, "limits.wasmBytes", below, math.MaxInt64)
 
 	k.that(address(c.Listen), "listen", "must be an address with a port, such as :8081")

@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -49,7 +50,7 @@ func (s signatures) Blob(ctx context.Context, digest string, limit int64) ([]byt
 }
 
 func usable(data []byte, err error) ([]byte, error) {
-	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrLimit) || errors.Is(err, ErrDigest) {
+	if err == ErrNotFound || err == ErrLimit || err == ErrDigest { // errDamaged is a fault of the way
 		return nil, sign.ErrContent
 	}
 	return data, err
@@ -64,20 +65,16 @@ func (s signatures) Referrers(ctx context.Context, digest, artifactType string, 
 		var list []listed
 		var next string
 		err := s.r.try(ctx, func(ctx context.Context, _ *note, _ bool) (err error) {
-			list, next, err = s.r.referrers(ctx, digest, page)
+			list, next, err = s.r.referrers(ctx, digest, page, artifactType, limit)
 			return err
 		})
 		if i == 0 && err == errNoList {
-			list, err = s.tagged(ctx, digest)
+			list, err = s.tagged(ctx, digest, artifactType, limit)
 		}
 		if err != nil {
 			return nil, err
 		}
 		for _, x := range list {
-			// A registry may ignore the filter.
-			if x.ArtifactType != artifactType {
-				continue
-			}
 			if len(found) == limit {
 				return nil, errList
 			}
@@ -108,9 +105,9 @@ func short(value string) string {
 	return value
 }
 
-// referrers returns a page of the list and the address of the next one, "" if
-// there is none.
-func (r *Repository) referrers(ctx context.Context, digest, page string) ([]listed, string, error) {
+// referrers returns the entries of a type on a page of the list and the address
+// of the next page, "" if there is none.
+func (r *Repository) referrers(ctx context.Context, digest, page, artifactType string, limit int) ([]listed, string, error) {
 	resp, err := r.send(ctx, http.MethodGet, "referrers", page)
 	if err != nil {
 		return nil, "", err
@@ -135,7 +132,7 @@ func (r *Repository) referrers(ctx context.Context, digest, page string) ([]list
 	if err != nil {
 		return nil, "", err
 	}
-	list, err := entries(data)
+	list, err := entries(data, artifactType, limit)
 	if err != nil {
 		return nil, "", err
 	}
@@ -146,7 +143,7 @@ func (r *Repository) referrers(ctx context.Context, digest, page string) ([]list
 // tagged returns the list under the tag of the referrers tag schema of OCI
 // 1.1. Without the tag there is no referrer. Whoever pushes chooses what is
 // there, so something else is not a fault of the registry.
-func (s signatures) tagged(ctx context.Context, digest string) ([]listed, error) {
+func (s signatures) tagged(ctx context.Context, digest, artifactType string, limit int) ([]listed, error) {
 	data, err := s.r.Manifest(ctx, strings.Replace(digest, ":", "-", 1), maxPage)
 	switch {
 	case errors.Is(err, ErrNotFound):
@@ -156,16 +153,49 @@ func (s signatures) tagged(ctx context.Context, digest string) ([]listed, error)
 	case err != nil:
 		return nil, err
 	}
-	list, _ := entries(data)
+	list, _ := entries(data, artifactType, limit)
 	return list, nil
 }
 
-func entries(data []byte) ([]listed, error) {
-	var index struct{ Manifests []listed }
+// entries returns the entries of a type, at most one more than limit. It reads
+// them one by one: together they need fifty times the memory of their text, and
+// whoever pushes chooses how many there are.
+func entries(data []byte, artifactType string, limit int) ([]listed, error) {
+	index := struct{ Manifests filtered }{filtered{artifactType: artifactType, limit: limit}}
 	if json.Unmarshal(data, &index) != nil {
 		return nil, errInvalid
 	}
-	return index.Manifests, nil
+	return index.Manifests.list, nil
+}
+
+type filtered struct {
+	artifactType string
+	limit        int
+	list         []listed
+}
+
+func (f *filtered) UnmarshalJSON(data []byte) error {
+	d := json.NewDecoder(bytes.NewReader(data))
+	f.list = nil
+	switch start, err := d.Token(); {
+	case err != nil:
+		return err
+	case start == nil: // null
+		return nil
+	case start != json.Delim('['):
+		return errInvalid
+	}
+	for d.More() {
+		var x listed
+		if err := d.Decode(&x); err != nil {
+			return err
+		}
+		// A registry may ignore the filter.
+		if x.ArtifactType == f.artifactType && len(f.list) <= f.limit {
+			f.list = append(f.list, x)
+		}
+	}
+	return nil
 }
 
 // link and param match a link in a header and its parameters (RFC 8288).

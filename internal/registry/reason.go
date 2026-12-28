@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+	"time"
 
 	"oras.land/oras-go/v2/registry/remote/errcode"
 )
@@ -25,9 +26,25 @@ type fault struct {
 	text string
 	// again says that the same step can work later.
 	again bool
+	// is is an error below that it is as well, for errors.Is.
+	is error
 }
 
 func (f *fault) Error() string { return f.text }
+func (f *fault) Unwrap() error { return f.is }
+
+// BusyError is a step that failed because a host asks to wait, with 429, or with
+// 503 and Retry-After.
+type BusyError struct {
+	Err error
+	// Throttled says that the status was 429.
+	Throttled bool
+	// After is how long to wait, 0 if the answer does not say.
+	After time.Duration
+}
+
+func (e *BusyError) Error() string { return e.Err.Error() }
+func (e *BusyError) Unwrap() error { return e.Err }
 
 // refused is the fault that ends the run at once.
 func refused(text string) *fault { return &fault{text: text} }
@@ -45,7 +62,10 @@ var (
 	errInvalid  = invalid("the registry")
 	errUpload   = refused("the registry sends the upload to another address")
 	// errChanged is an answer that does not fit its own header.
-	errChanged = &fault{errInvalid.text, true}
+	errChanged = &fault{text: errInvalid.text, again: true}
+	// errDamaged is one that has neither the digest of its header nor the one
+	// that was asked for.
+	errDamaged = &fault{errInvalid.text, true, ErrDigest}
 	// errIdle ends a request in which nothing moves.
 	errIdle = errors.New("idle")
 )
@@ -59,7 +79,7 @@ func answered(who string, status int, code string) *fault {
 	if validCode.MatchString(code) {
 		text += " " + code
 	}
-	return &fault{text, status == http.StatusTooManyRequests || status >= 500 && status != http.StatusNotImplemented}
+	return &fault{text: text, again: status == http.StatusTooManyRequests || status >= 500 && status != http.StatusNotImplemented}
 }
 
 // login adds where the credentials come from, if a status is about them.
@@ -115,7 +135,7 @@ func lost(ctx context.Context, who string, err error) *fault {
 	case errors.As(err, &own):
 		return own
 	case context.Cause(ctx) == errIdle:
-		return &fault{who + " does not answer", true}
+		return &fault{text: who + " does not answer", again: true}
 	case errors.As(err, &cert):
 		return refused("the certificate of " + who + " is not trusted" + distrust(cert.Err))
 	case errors.As(err, &record):
@@ -127,23 +147,23 @@ func lost(ctx context.Context, who string, err error) *fault {
 	case errors.As(err, &dns) && dns.IsNotFound:
 		return refused("no such host: " + printable(dns.Name))
 	case errors.As(err, &dns):
-		return &fault{"the lookup of " + printable(dns.Name) + " failed", true}
+		return &fault{text: "the lookup of " + printable(dns.Name) + " failed", again: true}
 	case errors.As(err, &number) && (number == syscall.ECONNREFUSED || number == wsaConnectionRefused):
 		return refused(who + " refuses the connection")
 	case errors.As(err, &number):
-		return &fault{"the connection to " + who + " failed: " + number.Error(), true}
+		return &fault{text: "the connection to " + who + " failed: " + number.Error(), again: true}
 	case errors.As(err, &slow) && slow.Timeout():
-		return &fault{who + " does not answer", true}
+		return &fault{text: who + " does not answer", again: true}
 	case strings.Contains(err.Error(), "client connection lost"): // a ping of HTTP/2
-		return &fault{who + " does not answer", true}
+		return &fault{text: who + " does not answer", again: true}
 	case strings.Contains(err.Error(), "malformed"): // or cut within a line
-		return &fault{invalid(who).text, true}
+		return &fault{text: invalid(who).text, again: true}
 	case garbage.MatchString(err.Error()):
 		return invalid(who)
 	case during("socks connect") != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF):
 		return refused("the proxy does not open a connection")
 	}
-	return &fault{who + " closed the connection", true}
+	return &fault{text: who + " closed the connection", again: true}
 }
 
 // garbage matches the errors of net/http about an answer that is not HTTP. They

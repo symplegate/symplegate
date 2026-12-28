@@ -142,7 +142,8 @@ func TestProblems(t *testing.T) {
 		"no files":               {object{"limits": object{"files": -1}}, "limits.files: must be greater than 0"},
 		"zero files":             {object{"limits": object{"files": 0}}, "limits.files: must be greater than 0"},
 		"no modules":             {object{"limits": object{"wasmBytes": 0}}, "limits.wasmBytes: must be greater than 0"},
-		"endless bytes":          {object{"limits": object{"bundleBytes": math.MaxInt64}}, "limits.bundleBytes: must be less than 9223372036854775807"},
+		"endless bytes":          {object{"limits": object{"bundleBytes": 1 << 62}}, "limits.bundleBytes: must be less than 4611686018427387904"},
+		"endless files":          {object{"limits": object{"files": math.MaxInt32}}, "limits.files: must be less than 2147483647"},
 		"endless modules":        {object{"limits": object{"wasmBytes": math.MaxInt64}}, "limits.wasmBytes: must be less than 9223372036854775807"},
 		"an address without":     {object{"listen": "8081"}, "listen: must be an address with a port"},
 		"a port too high":        {object{"listen": ":65536"}, "listen: must be an address with a port"},
@@ -183,7 +184,7 @@ func TestBounds(t *testing.T) {
 		"secretStore": object{"type": "vault", "address": "http://v:8200/", "auth": object{"method": "kubernetes", "role": "r"}, "pathPrefix": "kv"},
 		"trust":       object{"verify": object{"bundle": object{"mode": "off"}, "wasm": object{"mode": "off"}}}}
 	high := object{"bundle": object{"repository": "r.io/a", "pollInterval": "24h"}, "credentials": object{"refreshInterval": "24h"}, "confirmTimeout": "24h", "drainTime": "24h",
-		"limits": object{"bundleBytes": math.MaxInt64 - 1, "wasmBytes": math.MaxInt64 - 1}}
+		"limits": object{"bundleBytes": 1<<62 - 1, "files": math.MaxInt32 - 1, "wasmBytes": math.MaxInt64 - 1}}
 	for _, fields := range []object{low, high} {
 		if _, err := Read(with(t, fields)); err != nil {
 			t.Error(err)

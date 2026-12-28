@@ -1,18 +1,22 @@
-// Package files writes what Envoy and the validators read (spec 004, Applying
-// a bundle).
+// Package files writes what the agent leaves on a disk: the files for Envoy and
+// the validators, and its own state (spec 004, Applying a bundle, Artifacts and
+// state).
 package files
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 )
 
-// temporary is the name of a file that is being written. The agent writes one
-// file at a time, so a crash leaves at most one in a directory, which the next
-// write there replaces.
-const temporary = ".gwr-tmp"
+// Volume is a directory that only the agent writes to, one file at a time.
+type Volume struct {
+	Dir string
+	// Mode is that of the files, DirMode that of the directories below Dir.
+	Mode, DirMode fs.FileMode
+}
 
 // The modes of files that hold credentials: Envoy reads them as a member of the
 // group of the agent, and nobody else does (spec 004, Security).
@@ -21,31 +25,39 @@ const (
 	DirMode fs.FileMode = 0o750
 )
 
-// MakeDir makes a directory with those above it that are missing. The umask takes
-// no rights away, or Envoy could not pass.
-func MakeDir(dir string) error {
-	err := os.Mkdir(dir, DirMode)
-	if errors.Is(err, fs.ErrNotExist) {
-		if err = MakeDir(filepath.Dir(dir)); err == nil {
-			err = os.Mkdir(dir, DirMode)
-		}
+// temporary is the name of the file that is being written, at the top of the
+// volume. A crash leaves at most this one, which the next write replaces.
+const temporary = ".tmp"
+
+// Error is what the system says if the volume does not take a file. The text
+// has no path.
+type Error struct{ Err error }
+
+func (e *Error) Error() string { return e.Err.Error() }
+func (e *Error) Unwrap() error { return e.Err }
+
+func failed(err error) error {
+	if p := (*fs.PathError)(nil); errors.As(err, &p) {
+		err = p.Err
 	}
-	if errors.Is(err, fs.ErrExist) {
-		return nil
+	if l := (*os.LinkError)(nil); errors.As(err, &l) {
+		err = l.Err
 	}
-	if err != nil {
-		return err
-	}
-	return os.Chmod(dir, DirMode)
+	return &Error{err}
 }
 
-// Write puts a content under a path by a rename in its directory, so that a
-// reader finds the old file or the new one, and never a part.
-func Write(path string, data []byte, mode fs.FileMode) (err error) {
-	name := filepath.Join(filepath.Dir(path), temporary)
-	f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+// Write puts what content writes under a path in the volume by a rename, so
+// that a reader finds the old file or the new one, and never a part. An error
+// of content comes back as it is; one of the volume is an Error.
+func (v Volume) Write(path string, content func(io.Writer) error) (err error) {
+	path = filepath.Join(v.Dir, path)
+	if err := makeDir(filepath.Dir(path), v.DirMode); err != nil {
+		return failed(err)
+	}
+	name := filepath.Join(v.Dir, temporary)
+	f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, v.Mode)
 	if err != nil {
-		return err
+		return failed(err)
 	}
 	defer func() {
 		if err != nil {
@@ -54,17 +66,74 @@ func Write(path string, data []byte, mode fs.FileMode) (err error) {
 		}
 	}()
 	// The umask can take rights away, and a file that a crash left has its own.
-	if err := f.Chmod(mode); err != nil {
-		return err
+	if err := f.Chmod(v.Mode); err != nil {
+		return failed(err)
 	}
-	if _, err := f.Write(data); err != nil {
+	w := &writer{f: f}
+	err = content(w)
+	if w.err != nil {
+		return failed(w.err)
+	}
+	if err != nil {
 		return err
 	}
 	if err := f.Sync(); err != nil {
-		return err
+		return failed(err)
 	}
 	if err := f.Close(); err != nil {
+		return failed(err)
+	}
+	if err := os.Rename(name, path); err != nil {
+		return failed(err)
+	}
+	return nil
+}
+
+// Clean removes the file that a crash left behind.
+func (v Volume) Clean() error {
+	if err := os.Remove(filepath.Join(v.Dir, temporary)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return failed(err)
+	}
+	return nil
+}
+
+// makeDir makes a directory with those above it that are missing. The umask takes
+// no rights away, or Envoy could not pass.
+func makeDir(dir string, mode fs.FileMode) error {
+	err := os.Mkdir(dir, mode)
+	if errors.Is(err, fs.ErrNotExist) {
+		if err = makeDir(filepath.Dir(dir), mode); err == nil {
+			err = os.Mkdir(dir, mode)
+		}
+	}
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
-	return os.Rename(name, path)
+	return os.Chmod(dir, mode)
+}
+
+// writer keeps the first error of the file, to tell it from those of whoever
+// writes.
+type writer struct {
+	f   *os.File
+	err error
+}
+
+func (w *writer) Write(p []byte) (int, error) {
+	n, err := w.f.Write(p)
+	if w.err == nil {
+		w.err = err
+	}
+	return n, err
+}
+
+// Bytes returns a content for Write.
+func Bytes(data []byte) func(io.Writer) error {
+	return func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	}
 }

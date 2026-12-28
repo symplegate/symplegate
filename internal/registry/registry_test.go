@@ -45,7 +45,7 @@ var (
 // oras-go takes every name that the form allows.
 func TestOpen(t *testing.T) {
 	for _, name := range []string{"registry.internal/a", "REGISTRY:5000/a", "localhost/a", "127.0.0.1:1/a", "a.b:65535/x__y/z.a-b--c"} {
-		if _, err := registry.Open(name, nil); err != nil || !imageref.Valid(name) {
+		if _, err := registry.Open(name, nil, registry.Options{}); err != nil || !imageref.Valid(name) {
 			t.Errorf("%q: %v", name, err)
 		}
 	}
@@ -426,7 +426,7 @@ func TestRepository(t *testing.T) {
 			n.Serve("storage.test:443", n.Trusted, other("storage.test"))
 			n.Serve("auth.test:443", n.Trusted, other("auth.test"))
 
-			r, err := registry.Open("registry.test/x/main", credentials(t, "registry.test"))
+			r, err := registry.Open("registry.test/x/main", credentials(t, "registry.test"), registry.Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -474,7 +474,7 @@ func bearer(realm string) fault {
 func open(t *testing.T, name string) *registry.Repository {
 	t.Helper()
 	host, _, _ := strings.Cut(name, "/")
-	r, err := registry.Open(name, credentials(t, host))
+	r, err := registry.Open(name, credentials(t, host), registry.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -758,7 +758,7 @@ func withEntry(t *testing.T, name, entry string) (*registry.Repository, string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := registry.Open(name, cred)
+	r, err := registry.Open(name, cred, registry.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -972,7 +972,7 @@ func TestIdle(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			n := registrytest.NewNet(t)
 			n.Serve("registry.test:443", n.Trusted, registrytest.New())
-			time.Sleep(2 * time.Hour)
+			time.Sleep(25 * time.Hour)
 			r := open(t, "registry.test/x/main")
 			if _, err := getManifest(t.Context(), r); err == nil || r.Reason(err) != "the certificate of the registry is not trusted: it has expired or is not valid yet" {
 				t.Errorf("got %v", err)
@@ -1401,7 +1401,7 @@ func TestProxyOfOthers(t *testing.T) {
 
 // net/http ignores a proxy whose address it cannot read.
 func TestProxyAddress(t *testing.T) {
-	if _, err := registry.Open("registry.test", nil); err == nil {
+	if _, err := registry.Open("registry.test", nil, registry.Options{}); err == nil {
 		t.Error("a name without a path is accepted")
 	}
 	for _, c := range []struct {
@@ -1421,7 +1421,7 @@ func TestProxyAddress(t *testing.T) {
 			continue // the two are one
 		}
 		got := ""
-		if _, err := registry.Open(c.name, nil); err != nil {
+		if _, err := registry.Open(c.name, nil, registry.Options{}); err != nil {
 			got = err.Error()
 		}
 		if got != c.want {
@@ -1500,7 +1500,7 @@ func TestCredentials(t *testing.T) {
 				got = user + ":" + password
 				registrytest.Fail(w, 404, "MANIFEST_UNKNOWN")
 			}))
-			r, err := registry.Open("registry.test/x/main", cred)
+			r, err := registry.Open("registry.test/x/main", cred, registry.Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1544,7 +1544,7 @@ func TestTokens(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r, err := registry.Open("registry.test/x/main", cred)
+		r, err := registry.Open("registry.test/x/main", cred, registry.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1576,7 +1576,7 @@ func TestTokenElsewhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := registry.Open("registry.test/x/main", cred)
+	r, err := registry.Open("registry.test/x/main", cred, registry.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1610,7 +1610,7 @@ func TestDefaultFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := registry.Open("registry.test/x/main", cred)
+	r, err := registry.Open("registry.test/x/main", cred, registry.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

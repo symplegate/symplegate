@@ -243,6 +243,9 @@ func TestCheck(t *testing.T) {
 		if !slices.EqualFunc(got, test.want, strings.Contains) {
 			t.Errorf("%s: got %q, want %q", test.name, got, test.want)
 		}
+		if first, n := First(m, files); n != len(got) || n > 0 && first.Kind+": "+first.Text != got[0] || n == 0 && first != (Problem{}) {
+			t.Errorf("%s: the first of %d is %+v", test.name, n, first)
+		}
 	}
 }
 

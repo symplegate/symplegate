@@ -33,6 +33,8 @@ var (
 	// ErrDigest: the content of the artifact or of its layer has another
 	// digest than its name says.
 	ErrDigest = errors.New("the artifact has another digest")
+	// ErrLong: the content is longer than the caller allows.
+	ErrLong = errors.New("the content is too long")
 	// ErrNoModule: the artifact is not one layer with a Wasm module.
 	ErrNoModule = errors.New("the artifact is no Wasm module")
 
@@ -44,15 +46,20 @@ var (
 	errNoIndex   = errors.New("it holds no index.json, which gwr bundle writes last")
 	errNoRegular = errors.New("not a regular file")
 	errForm      = errors.New("the digest has another form")
-	errLong      = errors.New("the content is too long")
 )
 
 // wasmLayer is the media type of the only layer of a module (spec 004, Wasm
 // modules).
 const wasmLayer = "application/wasm"
 
-// maxManifest is the size that registries have to accept for a manifest.
-const maxManifest = 4 << 20
+const (
+	// maxManifest is the size that registries have to accept for a manifest.
+	maxManifest = 4 << 20
+	// maxOwn is the longest manifest of a bundle or a module. gwr writes less
+	// than 1 KiB, and an agent decodes it before it looks at the signature: as
+	// an object, a manifest can need a hundred times its length.
+	maxOwn = 64 << 10
+)
 
 var digestForm = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
@@ -80,7 +87,7 @@ func (l *Layout) Module(digest string) (string, error) {
 		switch err {
 		case errForm:
 			err = ErrNoModule
-		case errLong:
+		case ErrLong:
 			err = ErrDigest
 		}
 		return "", err
@@ -89,13 +96,11 @@ func (l *Layout) Module(digest string) (string, error) {
 	if err != nil {
 		return fail(err)
 	}
-	var m struct {
-		Layers []struct{ MediaType, Digest string }
+	layer, err := ModuleDigest(manifest)
+	if err != nil {
+		return "", err
 	}
-	if json.Unmarshal(manifest, &m) != nil || len(m.Layers) != 1 || m.Layers[0].MediaType != wasmLayer {
-		return "", ErrNoModule
-	}
-	path, f, _, err := l.open(m.Layers[0].Digest, math.MaxInt64)
+	path, f, _, err := l.open(layer, math.MaxInt64)
 	if err != nil {
 		return fail(err)
 	}
@@ -105,10 +110,22 @@ func (l *Layout) Module(digest string) (string, error) {
 	if _, err := io.Copy(sum, f); err != nil {
 		return "", reason(err)
 	}
-	if "sha256:"+hex.EncodeToString(sum.Sum(nil)) != m.Layers[0].Digest {
+	if "sha256:"+hex.EncodeToString(sum.Sum(nil)) != layer {
 		return "", ErrDigest
 	}
 	return path, nil
+}
+
+// ModuleDigest returns the digest of the module that the OCI manifest of its
+// artifact names, or ErrNoModule for any other content.
+func ModuleDigest(manifest []byte) (string, error) {
+	var m struct {
+		Layers []struct{ MediaType, Digest string }
+	}
+	if len(manifest) > maxOwn || json.Unmarshal(manifest, &m) != nil || len(m.Layers) != 1 || m.Layers[0].MediaType != wasmLayer {
+		return "", ErrNoModule
+	}
+	return m.Layers[0].Digest, nil
 }
 
 // descriptor names a blob. Its type and that of an artifact are read with the
@@ -119,12 +136,45 @@ type descriptor struct {
 	Digest      string            `json:"digest"`
 	Size        int               `json:"size"`
 	Annotations map[string]string `json:"annotations"`
+	// ArtifactType can be missing in an index.
+	ArtifactType string `json:"artifactType"`
 }
 
 // Bundle returns the bundle that index.json names with a tag, or without a tag
 // the only one. The blobs have the digests and the sizes that name them.
 // maxBytes and maxFiles are the limits of Unpack: a longer layer is not read.
 func (l *Layout) Bundle(tag string, maxBytes int64, maxFiles int) (*Packed, error) {
+	found, err := l.find(tag)
+	if err != nil {
+		return nil, err
+	}
+	if !found.valid() {
+		return nil, ErrInvalidBundle
+	}
+	config, err := l.content(found.Config, bundle.MaxManifest, ErrLongManifest)
+	if err != nil {
+		return nil, err
+	}
+	layer, err := l.content(found.Layers[0], MaxLayer(maxBytes, maxFiles), ErrLimit)
+	if err != nil {
+		return nil, err
+	}
+	return &Packed{Manifest: found.data, Config: config, Layer: layer}, nil
+}
+
+// Resolve returns the digest of the bundle that Bundle would return, without a
+// look at its blobs.
+func (l *Layout) Resolve(tag string) (string, error) {
+	found, err := l.find(tag)
+	if err != nil {
+		return "", err
+	}
+	return digest(found.data), nil
+}
+
+// find returns the bundle that index.json names with a tag, or without a tag
+// the only one.
+func (l *Layout) find(tag string) (*artifact, error) {
 	index, err := l.index()
 	if err != nil {
 		return nil, err
@@ -158,18 +208,7 @@ func (l *Layout) Bundle(tag string, maxBytes int64, maxFiles int) (*Packed, erro
 	if found == nil {
 		return nil, ErrNoBundle
 	}
-	if !found.valid() {
-		return nil, ErrInvalidBundle
-	}
-	config, err := l.content(found.Config, bundle.MaxManifest, ErrLongManifest)
-	if err != nil {
-		return nil, err
-	}
-	layer, err := l.content(found.Layers[0], MaxLayer(maxBytes, maxFiles), ErrLimit)
-	if err != nil {
-		return nil, err
-	}
-	return &Packed{Manifest: found.data, Config: config, Layer: layer}, nil
+	return found, nil
 }
 
 // index returns the entries of index.json.
@@ -178,7 +217,7 @@ func (l *Layout) index() ([]descriptor, error) {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, errNoIndex
-	case err == errLong:
+	case err == ErrLong:
 		return nil, ErrNoLayout
 	case err != nil:
 		return nil, err
@@ -210,19 +249,35 @@ func (a *artifact) valid() bool {
 // ConfigDigest returns the digest of the config blob that the OCI manifest of a
 // bundle names, or ErrNoBundle for any other content.
 func ConfigDigest(manifest []byte) (string, error) {
-	var a artifact
-	if jsonv2.Unmarshal(manifest, &a) != nil || a.ArtifactType != BundleType || !a.valid() {
-		return "", ErrNoBundle
-	}
-	return a.Config.Digest, nil
+	config, _, err := Parts(manifest)
+	return config.Digest, err
 }
 
-// artifact reads the manifest of an entry of the index.
+// Part names a blob of a bundle.
+type Part struct {
+	Digest string
+	Size   int64
+}
+
+// Parts returns the config blob and the layer that the OCI manifest of a bundle
+// names, or ErrNoBundle for any other content.
+func Parts(manifest []byte) (config, layer Part, err error) {
+	var a artifact
+	if len(manifest) > maxOwn || jsonv2.Unmarshal(manifest, &a) != nil || a.ArtifactType != BundleType || !a.valid() {
+		return Part{}, Part{}, ErrNoBundle
+	}
+	return Part{a.Config.Digest, int64(a.Config.Size)}, Part{a.Layers[0].Digest, int64(a.Layers[0].Size)}, nil
+}
+
+// artifact reads the manifest of an entry of the index. One that is too long for
+// a bundle has no type.
 func (l *Layout) artifact(e descriptor) (*artifact, error) {
 	data, err := l.read(e.Digest, maxManifest)
 	a := &artifact{data: data}
 	switch {
-	case err == errForm || err == errLong || err == nil && (e.Size != len(data) || jsonv2.Unmarshal(data, a) != nil):
+	case err == nil && len(data) > maxOwn:
+		return a, nil
+	case err == errForm || err == ErrLong || err == nil && (e.Size != len(data) || jsonv2.Unmarshal(data, a) != nil):
 		return nil, ErrInvalidBundle
 	case err != nil:
 		return nil, err
@@ -235,7 +290,7 @@ func (l *Layout) artifact(e descriptor) (*artifact, error) {
 func (l *Layout) content(d descriptor, limit int64, long error) ([]byte, error) {
 	data, err := l.read(d.Digest, limit)
 	switch {
-	case err == errLong:
+	case err == ErrLong:
 		return nil, long
 	case err == errForm || err == nil && d.Size != len(data):
 		return nil, ErrInvalidBundle
@@ -284,7 +339,7 @@ func openFile(name string, limit int64) (*os.File, int64, error) {
 	case !info.Mode().IsRegular():
 		return nil, 0, errNoRegular
 	case info.Size() > limit:
-		return nil, 0, errLong
+		return nil, 0, ErrLong
 	}
 	f, err := os.Open(name)
 	if err != nil {
