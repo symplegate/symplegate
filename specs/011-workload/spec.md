@@ -211,7 +211,7 @@ The first command renders the content of the bundle `finance`, the second the po
 - **What a bundle contains.** A bundle contains an API that the gateway serves (spec 003) if an item of its `groups` names the API's group or a group above it and no item of its `except` does. `except` always wins, also over an item of `groups` that names the same group (decided, Andreas, 2026-12-26).
 - **The same API in two bundles** is allowed, but a warning (`GATEWAY_BUNDLE_OVERLAP`), because it is usually a forgotten `except`. Paths that overlap without an API are no finding. It is needed while a group moves: add the new bundle, switch the load balancer, then take the group out of the old one. Rate limits count in each bundle separately.
 - **No API is forgotten.** An API that the gateway serves and that is in no bundle is an error of `gwr validate` (`GATEWAY_BUNDLE_MISSING`), like a selected API of a group that `apis.groups` does not list. A new top-level group therefore needs a line here.
-- **The name** is free and follows the name pattern of spec 001, without `--` (`SCHEMA`). The name of a `Gateway` must not contain `--` either (`SCHEMA`), so two bundles never get the same Kubernetes name. Names of more than 63 characters are shortened like the names of spec 003.
+- **The name** is free and follows the name pattern of spec 001, without `--` (`SCHEMA`). The name of a `Gateway` must not contain `--` either (`SCHEMA`), so two bundles never get the same Kubernetes name. Names of more than 63 characters are shortened like the names of spec 003: cut to 50 characters and extended by `-` and the first 12 hex characters of the SHA-256 of the full name.
 - **`--bundle`** can be left out if there is no `bundles` or only one entry. Otherwise a missing or unknown name ends with exit code 2 and lists the names (spec 003, Command).
 - **Why a repository of its own.** The agent follows a tag named after the environment, e.g. `prod`. If several bundles shared a repository, each push would replace the configuration of all others. The agent also refuses a bundle with another name than its own.
 - **Scope.** `gwr render --bundle finance` reports only findings of the platform and of the groups in the bundle with their contracts, so an error in `sales` does not stop it. What counts in detail is defined in spec 003, Command. An error that `gwr explain` lists for an API in the bundle stops the run also if it points outside the bundle, e.g. to a group above the API or to the client of a contract (decided, Andreas, 2026-12-27). All inputs are still needed, because contracts name clients of other groups. `--group` is a preview here as everywhere (spec 005).
@@ -352,7 +352,7 @@ Agreed with spec 010, which defines what a service does with these values:
 | `gateway-agent` | 100m | 320 MiB |
 | `service-<service>` | 250m | 512 MiB, i.e. a budget of 128 MiB |
 
-These are the defaults. The 320 MiB of the agent are tested with bundles as large as its limits allow (spec 004, Memory), the other values are assessed. For a service, the order is `Gateway.spec.resources.services`, then `local.resources` of the definition, then the default.
+These are the defaults. The 320 MiB of the agent are tested with bundles as large as its limits allow (spec 004, Memory), the other values are assessed. For a service, the order is `Gateway.spec.resources.services`, then `local.resources` of the definition, then the default. The output writes memory in the largest binary unit that holds it exactly, such as `640Mi`, and CPU in whole CPUs or in thousandths, such as `1500m`.
 
 - **Quantities** are greater than 0, here and in `local.resources`; `0` is `SCHEMA`. They are compared by size, so `1Gi` equals `1024Mi`. Memory is rounded up to whole bytes and a budget, a quarter of it, down. A quantity above 2^63-1 counts as 2^63-1; one that is written as a number and not as a string is `SCHEMA` there (spec 001, Common envelope). A quantity has at most 64 characters (decided, Andreas, 2026-12-26).
 - **`cpu` and `memory` have their defaults on their own:** a service whose `resources.services` entry states only `memory` still gets its `cpu` from the definitions. There the largest value counts that a definition with this service states, whatever its name and version and whether or not `policyContainers` lists it; if none states one, the default of the table applies (decided, Andreas, 2026-12-26).
@@ -448,7 +448,7 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 | `bundle.repository`, `bundle.pollInterval` | `bundle.repository` with the name of the bundle appended, `agent.pollInterval` |
 | `registry.authFile` | `/var/run/secrets/gwr/registry/config.json` with `kubernetes.registrySecret` |
 | `registry.allowedSources` | the same repository, with the name of the bundle appended, and `bundle.allowedSources`; see Sources |
-| `trust` | `Environment.spec.trust`, reduced to the classes `bundle` and `wasm` and their signers, with the trusted roots embedded (spec 007) |
+| `trust` | `Environment.spec.trust`, reduced to the classes `bundle` and `wasm` and the signers that they name, in the order of `signers`, with the trusted roots embedded (spec 007); missing if neither class is there |
 | `secretStore` | `Environment.spec.secretStore` |
 | `credentials.refreshInterval` | `agent.credentialRefreshInterval` |
 | `caBundle` | content of the file `agent.ca`; replaces `credentials.caFile` of spec 004, because the registry needs it as well |
@@ -458,7 +458,8 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 
 - **Sources.** An image or a repository matches an entry of `allowedSources` if it equals the entry or lies below it: without its tag it is the same text or continues it after a `/`, where a `/` at the end of the entry does not count. Whole path segments are compared, so `registry.internal/gateway/pol` does not cover `registry.internal/gateway/policies/x`, and `registry.internal` does not cover `registry.internal.example.org/x`. The text is compared byte by byte as it is written; no host is added. A module below `bundle.repository` but outside the repository of a named bundle is therefore `GATEWAY_SOURCE`, because the agent of this bundle would refuse it (decided, Andreas, 2026-12-26).
 - **Dollar signs.** Kubernetes replaces `$(NAME)` in the values of environment variables and arguments and turns `$$` into `$` (tested). A regular expression in `trust` can contain both. The command therefore writes every `$` as `$$` in all formats of this spec.
-- **Size.** Linux accepts at most 128 KiB per environment variable; with 140 KB the container does not start, although Kubernetes accepts the manifest (tested). A larger value is `WORKLOAD_ENV_SIZE`.
+- **Size.** Linux accepts at most 128 KiB per environment variable, counted as `NAME=value` with a zero byte at its end; with 140 KB the container does not start, although Kubernetes accepts the manifest (tested). A variable that does not fit is `WORKLOAD_ENV_SIZE`.
+- **Defaults.** `bundle.pollInterval`, `credentials.refreshInterval` and `drainTime` are written also if the `Gateway` leaves them out, with the defaults of the `Gateway`.
 - Neither variable contains a secret.
 
 ## Draining
@@ -575,7 +576,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | `GATEWAY_CA` | error | all | the file `agent.ca` does not hold PEM certificates and nothing else in PEM |
 | `GATEWAY_SOURCE` | error | `validate`, `render` | a Wasm module that a bundle uses lies outside its repository and `bundle.allowedSources`; the agent would refuse it (`AGENT_SOURCE`) |
 | `WORKLOAD_SECRET_STORE` | error | `workload render` | secret store `env`, which is for local runs, or `file` without `kubernetes.credentialsVolume` |
-| `WORKLOAD_ENV_SIZE` | error | `workload render` | `GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` larger than 128 KiB |
+| `WORKLOAD_ENV_SIZE` | error | `workload render` | `GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` does not fit into 128 KiB |
 
 - "all" means `workload render`, `render` and `validate`. `validate` checks every gateway in every environment, with each of its bundles, and reports the same finding once (see When a rule runs).
 - An override for an unknown gateway or bundle, an unknown group in `apis.groups` or `bundles` and an unknown definition in `policyContainers` or `logging.policies` are `REF_NOT_FOUND`, one for an unknown environment `OVERRIDE_ENVIRONMENT`. A missing file `agent.ca` is `POLICY_FILE_NOT_FOUND`; the rules for files of spec 001 apply.

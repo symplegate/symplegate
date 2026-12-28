@@ -255,7 +255,7 @@ func secretStore(c cursor) *SecretStore {
 		Type:    str(c.field("type")),
 		Address: str(c.field("address")),
 		Auth: object(c.field("auth"), func(c cursor) *Auth {
-			return &Auth{Method: str(c.field("method")), Role: str(c.field("role")), Audience: str(c.field("audience"))}
+			return &Auth{Method: str(c.field("method")), Role: str(c.field("role")), Audience: str(c.field("audience")), Mount: str(c.field("mount"))}
 		}),
 		PathPrefix: str(c.field("pathPrefix")),
 	}

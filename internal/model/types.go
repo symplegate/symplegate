@@ -260,6 +260,7 @@ type Auth struct {
 	Method   Value[string]
 	Role     Value[string]
 	Audience Value[string]
+	Mount    Value[string]
 }
 
 // Trust is the trust configuration of an environment (spec 007).

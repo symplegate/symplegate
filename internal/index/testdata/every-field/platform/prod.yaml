@@ -7,7 +7,7 @@ spec:
   secretStore:
     type: vault
     address: https://vault.internal:8200
-    auth: { method: kubernetes, role: gateway-agent, audience: vault }
+    auth: { method: kubernetes, role: gateway-agent, audience: vault, mount: kubernetes-prod }
     pathPrefix: kv/gateway
   trust:
     signers:

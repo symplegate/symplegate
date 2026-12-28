@@ -18,11 +18,20 @@ const mebi = 1 << 20
 // Bytes returns a memory quantity as Plain gives it, a string such as 1Gi or
 // a number, in bytes, rounded up; one above the largest int64 counts as
 // that. It returns false for a value that is no quantity greater than 0.
-func Bytes(v any) (int64, bool) {
+func Bytes(v any) (int64, bool) { return scaled(v, 1) }
+
+// Millicores returns a CPU quantity in thousandths of a CPU, rounded up, as
+// Kubernetes rounds it; one above the largest int64 counts as that. It
+// returns false for a value that is no quantity greater than 0.
+func Millicores(v any) (int64, bool) { return scaled(v, 1000) }
+
+// scaled returns a quantity times a factor, rounded up.
+func scaled(v any, factor int64) (int64, bool) {
 	r, ok := quantity(v)
 	if !ok || r.Sign() <= 0 {
 		return 0, false
 	}
+	r.Mul(r, new(big.Rat).SetInt64(factor))
 	n := new(big.Int)
 	if _, rest := n.QuoRem(r.Num(), r.Denom(), new(big.Int)); rest.Sign() > 0 {
 		n.Add(n, big.NewInt(1))

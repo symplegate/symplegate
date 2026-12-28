@@ -25,7 +25,9 @@ import (
 	"github.com/andreaseri/gatewright/internal/trust"
 )
 
-// Config is GWR_AGENT_CONFIG with its defaults.
+// Config is GWR_AGENT_CONFIG with its defaults. gwr workload render writes
+// it with the same type (spec 011, Agent configuration); a field that is
+// zero is not written, so that the default of the agent applies.
 type Config struct {
 	Gateway     string `json:"gateway"`
 	Environment string `json:"environment"`
@@ -33,70 +35,81 @@ type Config struct {
 		Version string `json:"version"`
 	} `json:"envoy"`
 	Bundle struct {
-		Name         string   `json:"name"`
-		Repository   string   `json:"repository"`
-		Layout       string   `json:"layout"`
-		Tag          string   `json:"tag"`
-		PollInterval Duration `json:"pollInterval"`
+		Name         string   `json:"name,omitzero"`
+		Repository   string   `json:"repository,omitzero"`
+		Layout       string   `json:"layout,omitzero"`
+		Tag          string   `json:"tag,omitzero"`
+		PollInterval Duration `json:"pollInterval,omitzero"`
 	} `json:"bundle"`
 	Registry struct {
-		AuthFile       string   `json:"authFile"`
+		AuthFile       string   `json:"authFile,omitzero"`
 		AllowedSources []string `json:"allowedSources"`
 	} `json:"registry"`
-	CABundle    string      `json:"caBundle"`
-	Trust       Trust       `json:"trust"`
+	CABundle    string      `json:"caBundle,omitzero"`
+	Trust       Trust       `json:"trust,omitzero"`
 	SecretStore SecretStore `json:"secretStore"`
 	Credentials struct {
-		RefreshInterval Duration `json:"refreshInterval"`
-	} `json:"credentials"`
-	ConfirmTimeout Duration `json:"confirmTimeout"`
+		RefreshInterval Duration `json:"refreshInterval,omitzero"`
+	} `json:"credentials,omitzero"`
+	ConfirmTimeout Duration `json:"confirmTimeout,omitzero"`
 	Limits         struct {
-		BundleBytes int64 `json:"bundleBytes"`
-		Files       int   `json:"files"`
-		WasmBytes   int64 `json:"wasmBytes"`
-	} `json:"limits"`
-	Listen      string   `json:"listen"`
-	DrainListen string   `json:"drainListen"`
-	DrainTime   Duration `json:"drainTime"`
+		BundleBytes int64 `json:"bundleBytes,omitzero"`
+		Files       int   `json:"files,omitzero"`
+		WasmBytes   int64 `json:"wasmBytes,omitzero"`
+	} `json:"limits,omitzero"`
+	Listen      string `json:"listen,omitzero"`
+	DrainListen string `json:"drainListen,omitzero"`
+	// DrainTime is always written: 0s is a value of its own.
+	DrainTime Duration `json:"drainTime"`
 }
 
 // Trust is the part of Environment.spec.trust that the agent gets (spec 007).
 type Trust struct {
-	Signers []struct {
-		Name      string `json:"name"`
-		PublicKey string `json:"publicKey"`
-		// Keyless is only read: no release verifies such a signature yet.
-		Keyless *struct {
-			Issuer        string         `json:"issuer"`
-			Subject       string         `json:"subject"`
-			SubjectRegexp string         `json:"subjectRegexp"`
-			TrustedRoot   jsontext.Value `json:"trustedRoot"`
-		} `json:"keyless"`
-	} `json:"signers"`
-	Verify struct {
-		Bundle *Class `json:"bundle"`
-		Wasm   *Class `json:"wasm"`
-	} `json:"verify"`
+	Signers []Signer `json:"signers,omitzero"`
+	Verify  struct {
+		Bundle *Class `json:"bundle,omitzero"`
+		Wasm   *Class `json:"wasm,omitzero"`
+	} `json:"verify,omitzero"`
+}
+
+// Signer is an entry of trust.signers.
+type Signer struct {
+	Name      string `json:"name"`
+	PublicKey string `json:"publicKey,omitzero"`
+	// Keyless is only read: no release verifies such a signature yet.
+	Keyless *Keyless `json:"keyless,omitzero"`
+}
+
+// Keyless is the identity of a keyless signer, with its trusted root
+// embedded.
+type Keyless struct {
+	Issuer        string         `json:"issuer"`
+	Subject       string         `json:"subject,omitzero"`
+	SubjectRegexp string         `json:"subjectRegexp,omitzero"`
+	TrustedRoot   jsontext.Value `json:"trustedRoot"`
 }
 
 // Class is an entry of trust.verify.
 type Class struct {
-	Mode    string   `json:"mode"`
-	Signers []string `json:"signers"`
+	Mode    string   `json:"mode,omitzero"`
+	Signers []string `json:"signers,omitzero"`
 }
 
 // SecretStore is Environment.spec.secretStore (spec 001).
 type SecretStore struct {
-	Type    string `json:"type"`
-	Address string `json:"address"`
-	Auth    *struct {
-		Method string `json:"method"`
-		Role   string `json:"role"`
-		// Audience is for the workload, which asks for the token (spec 011).
-		Audience string `json:"audience"`
-		Mount    string `json:"mount"`
-	} `json:"auth"`
-	PathPrefix string `json:"pathPrefix"`
+	Type       string `json:"type"`
+	Address    string `json:"address,omitzero"`
+	Auth       *Auth  `json:"auth,omitzero"`
+	PathPrefix string `json:"pathPrefix,omitzero"`
+}
+
+// Auth is how the agent logs in to Vault.
+type Auth struct {
+	Method string `json:"method"`
+	Role   string `json:"role"`
+	// Audience is for the workload, which asks for the token (spec 011).
+	Audience string `json:"audience,omitzero"`
+	Mount    string `json:"mount,omitzero"`
 }
 
 // Duration is a time as the resources write it, such as 30s, or 24h.
@@ -118,6 +131,27 @@ func (d *Duration) UnmarshalText(text []byte) error {
 }
 
 var errDuration = errors.New("must be a whole number of ms, s, m or h, such as 30s")
+
+// MarshalText implements encoding.TextMarshaler: the time in the largest
+// unit that holds it exactly.
+func (d Duration) MarshalText() ([]byte, error) {
+	v := time.Duration(d)
+	switch {
+	case v < 0:
+		return nil, errDuration
+	case v == 0:
+		return []byte("0s"), nil
+	}
+	for _, u := range []struct {
+		unit   time.Duration
+		suffix string
+	}{{time.Hour, "h"}, {time.Minute, "m"}, {time.Second, "s"}, {time.Millisecond, "ms"}} {
+		if v%u.unit == 0 {
+			return []byte(strconv.FormatInt(int64(v/u.unit), 10) + u.suffix), nil
+		}
+	}
+	return nil, errDuration
+}
 
 // wasmBytes is the default for the size of one module.
 const wasmBytes = 32 << 20
