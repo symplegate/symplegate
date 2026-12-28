@@ -44,18 +44,18 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [x] `gwr workload render` with `--platform`, `--source`, `--gateway` (optional with a single `Gateway`, as in `render`), `--env`, `--format`, `-o`, `--findings`
 - [x] Format `containers`
 - [x] Format `helm-values`
-- [ ] Test of `helm-values` with the template of the spec and Helm 3 and 4
+- [x] Test of `helm-values` with the template of the spec and Helm 3 and 4
 - [x] Format `kustomize-patch`
-- [ ] Test of `kustomize-patch` on a minimal Deployment
+- [x] Test of `kustomize-patch` on a minimal Deployment
 - [x] Format `kubernetes` with ServiceAccount, Deployment, Service and NetworkPolicy
-- [ ] Server-side dry run of `kubernetes`
+- [x] Server-side dry run of `kubernetes`
 - [ ] Documentation: template lines for an own chart, order of workload and bundle changes, sizing, `fs.inotify.max_user_instances`
 
 ## Cluster tests
 
-- [ ] CI job with a cluster, a namespace that enforces `restricted`, and stand-ins for agent and services
-- [ ] Start order, access rights, restart of a service, draining, overload answer, connection limit, network policy, metrics
-- [ ] Replace the stand-ins with agent (spec 004) and validators (spec 010) once they exist
+- [x] `make cluster` in CI, as a step of the job `pod`: a cluster, a namespace that enforces `restricted`, the agent of spec 004 and stand-ins for the services
+- [x] Start order, access rights, restart of a service, draining, overload answer, connection limit, network policy, metrics, two bundles
+- [ ] Replace the stand-ins of the services with the validators of spec 010 once they exist
 
 ## V1
 

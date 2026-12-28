@@ -13,7 +13,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign pod golden-update check hugo-version site site-serve site-data site-check
+.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign pod cluster golden-update check hugo-version site site-serve site-data site-check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -66,6 +66,12 @@ cosign: go-version
 # largest bundles with the memory that it has there (spec 004). It needs Docker.
 pod: go-version
 	@sh scripts/pod.sh
+
+# Runs what gwr workload render writes in a kind cluster, with the agent, a
+# registry, Vault and stand-ins for the local services (spec 011). It needs
+# Docker.
+cluster: go-version
+	@sh scripts/cluster.sh
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version
