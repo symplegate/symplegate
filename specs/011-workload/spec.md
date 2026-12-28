@@ -115,7 +115,7 @@ spec:
 | `agent.pollInterval`, `agent.credentialRefreshInterval` | no | `30s`, `15m` | at least `5s` and `1m`; decided, spec 004 |
 | `agent.ca` | no | – | PEM file with CA certificates of the registry and the secret store, in addition to the public ones |
 | `agent.status` | no | – | `{ repository, presenceInterval?, signingKey? }`, not accepted before V1 (spec 004) |
-| `drainTime` | no | `30s` | how long Envoy drains before it stops |
+| `drainTime` | no | `30s` | how long Envoy drains before it stops; better not below `15s`, because requests can fail then while an API changes its group (spec 004, Stages) (decided, Andreas, 2026-12-28) |
 | `replicas` | no | – | without it the output has none, so an autoscaler can own the number |
 | `resources.envoy`, `resources.agent`, `resources.services.<service>` | no | see Memory and CPU | `{ cpu?, memory? }` as Kubernetes quantities |
 | `kubernetes.serviceAccount` | no | `gatewright-<gateway>`, or `gatewright-<gateway>--<bundle>` if the gateway has `bundles` | the ServiceAccount that Vault knows |

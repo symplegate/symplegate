@@ -8,11 +8,12 @@ Follows the repository layout in [docs/concept.md](../../docs/concept.md), secti
 
 ```text
 cmd/gwr-agent/              # main: configuration, signals, HTTP server, wiring
-internal/agent/             # sync loop, state machine, stages, rollback, drift check
+internal/agent/             # sync loop, state machine, drift check
+internal/agent/apply        # stages, confirmation, rollback, removals
 internal/agent/config       # GWR_AGENT_CONFIG and GWR_ENVOY_BOOTSTRAP, defaults, checks
 internal/agent/credentials  # what stands in the place of the placeholders of a bundle
 internal/agent/envoy        # admin socket client: /ready, /stats, /stats/prometheus, /server_info, /drain_listeners
-internal/agent/files        # atomic writer, final content, version_info, removal
+internal/agent/files        # atomic writer, final content, version_info
 internal/agent/source       # bundles: tag, signature, checks, modules, from a registry or a layout
 internal/agent/state        # /var/lib/gwr: the parts of the bundles by digest, state.json
 internal/agent/status       # status codes, log, /status, metrics, status records (V1)
@@ -71,8 +72,8 @@ state:  starting → applying → idle ⇄ applying
                           ↘ waiting (store, registry or Envoy unavailable, backoff)
 ```
 
-- An apply is one function `apply(ctx, desired) (result, error)` that runs the checks, computes final content for every file, runs the stages and on failure the rollback. It returns the new state; the loop persists it before handling the next event.
-- A credential refresh computes final content from the cached rendered content of the applied bundle and calls the same stage runner with only the changed files.
+- A bundle, a slice, a refresh, a restart and drift end in one call of `internal/agent/apply` (see Stages and rollback). The loop writes the new state before it handles the next event.
+- The loop owns the timer for stage 5. It starts after stage 4, and a new change takes its place.
 - Events that arrive during an apply set a flag; the loop runs one more check afterwards.
 - The loop reads time only through a `Clock` interface, so tests can move time across slice boundaries.
 
@@ -93,13 +94,38 @@ state:  starting → applying → idle ⇄ applying
 2. Hash the result and append `"version_info": "v-<16 hex>"`. A bundle has no `version_info` of its own (spec 005).
 3. Compare with the bytes on disk.
 
+## Stages and rollback
+
+```go
+type Target struct{ ... } // the files of one slice with their hashes and versions
+
+func NewTarget(b *source.Bundle, set *credentials.Set, at time.Time, known map[string]File) (*Target, error)
+func (t *Target) Mark() string // a hash over the files for Envoy
+
+func (e *Engine) Apply(ctx context.Context, next, last *Target) (settled bool, err error)  // stages 1 to 4, and back to last
+func (e *Engine) Settle(ctx context.Context, next, last *Target) (settled bool, err error) // confirms what Apply wrote without Envoy
+func (e *Engine) Restore(ctx context.Context, t *Target) (settled bool, err error)         // stages 1 to 4, never stops
+func (e *Engine) Clean(ctx context.Context, t *Target) (done bool, err error)              // stage 5
+```
+
+- **Results.** `settled` says that Envoy has confirmed what lies on the disk. An error is a `*source.Refusal`, which says when to try again, or that of `ctx`. After `Apply` returns `false` and no error, the loop calls `Settle` once a second until it is `true` or refuses. A refusal with `source.Soon` only says that Envoy does not answer. `Clean` returns `false` if it had to leave something, and is called again later.
+- **After a refusal** `last` holds again, unless `Waits` says for a target that its files still lie there and Envoy can confirm them: the first files of a pod after a time-out, or the change before if this one failed before its first file. The loop calls `Restore(last)` until it returns `true`, and never `Settle`, which would blame `last`. It starts the time for `Clean(last)` as well, also if the change ended in stage 1.
+- **`last`** is always the target that Envoy has confirmed last, and not one that the agent has written since. Clusters that Envoy has refused must not count as needed.
+- **`known`** are the files of the state. They stand in for a file with a value that the agent does not know after a restart.
+- **`Mark`** names what Envoy refused. A target with the same one is not tried again.
+
+- **`Target` holds hashes and versions, no contents.** A bundle has up to 64 MiB, and two of them do not fit into the memory of the agent. The contents are read from the layer again for the time of a change.
+- **`Apply`, `Settle` and `Restore` run stages 1 to 4, `Clean` stage 5.** They compare `Target` with the disk and with the versions in Envoy. Nothing else decides what is written, so a stop at any moment needs no log of what was done.
+- **The kept clusters** come from the text of `cds.yaml` on the disk: a resource begins with `  - ` in canonical YAML. The agent reads their names with `canonical.Strings`, and copies the rest as it stands.
+- **A `cds.yaml` that nobody can read** keeps no cluster. Only a change by hand can cause that.
+- **`ctx` ends a change before the next write,** when Envoy drains or the agent stops.
+
 ## Confirmation
 
-- One request per check: `GET /stats?format=json&filter=<regex>` with a regex over the roots of the subscriptions in the stage, the counters `update_success`, `update_rejected` and `update_failure`, `version_text`, `cluster_manager.warming_clusters` and `listener_manager.total_listeners_warming`.
-- Counters are read once before the stage and compared afterwards.
-- RDS statistics carry the HCM's `stat_prefix`. The agent matches `http\.[^.]+\.rds\.<name>\.` and requires exactly one match per route configuration.
-- Poll every 200 ms until confirmed, rejected or `confirmTimeout`.
-- `/stats?format=json` lists text readouts such as `version_text`; one request with one fixed regex covers all subscriptions, with 53 files in below 15 ms (tested).
+- `/stats?format=json` lists text readouts such as `version_text`. One request with one fixed regex covers all subscriptions, with 53 files in below 15 ms (tested). It asks for `version_text`, `update_time`, `update_rejected`, `update_failure`, `config_reload` and the two gauges of warming. Only if clusters still warm after 10 seconds does a second one ask for `cluster.<name>.warming_state`.
+- The agent reads the statistics right before the writes of a stage and compares them afterwards. Envoy leaves out no counter that is 0, but a subscription that does not exist yet has none; a missing one counts as 0.
+- RDS statistics carry the `stat_prefix` of the HCM. The agent takes the name from the part after `rds.` (spec, Confirmation).
+- Poll every 200 ms until confirmed, refused or `confirmTimeout`.
 
 ## Secret stores
 
@@ -123,7 +149,7 @@ func (r *Reader) Read(ctx context.Context, credentials []bundle.Credential, old 
 
 ```text
 /var/lib/gwr/
-├── state.json                  # applied digest, file versions and hashes, rejected digests
+├── state.json                  # applied digest and slice, file versions and hashes, what Envoy refused
 ├── blobs/sha256/<digest>       # the parts of the bundles: manifest, config blob, layer, signature, modules
 └── .tmp                        # the part that is just arriving
 ```
@@ -145,10 +171,10 @@ How the newest agent keeps applying every older bundle with the same result (spe
 ## Testing
 
 - **Unit tests** with fakes: an admin server on a Unix socket that serves `/ready` and `/stats` from a scripted sequence (confirm, reject, timeout, restart), the in-memory registry, and in-memory secret stores that can return not found, malformed and unavailable.
-- **File writer tests** with a recording file system for the write order and for "no partly written file" (acceptance criteria 3 and 7).
+- **Tests of the stages** against an Envoy for tests that reads the files and answers `/stats` as the real one does: the order of the writes, and a stop after every single one (acceptance criteria 3 and 7).
 - **Time slice tests** with a fake clock: switch at the instant, direct load of a later slice, restart after a boundary, rejected slice (acceptance criteria 16 to 19).
 - **Leak test:** every test that uses credentials checks logs, `/status`, `/metrics` and status records for the test values (acceptance criterion 14).
-- **End-to-end tests** with the pinned Envoy, a local registry and a Vault dev server. They close the gaps marked as assessed in the spec:
+- **End-to-end tests** with the pinned Envoy, a local registry and a Vault dev server. They stand in `test/e2e/render/`, whose tests all apply their bundles with the code of the agent (spec 003, plan). They close the gaps marked as assessed in the spec:
   - `version_text` per subscription for file-based LDS, CDS, RDS and SDS;
   - a rejected route or SDS file keeps its previous version, a rejected `cds.yaml` or `lds.yaml` is applied in part;
   - a rejected first LDS file leaves Envoy LIVE without listeners;
@@ -156,7 +182,8 @@ How the newest agent keeps applying every older bundle with the same result (spe
   - an Envoy restart reads the files and reports the same versions;
   - one bundle that changes the slot count of a group and the release of a service it uses, with requests all the time on open connections, once with `onFailure: deny` and once with `allow`: only `200` and no line `policy_failed`, also when `rds/gwr---ingress.yaml` is rejected and the agent rolls back;
   - a changed `upstream`: the new backend sees the old path and `Host` only until the route file is confirmed;
-  - a stop of the agent after every single write of an apply, which settles the open question on the order of writing back;
+  - Envoy ends after each file of a change, or refuses `lds.yaml` or `rds/gwr---ingress.yaml` when it starts;
+  - a stop of the agent after every single write of an apply, and then the way back or on, with requests all the time;
   - a readiness probe of the Envoy container on the agent's port.
-- **Not on macOS:** end-to-end tests in which Envoy is busy, for example with new Wasm modules, run on Linux only. Envoy for macOS ends if a client gives up a request before Envoy has accepted it (tested), and `gwr run` (C-05) has to avoid that as well.
+- **Not on macOS:** end-to-end tests in which Envoy is busy for more than 5 seconds, for example with several new Wasm modules, run on Linux only. Envoy for macOS ends if a client gives up a request before Envoy has accepted it (tested), and `gwr run` (C-05) has to avoid that as well.
 - **No Kubernetes API:** the end-to-end setup runs the agent without a route to the Kubernetes API (acceptance criterion 15).
