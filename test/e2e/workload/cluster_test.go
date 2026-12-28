@@ -128,6 +128,23 @@ func (c *cluster) must(args ...string) string {
 	return out
 }
 
+// rollout waits until a Deployment is ready. If it is not, it logs the
+// pods, the warnings and what the node has given out, and fails.
+func (c *cluster) rollout(namespace, deployment string, timeout time.Duration) {
+	c.Helper()
+	if _, err := c.run("", "rollout", "status", "-n", namespace, deployment, "--timeout="+timeout.String()); err != nil {
+		for _, args := range [][]string{
+			{"get", "pods", "-A", "-o", "wide"},
+			{"get", "events", "-A", "--field-selector", "type=Warning"},
+			{"describe", "nodes"},
+		} {
+			out, _ := c.run("", args...)
+			c.Logf("kubectl %s:\n%s", strings.Join(args, " "), out)
+		}
+		c.Fatal(err)
+	}
+}
+
 func (c *cluster) apply(namespace, manifest string) {
 	c.Helper()
 	if _, err := c.run(manifest, "apply", "-n", namespace, "-f", "-"); err != nil {
@@ -326,16 +343,16 @@ spec:
     finance: { groups: [billing] }
     sales: { groups: [sales] }
   resources:
-    envoy: { cpu: 200m, memory: 320Mi }
-    agent: { cpu: 100m, memory: 128Mi }
+    envoy: { cpu: 50m, memory: 320Mi }
+    agent: { cpu: 20m, memory: 128Mi }
 `))
 	c.write("platform/gateways/limits.yaml", gateway("limits", "normal", ", maxConnections: 2", `  resources:
-    envoy: { cpu: 100m, memory: 288Mi }
-    agent: { cpu: 100m, memory: 128Mi }
+    envoy: { cpu: 50m, memory: 288Mi }
+    agent: { cpu: 20m, memory: 128Mi }
 `))
 	c.write("platform/gateways/overload.yaml", gateway("overload", "uploads", "", `  resources:
-    envoy: { cpu: 500m, memory: 512Mi }
-    agent: { cpu: 100m, memory: 128Mi }
+    envoy: { cpu: 200m, memory: 512Mi }
+    agent: { cpu: 20m, memory: 128Mi }
 `))
 	c.write("platform/definitions/gwr-size-limit.yaml", `apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
@@ -364,7 +381,7 @@ spec:
     local:
       image: "`+strings.TrimSuffix(c.helper.name, ":test")+`:1.0.0"
       digest: "`+c.helper.digest+`"
-      resources: { cpu: 50m, memory: 64Mi }
+      resources: { cpu: 10m, memory: 64Mi }
     needs: [requestHeaders]
     timeout: 2s
     onFailure: deny
@@ -619,7 +636,7 @@ spec:
     - { name: https, port: 8443, targetPort: 8443 }
 `)
 	for _, name := range []string{"bundles", "vault", "backend"} {
-		c.must("rollout", "status", "-n", infra, "deploy/"+name, "--timeout=5m")
+		c.rollout(infra, "deploy/"+name, 5*time.Minute)
 	}
 
 	// Vault checks the tokens of the pods with the key of the cluster.
@@ -697,7 +714,7 @@ func (c *cluster) deploy() {
 		c.deliver(g[0], g[1], "111111111111", to)
 	}
 	for _, name := range []string{"main--finance", "main--sales", "limits", "overload"} {
-		c.must("rollout", "status", "-n", gateways, "deploy/gatewright-"+name, "--timeout=10m")
+		c.rollout(gateways, "deploy/gatewright-"+name, 10*time.Minute)
 	}
 }
 
@@ -880,7 +897,7 @@ func (c *cluster) order(t *testing.T) {
 		fmt.Sprintf(`[{"op":"move","from":"/spec/template/spec/initContainers/%d","path":"/spec/template/spec/initContainers/0"}]`, agent))
 	defer func() {
 		c.must("rollout", "undo", "-n", gateways, deployment)
-		c.must("rollout", "status", "-n", gateways, deployment, "--timeout=5m")
+		c.rollout(gateways, deployment, 5*time.Minute)
 	}()
 	first := c.must("get", "-n", gateways, deployment, "-o", "jsonpath={.spec.template.spec.initContainers[0].name}")
 	if first != "gateway-agent" {

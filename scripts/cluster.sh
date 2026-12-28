@@ -58,9 +58,18 @@ export KUBECTL HELM3 HELM4
 # Images that the cluster pulls from a registry on this machine, as kind
 # documents it: the nodes find localhost:5001 at the address of its container.
 docker run -d --name $registry -p 127.0.0.1:5001:5000 "$(awk '$2 == "/bin/registry" { print $1 }' scripts/pod-images.txt)" >/dev/null
+# The cluster gets the 2 CPUs of a CI runner, so that its pods are scheduled
+# and run here as they are there. The kubelet reserves the other CPUs.
+cpus=2
+reserved=$(($(docker info --format '{{.NCPU}}') - cpus))
+[ $reserved -gt 0 ] || reserved=0
 cat >"$dir/kind.yaml" <<CONFIG
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
+kubeadmConfigPatches:
+  - |
+    kind: KubeletConfiguration
+    systemReserved: { cpu: "$reserved" }
 containerdConfigPatches:
   - |-
     [plugins."io.containerd.grpc.v1.cri".registry]
@@ -70,6 +79,7 @@ nodes:
     image: $(pinned node | cut -d' ' -f1)
 CONFIG
 "$KIND" create cluster --name $name --kubeconfig "$dir/kubeconfig" --config "$dir/kind.yaml" --wait 3m
+docker update --cpus $cpus $name-control-plane >/dev/null
 docker network connect kind $registry
 docker exec $name-control-plane sh -c "mkdir -p /etc/containerd/certs.d/localhost:5001 && printf '[host.\"http://$registry:5000\"]\n' >/etc/containerd/certs.d/localhost:5001/hosts.toml"
 docker exec $name-control-plane cat /etc/kubernetes/pki/sa.pub >"$dir/sa.pub"
