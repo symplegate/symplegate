@@ -36,19 +36,42 @@ const readPiece = 16 << 10
 // Request bodies).
 const largest = 64 << 10
 
-// Check runs the cases, which must have all the results that the policy can
-// give.
-func Check(t *testing.T, configure extproc.Configure, results []policylog.Result, cases []logtest.Case) {
-	logtest.Check(t, results, cases, sender(configure))
+// Service is the policy that the log test runs.
+type Service struct {
+	Configure extproc.Configure
+	// Loader reads the documents of a policy that has them, from Files,
+	// the directory behind extproc.FilesDir. A Service with a Loader needs
+	// Files, so that the test never reads the files of the machine.
+	Loader extproc.Loader
+	Files  string
 }
 
-func sender(configure extproc.Configure) logtest.Send {
+// Check runs the cases, which must have all the results that the policy can
+// give.
+func Check(t *testing.T, s Service, results []policylog.Result, cases []logtest.Case) {
+	t.Helper()
+	if err := s.check(); err != nil {
+		t.Fatal(err)
+	}
+	logtest.Check(t, results, cases, sender(s))
+}
+
+// check refuses a Service that would read the files of the machine.
+func (s Service) check() error {
+	if s.Loader != nil && s.Files == "" {
+		return errors.New("a Service with a Loader needs Files")
+	}
+	return nil
+}
+
+func sender(s Service) logtest.Send {
 	return func(document []byte, c logtest.Case, r policylog.Request) ([]byte, logtest.Answer, error) {
 		if c.Direction != "request" {
 			return nil, logtest.Answer{}, errors.New("the library acts on requests only")
 		}
 		out := &lines{}
-		service, err := extproc.NewService(extproc.Options{Service: "tested-1-2-3", MemoryLimit: 512 << 20, Version: "1.2.3", Log: out}, configure)
+		o := extproc.Options{Service: "tested-1-2-3", MemoryLimit: 512 << 20, Version: "1.2.3", Log: out, Loader: s.Loader, Files: s.Files}
+		service, err := extproc.NewService(o, s.Configure)
 		if err != nil {
 			return nil, logtest.Answer{}, err
 		}

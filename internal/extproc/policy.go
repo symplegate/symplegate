@@ -50,6 +50,9 @@ type Request struct {
 	// Body is nil for a request without one. The library returns these
 	// bytes to Envoy, so the policy must not write them.
 	Body []byte
+	// Document is the loaded document of an instance that names one
+	// (WithDocument), nil for none.
+	Document Document
 
 	steps *steps
 }

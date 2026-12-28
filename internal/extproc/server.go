@@ -46,6 +46,11 @@ type Options struct {
 	Version string
 	// Log gets the lines, standard output if nil.
 	Log io.Writer
+	// Loader reads the documents of the policy, nil for a policy without
+	// documents. Files is the directory behind FilesDir; only the tests
+	// move it.
+	Loader Loader
+	Files  string
 }
 
 // serviceName is the form of a service name (spec 001).
@@ -102,8 +107,8 @@ var listenSocket = listen
 
 // Main runs a service as the pod starts it: it reads the variables, sets
 // Go's soft memory limit and serves until SIGTERM. It returns the exit code.
-func Main(version string, configure Configure) int {
-	o, err := OptionsFromEnv(version)
+func Main(version string, configure Configure, loader Loader) int {
+	o, err := mainOptions(version, loader)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -114,6 +119,13 @@ func Main(version string, configure Configure) int {
 		return 1
 	}
 	return 0
+}
+
+// mainOptions are the options with which Main serves.
+func mainOptions(version string, loader Loader) (Options, error) {
+	o, err := OptionsFromEnv(version)
+	o.Loader = loader
+	return o, err
 }
 
 // goLimit is Go's soft memory limit for a container limit: 90 %.
@@ -148,6 +160,14 @@ func NewService(o Options, configure Configure) (*Service, error) {
 	}
 	s := newServer(configure, o.MemoryLimit)
 	s.service, s.logs = o.Service, newLogBuffer(out, logSize)
+	files := o.Files
+	if files == "" {
+		files = FilesDir
+	}
+	s.documents = newDocuments(o.Loader, files, o.MemoryLimit, s.now, s.event)
+	if o.Loader != nil {
+		go s.documents.run(pollEvery)
+	}
 	return &Service{s}, nil
 }
 
@@ -180,6 +200,7 @@ func flushFrom(deadline time.Time) time.Time { return deadline.Add(-stopTime / 1
 // stop writes stopped and empties the buffer of the lines until the
 // deadline.
 func (s *server) stop(deadline time.Time) {
+	s.documents.close()
 	s.event(policylog.Info, "stopped", "the service stopped", nil)
 	s.logs.close(deadline)
 }
@@ -192,6 +213,7 @@ func run(ctx context.Context, o Options, configure Configure, web net.Listener) 
 	}
 	s := v.s
 	defer s.logs.close(time.Now()) // ends the writer after an error; after a stop, nothing
+	defer s.documents.close()      // ends the poll after an error
 	registry := prometheus.NewRegistry()
 	s.register(registry, o)
 
@@ -256,6 +278,7 @@ func newServer(configure Configure, limit int64) *server {
 		metrics: newMetrics(),
 		now:     time.Now,
 	}
+	s.documents = newDocuments(nil, FilesDir, limit, s.now, s.event)
 	s.configs = newConfigs(configure, configLimit, s.instanceLog)
 	s.observe = s.write
 	return s
@@ -303,6 +326,7 @@ func (s *server) register(r *prometheus.Registry, o Options) {
 	r.MustRegister(s.metrics.requests, s.metrics.duration, prometheus.NewCounterFunc(prometheus.CounterOpts{
 		Name: "gwr_proc_log_dropped_total", Help: "Lines dropped because the buffer was full.",
 	}, func() float64 { return float64(s.logs.dropped.Load()) }))
+	s.documents.register(r)
 	r.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
 		Name: "gwr_proc_build_info", Help: "Always 1, with the service and its version.",
 		ConstLabels: prometheus.Labels{"service": o.Service, "version": o.Version},

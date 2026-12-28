@@ -66,6 +66,27 @@ type Instance interface {
     Check(context.Context, *Request) (Outcome, error)
 }
 
+// An Instance that checks against a document names its path, as its configuration
+// states it. Request.Document is then the loaded document; it is nil for none.
+type WithDocument interface{ DocumentPath() string }
+
+// Loader reads the documents of one type from their @<digest> directory, opened
+// with os.OpenRoot. internal/oas and internal/wsdl use only standard types, and
+// cmd/<validator>/main.go adapts them.
+type Loader interface {
+    Is(dir fs.FS, name string) bool                 // a document of this type, for the preload
+    Load(dir fs.FS, name string) (Document, error) // an error may name its place: Position() (file string, line int)
+}
+
+type Document interface {
+    Version() string // info.version, or empty: the library then names the digest
+    Bytes() int64    // an estimate of the memory the document holds
+}
+
+// Main reads the pod contract; the loader is nil for a policy without documents.
+// Options.Files is /etc/gwr/files/, moved only by tests.
+func Main(version string, configure Configure, loader Loader) int
+
 // Step writes a step at debug, during Cost or Check; never a value of the request.
 func (r *Request) Step(message string, data any)
 
@@ -94,7 +115,7 @@ type Schemas interface{ Validate(r io.Reader, max int64) []SchemaError }
 func CompileSchemas(sources []Source) (Schemas, error)
 ```
 
-The interface `Schemas` is the narrow internal interface of open decision 10. The cache of documents adds a function that loads a document once per path; an instance names the path it needs.
+The interface `Schemas` is the narrow internal interface of open decision 10.
 
 ## Notes on the implementation
 
@@ -109,7 +130,7 @@ The interface `Schemas` is the narrow internal interface of open decision 10. Th
 **OpenAPI**
 
 - Options that proved necessary (tested): `ExcludeReadOnlyValidations`, `RejectWhenRequestBodyNotSpecified`, `SkipSettingDefaults`, `NoopAuthenticationFunc`, and `WithJSONSchema2020Cache` with one cache per document. Without the cache, every request to an OpenAPI 3.1 document compiles its schema again (17 to 530 ms).
-- `openapi3.Loader` gets a read function that accepts only files inside the document's directory.
+- `openapi3.Loader` gets a read function that accepts only files inside the document's `@<digest>` directory.
 - `doc.Validate` with `EnableSchemaPatternValidation` finds invalid types, missing references and unsupported regular expressions at load time (tested).
 - `servers` are replaced by their paths before the router is built.
 - Media types that are not checked lose their schema when the document is loaded; without one, the library checks only that the media type is declared (its source, `ValidateRequestBody`).
