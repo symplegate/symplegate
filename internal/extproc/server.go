@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"net"
@@ -22,6 +23,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"google.golang.org/grpc"
+
+	"github.com/andreaseri/gatewright/internal/policylog"
 )
 
 // SocketDir holds the sockets of the local services (spec 010, Contract with
@@ -41,6 +44,8 @@ type Options struct {
 	Socket string
 	// Version is the version of the image, for gwr_proc_build_info.
 	Version string
+	// Log gets the lines, standard output if nil.
+	Log io.Writer
 }
 
 // serviceName is the form of a service name (spec 001).
@@ -127,12 +132,66 @@ func Run(ctx context.Context, o Options, configure Configure) error {
 	return run(ctx, o, configure, nil)
 }
 
-// run is Run with a listener for the HTTP endpoints, which the tests pass.
-func run(ctx context.Context, o Options, configure Configure, web net.Listener) error {
+// Service is the ext_proc service of a policy without its socket and
+// endpoints. Run serves one; the log test calls one directly, because the
+// offline job of CI has no loopback (spec 003, How the rule is enforced).
+type Service struct{ s *server }
+
+// NewService returns the service of a policy. Its lines go to o.Log.
+func NewService(o Options, configure Configure) (*Service, error) {
 	if o.MemoryLimit <= 0 {
-		return errors.New("no memory limit")
+		return nil, errors.New("no memory limit")
+	}
+	out := o.Log
+	if out == nil {
+		out = os.Stdout
 	}
 	s := newServer(configure, o.MemoryLimit)
+	s.service, s.logs = o.Service, newLogBuffer(out, logSize)
+	return &Service{s}, nil
+}
+
+// Process serves one stream.
+func (v *Service) Process(stream procv3.ExternalProcessor_ProcessServer) error {
+	return v.s.process(stream)
+}
+
+// Stop waits for the running checks, writes stopped and empties the buffer
+// of the lines, all within stopTime.
+func (v *Service) Stop() {
+	deadline := time.Now().Add(stopTime)
+	done := make(chan struct{})
+	go func() {
+		v.s.running.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Until(flushFrom(deadline))):
+	}
+	v.s.stop(deadline)
+}
+
+// flushFrom is when the stop gives up on running checks, so that a tenth
+// of stopTime is left to write stopped and the buffer (spec 010, Logs and
+// metrics).
+func flushFrom(deadline time.Time) time.Time { return deadline.Add(-stopTime / 10) }
+
+// stop writes stopped and empties the buffer of the lines until the
+// deadline.
+func (s *server) stop(deadline time.Time) {
+	s.event(policylog.Info, "stopped", "the service stopped", nil)
+	s.logs.close(deadline)
+}
+
+// run is Run with a listener for the HTTP endpoints, which the tests pass.
+func run(ctx context.Context, o Options, configure Configure, web net.Listener) error {
+	v, err := NewService(o, configure)
+	if err != nil {
+		return err
+	}
+	s := v.s
+	defer s.logs.close(time.Now()) // ends the writer after an error; after a stop, nothing
 	registry := prometheus.NewRegistry()
 	s.register(registry, o)
 
@@ -145,7 +204,7 @@ func run(ctx context.Context, o Options, configure Configure, web net.Listener) 
 	})
 	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
 	mux.Handle("GET /metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
-	web, err := listenWeb(o.Listen, web)
+	web, err = listenWeb(o.Listen, web)
 	if err != nil {
 		return err
 	}
@@ -161,14 +220,17 @@ func run(ctx context.Context, o Options, configure Configure, web net.Listener) 
 	procv3.RegisterExternalProcessorServer(g, s)
 	served := make(chan error, 1)
 	go func() { served <- g.Serve(socket) }()
+	s.event(policylog.Info, "started", "the service started", map[string]string{"version": o.Version})
 	ready.Store(true)
 
 	select {
 	case err := <-served:
+		s.stop(time.Now().Add(stopTime))
 		return fmt.Errorf("the gRPC server stopped: %w", err)
 	case <-ctx.Done():
 	}
 	ready.Store(false)
+	deadline := time.Now().Add(stopTime)
 	stopped := make(chan struct{})
 	go func() {
 		g.GracefulStop()
@@ -177,20 +239,26 @@ func run(ctx context.Context, o Options, configure Configure, web net.Listener) 
 	}()
 	select {
 	case <-stopped:
-	case <-time.After(stopTime):
+	case <-time.After(time.Until(flushFrom(deadline))):
 		g.Stop()
 	}
+	s.stop(deadline)
 	return nil
 }
 
+// newServer returns a server whose lines go nowhere; NewService gives it
+// its name and its output.
 func newServer(configure Configure, limit int64) *server {
-	return &server{
-		configs: newConfigs(configure, configLimit),
+	s := &server{
 		bodies:  newBudget(limit / bodyShare),
 		checks:  newBudget(limit / checkShare),
-		observe: func(record) {},
+		logs:    newLogBuffer(nil, 0),
+		metrics: newMetrics(),
 		now:     time.Now,
 	}
+	s.configs = newConfigs(configure, configLimit, s.instanceLog)
+	s.observe = s.write
+	return s
 }
 
 func listenWeb(address string, given net.Listener) (net.Listener, error) {
@@ -232,6 +300,9 @@ func listen(path string) (net.Listener, error) {
 
 // register adds the metrics of the library to a registry.
 func (s *server) register(r *prometheus.Registry, o Options) {
+	r.MustRegister(s.metrics.requests, s.metrics.duration, prometheus.NewCounterFunc(prometheus.CounterOpts{
+		Name: "gwr_proc_log_dropped_total", Help: "Lines dropped because the buffer was full.",
+	}, func() float64 { return float64(s.logs.dropped.Load()) }))
 	r.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
 		Name: "gwr_proc_build_info", Help: "Always 1, with the service and its version.",
 		ConstLabels: prometheus.Labels{"service": o.Service, "version": o.Version},

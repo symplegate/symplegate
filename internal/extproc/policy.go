@@ -50,6 +50,18 @@ type Request struct {
 	// Body is nil for a request without one. The library returns these
 	// bytes to Envoy, so the policy must not write them.
 	Body []byte
+
+	steps *steps
+}
+
+// Step writes a step on the way to the verdict at the level debug, from Cost
+// or Check: what the policy found, e.g. the media type, never a value of the
+// request (spec 010, Logs and metrics). A step after the line of the request
+// is dropped.
+func (r *Request) Step(message string, data any) {
+	if r.steps != nil {
+		r.steps.add(message, data)
+	}
 }
 
 // Header is one line of a header.
@@ -171,7 +183,7 @@ const maxViolations = 10
 
 // data is the field data of the line of a request.
 type data struct {
-	Mode            string      `json:"mode"`
+	Mode            string      `json:"mode,omitempty"`
 	Document        string      `json:"document,omitempty"`
 	Operation       string      `json:"operation,omitempty"`
 	BodyBytes       int64       `json:"bodyBytes"`

@@ -51,6 +51,10 @@ type server struct {
 	// metrics.
 	observe func(record)
 	now     func() time.Time
+	// service is the name of the service, logs the buffer of its lines.
+	service string
+	logs    *logBuffer
+	metrics *metrics
 }
 
 // record is what became of a request.
@@ -94,11 +98,14 @@ func (s *server) process(stream conn) (err error) {
 	if c == nil {
 		return errNoDocument
 	}
-	x = &exchange{server: s, stream: stream, config: c, ctx: stream.Context(), length: -1}
+	x = &exchange{server: s, stream: stream, config: c, ctx: stream.Context(), length: -1, steps: &steps{log: c.log}}
 	x.facts.Direction = "request"
 	x.body = held{budget: s.bodies}
 	x.body.users.Store(1)
 	defer x.releaseBody()
+	// A request that ends without its line, e.g. one that Envoy ended,
+	// takes no more steps either.
+	defer x.steps.end()
 	return x.run()
 }
 
@@ -128,10 +135,12 @@ type exchange struct {
 	trailers, ended bool
 	body            held
 	released        bool
-	// complete is when the request had arrived completely; answered is true
-	// once the last answer is sent.
-	complete time.Time
-	answered bool
+	// begun is when the headers arrived, complete when the request had
+	// arrived completely; answered is true once the last answer is sent.
+	begun, complete time.Time
+	answered        bool
+	// steps writes the steps of the request until its line.
+	steps *steps
 }
 
 func (x *exchange) run() error {
@@ -139,6 +148,7 @@ func (x *exchange) run() error {
 	if err != nil {
 		return errGone
 	}
+	x.begun = x.now()
 	headers := in.GetRequestHeaders()
 	if headers == nil {
 		return errOrder
@@ -173,6 +183,7 @@ func (x *exchange) run() error {
 	got := func(start time.Time) {
 		if !start.IsZero() {
 			waited, free = start, x.now()
+			x.steps.write(x.facts, "waited for the body budget", map[string]float64{"ms": ms(free.Sub(waited))})
 		}
 	}
 	if x.hasBody && x.length > 0 {
@@ -192,12 +203,14 @@ func (x *exchange) run() error {
 		case *procv3.ProcessingRequest_RequestBody:
 			x.add(r.RequestBody.GetBody())
 			x.ended = r.RequestBody.GetEndOfStream()
+			if x.ended {
+				x.startLimit(waited, free)
+			}
 			if x.size > limit {
 				return x.tooLarge()
 			}
 			var deadline time.Time
 			if x.ended {
-				x.startLimit(waited, free)
 				deadline = x.complete.Add(x.config.timeout)
 			}
 			if need := x.size - x.body.n; need > 0 {
@@ -345,6 +358,8 @@ func (x *exchange) decide() error {
 	ctx, cancel := context.WithDeadline(x.ctx, x.complete.Add(x.config.timeout))
 	defer cancel()
 	c := &check{done: make(chan result, 1)}
+	x.steps.begin(x.facts)
+	x.request.steps = x.steps
 	x.body.users.Add(1)
 	x.running.Add(1)
 	// The policy gets a copy of the Request, so that it cannot change the
@@ -432,21 +447,30 @@ func (x *exchange) fail(message, code string) error {
 	return x.reject(v.Status, code, "", code == policylog.OverloadedCode)
 }
 
-// data is the field data of a line without a check.
+// data is the field data of a line without a check. A configuration that
+// the policy or the library refused has no mode, as in the metrics.
 func (x *exchange) data() data {
-	d := data{Mode: "reject", BodyBytes: x.size}
-	if x.config.report {
+	d := data{BodyBytes: x.size}
+	switch {
+	case x.config.instance == nil:
+	case x.config.report:
 		d.Mode = "report"
+	default:
+		d.Mode = "reject"
 	}
 	return d
 }
 
+// record hands what became of the request to its line and the metrics.
+// durationMs counts from the end of the body, or from the headers for an
+// answer before it (spec 010, Logs and metrics).
 func (x *exchange) record(v policylog.Verdict, effect string) {
-	var took time.Duration
-	if !x.complete.IsZero() {
-		took = x.now().Sub(x.complete)
+	x.steps.end()
+	from := x.complete
+	if from.IsZero() {
+		from = x.begun
 	}
-	x.observe(record{config: x.config, facts: x.facts, verdict: v.Checked(), effect: effect, took: took})
+	x.observe(record{config: x.config, facts: x.facts, verdict: v.Checked(), effect: effect, took: x.now().Sub(from)})
 }
 
 // reject answers the request itself. Envoy then ignores the stream.
@@ -613,27 +637,35 @@ func (c *check) run(ctx context.Context, instance Instance, r *Request, checks *
 		return
 	}
 	c.phase.Store(counting)
+	start := time.Now()
 	cost, v := instance.Cost(r)
+	r.Step("scanned the request", map[string]float64{"ms": ms(time.Since(start)), "bytes": float64(max(cost, 0))})
 	if v != nil {
 		c.done <- result{outcome: Outcome{Violations: []Violation{*v}, Total: 1}}
 		return
 	}
 	cost = max(cost, 0)
 	c.phase.Store(waitingForBudget)
-	switch err := checks.reserve(ctx, cost); {
-	case errors.Is(err, errNeverFits):
-		c.done <- result{outcome: Outcome{Violations: []Violation{{Code: TooComplexCode, Status: tooComplexStatus}}, Total: 1}}
-		return
-	case err != nil:
-		c.done <- result{overloaded: true}
-		return
+	if !checks.take(cost) {
+		start = time.Now()
+		switch err := checks.reserve(ctx, cost); {
+		case errors.Is(err, errNeverFits):
+			c.done <- result{outcome: Outcome{Violations: []Violation{{Code: TooComplexCode, Status: tooComplexStatus}}, Total: 1}}
+			return
+		case err != nil:
+			c.done <- result{overloaded: true}
+			return
+		}
+		r.Step("waited for the check budget", map[string]float64{"ms": ms(time.Since(start))})
 	}
 	defer checks.release(cost)
 	if ctx.Err() != nil {
 		return
 	}
 	c.phase.Store(checking)
+	start = time.Now()
 	o, err := instance.Check(ctx, r)
+	r.Step("checked the request", map[string]float64{"ms": ms(time.Since(start))})
 	if err != nil {
 		c.done <- result{failure: err.Error()}
 		return

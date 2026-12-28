@@ -81,36 +81,48 @@ func TestProblems(t *testing.T) {
 		answer  Answer
 		want    string
 	}{
-		"value in the log":      {reject, "info", replace("a reason", "MARKER"), Answer{403, "no_contract"}, "holds a value"},
-		"unknown field":         {reject, "info", replace(`"api"`, `"extra":1,"api"`), Answer{403, "no_contract"}, "no line of the form"},
-		"no JSON":               {reject, "info", func(s string) string { return "panic: x\n" + s }, Answer{403, "no_contract"}, "no line of the form"},
-		"above the level":       {pass, "warning", func(string) string { return last(debug(pass)) }, Answer{}, "a line of the level info at the level warning"},
-		"two lines":             {reject, "info", func(s string) string { return s + s }, Answer{403, "no_contract"}, "2 lines for the message, want 1"},
-		"no line":               {reject, "info", func(string) string { return "" }, Answer{403, "no_contract"}, "0 lines for the message, want 1"},
-		"another result":        {reject, "info", replace(`"rejected"`, `"reported"`), Answer{403, "no_contract"}, "a wrong result"},
-		"another level":         {reject, "info", replace(`"warning"`, `"error"`), Answer{403, "no_contract"}, "a wrong result"},
-		"another effect":        {deny, "info", replace(`"denied"`, `"passed"`), Answer{503, "policy_unavailable"}, "a wrong result"},
-		"no reason":             {reject, "info", replace(`"message":"a reason",`, ""), Answer{403, "no_contract"}, "gives no reason"},
-		"no duration":           {reject, "info", replace(`,"durationMs":1`, ""), Answer{403, "no_contract"}, "durationMs is missing"},
-		"no trace ID":           {reject, "info", replace(`"traceId":"4bf92f3577b34da6a3ce929d0e0e4736",`, ""), Answer{403, "no_contract"}, "traceId is missing"},
-		"ID of a step":          {reject, "debug", replace(`"requestId":"1e639755-0000-4000-8000-000000000000",`, ""), Answer{403, "no_contract"}, "requestId is missing"},
-		"another direction":     {reject, "info", replace(`"response"`, `"request"`), Answer{403, "no_contract"}, "wrong names, IDs or time"},
-		"another form of time":  {reject, "info", replace(`Z","level"`, `+00:00","level"`), Answer{403, "no_contract"}, "wrong names, IDs or time"},
-		"an event of its own":   {reject, "info", func(s string) string { return s + `{"level":"error","event":"request_seen"}` }, Answer{403, "no_contract"}, "no event of the spec"},
-		"an empty line of JSON": {reject, "error", func(s string) string { return s + "{}" }, Answer{403, "no_contract"}, "a line of the level "},
-		"an unknown level":      {reject, "info", func(s string) string { return s + `{"level":"trace","event":"started"}` }, Answer{403, "no_contract"}, "a line of the level trace"},
-		"a step above debug":    {reject, "debug", replace(`"debug","event":"policy_step"`, `"warning","event":"policy_step"`), Answer{403, "no_contract"}, "a step at the level warning"},
-		"no runtime":            {reject, "info", replace(`"runtime":"sha256:00"`, `"runtime":""`), Answer{403, "no_contract"}, "wrong names, IDs or time"},
-		"answer to a report":    {cases[2], "info", same, Answer{0, "request_invalid"}, "the answer is {0 request_invalid}, want {0 }"},
-		"another answer":        {reject, "info", same, Answer{403, "x"}, "the answer is {403 x}, want {403 no_contract}"},
-		"no answer":             {deny, "info", same, Answer{}, "the answer is {0 }, want {503 policy_unavailable}"},
-		"answer to what passed": {pass, "info", same, Answer{503, "policy_unavailable"}, "the answer is"},
-		"cannot be sent":        {Case{Body: "x"}, "info", same, Answer{}, "the case cannot be sent: no body"},
-		"configuration":         {Case{Config: "{"}, "info", same, Answer{}, "the configuration is no JSON"},
+		"value in the log":       {reject, "info", replace("a reason", "MARKER"), Answer{403, "no_contract"}, "holds a value"},
+		"unknown field":          {reject, "info", replace(`"api"`, `"extra":1,"api"`), Answer{403, "no_contract"}, "no line of the form"},
+		"no JSON":                {reject, "info", func(s string) string { return "panic: x\n" + s }, Answer{403, "no_contract"}, "no line of the form"},
+		"above the level":        {pass, "warning", func(string) string { return last(debug(pass)) }, Answer{}, "a line of the level info at the level warning"},
+		"two lines":              {reject, "info", func(s string) string { return s + s }, Answer{403, "no_contract"}, "2 lines for the message, want 1"},
+		"no line":                {reject, "info", func(string) string { return "" }, Answer{403, "no_contract"}, "0 lines for the message, want 1"},
+		"another result":         {reject, "info", replace(`"rejected"`, `"reported"`), Answer{403, "no_contract"}, "a wrong result"},
+		"another level":          {reject, "info", replace(`"warning"`, `"error"`), Answer{403, "no_contract"}, "a wrong result"},
+		"another effect":         {deny, "info", replace(`"denied"`, `"passed"`), Answer{503, "policy_unavailable"}, "a wrong result"},
+		"no reason":              {reject, "info", replace(`"message":"a reason",`, ""), Answer{403, "no_contract"}, "gives no reason"},
+		"no duration":            {reject, "info", replace(`,"durationMs":1`, ""), Answer{403, "no_contract"}, "durationMs is missing"},
+		"no trace ID":            {reject, "info", replace(`"traceId":"4bf92f3577b34da6a3ce929d0e0e4736",`, ""), Answer{403, "no_contract"}, "traceId is missing"},
+		"ID of a step":           {reject, "debug", replace(`"requestId":"1e639755-0000-4000-8000-000000000000",`, ""), Answer{403, "no_contract"}, "requestId is missing"},
+		"another direction":      {reject, "info", replace(`"response"`, `"request"`), Answer{403, "no_contract"}, "wrong names, IDs or time"},
+		"another form of time":   {reject, "info", replace(`Z","level"`, `+00:00","level"`), Answer{403, "no_contract"}, "wrong names, IDs or time"},
+		"an event of its own":    {reject, "info", func(s string) string { return s + `{"level":"error","event":"request_seen"}` }, Answer{403, "no_contract"}, "no event of the spec"},
+		"an empty line of JSON":  {reject, "error", func(s string) string { return s + "{}" }, Answer{403, "no_contract"}, "a line of the level "},
+		"an unknown level":       {reject, "info", func(s string) string { return s + `{"level":"trace","event":"started"}` }, Answer{403, "no_contract"}, "a line of the level trace"},
+		"a step above debug":     {reject, "debug", replace(`"debug","event":"policy_step"`, `"warning","event":"policy_step"`), Answer{403, "no_contract"}, "a step at the level warning"},
+		"a step at info":         {reject, "info", func(s string) string { return s + `{"level":"debug","event":"policy_step"}` }, Answer{403, "no_contract"}, "a line of the level debug at the level info"},
+		"config above the level": {reject, "info", func(s string) string { return s + `{"level":"debug","event":"config_loaded"}` }, Answer{403, "no_contract"}, "a line of the level debug at the level info"},
+		"config_failed at error": {reject, "error", func(s string) string { return s + `{"level":"warning","event":"config_failed"}` }, Answer{403, "no_contract"}, "a line of the level warning at the level error"},
+		"no runtime":             {reject, "info", replace(`"runtime":"sha256:00"`, `"runtime":""`), Answer{403, "no_contract"}, "wrong names, IDs or time"},
+		"answer to a report":     {cases[2], "info", same, Answer{0, "request_invalid"}, "the answer is {0 request_invalid}, want {0 }"},
+		"another answer":         {reject, "info", same, Answer{403, "x"}, "the answer is {403 x}, want {403 no_contract}"},
+		"no answer":              {deny, "info", same, Answer{}, "the answer is {0 }, want {503 policy_unavailable}"},
+		"answer to what passed":  {pass, "info", same, Answer{503, "policy_unavailable"}, "the answer is"},
+		"cannot be sent":         {Case{Body: "x"}, "info", same, Answer{}, "the case cannot be sent: no body"},
+		"configuration":          {Case{Config: "{"}, "info", same, Answer{}, "the configuration is no JSON"},
 	} {
 		got := c.c.problems(c.level, sender(c.changed, func(Answer) Answer { return c.answer }))
 		if !slices.ContainsFunc(got, func(p string) bool { return strings.Contains(p, c.want) }) {
 			t.Errorf("%s: got %q, want %q", name, got, c.want)
+		}
+	}
+	// A line of the service is not held to the level of the case.
+	for _, event := range []string{"started", "document_loaded", "stopped"} {
+		line := `{"level":"info","event":"` + event + `"}` + "\n"
+		for _, p := range reject.problems("error", sender(func(s string) string { return s + line }, theirs)) {
+			if strings.Contains(p, "a line of the level") {
+				t.Errorf("%s at the level error: %s", event, p)
+			}
 		}
 	}
 	// Any other value of a field that the case fixes is noticed.

@@ -49,10 +49,12 @@ type Send func(document []byte, c Case, r policylog.Request) (log []byte, answer
 // levels is the table of the spec, on purpose not taken from policylog.
 var levels = map[policylog.Result]policylog.Level{"passed": "info", "rejected": "warning", "reported": "warning", "unchecked": "warning", "failed": "error"}
 
-// lifeCycle are the events of the lines that belong to no message, and types
-// the kinds of custom policies.
+// lifeCycle are the events of the lines that belong to no message. service
+// are those of them that belong to the service, not to an instance; the test
+// does not compare their level. types are the kinds of custom policies.
 var (
 	lifeCycle = []string{"started", "config_loaded", "config_failed", "document_loaded", "document_failed", "stopped"}
+	service   = []string{"started", "document_loaded", "document_failed", "stopped"}
 	types     = []string{"wasm", "extProc", "extAuthz"}
 )
 
@@ -150,7 +152,7 @@ func (c Case) problems(level policylog.Level, send Send) (out []string) {
 			bad("no line of the form of the spec: %s", raw)
 			continue
 		}
-		if !line.Level.Valid() || !level.Writes(line.Level) {
+		if !line.Level.Valid() || !level.Writes(line.Level) && !slices.Contains(service, line.Event) {
 			bad("a line of the level %s at the level %s: %s", line.Level, level, raw)
 		}
 		if slices.Contains(lifeCycle, line.Event) {

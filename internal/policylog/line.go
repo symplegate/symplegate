@@ -23,7 +23,9 @@ type Request struct {
 	CorrelationID, Traceparent string
 }
 
-// Line is one line of the log, with the fields in the order of the spec.
+// Line is one line of the log, with the fields in the order of the spec. A
+// field without a value is left out, as in a line of a service, which has no
+// instance (spec 003, Logging of custom policies).
 type Line struct {
 	Time          string   `json:"time"`
 	Level         Level    `json:"level"`
@@ -31,15 +33,15 @@ type Line struct {
 	Result        Result   `json:"result,omitempty"`
 	Effect        string   `json:"effect,omitempty"`
 	Message       string   `json:"message,omitempty"`
-	Gateway       string   `json:"gateway"`
-	Environment   string   `json:"environment"`
-	Group         string   `json:"group"`
-	API           string   `json:"api"`
+	Gateway       string   `json:"gateway,omitempty"`
+	Environment   string   `json:"environment,omitempty"`
+	Group         string   `json:"group,omitempty"`
+	API           string   `json:"api,omitempty"`
 	Route         string   `json:"route,omitempty"`
 	Direction     string   `json:"direction,omitempty"`
-	Policy        string   `json:"policy"`
-	Version       string   `json:"version"`
-	ID            string   `json:"id"`
+	Policy        string   `json:"policy,omitempty"`
+	Version       string   `json:"version,omitempty"`
+	ID            string   `json:"id,omitempty"`
 	Type          string   `json:"type"`
 	Runtime       string   `json:"runtime"`
 	ClientID      string   `json:"clientId,omitempty"`

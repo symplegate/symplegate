@@ -31,7 +31,9 @@ internal/extproc/
   config.go        # x-gwr-config, cache by hash
   budget.go        # the two shares; a waiter that fits is not held back by a larger one
   documents.go     # cache by path, polling, one load per document
-  log.go metrics.go
+  log.go           # the buffer of 1 MiB and the lines of a service and its instances
+  metrics.go       # the metrics per request
+internal/extproc/proctest/   # the sender of the log test (spec 003) for services on this library
 internal/oas/
   load.go          # parse, restrict to 3.0 and 3.1, base path, compile all schemas; findings
   check.go         # operation, parameters, media type, body
@@ -63,6 +65,15 @@ type Instance interface {
     // Check runs after Cost was reserved; ctx ends with the time limit.
     Check(context.Context, *Request) (Outcome, error)
 }
+
+// Step writes a step at debug, during Cost or Check; never a value of the request.
+func (r *Request) Step(message string, data any)
+
+// Service is the ext_proc service without its socket and endpoints. Run serves one;
+// proctest calls it directly, because the offline job of CI has no loopback.
+func NewService(o Options, configure Configure) (*Service, error)
+func (s *Service) Process(procv3.ExternalProcessor_ProcessServer) error
+func (s *Service) Stop() // after the running checks: stopped, then the buffer
 
 type Outcome struct {
     Violations []Violation // the first one decides

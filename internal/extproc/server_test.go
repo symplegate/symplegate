@@ -3,6 +3,7 @@ package extproc
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"io/fs"
 	"math"
@@ -42,6 +43,7 @@ func socketDir(t *testing.T) string {
 // socket: the offline job of CI has no loopback.
 type service struct {
 	socket, web string
+	out         *output
 	stop        context.CancelFunc
 	// err is what run returned once done is closed.
 	done chan struct{}
@@ -50,14 +52,14 @@ type service struct {
 
 func startService(t *testing.T, dir string, p *policy) *service {
 	t.Helper()
-	s := &service{socket: filepath.Join(dir, "gwr-test-1-0-0.sock"), web: filepath.Join(dir, "web.sock"), done: make(chan struct{})}
+	s := &service{socket: filepath.Join(dir, "gwr-test-1-0-0.sock"), web: filepath.Join(dir, "web.sock"), out: &output{}, done: make(chan struct{})}
 	web, err := net.Listen("unix", s.web)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.stop = cancel
-	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: s.socket, Version: "1.0.0"}
+	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: s.socket, Version: "1.0.0", Log: s.out}
 	go func() {
 		defer close(s.done)
 		s.err = run(ctx, o, func(*policylog.Document) (Instance, error) { return p, nil }, web)
@@ -110,6 +112,7 @@ func TestService(t *testing.T) {
 		`gwr_proc_budget_bytes{budget="body"} 6.7108864e+07`,
 		`gwr_proc_budget_bytes{budget="check"} 6.7108864e+07`,
 		`gwr_proc_reserved_bytes{budget="body"} 0`,
+		`gwr_proc_log_dropped_total 0`,
 	} {
 		if code != 200 || !strings.Contains(metrics, want) {
 			t.Errorf("/metrics has no %s:\n%s", want, metrics)
@@ -149,6 +152,15 @@ func TestService(t *testing.T) {
 		t.Errorf("%d bytes came back, want %d", len(got), len(large))
 	}
 	_ = stream.CloseSend()
+	_, metrics = s.get(t, "/metrics")
+	for _, want := range []string{
+		`gwr_proc_requests_total{api="billing:invoices",code="",mode="reject",policy="gwr-oas-validation",result="passed"} 1`,
+		`gwr_proc_check_duration_seconds_count{api="billing:invoices",policy="gwr-oas-validation"} 1`,
+	} {
+		if !strings.Contains(metrics, want) {
+			t.Errorf("/metrics has no %s:\n%s", want, metrics)
+		}
+	}
 
 	s.stop()
 	select {
@@ -162,6 +174,22 @@ func TestService(t *testing.T) {
 	if _, err := os.Lstat(s.socket); err == nil {
 		t.Error("the socket is still there after the stop")
 	}
+	s.out.mu.Lock()
+	defer s.out.mu.Unlock()
+	var seen []string
+	for raw := range bytes.Lines(s.out.buf.Bytes()) {
+		line := map[string]any{}
+		if json.Unmarshal(raw, &line) != nil {
+			t.Fatalf("no JSON: %s", raw)
+		}
+		seen = append(seen, line["event"].(string))
+		if line["event"] == "started" && line["data"].(map[string]any)["version"] != "1.0.0" {
+			t.Errorf("the line %s", raw)
+		}
+	}
+	if e := strings.Join(seen, " "); e != "started policy stopped" {
+		t.Errorf("events %s", e)
+	}
 }
 
 func TestSocketPathTaken(t *testing.T) {
@@ -170,13 +198,18 @@ func TestSocketPathTaken(t *testing.T) {
 	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: path}
+	out := &output{}
+	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: path, Log: out}
 	web, err := net.Listen("unix", filepath.Join(dir, "web.sock"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := run(context.Background(), o, nil, web); err == nil || !strings.Contains(err.Error(), "no socket") {
 		t.Errorf("a file at the path of the socket: %v", err)
+	}
+	time.Sleep(50 * time.Millisecond) // the writer would have written a line by now
+	if got := decoded(t, out); len(got) != 0 {
+		t.Errorf("lines without a socket: %v", got)
 	}
 	if b, _ := os.ReadFile(path); string(b) != "x" {
 		t.Error("the file was changed")
