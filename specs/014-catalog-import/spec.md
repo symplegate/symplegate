@@ -291,7 +291,7 @@ Criteria 3 to 6 run against a test catalog, because the first release holds one 
 | 012 | the two pages of the import name this spec as their source | in this pull request |
 | 013 | the home of the images is the release prefix of the catalog | in this pull request |
 | 001 | the registry of codes gets `CATALOG_MODIFIED` | with the implementation |
-| 010 | its two definitions follow the rules of The catalog: the image in `catalog/` begins with the release prefix instead of `registry.internal/`, and every property has a `description` | open: a CLI session is changing the files of spec 010 |
+| 010 | its two definitions follow the rules of The catalog: the image in `catalog/` begins with the release prefix instead of `registry.internal/`, and every property has a `description` | in the pull requests of the two validators |
 
 ## Open questions
 

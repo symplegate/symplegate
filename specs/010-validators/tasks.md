@@ -21,14 +21,14 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## OpenAPI
 
-- [ ] Load: versions, references inside the directory, base path, regular expressions, compile everything
-- [ ] Strict JSON scan with depth and number of values
-- [ ] Operation: paths, methods, `HEAD`, base path, codes `404` and `405`
-- [ ] Parameters, repeated parameters
-- [ ] Media types: JSON, form, multipart, text, others; `Content-Encoding`
-- [ ] Violations as place and rule, without values and undeclared names
-- [ ] Table of acceptance criterion 4; comparison with `jsonschema/v6`
-- [ ] Load time of acceptance criterion 16; JSON bodies through `jsonschema/v6` if it is missed
+- [x] Load: versions, references inside the directory, base path, regular expressions, compile everything
+- [x] Strict JSON scan with depth and number of values
+- [x] Operation: paths, methods, `HEAD`, base path, codes `404` and `405`
+- [x] Parameters, repeated parameters
+- [ ] Media types: JSON, form, multipart, text, others; `Content-Encoding` (JSON, others and `Content-Encoding` are done; form, multipart and text wait for milestone 3b)
+- [x] Violations as place and rule, without values and undeclared names
+- [ ] Table of acceptance criterion 4; comparison with the own 3.0 check of `kin-openapi` (waits for milestone 3b: the table needs form and multipart bodies)
+- [x] Bodies of both versions through `jsonschema/v6`, with the check that stops at the first violation; load time of acceptance criterion 16
 
 ## WSDL
 
@@ -46,6 +46,8 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [ ] `DOCUMENT_VERSION` (spec 009) in `gwr validate`, for every document that an API names
 - [ ] Images for both validators, release with tag `validators/<name>/v1.0.0`, e.g. `validators/gwr-oas-validation/v1.0.0`
 - [ ] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml` with a page each: options, example, error codes
+- [ ] Both definitions follow spec 014, The catalog: the image begins with the release prefix, every property has a `description`, and `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning
+- [ ] Release order of spec 014, The first release: the images are published under their tags first, then a pull request writes their digests into the catalog
 
 ## Acceptance
 
