@@ -256,3 +256,64 @@ func TestLogLevel(t *testing.T) {
 		}
 	}
 }
+
+func TestMillicores(t *testing.T) {
+	for v, want := range map[any]int64{
+		"1": 1000, "100m": 100, "1500m": 1500, "0.5": 500, ".25": 250, "0.0001": 1, "1500u": 2, "1n": 1, "1e-3": 1, "2e0": 2000,
+		"1k": 1000000, "1Ki": 1024000, int64(2): 2000, 0.5: 500, json.Number("3"): 3000, "8E": math.MaxInt64, "9223372036854775807m": math.MaxInt64,
+	} {
+		if got, ok := Millicores(v); !ok || got != want {
+			t.Errorf("Millicores(%v) = %d, %t, want %d", v, got, ok, want)
+		}
+	}
+	for _, v := range []any{"", "0", "0m", "-1", "1x", "m", int64(0), nil, true} {
+		if got, ok := Millicores(v); ok {
+			t.Errorf("Millicores(%v) = %d", v, got)
+		}
+	}
+}
+
+// Each value of a container has its default on its own, and those of a
+// service come from the gateway, then from the largest that a definition
+// states.
+func TestResources(t *testing.T) {
+	oas := definition("oas", "1.0.0", extProc("oas", local(", resources: { cpu: 500m, memory: 256Mi }")))
+	wsdl := definition("wsdl", "1.0.0", extProc("wsdl", local("")))
+	same := definition("own", "1.0.0", extProc("wsdl", local(", resources: { cpu: 300m }")))
+	const mi = 1 << 20
+	for _, tt := range []struct {
+		name            string
+		rest            string
+		envoy, agent    Quantities
+		services        []string
+		oas, wsdlValues Quantities
+	}{
+		{"defaults", "", Quantities{1000, (512 + 64 + 128) * mi}, Quantities{100, 320 * mi}, []string{"oas", "wsdl"}, Quantities{500, 256 * mi}, Quantities{300, 512 * mi}},
+		{"the CPU of Envoy", "  resources: { envoy: { cpu: 1500m } }\n", Quantities{1500, (512 + 64 + 128) * mi}, Quantities{100, 320 * mi}, []string{"oas", "wsdl"}, Quantities{500, 256 * mi}, Quantities{300, 512 * mi}},
+		{"the memory of Envoy", "  resources: { envoy: { memory: 1Gi } }\n", Quantities{1000, 1024 * mi}, Quantities{100, 320 * mi}, []string{"oas", "wsdl"}, Quantities{500, 256 * mi}, Quantities{300, 512 * mi}},
+		{"the agent", "  resources: { agent: { cpu: \"1\", memory: 400Mi } }\n", Quantities{1000, (512 + 64 + 128) * mi}, Quantities{1000, 400 * mi}, []string{"oas", "wsdl"}, Quantities{500, 256 * mi}, Quantities{300, 512 * mi}},
+		{"the memory of a service", "  resources: { services: { wsdl: { memory: 1Gi } } }\n", Quantities{1000, (512 + 64 + 256) * mi}, Quantities{100, 320 * mi}, []string{"oas", "wsdl"}, Quantities{500, 256 * mi}, Quantities{300, 1024 * mi}},
+		{"the CPU of a service", "  resources: { services: { oas: { cpu: \"2\" } } }\n", Quantities{1000, (512 + 64 + 128) * mi}, Quantities{100, 320 * mi}, []string{"oas", "wsdl"}, Quantities{2000, 256 * mi}, Quantities{300, 512 * mi}},
+		{"only the services that run", "  policyContainers: [oas]\n", Quantities{1000, (512 + 64) * mi}, Quantities{100, 320 * mi}, []string{"oas"}, Quantities{500, 256 * mi}, Quantities{300, 512 * mi}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ix := build(t, tt.rest, oas, wsdl, same)
+			g := ix.Gateways["main"]
+			if got := EnvoyResources(ix, g); got != tt.envoy {
+				t.Errorf("Envoy %+v, want %+v", got, tt.envoy)
+			}
+			if got := AgentResources(g); got != tt.agent {
+				t.Errorf("agent %+v, want %+v", got, tt.agent)
+			}
+			if got := Services(ix, g); !slices.Equal(got, tt.services) {
+				t.Errorf("services %q, want %q", got, tt.services)
+			}
+			if got := ServiceResources(ix, g, "oas"); got != tt.oas {
+				t.Errorf("oas %+v, want %+v", got, tt.oas)
+			}
+			if got := ServiceResources(ix, g, "wsdl"); got != tt.wsdlValues {
+				t.Errorf("wsdl %+v, want %+v", got, tt.wsdlValues)
+			}
+		})
+	}
+}

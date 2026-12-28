@@ -1,0 +1,542 @@
+// Package workload builds what a cluster needs to run a gateway: the
+// containers of its pod with their configuration, volumes and probes, the
+// Envoy bootstrap and the configuration of the agent (spec 011). It has its
+// own types for the fields of Kubernetes that it writes, in a fixed order,
+// and leaves the arrangement to the output formats.
+package workload
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/andreaseri/gatewright/internal/agent/config"
+	"github.com/andreaseri/gatewright/internal/gateway"
+	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/source"
+)
+
+// Input is what a workload is built from: a gateway merged for an
+// environment and one of its bundles, and the platform resources that it
+// reads. No finding may leave a value of them out.
+type Input struct {
+	Gateway *index.GatewayVariant
+	// Index is the variant of the environment, for the definitions.
+	Index       *index.Index
+	Environment *model.Environment
+	// File returns the content of the file that a value names (spec 001,
+	// Files), false if it cannot be read.
+	File func(*source.Node) ([]byte, bool)
+}
+
+// Workload is the pod of a gateway, as the format containers arranges it,
+// and what the other formats need besides.
+type Workload struct {
+	Pod            PodSettings `yaml:"pod"`
+	InitContainers []Container `yaml:"initContainers"`
+	// Envoy is the main container, called envoy.
+	Envoy    Container `yaml:"envoy"`
+	Volumes  []Volume  `yaml:"volumes"`
+	Replicas *int64    `yaml:"replicas,omitempty"`
+
+	// Name is that of the Kubernetes resources, Instance the same without
+	// gatewright- (spec 011, Output formats).
+	Name     string `yaml:"-"`
+	Instance string `yaml:"-"`
+	// Port is the port of the listener, Metrics those of the agent and the
+	// local services, which the monitoring namespaces may reach.
+	Port                 int      `yaml:"-"`
+	Metrics              []int    `yaml:"-"`
+	MonitoringNamespaces []string `yaml:"-"`
+	// Bootstrap and AgentConfig are the values of GWR_ENVOY_BOOTSTRAP and
+	// GWR_AGENT_CONFIG before every $ is doubled.
+	Bootstrap   string `yaml:"-"`
+	AgentConfig string `yaml:"-"`
+}
+
+// PodSettings are the settings of the whole pod.
+type PodSettings struct {
+	TerminationGracePeriodSeconds int64       `yaml:"terminationGracePeriodSeconds"`
+	ServiceAccountName            string      `yaml:"serviceAccountName"`
+	AutomountServiceAccountToken  bool        `yaml:"automountServiceAccountToken"`
+	ImagePullSecrets              []Reference `yaml:"imagePullSecrets,omitempty"`
+}
+
+// Reference names a Secret.
+type Reference struct {
+	Name string `yaml:"name"`
+}
+
+// Container is a container of the pod.
+type Container struct {
+	Name string `yaml:"name,omitempty"`
+	// RestartPolicy is Always for a native sidecar.
+	Image           string          `yaml:"image"`
+	RestartPolicy   string          `yaml:"restartPolicy,omitempty"`
+	Args            []string        `yaml:"args,omitempty"`
+	Env             []EnvVar        `yaml:"env,omitempty"`
+	Ports           []Port          `yaml:"ports"`
+	Resources       Resources       `yaml:"resources"`
+	VolumeMounts    []VolumeMount   `yaml:"volumeMounts"`
+	StartupProbe    *Probe          `yaml:"startupProbe,omitempty"`
+	LivenessProbe   *Probe          `yaml:"livenessProbe,omitempty"`
+	ReadinessProbe  *Probe          `yaml:"readinessProbe,omitempty"`
+	Lifecycle       *Lifecycle      `yaml:"lifecycle,omitempty"`
+	SecurityContext SecurityContext `yaml:"securityContext"`
+}
+
+// EnvVar is an environment variable. Its value has every $ doubled, because
+// Kubernetes expands $(NAME) and $$.
+type EnvVar struct {
+	Name  string `yaml:"name"`
+	Value string `yaml:"value"`
+}
+
+// Port is a port that a container listens on.
+type Port struct {
+	ContainerPort int `yaml:"containerPort"`
+}
+
+// Resources are the requests and limits of a container: CPU is only
+// requested, memory is both (spec 011, Memory and CPU).
+type Resources struct {
+	Requests Quantities `yaml:"requests"`
+	Limits   Limits     `yaml:"limits"`
+}
+
+// Quantities are CPU and memory as Kubernetes writes them.
+type Quantities struct {
+	CPU    string `yaml:"cpu"`
+	Memory string `yaml:"memory"`
+}
+
+// Limits hold the memory only.
+type Limits struct {
+	Memory string `yaml:"memory"`
+}
+
+// VolumeMount mounts a volume into a container.
+type VolumeMount struct {
+	Name      string `yaml:"name"`
+	MountPath string `yaml:"mountPath"`
+	ReadOnly  bool   `yaml:"readOnly,omitempty"`
+}
+
+// Probe asks a container over HTTP. A value of 0 is the default of
+// Kubernetes.
+type Probe struct {
+	HTTPGet          HTTPGet `yaml:"httpGet"`
+	PeriodSeconds    int     `yaml:"periodSeconds,omitempty"`
+	TimeoutSeconds   int     `yaml:"timeoutSeconds,omitempty"`
+	FailureThreshold int     `yaml:"failureThreshold,omitempty"`
+}
+
+// HTTPGet is a request to a port of the pod.
+type HTTPGet struct {
+	Path string `yaml:"path"`
+	Port int    `yaml:"port"`
+}
+
+// Lifecycle holds the hook before a container stops.
+type Lifecycle struct {
+	PreStop Handler `yaml:"preStop"`
+}
+
+// Handler is what a hook does.
+type Handler struct {
+	HTTPGet HTTPGet `yaml:"httpGet"`
+}
+
+// SecurityContext holds the settings of R-14 for one container (spec 011,
+// Hardening).
+type SecurityContext struct {
+	RunAsNonRoot             bool           `yaml:"runAsNonRoot"`
+	RunAsUser                int64          `yaml:"runAsUser"`
+	RunAsGroup               int64          `yaml:"runAsGroup"`
+	ReadOnlyRootFilesystem   bool           `yaml:"readOnlyRootFilesystem"`
+	AllowPrivilegeEscalation bool           `yaml:"allowPrivilegeEscalation"`
+	Capabilities             Capabilities   `yaml:"capabilities"`
+	SeccompProfile           SeccompProfile `yaml:"seccompProfile"`
+}
+
+// Capabilities are dropped, all of them.
+type Capabilities struct {
+	Drop []string `yaml:"drop"`
+}
+
+// SeccompProfile is the profile of the container runtime.
+type SeccompProfile struct {
+	Type string `yaml:"type"`
+}
+
+// Volume is a volume of the pod. Exactly one of its sources is set.
+type Volume struct {
+	Name      string        `yaml:"name"`
+	EmptyDir  *EmptyDir     `yaml:"emptyDir,omitempty"`
+	Projected *Projected    `yaml:"projected,omitempty"`
+	Secret    *SecretVolume `yaml:"secret,omitempty"`
+	// Source is kubernetes.credentialsVolume, passed on as it is written.
+	Source map[string]any `yaml:",inline"`
+}
+
+// EmptyDir is a volume of the pod's own, in memory or on disk.
+type EmptyDir struct {
+	Medium    string `yaml:"medium,omitempty"`
+	SizeLimit string `yaml:"sizeLimit,omitempty"`
+}
+
+// Projected holds the ServiceAccount token for Vault.
+type Projected struct {
+	Sources []Projection `yaml:"sources"`
+}
+
+// Projection is one source of a projected volume.
+type Projection struct {
+	ServiceAccountToken TokenProjection `yaml:"serviceAccountToken"`
+}
+
+// TokenProjection is a ServiceAccount token for one purpose.
+type TokenProjection struct {
+	Path              string `yaml:"path"`
+	ExpirationSeconds int64  `yaml:"expirationSeconds"`
+	Audience          string `yaml:"audience,omitempty"`
+}
+
+// SecretVolume is a Secret with the files that it names.
+type SecretVolume struct {
+	SecretName string    `yaml:"secretName"`
+	Items      []KeyPath `yaml:"items"`
+}
+
+// KeyPath puts a key of a Secret into a file.
+type KeyPath struct {
+	Key  string `yaml:"key"`
+	Path string `yaml:"path"`
+}
+
+// The fixed parts of the pod (spec 011, Pod layout; spec 004, Configuration).
+const (
+	agentPort   = 8081
+	drainPort   = 8082
+	firstPort   = 8091 // of the local services
+	envoyUser   = 101
+	agentUser   = 10001
+	firstUser   = 10101 // of the local services
+	sharedGroup = 101
+
+	// The startup probes ask every 2 seconds for 30 minutes.
+	startupPeriod    = 2
+	startupThreshold = 30 * 60 / startupPeriod
+
+	// graceAfterDrain is how much longer than the drain the pod may take.
+	graceAfterDrain = 15
+
+	tokenSeconds = 3600
+
+	agentContainer = "gateway-agent"
+	envoyContainer = "envoy"
+	sidecar        = "Always"
+)
+
+// The volumes, in the order of spec 011, Volumes.
+const (
+	generatedVolume   = "gwr-generated"
+	adminVolume       = "gwr-admin"
+	procVolume        = "gwr-proc"
+	filesVolume       = "gwr-files"
+	stateVolume       = "gwr-state"
+	tokenVolume       = "gwr-vault-token"
+	registryVolume    = "gwr-registry"
+	credentialsVolume = "gwr-credentials"
+)
+
+// The paths of the volumes.
+const (
+	generatedPath = "/etc/envoy/generated"
+	adminPath     = "/var/run/envoy"
+	procPath      = "/var/run/gwr/proc"
+	filesPath     = "/etc/gwr/files"
+	statePath     = "/var/lib/gwr"
+	tokenPath     = "/var/run/secrets/gwr/vault"
+	registryPath  = "/var/run/secrets/gwr/registry"
+	bootstrapFile = generatedPath + "/bootstrap.yaml"
+)
+
+// Build builds the workload of a gateway. An error means that something
+// went wrong that no finding explains.
+func Build(in Input) (*Workload, error) {
+	g := in.Gateway
+	if g == nil || in.Index == nil || in.Environment == nil || in.Index.Env == "" {
+		return nil, errors.New("a gateway, an environment and its index are needed")
+	}
+	store := in.Environment.SecretStore.V
+	if store == nil {
+		return nil, errors.New("the environment has no secret store")
+	}
+	k := g.Kubernetes.V
+	if k == nil {
+		k = &model.Kubernetes{}
+	}
+	switch store.Type.V {
+	case "vault":
+	case "file":
+		if !k.CredentialsVolume.Set() {
+			return nil, errors.New("a secret store of type file needs kubernetes.credentialsVolume")
+		}
+	default:
+		return nil, fmt.Errorf("a pod cannot use a secret store of type %q", store.Type.V)
+	}
+	drain, err := drainSeconds(g.Gateway)
+	if err != nil {
+		return nil, err
+	}
+	name := resourceName(g)
+	w := &Workload{
+		Name: name, Instance: strings.TrimPrefix(name, "gatewright-"),
+		Port: int(gateway.Port(g.Gateway)), Metrics: []int{agentPort},
+	}
+	for _, ns := range k.MonitoringNamespaces.V {
+		w.MonitoringNamespaces = append(w.MonitoringNamespaces, ns.V)
+	}
+	w.MonitoringNamespaces = unique(w.MonitoringNamespaces)
+	if g.Replicas.Set() {
+		r := g.Replicas.V
+		w.Replicas = &r
+	}
+	w.Pod = PodSettings{
+		TerminationGracePeriodSeconds: drain + graceAfterDrain,
+		ServiceAccountName:            cmp.Or(k.ServiceAccount.V, name),
+	}
+	if k.RegistrySecret.Set() {
+		w.Pod.ImagePullSecrets = []Reference{{k.RegistrySecret.V}}
+	}
+
+	services := localServices(in.Index, g.Gateway)
+	for _, s := range services {
+		w.InitContainers = append(w.InitContainers, s.container())
+		w.Metrics = append(w.Metrics, s.Port)
+	}
+	envoyResources := gateway.EnvoyResources(in.Index, g.Gateway)
+	if w.Bootstrap, err = bootstrap(in, envoyResources.Memory); err != nil {
+		return nil, err
+	}
+	if w.AgentConfig, err = agentConfig(in, drain); err != nil {
+		return nil, err
+	}
+	w.InitContainers = append(w.InitContainers, agent(in, w))
+	w.Envoy = envoy(g.Gateway, envoyResources, drain, w.Port)
+	w.Volumes = volumes(store, k)
+	return w, nil
+}
+
+// drainSeconds reads drainTime, 30 seconds by default.
+func drainSeconds(g *model.Gateway) (int64, error) {
+	text := cmp.Or(g.DrainTime.V, "30s")
+	var d config.Duration
+	if err := d.UnmarshalText([]byte(text)); err != nil {
+		return 0, fmt.Errorf("drainTime %q cannot be read", text)
+	}
+	return int64(time.Duration(d) / time.Second), nil
+}
+
+// resourceName returns the name of the Kubernetes resources of a gateway:
+// gatewright-<gateway>, or gatewright-<gateway>--<bundle> with bundles.
+func resourceName(g *index.GatewayVariant) string {
+	full := "gatewright-" + g.ID.Name
+	if g.HasBundle {
+		full += "--" + g.BundleName
+	}
+	return shortened(full)
+}
+
+// service is a local service in the pod.
+type service struct {
+	Name  string
+	Image string
+	// Port and User are numbered in the order of the names.
+	Port      int
+	User      int64
+	Resources gateway.Quantities
+}
+
+// localServices returns the local services of a bundle, sorted by name.
+func localServices(ix *index.Index, g *model.Gateway) []service {
+	var out []service
+	for i, name := range gateway.Services(ix, g) {
+		out = append(out, service{
+			Name: name, Image: serviceImage(ix, name),
+			Port: firstPort + i, User: firstUser + int64(i),
+			Resources: gateway.ServiceResources(ix, g, name),
+		})
+	}
+	return out
+}
+
+// serviceImage returns the image of a local service: that of the first
+// definition with it, by name and version. All of them have the same one
+// (DEF_SERVICE_IMAGE_CONFLICT).
+func serviceImage(ix *index.Index, name string) string {
+	for _, def := range sortedDefinitions(ix) {
+		if s, ok := gateway.Service(def); ok && s == name {
+			l := def.Implementation.V.Local.V
+			return pinned(l.Image.V, l.Digest.V)
+		}
+	}
+	return ""
+}
+
+func (s service) container() Container {
+	memory := s.Resources.Memory
+	return Container{
+		Name:          shortened("service-" + s.Name),
+		Image:         s.Image,
+		RestartPolicy: sidecar,
+		Env: []EnvVar{
+			{"GWR_PROC_SERVICE", escape(s.Name)},
+			{"GWR_PROC_MEMORY_LIMIT", strconv.FormatInt(memory, 10)},
+			{"GWR_PROC_LISTEN", ":" + strconv.Itoa(s.Port)},
+		},
+		Ports:     []Port{{s.Port}},
+		Resources: resources(s.Resources),
+		VolumeMounts: []VolumeMount{
+			{Name: procVolume, MountPath: procPath},
+			{Name: filesVolume, MountPath: filesPath, ReadOnly: true},
+		},
+		StartupProbe:    startup(s.Port),
+		LivenessProbe:   &Probe{HTTPGet: HTTPGet{"/healthz", s.Port}},
+		SecurityContext: hardened(s.User),
+	}
+}
+
+func agent(in Input, w *Workload) Container {
+	g := in.Gateway
+	mounts := []VolumeMount{
+		{Name: generatedVolume, MountPath: generatedPath},
+		{Name: adminVolume, MountPath: adminPath, ReadOnly: true},
+		{Name: procVolume, MountPath: procPath, ReadOnly: true},
+		{Name: filesVolume, MountPath: filesPath},
+		{Name: stateVolume, MountPath: statePath},
+	}
+	store := in.Environment.SecretStore.V
+	if store.Type.V == "vault" {
+		mounts = append(mounts, VolumeMount{Name: tokenVolume, MountPath: tokenPath, ReadOnly: true})
+	}
+	if k := g.Kubernetes.V; k != nil && k.RegistrySecret.Set() {
+		mounts = append(mounts, VolumeMount{Name: registryVolume, MountPath: registryPath, ReadOnly: true})
+	}
+	if store.Type.V == "file" {
+		mounts = append(mounts, VolumeMount{Name: credentialsVolume, MountPath: store.PathPrefix.V, ReadOnly: true})
+	}
+	a := g.Agent.V
+	return Container{
+		Name:          agentContainer,
+		Image:         pinned(a.Image.V, a.Digest.V),
+		RestartPolicy: sidecar,
+		Env: []EnvVar{
+			{"GWR_ENVOY_BOOTSTRAP", escape(w.Bootstrap)},
+			{"GWR_AGENT_CONFIG", escape(w.AgentConfig)},
+		},
+		Ports:           []Port{{agentPort}, {drainPort}},
+		Resources:       resources(gateway.AgentResources(g.Gateway)),
+		VolumeMounts:    mounts,
+		StartupProbe:    startup(agentPort),
+		LivenessProbe:   &Probe{HTTPGet: HTTPGet{"/healthz", agentPort}},
+		SecurityContext: hardened(agentUser),
+	}
+}
+
+func envoy(g *model.Gateway, r gateway.Quantities, drain int64, port int) Container {
+	e := g.Envoy.V
+	sc := hardened(envoyUser)
+	return Container{
+		Name:  envoyContainer,
+		Image: pinned(e.Image.V, e.Digest.V),
+		Args: []string{
+			"-c", bootstrapFile,
+			"--concurrency", strconv.FormatInt(concurrency(r.CPU), 10),
+			"--drain-time-s", strconv.FormatInt(drain, 10),
+			"--file-flush-interval-msec", "1000",
+			"--disable-hot-restart",
+		},
+		Ports:     []Port{{port}},
+		Resources: resources(r),
+		VolumeMounts: []VolumeMount{
+			{Name: generatedVolume, MountPath: generatedPath, ReadOnly: true},
+			{Name: adminVolume, MountPath: adminPath},
+			{Name: procVolume, MountPath: procPath, ReadOnly: true},
+		},
+		ReadinessProbe:  &Probe{HTTPGet: HTTPGet{"/envoy/ready", agentPort}, PeriodSeconds: 10, TimeoutSeconds: 1, FailureThreshold: 3},
+		Lifecycle:       &Lifecycle{PreStop: Handler{HTTPGet{"/envoy/drain", drainPort}}},
+		SecurityContext: sc,
+	}
+}
+
+// concurrency is the number of Envoy's workers: its CPU rounded up.
+func concurrency(millicores int64) int64 { return max(1, millicores/1000+min(1, millicores%1000)) }
+
+func startup(port int) *Probe {
+	return &Probe{HTTPGet: HTTPGet{"/ready", port}, PeriodSeconds: startupPeriod, FailureThreshold: startupThreshold}
+}
+
+func hardened(user int64) SecurityContext {
+	return SecurityContext{
+		RunAsNonRoot: true, RunAsUser: user, RunAsGroup: sharedGroup,
+		ReadOnlyRootFilesystem: true, AllowPrivilegeEscalation: false,
+		Capabilities:   Capabilities{Drop: []string{"ALL"}},
+		SeccompProfile: SeccompProfile{Type: "RuntimeDefault"},
+	}
+}
+
+func resources(q gateway.Quantities) Resources {
+	memory := Memory(q.Memory)
+	return Resources{Requests: Quantities{CPU: CPU(q.CPU), Memory: memory}, Limits: Limits{Memory: memory}}
+}
+
+func volumes(store *model.SecretStore, k *model.Kubernetes) []Volume {
+	out := []Volume{
+		{Name: generatedVolume, EmptyDir: &EmptyDir{Medium: "Memory", SizeLimit: "128Mi"}},
+		{Name: adminVolume, EmptyDir: &EmptyDir{Medium: "Memory", SizeLimit: "1Mi"}},
+		{Name: procVolume, EmptyDir: &EmptyDir{Medium: "Memory", SizeLimit: "1Mi"}},
+		{Name: filesVolume, EmptyDir: &EmptyDir{}},
+		{Name: stateVolume, EmptyDir: &EmptyDir{}},
+	}
+	if store.Type.V == "vault" {
+		token := TokenProjection{Path: "token", ExpirationSeconds: tokenSeconds}
+		if a := store.Auth.V; store.Auth.Set() {
+			token.Audience = a.Audience.V
+		}
+		out = append(out, Volume{Name: tokenVolume, Projected: &Projected{Sources: []Projection{{token}}}})
+	}
+	if k.RegistrySecret.Set() {
+		out = append(out, Volume{Name: registryVolume, Secret: &SecretVolume{
+			SecretName: k.RegistrySecret.V, Items: []KeyPath{{".dockerconfigjson", "config.json"}},
+		}})
+	}
+	if store.Type.V == "file" {
+		source, _ := k.CredentialsVolume.Node.Plain()
+		if m, ok := numbers(source).(map[string]any); ok {
+			out = append(out, Volume{Name: credentialsVolume, Source: m})
+		}
+	}
+	return out
+}
+
+// pinned writes an image with its digest.
+func pinned(image, digest string) string { return image + "@" + digest }
+
+// unique returns the values in their order, each once.
+func unique(values []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, v := range values {
+		if !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	return out
+}

@@ -1,8 +1,9 @@
 #!/bin/sh
 # Lets Envoy check every golden bootstrap of the renderer (spec 003,
-# Validation with Envoy), with the binary in $ENVOY, or without it in the
-# pinned official image, which needs Docker. Bootstraps with the wrong name of
-# a cluster or of a secret have to fail: otherwise the check proves nothing.
+# Validation with Envoy) and of the workload (spec 011, plan), with the binary
+# in $ENVOY, or without it in the pinned official image, which needs Docker.
+# Bootstraps with the wrong name of a cluster or of a secret have to fail:
+# otherwise the check proves nothing.
 set -eu
 
 if [ -z "${ENVOY:-}" ]; then
@@ -36,6 +37,27 @@ for f in testdata/render/*/*.check/slice-*.yaml; do
 	count=$((count + 1))
 	if ! validate "$f"; then
 		echo "envoy-validate: Envoy rejects $f:"
+		cat "$dir/log"
+		fail=1
+	fi
+done
+
+# The bootstrap of a workload names the xDS files in /etc/envoy/generated.
+# Envoy reads them when it checks it, so empty ones lie in another directory,
+# and the bootstrap names that one. The directory of the admin socket need not
+# exist.
+mkdir "$dir/generated"
+printf 'resources: []\n' >"$dir/generated/lds.yaml"
+printf 'resources: []\n' >"$dir/generated/cds.yaml"
+for f in testdata/workload/*/*.containers.yaml; do
+	count=$((count + 1))
+	sed -n "/- name: GWR_ENVOY_BOOTSTRAP/{n;s/^ *value: '\(.*\)'\$/\1/p;}" "$f" |
+		sed -e 's/\$\$/$/g' -e "s#/etc/envoy/generated/#$dir/generated/#g" >"$dir/workload.yaml"
+	if [ ! -s "$dir/workload.yaml" ]; then
+		echo "envoy-validate: no bootstrap in $f"
+		fail=1
+	elif ! "$ENVOY" --mode validate --log-level error -c "$dir/workload.yaml" >"$dir/log" 2>&1; then
+		echo "envoy-validate: Envoy rejects the bootstrap of $f:"
 		cat "$dir/log"
 		fail=1
 	fi

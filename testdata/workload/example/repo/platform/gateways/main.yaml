@@ -1,0 +1,31 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata:
+  name: main
+spec:
+  apis:
+    selector: {}                       # which APIs, spec 003
+  listener:
+    port: 8080
+    trustedProxies: 1
+    maxConnections: 10000
+  bundle:
+    repository: registry.internal/gatewright/bundles/main
+    allowedSources: [registry.internal/gateway/policies/]
+  envoy:
+    image: envoyproxy/envoy:v1.40.2
+    digest: sha256:8de97e65aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    maxSubscriptions: 60
+  agent:
+    image: registry.internal/gateway-agent:0.1.0
+    digest: sha256:77aa01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    ca: files/ca-certificates/internal.pem
+  drainTime: 30s
+  replicas: 2
+  resources:
+    envoy: { cpu: "1", memory: 1Gi }
+    services:
+      gwr-wsdl-validation-1-0-0: { memory: 1Gi }   # service names contain the image version (spec 010)
+  kubernetes:
+    registrySecret: gatewright-registry
+    monitoringNamespaces: [monitoring]

@@ -9,11 +9,19 @@ import (
 	"github.com/andreaseri/gatewright/internal/model"
 )
 
-// The defaults of spec 011, Memory and CPU.
+// The defaults of spec 011, Memory and CPU: CPU in thousandths of a CPU,
+// memory in bytes.
 const (
+	envoyCPU    = 1000
+	envoyMemory = 512 * mebi
+	agentCPU    = 100
+	agentMemory = 320 * mebi
+	serviceCPU  = 250
+	// serviceMemory gives a budget of 128 MiB.
 	serviceMemory = 512 * mebi
-	// envoyMemory is what Envoy needs itself, next to the budgets.
-	envoyMemory = 256 * mebi
+	// envoyOwnMemory is the least that Envoy needs itself, next to the
+	// budgets (GATEWAY_ENVOY_MEMORY).
+	envoyOwnMemory = 256 * mebi
 )
 
 // Services returns the names of the local services that run in the pods of a
@@ -84,10 +92,16 @@ func ServiceUnknown(d *model.PolicyDefinition) bool {
 // 011, Memory and CPU). A service whose memory is not known is not counted,
 // so the result is never too large.
 func MinimumEnvoyMemory(ix *index.Index, g *model.Gateway) int64 {
-	sum := int64(envoyMemory)
-	stated := statedMemory(ix)
+	return add(envoyOwnMemory, budgets(ix, g))
+}
+
+// budgets returns the sum of the budgets of the local services of a bundle,
+// without those whose memory is not known.
+func budgets(ix *index.Index, g *model.Gateway) int64 {
+	sum := int64(0)
+	stated := statedResources(ix)
 	for _, s := range Services(ix, g) {
-		memory, _ := stated.of(g, s)
+		memory, _ := stated.of(g, s, memoryQuantity)
 		sum = add(sum, memory/4)
 	}
 	return sum
@@ -100,24 +114,84 @@ func add(a, b int64) int64 {
 	return a + b
 }
 
-// definitionMemory is what the definitions say about the memory of their
-// local services.
-type definitionMemory struct {
-	// stated holds the memory of every definition with a service.
-	stated map[string][]model.Value[any]
+// Quantities are the CPU of a container in thousandths of a CPU and its
+// memory in bytes.
+type Quantities struct{ CPU, Memory int64 }
+
+// EnvoyResources returns the CPU and memory of Envoy in the pods of a bundle:
+// those of the gateway, else 1 CPU and 512 MiB plus the budgets of the local
+// services (spec 011, Memory and CPU). The values must be known.
+func EnvoyResources(ix *index.Index, g *model.Gateway) Quantities {
+	out := Quantities{envoyCPU, add(envoyMemory, budgets(ix, g))}
+	if r := g.Resources.V; r != nil {
+		out = own(r.Envoy.V, out)
+	}
+	return out
+}
+
+// AgentResources returns the CPU and memory of the agent: those of the
+// gateway, else 100m and 320 MiB.
+func AgentResources(g *model.Gateway) Quantities {
+	out := Quantities{agentCPU, agentMemory}
+	if r := g.Resources.V; r != nil {
+		out = own(r.Agent.V, out)
+	}
+	return out
+}
+
+// own returns the values that resources state, and the defaults for the
+// others.
+func own(r *model.Resources, defaults Quantities) Quantities {
+	if r == nil {
+		return defaults
+	}
+	if r.CPU.Node != nil {
+		defaults.CPU, _ = Millicores(r.CPU.V)
+	}
+	if r.Memory.Node != nil {
+		defaults.Memory, _ = Bytes(r.Memory.V)
+	}
+	return defaults
+}
+
+// ServiceResources returns the CPU and memory of a local service in the pods
+// of a gateway. Each comes from the gateway, else is the largest that a
+// definition with the service states, else the default. The values must be
+// known.
+func ServiceResources(ix *index.Index, g *model.Gateway, service string) Quantities {
+	stated := statedResources(ix)
+	cpu, _ := stated.of(g, service, cpuQuantity)
+	memory, _ := stated.of(g, service, memoryQuantity)
+	return Quantities{cpu, memory}
+}
+
+// resource is one of the two quantities of a container.
+type resource struct {
+	field    func(*model.Resources) model.Value[any]
+	parse    func(any) (int64, bool)
+	fallback int64
+}
+
+var (
+	cpuQuantity    = resource{func(r *model.Resources) model.Value[any] { return r.CPU }, Millicores, serviceCPU}
+	memoryQuantity = resource{func(r *model.Resources) model.Value[any] { return r.Memory }, Bytes, serviceMemory}
+)
+
+// definitionResources is what the definitions say about the resources of
+// their local services.
+type definitionResources struct {
+	// stated holds the resources of every definition with a service.
+	stated map[string][]model.Value[*model.Resources]
 	// all is true if every service of every definition is known.
 	all bool
 }
 
-func statedMemory(ix *index.Index) definitionMemory {
-	out := definitionMemory{stated: map[string][]model.Value[any]{}}
+func statedResources(ix *index.Index) definitionResources {
+	out := definitionResources{stated: map[string][]model.Value[*model.Resources]{}}
 	for _, versions := range ix.Definitions {
 		for _, d := range versions {
 			if s, ok := Service(d); ok {
-				r := d.Implementation.V.Local.V.Resources
-				m := r.V.Memory
-				m.Unknown = m.Unknown || r.Unknown
-				out.stated[s] = append(out.stated[s], m)
+				out.stated[s] = append(out.stated[s], d.Implementation.V.Local.V.Resources)
 			}
 		}
 	}
@@ -125,30 +199,39 @@ func statedMemory(ix *index.Index) definitionMemory {
 	return out
 }
 
-// of returns the memory of a local service in bytes: that of the gateway,
-// else the largest that a definition with the service states, else the
-// default. It returns false if a finding leaves it open, with the least that
-// it can be.
-func (d definitionMemory) of(g *model.Gateway, name string) (int64, bool) {
+// of returns a quantity of a local service: that of the gateway, else the
+// largest that a definition with the service states, else the default. It
+// returns false if a finding leaves it open, with the least that it can be.
+func (d definitionResources) of(g *model.Gateway, name string, q resource) (int64, bool) {
 	services := g.Resources.V.Services
 	own := services.V[name]
-	switch {
-	case g.Resources.Unknown || services.Unknown || own.Unknown || own.V != nil && own.V.Memory.Unknown:
+	if g.Resources.Unknown || services.Unknown || own.Unknown {
 		return 0, false
-	case own.V != nil && own.V.Memory.Node != nil:
-		m, _ := Bytes(own.V.Memory.V)
-		return m, true
+	}
+	if own.V != nil {
+		switch v := q.field(own.V); {
+		case v.Unknown:
+			return 0, false
+		case v.Node != nil:
+			n, _ := q.parse(v.V)
+			return n, true
+		}
 	}
 	largest := int64(0)
-	for _, stated := range d.stated[name] {
-		if stated.Unknown {
+	for _, r := range d.stated[name] {
+		v := model.Value[any]{Unknown: r.Unknown}
+		if r.V != nil {
+			v = q.field(r.V)
+			v.Unknown = v.Unknown || r.Unknown
+		}
+		if v.Unknown {
 			return 0, false
 		}
-		m, _ := Bytes(stated.V)
-		largest = max(largest, m)
+		n, _ := q.parse(v.V)
+		largest = max(largest, n)
 	}
 	if largest == 0 && d.all { // one that is not known might state less than the default
-		return serviceMemory, true
+		return q.fallback, true
 	}
 	return largest, d.all
 }
@@ -157,6 +240,6 @@ func (d definitionMemory) of(g *model.Gateway, name string) (int64, bool) {
 // hold at the same time: a quarter of its memory (spec 003, Request bodies).
 // It returns false if a finding leaves that open.
 func Budget(ix *index.Index, g *model.Gateway, service string) (int64, bool) {
-	memory, known := statedMemory(ix).of(g, service)
+	memory, known := statedResources(ix).of(g, service, memoryQuantity)
 	return memory / 4, known
 }
