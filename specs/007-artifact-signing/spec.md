@@ -288,7 +288,7 @@ Spec 005 refers to this section in "Signature" and in step 2 of "Applying a bund
 2. Unless `verify.bundle.mode` is `off`: list the referrers of the digest, take those with the Sigstore bundle artifact type, and verify them against the bundle signers until one is valid. Only then read the config blob.
    - `enforce`: no valid signature refuses the bundle with `AGENT_SIGNATURE`; no file changes.
    - `warn`: the agent continues, reports `AGENT_SIGNATURE` as a warning and counts it in the metric.
-3. The agent stores the valid signature with the bundle in its state (`/var/lib/gwr/`) and verifies the stored bundle again after a container restart, before it uses the state. If that fails, it reports `AGENT_STATE_SIGNATURE`, discards the state and loads from the registry; `/ready` stays 503 until then.
+3. The agent stores the valid signature with the bundle in its state (`/var/lib/gwr/`) and verifies the stored bundle again after a container restart, before it uses the state. If that fails under `enforce`, it reports `AGENT_STATE_SIGNATURE`, discards the state and loads from the registry; until then `gwr_agent_in_sync` is 0. An Envoy that runs keeps serving (spec 004, Startup). Under `warn` it reports `AGENT_SIGNATURE` and keeps the state, as it would apply the bundle from the registry (decided, Andreas, 2026-12-28).
 
 With `bundle.layout` (local OCI image layout, spec 004) the agent reads the referrers from the layout's index: `index.json` lists the signature manifests with their `artifactType` but without their `subject`, so the agent reads each of them and takes those whose `subject` is the bundle. A signature whose manifest is missing or damaged is no signature (decided, Andreas, 2026-12-28).
 
@@ -367,7 +367,7 @@ Decided (Andreas, 2026-12-22): status records are optional, written only if the 
 | `PUSH_STATUS_SIGNATURE` | `push --wait`, warning | a status record without a valid signature from the `status` signers; not counted under `enforce` (V1) |
 | `AGENT_SIGNATURE` | agent | bundle signature missing or invalid; error under `enforce`, warning under `warn` (code already in spec 004) |
 | `AGENT_ARTIFACT_SIGNATURE` | agent | Wasm module signature missing or invalid; severity as above |
-| `AGENT_STATE_SIGNATURE` | agent, error | the stored bundle fails verification after a restart |
+| `AGENT_STATE_SIGNATURE` | agent, error | the stored bundle fails verification under `enforce` after a restart, or the state is damaged |
 | `CATALOG_SIGNATURE` | catalog import, error | catalog archive signature missing or invalid |
 | `AGENT_STATUS_SIGN` | agent, warning | `status.signingKey` is set but the key cannot be read or used; the record is written unsigned (V1) |
 
@@ -386,7 +386,7 @@ Exit codes and output formats follow spec 001.
 7. `gwr push` without `--hold` for a manifest with `signature.required: true` fails with `PUSH_SIGNATURE_REQUIRED` and uploads no blob; with `--hold` it sets only the immutable tag, and the environment tag stays where it was.
 8. `gwr push --existing` refuses a bundle without a valid signature from the environment's bundle signers with `PUSH_SIGNATURE_INVALID` and moves no tag. This holds for an unsigned bundle, for one signed with a key not listed, and for one whose only referrer is the signature of another bundle. With `bundle` in `warn`, the same three calls move the tag and report the code as a warning.
 9. With networking limited to a test registry, `push --hold`, `cosign sign --key` with an empty signing configuration, `push --existing` and the agent's verification succeed and contact no other host.
-10. A state volume changed between two container restarts leads to `AGENT_STATE_SIGNATURE`; the agent loads the bundle from the registry again and `/ready` is 503 until it is applied.
+10. A state volume changed between two container restarts leads to `AGENT_STATE_SIGNATURE`; the agent loads the bundle from the registry again and `gwr_agent_in_sync` is 0 until it is applied.
 11. `gwr validate` reports `TRUST_SIGNER_INVALID`, `TRUST_SIGNER_UNKNOWN`, `TRUST_SIGNERS_MISSING`, and `TRUST_ROOT_MISSING` for one fixture each; an environment without `trust` passes without findings.
 12. `gwr workload render --format admission-policy --engine kyverno` for the example gateway names the Envoy, agent and validator images by digest with the `image` signers, and the policy is accepted by a test cluster with Kyverno (end-to-end, V1).
 13. For every release, CI verifies each published artifact with `cosign verify` or `cosign verify-blob` against the documented release identity.

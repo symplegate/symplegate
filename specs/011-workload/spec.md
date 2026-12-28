@@ -284,7 +284,7 @@ Pod
 
 ### Start order
 
-**Local services, agent, Envoy.** This changes the concept, which had the agent first. The agent checks before its first apply that the socket of every service in the bundle exists (spec 005, step 5), and `/ready` answers 200 only after that apply. Kubernetes starts the next sidecar only when the startup probe of the previous one has succeeded (documented, [sidecar containers](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)). With the agent first, both wait for each other and the pod never starts (tested).
+**Local services, agent, Envoy.** This changes the concept, which had the agent first. The agent checks before its first apply that the socket of every service in the bundle exists (spec 005, step 5), and in a new pod `/ready` answers 200 only after that apply. Kubernetes starts the next sidecar only when the startup probe of the previous one has succeeded (documented, [sidecar containers](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)). With the agent first, both wait for each other and the pod never starts (tested).
 
 - Services start without documents. The agent writes them during its first apply, exactly as it does later while the gateway runs.
 - Envoy starts when the agent is ready, so it accepts traffic only once configuration and sockets are there (R-09).

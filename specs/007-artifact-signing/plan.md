@@ -10,7 +10,7 @@ internal/bundle/sign      # verify Sigstore bundles against keys, find the signa
 internal/bundle/sign/signtest  # signs as cosign does, for tests only
 internal/registry         # lists referrers for internal/bundle/sign (spec 005)
 internal/bundle/push      # --hold, --existing with verification, PUSH_* codes (spec 005)
-internal/agent/verify     # bundle and Wasm verification, state re-check, metric (spec 004)
+internal/agent/source     # verification of a bundle, also of the stored one, and the metric (spec 004); Wasm modules (V1)
 internal/agent/status     # sign status records with the key from the secret store (V1, I-14)
 internal/workload/        # admission policy output, trust in the agent configuration (later spec)
 ```
@@ -44,7 +44,7 @@ Checked on 2026-12-27 with cosign 3.1.7, zot 2.1.24 and oras 1.5.0; the results 
 
 `gwr workload render` writes the classes `bundle` and `wasm` of `trust` into `GWR_AGENT_CONFIG` as JSON, with every `trustedRoot` embedded as a JSON value instead of a path (spec 011). The agent hashes the trust configuration; cached verification results in the state carry this hash and are discarded when it changes.
 
-To verify the stored bundle after a restart, the state keeps the bytes of the bundle's OCI manifest and of `bundle.json` next to the signature. The chain runs from the signature to the statement, to the digest of the manifest, to the descriptor of the config blob, to `bundle.json` and to the SHA-256 of every stored file. The layer blob is not needed.
+To verify the stored bundle after a restart, the state keeps the parts of the bundle as the registry gave them, each under its digest, next to the signature. The chain runs from the signature to the statement, to the digest of the manifest, and to the descriptors of the config blob and the layer. The agent goes it again as for a bundle from a registry (spec 004, Artifacts and state).
 
 ## Signature lookup
 

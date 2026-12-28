@@ -8,7 +8,7 @@ Follows the repository layout in [docs/concept.md](../../docs/concept.md), secti
 
 ```text
 cmd/gwr-agent/              # main: configuration, signals, HTTP server, wiring
-internal/agent/             # sync loop, state machine, drift check
+internal/agent/             # sync loop, endpoints, drift check
 internal/agent/apply        # stages, confirmation, rollback, removals
 internal/agent/config       # GWR_AGENT_CONFIG and GWR_ENVOY_BOOTSTRAP, defaults, checks
 internal/agent/credentials  # what stands in the place of the placeholders of a bundle
@@ -64,25 +64,33 @@ func (l *Loader) Load(ctx context.Context, digest string, applied []string) (*Bu
 
 ## Sync loop
 
-One goroutine owns the state. Everything else sends events to it:
+One goroutine owns the state and does all the writing. Once a second, and whenever an answer arrives, it looks at everything that can be due, always in this order:
 
 ```text
-events: tick(poll) | tick(refresh) | tick(drift) | boundary due | sync request | envoy restarted
-state:  starting → applying → idle ⇄ applying
-                          ↘ waiting (store, registry or Envoy unavailable, backoff)
+watch       has another Envoy started?
+want        does the tag name another bundle than the one on the disk?
+settle      has Envoy confirmed what was written without it?
+apply       a bundle that is loaded and has its values
+renew       the time slice that holds, and new values
+check       drift
+tidy        stage 5
+ask         the registry (tag or parts) and the store (values), each in a goroutine of its own
 ```
 
-- A bundle, a slice, a refresh, a restart and drift end in one call of `internal/agent/apply` (see Stages and rollback). The loop writes the new state before it handles the next event.
-- The loop owns the timer for stage 5. It starts after stage 4, and a new change takes its place.
-- Events that arrive during an apply set a flag; the loop runs one more check afterwards.
-- The loop reads time only through a `Clock` interface, so tests can move time across slice boundaries.
+- **No events.** Each step only compares what is with what should be. So it does not matter in which order things happen, and nothing gets lost that arrives during a change.
+- **`pause`** says when something is due: after the interval, after a growing pause, and not before a host allows it. Every remote and every candidate has one. The store has one time before which nobody asks it.
+- **`settle` can end the round.** While Envoy is busy, no other change begins: it would take the place of a version that Envoy may already run.
+- **`renew`** makes up to three tries: the slice that holds with the new values, the same slice with the values in use, and the slice that runs with the new values. After a restart it first compares the slice that runs: if the files stay the same with the values that were read, the agent can go back to them.
+- **`told`** holds the last problem per subject, such as the bundle or a slice, so that each is reported once.
+- **The goroutines for the registry and the store** bring back a function, which the loop calls. They never touch its fields. Only the parts of a bundle go to the disk there, into a volume of their own (see State).
+- **A new change** takes the place of a stage 5 that still waits: that compares the disk with the target of the change.
+- **The clock** is that of the standard library. Tests run in a bubble of `testing/synctest`, in which a day passes in no time.
 
 ## Time slices
 
-- On load, the agent builds the file set of every slice in memory: slice 0 from the layer, each later slice by applying its changed and removed files to the previous one. All files of all slices go through the checks once.
-- `effective(now)` returns the index of the last slice whose instant is not after `now`. Load, restart and boundary all call the same function `applySlice(bundle, index)`, which diffs the target file set against the state and runs the stages.
-- The boundary timer uses `time.Timer`; the poll tick additionally compares `Clock.Now()` with the next instant, which covers wall-clock corrections the monotonic timer does not see.
-- A rejected slice is stored as `(digest, slice)` in `state.json`; a credential change or a new digest clears it.
+- On load, all files of all slices go through the checks once. `bundle.Manifest.Effective(at)` gives the paths of the files that hold at an instant, and `apply.NewTarget` their content with the values.
+- `sliceAt(now)` returns the index of the last slice whose instant is not after `now`. The loop compares it once a second with the slice that it has judged last. A restart, a load and a boundary thus take the same way.
+- What Envoy rejected is stored in `state.json` as a hash over the files, with the digest and the slice. Another value gives another hash, and another digest behind the tag clears it.
 
 ## Backoff
 
@@ -105,6 +113,7 @@ func (t *Target) Mark() string // a hash over the files for Envoy
 func (e *Engine) Apply(ctx context.Context, next, last *Target) (settled bool, err error)  // stages 1 to 4, and back to last
 func (e *Engine) Settle(ctx context.Context, next, last *Target) (settled bool, err error) // confirms what Apply wrote without Envoy
 func (e *Engine) Restore(ctx context.Context, t *Target) (settled bool, err error)         // stages 1 to 4, never stops
+func (e *Engine) Drift(ctx context.Context, t *Target) (differ []string, live bool, err error) // what Restore would write
 func (e *Engine) Clean(ctx context.Context, t *Target) (done bool, err error)              // stage 5
 ```
 
@@ -132,8 +141,9 @@ func (e *Engine) Clean(ctx context.Context, t *Target) (done bool, err error)   
 ```go
 type Reader struct{ ... } // one per process, for one goroutine at a time
 
-// Read reads the credentials of a bundle in one run. It does not read a pinned version again that old has.
-func (r *Reader) Read(ctx context.Context, credentials []bundle.Credential, old Values) (Values, *Error)
+// Read reads the credentials of a bundle in one run. It does not read a pinned version again that old has,
+// nor what seen has from the run before.
+func (r *Reader) Read(ctx context.Context, credentials []bundle.Credential, old, seen Values) (Values, *Error)
 ```
 
 - `Values` holds, for every path and version, its fields, or that it is missing or malformed. Several entries of a manifest can have one path. `Values.Of(credential)` gives what stands in the place of the placeholder, or what is wrong. `internal/agent/credentials` knows the code for it.
@@ -150,11 +160,15 @@ func (r *Reader) Read(ctx context.Context, credentials []bundle.Credential, old 
 ```text
 /var/lib/gwr/
 ├── state.json                  # applied digest and slice, file versions and hashes, what Envoy refused
-├── blobs/sha256/<digest>       # the parts of the bundles: manifest, config blob, layer, signature, modules
-└── .tmp                        # the part that is just arriving
+├── next.json                   # the state that holds after the change that runs
+├── .tmp                        # the state that is just being written
+└── blobs/
+    ├── sha256/<digest>         # the parts of the bundles: manifest, config blob, layer, signature, modules
+    └── .tmp                    # the part that is just arriving
 ```
 
-- `state.json` is written by atomic rename after every apply and every refresh.
+- `Store.Begin` writes `next.json`, `Store.Commit` renames it. `state.json` has a format number, and an agent reads no other one.
+- A `next.json` at the start says that the agent was stopped in the middle of a change. It goes once the drift check finds nothing.
 - A blob gets its name by a rename, after its digest was compared. Unpacked directories would have to be hashed file by file before they are used again, up to 10,000 of them.
 
 ## Compatibility
@@ -172,7 +186,7 @@ How the newest agent keeps applying every older bundle with the same result (spe
 
 - **Unit tests** with fakes: an admin server on a Unix socket that serves `/ready` and `/stats` from a scripted sequence (confirm, reject, timeout, restart), the in-memory registry, and in-memory secret stores that can return not found, malformed and unavailable.
 - **Tests of the stages** against an Envoy for tests that reads the files and answers `/stats` as the real one does: the order of the writes, and a stop after every single one (acceptance criteria 3 and 7).
-- **Time slice tests** with a fake clock: switch at the instant, direct load of a later slice, restart after a boundary, rejected slice (acceptance criteria 16 to 19).
+- **Time slice tests** in a bubble of `testing/synctest`: switch at the instant, direct load of a later slice, restart after a boundary, rejected slice (acceptance criteria 16 to 19).
 - **Leak test:** every test that uses credentials checks logs, `/status`, `/metrics` and status records for the test values (acceptance criterion 14).
 - **End-to-end tests** with the pinned Envoy, a local registry and a Vault dev server. They stand in `test/e2e/render/`, whose tests all apply their bundles with the code of the agent (spec 003, plan). They close the gaps marked as assessed in the spec:
   - `version_text` per subscription for file-based LDS, CDS, RDS and SDS;
