@@ -1,8 +1,10 @@
 package extproc
 
 import (
+	"cmp"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"regexp"
@@ -23,23 +25,29 @@ import (
 // names them (spec 003, Data files).
 const FilesDir = "/etc/gwr/files/"
 
-// Loader reads the documents of one type (spec 010, Documents). The library
-// calls it from one goroutine per load.
+// Loader reads the documents of one type (spec 010, Documents). Is runs on
+// the goroutine of the poll, and Load there or on a goroutine of its own, so
+// Is and Load may run at the same time. Load runs in parallel for different
+// paths, but only once at a time for one path. A loader must therefore be
+// safe for concurrent use.
 type Loader interface {
 	// Is reports whether a file is a document of this type, for the
 	// preload: openapi at the top level, or the root element
 	// wsdl:definitions.
 	Is(dir fs.FS, name string) bool
 	// Load reads a document and the files it refers to. dir is the
-	// document's @<digest> directory and nothing else. An error may name
-	// its place with a method Position() (file string, line int); its text
-	// is logged.
+	// document's @<digest> directory and nothing else. It is closed once
+	// Load returns, so a loader cannot read from it later. An error may
+	// name its place with a method Position() (file string, line int); its
+	// text is logged.
 	Load(dir fs.FS, name string) (Document, error)
 }
 
 // Document is a loaded document. The policy keeps what it derives from it
 // with it, so that a configuration that changes only in other values loads
-// nothing again.
+// nothing again. The checks of every configuration that names the path use
+// one Document at the same time, so it and what the policy keeps in it must
+// be safe for concurrent use.
 type Document interface {
 	// Version is info.version, or empty: the library then names the
 	// digest.
@@ -60,8 +68,13 @@ var (
 	removalGrace = 30 * time.Second // the default drainTime of the agent (spec 004)
 )
 
-// maxReason is the length of a reason in a line of document_failed.
-const maxReason = 1024
+// What the lines take from a document is cut to these lengths: the reason
+// and the file of document_failed, and the version, which every line of a
+// request names (spec 010, Logs and metrics).
+const (
+	maxReason  = 1024
+	maxVersion = 256
+)
 
 const documentFailure = "the document could not be loaded"
 
@@ -70,9 +83,9 @@ var (
 	groupName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 )
 
-// splitPath splits the path of a document into its @<digest> directory and
-// the path inside it, both relative to FilesDir. ok is false for a path of
-// another form (spec 010, Documents).
+// splitPath splits the path of a document into its @<digest> directory,
+// relative to FilesDir, and the name inside that directory. ok is false for
+// a path of another form (spec 010, Documents).
 func splitPath(p string) (dir, name string, ok bool) {
 	rest, found := strings.CutPrefix(p, FilesDir)
 	if !found {
@@ -112,9 +125,9 @@ type documents struct {
 	stopOnce       sync.Once
 }
 
-// docEntry is a path in the cache. done is closed once its load has ended;
-// doc, version, size and failure are fixed then. The other fields are
-// guarded by documents.mu.
+// docEntry is a path in the cache. done is closed once its load has ended
+// and its line is written; doc, version, size and failure are fixed then.
+// The other fields are guarded by documents.mu.
 type docEntry struct {
 	path, dir, name string
 	done            chan struct{}
@@ -210,7 +223,7 @@ func (ds *documents) load(d *docEntry, preload bool) {
 			return
 		}
 		level, event, message := policylog.Info, "document_loaded", "the document was loaded"
-		data := map[string]any{"path": FilesDir + d.path, "bytes": bytes, "ms": ms(took)}
+		data := map[string]any{"path": FilesDir + d.path}
 		if d.failure == "" {
 			d.doc = read
 			ds.loaded++
@@ -222,24 +235,27 @@ func (ds *documents) load(d *docEntry, preload bool) {
 				ds.warned = true
 				level, message = policylog.Warning, "the documents take more than a quarter of the memory limit"
 			}
-			data["document"] = cmpOr(d.version, d.digest())
+			data["document"], data["bytes"], data["ms"] = cmpOr(d.version, d.digest()), bytes, ms(took)
 		} else {
 			d.failedAt = ds.now()
 			if !d.retried {
 				ds.failed++
 			}
 			level, event, message = policylog.Error, "document_failed", d.failure
-			delete(data, "bytes")
-			delete(data, "ms")
 			if file != "" {
-				data["file"], data["line"] = file, line
+				data["file"] = file
+			}
+			if line > 0 {
+				data["line"] = line
 			}
 		}
 		d.lastUse = ds.now()
-		close(d.done)
 		ds.mu.Unlock()
+		// The line comes before the requests wake, so that it is in the
+		// buffer before their answers and before a stop.
 		ds.took.Observe(took.Seconds())
 		ds.event(level, event, message, data)
+		close(d.done)
 		return
 	}
 }
@@ -277,24 +293,23 @@ func (ds *documents) read(d *docEntry) (doc Document, bytes int64, file string, 
 		if errors.As(err, &p) {
 			file, line = p.Position()
 		}
-		d.failure = reason(err.Error())
-		return nil, 0, file, line
+		d.failure = cut(err.Error(), maxReason)
+		return nil, 0, cut(file, maxReason), line
 	}
-	d.version, d.size = doc.Version(), max(doc.Bytes(), 0)
+	d.version, d.size = cut(doc.Version(), maxVersion), max(doc.Bytes(), 0)
 	return doc, 0, "", 0
 }
 
-// reason shortens the text of an error to maxReason bytes of valid UTF-8.
-func reason(s string) string {
+// cut shortens a text to at most n bytes of valid UTF-8.
+func cut(s string, n int) string {
 	s = strings.ToValidUTF8(s, "\uFFFD")
-	if len(s) <= maxReason {
+	if len(s) <= n {
 		return s
 	}
-	cut := maxReason
-	for cut > 0 && !utf8.RuneStart(s[cut]) {
-		cut--
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
 	}
-	return s[:cut]
+	return s[:n]
 }
 
 // open opens an @<digest> directory below the files. No component of its
@@ -305,28 +320,50 @@ func (ds *documents) open(dir string) (*restricted, error) {
 		return nil, err
 	}
 	defer files.Close()
-	parts := strings.Split(dir, "/")
-	for i := range parts {
-		info, err := files.Lstat(strings.Join(parts[:i+1], "/"))
-		if err != nil {
-			return nil, err
-		}
-		if !info.IsDir() {
-			return nil, errNotRegular
-		}
-	}
-	root, err := files.OpenRoot(dir)
+	root, err := openDirs(files, strings.Split(dir, "/"))
 	if err != nil {
 		return nil, err
 	}
 	return &restricted{root: root}, nil
 }
 
+// openDirs opens a path of directories below root, one at a time, and
+// returns the last. None of them may be a symbolic link. Each step looks at
+// one name, so a path of k directories costs O(k) system calls; an os.Root
+// call per prefix would walk each prefix again. The caller closes the
+// result unless it is root.
+func openDirs(root *os.Root, names []string) (*os.Root, error) {
+	dir := root
+	for _, name := range names {
+		next, err := openDir(dir, name)
+		if dir != root {
+			_ = dir.Close()
+		}
+		if err != nil {
+			return nil, err
+		}
+		dir = next
+	}
+	return dir, nil
+}
+
+// openDir opens a directory in root that is no symbolic link.
+func openDir(root *os.Root, name string) (*os.Root, error) {
+	info, err := root.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: errNotRegular}
+	}
+	return root.OpenRoot(name)
+}
+
 var errNotRegular = errors.New("neither a regular file nor a directory")
 
 // restricted is an @<digest> directory as a loader sees it. os.Root keeps
 // every path inside it; a symbolic link and a file that is neither regular
-// nor a directory are refused, and the bytes read are countingFile.
+// nor a directory are refused, and the bytes read are counted.
 type restricted struct {
 	root *os.Root
 	read atomic.Int64
@@ -338,33 +375,59 @@ func (r *restricted) Open(name string) (fs.File, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 	}
-	if name != "." {
-		parts := strings.Split(name, "/")
-		for i := range parts {
-			info, err := r.root.Lstat(strings.Join(parts[:i+1], "/"))
-			if err != nil {
-				return nil, err
-			}
-			last := i == len(parts)-1
-			if !info.IsDir() && (!last || !info.Mode().IsRegular()) {
-				return nil, &fs.PathError{Op: "open", Path: name, Err: errNotRegular}
-			}
-		}
-	}
-	f, err := r.root.Open(name)
+	f, err := r.open(name)
 	if err != nil {
-		return nil, err
-	}
-	// Again for a file that was replaced since Lstat.
-	if info, err := f.Stat(); err != nil || !info.IsDir() && !info.Mode().IsRegular() {
-		_ = f.Close()
-		return nil, &fs.PathError{Op: "open", Path: name, Err: errNotRegular}
+		// The error names the whole path, not the component that failed.
+		var p *fs.PathError
+		if errors.As(err, &p) {
+			err = p.Err
+		}
+		return nil, &fs.PathError{Op: "open", Path: name, Err: err}
 	}
 	return &countingFile{f: f, n: &r.read}, nil
 }
 
-// countingFile is a file whose reads are countingFile. It offers only what fs.File
-// and fs.ReadDirFile need, so that no read passes by the count.
+func (r *restricted) open(name string) (*os.File, error) {
+	if name == "." {
+		return openFile(r.root, name)
+	}
+	names := strings.Split(name, "/")
+	dir, err := openDirs(r.root, names[:len(names)-1])
+	if err != nil {
+		return nil, err
+	}
+	if dir != r.root {
+		defer dir.Close()
+	}
+	last := names[len(names)-1]
+	info, err := dir.Lstat(last)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() && !info.Mode().IsRegular() {
+		return nil, errNotRegular
+	}
+	return openFile(dir, last)
+}
+
+// openFile opens a regular file or a directory in root for reading. It
+// refuses a file of another kind that replaced the one that Lstat saw: with
+// nonBlock a named pipe opens at once instead of waiting for a writer, and
+// Stat then refuses it.
+func openFile(root *os.Root, name string) (*os.File, error) {
+	f, err := root.OpenFile(name, os.O_RDONLY|nonBlock, 0)
+	if err != nil {
+		return nil, err
+	}
+	if info, err := f.Stat(); err != nil || !info.IsDir() && !info.Mode().IsRegular() {
+		_ = f.Close()
+		return nil, &fs.PathError{Op: "open", Path: name, Err: errNotRegular}
+	}
+	return f, nil
+}
+
+// countingFile is a file whose reads are counted. It offers only what
+// fs.File and fs.ReadDirFile need, so that no read passes by the count.
 type countingFile struct {
 	f *os.File
 	n *atomic.Int64
@@ -381,9 +444,9 @@ func (c *countingFile) Read(p []byte) (int, error) {
 
 func (c *countingFile) ReadDir(n int) ([]fs.DirEntry, error) { return c.f.ReadDir(n) }
 
-// run polls the files until close.
-func (ds *documents) run() {
-	t := time.NewTicker(pollEvery)
+// run polls the files every so often until close.
+func (ds *documents) run(every time.Duration) {
+	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
 		ds.poll()
@@ -397,19 +460,23 @@ func (ds *documents) run() {
 
 func (ds *documents) close() { ds.stopOnce.Do(func() { close(ds.stop) }) }
 
-// poll looks for @<digest> directories. It preloads the documents of a new
-// one, and of one whose files changed, one at a time, and drops the
-// documents whose directory is gone once no request has used them for
-// removalGrace.
+// listing is what the walk found in an @<digest> directory: its files with
+// size and time of change, which the poll compares, and their names.
+type listing struct {
+	files string
+	names map[string]bool
+}
+
+// poll looks for @<digest> directories. Right after the walk it drops the
+// documents that are gone, so that the removal uses a fresh walk and waits
+// for no preload. It then preloads the documents of a new directory, and of
+// one whose files changed, one at a time. A walk that could not read a
+// directory removes nothing.
 func (ds *documents) poll() {
-	found := map[string]string{}
-	ds.walk("", 0, found)
-	dirs := make([]string, 0, len(found))
-	for dir := range found {
-		dirs = append(dirs, dir)
-	}
-	slices.Sort(dirs)
-	for _, dir := range dirs {
+	found, blind := map[string]listing{}, map[string]bool{}
+	ds.walk("", 0, found, blind)
+	ds.remove(found, blind)
+	for _, dir := range slices.Sorted(maps.Keys(found)) {
 		select {
 		case <-ds.stop:
 			return
@@ -418,22 +485,46 @@ func (ds *documents) poll() {
 		ds.mu.Lock()
 		seen, ok := ds.dirs[dir]
 		ds.mu.Unlock()
-		if !ok || seen != found[dir] {
-			ds.preload(dir)
+		if ok && seen == found[dir].files || !ds.preload(dir) {
+			continue
 		}
 		ds.mu.Lock()
-		ds.dirs[dir] = found[dir]
+		ds.dirs[dir] = found[dir].files
 		ds.mu.Unlock()
 	}
+}
+
+// under reports whether dir is one of the directories that the walk could
+// not read, or below one.
+func under(dir string, blind map[string]bool) bool {
+	for b := range blind {
+		if b == "" || dir == b || strings.HasPrefix(dir, b+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// remove forgets the directories that the walk did not find. It drops a
+// document whose directory the walk did not find once no request has used
+// it for removalGrace, and a loaded document whose file it did not find: a
+// preload may catch a temporary file of the agent before its rename (spec
+// 004). A failed document stays while its directory does, so that its pause
+// holds. Below a directory that the walk could not read, nothing goes. A
+// directory that appeared between the walk and the removal holds no
+// document unused for that long: its documents were loaded after the walk.
+func (ds *documents) remove(found map[string]listing, blind map[string]bool) {
 	ds.mu.Lock()
 	defer ds.mu.Unlock()
 	for dir := range ds.dirs {
-		if _, ok := found[dir]; !ok {
+		if _, ok := found[dir]; !ok && !under(dir, blind) {
 			delete(ds.dirs, dir)
 		}
 	}
 	for p, d := range ds.byPath {
-		if _, ok := found[d.dir]; ok || !ended(d) || d.users > 0 || ds.now().Sub(d.lastUse) < removalGrace {
+		l, ok := found[d.dir]
+		kept := ok && (l.names[d.name] || d.failure != "")
+		if kept || under(d.dir, blind) || !ended(d) || d.users > 0 || ds.now().Sub(d.lastUse) < removalGrace {
 			continue
 		}
 		delete(ds.byPath, p)
@@ -452,14 +543,20 @@ func (ds *documents) poll() {
 // maxDepth bounds the walk through the directories of groups.
 const maxDepth = 64
 
-// walk finds the @<digest> directories below dir, with a list of their
-// files: path, size and time of change. It follows no symbolic link.
-func (ds *documents) walk(dir string, depth int, found map[string]string) {
+// walk finds the @<digest> directories below dir and lists their files. It
+// follows no symbolic link. A directory that is gone is no error. One that
+// it cannot read, or whose files it cannot all list, goes into blind, and
+// the walk goes on with the others.
+func (ds *documents) walk(dir string, depth int, found map[string]listing, blind map[string]bool) {
 	if depth > maxDepth {
 		return
 	}
 	entries, err := os.ReadDir(path.Join(ds.files, dir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
 	if err != nil {
+		blind[dir] = true
 		return
 	}
 	for _, e := range entries {
@@ -469,29 +566,48 @@ func (ds *documents) walk(dir string, depth int, found map[string]string) {
 		sub := path.Join(dir, e.Name())
 		switch {
 		case digestDir.MatchString(e.Name()) && depth > 0:
-			var list strings.Builder
-			_ = fs.WalkDir(os.DirFS(path.Join(ds.files, sub)), ".", func(p string, f fs.DirEntry, err error) error {
-				if err != nil || f.IsDir() {
-					return nil
-				}
-				if info, err := f.Info(); err == nil {
-					list.WriteString(p + "\x00" + strconv.FormatInt(info.Size(), 10) + "\x00" + info.ModTime().String() + "\n")
-				}
-				return nil
-			})
-			found[sub] = list.String()
+			l, err := listFiles(path.Join(ds.files, sub))
+			found[sub] = l
+			if err != nil {
+				blind[sub] = true
+			}
 		case groupName.MatchString(e.Name()):
-			ds.walk(sub, depth+1, found)
+			ds.walk(sub, depth+1, found, blind)
 		}
 	}
 }
 
+// listFiles lists the files of an @<digest> directory. A file that is gone
+// is no error. Another one means that the list may lack files; listFiles
+// returns the first.
+func listFiles(dir string) (listing, error) {
+	l := listing{names: map[string]bool{}}
+	var files strings.Builder
+	var first error
+	_ = fs.WalkDir(os.DirFS(dir), ".", func(p string, f fs.DirEntry, err error) error {
+		if err == nil && !f.IsDir() {
+			var info fs.FileInfo
+			if info, err = f.Info(); err == nil {
+				files.WriteString(p + "\x00" + strconv.FormatInt(info.Size(), 10) + "\x00" + info.ModTime().String() + "\n")
+				l.names[p] = true
+			}
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			first = cmp.Or(first, err)
+		}
+		return nil
+	})
+	l.files = files.String()
+	return l, first
+}
+
 // preload loads the documents of this type in an @<digest> directory that
-// are not in the cache.
-func (ds *documents) preload(dir string) {
+// are not in the cache. It returns false if it could not open the
+// directory: the next poll tries again.
+func (ds *documents) preload(dir string) bool {
 	r, err := ds.open(dir)
 	if err != nil {
-		return
+		return false
 	}
 	var names []string
 	_ = fs.WalkDir(r, ".", func(p string, f fs.DirEntry, err error) error {
@@ -510,7 +626,7 @@ func (ds *documents) preload(dir string) {
 	for _, name := range docs {
 		select {
 		case <-ds.stop:
-			return
+			return false
 		default:
 		}
 		p := dir + "/" + name
@@ -524,6 +640,7 @@ func (ds *documents) preload(dir string) {
 		ds.mu.Unlock()
 		ds.load(d, true)
 	}
+	return true
 }
 
 // is asks the loader whether a file is a document of its type; a panic

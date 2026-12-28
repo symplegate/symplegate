@@ -40,7 +40,8 @@ const largest = 64 << 10
 type Service struct {
 	Configure extproc.Configure
 	// Loader reads the documents of a policy that has them, from Files,
-	// the directory behind extproc.FilesDir.
+	// the directory behind extproc.FilesDir. A Service with a Loader needs
+	// Files, so that the test never reads the files of the machine.
 	Loader extproc.Loader
 	Files  string
 }
@@ -48,7 +49,19 @@ type Service struct {
 // Check runs the cases, which must have all the results that the policy can
 // give.
 func Check(t *testing.T, s Service, results []policylog.Result, cases []logtest.Case) {
+	t.Helper()
+	if err := s.check(); err != nil {
+		t.Fatal(err)
+	}
 	logtest.Check(t, results, cases, sender(s))
+}
+
+// check refuses a Service that would read the files of the machine.
+func (s Service) check() error {
+	if s.Loader != nil && s.Files == "" {
+		return errors.New("a Service with a Loader needs Files")
+	}
+	return nil
 }
 
 func sender(s Service) logtest.Send {

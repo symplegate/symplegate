@@ -216,6 +216,46 @@ func TestSocketPathTaken(t *testing.T) {
 	}
 }
 
+// TestRunStopsThePoll checks that a Run that fails ends the poll of the
+// documents.
+func TestRunStopsThePoll(t *testing.T) {
+	old := pollEvery
+	pollEvery = 10 * time.Millisecond
+	t.Cleanup(func() { pollEvery = old })
+	dir := socketDir(t)
+	path := filepath.Join(dir, "gwr-test-1-0-0.sock")
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil { // the listen fails
+		t.Fatal(err)
+	}
+	web, err := net.Listen("unix", filepath.Join(dir, "web.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, l := t.TempDir(), &loader{}
+	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: path, Log: &output{}, Loader: l, Files: files}
+	if err := run(context.Background(), o, nil, web); err == nil {
+		t.Fatal("run did not fail")
+	}
+	writeFile(t, files, docDir+"/openapi.yaml", "doc 1.0.0")
+	time.Sleep(100 * time.Millisecond)
+	if n := l.count("openapi.yaml"); n != 0 {
+		t.Errorf("%d loads after run returned", n)
+	}
+}
+
+// TestFilesDir checks that a service reads the documents below FilesDir
+// unless a test moves them.
+func TestFilesDir(t *testing.T) {
+	v, err := NewService(Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Log: &output{}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer v.Stop()
+	if got := v.s.documents.files; got != FilesDir {
+		t.Errorf("the documents are read below %q", got)
+	}
+}
+
 func TestOptionsFromEnv(t *testing.T) {
 	for _, c := range []struct {
 		service, memory, listen string
@@ -366,6 +406,17 @@ func TestMainSetsTheGoLimit(t *testing.T) {
 	}
 	if got := debug.SetMemoryLimit(-1); got != goLimit(512*mib) {
 		t.Errorf("Go's soft memory limit is %d", got)
+	}
+}
+
+// TestMainOptions checks that Main serves with its loader.
+func TestMainOptions(t *testing.T) {
+	t.Setenv("GWR_PROC_SERVICE", "gwr-test-1-0-0")
+	t.Setenv("GWR_PROC_MEMORY_LIMIT", strconv.Itoa(512*mib))
+	t.Setenv("GWR_PROC_LISTEN", ":8091")
+	l := &loader{}
+	if o, err := mainOptions("1.0.0", l); err != nil || o.Loader != l {
+		t.Errorf("options %v, %v", o, err)
 	}
 }
 

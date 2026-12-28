@@ -108,18 +108,24 @@ var listenSocket = listen
 // Main runs a service as the pod starts it: it reads the variables, sets
 // Go's soft memory limit and serves until SIGTERM. It returns the exit code.
 func Main(version string, configure Configure, loader Loader) int {
-	o, err := OptionsFromEnv(version)
+	o, err := mainOptions(version, loader)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	o.Loader = loader
 	debug.SetMemoryLimit(goLimit(o.MemoryLimit))
 	if err := serve(o, configure, nil); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	return 0
+}
+
+// mainOptions are the options with which Main serves.
+func mainOptions(version string, loader Loader) (Options, error) {
+	o, err := OptionsFromEnv(version)
+	o.Loader = loader
+	return o, err
 }
 
 // goLimit is Go's soft memory limit for a container limit: 90 %.
@@ -160,7 +166,7 @@ func NewService(o Options, configure Configure) (*Service, error) {
 	}
 	s.documents = newDocuments(o.Loader, files, o.MemoryLimit, s.now, s.event)
 	if o.Loader != nil {
-		go s.documents.run()
+		go s.documents.run(pollEvery)
 	}
 	return &Service{s}, nil
 }
@@ -207,6 +213,7 @@ func run(ctx context.Context, o Options, configure Configure, web net.Listener) 
 	}
 	s := v.s
 	defer s.logs.close(time.Now()) // ends the writer after an error; after a stop, nothing
+	defer s.documents.close()      // ends the poll after an error
 	registry := prometheus.NewRegistry()
 	s.register(registry, o)
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -115,6 +116,38 @@ func TestLibrary(t *testing.T) {
 		{Name: "a check that panics", Config: reject, Body: `{"a":"panic","b":"` + logtest.Marker + `"}`, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 		{Name: "refused configuration", Config: `{"mode":"other"}`, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 	})
+}
+
+// TestServiceFiles checks that a Service with a Loader needs Files, so that
+// the log test never reads the files of the machine.
+func TestServiceFiles(t *testing.T) {
+	for _, c := range []struct {
+		s  Service
+		ok bool
+	}{
+		{Service{Configure: configure, Loader: loader{}}, false},
+		{Service{Configure: configure, Loader: loader{}, Files: t.TempDir()}, true},
+		{Service{Configure: configure}, true},
+	} {
+		if err := c.s.check(); (err == nil) != c.ok {
+			t.Errorf("loader %v, files %q: %v", c.s.Loader, c.s.Files, err)
+		}
+	}
+}
+
+// TestCheckRefuses runs Check with a Service that has a Loader and no Files
+// in a child process, which must fail.
+func TestCheckRefuses(t *testing.T) {
+	if os.Getenv("PROCTEST_REFUSED") == "1" {
+		Check(t, Service{Configure: configure, Loader: loader{}}, nil, nil)
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCheckRefuses$")
+	cmd.Env = append(os.Environ(), "PROCTEST_REFUSED=1")
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "a Service with a Loader needs Files") {
+		t.Errorf("Check passed a Loader without Files: %v\n%s", err, out)
+	}
 }
 
 func answerTo(c *procv3.CommonResponse) *procv3.ProcessingResponse {
