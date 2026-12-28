@@ -9,33 +9,43 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: .tool-versions
-          cache-dependency-path: '**/go.sum'
-      - run: make check
-
+  # Runs first and in every run, because it finds out what has changed. If only
+  # documents have, it runs the tests, and no other job starts: nothing else
+  # reads documents (spec 001, plan, CI). So every other job needs the lines
+  # "needs" and "if" of check.
   smoke:
     runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+          fetch-depth: 2 # the commit and its parents
+      # Without an answer every check runs, as in a pull request to another branch:
+      # its base can become main later, and that starts no new run.
+      - id: changes
+        if: github.event_name == 'push' || github.base_ref == 'main'
+        run: sh scripts/code-changed.sh HEAD "$BEFORE" >>"$GITHUB_OUTPUT"
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+      # The tests alone take the cache of test-offline, which holds little else.
+      - id: go
+        uses: ./.github/actions/go
         with:
-          go-version-file: .tool-versions
-      - run: make build
-      - run: ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01
+          cache: ${{ steps.changes.outputs.code == 'false' && 'test-offline' || 'smoke' }}
+      - if: steps.changes.outputs.code == 'false'
+        run: make test
+
+      - if: steps.changes.outputs.code != 'false'
+        run: make build
+      - if: steps.changes.outputs.code != 'false'
+        run: ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01
         working-directory: testdata/validate/valid-examples/repo
       # Spec 001, acceptance criterion 19: without Git and outside a Git
       # repository, with a search path that holds no program at all.
-      - run: |
+      - if: steps.changes.outputs.code != 'false'
+        run: |
           dir="$(mktemp -d)"
           cp -R testdata/validate/valid-examples/repo/. "$dir"
           cd "$dir"
@@ -43,7 +53,8 @@ jobs:
           env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/gwr" validate --platform platform/ --source groups/ --now 2027-06-01
           env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/gwr" explain billing:invoices --env prod --platform platform/ --source groups/ --now 2027-06-01
       # Spec 003, acceptance criterion 1, with the binary.
-      - run: |
+      - if: steps.changes.outputs.code != 'false'
+        run: |
           "$GITHUB_WORKSPACE/bin/gwr" render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out" --validation-dir "$RUNNER_TEMP/check"
           diff -r ../prod.out "$RUNNER_TEMP/out"
           diff -r ../prod.check "$RUNNER_TEMP/check"
@@ -53,7 +64,8 @@ jobs:
         working-directory: testdata/render/example/repo
       # Spec 004: the agent starts, writes the bootstrap, waits with /ready for
       # a bundle and stops on SIGTERM.
-      - run: |
+      - if: steps.changes.outputs.code != 'false'
+        run: |
           export GWR_ENVOY_BOOTSTRAP='node: {id: main}'
           export GWR_AGENT_CONFIG='{"gateway": "main", "environment": "prod", "envoy": {"version": "1.40.2"}, "bundle": {"layout": "/nonexistent"}, "registry": {"allowedSources": ["registry.internal"]}, "secretStore": {"type": "env"}}'
           bin/gwr-agent --root "$RUNNER_TEMP/pod" & agent=$!
@@ -64,52 +76,69 @@ jobs:
           kill "$agent"
           wait "$agent"
 
-  # Spec 003, Validation with Envoy: Envoy accepts what the renderer writes.
-  envoy-validate:
+      # These two also run if a step above has failed, as they need none of them.
+      # Spec 003, Validation with Envoy: Envoy accepts what the renderer writes.
+      - if: ${{ !cancelled() && steps.changes.outputs.code != 'false' }}
+        run: make envoy-validate
+      # Spec 007, acceptance criteria 1 and 9: gwr verifies what cosign signs.
+      - if: ${{ !cancelled() && steps.changes.outputs.code != 'false' }}
+        run: make cosign
+      - if: steps.changes.outputs.code != 'false' && github.ref == 'refs/heads/main' && steps.go.outputs.hit != 'true'
+        uses: ./.github/actions/go-save
+        with:
+          key: ${{ steps.go.outputs.key }}
+
+  check:
+    needs: smoke
+    if: ${{ !cancelled() && needs.smoke.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: make envoy-validate
+      - id: go
+        uses: ./.github/actions/go
+        with:
+          cache: check
+      - run: make check
+      - if: github.ref == 'refs/heads/main' && steps.go.outputs.hit != 'true'
+        uses: ./.github/actions/go-save
+        with:
+          key: ${{ steps.go.outputs.key }}
 
   # Spec 003, acceptance criteria 6 to 15 and 20 to 26, with the Envoy of the
   # official image and its engine for Wasm.
   e2e:
+    needs: smoke
+    if: ${{ !cancelled() && needs.smoke.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - id: go
+        uses: ./.github/actions/go
         with:
-          go-version-file: .tool-versions
-          cache-dependency-path: '**/go.sum'
+          cache: e2e
       - run: make e2e
-
-  # Spec 007, acceptance criteria 1 and 9: gwr verifies what cosign signs.
-  cosign:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
+      - if: github.ref == 'refs/heads/main' && steps.go.outputs.hit != 'true'
+        uses: ./.github/actions/go-save
         with:
-          persist-credentials: false
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: .tool-versions
-          cache-dependency-path: '**/go.sum'
-      - run: make cosign
+          key: ${{ steps.go.outputs.key }}
 
   # Spec 001, acceptance criterion 9: gwr validate performs no network access.
   test-offline:
+    needs: smoke
+    if: ${{ !cancelled() && needs.smoke.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - id: go
+        uses: ./.github/actions/go
         with:
-          go-version-file: .tool-versions
+          cache: test-offline
       - name: Fill the module and build caches, build gwr
         run: |
           go mod download
@@ -165,3 +194,7 @@ jobs:
               exit 1
             fi
           done
+      - if: github.ref == 'refs/heads/main' && steps.go.outputs.hit != 'true'
+        uses: ./.github/actions/go-save
+        with:
+          key: ${{ steps.go.outputs.key }}

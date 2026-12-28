@@ -63,7 +63,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [x] `gwr render` with inputs and scope options of spec 001, and `partial`: which findings count, also with one API in two gateways, gateway and bundle, previews, output, directories
 - [x] `--validation-dir` and `--wasm-dir`, test values
 - [x] Golden tests through the command
-- [x] `make envoy-validate` and a CI job: `envoy --mode validate` on every golden case, and on one with a wrong cluster name, which has to fail
+- [x] `make envoy-validate`, also in the CI job `smoke`: `envoy --mode validate` on every golden case, and on one with a wrong cluster name, which has to fail
 
 ## Acceptance
 
