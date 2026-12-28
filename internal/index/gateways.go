@@ -25,6 +25,8 @@ type GatewayVariant struct {
 	// stage or a SCHEMA finding leaves out an override that applies. No rule
 	// judges them (spec 011, Follow-up findings).
 	Unsure bool
+	// Merged are the overrides merged into it, in the order of merging.
+	Merged []*load.Resource
 	// overridden holds the position of every node of the overrides merged
 	// into it with the unit of its override.
 	overridden map[finding.Position]finding.Unit
@@ -98,7 +100,7 @@ func (bl *builder) gatewayVariants(env string, overridden map[finding.Position]f
 		variant := func(applies func(model.Identity) bool) *GatewayVariant {
 			v := &GatewayVariant{overridden: map[finding.Position]finding.Unit{}, Unsure: slices.ContainsFunc(lost, applies)}
 			merged := slices.DeleteFunc(slices.Clone(used), func(o *load.Resource) bool { return !applies(o.ID) })
-			v.Gateway = bl.mergeGateway(bl.gateways[name], merged)
+			v.Gateway, v.Merged = bl.mergeGateway(bl.gateways[name], merged), merged
 			for _, o := range merged {
 				mark(o.Doc.Root.Get("spec"), o.Unit(), v.overridden)
 			}

@@ -141,7 +141,7 @@ func TestFileStore(t *testing.T) {
 	if c.Registry.AuthFile != "" || c.SecretStore.Type != "file" || c.SecretStore.PathPrefix != "/var/run/secrets/gateway" {
 		t.Errorf("configuration %+v", c)
 	}
-	data, err := w.Containers()
+	data, err := w.Write("containers")
 	if err != nil {
 		t.Fatal(err)
 	}

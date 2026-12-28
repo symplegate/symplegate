@@ -48,6 +48,9 @@ type Rendered struct {
 	// Revision and Digest are "" for gwr render.
 	Revision string
 	Digest   string // of the bundle as an OCI artifact
+	// Overrides are the files of the GatewayOverrides that gwr workload
+	// render merged, in the order of merging.
+	Overrides []string
 }
 
 // text is the parenthesis of the summary line.
@@ -62,6 +65,9 @@ func (r *Rendered) text() string {
 	}
 	if r.Digest != "" {
 		parts = append(parts, "revision: "+r.Revision, "digest: "+r.Digest)
+	}
+	if len(r.Overrides) > 0 {
+		parts = append(parts, "overrides: "+strings.Join(r.Overrides, ", "))
 	}
 	return "(" + strings.Join(parts, "; ") + ")"
 }
@@ -187,10 +193,11 @@ type jsonSummary struct {
 }
 
 type jsonReport struct {
-	Findings []JSONFinding `json:"findings"`
-	Summary  jsonSummary   `json:"summary"`
-	Digest   string        `json:"digest,omitempty"`
-	Tags     []string      `json:"tags,omitempty"`
+	Findings  []JSONFinding `json:"findings"`
+	Summary   jsonSummary   `json:"summary"`
+	Digest    string        `json:"digest,omitempty"`
+	Tags      []string      `json:"tags,omitempty"`
+	Overrides []string      `json:"overrides,omitempty"`
 }
 
 // WriteJSON writes the report as JSON: indented by two spaces, keys in the
@@ -202,7 +209,7 @@ func WriteJSON(w io.Writer, fs []finding.Finding, s Summary) error {
 		Summary:  jsonSummary{Errors: s.Errors, Warnings: s.Warnings, Files: len(s.Files)},
 	}
 	if s.Rendered != nil {
-		out.Digest = s.Rendered.Digest
+		out.Digest, out.Overrides = s.Rendered.Digest, s.Rendered.Overrides
 	}
 	if s.Pushed != nil {
 		out.Digest, out.Tags = s.Pushed.Digest, s.Pushed.Tags

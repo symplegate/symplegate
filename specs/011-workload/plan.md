@@ -13,7 +13,8 @@ internal/workload/
   agentconfig.go       # fills the configuration type of the agent
   names.go             # short names, quantities, escaping of "$", size of a variable
   format.go            # the four output formats
-cmd/gwr/workload.go    # cobra command "workload" with the subcommand "render"
+internal/validate/workload.go # which findings count, WORKLOAD_SECRET_STORE and WORKLOAD_ENV_SIZE, the overrides for the summary
+cmd/gwr/workload.go    # cobra command "workload" with the subcommand "render", -o
 cmd/gwr/gateway.go     # cobra command "gateway" with the subcommand "list"
 schemas/               # v1alpha1/gateway.json, v1alpha1/gatewayoverride.json (named as in spec 001)
 testdata/workload/     # one directory per golden case
@@ -52,8 +53,8 @@ All formats get the same `Pod` value and only arrange it. The test for acceptanc
 
 ## Testing
 
-- **Golden tests:** `testdata/workload/<case>/repo/platform/` with one expected file per run and format, `<run>.<format>.yaml`, or the findings on standard error.
+- **Golden tests:** `testdata/workload/<case>/repo/` holds the inputs, `<run>.args` the arguments of a run besides `--platform`, `--source` and `--format`. `<run>.err` is standard error, the same for every format, and `<run>.<format>.yaml` standard output, missing after an error.
 - **Property test:** for generated strings with `$`, parentheses and quotes, a small reimplementation of the Kubernetes expansion gives back the original.
-- **Independence test:** acceptance criterion 15, with generated changes to group files.
+- **Independence test:** acceptance criterion 15, with a new API, contract and policy in a group, a group with errors and a `--source` that does not exist.
 - **Cluster tests** (`kind`, native sidecars, a CNI that enforces network policies): acceptance criteria 2 to 7, 11, 12 and 16 to 19, all in a namespace that enforces the Pod Security Standard `restricted`. Until agent and validators exist, small stand-ins take their place: a service that opens its socket and answers `/ready`, and an agent that checks the sockets, writes a fixed configuration and answers `/ready`, `/envoy/ready`, `/envoy/metrics` and `/envoy/drain`.
 - **Memory tests** are not part of CI, because their result depends on the machine. The four load cases of the spec are a documented manual test, repeated with every new Envoy version line.

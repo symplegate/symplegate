@@ -1,0 +1,15 @@
+# A group with errors: gwr workload render never reads it (spec 011,
+# criterion 1).
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  unknownField: true
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - ref: gwr-missing@1

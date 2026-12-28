@@ -1,0 +1,2 @@
+platform/environments/prod.yaml:17:24: error WORKLOAD_ENV_SIZE trust.signers[0].keyless.trustedRoot: the configuration of the agent has 133931 bytes, more than an environment variable takes (in prod)
+1 error, 0 warnings in 2 files (gateway: main; environment: prod)

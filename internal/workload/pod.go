@@ -56,6 +56,24 @@ type Workload struct {
 	// GWR_AGENT_CONFIG before every $ is doubled.
 	Bootstrap   string `yaml:"-"`
 	AgentConfig string `yaml:"-"`
+	// parts are the values whose text or file goes into AgentConfig.
+	parts []part
+}
+
+// Largest returns the value that adds the most bytes to GWR_AGENT_CONFIG,
+// with its path: agent.ca, a public key or a trusted root, the first of
+// them if several add as many; nil if there is none.
+func (w *Workload) Largest() (*source.Node, string) {
+	var most *part
+	for i, p := range w.parts {
+		if most == nil || p.bytes > most.bytes {
+			most = &w.parts[i]
+		}
+	}
+	if most == nil {
+		return nil, ""
+	}
+	return most.node, most.path
 }
 
 // PodSettings are the settings of the whole pod.
@@ -324,7 +342,7 @@ func Build(in Input) (*Workload, error) {
 	if w.Bootstrap, err = bootstrap(in, envoyResources.Memory); err != nil {
 		return nil, err
 	}
-	if w.AgentConfig, err = agentConfig(in, drain); err != nil {
+	if w.AgentConfig, w.parts, err = agentConfig(in, drain); err != nil {
 		return nil, err
 	}
 	w.InitContainers = append(w.InitContainers, agent(in, w))

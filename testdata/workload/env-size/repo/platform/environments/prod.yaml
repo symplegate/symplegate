@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  trust:
+    signers:
+      - name: release
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subject: https://github.com/org/repo/.github/workflows/release.yaml@refs/heads/main
+          trustedRoot: ../files/trusted-roots/large.json
+    verify:
+      bundle: { signers: [release] }
