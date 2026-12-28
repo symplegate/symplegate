@@ -4,7 +4,7 @@ description: "How one configuration serves test and production, and what an over
 weight: 6
 ---
 
-One configuration serves all your environments, such as `test` and `prod`. Each group describes its APIs once, and an override holds the values that differ in one environment.
+One configuration serves all your environments, such as `test` and `prod`. Each group describes its APIs once. An override holds the values that differ in one environment.
 
 ## Environments
 
@@ -13,7 +13,7 @@ An environment is a stage in which your APIs run. The platform team describes ea
 {{< example "environments/platform/environments/prod.yaml" >}}
 
 - **The name** is what other resources and commands use: `metadata.environment` of an override, `environments` of a contract, a binding or an exemption, and `--env` of gwr validate and gwr explain.
-- **`secretStore`** names the store that holds the secrets of the environment. `type` is `vault`, `file` for files, or `env` for environment variables. In a `vault` or `file` store, the paths of secrets start below `pathPrefix`; an `env` store derives the name of a variable from the path.
+- **`secretStore`** names the store that holds the secrets of the environment. `type` is `vault`, `file` for files, or `env` for environment variables. In a `vault` or `file` store, the paths of secrets start below `pathPrefix`. An `env` store derives the name of a variable from the path.
 - **A contract, a binding or an exemption** applies in every environment, unless its field `environments` lists some. `environments: []` lists none.
 
 gwr checks every group once as written and once for each environment, merged with its override for that environment. Without `--env`, gwr validate checks every environment.
@@ -29,37 +29,37 @@ flowchart LR
 
 ## Secrets
 
-No file holds a secret. Where a resource needs one, such as a key in the settings of a policy, it holds a reference: `{ credential: <path> }`, a path in the secret store. The path starts below the `pathPrefix` of the store, if it has one, so the same path works in every environment. gwr validate reports a secret written in place of a reference as `POLICY_CREDENTIAL_LITERAL`.
+No file holds a secret. Where a resource needs one, such as a key in the settings of a policy, it holds `{ credential: <path> }`, a path in the secret store. The path starts below the `pathPrefix` of the store, if it has one, so the same path works in every environment. gwr validate reports a secret written in its place as `POLICY_CREDENTIAL_LITERAL`.
 
-A client needs no reference. The secret store holds the hash of its secret at `<group-path>/<client>`, unless the client sets `credential.path`. For `orders-app` of the group `sales/orders`, that is `kv/gateway/sales/orders/orders-app` in `prod` and `kv/gateway-test/sales/orders/orders-app` in `test`.
+A client needs no such path. The secret store holds the hash of its secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. For `orders-app` of the group `sales/orders`, that is `kv/gateway/sales/orders/orders-app` in `prod` and `kv/gateway-test/sales/orders/orders-app` in `test`.
 
-gwr never connects to a secret store and never sees a secret. It checks only the references.
+gwr never connects to a secret store and never sees a secret. It checks only the paths.
 
 ## Overrides
 
-An override holds the values of one group that differ in one environment. It is a resource of the kind `GroupOverride`, which these pages call `group.<env>.yaml`. It names its group in `metadata.group` and its environment in `metadata.environment`, and has no name of its own.
+An override holds the values of one group that differ in one environment. It is a resource of the kind `GroupOverride`, which these pages call `group.<env>.yaml`. It names its group in `metadata.group` and its environment in `metadata.environment`. It has no name of its own.
 
 This is the group `billing`:
 
 {{< example "environments/groups/billing/group.yaml" >}}
 
-And this its override for `prod`:
+And this is its override for `prod`:
 
 {{< example "environments/groups/billing/group.prod.yaml" >}}
 
 In `prod`, the API `invoices` sends its requests to another backend, and the plan `gold` has a rate limit of 200 requests per second instead of 100. `test` has no override, so `group.yaml` applies there as it is.
 
-**Values, not structure.** An override changes values that `group.yaml` sets. It never adds or removes a client, an API or a plan. Every environment therefore has the same clients, APIs and plans. An override merges with `group.yaml` by these rules:
+**Values, not structure.** An override changes values that `group.yaml` sets. It never adds or removes a client, an API or a plan. So every environment has the same clients, APIs and plans. An override merges with `group.yaml` by these rules:
 
 - A map merges key by key. Every key must exist in `group.yaml`.
 - A single value replaces the value in `group.yaml`.
-- A list replaces the list in `group.yaml` as a whole and keeps its length. An API thus keeps the number of its routes and policy entries, though a route or an entry may differ. The `drop` of a route stays as `group.yaml` sets it.
-- The values of the secret store may be set even if `group.yaml` lacks them: `credential.path` and `credential.version` of a client, and `upstreamTls.clientCertificate.version` of an API.
+- A list replaces the list in `group.yaml` as a whole and keeps its length. So an API keeps the number of its routes and policy entries, though a route or an entry may differ. The `drop` of a route stays as `group.yaml` sets it.
+- An override may set the values of the secret store even if `group.yaml` lacks them: `credential.path` and `credential.version` of a client, and `upstreamTls.clientCertificate.version` of an API.
 - A path to a file is relative to the file of the override.
-- An override cannot unset a value: `null` is an error.
+- An override cannot unset a value. `null` is an error.
 - An override holds no bindings and no exemptions. These limit themselves to environments with their field `environments`.
 
-gwr validate reports a key that an override adds, or a list of another length, as `OVERRIDE_STRUCTURE`, and an override for an environment that does not exist as `OVERRIDE_ENVIRONMENT`. A finding that occurs only once an override is merged ends with its environment, such as `(in prod)`. Here the override for `prod` adds a plan `platinum` and sets `gold` to 0 requests:
+gwr validate reports a key that an override adds, or a list of another length, as `OVERRIDE_STRUCTURE`. It reports an override for an environment that does not exist as `OVERRIDE_ENVIRONMENT`. A finding that occurs only after gwr merges an override ends with its environment, such as `(in prod)`. Here the override for `prod` adds a plan `platinum` and sets `gold` to 0 requests:
 
 {{< output "environments-mistakes/validate" >}}
 

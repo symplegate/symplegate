@@ -4,7 +4,7 @@ description: "One version of a policy: what it offers to teams and how the gatew
 weight: 5
 ---
 
-A `PolicyDefinition` describes one version of a policy. Its `interface` tells teams what the policy does and which settings it takes. Its `implementation` tells the gateway how to carry it out. A policy entry names a definition with `ref`, such as `gwr-client-contract@1`. [Policies](/docs/concepts/policies/) explains how APIs use policies, and [Write a policy definition](/docs/guides/custom-policies/policy-definition/) shows how to describe your own.
+A `PolicyDefinition` describes one version of a policy. Its `interface` tells teams what the policy does and which settings it takes. Its `implementation` tells the gateway how to carry it out. A policy entry names a definition with `ref`, such as `gwr-client-contract@1`. [Policies](/docs/concepts/policies/) explains how APIs use policies. [Write a policy definition](/docs/guides/custom-policies/policy-definition/) shows how to describe your own.
 
 | Property | Value |
 | --- | --- |
@@ -16,13 +16,13 @@ A `PolicyDefinition` describes one version of a policy. Its `interface` tells te
 
 ## Example
 
-The standard policy `gwr-client-contract` in version 1.3.0 runs on the request in the phase `auth`, can reject a request, provides the fact `client-identity` and takes no settings:
+In version 1.3.0, the standard policy `gwr-client-contract` runs on the request in the phase `auth`. It can reject a request, provides the fact `client-identity` and takes no settings:
 
 {{< example "resource-policy-definition/platform/policy-definitions/gwr-client-contract/1.3.0.yaml" >}}
 
 ## Fields
 
-`metadata.version` has the form `MAJOR.MINOR.PATCH`, digits only. An entry names a definition as `<name>@<major>`, which takes the highest version with that major, or as `<name>@<major>.<minor>.<patch>`, which takes exactly that version. The prefix `gwr-` belongs to the standard policies.
+`metadata.version` has the form `MAJOR.MINOR.PATCH`, digits only. An entry names a definition as `<name>@<major>` or as `<name>@<major>.<minor>.<patch>`. The first form takes the highest version with that major. The second takes exactly that version. The prefix `gwr-` belongs to the standard policies.
 
 `configSchema` is a JSON Schema of draft 2020-12. These extensions say how gwr treats a setting:
 
@@ -30,13 +30,13 @@ The standard policy `gwr-client-contract` in version 1.3.0 runs on the request i
 | --- | --- | --- |
 | `x-merge` | `min`, `max`, `intersect`, `override` | How a lower level may change the setting: `min` to a value no higher, `max` to one no lower, `intersect` to a subset, `override` to any value. Without it, the setting is locked. |
 | `x-type` | `credential`, `file`, `duration`, `cidr` | The setting holds `{ credential: <path> }`, the path of a file, a duration such as `5s`, or a network such as `10.0.0.0/8`. |
-| `x-from` | `api.openapi`, `api.wsdl` | The setting takes the document of the API when no level sets it. Only with `x-type: file`. |
+| `x-from` | `api.openapi`, `api.wsdl` | If no level sets the setting, it takes the path in this field of the API. It is valid only with `x-type: file`. |
 
 {{% fields "policydefinition" %}}
 
 ## Findings
 
-gwr validate reports these codes for a definition, for every version, whether an API uses it or not. Any resource can also get `SCHEMA`, when it breaks the JSON Schema of its kind, and any file `LOAD_YAML`.
+gwr validate reports these codes for a definition, for every version, whether an API uses it or not. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |

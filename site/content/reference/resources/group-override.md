@@ -4,7 +4,7 @@ description: "The values of a group that differ in one environment."
 weight: 2
 ---
 
-A `GroupOverride` holds the values of one group that differ in one environment, such as another backend in `prod`. gwr merges it into the group for that environment. It changes values that `group.yaml` sets, but adds no client, API or plan. These pages call it `group.<env>.yaml`. [Environments and overrides](/docs/concepts/environments/) explains overrides, and [Set values per environment](/docs/guides/api-teams/environment-values/) shows how to write one.
+A `GroupOverride` holds the values of one group that differ in one environment, such as another backend in `prod`. gwr merges it into the group for that environment. It changes values that `group.yaml` sets, but adds no client, API or plan. These pages call it `group.<env>.yaml`. [Environments and overrides](/docs/concepts/environments/) explains overrides. [Set values per environment](/docs/guides/api-teams/environment-values/) shows how to write one.
 
 | Property | Value |
 | --- | --- |
@@ -16,16 +16,16 @@ A `GroupOverride` holds the values of one group that differ in one environment, 
 
 ## Example
 
-In `prod`, the API `invoices` of `billing` sends its requests to another backend, and the plan `gold` lets 200 requests through instead of 100:
+In `prod`, the API `invoices` of `billing` sends its requests to another backend. The plan `gold` lets 200 requests through instead of 100:
 
 {{< example "resource-group-override/groups/billing/group.prod.yaml" >}}
 
 ## Fields
 
-`spec` has the fields of the `spec` of a [Group](/reference/resources/group/), and none of them is required. gwr merges it into `group.yaml` by these rules:
+`spec` has the fields of the `spec` of a [Group](/reference/resources/group/). None of them is required. gwr merges `spec` into `group.yaml` by these rules:
 
 - Maps merge key by key. A single value replaces the value in `group.yaml`.
-- A list replaces the list in `group.yaml` as a whole and keeps its length. So the routes and the policy entries of an API keep their number, but each can change.
+- A list replaces the list in `group.yaml` as a whole. It keeps its length. So the routes and the policy entries of an API keep their number, but each can change.
 - Every key outside a list item must exist in `group.yaml`. Only `credential.path` and `credential.version` of a client and `upstreamTls.clientCertificate.version` of an API may be new.
 - A value keeps its kind: a map stays a map and a list a list. No value can be null, so an override cannot remove a value.
 - An override cannot change `drop` of a route. A route that it replaces repeats its `drop`.
@@ -34,7 +34,7 @@ In `prod`, the API `invoices` of `billing` sends its requests to another backend
 
 ## Findings
 
-gwr validate reports these codes for an override. Any resource can also get `SCHEMA`, when it breaks the JSON Schema of its kind, and any file `LOAD_YAML`.
+gwr validate reports these codes for an override. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |

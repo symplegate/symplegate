@@ -4,23 +4,23 @@ description: "What Gatewright is, who it is for and what it leaves to other tool
 weight: 1
 ---
 
-Gatewright lets your teams describe an API gateway as YAML files in Git. API teams describe their APIs, client teams their clients and the contracts they need, and the platform team the environments, the policies and the rules that every API follows. The command-line tool gwr checks these files in every pull request and writes the configuration of Envoy from them. Envoy then receives the requests and passes them to your backends.
+Gatewright lets your teams describe an API gateway as YAML files in Git. API teams describe their APIs, client teams their clients and the contracts they need, and the platform team the environments, the policies and the rules that every API follows. The command-line tool gwr checks these files in every pull request. From them it writes the configuration of Envoy. Envoy then receives the requests and passes them to your backends.
 
 The team billing describes its API `invoices` in the file of its group:
 
 {{< example "what-is-gatewright/groups/billing/group.yaml" >}}
 
-The file names the host that clients call, the backend behind it, a rate limit for the whole API and two plans for clients. For every API, the platform team requires the policy `gwr-client-contract`, which identifies the calling client. gwr explain shows both policies of the API and where each one comes from:
+The file names the host that clients call, the backend behind it, a rate limit for the whole API and two plans. The platform team requires the policy `gwr-client-contract` for every API. The policy identifies the calling client. gwr explain shows both policies of the API and where each one comes from:
 
 {{< output "what-is-gatewright/explain" >}}
 
 ## Ground rules
 
-- **Git holds the configuration.** Every change goes through a pull request, a check and a merge, so the history of the repository is the history of your gateways.
-- **You never write Envoy configuration.** You describe APIs and policies, and gwr writes what Envoy needs.
+- **Git holds the configuration.** Every change goes through a pull request, a check and a merge. So the history of the repository is the history of your gateways.
+- **You never write Envoy configuration.** You describe APIs and policies. gwr writes what Envoy needs.
 - **Each API has its own policies.** A team chooses the policies of its API and their settings. The platform team can require or forbid policies for many APIs at once.
-- **Envoy's own filters first.** A standard policy uses a filter built into Envoy where one exists, and a Wasm module or a service only where none does.
-- **Fail closed.** If a policy cannot run, the gateway rejects the request. Only a policy that runs as a service can let the request pass instead, with `onFailure: allow` in its definition.
+- **Envoy's own filters first.** A standard policy uses a filter built into Envoy where one exists. It uses a Wasm module or a service only where none does.
+- **Fail closed.** If a policy cannot run, the gateway rejects the request. Only a policy that runs as a service can let the request pass, with `onFailure: allow` in its definition.
 - **No secrets in Git.** A file holds the path of a secret in your secret store, never the secret. gwr reports a secret written where a path belongs.
 
 ## Who it is for
@@ -34,10 +34,10 @@ The file names the host that clients call, the backend behind it, a rate limit f
 
 ## What it leaves to other tools
 
-Gatewright checks the configuration of your gateways and writes it for Envoy. It leaves the rest to tools you already have:
+Gatewright leaves everything else to tools you already have:
 
 - **Envoy** handles every request.
-- **Git and your Git hosting** keep the history and decide who reviews and approves a change. gwr reads no Git.
+- **Git and your Git hosting** keep the history. They decide who reviews and approves a change. gwr reads no Git.
 - **Your pipeline** runs gwr in every pull request and after every merge.
 - **Your load balancer** terminates TLS and holds the certificates. The gateway receives the requests from it.
 - **Your secret store**, such as Vault, holds the secrets. gwr never connects to it.

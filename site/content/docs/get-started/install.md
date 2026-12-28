@@ -4,12 +4,12 @@ description: "Build the gwr binary from source for your machine or your pipeline
 weight: 1
 ---
 
-You build gwr from its source code and get one binary, which runs the same on your machine and in a pipeline.
+You build gwr from source into one binary. It runs the same on your machine and in a pipeline.
 
 ## What you need
 
 - Git and make
-- Go in the version that the file `.tool-versions` of the repository names, or [asdf](https://asdf-vm.com) to install it
+- Go in the version that the repository's file `.tool-versions` names, or [asdf](https://asdf-vm.com) to install it
 
 ## Steps
 
@@ -24,7 +24,7 @@ cd gatewright
 
 ### Install Go with asdf
 
-Skip this step if you have the version of Go that `.tool-versions` names. Otherwise install it with asdf:
+Skip this step if you have the version of Go that `.tool-versions` names.
 
 ```sh
 asdf plugin add golang
@@ -37,7 +37,7 @@ asdf install golang
 make build
 ```
 
-make checks the version of Go, downloads the Go modules that gwr uses and writes the binary `bin/gwr`. With another version of Go it stops and names the version it needs.
+make checks the version of Go. With another version it stops and names the version it needs. Otherwise it downloads the Go modules that gwr uses and writes the binary `bin/gwr`.
 
 ### Put gwr where you run it
 

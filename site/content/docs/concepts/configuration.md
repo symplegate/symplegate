@@ -4,7 +4,7 @@ description: "What a configuration consists of and how gwr finds its files."
 weight: 1
 ---
 
-A configuration is the set of resources that describe your APIs and their rules. gwr reads exactly the files that you name on the command line, and the name or place of a file means nothing to it.
+A configuration consists of the resources that describe your APIs and their rules, and of the data files that they name. gwr reads exactly the files that you name on the command line. The name or place of a file means nothing to it.
 
 ## Resources
 
@@ -34,7 +34,7 @@ Resources of every kind but `Group`, `GroupOverride` and `Contract` are [platfor
 
 ## Inputs
 
-You name the files with two options. Each takes a file or a directory and can be repeated.
+You name the files with two options. Each takes a file or a directory. You can repeat each option.
 
 | Option | May define |
 | --- | --- |
@@ -56,7 +56,7 @@ gwr tells resources apart by their identity, which it reads from the content onl
 - `metadata.group` and `metadata.environment` for an override,
 - `client` and `api` for a contract.
 
-You can move or rename a file, and nothing changes. A file read on its own, in a diff or a log, still says what it holds. Two resources with one identity are the error `LOAD_DUPLICATE`.
+If you move or rename a file, nothing changes. A file read on its own, in a diff or a log, still says what it holds. Two resources with one identity are the error `LOAD_DUPLICATE`.
 
 gwr prescribes no arrangement of files, because organizations differ in their structure and in their words. Your pipeline knows your arrangement and passes it to gwr. These pages use this one:
 
@@ -82,7 +82,7 @@ groups/                        # --source groups/
 
 ## Bound sources
 
-A Git host assigns reviewers by path, for example with a `CODEOWNERS` file. To gwr a path means nothing, so a file below the path of one team could define any group. A bound source closes this gap: the files below it may define only its group and the groups below it.
+A Git host assigns reviewers by path, for example with a `CODEOWNERS` file. To gwr a path means nothing, so a file below the path of one team could define any group. A bound source closes this gap. The files below it may define only its group and the groups below it.
 
 Here the team of `sales/orders` has put a contract for `billing:invoices` into its own directory:
 
@@ -96,7 +96,7 @@ With one source per team, gwr reports the contract:
 
 {{< output "configuration-sources/validate-bound" >}}
 
-A contract belongs to the group of its API. With a source per team, only the files of `billing` can hold a contract for `billing:invoices`, so only the team of `billing` can approve it.
+A contract belongs to the group of its API. With a source per team, only the files of `billing` can hold a contract for `billing:invoices`. So only the team of `billing` can approve it.
 
 ## Data files
 

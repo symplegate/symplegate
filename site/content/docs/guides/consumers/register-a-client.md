@@ -8,8 +8,8 @@ Register your application as a client of your group. It then has a client ID, an
 
 ## What you need
 
-- The group of your team in the configuration repository, with its `group.yaml`. Here it is `sales/orders`. If your team has none, the platform team creates it; see [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
-- gwr on your machine; see [Install gwr](/docs/get-started/install/).
+- The group of your team in the configuration repository, with its `group.yaml`. Here it is `sales/orders`. If your team has none, the platform team creates it. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
+- gwr on your machine. See [Install gwr](/docs/get-started/install/).
 
 ## Steps
 
@@ -17,7 +17,7 @@ Register your application as a client of your group. It then has a client ID, an
 
 ### Add the client to your group
 
-List the client under `clients` in the `group.yaml` of your group. The key is the [name](/docs/overview/terms/#name) of the client, of lower-case letters, digits and hyphens. `{}` keeps every default.
+List the client under `clients` in your `group.yaml`. The key is the [name](/docs/overview/terms/#name) of the client, of lower-case letters, digits and hyphens. `{}` keeps every default.
 
 {{< example "register-a-client/groups/sales/orders/group.yaml" >}}
 
@@ -25,7 +25,7 @@ Other resources name the client by the path of its group and its name: `sales/or
 
 ### Choose the client ID
 
-Your application sends its client ID to the gateway. The ID is the name of the client, here `orders-app`, unless you set `clientId`. No two clients may share an ID, in any group: gwr validate reports a clash as `CLIENT_ID_DUPLICATE`. Set `clientId` if the name is taken or your application already sends another ID. An excerpt:
+Your application sends its client ID to the gateway. The ID is the name of the client, here `orders-app`, unless you set `clientId`. No two clients may share an ID, in any group. gwr validate reports a clash as `CLIENT_ID_DUPLICATE`. Set `clientId` if the name is taken or your application already sends another ID. An excerpt:
 
 ```yaml
 clients:
@@ -53,7 +53,7 @@ Commit the change on a branch and open a pull request. In a repository that give
 
 ## Check that it works
 
-After the merge, the `group.yaml` of your group on the main branch lists the client, and a contract can name it as `client: sales/orders:orders-app`.
+After the merge, your `group.yaml` on the main branch lists the client. A contract can then name it as `client: sales/orders:orders-app`.
 
 ## Related pages
 

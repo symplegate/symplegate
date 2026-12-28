@@ -4,7 +4,7 @@ description: "Everything a group owns: its clients, and its APIs with their plan
 weight: 1
 ---
 
-A `Group` holds everything that one group of your organization owns: the clients it calls APIs with, and the APIs it offers, with their plans, policies and routes. Every group has one, also a group that only holds others, such as `sales` above `sales/orders`. [Groups, APIs and clients](/docs/concepts/groups-apis-clients/) explains how groups divide a configuration.
+A `Group` holds everything that one group of your organization owns: the clients it calls APIs with, and the APIs it offers, with their plans, policies and routes. Every group has one, even a group that only holds others, such as `sales` above `sales/orders`. [Groups, APIs and clients](/docs/concepts/groups-apis-clients/) explains how groups divide a configuration.
 
 | Property | Value |
 | --- | --- |
@@ -16,7 +16,7 @@ A `Group` holds everything that one group of your organization owns: the clients
 
 ## Example
 
-The group `billing` has one client and the API `invoices`. The API offers two plans and lets 500 requests per second through, but only 50 to `POST /invoices`:
+The group `billing` has one client and the API `invoices`. The API offers two plans. It lets 500 requests per second through, but only 50 to `POST /invoices`:
 
 {{< example "resource-group/groups/billing/group.yaml" >}}
 
@@ -26,7 +26,7 @@ The group `billing` has one client and the API `invoices`. The API offers two pl
 
 ## Findings
 
-gwr validate reports these codes for a group. Any resource can also get `SCHEMA`, when it breaks the JSON Schema of its kind, and any file `LOAD_YAML`. The entries under `policyBindings` and `exemptions` get the codes of [PolicyBinding](/reference/resources/policy-binding/#findings) and [Exemption](/reference/resources/exemption/#findings).
+gwr validate reports these codes for a group. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`. The entries under `policyBindings` and `exemptions` get the codes of [PolicyBinding](/reference/resources/policy-binding/#findings) and [Exemption](/reference/resources/exemption/#findings).
 
 ### The group
 

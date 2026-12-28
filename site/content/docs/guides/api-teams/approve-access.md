@@ -10,7 +10,7 @@ Approve a client's access to your API, and change, suspend, end or revoke it lat
 
 - An API with plans in your `group.yaml`, such as `invoices` with `basic` and `gold`.
 - The policy `gwr-client-contract` on every route of the API, because it checks the contracts. On these pages, a platform binding requires it for every API. Without it, gwr validate warns with `RESOLVE_CONTRACTS_UNENFORCED`.
-- The policy `gwr-contract-rate-limit` on every route, if your plans are to limit clients. Without it, a plan limits nothing, and gwr validate does not warn. A platform binding can require it.
+- The policy `gwr-contract-rate-limit` on every route, if your plans are to limit clients. Without it, a plan limits nothing. gwr validate does not warn. A platform binding can require it.
 - A pull request from the client team that adds a contract. See [Request access to an API](/docs/guides/consumers/request-access/).
 
 ## Steps
@@ -46,7 +46,7 @@ A contract belongs to the group of its API, so your team approves it. The platfo
 
 Change `plan` in the contract to another plan of your API.
 
-To give one client a limit of its own, add `overrides` to its contract, such as `overrides: { requests: 250 }`. Each key replaces the value of the plan for this client only. A key must be a setting of `gwr-rate-limit`; any other gives `CONTRACT_OVERRIDE`. Like the plan, `overrides` takes effect only where `gwr-contract-rate-limit` runs.
+To give one client a limit of its own, add `overrides` to its contract, such as `overrides: { requests: 250 }`. Each key replaces the value of the plan for this client only. A key must be a setting of `gwr-rate-limit`. Any other key gives `CONTRACT_OVERRIDE`. Like the plan, `overrides` takes effect only where `gwr-contract-rate-limit` runs.
 
 ### Suspend access
 
@@ -58,13 +58,13 @@ The gateway then answers the client with `403 contract_suspended`. Without `reas
 
 ### End access on a date
 
-Set `expires` to the last day of access. The contract holds through the end of that day in UTC and grants no access from the next day on.
+Set `expires` to the last day of access. The contract holds through the end of that day in UTC. From the next day on, it grants no access.
 
 From 30 days before that day, gwr validate warns:
 
 {{< output "approve-access/validate-expiring" >}}
 
-After it, gwr validate warns that the contract has expired:
+After that day, gwr validate warns that the contract has expired:
 
 {{< output "approve-access/validate-expired" >}}
 
@@ -72,7 +72,7 @@ Both are warnings, so they fail gwr validate only with `--strict`. To extend the
 
 ### Revoke access
 
-Delete the file of the contract. The client loses access in every environment, and the gateway answers it with `403 no_contract`. To get access again, the client team requests a new contract.
+Delete the file of the contract. The client loses access in every environment. The gateway answers it with `403 no_contract`. To get access again, the client team requests a new contract.
 
 ## Check that it works
 

@@ -4,7 +4,7 @@ description: "The allowed values of a label, and whether every API must set it."
 weight: 9
 ---
 
-A `LabelDefinition` lists the values that a label of an API may take, and can require every API to set the label. A misspelled value then fails validation instead of keeping an API out of a binding without notice. A label without a definition takes any value. [Restrict labels](/docs/guides/platform/labels/) shows how to use one.
+A `LabelDefinition` lists the values that a label of an API may take. A misspelled value then fails validation instead of keeping an API out of a binding without notice. The definition can also require every API to set the label. A label without a definition takes any value. [Restrict labels](/docs/guides/platform/labels/) shows how to use one.
 
 | Property | Value |
 | --- | --- |
@@ -16,19 +16,19 @@ A `LabelDefinition` lists the values that a label of an API may take, and can re
 
 ## Example
 
-The label `exposure` takes one of three values, and every API must set it:
+The label `exposure` takes one of three values. Every API must set it:
 
 {{< example "resource-label-definition/platform/label-definitions/exposure.yaml" >}}
 
 ## Fields
 
-Without `values`, the label takes any value; `values: []` allows none. The selectors of bindings may name only the values that the definition lists. The built-in labels `gatewright.org/group`, `gatewright.org/api` and `gatewright.org/version` have no definition.
+Without `values`, the label takes any value. `values: []` allows none. The selectors of bindings may name only the values that the definition lists. The built-in labels `gatewright.org/group`, `gatewright.org/api` and `gatewright.org/version` have no definition.
 
 {{% fields "labeldefinition" %}}
 
 ## Findings
 
-gwr validate reports the first three codes at the definition, and the others at the APIs and selectors that break it. Any resource can also get `SCHEMA`, when it breaks the JSON Schema of its kind, and any file `LOAD_YAML`.
+gwr validate reports the first three codes at the definition, and the others at the APIs and selectors that break it. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |

@@ -4,7 +4,7 @@ description: "How a change goes from a pull request to the configuration of a ga
 weight: 2
 ---
 
-A change to your gateways is a change to YAML files in Git: gwr validate checks it in the pull request, and after the merge gwr render turns it into the configuration that Envoy reads.
+A change to your gateways is a change to YAML files in Git. gwr validate checks it in the pull request. After the merge, gwr render turns it into the configuration that Envoy reads.
 
 ```mermaid
 flowchart LR
@@ -15,7 +15,7 @@ flowchart LR
   render --> files["Files for Envoy"]
 ```
 
-Your pipeline runs gwr, which reads only the files that its command line names. To check and render, it needs no Git and no network.
+Your pipeline runs gwr. gwr reads only the files that its command line names. To check and render, it needs no Git and no network.
 
 ## Write YAML
 
@@ -27,13 +27,13 @@ Here the team billing renames its plan `gold` to `premium`:
 
 ## Check the pull request
 
-The pipeline runs gwr validate on the whole configuration, not only on the changed file, because a change in one file can break another. Here the contract of `orders-app` and the override for `prod` still name `gold`:
+The pipeline runs gwr validate on the whole configuration, not only on the changed file. A change in one file can break another. Here the contract of `orders-app` and the override for `prod` still name `gold`:
 
 {{< output "how-it-works-finding/validate" >}}
 
-Each finding names the file, line and column, a code and the problem. An error makes gwr exit with code 1, so the check of the pull request fails. The team corrects both files in the same pull request, and the next run reports no error. [Fix validation findings](/docs/guides/api-teams/fix-findings/) shows how to read and correct a finding.
+Each finding names the file, line and column, a code and the problem. An error makes gwr exit with code 1. The check of the pull request then fails. The team corrects both files in the same pull request. The next run reports no error. [Fix validation findings](/docs/guides/api-teams/fix-findings/) shows how to read and correct a finding.
 
-gwr validate checks every environment, on the [reference date](/docs/overview/terms/#reference-date) and on each later date when a contract or an exemption ends. Reviewers who want to see which policies an API gets, and where each one comes from, run [gwr explain](/docs/guides/api-teams/explain-policies/).
+gwr validate checks every environment, on the [reference date](/docs/overview/terms/#reference-date) and on each later date when a contract or an exemption ends. To see which policies an API gets and where each one comes from, reviewers run [gwr explain](/docs/guides/api-teams/explain-policies/).
 
 ## Review and merge
 
@@ -41,15 +41,15 @@ Your Git hosting decides who approves a change, for example with a `CODEOWNERS` 
 
 ## Render
 
-The platform team describes each gateway in a resource of the kind `Gateway`, which also selects the APIs it serves. After the merge, the pipeline asks gwr gateway list which gateways to render in which environment:
+The platform team describes each gateway in a resource of the kind `Gateway`. The resource also selects the APIs that the gateway serves. After the merge, the pipeline asks gwr gateway list which gateways to render in which environment:
 
 {{< output "how-it-works/gateway-list" >}}
 
-For each line, it runs gwr render. gwr render first repeats the checks of gwr validate and writes nothing if they find an error. Otherwise it resolves the policies of every API that the gateway serves and writes the files that Envoy reads into the directory `out/`:
+For each line, the pipeline runs gwr render. gwr render first repeats the checks of gwr validate. If they find an error, it writes nothing. Otherwise it resolves the policies of every API that the gateway serves. Then it writes the files that Envoy reads into the directory `out/`:
 
 {{< output "how-it-works/render" >}}
 
-The files hold no secrets. gwr bundle packs them, and gwr push uploads them to a registry. [Project status](/docs/overview/status/) shows how far the way to a gateway works today.
+The files hold no secrets. gwr bundle packs them. gwr push uploads them to a registry. [Project status](/docs/overview/status/) shows how much of the way to a gateway works today.
 
 ## Related pages
 

@@ -4,7 +4,7 @@ description: "The JSON Schemas of every kind, for editors and other tools."
 weight: 9
 ---
 
-Every kind has a JSON Schema, so that your editor can complete and check a resource while you write it.
+Every kind has a JSON Schema, so your editor can complete and check a resource while you write it.
 
 ## Addresses
 
@@ -81,9 +81,9 @@ In `yaml.schemas`, a relative path starts at the root of the workspace, such as 
 
 ## What a schema checks
 
-A schema checks the structure of a resource: the names and types of its fields, fixed values, required fields, and the form of values such as dates. gwr validate reports what a schema rejects as `SCHEMA`, and an invalid name as `LOAD_NAME`. Every other rule, such as whether the plan of a contract exists, only gwr validate checks, so a file that your editor accepts can still have findings.
+A schema checks the structure of a resource: the names and types of its fields, fixed values, required fields, and the form of values such as dates. gwr validate reports what a schema rejects as `SCHEMA`, and an invalid name as `LOAD_NAME`. Only gwr validate checks every other rule, such as whether the plan of a contract exists. A file that your editor accepts can therefore still have findings.
 
-A date must exist in the calendar. A tool checks this only if it asserts `format`; otherwise it checks the form `YYYY-MM-DD` alone.
+A date must exist in the calendar. A tool checks this only if it asserts `format`. Otherwise it checks the form `YYYY-MM-DD` alone.
 
 ## See also
 
