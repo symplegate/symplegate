@@ -27,8 +27,8 @@ import (
 
 // Net is a network of hosts, each with a handler.
 type Net struct {
-	// Trusted is a certificate for every host below .test. The client trusts
-	// it.
+	// Trusted is a certificate for every host below .test and below
+	// .example.com. The client trusts it.
 	Trusted *tls.Certificate
 
 	mu    sync.Mutex
@@ -56,8 +56,9 @@ func NewNet(t testing.TB) *Net {
 	return n
 }
 
-// NewCertificate returns a certificate for every host below .test, and the pool
-// that trusts it.
+// NewCertificate returns a certificate for every host below .test and below
+// .example.com, the domain of the examples on the documentation site (spec
+// 012), and the pool that trusts it.
 func NewCertificate(t testing.TB) (*tls.Certificate, *x509.CertPool) {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -65,7 +66,7 @@ func NewCertificate(t testing.TB) (*tls.Certificate, *x509.CertPool) {
 		t.Fatal(err)
 	}
 	c := &x509.Certificate{
-		SerialNumber: big.NewInt(1), DNSNames: []string{"*.test"}, IsCA: true, BasicConstraintsValid: true,
+		SerialNumber: big.NewInt(1), DNSNames: []string{"*.test", "*.example.com"}, IsCA: true, BasicConstraintsValid: true,
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().AddDate(1, 0, 0),
 	}
 	der, err := x509.CreateCertificate(rand.Reader, c, c, &key.PublicKey, key)
