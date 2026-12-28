@@ -27,7 +27,7 @@ scripts/third-party-notices.sh     # writes the notices file of a release
 
 - **Sign-off.** The job lists the commits between the base and the head of the pull request, without merges, and fails on one whose message has no `Signed-off-by:` line with the author's address. It needs no GitHub App and no token beyond reading the repository.
 - **Licenses.** The job runs `go list -deps` for every binary in `/` and for every module in `wasm/`, built for `wasip1`. For each module it reads the license file in the module cache and compares it with the allowed list. An unknown text fails, so a new dependency is looked at once. The module `github.com/andreaseri/gatewright` itself and the copy in `third_party/` are named in the script.
-- **Secrets.** The job runs gitleaks, pinned by version and checksum, on the commits of the pull request. `.gitleaks.toml` allows the 24 places of the spec by path and rule, not by commit, so a regenerated golden file still passes.
+- **Secrets.** The job runs gitleaks, pinned by version and checksum, on the commits of the pull request. `.gitleaks.toml` allows the 24 places of the spec and `testdata/bundles/` by path and rule, not by commit, so a regenerated golden file still passes.
 - All three run without network access except for the download of gitleaks, and none receives a secret.
 
 ## Notices in releases

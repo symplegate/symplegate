@@ -341,7 +341,7 @@ Agreed with spec 010, which defines what a service does with these values:
 
 - **Shared group 101.** The agent writes files with mode 0640 (spec 004), and Envoy reads them through the group. The admin socket has mode 0660, because the agent runs with another user than Envoy; the concept had 0600. Both tested.
 - **`gwr-proc` is a memory volume for a reason.** Its directory has the sticky bit, so one service cannot replace the socket of another and receive its requests. In a disk volume it can (both tested).
-- **Files in memory volumes count as memory of the containers** (documented, [memory-backed volumes](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#memory-backed-emptydir)), here of the agent, which writes them (assessed). Its memory therefore includes the Wasm modules.
+- **Files in memory volumes count as memory of the containers** (documented, [memory-backed volumes](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#memory-backed-emptydir)), here of the agent, which writes them (tested). Its memory therefore includes the Wasm modules (spec 004, Memory).
 - **Vault token:** a ServiceAccount token for this purpose only, valid for one hour and renewed by the kubelet. Its audience is the optional field `auth.audience` of the environment's `secretStore`; without it the token has the cluster's default audience. If the Vault role names an `audience`, the two must be equal (documented, [Vault API](https://developer.hashicorp.com/vault/api-docs/auth/kubernetes)).
 
 ## Memory and CPU
@@ -352,7 +352,7 @@ Agreed with spec 010, which defines what a service does with these values:
 | `gateway-agent` | 100m | 256 MiB |
 | `service-<service>` | 250m | 512 MiB, i.e. a budget of 128 MiB |
 
-These are the defaults (assessed). For a service, the order is `Gateway.spec.resources.services`, then `local.resources` of the definition, then the default.
+These are the defaults. The 256 MiB of the agent are tested with bundles as large as its limits allow (spec 004, Memory), the other values are assessed. For a service, the order is `Gateway.spec.resources.services`, then `local.resources` of the definition, then the default.
 
 - **Quantities** are greater than 0, here and in `local.resources`; `0` is `SCHEMA`. They are compared by size, so `1Gi` equals `1024Mi`. Memory is rounded up to whole bytes and a budget, a quarter of it, down. A quantity above 2^63-1 counts as 2^63-1; one that is written as a number and not as a string is `SCHEMA` there (spec 001, Common envelope). A quantity has at most 64 characters (decided, Andreas, 2026-12-26).
 - **`cpu` and `memory` have their defaults on their own:** a service whose `resources.services` entry states only `memory` still gets its `cpu` from the definitions. There the largest value counts that a definition with this service states, whatever its name and version and whether or not `policyContainers` lists it; if none states one, the default of the table applies (decided, Andreas, 2026-12-26).
@@ -361,6 +361,7 @@ These are the defaults (assessed). For a service, the order is `Gateway.spec.res
 - **Workers:** `--concurrency` is the CPU value rounded up. Without it Envoy would take the number of threads of the node, because the container has no CPU limit (documented, [command line](https://www.envoyproxy.io/docs/envoy/latest/operations/cli)).
 - **Envoy's memory includes the budgets** (decided, spec 003), because Envoy may hold on the way back what the services hold. If `resources.envoy.memory` is set and smaller than 256 MiB plus the budgets of the services of the bundle, it is `GATEWAY_ENVOY_MEMORY`; an equal value passes.
 - **A route may not allow more than the budget.** A request larger than the byte budget of a service could never be accepted. A route whose size limit exceeds the budget of a service it uses is `RENDER_SERVICE_BUDGET` (spec 003).
+- **Wasm modules** count as memory of Envoy. During a change it holds the old and the new ones. The default of 512 MiB fits two Go modules of 5 MB (tested). Each further one needs about 150 MiB more (assessed). With too little, Envoy ends during the change, and the agent goes back (spec 004).
 - **Sizing:** every upload on a route with a size limit can occupy that size in Envoy until it is complete (spec 003). Rule of thumb: 512 MiB plus budgets plus parallel uploads times size limit.
 
 ### Overload protection
@@ -399,6 +400,10 @@ admin:
 bootstrap_extensions:
   - name: envoy.bootstrap.internal_listener                   # spec 003
     typed_config: { "@type": type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener }
+typed_dns_resolver_config:
+  name: envoy.network.dns_resolver.cares
+  typed_config: { "@type": type.googleapis.com/envoy.extensions.network.dns_resolver.cares.v3.CaresDnsResolverConfig,
+                  query_timeout_seconds: 2, query_tries: 2 }
 layered_runtime:
   layers: [{ name: gwr, static_layer: { re2.max_program_size.error_level: 1000 } }]
 dynamic_resources:
@@ -426,6 +431,7 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 - The bootstrap reaches the agent as `GWR_ENVOY_BOOTSTRAP` (decided), written as JSON on one line, which is valid YAML. Envoy reads it only at startup, so every change is a rollout.
 - It is built from the types of `go-control-plane` and checked like the files of spec 003.
 - Envoy refuses a regular expression whose compiled size is over 100, and with it the whole route file. The expression for the `methods` of a route (spec 003) can be larger, so `layered_runtime` raises the limit to 1000 (tested) (decided, Andreas, 2026-12-27).
+- **DNS** has a limit of 2 seconds for a question and asks twice. Envoy starts only once every host has an answer or has failed. With the defaults of Envoy, one host whose DNS server never answers held a new pod back for 118 seconds, and with these values for 10 (tested). The price: an answer that takes longer than a few seconds is lost (decided, Andreas, 2026-12-28).
 - Hot restart is off, because a pod replaces Envoy with a new container.
 - **Log.** The arguments leave Envoy's log level at `info`, its default. The log lines of Wasm policies go through Envoy's log on standard error, and a higher level would drop them (spec 003). The level of these policies is `logging` in the `Gateway`, not an argument.
 - There are no statistics sinks. The monitoring system reads Envoy's metrics through the agent, see Metrics.
@@ -533,7 +539,9 @@ These cause a rollout: every field of the `Gateway` except `apis`, `bundles`, `l
 
 ## File subscriptions
 
-Envoy opens one inotify instance per xDS file, Linux allows 128 per user and node by default, and Envoy aborts above it (spec 003). All gateway pods of a node run Envoy with the same user and share this number. The default of 60 fits two pods per node. A bundle with a single group has only a few files. For more pods or more groups, the nodes need a higher `fs.inotify.max_user_instances` and the `Gateway` a higher `envoy.maxSubscriptions`. The workload cannot set the kernel value itself.
+Envoy opens one inotify instance per xDS file, Linux allows 128 per user and node by default, and Envoy aborts above it (spec 003). All gateway pods of a node run Envoy with the same user and share this number. The default of 60 fits two pods per node, as long as a change adds at most four files to each. A bundle with a single group has only a few files. For more pods or more groups, the nodes need a higher `fs.inotify.max_user_instances` and the `Gateway` a higher `envoy.maxSubscriptions`. The workload cannot set the kernel value itself.
+
+During a change Envoy watches the files of both bundles until the old listeners are drained (tested). So the kernel value has to cover, for every gateway pod of a node, `maxSubscriptions` plus the files that one change adds. If it does not, Envoy ends during the change, and the agent goes back (tested).
 
 ## Hardening
 

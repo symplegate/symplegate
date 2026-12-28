@@ -140,7 +140,7 @@ out/
 | `revision` | the hash of the commit that was rendered, set by `gwr bundle --revision`: 12 to 64 of the characters `0-9` and `a-f`, as Git writes it, whole or shortened. The manifest keeps it as given. `push` requires it and refuses another form with `BUNDLE_FORMAT`; the agent only shows it and does not check the form (decided, Andreas, 2026-12-27) |
 | `partial` | `true` if rendered with `--group`, `--changed-files`, `-f` or `--context platform` (spec 001); `push` and the agent refuse partial bundles |
 | `generator` | informational |
-| `envoy` | `version`: the Envoy version the bundle was rendered and validated for, from `Gateway.spec.envoy`. The agent refuses a bundle for a newer minor version than its own Envoy (proposal, spec 004) |
+| `envoy` | `version`: the Envoy version the bundle was rendered and validated for, from `Gateway.spec.envoy`. The agent refuses a bundle for a newer minor version than its own Envoy (decided, spec 004) |
 | `promotion` | V1: copied from the `Environment`; lets `push` check promotion without reading the repository |
 | `signature.required` | `true` if the environment's `trust.verify.bundle.mode` is `enforce` (spec 007); `push` then uploads only with `--hold`, and the environment tag moves only through `push --existing`, which verifies the signature |
 | `status` | only if the environment lists `status` under `trust.verify`: its `mode` and the public material of its signers (spec 007, I-14), so `push --wait` verifies status records without reading the repository |

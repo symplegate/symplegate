@@ -1,6 +1,6 @@
 # 004 Agent
 
-Status: draft
+Status: implemented
 
 `gwr-agent` runs as a native sidecar next to the official Envoy image. It writes the Envoy bootstrap, follows the environment tag of its gateway in the OCI registry, verifies and loads bundles and Wasm modules, inserts credential values from the secret store and writes the files that Envoy reads via file-based xDS. It checks that Envoy accepted every file and restores the previous files if Envoy rejects one. It switches to the next time slice of a bundle when its instant has passed, so contracts and exemptions expire on time without a pipeline run. It is the only component that reads the secret store.
 
@@ -37,7 +37,7 @@ The phase column is a proposal.
 | G-07 | Detect drift | in-sync state per agent, file integrity check | V1 |
 | G-12 | Promotion rules | applied state in the receipt (proposal) | V1 |
 | – | Expiry of contracts and exemptions on time, without a pipeline run (decided, spec 002) | time slices | with contract expiry |
-| – | Upgrades of agent, Envoy and bundle format without misread configuration (concept, Versions and Releases) | Upgrades and versions (decided; Envoy version check proposal) | MVP |
+| – | Upgrades of agent, Envoy and bundle format without misread configuration (concept, Versions and Releases) | Upgrades and versions (decided) | MVP |
 
 ## Scope
 
@@ -48,7 +48,7 @@ In scope:
 - Applying a bundle: stages, write order, confirmation, rollback, removing old files.
 - Switching between the time slices of a bundle.
 - Credentials: secret stores, expected value format, refresh, missing values, client certificates towards backends.
-- Upgrades of the agent, of Envoy and of the bundle format (decided; the Envoy version check is a proposal).
+- Upgrades of the agent, of Envoy and of the bundle format (decided).
 - Wasm modules, validator data and the agent's state.
 - Endpoints, metrics, logs and status codes.
 - Optional status records for `push --wait`, drift and promotion (decided).
@@ -352,7 +352,7 @@ The roots are documented in Envoy's configuration reference for LDS, CDS, RDS, E
 - **Confirmed:** `version_text` equals the version of the file and, if the agent wrote the file, `update_time` is no longer the value of before. Envoy sets `version_text` from `version_info` (documented in the source, same file as above) and both only after it took over a file, also one with the version that it already had. So one rule holds for new files, for files that are written back, and after a restart of Envoy (tested) (decided, Andreas, 2026-12-28).
 - **Refused:** `update_rejected` or `update_failure` is higher than before the write. For file subscriptions `update_failure` also counts files Envoy could not load or parse, not only network errors as the documentation says (documented in the source).
 - **In use:** Envoy can confirm a file and use it later. It uses new routes only once the JWKS hosts in them have answered, or after 5 seconds, and a new cluster only once it has asked DNS. Going on at once gave 5 seconds of `404` or `503` for hosts that stay (tested). So the agent also waits until `config_reload` of every route file with a new version is higher than before, `cluster_manager.warming_clusters` is 0 after `cds.yaml`, and `listener_manager.total_listeners_warming` is 0 after `lds.yaml`. In each step it waits at most 10 seconds for that and then goes on (decided, Andreas, 2026-12-28).
-- **A host without DNS holds up nobody else.** If clusters still warm after these 10 seconds, the agent reports `AGENT_ENVOY_WARMING` with their names. A DNS server that never answers would otherwise block every bundle of the gateway for up to 2 minutes. Only the hosts of these clusters are concerned: a new API, and one whose cluster got a new name, answers `503` until DNS answers. A changed upstream keeps the old backend until Envoy gives up on DNS, and then answers `503` (tested) (decided, Andreas, 2026-12-28).
+- **A host without DNS holds up nobody else.** A DNS server that never answers would otherwise block every bundle of the gateway until Envoy gives up on it: after about 10 seconds with the bootstrap of spec 011, and after 2 minutes with the defaults of Envoy (tested). If clusters still warm after 5 seconds, the agent reports `AGENT_ENVOY_WARMING` with their names. It does not wait longer with the report, because no statistic says that Envoy has given up. Only the hosts of these clusters are concerned: a new API, and one whose cluster got a new name, answers `503` until DNS answers. A changed upstream keeps the old backend until Envoy gives up on DNS, and then answers `503` (tested) (decided, Andreas, 2026-12-28).
 - **Envoy ends** during stages 2 to 4: that counts as refused. Envoy ends mostly because of the new files, for example because their modules need more memory than it has, and it would end again with them. The agent sees it when nobody listens on the admin socket any more, or when that socket is a new one. If it goes back at once, the gateway is away for about 11 seconds (computed from a run with a tenth of the times), and if it waited for the time-out first, for up to `confirmTimeout` longer. If Envoy ends during the wait before stage 5, nothing goes back (decided, Andreas, 2026-12-28). If it ends before the agent has written the first file for a subscription, that says nothing about the bundle, and the change goes on without Envoy (decided, Andreas, 2026-12-28).
 - **Time-out:** neither of these within `confirmTimeout`.
 
@@ -526,6 +526,16 @@ Decided (S-07, Andreas, 2026-12-27). A client certificate that Envoy presents to
 - **Parts of a bundle** (decided, Andreas, 2026-12-28): the OCI manifest, the config blob, the layer, the valid signature and the modules, each in a file `blobs/sha256/<digest>`, as the source gave them. A part goes to the disk while it arrives and gets its name only once its digest is right. The layer stays packed, and placeholders stay placeholders. A part that is there is not loaded again. Before the agent loads another bundle, and at its start, it deletes every part that does not belong to the applied bundle. If the volume does not take a part, that is `AGENT_STORAGE`.
 - **Registry unreachable:** running pods are not affected (R-05). An agent restart continues from the state without the registry, and an Envoy restart reads the files from its volume. A new pod needs the registry. For that case the installation runs a registry mirror or pull-through cache in the cluster, which also covers the container images; the agent does not change and has no persistent cache volume (E-09, decided, Andreas, 2026-12-22). A persistent volume would not help a new pod on another node anyway.
 
+### Memory
+
+The container of the agent gets 256 MiB (spec 011). The files for Envoy lie in memory volumes and count as memory of the agent, because it writes them (tested).
+
+- **256 MiB suffice for the limits above.** Tested with the 256 MiB as a hard limit: two bundles with 62 MiB in 9,992 files and with 40 MiB of modules, one applied in the place of the other and back.
+- **Go gets a limit of its own.** Go does not know about the volumes. It would take the memory that the files need, and the kernel would end the agent. So the agent sets the memory limit of Go to that of its container minus 156 MiB: 128 MiB for the volume, and 28 MiB for the kernel and everything else outside of Go. It is at least 64 MiB. Without a limit for the container there is none for Go, and the environment variable `GOMEMLIMIT` wins (decided, Andreas, 2026-12-28).
+- **Larger `limits` need more memory.** A pod that raises them needs a higher memory limit for the agent, and a larger volume for the files. `gwr workload render` writes neither `limits` nor the size of the volume from a field, so this concerns only pods that somebody writes by hand.
+- **`bundle.json` has a bound, the files have none.** Reading a `bundle.json` of 16 MiB took at most 98 MiB in every case tested. For a valid file with a single text of 64 MiB it was 192 MiB. A file with three million placeholders that `bundle.json` does not list needs 1 GiB (tested), and then the kernel ends the agent while Envoy goes on. `gwr` writes no such file, and whoever can push one can also change what the gateway does (decided, Andreas, 2026-12-28).
+- **The volume holds the modules of two bundles during a change.** If the files of both do not fit into its 128 MiB, the agent refuses the new bundle with `AGENT_STORAGE` and changes nothing (tested).
+
 ## Upgrades and versions
 
 Decided (Andreas, 2026-12-22), except where marked. `gwr`, `gwr-agent` and the bundle format share one version, Envoy has its own, pinned in `Gateway.spec.envoy` (concept, Versions and Releases). Agent and Envoy change with a pod rollout of the workload, the bundle format with the `gwr` the pipeline uses.
@@ -558,7 +568,7 @@ Alternatives considered for agent compatibility (example: backend certificates a
 | a version skew rule, e.g. `gwr` at most one minor version ahead of the agent, as Kubernetes does for its components (documented, [version skew policy](https://kubernetes.io/releases/version-skew-policy/)) | `gwr` 0.4.0 and agent 0.3.0 are allowed, yet the certificate still is not understood | says which versions may meet, not which bundle needs what |
 | `push` also checks the agents that actually run, from their status records | during the rollout of 0.4.0 in `prod`, `push` waits until no pod reports 0.3.0 | offered as an option (`push --check-agents`), because it needs status records, which are optional |
 
-- **Envoy version (proposal):** the manifest's `envoy.version` names the Envoy version the bundle was rendered and validated for (spec 005). The agent refuses a bundle for a newer minor version than its `envoy.version` with `AGENT_ENVOY_VERSION`, before it writes anything, because the bundle may use fields that this Envoy does not know. Bundles for the same or an older minor version are accepted: in the v3 API no field is ever removed, and Envoy never removes the implementation of a deprecated field (documented, [API versioning](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/API_VERSIONING.md)). Patch versions are ignored.
+- **Envoy version (decided, Andreas, 2026-12-28):** the manifest's `envoy.version` names the Envoy version the bundle was rendered and validated for (spec 005). The agent refuses a bundle for a newer minor version than its `envoy.version` with `AGENT_ENVOY_VERSION`, before it writes anything, because the bundle may use fields that this Envoy does not know. Bundles for the same or an older minor version are accepted: in the v3 API no field is ever removed, and Envoy never removes the implementation of a deprecated field (documented, [API versioning](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/API_VERSIONING.md)). Patch versions are ignored.
 - **Why the configured version:** at the first apply Envoy is not running yet, so the agent compares with `envoy.version` from its configuration. Once Envoy runs, it reads `version` from `GET /server_info` (format `<revision>/<version>/<status>/<build type>/<TLS library>`, documented in source v1.36.2, `version.cc`) and reports `AGENT_ENVOY_MISMATCH` if the minor version differs, e.g. because the image was overridden.
 - **During an Envoy upgrade,** new pods start with the bundle that is still tagged, which is older and accepted. If the new bundle is pushed too early, old pods refuse it and keep running unchanged until they are replaced.
 - **An agent without a release** is one that was built from a commit without a tag. It calls itself `dev` and refuses no bundle for `agent.minVersion` (decided, Andreas, 2026-12-28).
@@ -687,7 +697,7 @@ JSON lines on standard output with time, level, code, message and, where relevan
 | `AGENT_CREDENTIAL_MALFORMED` | warning or error | value has the wrong form, or a private key does not match its certificate | same as above |
 | `AGENT_CERTIFICATE_EXPIRED` | warning | an applied leaf certificate is past its `notAfter` (S-07) | applied anyway; the backend decides |
 | `AGENT_ENVOY_UNAVAILABLE` | warning | Envoy does not run, is not ready yet or does not answer | files written without confirmation; if it only does not answer, the change waits |
-| `AGENT_ENVOY_WARMING` | warning | clusters still wait for DNS 10 seconds after `cds.yaml`; with their names (decided, Andreas, 2026-12-28) | the change goes on; their hosts can answer `503` |
+| `AGENT_ENVOY_WARMING` | warning | clusters still wait for DNS 5 seconds after `cds.yaml`; with their names (decided, Andreas, 2026-12-28) | the change goes on; their hosts can answer `503` |
 | `AGENT_ENVOY_REJECTED` | error | Envoy refused a file, or ended during the change | rollback, files marked; without a previous bundle the files stay |
 | `AGENT_ENVOY_TIMEOUT` | error | no confirmation within `confirmTimeout` | rollback, retry |
 | `AGENT_SLICE_REJECTED` | error | Envoy rejected the files of a time slice | previous slice stays active, retry on credential change or new bundle |
@@ -700,6 +710,7 @@ JSON lines on standard output with time, level, code, message and, where relevan
 Every 60 seconds the agent compares:
 
 - the SHA-256 of every file on disk with its state; a difference is written back in the order of Stages and reported as `AGENT_DRIFT`;
+- `bootstrap.yaml` with `GWR_ENVOY_BOOTSTRAP`; a difference is written back and reported in the same way. An Envoy that runs has read the file already, but the next one reads it again (decided, Andreas, 2026-12-28);
 - the `version_text` of every subscription with the version in its state; a difference is repaired in the same way.
 
 The clusters and files that wait for stage 5 are no drift (decided, Andreas, 2026-12-28).
@@ -762,7 +773,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 11. With the registry unreachable, the gateway keeps serving; a restarted agent container continues from its state and `/ready` returns 200 without the registry. If the files match the state, it returns 200 without the secret store as well.
 12. Changing a file in `/etc/envoy/generated/` by hand is reverted within 65 seconds and reported as `AGENT_DRIFT`, unless a change waits for Envoy.
 13. A second `POST /sync` within 5 seconds returns 429.
-14. Logs, `/status`, `/metrics`, `/envoy/metrics` and status records of a test run contain none of the test's credential values.
+14. Logs, `/status`, `/metrics`, `/envoy/metrics` and, from V1 on, status records of a test run contain none of the test's credential values.
 15. In an end-to-end test with network restrictions, the agent contacts only the registry with the hosts that it names, the secret store and the admin socket, and no Kubernetes API.
 16. With a test clock and a bundle with a boundary at `2027-04-01T00:00:00Z`: before the instant slice 0 is applied; within 5 seconds after it, plus the time for confirmation, the files of slice 1 are confirmed and `/status` shows slice 1.
 17. A bundle loaded after its first boundary is applied as slice 1 directly; the recording file writer shows no write of a file that exists only in slice 0.
@@ -770,10 +781,10 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 19. If Envoy rejects the files of slice 1, slice 0 stays active, `AGENT_SLICE_REJECTED` is reported and `gwr_agent_in_sync` is 0.
 20. A registry that answers `429` with `Retry-After: 20` gets no further request from the agent for 20 seconds; the running configuration does not change, and `gwr_agent_registry_throttled_total` increases.
 21. Status records (V1): after an apply, the status repository holds a tag `<environment>-<digest>-applied-<pod>`; `push --wait --min-agents 2` succeeds once two pods report `applied` and fails when one reports `rejected`.
-22. Signatures: the agent meets acceptance criteria 2, 3, 4, 6 and 10 of spec 007 (modes `enforce`, `warn` and `off`, no referrers request without `trust`, Wasm module signatures, stored signature after a restart).
+22. Signatures: the agent meets acceptance criteria 2, 3, 4 and 10 of spec 007 (modes `enforce`, `warn` and `off`, no referrers request without `trust`, stored signature after a restart), and from V1 on also criterion 6 (Wasm module signatures).
 23. Signed status records (V1): with `status.signingKey`, the record's tag appears only after its signature referrer exists, and the signature verifies offline with the environment's public key. With the key missing from the store, the record is written unsigned, `AGENT_STATUS_SIGN` is reported, and `gwr_agent_status_records_total{signed="false"}` increases.
 24. Draining: `GET /envoy/drain` calls `POST /drain_listeners?graceful` on the admin socket exactly once, `/envoy/ready` then answers 503, the hook is answered after `drainTime`, and the recording file writer shows no write afterwards, also when a new bundle or a time slice boundary arrives. A second call during the drain does not reach Envoy. With the admin socket gone, the endpoint answers 503 at once. If Envoy starts again, `/envoy/ready` answers 200 and the agent writes again.
-25. Agent version: an agent 0.2.0 applies a bundle with `agent.minVersion: 0.1.0` or `0.2.0` and refuses one with `0.3.0` with `AGENT_VERSION`; nothing is written, the status record reports `rejected`, and afterwards the agent still switches the time slices of the applied bundle, refreshes credentials and applies the next valid bundle. A bundle with an unknown manifest field is applied and reports `AGENT_FORMAT_UNKNOWN_FIELD` with the field path. An unknown `formatVersion` is refused with `AGENT_FORMAT`. Every release keeps the bundles of its acceptance tests as golden inputs; the agent of every later release applies them and writes byte-identical files for Envoy. `gwr` 0.4.0 rendering for a gateway whose `Gateway.spec.agent.image` is 0.3.0 reports `BUNDLE_AGENT_BEHIND`.
+25. Agent version: an agent 0.2.0 applies a bundle with `agent.minVersion: 0.1.0` or `0.2.0` and refuses one with `0.3.0` with `AGENT_VERSION`; nothing is written (V1: the status record reports `rejected`), and afterwards the agent still switches the time slices of the applied bundle, refreshes credentials and applies the next valid bundle. A bundle with an unknown manifest field is applied and reports `AGENT_FORMAT_UNKNOWN_FIELD` with the field path. An unknown `formatVersion` is refused with `AGENT_FORMAT`. Every release keeps the bundles of its acceptance tests as golden inputs; the agent of every later release applies them and writes byte-identical files for Envoy. `gwr` 0.4.0 rendering for a gateway whose `Gateway.spec.agent.image` is 0.3.0 reports `BUNDLE_AGENT_BEHIND`.
 26. Envoy version: with `envoy.version: 1.40.2`, bundles for `1.40.0` and `1.40.1` are applied, a bundle for `1.41.0` is refused with `AGENT_ENVOY_VERSION` before any file is written, also at the first apply while Envoy is not running. A fake admin server reporting `.../1.41.1/Clean/RELEASE/BoringSSL` in `server_info` leads to `AGENT_ENVOY_MISMATCH`.
 27. Certificates: with a store value whose key does not match the certificate, the bundle is refused with `AGENT_CREDENTIAL_MALFORMED`. With a matching pair, the SDS file holds both in PEM, in the form that the agent writes, `gwr_agent_certificate_expiry_timestamp_seconds` equals the leaf's `notAfter`, and a new pair in the store rewrites only that SDS file within `refreshInterval`. Certificate and key always come from one read of the store, also when the value changes between two refreshes. A directory with `tls.crt` and `tls.key` under the `file` store gives the same result.
 28. Presence (V1, optional): an agent with status records renews `<environment>-presence-<pod>` every `status.presenceInterval`. `push --check-agents` with the bundle's `agent.minVersion: 0.4.0` refuses with `PUSH_AGENT_VERSION` while a presence record younger than two intervals names agent 0.3.0, and moves the tag once only 0.4.0 records are that young.
@@ -809,7 +820,7 @@ The same binary works with the same variables in Docker Compose (R-03) and on VM
 
 ## Open questions
 
-None. The order in which the agent writes files back after a restart or after drift is that of every other change (see Stages; 2026-12-28). Still a proposal, to be confirmed in review: the Envoy version check in "Upgrades and versions"; the rest of the section is decided. Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
+None. The order in which the agent writes files back after a restart or after drift is that of every other change (see Stages; 2026-12-28). The Envoy version check in "Upgrades and versions" is decided as proposed (2026-12-28); the rest of the section is decided. Decided by Andreas, the first five on 2026-12-21 and 2026-12-22, the rest "as recommended" on 2026-12-22:
 
 1. **Status records:** optional status records in a separate repository of the registry, read by `push --wait`; signed only with `status.signingKey`. Prometheus and the Kubernetes API were the alternatives.
 2. **Missing client hash:** only that client is denied; spec 005 step 6 refuses the whole bundle only for other formats.

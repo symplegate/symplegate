@@ -180,7 +180,7 @@ How the newest agent keeps applying every older bundle with the same result (spe
 - **Absent means old behavior.** Within a format, a new feature is a new optional field or a new enum value, e.g. `pem-certificate` in `credentials[].format`. A bundle without it behaves exactly as before. If the form of a feature changes, the agent reads the old and the new field into the same model.
 - **Branch on fields, never on versions.** The agent never decides by `generator.version` or by its own version how to apply a bundle; only the fields present decide. `agent.minVersion` is compared only to accept or refuse.
 - **One table of features.** A table in `internal/bundle` lists every manifest feature with the release that introduced it. `gwr` computes `agent.minVersion` from it, and the agent's decoders are tested against it, so both sides use the same source.
-- **Golden bundles.** `testdata/bundles/<release>/` keeps the acceptance-test bundles of every release with the files the agent wrote for them. Every build applies all of them and compares byte by byte (acceptance criterion 25). A difference fails the build, also for a bundle from the first release.
+- **Golden bundles.** `testdata/bundles/<release>/` keeps the acceptance-test bundles of every release with the files the agent wrote for them. Every build applies all of them and compares byte by byte (acceptance criterion 25). A difference fails the build, also for a bundle from the first release. `scripts/golden-bundle.sh <release>` writes such a directory from `testdata/bundles/source/`. It is run once for a release and never again for the same one.
 
 ## Testing
 
@@ -199,5 +199,7 @@ How the newest agent keeps applying every older bundle with the same result (spe
   - Envoy ends after each file of a change, or refuses `lds.yaml` or `rds/gwr---ingress.yaml` when it starts;
   - a stop of the agent after every single write of an apply, and then the way back or on, with requests all the time;
   - a readiness probe of the Envoy container on the agent's port.
-- **Not on macOS:** end-to-end tests in which Envoy is busy for more than 5 seconds, for example with several new Wasm modules, run on Linux only. Envoy for macOS ends if a client gives up a request before Envoy has accepted it (tested), and `gwr run` (C-05) has to avoid that as well.
-- **No Kubernetes API:** the end-to-end setup runs the agent without a route to the Kubernetes API (acceptance criterion 15).
+- **Not on macOS:** an end-to-end test in which Envoy is busy for more than 5 seconds, for example with several new Wasm modules, would have to run on Linux only. There is none yet: the tests of the loop have an Envoy that is busy for minutes. Envoy for macOS ends if a client gives up a request before Envoy has accepted it (tested), and `gwr run` (C-05) has to avoid that as well.
+- **The whole program** runs in `test/e2e/pod/`, called by `scripts/pod.sh` (`make pod`, needs Docker): `gwr render` and `gwr push`, a registry, a Vault dev server, `gwr-agent` and Envoy in one container of the Envoy image.
+- **No Kubernetes API:** that container has no network at all (acceptance criterion 15). The variables of the Kubernetes API name a port on which the test waits, and a connection to it fails the test. Vault checks the token of the agent with the key of the cluster.
+- **Memory:** the same script runs the agent alone in a container with 256 MiB and gives it two bundles as large as its limits allow (spec, Memory).
