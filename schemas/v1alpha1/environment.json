@@ -110,7 +110,7 @@
       "required": ["name"],
       "properties": {
         "name": { "description": "The name of the signer, unique in the environment. The classes in verify list signers by this name.", "$ref": "group.json#/$defs/name" },
-        "publicKey": { "description": "A public key as one PEM block of type PUBLIC KEY: ECDSA P-256 or P-384, Ed25519, or RSA with at least 2048 bits.", "type": "string" },
+        "publicKey": { "description": "A public key as one PEM block of type PUBLIC KEY: ECDSA P-256 or P-384, or RSA with at least 2048 bits. Ed25519 does not work: cosign cannot verify what it signs with such a key.", "type": "string" },
         "keyless": {
           "description": "A keyless identity: the OIDC issuer and the subject of a CI job, with a Sigstore trusted root.",
           "type": "object",

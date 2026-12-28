@@ -124,7 +124,7 @@ levels:
     type:
     - text: string
     required: false
-    description: 'A public key as one PEM block of type PUBLIC KEY: ECDSA P-256 or P-384, Ed25519, or RSA with at least 2048 bits.'
+    description: 'A public key as one PEM block of type PUBLIC KEY: ECDSA P-256 or P-384, or RSA with at least 2048 bits. Ed25519 does not work: cosign cannot verify what it signs with such a key.'
   - name: keyless
     type:
     - text: object
