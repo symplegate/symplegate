@@ -47,7 +47,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [x] Own version and supported `formatVersion`s compiled in; `agent.minVersion` check with `AGENT_VERSION`; unknown fields ignored with `AGENT_FORMAT_UNKNOWN_FIELD`; `AGENT_FORMAT` for unknown format versions
 - [x] `envoy.version` check before writing; `server_info` version parsing; `AGENT_ENVOY_VERSION`, `AGENT_ENVOY_MISMATCH`
 - [x] Agent version, formats and Envoy version in `/status` and `gwr_agent_build_info`
-- [ ] Golden bundles of every release as test inputs; later agents must write byte-identical files for them
+- [x] Golden bundles of every release as test inputs; later agents must write byte-identical files for them
 - [ ] Presence record `<environment>-presence-<pod>` every `status.presenceInterval` (V1, optional, with status records)
 
 ## Time slices
@@ -78,12 +78,12 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 ## Acceptance
 
-- [ ] Unit tests for every status code
-- [ ] Write order and partial-write tests
-- [ ] Leak test for credential values
-- [ ] End-to-end tests with the pinned Envoy, a local registry and a Vault dev server, incl. the assessed points listed in the plan
-- [ ] End-to-end test without a route to the Kubernetes API
-- [ ] Set status in `spec.md` to "implemented"
+- [x] Unit tests for every status code
+- [x] Write order and partial-write tests
+- [x] Leak test for credential values
+- [x] End-to-end tests with the pinned Envoy, a local registry and a Vault dev server, incl. the assessed points listed in the plan
+- [x] End-to-end test without a route to the Kubernetes API
+- [x] Set status in `spec.md` to "implemented"
 
 ## Documentation
 

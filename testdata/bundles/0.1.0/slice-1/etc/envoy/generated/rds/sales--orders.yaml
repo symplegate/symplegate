@@ -1,0 +1,102 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "sales--orders"
+    "virtual_hosts":
+      - "domains":
+          - "orders.example.com"
+        "name": "sales--orders---orders"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "sales/orders:orders"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.3.0"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "sales/orders:orders"
+                  "policies":
+                    "slot-01": "gwr-client-contract@1.3.0"
+            "name": "sales/orders:orders default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---sales--orders---orders"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-client-contract"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
+                    "config":
+                      "configuration":
+                        "@type": "type.googleapis.com/google.protobuf.StringValue"
+                        "value": "{\"config\":{},\"context\":{\"api\":\"sales/orders:orders\",\"definition\":\"gwr-client-contract@1.3.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"sales/orders\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"billing:billing-app\",\"clientId\":\"billing-app\",\"plan\":\"basic\",\"secretHashes\":[\"496ad3560b489d34ab1c206a67dbaff9a70bc6bccc08fa2e0e2aa21964ea6130\"],\"status\":\"active\"}]}"
+                      "failure_policy": "FAIL_RELOAD"
+                      "name": "gwr-client-contract"
+                      "reload_config":
+                        "backoff":
+                          "base_interval": "0.100s"
+                      "vm_config":
+                        "code":
+                          "local":
+                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-d691c9c4f8cabc5fc7a1ffa7b2932a3e2cbe67f6cd1fb1b377dbddd6e6ce9eed.wasm"
+                        "runtime": "envoy.wasm.runtime.v8"
+                        "vm_id": "sha256:d691c9c4f8cabc5fc7a1ffa7b2932a3e2cbe67f6cd1fb1b377dbddd6e6ce9eed"
+          "slot-02":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "gwr-contract-rate-limit"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
+                    "always_consume_default_token_bucket": false
+                    "descriptors":
+                      - "entries":
+                          - "key": "plan"
+                            "value": "basic"
+                          - "key": "client_id"
+                        "token_bucket":
+                          "fill_interval": "1s"
+                          "max_tokens": 10
+                          "tokens_per_fill": 10
+                    "enable_retry_after_header": true
+                    "filter_enabled":
+                      "default_value":
+                        "numerator": 100
+                    "filter_enforced":
+                      "default_value":
+                        "numerator": 100
+                    "max_dynamic_descriptors": 1024
+                    "rate_limits":
+                      - "actions":
+                          - "extension":
+                              "name": "envoy.rate_limit_descriptors.expr"
+                              "typed_config":
+                                "@type": "type.googleapis.com/envoy.extensions.rate_limit_descriptors.expr.v3.Descriptor"
+                                "descriptor_key": "plan"
+                                "text": "filter_state['wasm.plan']"
+                          - "extension":
+                              "name": "envoy.rate_limit_descriptors.expr"
+                              "typed_config":
+                                "@type": "type.googleapis.com/envoy.extensions.rate_limit_descriptors.expr.v3.Descriptor"
+                                "descriptor_key": "client_id"
+                                "text": "filter_state['wasm.client_id']"
+                    "stat_prefix": "contracts---sales--orders---orders"
+                    "token_bucket":
+                      "fill_interval": "1s"
+"version_info": "v-e2b8fcabdd0304be"

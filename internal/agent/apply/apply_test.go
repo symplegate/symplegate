@@ -1049,7 +1049,7 @@ func TestWarming(t *testing.T) {
 	if d := time.Since(began); d < p.engine.use || d > p.engine.confirm {
 		t.Errorf("it took %s", d)
 	}
-	if log := p.log.String(); !strings.Contains(log, "and their hosts can answer 503 until then: upstream---y, upstream---z\"") || !strings.Contains(log, `"level":"warning"`) {
+	if log := p.log.String(); !strings.Contains(log, "still wait for DNS after 30ms, and their hosts can answer 503 until then: upstream---y, upstream---z\"") || !strings.Contains(log, `"level":"warning"`) {
 		t.Error(log)
 	}
 	if got, want := p.problems(), []string{"AGENT_ENVOY_WARMING"}; !slices.Equal(got, want) {
@@ -1067,6 +1067,38 @@ func TestWarming(t *testing.T) {
 	}
 	if d := time.Since(began); d >= 2*p.engine.use {
 		t.Errorf("it took %s", d)
+	}
+}
+
+// Envoy gives up on DNS before the agent goes on. That is reported as well.
+func TestNoDNS(t *testing.T) {
+	p := newPod(t)
+	one := p.world(world{"a": {"one": "x"}})
+	p.applied(one)
+	p.engine.use = 2 * time.Second
+	p.envoy.Warming("upstream---y")
+	time.AfterFunc(1500*time.Millisecond, func() { p.envoy.Warming() })
+	began := time.Now()
+	if settled, err := p.engine.Apply(t.Context(), p.world(world{"a": {"one": "x", "two": "y"}}), one); !settled || err != nil {
+		t.Fatal(settled, err)
+	}
+	if d := time.Since(began); d < 1500*time.Millisecond {
+		t.Errorf("it took %s", d)
+	}
+	if got, want := p.problems(), []string{"AGENT_ENVOY_WARMING"}; !slices.Equal(got, want) {
+		t.Errorf("problems: %q", got)
+	}
+
+	// DNS that only takes its time is no problem.
+	last := p.world(world{"a": {"one": "x"}, "b": {"three": "z"}})
+	p.log.Reset()
+	p.envoy.Warming("upstream---z")
+	time.AfterFunc(500*time.Millisecond, func() { p.envoy.Warming() })
+	if settled, err := p.engine.Apply(t.Context(), last, one); !settled || err != nil {
+		t.Fatal(settled, err)
+	}
+	if got := p.problems(); len(got) > 0 {
+		t.Errorf("problems: %q", got)
 	}
 }
 

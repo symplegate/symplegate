@@ -1,0 +1,9 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret"
+    "name": "upstream---billing---invoices"
+    "tls_certificate":
+      "certificate_chain":
+        "inline_string": "-----BEGIN CERTIFICATE-----\nMIIBojCCAUegAwIBAgIBATAKBggqhkjOPQQDAjAeMRwwGgYDVQQDDBNnYXRld2F5\nLmV4YW1wbGUuY29tMCAXDTI2MTIyODA1MDYwNloYDzIxMDAxMTMwMDUwNjA2WjAe\nMRwwGgYDVQQDDBNnYXRld2F5LmV4YW1wbGUuY29tMFkwEwYHKoZIzj0CAQYIKoZI\nzj0DAQcDQgAE6KuWC9ujTSOF7oz6dAMAGWt2SpLizATKMdX8lW23Kuhd1doA1oDZ\nwOF5RQvPqFdMAJj6dDsjCFR2hgWRd609bKN0MHIwHgYDVR0RBBcwFYITZ2F0ZXdh\neS5leGFtcGxlLmNvbTAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIHgDATBgNV\nHSUEDDAKBggrBgEFBQcDAjAdBgNVHQ4EFgQUMt2oSrYKC5miG5atHznI1KbGNVAw\nCgYIKoZIzj0EAwIDSQAwRgIhALd0UPJBEhcRPXn9qbLoP6O7r2hCzy7WDhjvYLxZ\npBvxAiEArqGIYiArEhIOuQXG1D4NDNsptuV6KVpVO7fpYoiaCto=\n-----END CERTIFICATE-----\n"
+      "private_key":
+        "inline_string": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9lYKyNc5FkN7Kv1b\nLa9e0eKS3Z8mq313hXuTOhTrmU6hRANCAAToq5YL26NNI4XujPp0AwAZa3ZKkuLM\nBMox1fyVbbcq6F3V2gDWgNnA4XlFC8+oV0wAmPp0OyMIVHaGBZF3rT1s\n-----END PRIVATE KEY-----\n"
+"version_info": "v-d995c321b6922855"

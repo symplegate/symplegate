@@ -13,10 +13,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/apply"
 	"github.com/andreaseri/gatewright/internal/agent/config"
 	"github.com/andreaseri/gatewright/internal/agent/envoy"
-	"github.com/andreaseri/gatewright/internal/agent/files"
 	"github.com/andreaseri/gatewright/internal/agent/status"
 	"github.com/andreaseri/gatewright/internal/bundle"
 )
@@ -35,9 +33,10 @@ type Options struct {
 
 // Agent is a running agent.
 type Agent struct {
-	config *config.Config
-	report *status.Reporter
-	envoy  *envoy.Client
+	config    *config.Config
+	bootstrap string
+	report    *status.Reporter
+	envoy     *envoy.Client
 
 	// ready says that Envoy can start, confirmed that it has once taken over
 	// everything that the agent wrote, and changing that the agent writes files
@@ -76,15 +75,14 @@ func Run(ctx context.Context, o Options) error {
 	for _, text := range c.Unused() {
 		report.Report(&status.Problem{Code: status.Config, Warning: true, Text: text})
 	}
-	a := &Agent{config: c, report: report, envoy: envoy.New(o.Root + envoy.Socket), syncs: make(chan struct{}, 1)}
+	a := &Agent{config: c, bootstrap: o.Bootstrap, report: report, envoy: envoy.New(o.Root + envoy.Socket), syncs: make(chan struct{}, 1)}
 	report.SetStatus(a.first(version))
 	l, err := a.newLoop(o.Version, o.Root)
 	if err != nil {
 		return fail(status.Config, "secretStore", err)
 	}
 
-	generated := files.Volume{Dir: o.Root + apply.Generated, Mode: files.Mode, DirMode: files.DirMode}
-	if err := generated.Write("bootstrap.yaml", files.Bytes([]byte(o.Bootstrap))); err != nil {
+	if _, err := l.engine.Bootstrap(o.Bootstrap); err != nil {
 		return fail(status.Bootstrap, "the bootstrap cannot be written", err)
 	}
 

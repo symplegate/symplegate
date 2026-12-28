@@ -378,7 +378,8 @@ func (g *gateway) boot() {
 	}
 	if g.dns != 0 {
 		content["typed_dns_resolver_config"] = map[string]any{"name": "envoy.network.dns_resolver.cares", "typed_config": map[string]any{
-			"@type":     "type.googleapis.com/envoy.extensions.network.dns_resolver.cares.v3.CaresDnsResolverConfig",
+			"@type":                 "type.googleapis.com/envoy.extensions.network.dns_resolver.cares.v3.CaresDnsResolverConfig",
+			"query_timeout_seconds": 2, "query_tries": 2,
 			"resolvers": []any{map[string]any{"socket_address": map[string]any{"address": "127.0.0.1", "port_value": g.dns}}},
 		}}
 	}

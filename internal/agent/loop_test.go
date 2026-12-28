@@ -192,11 +192,12 @@ func (p *pod) start() {
 	}
 	p.log = &buffer{}
 	report := status.NewReporter(p.log, time.Now, status.NewMetrics("0.3.0", "1", "1.40.2"))
-	p.agent = &Agent{config: c, report: report, envoy: envoy.New(p.socket.Socket), syncs: make(chan struct{}, 1)}
+	p.agent = &Agent{config: c, bootstrap: "node: {}\n", report: report, envoy: envoy.New(p.socket.Socket), syncs: make(chan struct{}, 1)}
 	report.SetStatus(p.agent.first("0.3.0"))
 	if p.loop, err = p.agent.newLoop("0.3.0", p.root); err != nil {
 		p.t.Fatal(err)
 	}
+	_, _ = p.loop.engine.Bootstrap(p.agent.bootstrap) // a test can take away the right to write
 	p.loop.engine.After = func(path string) {
 		var wrote func(string)
 		if p.set(func() { wrote = p.wrote }); wrote != nil {
@@ -578,7 +579,7 @@ func TestNextBundle(t *testing.T) {
 		p.wait(4 * time.Second)
 		p.synced(next, 0, true)
 		p.runs(second)
-		if got := slices.Sorted(maps.Keys(p.files())); !slices.Equal(got, []string{"cds.yaml", "lds.yaml", "rds/gwr---ingress.yaml", "rds/one.yaml", "rds/three.yaml", "sds/tls-1.yaml"}) {
+		if got := slices.Sorted(maps.Keys(p.files())); !slices.Equal(got, []string{"bootstrap.yaml", "cds.yaml", "lds.yaml", "rds/gwr---ingress.yaml", "rds/one.yaml", "rds/three.yaml", "sds/tls-1.yaml"}) {
 			t.Errorf("files %q", got)
 		}
 		if strings.Contains(p.file("cds.yaml"), "upstream---a") {
@@ -1041,16 +1042,20 @@ func TestDrift(t *testing.T) {
 	inPod(t, func(p *pod) {
 		digest := p.running(first)
 		p.wait(2 * time.Minute)
-		for range 2 { // each time is reported
-			p.edit("rds/one.yaml", "x")
+		for _, path := range []string{"rds/one.yaml", "rds/one.yaml", "bootstrap.yaml", "bootstrap.yaml"} { // each time is reported
+			p.edit(path, "x")
 			before := p.files()
 			p.wait(68 * time.Second)
 			p.synced(digest, 0, true)
 			p.runs(first)
+			p.says(`"level":"warning"`, "AGENT_DRIFT", ": envoy/"+path+`"`)
 			p.reported("AGENT_DRIFT")
-			if got := p.changed(before); !slices.Equal(got, []string{"rds/one.yaml"}) {
+			if got := p.changed(before); !slices.Equal(got, []string{path}) {
 				t.Errorf("written: %q", got)
 			}
+		}
+		if got, err := os.ReadFile(p.root + apply.Generated + "/bootstrap.yaml"); string(got) != p.agent.bootstrap {
+			t.Errorf("bootstrap %q, %v", got, err)
 		}
 		if err := os.Remove(p.root + apply.Generated + "/rds/one.yaml"); err != nil {
 			t.Fatal(err)
@@ -1093,6 +1098,48 @@ func TestDrift(t *testing.T) {
 		p.wait(2 * time.Minute)
 		p.synced(next, 0, true)
 		p.runs(second)
+	})
+}
+
+// The next Envoy starts with the bootstrap, so it stays as it was.
+func TestBootstrapStays(t *testing.T) {
+	inPod(t, func(p *pod) {
+		p.running(first)
+		dir := p.root + apply.Generated
+		path := dir + "/bootstrap.yaml"
+		is := func() {
+			t.Helper()
+			if got, err := os.ReadFile(path); string(got) != p.agent.bootstrap {
+				t.Errorf("bootstrap %q, %v", got, err)
+			}
+		}
+		if err := errors.Join(os.Remove(path), os.MkdirAll(path+"/x", 0o750)); err != nil {
+			t.Fatal(err)
+		}
+		p.wait(68 * time.Second)
+		is()
+		p.reported("AGENT_DRIFT")
+
+		if os.Getuid() == 0 {
+			return // it writes everywhere
+		}
+		for range 2 {
+			p.edit("bootstrap.yaml", "x")
+			if err := os.Chmod(dir, 0o500); err != nil {
+				t.Fatal(err)
+			}
+			p.wait(10 * time.Minute)
+			p.says("AGENT_STORAGE", "the bootstrap cannot be written: ")
+			p.reported("AGENT_STORAGE")
+			if err := os.Chmod(dir, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			p.wait(68 * time.Second)
+			is()
+			p.reported("AGENT_DRIFT")
+			p.wait(5 * time.Minute)
+			p.reported()
+		}
 	})
 }
 

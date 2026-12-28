@@ -1,0 +1,25 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata:
+  name: main
+spec:
+  apis:
+    selector: {}
+  listener:
+    port: 8080
+    trustedProxies: 1
+    maxConnections: 10000
+  bundle:
+    repository: registry.internal/gatewright/bundles/main
+    allowedSources: [registry.internal/gateway/policies/]
+  envoy:
+    image: envoyproxy/envoy:v1.40.2
+    digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    maxSubscriptions: 60
+  agent:
+    image: registry.internal/gateway-agent:0.1.0
+    digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  drainTime: 30s
+  replicas: 2
+  resources:
+    envoy: { cpu: "1", memory: 1Gi }

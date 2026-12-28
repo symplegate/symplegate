@@ -511,6 +511,8 @@ const (
 	ofRenewal = "renewal"
 	ofDrift   = "drift"
 	ofEnvoy   = "envoy"
+
+	ofBootstrap = "bootstrap"
 )
 
 // tell reports a problem unless it is the one that was reported last about the
@@ -839,6 +841,7 @@ func (l *loop) check(ctx context.Context) *source.Refusal {
 		return nil
 	}
 	l.drift = pause{at: time.Now().Add(driftEvery)}
+	l.keepBootstrap()
 	differ, live, err := l.engine.Drift(ctx, cur.target)
 	if err != nil {
 		return l.fault(err)
@@ -893,6 +896,20 @@ func (l *loop) check(ctx context.Context) *source.Refusal {
 		}
 	}
 	return nil
+}
+
+// keepBootstrap writes the bootstrap again if somebody has changed it. An Envoy
+// that runs has read it, but the next one reads it again.
+func (l *loop) keepBootstrap() {
+	wrote, err := l.engine.Bootstrap(l.bootstrap)
+	if err != nil {
+		l.tell(ofBootstrap, &status.Problem{Code: status.Storage, Text: "the bootstrap cannot be written: " + err.Error()}, "")
+		return
+	}
+	l.forget(ofBootstrap)
+	if wrote {
+		l.report.Report(&status.Problem{Code: status.Drift, Warning: true, Text: "the agent writes back what differs from its state: envoy/bootstrap.yaml"})
+	}
 }
 
 // end says that nothing on the disk is left of a change that was stopped.

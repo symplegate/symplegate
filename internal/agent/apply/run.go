@@ -521,6 +521,7 @@ func (r *run) wait(paths []string, open bool, gauge string) error {
 		return nil
 	}
 	var used time.Time
+	warned := false
 	for end := time.Now().Add(r.confirm); !r.blind; r.sleep(r.poll) {
 		answered, err := r.ask()
 		if err != nil || r.blind {
@@ -561,7 +562,12 @@ func (r *run) wait(paths []string, open bool, gauge string) error {
 		case used.IsZero():
 			used = time.Now().Add(r.use)
 		case !time.Now().Before(used):
-			return r.warm(gauge)
+			return nil
+		case !warned && gauge == warmingClusters && !time.Now().Before(used.Add(-r.use/2)):
+			// Envoy can give up on DNS before the agent goes on, and then no
+			// statistic says so.
+			warned = true
+			r.warm()
 		}
 	}
 	return nil
@@ -577,16 +583,12 @@ func (r *run) uses(paths []string) bool {
 	})
 }
 
-// warm says what Envoy does not use yet, and lets the run go on.
-func (r *run) warm(gauge string) error {
-	if gauge != warmingClusters || r.gauges[gauge] == 0 {
-		return nil
-	}
+// warm reports the clusters that Envoy does not use yet.
+func (r *run) warm() {
 	names, _ := r.warming(r.ctx)
-	p := r.refusal(source.Never, status.EnvoyWarming, "", "these clusters still wait for DNS after %s, and their hosts can answer 503 until then: %s", r.use, strings.Join(names, ", ")).Problem
+	p := r.refusal(source.Never, status.EnvoyWarming, "", "these clusters still wait for DNS after %s, and their hosts can answer 503 until then: %s", r.use/2, strings.Join(names, ", ")).Problem
 	p.Warning = true
 	r.tell(p)
-	return nil
 }
 
 // remove removes the files that no part of the target names.
