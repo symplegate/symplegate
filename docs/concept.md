@@ -1547,7 +1547,7 @@ The validators of spec 010 and their library live in this repository, in the roo
 | Agent `gwr-agent` | Go | container image, native sidecar | E-04 to E-09, S-02 to S-04, R-05, R-06, R-09 | 004 |
 | Bundle format | Go package and spec | signed OCI artifact | G-08, E-06, E-07 | [005](../specs/005-bundle-format/spec.md), draft |
 | JSON Schemas per kind | JSON | embedded in `gwr`, published for editors | G-01, G-02 | 001 |
-| Standard policy catalog | YAML, Markdown | `PolicyDefinition` files, carried by `gwr` for `gwr catalog import`, and one page per policy | E-03, C-17, chapter 4 | [014](../specs/014-catalog-import/spec.md), draft, for the directory and the import; the content per policy |
+| Standard policy catalog | YAML, Markdown | `PolicyDefinition` files, carried by `gwr` for `gwr catalog import`, and one page per policy | E-03, C-17, chapter 4 | [014](../specs/014-catalog-import/spec.md) for the directory and the import; the content per policy |
 | Standard rulesets | YAML, Markdown | `Ruleset` and Spectral files in the catalog | P-10 | 008 |
 | Wasm policy modules, e.g. `gwr-client-contract`, `gwr-message-logging` | Go first, Rust if needed (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
 | Wasm SDK helpers and test harness | same as the modules | library, test tool with fuzzing | E-10, E-14 | open; log helper in 003 |
