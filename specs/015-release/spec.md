@@ -77,7 +77,7 @@ Two builds of one commit give the same bytes. Then anyone can build a release ag
 - **Not with `GOPROXY=off`.** Go then takes the version from its module cache, where an earlier build of the commit may have left another one (tested). The scripts refuse to build with this setting.
 - **Without the settings of the machine.** Variables such as `GOFLAGS`, `GOARM64` and `GOFIPS140`, the file of `go env -w` and the Git configuration of the user can change a binary (tested). The scripts switch them off.
 - **The commit is part of the file.** Go records the commit and whether the tree had changes. With `-buildvcs=false` the module was another file (tested). A build from a changed tree is therefore no release.
-- **The version comes from the tag.** Go records the tag of the commit as the version of the main module. A `gwr` built at the tag `v0.1.0-rc.1` held `v0.1.0-rc.1` (tested), which is what `internal/version` reads. No flag sets the version of `gwr` and the agent.
+- **The version comes from the tag.** Go records the tag of the commit as the version of the main module. A `gwr` built at the tag `v0.1.0-rc.1` held `v0.1.0-rc.1` (tested), which is what `internal/version` reads. No flag sets the version of `gwr` and the agent. The script compares the recorded version with the tag and fails if they differ. This happens from `v2.0.0` on, until the path of the module ends in `/v2` (tested).
 - **The version of a validator is set by a flag.** Its tag, such as `validators/gwr-wsdl-validation/v1.0.0`, is no version of the Go module, so Go does not record it. The image is therefore built with `-ldflags "-X main.version=1.0.0"`, and the validator writes this version into its first log line and its metrics (spec 010).
 - **Other systems.** `gwr` builds for Linux on arm64 and for macOS on arm64 without a C compiler (tested).
 - **`gwr --version` and `gwr-agent --version`** print the version, e.g. `gwr v0.1.0`. A build that is no release prints `gwr (no release)` and the commit (specs 001 and 004).
@@ -130,7 +130,7 @@ A module is published as an OCI artifact in the form that the agent and `gwr ren
 | `checksums.txt` | the SHA-256 of every archive, one line each, as `sha256sum` writes them |
 
 - **The archives are reproducible too:** the files in a fixed order, with the date of the commit, without the name of a user.
-- **The notes** name the agent image with its digest, and the modules and validators that the catalog of this release names, each with version and digest. They say which agents read the bundles of this `gwr` (`agent.minVersion`, spec 004).
+- **The notes** name the agent image with its digest, and the modules and validators that the catalog of this release names, each with version and digest. They say which agents read the bundles of this `gwr` (`agent.minVersion`, spec 004) and how to check a download. From the second release on they also say whether the bootstrap of Envoy has changed, because such a release restarts every gateway pod (spec 011, Rollout and bundle).
 - **The agent has no archive.** It runs in a pod. Binaries for VMs follow with R-04 (V1).
 - **The site** tells a user to download a release instead of building `gwr` (spec 012, Install gwr).
 
