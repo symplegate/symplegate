@@ -8,6 +8,8 @@
 //     a custom section, which engines skip.
 //   - release notices <package> prints the licenses of the code of others in a
 //     binary.
+//   - release notes <image of the agent> <digest> prints the notes of a release of
+//     gwr, with the catalog of this tree.
 package main
 
 import (
@@ -21,6 +23,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/andreaseri/gatewright/catalog"
+	"github.com/andreaseri/gatewright/internal/bundle"
 )
 
 func main() {
@@ -62,6 +67,13 @@ func run(args []string) error {
 		return f.Close()
 	case len(args) == 2 && args[0] == "notices":
 		return notices(os.Stdout, args[1])
+	case len(args) == 3 && args[0] == "notes":
+		named, err := artifacts(catalog.Definitions)
+		if err != nil {
+			return err
+		}
+		oldest, newer := bundle.Agents()
+		return notes(os.Stdout, args[1], args[2], named, oldest, newer)
 	}
 	return fmt.Errorf("unknown arguments %q", args)
 }

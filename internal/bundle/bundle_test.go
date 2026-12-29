@@ -475,6 +475,17 @@ func constants(t *testing.T, files ...string) map[string]string {
 	return out
 }
 
+func TestAgents(t *testing.T) {
+	newest := credentialsOf("x", "0.10.0")
+	oldest, newer := agents([]Feature{credentialsOf("string", "0.5.0"), newest, {Name: "formatVersion 1", Since: "0.1.0"}, {Name: "formatVersion 2", Since: "0.9.0"}, credentialsOf("y", "0.9.0")})
+	if oldest != "0.9.0" || !slices.Equal(newer, []Feature{newest}) {
+		t.Errorf("%s, %+v", oldest, newer)
+	}
+	if oldest, _ := Agents(); !validVersion(oldest) {
+		t.Errorf("%q is no version", oldest)
+	}
+}
+
 func TestMinAgent(t *testing.T) {
 	all := []Feature{{Name: "formatVersion 1", Since: "0.1.0"}, credentialsOf("string", "0.9.0"), credentialsOf("x", "0.10.0"), credentialsOf("y", "0.10.0"), credentialsOf("z", "0.10.0-rc.1")}
 	for formats, want := range map[string]string{

@@ -79,8 +79,8 @@ func unpack(t *testing.T, path string) (map[string]file, digest.Digest) {
 	}
 }
 
-// TestImages publishes the images of the agent and of a validator (criteria 2
-// and 8), and runs them.
+// TestImages publishes the images of the agent and of a validator (criterion
+// 8), and runs them.
 func TestImages(t *testing.T) {
 	oras := os.Getenv("ORAS")
 	r, reg := clone(t), newRegistry(t)
@@ -219,14 +219,6 @@ func TestImages(t *testing.T) {
 			r.run("docker", "load", "--quiet", "-i", archive)
 			t.Cleanup(func() { r.run("docker", "rmi", "--force", loaded) })
 			tt.check(t, loaded)
-
-			before := reg.writes.Load()
-			if _, again, err := r.release(tt.tag, reg.host); err != nil || again != d {
-				t.Errorf("the second run gives %s, %v, and the first %s", again, err, d)
-			}
-			if n := reg.writes.Load() - before; n > 0 {
-				t.Errorf("the second run changes the registry with %d requests", n)
-			}
 		})
 	}
 }

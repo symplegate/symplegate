@@ -157,19 +157,18 @@ func sum(t *testing.T, path string) string {
 }
 
 // TestReproducible builds one commit from two clones in two directories. Every
-// file is the same, whatever else the second clone and its environment hold
+// artifact is the same, whatever else the second clone and its environment hold
 // (criterion 3).
 func TestReproducible(t *testing.T) {
 	const build = `set -eu
 tag=$1 out=$2
+sh scripts/release-gwr.sh "$tag" "$out/gwr"
 . scripts/release-source.sh
-sh scripts/build.sh "$out/gwr" ./cmd/gwr
-sh scripts/build.sh "$out/gwr-agent" ./cmd/gwr-agent
 sh scripts/release-module.sh gwr-client-contract 1.0.0 "$out/layout"
 sh scripts/release-image.sh ./cmd/gwr-agent 0.1.0 "$out/layout"
 "$ORAS" resolve --oci-layout "$out/layout:1.0.0" >"$out/module"
 "$ORAS" resolve --oci-layout "$out/layout:0.1.0" >"$out/image"`
-	files := []string{"gwr", "gwr-agent", "module", "image"} // the last two hold a digest
+	files := []string{"gwr/checksums.txt", "module", "image"} // the last two hold a digest
 
 	a, b := clone(t), clone(t)
 	b.git("tag", "v0.0.9", "HEAD^")
@@ -199,19 +198,13 @@ sh scripts/release-image.sh ./cmd/gwr-agent 0.1.0 "$out/layout"
 			s[i] = sum(t, filepath.Join(out, name))
 			built[name] = s
 		}
-		if about := r.run("go", "version", "-m", filepath.Join(out, "gwr")); !strings.Contains(about, "CGO_ENABLED=0") {
-			t.Errorf("gwr is built with cgo:\n%s", about)
-		}
-		for _, name := range []string{"gwr", "gwr-agent"} {
-			r.env = nil
-			if got, want := r.run(filepath.Join(out, name), "--version"), name+" v0.1.0"; got != want {
-				t.Errorf("--version prints %q, want %q", got, want)
-			}
+		if i == 0 {
+			t.Run("archives", func(t *testing.T) { archives(t, r, filepath.Join(out, "gwr")) })
 		}
 	}
 	for _, name := range files {
 		if s := built[name]; s[0] != s[1] {
-			t.Errorf("%s is not the same file: %s and %s", name, s[0], s[1])
+			t.Errorf("%s is not the same: %s and %s", name, s[0], s[1])
 		}
 	}
 

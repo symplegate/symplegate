@@ -24,7 +24,7 @@ scripts/release-check.sh          # the checks before anything is published
 scripts/release-artifact.sh       # build what a tag releases, push it, print its image and digest
 scripts/release-module.sh         # a Wasm module as an OCI artifact, in a layout
 scripts/release-image.sh          # an image for two architectures, in a layout
-scripts/release/                  # the Go program: tar.gz files, notices, sections of a Wasm module
+scripts/release/                  # the Go program: tar.gz files, notices, sections of a Wasm module, notes
 third_party/notices/              # licenses that a module does not hold
 scripts/release-gwr.sh            # archives and checksums.txt
 scripts/catalog-digests.sh        # every image of the catalog exists under its digest (spec 014)
@@ -44,7 +44,7 @@ The workflow only calls scripts, so `make release-test` runs the same steps agai
 - **Asking for a tag.** `oras resolve <image>:<tag>` gives the digest or fails. Any failure other than "not found" ends the run: a registry that does not answer must not look like a free tag. How `ghcr.io` answers for a package that does not exist yet is assessed; if it refuses instead, the first run of each package fails and pushes nothing.
 - **Result of `ci`.** `gh api repos/<repository>/commits/<sha>/check-runs`, filtered by the workflow `ci`. A commit that changes only documents runs only the job `smoke`; the jobs that were skipped count as passed, because the commit before it ran them.
 - **The cluster test** (`scripts/cluster.sh`) builds its images with `scripts/release-image.sh`, for the architecture of the machine only.
-- **Notes of a release.** A script reads the catalog of the tag and the table of manifest features (spec 004) and writes the list of artifacts with their digests.
+- **Notes of a release.** `scripts/release` writes them from the catalog that it embeds and from the table of manifest features (`internal/bundle`, spec 004). So it runs in the tree of the tag.
 
 ## Testing
 
