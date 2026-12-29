@@ -263,7 +263,7 @@ gwr push --existing prod-3f2c1ab9e0d4 --to $REPO --platform platform/   # verify
 
 ### Release artifacts (I-07)
 
-The release workflow of the tool repository signs everything it publishes:
+The release workflow of the tool repository signs everything it publishes. The workflow and its artifacts belong to the MVP and are in [spec 015](../015-release/spec.md); the signatures are further steps of it and stay in V1:
 
 | Artifact | Signature |
 | --- | --- |

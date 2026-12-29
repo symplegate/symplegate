@@ -238,6 +238,7 @@ Decided (Andreas, 2026-12-21): every artifact can be signed and verified, option
 | R-12 | Operation without internet access | Later |
 | R-13 | Central xDS control plane instead of files | Later |
 | R-14 | Hardened gateway pod: ServiceAccount token only for the agent, read-only root file systems, one UID per container | MVP (decided, open decision 3) |
+| R-15 | Releases of the tool repository: the `gwr` binaries, the images of the agent and the validators and the Wasm modules of the standard policies, built and published by one workflow ([spec 015](../specs/015-release/spec.md)) | MVP (proposal: `catalog import`, C-17, needs published artifacts) |
 
 ### Documentation
 
@@ -1681,6 +1682,7 @@ gatewright/
 - **Schemas check structure, rules check meaning:** decided (Andreas, 2026-12-22). The schemas check field names, types, fixed sets of values, required fields and value forms without a code of their own, such as a digest, a URL or a date. Every constraint with a finding code of its own, in any spec, is a rule in `gwr`, so a problem is reported once. Editors therefore see the structure but not those constraints.
 - **Spec 001 writes the schemas of the ten kinds it validates:** decided (Andreas, 2026-12-22). They include the structural `Ruleset` schema and the fields that specs 002, 004, 007, 008 and 009 add, because unknown fields are errors; the rules of those specs stay with them. `promotion` in an `Environment` (spec 005) is not accepted until its spec adds it to spec 001. The kinds `Gateway` and `GatewayOverride` were added with spec 011 (2026-12-26).
 - **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog, as a new version: a released version never changes. `gwr` embeds the definitions, and `gwr catalog import` copies them into a configuration repository, where they are committed (decided, open decision 12; spec 014).
+- **Releases** come from one workflow, `.github/workflows/release.yml`, which calls scripts in `scripts/` and builds the images from `build/<image>/Dockerfile`. A module or validator is published first, then a pull request writes its digest into the catalog, then `gwr` is tagged ([spec 015](../specs/015-release/spec.md), proposal).
 - **Separate binaries for CLI and agent:** the agent holds the Vault token and needs neither the renderer nor the Envoy API types, so its image stays small and has fewer dependencies (assessed).
 - **End-to-end tests** run the gateway with the pinned Envoy and repeat everything that specs mark as tested with throwaway configurations, and close the remaining gaps such as `STRICT_DNS`.
 
@@ -1695,6 +1697,8 @@ gatewright/
 | Helm chart | own | `chart/v0.1.0` |
 
 `<name>` is the name of the policy including its prefix, e.g. `wasm/gwr-client-contract/v1.3.0` (see Names of Policies).
+
+One workflow builds and publishes a release for each of these tags; [spec 015](../specs/015-release/spec.md) defines the artifacts, the order and the checks. An image carries the version without the `v` as its tag, e.g. `gwr-agent:0.1.0`. A version with a pre-release part, such as `v0.1.0-rc.1`, is a candidate: it is published like a release, but it does not fix the definitions of the catalog. The Helm chart has no spec yet.
 
 - The renderer writes the bundle format version into the manifest, and the agent states which versions it reads. Mixed versions during a rollout are thus detected, not misread. Decided (Andreas, 2026-12-22; spec 004, Upgrades and versions): agents are upgraded first, gateway by gateway and at different times, so they may run different versions but never one older than the central pipeline's `gwr`; the pipeline moves to a new `gwr` once the oldest agent runs that release; the newest agent therefore reads every older bundle; Decided (Andreas, 2026-12-22): the manifest names the lowest agent version it needs (`agent.minVersion`); `gwr render` checks it against the agent of `Gateway.spec.agent` in the environment, so an incompatibility fails in the pull request. An older agent refuses the whole bundle, ignores unknown fields with a warning otherwise, and keeps running with its applied configuration in every case. `formatVersion` stays at 1 unless the manifest structure itself breaks. Optionally, `push --check-agents` also checks the agents that actually run, from their presence records.
 - The Envoy version is pinned in one place and used by `envoy --mode validate` in CI, and by the end-to-end tests. A `Gateway` has no default for it: `envoy.image` and `envoy.digest` are required (spec 011), so an update of `gwr` never changes the Envoy that runs. The Go types of the Envoy API from `go-control-plane` are updated with it. Its `envoy` module has its own tags such as `envoy/v1.32.2` (documented in the release list); whether they follow Envoy releases exactly is assessed only.

@@ -56,7 +56,7 @@ In an OCI image layout, `index.json` lists the signature manifests with their `a
 
 ## Release workflow
 
-- GitHub Actions workflow `release.yml`, triggered by the tags in concept, "Versions and Releases".
+- The GitHub Actions workflow `release.yml` of spec 015, triggered by the tags in concept, "Versions and Releases". This spec adds the steps below to it.
 - Signing with `cosign` 3 in the workflow. Keyless needs an identity token (`id-token: write`) and a Sigstore instance: GitHub's own instance for private repositories needs GitHub Enterprise Cloud (documented); otherwise a KMS key.
 - A last job verifies every published artifact with `cosign verify` against the identity documented in the release notes (acceptance criterion 13).
 
