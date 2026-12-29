@@ -311,6 +311,18 @@ func (p *pod) put(repository, tag, mediaType string, manifest []byte, blobs ...[
 	return d.Digest.String()
 }
 
+// publish stores the artifact of an image layout as it is, and returns its digest.
+func (p *pod) publish(repository, tag, layout string) string {
+	p.Helper()
+	blob := func(d digest.Digest) []byte { return must(os.ReadFile(layout + "/blobs/sha256/" + d.Encoded())) }
+	var index ocispec.Index
+	p.must(json.Unmarshal(must(os.ReadFile(layout+"/index.json")), &index))
+	manifest := blob(index.Manifests[0].Digest)
+	var m ocispec.Manifest
+	p.must(json.Unmarshal(manifest, &m))
+	return p.put(repository, tag, m.MediaType, manifest, blob(m.Config.Digest), blob(m.Layers[0].Digest))
+}
+
 // sign does what cosign does in the pipeline.
 func (p *pod) sign(d string) {
 	p.Helper()
@@ -561,10 +573,7 @@ func TestPod(t *testing.T) {
 	p.must(os.MkdirAll("/var/run/secrets/gwr/registry", 0o755))
 	p.must(os.WriteFile("/var/run/secrets/gwr/registry/config.json", []byte(login), 0o644))
 
-	module := must(os.ReadFile(tools + "/gwr-client-contract.wasm"))
-	pinned := p.put(policy, "1.3.0", ocispec.MediaTypeImageManifest, fmt.Appendf(nil,
-		`{"schemaVersion":2,"mediaType":%q,"config":{"mediaType":"application/vnd.wasm.config.v0+json","digest":%q,"size":2},"layers":[{"mediaType":"application/wasm","digest":%q,"size":%d}]}`,
-		ocispec.MediaTypeImageManifest, digest.FromString("{}"), digest.FromBytes(module), len(module)), []byte("{}"), module)
+	pinned := p.publish(policy, "1.3.0", tools+"/module")
 	p.secret("sales/shop", map[string]string{"sha256": hash(oldKey)})
 	p.secret("tls/billing", map[string]string{"certificate": string(client.pem), "privateKey": client.private(t)})
 	key := string(must(json.Marshal(p.signer.Public(t))))

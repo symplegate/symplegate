@@ -24,6 +24,21 @@ var features = []Feature{
 	credentialsOf(FormatPrivateKey, "0.1.0"),
 }
 
+// Agents returns the oldest agent that can read a bundle of this gwr, and the parts
+// of the format that need a newer one in the bundles that use them (spec 015, The
+// release of gwr).
+func Agents() (oldest string, newer []Feature) { return agents(features) }
+
+func agents(all []Feature) (oldest string, newer []Feature) {
+	oldest = minAgent(all, &Manifest{}).Since
+	for _, f := range all {
+		if Compare(f.Since, oldest) > 0 {
+			newer = append(newer, f)
+		}
+	}
+	return oldest, newer
+}
+
 func credentialsOf(format, since string) Feature {
 	return Feature{Name: "credentials of the format " + format, Since: since, format: format}
 }

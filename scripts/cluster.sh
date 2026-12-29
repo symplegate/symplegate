@@ -1,10 +1,11 @@
 #!/bin/sh
 # Runs what gwr workload render writes in a kind cluster (spec 011, Cluster
-# tests). It needs Docker. kind, kubectl, Helm 3 and Helm 4 come from $KIND,
-# $KUBECTL, $HELM3 and $HELM4, or without them as the releases pinned in
-# scripts/cluster-tools.txt, which it downloads for Linux on amd64. The
-# cluster has a kubeconfig of its own, so the current context of kubectl
-# stays as it is. With GWR_KEEP=1 the cluster stays after the run.
+# tests), with the image of the agent as a release builds it (spec 015). It needs
+# Docker, and oras from $ORAS or from its pinned release. kind, kubectl, Helm 3
+# and Helm 4 come from $KIND, $KUBECTL, $HELM3 and $HELM4, or without them as the
+# releases pinned in scripts/cluster-tools.txt, which it downloads for Linux on
+# amd64. The cluster has a kubeconfig of its own, so the current context of
+# kubectl stays as it is. With GWR_KEEP=1 the cluster stays after the run.
 set -eu
 
 name=gwr-workload
@@ -85,16 +86,16 @@ docker exec $name-control-plane sh -c "mkdir -p /etc/containerd/certs.d/localhos
 docker exec $name-control-plane cat /etc/kubernetes/pki/sa.pub >"$dir/sa.pub"
 
 arch=$(docker version --format '{{.Server.Arch}}')
-image() { # <name> <tag> <package>
-	mkdir "$dir/$1"
-	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -o "$dir/$1/$1" "$3"
-	printf 'FROM scratch\nCOPY %s /%s\nENTRYPOINT ["/%s"]\n' "$1" "$1" "$1" >"$dir/$1/Dockerfile"
-	docker build -q -t "localhost:5001/$1:$2" "$dir/$1" >/dev/null
-	docker push -q "localhost:5001/$1:$2" >/dev/null
-	echo "localhost:5001/$1:$2@$(docker inspect --format '{{index .RepoDigests 0}}' "localhost:5001/$1:$2" | cut -d@ -f2)"
+image() { # <package> <tag>
+	sh scripts/release-image.sh "$1" "$2" "$dir/${1##*/}" "$arch"
+	set -- "$dir/${1##*/}:$2" "localhost:5001/${1##*/}:$2"
+	"$ORAS" cp --no-tty --from-oci-layout "$1" "$2" >&2
+	echo "$2@$("$ORAS" resolve --oci-layout "$1")"
 }
-GWR_CLUSTER_AGENT=$(image gwr-agent 0.1.0 ./cmd/gwr-agent)
-GWR_CLUSTER_HELPER=$(image helper test ./test/e2e/workload/helper)
+ORAS=$(sh scripts/oras.sh "$dir")
+export ORAS
+GWR_CLUSTER_AGENT=$(image ./cmd/gwr-agent 0.1.0)
+GWR_CLUSTER_HELPER=$(image ./test/e2e/workload/helper test)
 go build -o "$dir/gwr" ./cmd/gwr
 GWR_CLUSTER_GWR=$dir/gwr GWR_CLUSTER_KUBECONFIG=$dir/kubeconfig GWR_CLUSTER_SA_KEY=$dir/sa.pub
 export GWR_CLUSTER_AGENT GWR_CLUSTER_HELPER GWR_CLUSTER_GWR GWR_CLUSTER_KUBECONFIG GWR_CLUSTER_SA_KEY

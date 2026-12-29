@@ -118,7 +118,7 @@ Rules:
 
 - **Allowed licenses** for dependencies: Apache 2.0, BSD 2-clause and 3-clause, MIT, ISC and MPL 2.0. Anything else needs a decision. The Vault API module is under MPL 2.0, which permits linking unchanged files into a program under another license (assessed).
 - **CI checks the list (F-03).** A job reads the license of every module that a binary links and fails on one that is not allowed.
-- **Releases carry the notices (F-02).** Each binary archive and each image contains a file with the license texts of the linked modules. The BSD and MIT licenses require their text to accompany a binary (documented, their texts).
+- **Releases carry the notices (F-02).** Each binary archive and each image contains a file with the license texts of the linked modules. A Wasm module holds the same texts itself (spec 015, Wasm modules). The BSD and MIT licenses require their text to accompany a binary (documented, their texts).
 - **Copied code** goes into `third_party/` with its license and a note of every change.
 - **Test documents** need a license that permits redistribution. BiPRO documents have none and stay out of the repository (spec 010, plan). The W3C test suite for XSD needs the same check before it is stored.
 

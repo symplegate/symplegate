@@ -30,9 +30,10 @@ func TestCatalogUnchanged(t *testing.T) {
 		run("git", "commit", "-q", "--allow-empty", "-m", "x")
 	}
 	// is runs the script and compares the definitions that it names.
+	var arguments []string
 	is := func(what string, want ...string) {
 		t.Helper()
-		out, ok := command("sh", script)
+		out, ok := command("sh", append([]string{script}, arguments...)...)
 		if ok != (len(want) == 0) {
 			t.Errorf("%s: passes: %v\n%s", what, ok, out)
 		}
@@ -83,6 +84,11 @@ func TestCatalogUnchanged(t *testing.T) {
 	// The newest release counts, not the last tag by its text.
 	run("git", "tag", "v0.10.0")
 	is("the next release")
+	arguments = []string{"HEAD", "v0.10.0"}
+	is("the tag that is about to be published", cors, jwt)
+	arguments = []string{"HEAD~3", "v0.11.0"}
+	is("a tag before the newest release", cors, jwt)
+	arguments = nil
 	if err := os.Remove(cors); err != nil {
 		t.Fatal(err)
 	}

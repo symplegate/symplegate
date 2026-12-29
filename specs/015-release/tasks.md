@@ -6,32 +6,34 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 
 - [x] `gwr --version` (spec 001 first) and `gwr-agent --version` (spec 004 first)
 - [x] One place for the flags of a release build; `make build` uses it
-- [x] Test: two clones in two directories give the same module and binaries (criterion 3); the archives follow with `scripts/release-gwr.sh`
+- [x] Test: two clones in two directories give the same module, image and archives (criterion 3)
 - [x] `make release-test`, and its step in the CI job `smoke`
 
 ## Wasm modules
 
-- [ ] `scripts/oras-release.txt` and the download with its checksum, as for cosign
-- [ ] `scripts/release-module.sh`: build, push with the date of the commit, same tag with another digest fails (criteria 1 and 2)
+- [x] `scripts/oras-release.txt` and the download with its checksum, as for cosign
+- [x] `scripts/release-module.sh`: build with the date of the commit; the pod test loads this module (criterion 1)
+- [x] `scripts/release-artifact.sh`: push, same tag with another digest fails (criteria 1 and 2)
 
 ## Images
 
-- [ ] `build/gwr-agent/Dockerfile` and `build/validator/Dockerfile`: binary, `LICENSE`, `NOTICE`, the notices of spec 013
-- [ ] Root certificates of the agent; test with an image that holds no certificate files
-- [ ] `scripts/release-image.sh`: index with amd64 and arm64, labels, same tag with another digest fails (criterion 8)
-- [ ] The cluster test of spec 011 builds its images with this script
+- [x] `LICENSE`, `NOTICE` and the notices of third-party code (tasks of spec 013); they go into every image and module
+- [x] Root certificates of the agent; test in the image, which holds no certificate files
+- [x] `scripts/release-image.sh`: index with amd64 and arm64, labels (criterion 8)
+- [x] The cluster test of spec 011 builds its images with this script
 
 ## `gwr`
 
-- [ ] `scripts/release-gwr.sh`: four archives and `checksums.txt` (criterion 7), the same from two clones (criterion 3)
-- [ ] Notes of a release from the catalog and the table of manifest features
+- [x] `scripts/release-gwr.sh`: four archives and `checksums.txt` (criterion 7), the same from two clones (criterion 3)
+- [x] Notes of a release from the catalog and the table of manifest features
+- [ ] Before the second release: the notes say whether the bootstrap has changed since the release before (spec 011)
 
 ## Workflow
 
-- [ ] `scripts/release-check.sh` with its table of tags (criteria 4 and 6)
-- [ ] `scripts/catalog-digests.sh` (criterion 5; the open task of spec 014)
-- [ ] `release.yml`: one job per tag family, a draft release that is published last, actions pinned by commit
-- [ ] The job after a candidate (criterion 9)
+- [x] `scripts/release-check.sh` with its table of tags (criteria 4 and 6)
+- [x] `scripts/catalog-digests.sh` (criterion 5; the open task of spec 014)
+- [x] `release.yml`: a job for modules and validators and one for `gwr`, a draft release that is published last, actions pinned by commit
+- [x] The job after a candidate (criterion 9)
 - [ ] (owner) A ruleset for the tags `v*`, `wasm/*` and `validators/*`
 
 ## The first release

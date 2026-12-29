@@ -23,7 +23,7 @@ Only if the name changes.
 
 ## Files
 
-- [ ] `LICENSE` and `NOTICE`
+- [x] `LICENSE` and `NOTICE` (with spec 015)
 - [ ] `CONTRIBUTING.md` and `SECURITY.md` from `drafts/`; remove `drafts/`
 - [ ] `CODE_OF_CONDUCT.md`
 - [ ] `README.md`: status, license, trademark line, links
@@ -36,7 +36,7 @@ Only if the name changes.
 - [ ] CI job for the licenses of linked modules, with the allowed list
 - [ ] CI job for secrets, with `.gitleaks.toml`
 - [ ] `.github/dependabot.yml`; actions pinned by commit
-- [ ] Script that writes the notices file; the release workflow adds it, `LICENSE` and `NOTICE` to every archive and image (with spec 015)
+- [x] Script that writes the notices file; the release scripts add it, `LICENSE` and `NOTICE` to every archive, image and Wasm module (with spec 015)
 
 ## Release
 
