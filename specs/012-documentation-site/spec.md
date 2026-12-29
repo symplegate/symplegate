@@ -134,7 +134,7 @@ A guide does not explain a concept, and a concept gives no steps. Each links to 
 
 ## Pages
 
-The site has 98 pages. 38 are written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings follows once the registry holds the severity and meaning of every code (spec 001, Validation rules). `gwr-jwt` describes a feature that exists but waits for `catalog/`, the source of its tables. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
+The site has 98 pages. 38 are written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings follows once the registry holds the severity and meaning of every code (spec 001, Validation rules). `gwr-jwt` describes a feature that exists but waits for its tables, which `make site-data` does not write from `catalog/` yet. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
 
 **Documentation / Overview**
 
