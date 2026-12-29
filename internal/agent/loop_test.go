@@ -1499,18 +1499,32 @@ func TestSignature(t *testing.T) {
 			p.synced(digest, 0, false)
 			p.metric(`signature_checks_total{class="state",result="valid"} 1`)
 
+			// It still is after the next restart.
+			p.stop()
+			p.start()
+			p.wait(2 * time.Second)
+			p.runs(first)
+			p.reported("AGENT_REGISTRY")
+			p.synced(digest, 0, false)
+			p.metric(`signature_checks_total{class="state",result="valid"} 1`)
+
 			// Without it the agent believes nothing that lies there.
 			p.stop()
 			parts, err := filepath.Glob(p.root + state.Dir + "/blobs/sha256/*")
 			if err != nil {
 				t.Fatal(err)
 			}
+			removed := 0
 			for _, part := range parts {
 				if data, _ := os.ReadFile(part); strings.Contains(string(data), "dsseEnvelope") {
 					if err := os.Remove(part); err != nil {
 						t.Fatal(err)
 					}
+					removed++
 				}
+			}
+			if removed == 0 {
+				t.Fatal("the state holds no signature")
 			}
 			before := p.files()
 			p.start()
@@ -1523,6 +1537,31 @@ func TestSignature(t *testing.T) {
 			if got := p.changed(before); got != nil {
 				t.Errorf("written: %q", got)
 			}
+		})
+	})
+	// A state that the agent writes after a restart keeps the signature.
+	t.Run("next-slice", func(t *testing.T) {
+		inPod(t, func(p *pod) {
+			p.trust("enforce", key)
+			time.Sleep(24*time.Hour - 30*time.Second)
+			digest := p.push(first, second)
+			p.sign(key, digest)
+			p.start()
+			p.wait(time.Second)
+			p.envoyStarts()
+			p.wait(2 * time.Second)
+			p.synced(digest, 0, true)
+			p.registryGone()
+			p.stop()
+			p.start()
+			p.wait(time.Minute)
+			p.synced(digest, 1, false)
+			p.stop()
+			p.start()
+			p.wait(2 * time.Second)
+			p.reported("AGENT_REGISTRY")
+			p.synced(digest, 1, false)
+			p.runs(second)
 		})
 	})
 	t.Run("warn", func(t *testing.T) {

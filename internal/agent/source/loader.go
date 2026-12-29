@@ -399,12 +399,13 @@ func (l *Loader) signature(ctx context.Context, s source, b *Bundle) *Refusal {
 			return nil
 		case p == nil:
 			l.report.Signature(class, status.Valid)
-			if class == "state" {
-				return nil // the volume has them already, and may be full
-			}
-			for _, n := range []note{notes.manifest, notes.data} {
-				if err := l.blobs.Put(n.digest, files.Bytes(n.content)); err != nil {
-					return l.failed(s, err, "", "", "")
+			// The volume has a kept signature already, and may be full. It
+			// stays a part of the bundle, so the next start finds it again.
+			if class != "state" {
+				for _, n := range []note{notes.manifest, notes.data} {
+					if err := l.blobs.Put(n.digest, files.Bytes(n.content)); err != nil {
+						return l.failed(s, err, "", "", "")
+					}
 				}
 			}
 			l.signed = []string{notes.manifest.digest, notes.data.digest}
