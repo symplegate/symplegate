@@ -251,6 +251,8 @@ func TestChangedLinks(t *testing.T) {
 		{"link outside the inputs to below an input", "s/group.yaml\n", nil, []string{sales, orders}},
 		{"missing path through a link outside the inputs to below an input", "s/gone.yaml\n", nil, allGroups},
 		{"link outside the inputs to a directory below an input", "s\n", nil, allGroups},
+		{"link whose target leads out of another link to an input", "out/group.yaml\n", nil, []string{billing}},
+		{"path through a link whose target reads like itself", "loop/group.yaml\n", nil, nil},
 		{"input through a link with a long name", "groups/sales/gone.yaml\n", long, []string{"sales-through-a-long-link/group.yaml", "sales-through-a-long-link/orders/group.yaml"}},
 		{"platform through a link", "platform/policies/p.yaml\n", linkedPlatform, append(slices.Clone(allGroups), "pl/policies/p.yaml")},
 	} {
@@ -266,6 +268,13 @@ func TestChangedLinks(t *testing.T) {
 			symlink(t, "files", "groups/sales/specs")
 			symlink(t, "sales", "groups/alias")
 			symlink(t, "groups", "linked")
+			// For the system, out is groups/billing, and loop is deep/loop.
+			write(t, "deep/x/y", "")
+			write(t, "deep/loop/group.yaml", "")
+			symlink(t, "deep/x", "x")
+			symlink(t, "x/../loop", "loop")
+			symlink(t, "groups/sales", "gs")
+			symlink(t, "gs/../billing", "out")
 			symlink(t, "groups/sales", "s")
 			symlink(t, "groups/sales", "sales-through-a-long-link")
 			symlink(t, "platform", "pl")

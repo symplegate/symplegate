@@ -1,0 +1,8 @@
+--platform
+platform
+--to
+platform/new/directory
+--policy
+gwr-soap-fault,gwr-ip-allow-list
+--policy
+gwr-jwt

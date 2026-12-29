@@ -1,0 +1,27 @@
+{
+  "catalog": "",
+  "added": [],
+  "findings": [
+    {
+      "code": "CATALOG_MODIFIED",
+      "severity": "warning",
+      "file": "platform/a.yaml",
+      "line": 4,
+      "column": 19,
+      "message": "gwr-jwt@1.0.0 differs from the definition of this version of gwr; a newer version will not have the change"
+    },
+    {
+      "code": "CATALOG_MODIFIED",
+      "severity": "warning",
+      "file": "platform/b.yaml",
+      "line": 15,
+      "column": 19,
+      "message": "gwr-cors@1.0.0 differs from the definition of this version of gwr; a newer version will not have the change"
+    }
+  ],
+  "summary": {
+    "added": 0,
+    "errors": 0,
+    "warnings": 2
+  }
+}

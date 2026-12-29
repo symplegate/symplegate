@@ -1,0 +1,2 @@
+added platform/definitions/gwr-client-contract/1.0.0.yaml
+1 definition added, 0 errors, 0 warnings (catalog of this version of gwr)

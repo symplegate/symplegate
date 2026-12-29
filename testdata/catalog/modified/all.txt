@@ -1,0 +1,4 @@
+added platform/definitions/gwr-size-limit/1.1.0.yaml
+platform/definitions/gwr-header-guard/1.0.0.yaml:4:19: warning CATALOG_MODIFIED gwr-header-guard@1.0.0 differs from the definition of this version of gwr; a newer version will not have the change
+platform/definitions/gwr-size-limit/1.0.0.yaml:4:19: warning CATALOG_MODIFIED gwr-size-limit@1.0.0 differs from the definition of this version of gwr; a newer version will not have the change
+1 definition added, 0 errors, 2 warnings (catalog of this version of gwr)

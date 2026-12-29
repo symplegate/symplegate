@@ -1,0 +1,11 @@
+# From a mirror.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: gwr-client-contract, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema: { type: object, additionalProperties: false }
+  implementation: { type: wasm, image: registry.internal/gateway/policies/gwr-client-contract:1.0.0, digest: sha256:4b1e0000000000000000000000000000000000000000000000000000000000aa }

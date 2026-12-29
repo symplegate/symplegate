@@ -25,6 +25,8 @@ func TestRun(t *testing.T) {
 		{name: "unknown option of a gateway subcommand", args: []string{"gateway", "list", "--group", "x"}, exit: exitUsage, stderr: `gwr: unknown flag: --group`},
 		{name: "unknown option behind an argument of a gateway subcommand", args: []string{"gateway", "list", "x", "--group"}, exit: exitUsage, stderr: `gwr: unknown flag: --group`},
 		{name: "unknown option of gateway", args: []string{"gateway", "--group"}, exit: exitUsage, stderr: `gwr: unknown flag: --group`},
+		{name: "catalog without subcommand", args: []string{"catalog"}, exit: exitOK, stdout: "import"},
+		{name: "unknown catalog subcommand", args: []string{"catalog", "list"}, exit: exitUsage, stderr: `gwr: unknown command "list"`},
 		{name: "schema export without a directory", args: []string{"schema", "export"}, exit: exitUsage, stderr: "gwr: schema export needs the directory to write to"},
 		{name: "schema export with an empty directory", args: []string{"schema", "export", ""}, exit: exitUsage, stderr: "gwr: schema export needs the directory to write to"},
 		{name: "schema export with two directories", args: []string{"schema", "export", "a", "b"}, exit: exitUsage, stderr: `gwr: unexpected argument "b"`},

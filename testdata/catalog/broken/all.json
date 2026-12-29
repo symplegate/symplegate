@@ -1,0 +1,35 @@
+{
+  "catalog": "",
+  "added": [],
+  "findings": [
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/b.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "the file is not valid YAML"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/c.yaml",
+      "line": 3,
+      "column": 11,
+      "message": "anchors are not allowed"
+    },
+    {
+      "code": "LOAD_YAML",
+      "severity": "error",
+      "file": "platform/c.yaml",
+      "line": 4,
+      "column": 7,
+      "message": "aliases are not allowed"
+    }
+  ],
+  "summary": {
+    "added": 0,
+    "errors": 3,
+    "warnings": 0
+  }
+}

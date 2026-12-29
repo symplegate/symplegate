@@ -1,5 +1,6 @@
-// Package outdir writes files into a directory that is new or empty, and
-// removes them again if the command cannot finish (spec 003, Command).
+// Package outdir writes new files into a directory, and removes them again
+// if the command cannot finish (spec 003, Command; spec 014, Where the files
+// go).
 package outdir
 
 import (
@@ -14,6 +15,7 @@ import (
 // Dir is a directory into which a command writes.
 type Dir struct {
 	path string   // without "." and ".."
+	name string   // the path in messages
 	made []string // what this Dir created, in this order
 }
 
@@ -22,7 +24,7 @@ type Dir struct {
 // and ".." are resolved in the text, here as in Write, so that a missing
 // directory in front of ".." does not hide what the path leads to.
 func Check(option, path string) (*Dir, error) {
-	d := &Dir{path: filepath.Clean(path)}
+	d := &Dir{path: filepath.Clean(path), name: filepath.Clean(path)}
 	entries, err := os.ReadDir(d.path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -43,6 +45,10 @@ func Check(option, path string) (*Dir, error) {
 	}
 	return d, nil
 }
+
+// Existing returns a directory that may exist and hold files. Write adds to
+// them and replaces none. Its messages write the directory as name.
+func Existing(path, name string) *Dir { return &Dir{path: filepath.Clean(path), name: name} }
 
 // Within reports whether a path is a directory or lies below it. Neither has
 // to exist. Links are resolved, and names that differ only in the letter
@@ -88,9 +94,8 @@ func resolved(path string) string {
 // Write creates a file below the directory, and the directories that it
 // needs. name has "/" between its segments on every system.
 func (d *Dir) Write(name string, data []byte) error {
-	target := filepath.Join(d.path, filepath.FromSlash(name))
-	if err := d.create(target, data); err != nil {
-		return fmt.Errorf("cannot write %s: %w", filepath.ToSlash(target), reason(err))
+	if err := d.create(filepath.Join(d.path, filepath.FromSlash(name)), data); err != nil {
+		return fmt.Errorf("cannot write %s: %w", filepath.ToSlash(filepath.Join(d.name, name)), reason(err))
 	}
 	return nil
 }

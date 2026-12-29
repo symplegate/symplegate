@@ -1,0 +1,6 @@
+--platform
+platform
+--to
+platform/definitions
+--mirror
+registry.internal:5000/gateway

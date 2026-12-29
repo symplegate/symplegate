@@ -295,6 +295,13 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 		}
 		reports["workload "+r.stem] = string(text)
 	}
+	for _, stem := range catalogRuns(t) {
+		text, err := os.ReadFile(stem + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		reports[stem] = string(text)
+	}
 	for _, text := range reports {
 		codes := map[string]bool{}
 		for _, m := range line.FindAllStringSubmatch(text, -1) {
@@ -322,8 +329,8 @@ var later = []finding.Code{
 	"RULE_VIOLATED", "RULE_FAILED", "RULE_NEEDS_BASE", "EXEMPTION_FORM",
 }
 
-// The codes in the tables of specs 001, 002, 003, 005, 008 and 011 are the
-// codes gwr defines, except those that come later, so a code that a spec
+// The codes in the tables of specs 001, 002, 003, 005, 008, 011 and 014 are
+// the codes gwr defines, except those that come later, so a code that a spec
 // names but no rule reports, or one that gwr reports but no spec lists, fails
 // (acceptance criterion 2 of specs 001 and 002). Each has the severity of its
 // row in the registry, also where spec 007 repeats it, and "error or
@@ -336,7 +343,7 @@ func TestSpecCodesAreDefined(t *testing.T) {
 	for _, spec := range []struct {
 		dir   string
 		codes int
-	}{{"001-resource-model", 57}, {"002-policy-resolution", 32}, {"003-renderer", 14}, {"005-bundle-format", 20}, {"008-api-governance", 11}, {"011-workload", 14}} {
+	}{{"001-resource-model", 57}, {"002-policy-resolution", 32}, {"003-renderer", 14}, {"005-bundle-format", 20}, {"008-api-governance", 11}, {"011-workload", 14}, {"014-catalog-import", 1}} {
 		data, err := os.ReadFile("../../specs/" + spec.dir + "/spec.md")
 		if err != nil {
 			t.Fatal(err)

@@ -1,0 +1,26 @@
+{
+  "catalog": "",
+  "added": [
+    {
+      "name": "gwr-client-contract",
+      "version": "1.0.0",
+      "file": "platform/definitions/gwr-client-contract/1.0.0.yaml"
+    },
+    {
+      "name": "gwr-jwt",
+      "version": "1.0.0",
+      "file": "platform/definitions/gwr-jwt/1.0.0.yaml"
+    },
+    {
+      "name": "gwr-oas-validation",
+      "version": "1.0.0",
+      "file": "platform/definitions/gwr-oas-validation/1.0.0.yaml"
+    }
+  ],
+  "findings": [],
+  "summary": {
+    "added": 3,
+    "errors": 0,
+    "warnings": 0
+  }
+}
