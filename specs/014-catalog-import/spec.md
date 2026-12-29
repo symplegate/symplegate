@@ -86,7 +86,7 @@ The pull request that adds a version states which of the three it is. No test ca
 
 ## What the import copies
 
-The platform **holds** a version if a `PolicyDefinition` with that `metadata.name` and `metadata.version` is among the platform inputs. The file and its place do not matter, because identity comes from the content (spec 001). A definition that the load stage leaves out counts if its identity can be read. One whose `metadata.version` is no version does not count.
+The platform **holds** a version if a `PolicyDefinition` with that `metadata.name` and `metadata.version` is among the platform inputs. The file and its place do not matter, because identity comes from the content (spec 001). A definition that the load stage leaves out counts if its identity can be read. One whose `metadata.version` is no version does not count. Nor does one in a file that belongs to a `--source` inside a platform input (spec 001, Overlapping inputs): the import does not read it.
 
 For each policy of the catalog, or each that `--policy` names:
 
@@ -112,10 +112,11 @@ For each policy of the catalog, or each that `--policy` names:
 `--to <dir>` names the directory. The import writes each definition to `<dir>/<name>/<version>.yaml`, the form of the example arrangement (spec 001). The platform may move the files afterwards.
 
 - **`<dir>` belongs to a platform input.** It is a directory that a `--platform` option names, or lies below one, and no `--source` reaches it with a longer path (spec 001, Overlapping inputs). Otherwise the next `gwr validate` would not read the new files, or would refuse them with `SOURCE_KIND`.
-- **No dot name and no link.** The path from the input to `<dir>` has no segment that starts with `.` and no symbolic link, because `gwr` reads neither (spec 001, Inputs).
+- **No dot name and no link.** The path from the input to `<dir>` has no segment that starts with `.`, no symbolic link and no name that is not UTF-8, because `gwr` reads none of them (spec 001, Inputs). Each segment that exists is written as its directory lists it, also on a file system that ignores letter case.
+- **`<dir>/<name>` follows the same rules** for every policy that the import adds. It must not be a link, for example, or a directory that a `--source` names.
 - **`<dir>` is created** if it does not exist, with the directories between it and the input.
 - **No file is overwritten.** If a file that the import would write exists, the run ends before it writes anything. This happens when a file of that name holds something else; a definition with that identity would not be added.
-- **All or nothing.** The import first decides every file and checks every condition, then writes. If a file cannot be written, it removes what this run wrote, and nothing else.
+- **All or nothing.** The import first decides every file and checks every condition, then writes. If a file cannot be written, it removes what this run wrote, and nothing else. The report comes last. If it cannot be written, the files are removed again (exit code 2).
 - **Content.** A file holds the bytes of the catalog file, with its comments. Only `--mirror` changes them. Files have the mode 0644 and directories 0755, less the umask of the process.
 
 ## Mirror
@@ -127,7 +128,7 @@ The images in the catalog name the release registry. A platform that pulls only 
 | without `--mirror` | `ghcr.io/<organization>/<project>/policies/gwr-client-contract:1.0.0` |
 | `--mirror registry.internal/gateway` | `registry.internal/gateway/policies/gwr-client-contract:1.0.0` |
 
-- **`<prefix>`** has the form of an entry of `bundle.allowedSources` (spec 011): a host with an optional port and an optional path, without tag and digest. A `/` at its end does not count.
+- **`<prefix>`** is a host with an optional port and an optional path, without tag and digest. As in `bundle.repository`, a first segment without a dot or a port is no host, except `localhost`. A `/` at its end does not count.
 - **`digest` stays.** A copy of an image that keeps the manifest keeps the digest (assessed, as in spec 007).
 - **The import copies no image.** The platform fills the mirror before a gateway needs the artifact.
 - **A forgotten `--mirror` shows in the pull request.** A Wasm module from the release registry lies outside `bundle.allowedSources` (`GATEWAY_SOURCE`, spec 011). A new version of a validator definition that keeps its service names another `local.image` than the mirrored version before it (`DEF_SERVICE_IMAGE_CONFLICT`, spec 001).
@@ -140,6 +141,7 @@ The import therefore compares. `CATALOG_MODIFIED` is a warning for every version
 
 - **What counts.** Both documents are compared as parsed values. Comments, formatting and the order of keys do not count. The values of `image` are not compared, because a mirror changes them.
 - **Position:** the value of `metadata.name`, like `POLICY_NAME_RESERVED`.
+- **`--policy` does not matter here.** The warning is about the copies in the repository, not about what this run adds.
 - **A version that the catalog does not hold** is not compared: one from a newer `gwr`, or one that the catalog removed.
 - The warning does not stop the import and does not change the exit code.
 
@@ -158,10 +160,10 @@ platform/policy-definitions/gwr-size-limit/1.0.0.yaml:4:9: warning CATALOG_MODIF
 2 definitions added, 0 errors, 1 warning (catalog of gwr v0.2.0)
 ```
 
-- **Options.** `--platform` and `--to` are required. `--platform` is the input option of spec 001. `--source` is accepted, so that a pipeline can use the same options for every command; its files are not read, and it serves only the check of `--to`. There are no scope options and no positional argument.
+- **Options.** `--platform` and `--to` are required. `--platform` is the input option of spec 001. `--source` is accepted, so that a pipeline can use the same options for every command. Its files are not read, not even those inside a platform input, and `--to` must not belong to it. There are no scope options and no positional argument.
 - **`--policy`** takes names of policies of the catalog, as a comma-separated list or repeated, like `--group`. A name that the catalog of this `gwr` does not hold is an invalid value, and the message lists the names.
 - **`--format`** defaults to `text`. There is no JUnit output: the command tests nothing.
-- **Reading.** The import reads the platform inputs as `gwr validate` does. A `LOAD_YAML` finding in one of them is reported and ends the run with exit code 1, because that file can hold a definition. Nothing is written. No other rule runs: the import is not a check of the configuration.
+- **Reading.** The import reads the platform inputs as `gwr validate` does. A `LOAD_YAML` finding in one of them is reported and ends the run with exit code 1, because that file can hold a definition. Nothing is written. No other rule runs: the import is not a check of the configuration. It therefore cannot tell that a resource uses such a file as data. `gwr validate` then drops the finding (spec 001, Loading and schema, `LOAD_YAML`).
 - **Text output.** One line `added <file>` per written file, sorted by path. Then the findings, as in spec 001. Then the summary: `<n> definitions added, <n> errors, <n> warnings (catalog of gwr v<version>)`, each noun in the singular for 1. A build that is no release writes `catalog of this version of gwr`. A file is written from the working directory, like the `file` of a finding.
 - **JSON output:**
 
@@ -191,9 +193,9 @@ With exit code 2, `gwr` prints one line `gwr: <message>` on standard error and n
 
 1. the command line: an unknown option, a positional argument, then an invalid value in the order `--format`, `--platform`, `--source`, `--to`, `--policy`, `--mirror`. A missing or empty `--to` counts at its place, and so does an empty item of `--policy`, a name with `@` and a name that the catalog does not hold;
 2. the inputs;
-3. `--to`: it fits no platform input, goes through a dot name or a link, or exists and is no directory;
+3. `--to`: it fits no platform input, breaks a rule about its segments (Where the files go), or exists and is no directory;
 4. a file below an input that cannot be read;
-5. if no finding is an error: a file that exists already, then a file or directory that cannot be written.
+5. if no finding is an error: a file that exists already, then a `<dir>/<name>` that breaks a rule of `<dir>`, then a file or directory that cannot be written.
 
 ## Updating a configuration repository
 
@@ -282,7 +284,7 @@ Criteria 3 to 6 run against a test catalog, because the first release holds one 
 
 | Spec | Change | State |
 | --- | --- | --- |
-| concept | C-17, I-07, I-10, open decision 12, Names of Policies, layout of the tool repository, signatures | in this pull request |
+| concept | C-12, C-17, I-07, I-10, open decision 12, Names of Policies, layout of the tool repository, signatures | in this pull request |
 | 002 | `gwr` carries the definitions, but uses only the list of names; the plan no longer says that they are not embedded | in this pull request |
 | 007 | I-10 needs no check; no catalog archive, no `CATALOG_SIGNATURE`, no signer options for the import | in this pull request |
 | 008 | open question 7 points here | in this pull request |
@@ -292,6 +294,8 @@ Criteria 3 to 6 run against a test catalog, because the first release holds one 
 | 010 | its two definitions follow the rules of The catalog: the image in `catalog/` begins with the release prefix instead of `registry.internal/`, and every property has a `description` | open: a CLI session is changing the files of spec 010 |
 
 ## Open questions
+
+The first release does without all four. Each can be added later without a change to the command.
 
 1. **Listing.** Is a command needed that prints the policies and versions of the catalog, e.g. `gwr catalog list`? An import into an empty directory shows them too, and the site has a page for each.
 2. **Rulesets.** Does the import copy the standard rulesets later (spec 008, open question 7)? Proposal: with an option of its own, `--rulesets <dir>`, and only a ruleset whose name the platform does not hold.
