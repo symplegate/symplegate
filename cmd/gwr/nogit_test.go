@@ -15,7 +15,7 @@ import (
 // run gives the result of the golden case. That gwr never starts a program,
 // also by an absolute path, is checked by make guard-imports
 // (scripts/guard-imports.sh) for linux, darwin and windows on amd64 and
-// arm64 and for the binary of make build, and by the trace of the
+// arm64 and for the binary of go install, and by the trace of the
 // test-offline job in CI. The same holds for gwr explain (spec 002,
 // criterion 24) and gwr catalog import (spec 014, criterion 12).
 func TestWithoutGit(t *testing.T) {

@@ -24,6 +24,7 @@ func TestRun(t *testing.T) {
 		"stopped by a signal": {[]string{"--root", t.TempDir()}, env, 0, `"message":"the agent stops"`, ""},
 		"no configuration":    {nil, func(string) string { return "" }, 1, `"code":"AGENT_CONFIG"`, ""},
 		"an unknown flag":     {[]string{"--rot"}, env, 2, "", "flag provided but not defined: -rot"},
+		"the version":         {[]string{"--version"}, env, 0, "gwr-agent (no release)\n", ""},
 		"an argument":         {[]string{"x"}, env, 2, "", `gwr-agent takes no argument, got "x"`},
 	} {
 		t.Run(name, func(t *testing.T) {

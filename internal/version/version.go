@@ -1,4 +1,4 @@
-// Package version names the build of gwr in messages.
+// Package version names the build of gwr and of the agent in messages.
 package version
 
 import (
@@ -11,13 +11,39 @@ import (
 
 // Phrase names this build in a message: "gwr v1.4.0" for a release, "this
 // version of gwr" for any other build. The Go tool chain records the
-// version, of go install …@v1.4.0 as well as of a build from the tagged
-// commit.
+// version of a build from the tagged commit.
 func Phrase() string {
 	if v, ok := Release(); ok {
 		return "gwr v" + v
 	}
 	return "this version of gwr"
+}
+
+// Line is what --version prints for a program: "gwr v1.4.0" for a release, and
+// "gwr (no release)" with the commit for any other build (spec 001, Command).
+func Line(program string) string {
+	info, _ := debug.ReadBuildInfo()
+	return line(program, info)
+}
+
+func line(program string, info *debug.BuildInfo) string {
+	if v, ok := release(info); ok {
+		return program + " v" + v
+	}
+	out := program + " (no release)"
+	if info == nil {
+		return out
+	}
+	// The commit comes before the changes in the settings.
+	for _, s := range info.Settings {
+		switch {
+		case s.Key == "vcs.revision":
+			out += " " + s.Value
+		case s.Key == "vcs.modified" && s.Value == "true":
+			out += " with changes"
+		}
+	}
+	return out
 }
 
 // Release returns the version of the tag that this build was made from,

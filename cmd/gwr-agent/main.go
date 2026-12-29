@@ -24,17 +24,25 @@ func main() {
 }
 
 // run runs the agent until ctx ends and returns the exit code: 0 after a signal,
-// 1 for what the log tells, 2 for a wrong flag.
+// 1 for what the log tells, 2 for a wrong flag or a version that it cannot print.
 func run(ctx context.Context, args []string, env func(string) string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("gwr-agent", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	root := flags.String("root", "", "directory in front of every fixed path, for local runs and tests")
+	show := flags.Bool("version", false, "print the version and exit")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
 	if flags.NArg() > 0 {
 		fmt.Fprintf(stderr, "gwr-agent takes no argument, got %q\n", flags.Arg(0))
 		return 2
+	}
+	if *show {
+		if _, err := fmt.Fprintln(stdout, version.Line("gwr-agent")); err != nil {
+			fmt.Fprintln(stderr, "gwr-agent:", err)
+			return 2
+		}
+		return 0
 	}
 	release, _ := version.Release()
 	err := agent.Run(ctx, agent.Options{

@@ -4,9 +4,10 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 
 ## Builds
 
-- [ ] `gwr --version` (spec 001 first) and `gwr-agent --version` (spec 004 first)
-- [ ] One place for the flags of a release build; `make build` uses it
-- [ ] Test: two clones in two directories give the same module, binaries and archives (criterion 3)
+- [x] `gwr --version` (spec 001 first) and `gwr-agent --version` (spec 004 first)
+- [x] One place for the flags of a release build; `make build` uses it
+- [x] Test: two clones in two directories give the same module and binaries (criterion 3); the archives follow with `scripts/release-gwr.sh`
+- [x] `make release-test`, and its step in the CI job `smoke`
 
 ## Wasm modules
 
@@ -22,7 +23,7 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 
 ## `gwr`
 
-- [ ] `scripts/release-gwr.sh`: four archives and `checksums.txt` (criterion 7)
+- [ ] `scripts/release-gwr.sh`: four archives and `checksums.txt` (criterion 7), the same from two clones (criterion 3)
 - [ ] Notes of a release from the catalog and the table of manifest features
 
 ## Workflow
@@ -30,7 +31,6 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 - [ ] `scripts/release-check.sh` with its table of tags (criteria 4 and 6)
 - [ ] `scripts/catalog-digests.sh` (criterion 5; the open task of spec 014)
 - [ ] `release.yml`: one job per tag family, a draft release that is published last, actions pinned by commit
-- [ ] `make release-test`, and its step in the CI job `smoke`
 - [ ] The job after a candidate (criterion 9)
 - [ ] (owner) A ruleset for the tags `v*`, `wasm/*` and `validators/*`
 
