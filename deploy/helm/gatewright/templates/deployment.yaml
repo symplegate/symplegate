@@ -1,0 +1,44 @@
+{{- $g := .Values.gatewright }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ toYaml $g.name }}
+  labels: {{- include "gatewright.labels" . | nindent 4 }}
+spec:
+  {{- if hasKey $g "replicas" }}
+  replicas: {{ toYaml $g.replicas }}
+  {{- end }}
+  selector:
+    matchLabels: {{- include "gatewright.yaml" (list "gatewright.labels" $g.labels) | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels: {{- include "gatewright.withLabels" (dict "root" . "option" "pod.labels" "value" .Values.pod.labels) | nindent 8 }}
+      {{- with .Values.pod.annotations }}
+      annotations: {{- include "gatewright.yaml" (list "pod.annotations" .) | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "gatewright.yaml" (list "gatewright.pod" $g.pod) | nindent 6 }}
+      {{- with .Values.pod.priorityClassName }}
+      priorityClassName: {{ toYaml . }}
+      {{- end }}
+      {{- with .Values.pod.nodeSelector }}
+      nodeSelector: {{- include "gatewright.yaml" (list "pod.nodeSelector" .) | nindent 8 }}
+      {{- end }}
+      {{- with .Values.pod.tolerations }}
+      tolerations: {{- include "gatewright.yaml" (list "pod.tolerations" .) | nindent 8 }}
+      {{- end }}
+      {{- with .Values.pod.affinity }}
+      affinity: {{- include "gatewright.yaml" (list "pod.affinity" .) | nindent 8 }}
+      {{- end }}
+      {{- with .Values.pod.topologySpreadConstraints }}
+      topologySpreadConstraints: {{- include "gatewright.yaml" (list "pod.topologySpreadConstraints" .) | nindent 8 }}
+      {{- end }}
+      initContainers: {{- include "gatewright.yaml" (list "gatewright.initContainers" $g.initContainers) | nindent 8 }}
+      containers:
+        - name: envoy
+          {{- include "gatewright.yaml" (list "gatewright.envoy" $g.envoy) | nindent 10 }}
+      volumes: {{- include "gatewright.yaml" (list "gatewright.volumes" $g.volumes) | nindent 8 }}

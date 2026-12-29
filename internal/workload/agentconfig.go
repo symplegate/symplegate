@@ -76,7 +76,7 @@ func agentConfig(in Input, drain int64) (string, []part, error) {
 	if err != nil {
 		return "", nil, fmt.Errorf("the configuration of the agent cannot be written: %w", err)
 	}
-	text := string(data)
+	text := visible.Replace(string(data))
 	if _, err := config.Read(text); err != nil {
 		return "", nil, errors.New("the agent would refuse its configuration: " + err.Error())
 	}

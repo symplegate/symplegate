@@ -4,7 +4,7 @@ description: "What works today, what is being built and what is planned."
 weight: 4
 ---
 
-Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry. An agent loads them into Envoy. gwr workload render writes the pod of a gateway for Kubernetes. There is no release. You build gwr from its source, as [Install gwr](/docs/get-started/install/) shows.
+Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry. An agent loads them into Envoy. gwr workload render writes the pod of a gateway for Kubernetes, and a Helm chart installs it. There is no release. You build gwr from its source, as [Install gwr](/docs/get-started/install/) shows.
 
 ## Works today
 
@@ -27,6 +27,10 @@ No command needs Git. Only gwr push needs network access.
 ### Agent
 
 [The agent](/reference/agent/) runs next to Envoy. It loads the bundle of its environment from a registry, checks its signature if its settings require one, and inserts the secrets from Vault, from files or from environment variables. A new bundle or a new secret needs no restart of Envoy. If Envoy refuses a file, the agent goes back to the previous files. The agent also begins the next [time slice](/docs/overview/terms/#time-slice) by itself when a contract or an exemption has expired, or when an API with `afterSunset: gone` has passed its last day.
+
+### Helm chart
+
+[The chart](/reference/helm-chart/) installs a gateway in Kubernetes. It takes the containers from gwr workload render and has options for what your cluster decides, such as the type of the Service.
 
 ### Resources
 

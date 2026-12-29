@@ -4,12 +4,13 @@ description: "Produce the workload of a gateway and install it."
 weight: 9
 ---
 
-Run gwr workload render once per bundle and apply what it writes. The pods then load their bundle from the registry by themselves. Here the gateway `main` runs the bundle `finance` in `prod`.
+Run gwr workload render once per bundle and install what it writes with the [Helm chart](/reference/helm-chart/). The pods then load their bundle from the registry by themselves. Here the gateway `main` runs the bundle `finance` in `prod`.
 
 ## What you need
 
 - A gateway in the platform. See [Define gateways](/docs/guides/platform/gateways/).
 - A cluster with Kubernetes 1.29 or newer. The local services and the agent run as sidecars, which Kubernetes starts by default from 1.29 on.
+- Helm 3 or Helm 4. [Other formats](#other-formats) work without it.
 - A namespace for the gateways. The pods meet the Pod Security Standard `restricted`, so the namespace may enforce it.
 - The bundle in the registry, pushed by your pipeline with [gwr push](/reference/cli/gwr-push/). Until it is there, the pods wait.
 
@@ -39,34 +40,69 @@ gwr gateway list prints the bundles of the environment, one per line:
 
 Render each of them:
 
-{{< output "deploy-kubernetes/kubernetes" >}}
+{{< output "deploy-kubernetes/helm-values" >}}
 
-The report names the overrides that gwr merged. The file holds a ServiceAccount, a Deployment, a Service and a NetworkPolicy, all called `gatewright-main--finance`. They name no namespace.
+The report names the overrides that gwr merged. The file holds everything about the pod: its containers, volumes, names and ports.
 
-### Apply it
+### Install it
+
+The chart lies in the Gatewright repository, which you cloned to build gwr. Here the clone lies next to your configuration:
 
 ```bash
-kubectl apply -n gateways -f gatewright-main--finance.yaml
+helm upgrade --install gatewright-main--finance ../gatewright/deploy/helm/gatewright --namespace gateways -f finance.yaml
 ```
 
+You get a ServiceAccount, a Deployment, a Service and a NetworkPolicy, all called `gatewright-main--finance`.
+
+If several bundles or gateways name the same `kubernetes.serviceAccount`, create that ServiceAccount yourself and set `serviceAccount.create: false` in every release. Helm gives a resource to one release only.
+
 The Deployment takes an old pod away only when a new one is ready. A new pod is ready once the agent has given Envoy the bundle. Point the load balancer at the Service, or at an Ingress that you add, for the hosts of the bundle. `gwr gateway list --format json` with `--source` lists them.
+
+### Set what your cluster decides
+
+Write your options into a second file, such as `options.yaml`:
+
+```yaml
+service:
+  type: LoadBalancer
+podDisruptionBudget:
+  create: true
+```
+
+Run the same command with `-f options.yaml` at its end. [Helm chart](/reference/helm-chart/#options) lists every option. None of them changes a container.
 
 {{% /steps %}}
 
 ## Other formats
 
-The format `kubernetes` suits a pipeline without a chart. The same containers come in three other forms.
+The containers are the same in every format.
+
+### Without Helm
+
+`--format kubernetes` writes the four resources of the chart as plain manifests:
+
+{{< output "deploy-kubernetes/kubernetes" >}}
+
+They name no namespace. Apply them:
+
+```bash
+kubectl apply -n gateways -f gatewright-main--finance.yaml
+```
 
 ### With a chart of your own
 
-`--format helm-values` writes the containers below the key `gatewright`:
-
-{{< output "deploy-kubernetes/helm-values" >}}
-
-Take them over once in the template of the Deployment. An excerpt:
+A chart of yours takes the same values file. Take its keys over once in the template of the Deployment. An excerpt:
 
 ```yaml
 {{- $g := required "pass the values file of gwr workload render" .Values.gatewright }}
+metadata:
+  name: {{ $g.name }}
+spec:
+  selector:
+    matchLabels: {{- toYaml $g.labels | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- toYaml $g.labels | nindent 8 }}
     spec:
       {{- toYaml $g.pod | nindent 6 }}
       initContainers: {{- toYaml $g.initContainers | nindent 8 }}
@@ -76,7 +112,12 @@ Take them over once in the template of the Deployment. An excerpt:
       volumes: {{- toYaml $g.volumes | nindent 8 }}
 ```
 
-Then install the chart with `-f values.yaml`. Helm 3 and 4 give the same pod. Take `replicas` from `gatewright.replicas` if the gateway sets it.
+Then install the chart with `-f finance.yaml`. Helm 3 and 4 give the same pod. Your chart needs four more things from the file:
+
+- `gatewright.pod.serviceAccountName` is the name of the ServiceAccount, which must exist.
+- `gatewright.replicas`, if the gateway sets it, is the number of pods.
+- `gatewright.service.port` is the port of the Service.
+- `gatewright.networkPolicy.ingress` holds the rules of the NetworkPolicy.
 
 ### On a Deployment that you cannot change
 
@@ -92,13 +133,11 @@ patches:
   - path: patch.yaml
 ```
 
-The patch puts the sidecars in front of the init containers that the Deployment has, and replaces image and arguments of Envoy. It also sets `automountServiceAccountToken: false` for the whole pod, so a container of yours that needs a token must mount one itself.
+The patch puts the sidecars in front of the init containers that the Deployment has, and replaces image and arguments of Envoy. It also sets `automountServiceAccountToken: false` for the whole pod, so a container of yours that needs a token must mount one itself. Add the ServiceAccount that the patch names and a NetworkPolicy yourself.
 
 ### With tooling of your own
 
 `--format containers` writes the same map as `helm-values` without the key `gatewright`.
-
-With every format but `kubernetes`, add the NetworkPolicy yourself.
 
 ## Network and metrics
 
@@ -109,7 +148,7 @@ With every format but `kubernetes`, add the NetworkPolicy yourself.
 | 8091, 8092, … | `/metrics` of each local service | the same namespaces |
 | 8082 | the drain of Envoy, for Kubernetes only | no other pod |
 
-The NetworkPolicy of the format `kubernetes` opens the ports this way. The output has no scrape settings, such as annotations, because they depend on your monitoring. See [Monitor with metrics](/docs/guides/operations/metrics/).
+The NetworkPolicy opens the ports this way. The output has no scrape settings, such as annotations, because they depend on your monitoring. See [Monitor with metrics](/docs/guides/operations/metrics/).
 
 ## Memory and CPU
 
@@ -154,4 +193,4 @@ These replace the pods: a change to the gateway, except to `apis`, `bundles`, `l
 
 ## Related pages
 
-{{< next-steps "reference/cli/gwr-workload-render" "docs/concepts/gateways" "docs/guides/operations/status-and-health" >}}
+{{< next-steps "reference/helm-chart" "reference/cli/gwr-workload-render" "docs/concepts/gateways" "docs/guides/operations/status-and-health" >}}

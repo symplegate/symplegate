@@ -59,11 +59,19 @@ All four formats hold the same containers. The bootstrap of Envoy and the [setti
 {{< tabs >}}
 
 {{< tab name="containers" >}}
-A map with `pod`, `initContainers`, `envoy` and `volumes`, and `replicas` if the gateway sets it. `pod` holds the settings of the whole pod: the grace period, the ServiceAccount, `automountServiceAccountToken: false` and the pull Secret. The local services and the agent are init containers that keep running.
+A map with these keys:
+
+- `name` and `labels` are those of the format `kubernetes`. The labels also select the pods.
+- `service.port` is the port of the listener.
+- `networkPolicy.ingress` holds the rules of the NetworkPolicy.
+- `replicas` is there only if the gateway sets it.
+- `pod` holds the settings of the whole pod: the grace period, the ServiceAccount, `automountServiceAccountToken: false` and the pull Secret.
+- `initContainers` are the local services and the agent, which keep running.
+- `envoy` is the main container, and `volumes` are the volumes of the pod.
 {{< /tab >}}
 
 {{< tab name="helm-values" >}}
-The same map below the key `gatewright`, as a values file for a chart of your own. [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/#with-a-chart-of-your-own) shows the lines of the template.
+The same map below the key `gatewright`, as a values file for the [Helm chart](/reference/helm-chart/). For a chart of your own, [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/#with-a-chart-of-your-own) shows the lines of the template.
 {{< /tab >}}
 
 {{< tab name="kustomize-patch" >}}
@@ -71,7 +79,7 @@ A strategic merge patch for a Deployment with the name of the format `kubernetes
 {{< /tab >}}
 
 {{< tab name="kubernetes" >}}
-A ServiceAccount, a Deployment, a Service of type `ClusterIP` for the listener port, and a NetworkPolicy, separated by `---`. They are called `gatewright-<gateway>`, or `gatewright-<gateway>--<bundle>` with `bundles`, and name no namespace.
+A ServiceAccount, a Deployment, a Service of type `ClusterIP` for the listener port, and a NetworkPolicy, separated by `---`. They are called `gatewright-<gateway>`, or `gatewright-<gateway>--<bundle>` with `bundles`, and name no namespace. Only the ServiceAccount takes the name in `kubernetes.serviceAccount`, if that is set.
 {{< /tab >}}
 
 {{< /tabs >}}
@@ -95,4 +103,4 @@ gwr workload render reports the findings of what it reads: the gateway, the over
 
 ## See also
 
-{{< next-steps "docs/guides/platform/deploy-kubernetes" "reference/resources/gateway" "reference/agent" >}}
+{{< next-steps "docs/guides/platform/deploy-kubernetes" "reference/helm-chart" "reference/resources/gateway" "reference/agent" >}}

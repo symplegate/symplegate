@@ -68,9 +68,9 @@ cosign: go-version
 pod: go-version
 	@sh scripts/pod.sh
 
-# Runs what gwr workload render writes in a kind cluster, with the agent, a
-# registry, Vault and stand-ins for the local services (spec 011). It needs
-# Docker.
+# Checks the reference chart and runs what gwr workload render writes in a kind
+# cluster, with the agent, a registry, Vault and stand-ins for the local
+# services (specs 011 and 016). It needs Docker.
 cluster: go-version
 	@sh scripts/cluster.sh
 
@@ -80,7 +80,7 @@ release-test: go-version
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version
-	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Catalog|Explain|GatewayList|Render)?Golden$$' ./cmd/gwr
+	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Catalog|Explain|GatewayList|Render|Workload)?Golden$$' ./cmd/gwr
 	@# They pack what the tests above have written.
 	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(BundleGolden|BundleFindings|PushFindings)$$' ./cmd/gwr
 

@@ -2,12 +2,16 @@ package main
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v4"
 )
 
 // workloadCase enters a copy of a repository of testdata/workload.
@@ -289,5 +293,53 @@ func TestWorkloadFormatsAgree(t *testing.T) {
 	indented := "  " + strings.ReplaceAll(strings.TrimSuffix(outputs["containers"], "\n"), "\n", "\n  ") + "\n"
 	if outputs["helm-values"] != "gatewright:\n"+indented {
 		t.Error("helm-values is not containers below gatewright")
+	}
+
+	// What a chart needs around the pod is that of the format kubernetes
+	// (spec 016, Four more keys).
+	var got struct {
+		Name          string
+		Labels        map[string]string
+		Service       struct{ Port int }
+		NetworkPolicy struct{ Ingress any } `yaml:"networkPolicy"`
+		Replicas      int
+	}
+	if err := yaml.Unmarshal([]byte(outputs["containers"]), &got); err != nil {
+		t.Fatal(err)
+	}
+	type spec struct {
+		Replicas int
+		Ports    []struct{ Port int }
+		Ingress  any
+	}
+	docs := map[string]spec{}
+	for _, text := range strings.Split(outputs["kubernetes"], "\n---\n") {
+		var doc struct {
+			Kind     string
+			Metadata struct {
+				Name   string
+				Labels map[string]string
+			}
+			Spec spec
+		}
+		if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+			t.Fatal(err)
+		}
+		docs[doc.Kind] = doc.Spec
+		if doc.Metadata.Name != got.Name || !maps.Equal(doc.Metadata.Labels, got.Labels) {
+			t.Errorf("%s is called %q with the labels %v, containers has %q and %v", doc.Kind, doc.Metadata.Name, doc.Metadata.Labels, got.Name, got.Labels)
+		}
+	}
+	if len(docs) != 4 || len(got.Labels) != 2 {
+		t.Fatalf("%d resources and the labels %v", len(docs), got.Labels)
+	}
+	if ports := docs["Service"].Ports; len(ports) != 1 || ports[0].Port != got.Service.Port {
+		t.Errorf("the ports of the Service are %v, containers has %d", ports, got.Service.Port)
+	}
+	if rules := docs["NetworkPolicy"].Ingress; rules == nil || !reflect.DeepEqual(rules, got.NetworkPolicy.Ingress) {
+		t.Errorf("the rules of the NetworkPolicy are %v, containers has %v", rules, got.NetworkPolicy.Ingress)
+	}
+	if n := docs["Deployment"].Replicas; n == 0 || n != got.Replicas {
+		t.Errorf("the Deployment has %d replicas, containers %d", n, got.Replicas)
 	}
 }

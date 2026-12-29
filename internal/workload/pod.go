@@ -36,29 +36,28 @@ type Input struct {
 	File func(*source.Node) ([]byte, bool)
 }
 
-// Workload is the pod of a gateway, as the format containers arranges it,
-// and what the other formats need besides.
+// Workload is the pod of a gateway and what the formats need besides.
 type Workload struct {
-	Pod            PodSettings `yaml:"pod"`
-	InitContainers []Container `yaml:"initContainers"`
+	Pod            PodSettings
+	InitContainers []Container
 	// Envoy is the main container, called envoy.
-	Envoy    Container `yaml:"envoy"`
-	Volumes  []Volume  `yaml:"volumes"`
-	Replicas *int64    `yaml:"replicas,omitempty"`
+	Envoy    Container
+	Volumes  []Volume
+	Replicas *int64
 
 	// Name is that of the Kubernetes resources, Instance the same without
 	// gatewright- (spec 011, Output formats).
-	Name     string `yaml:"-"`
-	Instance string `yaml:"-"`
+	Name     string
+	Instance string
 	// Port is the port of the listener, Metrics those of the agent and the
 	// local services, which the monitoring namespaces may reach.
-	Port                 int      `yaml:"-"`
-	Metrics              []int    `yaml:"-"`
-	MonitoringNamespaces []string `yaml:"-"`
+	Port                 int
+	Metrics              []int
+	MonitoringNamespaces []string
 	// Bootstrap and AgentConfig are the values of GWR_ENVOY_BOOTSTRAP and
 	// GWR_AGENT_CONFIG before every $ is doubled.
-	Bootstrap   string `yaml:"-"`
-	AgentConfig string `yaml:"-"`
+	Bootstrap   string
+	AgentConfig string
 	// parts are the values whose text or file goes into AgentConfig.
 	parts []part
 }

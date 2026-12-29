@@ -6,7 +6,7 @@ commands:
   - name: kubernetes
     args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "kubernetes", "-o", "gatewright-main--finance.yaml"]
   - name: helm-values
-    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "helm-values", "-o", "values.yaml"]
+    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "helm-values", "-o", "finance.yaml"]
   - name: kustomize-patch
     args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "kustomize-patch", "-o", "patch.yaml"]
   - name: local
