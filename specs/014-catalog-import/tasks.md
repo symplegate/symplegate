@@ -4,10 +4,10 @@ Work through in order, after the tasks of specs 001 to 003. Tick off each task w
 
 ## Catalog
 
-- [ ] `catalog/catalog.go`: embed `policy-definitions/`, state the release prefix
-- [ ] Test for rules 1 to 6 of The catalog; it replaces the comparison planned in spec 002
-- [ ] The definitions of the adapter policies of spec 003, from its test data, with a `description` for every property
-- [ ] `scripts/catalog-unchanged.sh`, its test and its step in CI
+- [x] `catalog/catalog.go`: embed `policy-definitions/`, state the release prefix
+- [x] Test for rules 1 to 6 of The catalog; it replaces the comparison planned in spec 002
+- [x] The definitions of the adapter policies of spec 003, from its test data, with a `description` for every property
+- [x] `scripts/catalog-unchanged.sh`, its test and its step in CI
 - [ ] The definition of `gwr-client-contract`, once its module is published (The first release)
 
 The definitions of the two validators are tasks of spec 010.
