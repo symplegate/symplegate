@@ -82,7 +82,7 @@ The agent is not a controller: it reads no Gatewright resources, does not talk t
 
 ## Configuration
 
-The workload (`gwr workload render`) passes two environment variables to the agent container. Command-line flags exist only for local runs and tests. The only one is `--root <directory>`: it stands in front of every fixed path (decided, Andreas, 2026-12-28).
+The workload (`gwr workload render`) passes two environment variables to the agent container and no command-line flag. `--root <directory>` is for local runs and tests: it stands in front of every fixed path (decided, Andreas, 2026-12-28). `--version` prints the version and ends the program, as `gwr --version` does (spec 001): `gwr-agent v0.1.0`, or `gwr-agent (no release)` and the commit.
 
 | Variable | Content |
 | --- | --- |
