@@ -34,6 +34,7 @@ package main
 //	    files: [push-receipt.json] # compare a file that it writes
 //	    change:                   # put new.yaml in place before it runs
 //	      groups/billing/group.prod.yaml: new.yaml
+//	    sign: bundle/             # sign the bundle of this layout first
 //
 // An unknown key fails, and so does an argument that YAML reads as anything
 // but a string, such as a date: Hugo might show it in another form. Every
@@ -76,6 +77,12 @@ package main
 // top level of the example. A command with in can name a change too. The
 // shortcode change shows the file in its place.
 //
+// sign names an OCI layout in the directory of a gwr push command, such as
+// bundle/ that gwr bundle wrote. Before the command runs, the test signs the
+// bundle of the layout in the registry of --to, as cosign sign does, with the
+// key in testdata/examples-signing-key.pem. The environment of the example
+// names its public key, so that gwr push --existing finds a valid signature.
+//
 // GWR_UPDATE_GOLDEN=1 writes the .txt files and those of files, and removes
 // the .txt files of commands that no longer exist. make site-data does not
 // run this test.
@@ -97,6 +104,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
+	"github.com/andreaseri/gatewright/internal/bundle/sign/signtest"
 	"github.com/andreaseri/gatewright/internal/registry/registrytest"
 )
 
@@ -131,6 +139,7 @@ type exampleEntry struct {
 	In     string            `yaml:"in"`
 	Files  []string          `yaml:"files"`
 	Change map[string]string `yaml:"change"`
+	Sign   string            `yaml:"sign"`
 }
 
 // exampleCommand is a command of commands.yaml.
@@ -142,6 +151,7 @@ type exampleCommand struct {
 	in     string            // the command in whose files this one starts, or ""
 	files  []string          // the files that it writes and the test compares
 	change map[string]string // path in the copy -> file of the example
+	sign   string            // the layout whose bundle the test signs first, or ""
 }
 
 // fileOutput is the name of the file that holds the file path that command
@@ -242,8 +252,16 @@ func testExample(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var registry *registrytest.Registry
 	if slices.ContainsFunc(commands, func(c exampleCommand) bool { return c.args[0] == "push" }) {
-		serveExampleRegistry(t)
+		registry = serveExampleRegistry(t)
+	}
+	// key signs bundles. The commands change the directory, so it is read here.
+	var key []byte
+	if slices.ContainsFunc(commands, func(c exampleCommand) bool { return c.sign != "" }) {
+		if key, err = os.ReadFile(exampleSigningKey); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// ran holds the commands that ran, and left the files that each command
 	// left once it passed. -run can leave out a command.
@@ -261,6 +279,9 @@ func testExample(t *testing.T, dir string) {
 				if from = left[c.in]; from == "" {
 					t.Fatalf("starts in the files that %s left, but %s failed", c.in, c.in)
 				}
+			}
+			if c.sign != "" {
+				signExample(t, registry, key, from, c)
 			}
 			// before holds what each file of files holds before the run.
 			before := map[string][]byte{}
@@ -368,11 +389,53 @@ const exampleRegistry = "registry.example.com"
 
 // serveExampleRegistry starts an empty registry at exampleRegistry for the
 // commands of one example, in the process, and hides the login of the user.
-func serveExampleRegistry(t *testing.T) {
+func serveExampleRegistry(t *testing.T) *registrytest.Registry {
 	t.Helper()
 	t.Setenv("DOCKER_CONFIG", filepath.Join(t.TempDir(), "none"))
 	net := registrytest.NewNet(t)
-	net.Serve(exampleRegistry+":443", net.Trusted, registrytest.New())
+	registry := registrytest.New()
+	net.Serve(exampleRegistry+":443", net.Trusted, registry)
+	return registry
+}
+
+// exampleSigningKey is the key with which the examples sign bundles.
+const exampleSigningKey = "testdata/examples-signing-key.pem"
+
+// signExample signs the bundle of the layout c.sign in the directory from
+// with key, in the repository that --to of c names, as cosign sign does: a
+// Sigstore bundle as a manifest whose subject is the bundle.
+func signExample(t *testing.T, registry *registrytest.Registry, key []byte, from string, c exampleCommand) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(from, filepath.FromSlash(c.sign), "index.json"))
+	if err != nil {
+		t.Fatalf("sign: %v", err)
+	}
+	var index struct {
+		Manifests []struct {
+			Digest string `json:"digest"`
+		} `json:"manifests"`
+	}
+	if err := json.Unmarshal(data, &index); err != nil || len(index.Manifests) != 1 {
+		t.Fatalf("sign: %s holds no layout with one bundle: %v", c.sign, err)
+	}
+	digest := index.Manifests[0].Digest
+	repository := strings.TrimPrefix(c.to(), exampleRegistry+"/")
+	signature := signtest.ParseKey(t, key).Sign(t, digest)
+	registry.PutBlob(repository, []byte(signature))
+	registry.Put(repository, "", "application/vnd.oci.image.manifest.v1+json", []byte(signtest.Manifest(digest, signature, "")))
+}
+
+// to returns the value of --to of a command, or "".
+func (c exampleCommand) to() string {
+	for i, a := range c.args {
+		if value, ok := strings.CutPrefix(a, "--to="); ok {
+			return value
+		}
+		if a == "--to" && i+1 < len(c.args) {
+			return c.args[i+1]
+		}
+	}
+	return ""
 }
 
 // readExampleCommands reads commands.yaml of an example and checks what it
@@ -426,13 +489,16 @@ func readExampleCommands(t *testing.T, dir string) []exampleCommand {
 			args = append(args, a.Value)
 		}
 		commands = append(commands, exampleCommand{
-			name: c.Name, args: args, exit: c.Exit, stdin: c.Stdin, in: c.In, files: c.Files, change: c.Change,
+			name: c.Name, args: args, exit: c.Exit, stdin: c.Stdin, in: c.In, files: c.Files, change: c.Change, sign: c.Sign,
 		})
 	}
 	if problem := chainProblem(commands); problem != "" {
 		t.Fatal("commands.yaml: " + problem)
 	}
 	for _, c := range commands {
+		if c.sign != "" && (c.args[0] != "push" || !strings.HasPrefix(c.to(), exampleRegistry+"/") || !fs.ValidPath(strings.TrimSuffix(c.sign, "/"))) {
+			t.Fatalf("commands.yaml: %s has sign %q: want a gwr push to %s and the path of a layout in its directory", c.name, c.sign, exampleRegistry)
+		}
 		if len(c.files) > 0 && acceptsNow(c.args) && !namesNow(c.args) {
 			t.Fatalf("commands.yaml: the files that %s writes depend on the date: add --now to its args", c.name)
 		}
@@ -832,6 +898,40 @@ func TestChangeProblem(t *testing.T) {
 		got := changeProblem(tt.commands, tt.c, validateInputs(tt.commands))
 		if (tt.want == "") != (got == "") || !strings.Contains(got, tt.want) {
 			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestExampleTo(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"push", "bundle/", "--to", "registry.example.com/a"}, "registry.example.com/a"},
+		{[]string{"push", "--to=registry.example.com/b", "bundle/"}, "registry.example.com/b"},
+		{[]string{"push", "bundle/", "--to"}, ""},
+		{[]string{"push", "bundle/"}, ""},
+	} {
+		if got := (exampleCommand{args: tt.args}).to(); got != tt.want {
+			t.Errorf("%q: got %q, want %q", tt.args, got, tt.want)
+		}
+	}
+}
+
+func TestExampleSigningKey(t *testing.T) {
+	data, err := os.ReadFile(exampleSigningKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed := filepath.Join(examplesRoot, "gwr-push-signed", "platform", "environments", "prod.yaml")
+	env, err := os.ReadFile(signed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := signtest.ParseKey(t, data).Public(t)
+	for _, line := range strings.Split(strings.TrimSpace(public), "\n") {
+		if !strings.Contains(string(env), line) {
+			t.Fatalf("%s does not hold the public key of %s:\n%s", signed, exampleSigningKey, public)
 		}
 	}
 }

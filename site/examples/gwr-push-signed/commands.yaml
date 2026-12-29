@@ -16,3 +16,7 @@ commands:
   - name: existing
     args: ["push", "--existing", "prod-3f2c1ab9e0d4", "--to", "registry.example.com/gateway/bundles/main", "--platform", "platform/"]
     exit: 1
+  - name: existing-signed
+    args: ["push", "--existing", "prod-3f2c1ab9e0d4", "--to", "registry.example.com/gateway/bundles/main", "--platform", "platform/"]
+    in: hold
+    sign: bundle/

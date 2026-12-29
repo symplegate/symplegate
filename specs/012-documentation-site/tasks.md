@@ -36,6 +36,7 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 - [x] Test that runs the commands and compares the outputs
 - [x] Commands in the files of an earlier one, and a registry for `gwr push`
 - [x] Files that a command writes, and changes before a command; shortcodes `written` and `change`
+- [x] Signing a bundle before a command, with a key for the examples only
 
 ## Workflow
 
