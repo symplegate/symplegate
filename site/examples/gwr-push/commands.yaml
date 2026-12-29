@@ -9,6 +9,7 @@ commands:
   - name: push
     args: ["push", "bundle/", "--to", "registry.example.com/gateway/bundles/main"]
     in: bundle
+    files: ["push-receipt.json"]
   - name: push-again
     args: ["push", "bundle/", "--to", "registry.example.com/gateway/bundles/main"]
     in: bundle

@@ -20,3 +20,15 @@ commands:
     args: ["bundle", "out/", "--revision", "3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2", "-o", "bundle/"]
     exit: 2
     in: bundle
+  - name: unlisted
+    args: ["bundle", "out/", "--revision", "3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2", "-o", "bundle/"]
+    exit: 1
+    in: render
+    change:
+      out/.DS_Store: ds-store
+  - name: edited
+    args: ["bundle", "out/", "--revision", "3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2", "-o", "bundle/"]
+    exit: 1
+    in: render
+    change:
+      out/envoy/rds/billing.yaml: billing-edited.yaml

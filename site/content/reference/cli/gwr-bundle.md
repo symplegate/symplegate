@@ -40,6 +40,18 @@ gwr bundle writes only into a directory that is empty or does not exist. Here `b
 
 Remove the old layout, or name another directory.
 
+### Pack the directory as gwr render wrote it
+
+gwr bundle refuses a file that the manifest does not list. The Finder of macOS writes `.DS_Store` into a directory that you open:
+
+{{< output "gwr-bundle/unlisted" >}}
+
+A file that someone edited after gwr render no longer has the SHA-256 that the manifest gives it. Here someone edited `out/envoy/rds/billing.yaml` by hand:
+
+{{< output "gwr-bundle/edited" >}}
+
+Render again into an empty directory, and pass the directory from job to job as it is. [Checks](#checks) lists every code.
+
 ## Inputs
 
 The one argument is the directory that gwr render wrote. It must hold the manifest `bundle.json`, which gwr render writes last. gwr bundle needs nothing else: the gateway, the bundle, the environment and the [reference date](/docs/overview/terms/#reference-date) stand in the manifest.

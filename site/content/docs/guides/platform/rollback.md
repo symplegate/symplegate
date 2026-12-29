@@ -6,9 +6,9 @@ weight: 11
 
 Move the [tag](/docs/overview/terms/#tag) of an environment back to the [bundle](/docs/overview/terms/#bundle) that it named before. The gateway runs the previous version within a minute, and nothing is rendered again.
 
-Here the pipeline delivered two commits to the gateway `main` in `prod`. The second, `8d41c07b`, sends the requests of the API `invoices` in `prod` to a new backend:
+Here the pipeline delivered two commits to the gateway `main` in `prod`. The second, `8d41c07b`, sends the requests of the API `invoices` in `prod` to a new backend. It changes one file:
 
-{{< example "rollback/8d41c07b/groups/billing/group.prod.yaml" >}}
+{{< change "rollback/render-8d41c07b/groups/billing/group.prod.yaml" >}}
 
 The new backend fails, and so do the requests of `orders-app`. You return to the bundle of the commit before, `3f2c1ab9`, and revert the change in Git afterwards.
 
@@ -53,7 +53,7 @@ Two other places name the tag:
 
 The last push wins. Wait until no run of your pipeline delivers to `prod`. A run that ends after your command moves the tag again.
 
-Then name the immutable tag with `--existing`. On this page both commits lie side by side, in the directories `3f2c1ab9/` and `8d41c07b/`, so `--platform` names `8d41c07b/platform/`. In your checkout it is `platform/`:
+Then name the immutable tag with `--existing`:
 
 {{< output "rollback/rollback" >}}
 
