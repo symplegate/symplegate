@@ -29,9 +29,13 @@ Name the policies that you want with `--policy`, and the directory for them with
 
 {{< output "policy-catalog/import" >}}
 
-Without `--policy`, gwr imports every policy of the catalog. The catalog does not hold `gwr-client-contract`. [Write its definition](/docs/guides/custom-policies/policy-definition/) yourself. `gwr-contract-rate-limit` needs the client that this policy identifies, so without the definition gwr validate warns with [`DEF_FACT_UNPROVIDED`](/reference/findings/#DEF_FACT_UNPROVIDED).
+Without `--policy`, gwr imports every policy of the catalog.
 
-If your gateways pull images only from your own registry, add `--mirror` with its name. gwr then writes your registry into each definition that names an image. A policy that uses a built-in filter names none. See [gwr catalog import](/reference/cli/gwr-catalog-import/#options).
+`gwr-contract-rate-limit` needs the client that `gwr-client-contract` identifies, so import both. Otherwise gwr validate warns with [`DEF_FACT_UNPROVIDED`](/reference/findings/#DEF_FACT_UNPROVIDED).
+
+`gwr-client-contract` runs as a Wasm module, which the agent loads from the repository that the definition names. Add `ghcr.io/andreaseri/gatewright/policies` to `bundle.allowedSources` of each [gateway](/reference/resources/gateway/) that uses the policy. Otherwise gwr validate reports [`GATEWAY_SOURCE`](/reference/findings/#GATEWAY_SOURCE).
+
+If your gateways pull images only from your own registry, add `--mirror` with its name. gwr then writes your registry into each definition that names an image, and `bundle.allowedSources` needs that name too. A policy that uses a built-in filter names none. See [gwr catalog import](/reference/cli/gwr-catalog-import/#options).
 
 ### Check the configuration
 

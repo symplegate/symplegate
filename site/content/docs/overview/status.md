@@ -55,7 +55,7 @@ gwr render renders these standard policies:
 | `gwr-access-log` | Writes one log line per request, with selected headers. |
 | `gwr-soap-fault` | Turns every error response into a valid SOAP fault. |
 
-gwr carries the definitions of these policies, except that of `gwr-client-contract`. [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/) brings them into your repository. Your platform team writes the definition of `gwr-client-contract` itself, as [Write a policy definition](/docs/guides/custom-policies/policy-definition/) shows.
+gwr carries the definitions of these policies. [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/) brings them into your repository. The definition of `gwr-client-contract` names a candidate of its Wasm module, `1.0.0-rc.1`. The module is not public yet, so a gateway needs a login for its registry. The first release changes this definition under the same version. Delete your copy then and import again.
 
 gwr render also renders custom policies, built as a Wasm module or as a service next to Envoy (see [Choose how to build a policy](/docs/guides/custom-policies/choose/)). It renders timeouts, retries, rewrites and redirects as well, from a definition of your own. No standard policy offers them yet.
 
@@ -63,7 +63,7 @@ gwr render also renders custom policies, built as a Wasm module or as a service 
 
 - **Signatures without a key,** made with the identity of your pipeline.
 - **Request validation.** `gwr-oas-validation` checks requests against the OpenAPI document of an API. `gwr-wsdl-validation` checks SOAP messages against the WSDL of an API, also those with MTOM attachments. Each runs as a service next to Envoy.
-- **The rest of the policy catalog.** The definition of `gwr-client-contract`, and a page for each standard policy.
+- **A page for each standard policy.**
 - **Health checks in the images.** Docker Compose needs an image that checks its own health. Until the images of Gatewright do, the Compose file runs only with images that you build with a `HEALTHCHECK`.
 - **A first release** of gwr.
 

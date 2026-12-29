@@ -165,7 +165,7 @@ One workflow, `release.yml`, starts for a tag of one of the three forms. Its ste
 - **Rights.** The workflow may write packages and releases and read the runs of `ci` (`packages: write`, `contents: write`, `actions: read`), and nothing else. Only the job for `gwr` may write releases. It reads no secret other than the token of its run. Its actions are pinned by commit (spec 013), and it reads no cache, because the other workflows can write one.
 - **Order inside a run.** Everything is built before the first push. The GitHub release is created as a draft and published last, so a failed run leaves no release that looks complete.
 - **A run can be repeated.** It replaces a draft that an earlier run has left. A published release stays as it is: the run passes if the release has the same archives, and fails otherwise. A run that is repeated late does not make an older version the latest release.
-- **Who may tag** is a setting of the repository: a ruleset lets only maintainers create tags of the three forms, and lets nobody move or delete one.
+- **Who may tag** is a setting of the repository: a ruleset lets only maintainers create tags of the three forms, and lets nobody move or delete one. GitHub offers rulesets for a private repository only in a paid plan (tested: its API refuses one). Until the repository is public, everyone with write access can set and move a tag.
 - **Signatures** are further steps of this workflow, after the push and before the release is published (spec 007, V1).
 
 ## Candidates

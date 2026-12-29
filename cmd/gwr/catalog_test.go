@@ -416,8 +416,7 @@ func TestCatalogUnreadable(t *testing.T) {
 }
 
 // The sample of the site passes with the imported definitions in place of its
-// own (spec 014, acceptance criterion 2). It keeps its own
-// gwr-client-contract until the catalog has one.
+// own (spec 014, acceptance criterion 2).
 func TestCatalogSample(t *testing.T) {
 	enter(t, "../../site/examples/sample")
 	own, err := filepath.Glob("platform/policy-definitions/gwr-*")
@@ -425,10 +424,8 @@ func TestCatalogSample(t *testing.T) {
 		t.Fatalf("the sample has no definitions: %v", err)
 	}
 	for _, dir := range own {
-		if filepath.Base(dir) != "gwr-client-contract" {
-			if err := os.RemoveAll(dir); err != nil {
-				t.Fatal(err)
-			}
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if exit, out := gwrRun(t, "", "catalog", "import", "--platform", "platform/", "--to", "platform/policy-definitions"); exit != exitOK {
@@ -440,7 +437,8 @@ func TestCatalogSample(t *testing.T) {
 }
 
 // The adapters take the definitions of the catalog: with them in place of its
-// own, a repository that uses every one of them renders the same files.
+// own, a repository renders the same files. TestCatalogClientContract covers
+// the policies that this one does not use.
 func TestCatalogRenders(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join(renderRoot, "all-adapters"))
 	if err != nil {
@@ -482,5 +480,65 @@ func TestCatalogRenders(t *testing.T) {
 	}
 	if len(want) == 0 || len(got) != len(want) {
 		t.Errorf("%d files, want %d", len(got), len(want))
+	}
+}
+
+// The module of gwr-client-contract gets from the definition of the catalog
+// what it gets from that of the render case: the same document, with the ID
+// header and the hashes of the secrets. A binding can forbid the same
+// capabilities.
+func TestCatalogClientContract(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join(renderRoot, "custom-policies"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	enter(t, filepath.Join(root, "repo"))
+	const own = "platform/policy-definitions/gwr.yaml"
+	text, err := os.ReadFile(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const capabilities = "\n    capabilities: [can-reject, modifies-headers, reads-secrets]\n"
+	names := []string{"gwr-client-contract", "gwr-contract-rate-limit"}
+	var kept []string
+	for _, doc := range strings.Split(string(text), "\n---\n") {
+		if !slices.ContainsFunc(names, func(n string) bool { return strings.Contains(doc, "{ name: "+n+",") }) {
+			kept = append(kept, doc)
+		} else if strings.Contains(doc, names[0]) && !strings.Contains(doc, capabilities) {
+			t.Errorf("the case gives %s other capabilities than%s", names[0], capabilities)
+		}
+	}
+	write(t, own, strings.Join(kept, "\n---\n"))
+	if exit, out := gwrRun(t, "", "catalog", "import", "--platform", "platform", "--to", "platform/catalog", "--mirror", "registry.internal/gateway", "--policy", strings.Join(names, ",")); exit != exitOK || !strings.Contains(out, "\n2 definitions added, ") {
+		t.Fatalf("exit code %d\n%s", exit, out)
+	}
+	definition, err := os.ReadFile("platform/catalog/gwr-client-contract/1.0.0.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(definition), capabilities) {
+		t.Errorf("the catalog gives %s other capabilities than%s", names[0], capabilities)
+	}
+	if exit, out := gwrRun(t, "", "render", "--platform", "platform", "--source", "groups", "--gateway", "main", "--env", "prod", "--now", goldenNow, "-o", "out"); exit != exitOK {
+		t.Fatalf("exit code %d\n%s", exit, out)
+	}
+	documents := func(file string) (out []string) {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for line := range strings.Lines(string(text)) {
+			if strings.Contains(line, "secretHashes") {
+				out = append(out, line)
+			}
+		}
+		return out
+	}
+	got, want := documents("out/envoy/rds/billing.yaml"), documents(filepath.Join(root, "prod.out/envoy/rds/billing.yaml"))
+	for i := range want {
+		want[i] = strings.ReplaceAll(want[i], "gwr-client-contract@1.3.0", "gwr-client-contract@1.0.0")
+	}
+	if len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }

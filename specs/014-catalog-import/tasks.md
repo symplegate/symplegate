@@ -8,7 +8,7 @@ Work through in order, after the tasks of specs 001 to 003. Tick off each task w
 - [x] Test for rules 1 to 6 of The catalog; it replaces the comparison planned in spec 002
 - [x] The definitions of the adapter policies of spec 003, from its test data, with a `description` for every property
 - [x] `scripts/catalog-unchanged.sh`, its test and its step in CI
-- [ ] The definition of `gwr-client-contract`, once its module is published (The first release; the module is published by the workflow of spec 015)
+- [x] The definition of `gwr-client-contract`, once its module is published (The first release; the module is published by the workflow of spec 015)
 
 The definitions of the two validators are tasks of spec 010.
 
@@ -25,7 +25,7 @@ The definitions of the two validators are tasks of spec 010.
 - [x] Golden cases for acceptance criteria 1 to 13
 - [x] Test with the embedded catalog (criterion 14)
 - [x] Check of the digests in the release workflow (The first release; `scripts/catalog-digests.sh` of spec 015)
-- [ ] Set status in `spec.md` to "implemented", once the open task above is done
+- [x] Set status in `spec.md` to "implemented", once the open task above is done
 
 ## Documentation
 
