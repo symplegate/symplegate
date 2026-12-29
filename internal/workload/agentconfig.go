@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,7 +40,17 @@ func agentConfig(in Input, drain int64) (string, []part, error) {
 		c.Bundle.Name = g.BundleName
 		repository += "/" + g.BundleName
 	}
-	c.Bundle.Repository = repository
+	if in.compose().Layout.Set() {
+		_, name := layout(in)
+		c.Bundle.Layout = bundlePath + "/" + name
+	} else {
+		c.Bundle.Repository = repository
+	}
+	if in.Compose {
+		// Nothing drains Envoy there, and on Linux every process of the
+		// machine reaches the ports of a container at its address.
+		c.DrainListen = "127.0.0.1:" + strconv.Itoa(drainPort)
+	}
 	a := g.Agent.V
 	var err error
 	if c.Bundle.PollInterval, err = interval(a.PollInterval, "30s"); err != nil {
@@ -49,7 +60,7 @@ func agentConfig(in Input, drain int64) (string, []part, error) {
 		return "", nil, err
 	}
 	var parts []part
-	if k := g.Kubernetes.V; k != nil && k.RegistrySecret.Set() {
+	if in.kubernetes().RegistrySecret.Set() || in.compose().RegistryAuthFile.Set() {
 		c.Registry.AuthFile = authFile
 	}
 	c.Registry.AllowedSources = []string{repository}
@@ -76,7 +87,7 @@ func agentConfig(in Input, drain int64) (string, []part, error) {
 	if err != nil {
 		return "", nil, fmt.Errorf("the configuration of the agent cannot be written: %w", err)
 	}
-	text := string(data)
+	text := visible.Replace(string(data))
 	if _, err := config.Read(text); err != nil {
 		return "", nil, errors.New("the agent would refuse its configuration: " + err.Error())
 	}

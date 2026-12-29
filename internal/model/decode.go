@@ -389,5 +389,13 @@ func decodeGateway(h Header, spec cursor) *Gateway {
 				MonitoringNamespaces: strs(c.field("monitoringNamespaces")),
 			}
 		}),
+		Compose: object(spec.field("compose"), func(c cursor) *Compose {
+			return &Compose{
+				Layout:               str(c.field("layout")),
+				CredentialsEnvFile:   str(c.field("credentialsEnvFile")),
+				CredentialsDirectory: str(c.field("credentialsDirectory")),
+				RegistryAuthFile:     str(c.field("registryAuthFile")),
+			}
+		}),
 	}
 }

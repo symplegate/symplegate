@@ -12,7 +12,8 @@ internal/workload/
   bootstrap.go         # Envoy bootstrap from go-control-plane types, overload manager, arguments
   agentconfig.go       # fills the configuration type of the agent
   names.go             # short names, quantities, escaping of "$", size of a variable
-  format.go            # the four output formats
+  format.go            # the five output formats
+  compose.go           # the format compose (spec 016)
 internal/validate/workload.go # which findings count, WORKLOAD_SECRET_STORE and WORKLOAD_ENV_SIZE, the overrides for the summary
 cmd/gwr/workload.go    # cobra command "workload" with the subcommand "render", -o
 cmd/gwr/gateway.go     # cobra command "gateway" with the subcommand "list"
@@ -39,7 +40,7 @@ The output uses about 40 fields of the Kubernetes API. `k8s.io/api` would add a 
 
 ## Formats
 
-All formats get the same `Pod` value and only arrange it. The test for acceptance criterion 2 renders all of them, applies Helm and Kustomize and compares the resulting pod specs after sorting their maps.
+The formats for Kubernetes get the same `Pod` value and only arrange it. `compose` gets one built for it, with other volumes for the bundle and the credentials (spec 016). The test for acceptance criterion 2 renders the formats for Kubernetes, applies Helm and Kustomize and compares the resulting pod specs after sorting their maps.
 
 - `kustomize-patch` is a strategic merge patch. Lists with a merge key (`containers`, `initContainers`, `volumes`, `volumeMounts`) merge by name, `args` is replaced. No JSON patch is needed (tested).
 - `helm-values` contains no template syntax. Values are inserted with `toYaml`, so they are not evaluated again by Helm.
@@ -53,7 +54,7 @@ All formats get the same `Pod` value and only arrange it. The test for acceptanc
 
 ## Testing
 
-- **Golden tests:** `testdata/workload/<case>/repo/` holds the inputs, `<run>.args` the arguments of a run besides `--platform`, `--source` and `--format`. `<run>.err` is standard error, the same for every format, and `<run>.<format>.yaml` standard output, missing after an error.
+- **Golden tests:** `testdata/workload/<case>/repo/` holds the inputs, `<run>.args` the arguments of a run besides `--platform`, `--source` and `--format`. `<run>.err` is standard error, the same for every format, `<run>.compose.err` that of `compose` if it differs, and `<run>.<format>.yaml` standard output, missing after an error.
 - **Property test:** for generated strings with `$`, parentheses and quotes, a small reimplementation of the Kubernetes expansion gives back the original.
 - **Independence test:** acceptance criterion 15, with a new API, contract and policy in a group, a group with errors and a `--source` that does not exist.
 - **Cluster tests** (`kind`, native sidecars, a CNI that enforces network policies): acceptance criteria 2 to 7, 11, 12 and 16 to 19, the gateways in a namespace that enforces the Pod Security Standard `restricted`. `make cluster` runs them (`scripts/cluster.sh`, tools pinned in `scripts/cluster-tools.txt`), in CI as a step of the job `pod`. The cluster has a kubeconfig of its own and pulls the images from a registry on the machine. The image of the agent is built as for a release (spec 015, Images).

@@ -1,4 +1,15 @@
 gatewright:
+  name: gatewright-main--sales
+  labels:
+    app.kubernetes.io/instance: main--sales
+    app.kubernetes.io/name: gatewright
+  service:
+    port: 8080
+  networkPolicy:
+    ingress:
+    - ports:
+      - port: 8080
+  replicas: 2
   pod:
     terminationGracePeriodSeconds: 45
     serviceAccountName: gatewright-main--sales
@@ -133,4 +144,3 @@ gatewright:
       - serviceAccountToken:
           path: token
           expirationSeconds: 3600
-  replicas: 2

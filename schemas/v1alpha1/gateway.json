@@ -146,6 +146,17 @@
               "items": { "$ref": "group.json#/$defs/name" }
             }
           }
+        },
+        "compose": {
+          "description": "Settings that only a workload with Docker Compose needs: paths on the machine that runs the containers. gwr reads none of them. A relative path starts at the directory of the Compose file.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "layout": { "description": "The directory with the bundle as an OCI image layout, such as bundles/main; with bundles, the name of each bundle is appended. Without it the agent loads the bundle from bundle.repository.", "$ref": "#/$defs/layoutPath" },
+            "credentialsEnvFile": { "description": "The file with the variables of a secret store of type env, one per line.", "$ref": "#/$defs/machinePath" },
+            "credentialsDirectory": { "description": "The directory with the credentials of a secret store of type file. The agent finds it at the pathPrefix of the store.", "$ref": "#/$defs/machinePath" },
+            "registryAuthFile": { "description": "A file in the form of a Docker config.json with the agent's login to the registry.", "$ref": "#/$defs/machinePath" }
+          }
         }
       }
     },
@@ -206,6 +217,19 @@
       "description": "A whole number with s, m or h, at most 24h. Envoy and Kubernetes take whole seconds, so ms is not allowed.",
       "type": "string",
       "pattern": "^0*(?:(?:0|[1-9][0-9]{0,3}|[1-7][0-9]{4}|8[0-5][0-9]{3}|86[0-3][0-9]{2}|86400)s|(?:0|[1-9][0-9]{0,2}|1[0-3][0-9]{2}|14[0-3][0-9]|1440)m|(?:[0-9]|1[0-9]|2[0-4])h)$"
+    },
+    "machinePath": {
+      "description": "A path on the machine that runs the containers, without control characters.",
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+    },
+    "layoutPath": {
+      "description": "A path on the machine whose last segment is a name, because the agent reads the layout under this name. A backslash is not allowed, so that it never hides a separator.",
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^(?:[^\\x00-\\x1f\\x7f-\\x9f\\\\]*/)?[^\\x00-\\x1f\\x7f-\\x9f\\\\/]+$",
+      "not": { "pattern": "(?:^|/)\\.{1,2}$" }
     },
     "volume": {
       "description": "One Kubernetes volume source of a kind that the Pod Security Standard restricted allows. gwr does not check what stands below its key.",

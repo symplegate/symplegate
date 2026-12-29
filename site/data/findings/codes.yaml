@@ -401,4 +401,4 @@
   meaning: '`GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` does not fit into the 128 KiB that Linux takes for an environment variable.'
 - code: WORKLOAD_SECRET_STORE
   severity: error
-  meaning: 'A pod cannot use the secret store of the environment: `env` is for local runs, and `file` needs `kubernetes.credentialsVolume` in the gateway.'
+  meaning: The agent cannot use the secret store of the environment. In a pod, `env` does not work and `file` needs `kubernetes.credentialsVolume` in the gateway. With Docker Compose, `vault` does not work and `file` needs `compose.credentialsDirectory`.

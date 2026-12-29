@@ -1223,7 +1223,8 @@ Rejected alternatives: a list of groups alone puts all APIs of a group on the sa
 
 ```text
 gwr workload render --gateway main --env prod --format <format>
-  containers        initContainers (validators, agent), volumes, the Envoy container, settings of the pod
+  containers        initContainers (validators, agent), volumes, the Envoy container, settings of the pod,
+                    and the names, labels, port and network rules around it
   helm-values       the same fragment as a values file, for the reference chart or a chart of your own
   kustomize-patch   patch for an existing Deployment
   kubernetes        ServiceAccount, Deployment, Service and NetworkPolicy
@@ -1248,11 +1249,12 @@ The xDS files do not go into a ConfigMap either, because:
 
 Envoy could read files from a ConfigMap: `watched_directory` in `path_config_source` exists for the symlink swap Kubernetes uses on ConfigMap updates (documented, [config_source.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/config_source.proto)).
 
-The Helm values from `gwr workload render --format helm-values` therefore contain only container fragments:
+The Helm values from `gwr workload render --format helm-values` therefore contain only container fragments, and the names, labels, port and network rules that belong to them:
 
 ```yaml
 # gatewright-values.yaml
 gatewright:
+  name: gatewright-main    # and labels, service.port, networkPolicy.ingress (spec 011)
   pod: {...}               # grace period, ServiceAccount, imagePullSecrets
   initContainers: [...]    # validators, agent (incl. GWR_ENVOY_BOOTSTRAP)
   volumes: [...]           # generated, admin, sockets, validator data
@@ -1261,7 +1263,7 @@ gatewright:
     volumeMounts: [...]    # generated (read-only), admin, sockets
 ```
 
-**No chart yet.** The reference chart `oci://<prefix>/charts/gatewright` takes the values file and gives the resources of the format `kubernetes`. Its own values hold only what the cluster decides, such as the type of the Service, scheduling and a disruption budget, and none of them changes a container ([spec 016](../specs/016-helm-and-compose/spec.md)).
+**No chart yet.** The reference chart (`deploy/helm/gatewright`, released as `oci://<prefix>/charts/gatewright`) takes the values file and gives the resources of the format `kubernetes`. Its own values hold only what the cluster decides, such as the type of the Service, scheduling and a disruption budget, and none of them changes a container ([spec 016](../specs/016-helm-and-compose/spec.md)).
 
 **Existing Helm chart.**
 

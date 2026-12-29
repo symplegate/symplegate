@@ -54,8 +54,9 @@ No new Go dependency. `gwr` writes the Compose file with `internal/canonical`, l
 
 - **`hasKey` for `replicas`,** not a test for a value: `replicas: 0` is a number that a `Gateway` may state.
 - **The ServiceAccount takes its name from `gatewright.pod.serviceAccountName`,** which is `kubernetes.serviceAccount` if the `Gateway` sets it. Every other resource takes `gatewright.name`.
+- **Every `toYaml` of a map or a list goes through one helper,** which fails if the result is empty.
 - **`extraObjects`** is written with `toYaml` and never passed to `tpl`, so `{{` in a manifest stays text.
-- **The schema** is draft-07, which Helm 3 and Helm 4 both read (tested). It checks the keys below `gatewright` and the types of the platform's options, and nothing below `pod`, `initContainers`, `envoy` and `volumes`.
+- **The schema** is draft-07, which Helm 3 and Helm 4 both read (tested). It checks the keys below `gatewright` and the options of the platform. Below `pod` it checks only `serviceAccountName`, and nothing below `initContainers`, `envoy` and `volumes`.
 - **Fixed dates.** `scripts/release-chart.sh` sets the modification time of every file of the chart to the date of the tagged commit, runs `helm package --version` with Helm 4, sets the time of the archive to the same date and pushes. It asks the registry for the tag first, as the other release scripts do (spec 015).
 - **Helm 4 is pinned already,** with its checksum, in `scripts/cluster-tools.txt`.
 
@@ -67,7 +68,7 @@ A prototype of the chart with these templates gave the results that the spec mar
 - **Memory** is written in bytes or with the suffixes of Compose (`512m`), from the same quantity as the limit of the pod.
 - **Variables are quoted with single quotes** in the YAML, and `$` is doubled by the function that the other formats use.
 - **Owner and mode of a memory volume** go into the mount options of its `tmpfs` (`uid`, `gid`, `mode`, `size`). The local volume driver mounts it when the first container starts (assessed from the result: the modes were right in every container).
-- **`gwr-volumes` runs `chown` only.** A `chmod` after it failed, because root without `FOWNER` no longer owned the directory (tested). A new named volume has mode 0755, which is what the agent needs.
+- **`gwr-volumes` runs `chown` and `find`.** A `chmod` failed, because root without `FOWNER` no longer owned the directory (tested). A new named volume has mode 0755, which is what the agent needs. `find` gives each socket in `gwr-proc` to the user of its service and deletes the others. Root may delete there, because the directory belongs to it.
 - **The mount of the layout** is the directory above `compose.layout`, and `bundle.layout` in the configuration of the agent ends with the last segment of the path. For `layout: bundles/main` these are `./bundles` and `/etc/gwr/bundle/main`. A path of one segment, such as `main`, mounts `.`.
 - **`registry.allowedSources`** is written as for the pod. With a layout the agent compares only the names of the modules with it (spec 004).
 - **`env_file`** is written in its long form, `{ path, format: raw }`. `required` keeps its default `true` (documented), so a missing file stops `up` with its name.
@@ -86,9 +87,10 @@ The Dockerfiles of spec 015 get one line, e.g. `HEALTHCHECK CMD ["/gwr-agent", "
 - **Cluster:** criterion 4 replaces the `kubectl apply` of the cluster tests with `helm upgrade --install`. The format `kubernetes` keeps its server-side dry run (spec 011, criterion 2).
 - **Compose tests** (`make compose`, a step of the job `pod`): criteria 7 to 14, with the agent image of spec 015, the helper of spec 011 as local services until the validators have images, and a backend outside the project, so that a stop of the project does not take it away.
   - A crash is a `kill -9` of the process from the machine. `docker kill` does not trigger a restart policy (tested).
+  - The gateway of the test has a name of its own, because Compose finds a project by its name. `scripts/compose.sh` stops if the project exists, and removes it after a signal too.
   - The test prints the versions of Docker and Compose. The guide names the versions of the spec as the oldest that are known to work.
 - **Release steps** against the registry for tests: criterion 5, in `make release-test` (spec 015).
 
 ## Minutes of GitHub Actions
 
-Assessed from the runs in a thread container with two cores: the Compose tests add about one minute to the job `pod`, the chart comparison a few seconds to the cluster tests. A tag `chart/v…` takes about two minutes.
+Measured on a developer machine: the Compose tests add about two and a half minutes to the job `pod`, the chart comparison a few seconds to the cluster tests. A tag `chart/v…` takes about two minutes.

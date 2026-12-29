@@ -1,0 +1,15 @@
+{{- $g := .Values.gatewright }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ toYaml $g.name }}
+  labels: {{- include "gatewright.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations: {{- include "gatewright.yaml" (list "service.annotations" .) | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector: {{- include "gatewright.yaml" (list "gatewright.labels" $g.labels) | nindent 4 }}
+  ports:
+    - port: {{ .Values.service.port | default $g.service.port | toYaml }}
+      targetPort: {{ toYaml $g.service.port }}

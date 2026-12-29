@@ -4,7 +4,7 @@ description: "A gateway: its APIs, images, bundles and resources."
 weight: 11
 ---
 
-A `Gateway` describes one gateway: which APIs it serves, how they split into bundles, and what runs in its pods. gwr render writes a bundle of it. gwr workload render writes its pods. [Gateways and workloads](/docs/concepts/gateways/) explains how the two fit together.
+A `Gateway` describes one gateway: which APIs it serves, how they split into bundles, and what runs in its pods. gwr render writes a bundle of it. gwr workload render writes its pods, or the same containers for Docker Compose. [Gateways and workloads](/docs/concepts/gateways/) explains how the two fit together.
 
 | Property | Value |
 | --- | --- |
@@ -29,6 +29,7 @@ Only a platform input holds a `Gateway`. A [GatewayOverride](/reference/resource
 - **Images.** `envoy` and `agent` name an image and its digest. The tag of `envoy.image` is the version of Envoy, such as `v1.40.2`. The tag of `agent.image` is the version of the agent, such as `0.1.0`, or `0.1.0-rc.1` for a candidate.
 - **Repository.** The agent follows `bundle.repository`. With `bundles`, it follows the repository with the name of its bundle appended, such as `registry.example.com/gatewright/bundles/main/finance`.
 - **Pods.** `drainTime`, `replicas`, `resources` and `kubernetes` shape the pods. Without `replicas`, the output names no number, so an autoscaler can own it.
+- **Docker Compose.** `compose` holds paths on the machine that runs the containers. Only the format `compose` of [gwr workload render](/reference/cli/gwr-workload-render/#docker-compose) reads it, so it usually stands in the override of one environment. `layout` names the bundle on the disk. Without it the agent follows `bundle.repository`.
 - **Services.** Without `policyContainers`, every policy definition with a `local` block runs its service in every pod. `policyContainers` names the definitions whose services run.
 - **Logging.** `logging` sets the log level of the policies built as a Wasm module or a local service, such as `gwr-client-contract`. [Log formats](/reference/log-formats/#log-level) shows which lines each level writes.
 - **Agent.** `agent.ca` names a PEM file with the certificates of the authorities that signed the registry and the secret store, besides the public ones. Its path is relative to the file of the gateway. An excerpt:
@@ -65,7 +66,7 @@ gwr validate, gwr render and gwr workload render report these codes for a gatewa
 | `GATEWAY_SERVICE_MISSING` | error | An API uses a policy whose service does not run in the pods of its bundle. |
 | `GATEWAY_SOURCE` | error | An API uses a Wasm module from outside the repository of its bundle and `bundle.allowedSources`, so the agent would refuse it. |
 | `RENDER_SUBSCRIPTIONS` | error | Envoy has to watch more files of the bundle at once than `envoy.maxSubscriptions` allows. |
-| `WORKLOAD_SECRET_STORE` | error | A pod cannot use the secret store of the environment: `env` is for local runs, and `file` needs `kubernetes.credentialsVolume`. |
+| `WORKLOAD_SECRET_STORE` | error | The agent cannot use the secret store of the environment. In a pod, `env` does not work and `file` needs `kubernetes.credentialsVolume` in the gateway. With Docker Compose, `vault` does not work and `file` needs `compose.credentialsDirectory`. |
 | `WORKLOAD_ENV_SIZE` | error | The bootstrap of Envoy or the settings of the agent do not fit into the 128 KiB that Linux takes for an environment variable. |
 
 A name in `apis.groups`, `bundles`, `policyContainers` or `logging.policies` that does not exist is `REF_NOT_FOUND`. A file `agent.ca` that does not exist is `POLICY_FILE_NOT_FOUND`. `GATEWAY_API_UNSERVED` warns about an API that no gateway serves in any environment.
