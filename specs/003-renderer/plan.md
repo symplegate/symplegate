@@ -49,7 +49,7 @@ internal/render/
   validation.go        # self-contained bootstrap per slice, test values, no-op module
   encode.go            # packs and checks messages, writes them as canonical YAML
 internal/bundle/       # manifest, schedule, effective state and checks of a bundle (spec 005)
-internal/outdir/       # writes into a new or empty directory and can undo it
+internal/outdir/       # writes new files into a directory and can undo it
 internal/validate/render.go, renderconcerns.go
                        # which gateway and bundle, which findings count, what a preview holds
 cmd/gwr/render.go      # cobra command, with the last part of the renderer

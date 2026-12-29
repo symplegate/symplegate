@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -157,10 +158,19 @@ func Load(inputs []Input) (*Result, error) { return LoadWith(inputs, nil, nil) }
 // given: a path, or "-" for stdin (spec 001, Exit codes). A piped document
 // replaces the document with its identity (spec 001, -f).
 func LoadWith(inputs []Input, piped []string, stdin io.Reader) (*Result, error) {
+	return loadWith(inputs, piped, stdin, false)
+}
+
+// LoadPlatform reads the files that belong to a --platform input and no
+// others. A --source input still takes the files it reaches with a longer
+// path (spec 001, Overlapping inputs), but nothing in it is read or listed.
+func LoadPlatform(inputs []Input) (*Result, error) { return loadWith(inputs, nil, nil, true) }
+
+func loadWith(inputs []Input, piped []string, stdin io.Reader, platform bool) (*Result, error) {
 	if err := Check(inputs); err != nil {
 		return nil, err
 	}
-	t, err := inventory(inputs)
+	t, err := inventory(inputs, platform)
 	if err != nil {
 		return nil, err
 	}
@@ -314,9 +324,25 @@ type entryKey struct {
 
 // inventory walks the inputs. A file that several inputs reach is read once
 // and belongs to the input with the longest path, compared after resolving
-// links.
-func inventory(inputs []Input) (*tree, error) {
+// links. With platform, a source is not walked, and neither its directory
+// below another input nor the file it names is part of the inventory.
+func inventory(inputs []Input, platform bool) (*tree, error) {
 	t := &tree{lists: map[string][]fs.DirEntry{}}
+	sources := map[any]bool{} // the directories of the sources that are not walked
+	if platform {
+		for _, in := range inputs {
+			if in.Platform {
+				continue
+			}
+			abs, err := filepath.Abs(in.Path)
+			if err != nil {
+				return nil, fmt.Errorf("cannot read %s: %w", in.Option(), reason(err))
+			}
+			if info, err := os.Stat(abs); err == nil && info.IsDir() {
+				sources[dirID(info, abs)] = true
+			}
+		}
+	}
 	byKey := map[entryKey]*File{}
 	inputLen := map[*Input]int{}
 	add := func(key entryKey, f *File) {
@@ -350,6 +376,9 @@ func inventory(inputs []Input) (*tree, error) {
 			add(key, &File{Path: finding.Path(in.Path, ""), Abs: abs, Input: in, Named: true})
 			continue
 		}
+		if platform && !in.Platform {
+			continue
+		}
 		dirs := map[string]any{".": dirID(info, abs)}
 		err = fs.WalkDir(os.DirFS(abs), ".", func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -371,6 +400,9 @@ func inventory(inputs []Input) (*tree, error) {
 					return fmt.Errorf("cannot read %s: %w", finding.Path(in.Path, p), reason(err))
 				}
 				dirs[p] = dirID(info, fileAbs)
+				if sources[dirs[p]] {
+					return fs.SkipDir
+				}
 				return nil
 			}
 			if !d.Type().IsRegular() { // symbolic links are not followed
@@ -382,6 +414,9 @@ func inventory(inputs []Input) (*tree, error) {
 		if err != nil {
 			return nil, err
 		}
+	}
+	if platform {
+		maps.DeleteFunc(byKey, func(_ entryKey, f *File) bool { return !f.Input.Platform })
 	}
 	t.byKey = byKey
 	t.files = make([]*File, 0, len(byKey))

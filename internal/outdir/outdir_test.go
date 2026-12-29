@@ -225,3 +225,37 @@ func TestWriteModes(t *testing.T) {
 		t.Errorf("the file holds %q", data)
 	}
 }
+
+// Existing adds to a directory that holds files, replaces none of them, and
+// Undo leaves them. Its errors have the name of the directory, not its path.
+func TestExisting(t *testing.T) {
+	tree(t, "dir/a/old", "dir/b>a")
+	before := all(t)
+	d := Existing("./dir/", "name")
+	must(t, d.Write("a/new", []byte("new")))
+	must(t, d.Write("c/d/new", []byte("new")))
+	for name, want := range map[string]string{
+		"a/old":   "cannot write name/a/old: file exists",
+		"a/new":   "cannot write name/a/new: file exists",
+		"a/old/x": "cannot write name/a/old/x: not a directory",
+	} {
+		if err := text(d.Write(name, []byte("x"))); err != want {
+			t.Errorf("Write(%q): %q, want %q", name, err, want)
+		}
+	}
+	if data, err := os.ReadFile("dir/a/old"); err != nil || string(data) != "old" {
+		t.Errorf("dir/a/old holds %q, %v", data, err)
+	}
+	d.Undo()
+	if after := all(t); !slices.Equal(after, before) {
+		t.Errorf("after Undo %q, want %q", after, before)
+	}
+
+	// A directory that does not exist yet is created, and removed again.
+	d = Existing("dir/x/y", "name")
+	must(t, d.Write("new", []byte("new")))
+	d.Undo()
+	if after := all(t); !slices.Equal(after, before) {
+		t.Errorf("after Undo %q, want %q", after, before)
+	}
+}

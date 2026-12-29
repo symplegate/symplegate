@@ -100,7 +100,7 @@ func WriteText(w io.Writer, fs []finding.Finding, s Summary) error {
 		}
 	}
 	line := fmt.Sprintf("%s, %s in %s",
-		count(s.Errors, "error"), count(s.Warnings, "warning"), count(len(s.Files), "file"))
+		Count(s.Errors, "error"), Count(s.Warnings, "warning"), Count(len(s.Files), "file"))
 	switch {
 	case s.Pushed != nil:
 		line += " (digest: " + s.Pushed.Digest + "; tags: " + strings.Join(s.Pushed.Tags, ", ") + ")"
@@ -169,7 +169,8 @@ func (s *Scope) text() string {
 	return "(scope: " + scope + "; environments: " + envs + ")"
 }
 
-func count(n int, noun string) string {
+// Count writes a number with its noun, in the plural unless it is 1.
+func Count(n int, noun string) string {
 	if n == 1 {
 		return "1 " + noun
 	}
