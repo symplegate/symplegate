@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GatewayOverride
+metadata:
+  gateway: main
+  environment: local
+spec:
+  compose:
+    layout: bundles/main
+    credentialsEnvFile: credentials.env

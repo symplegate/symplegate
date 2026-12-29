@@ -1,0 +1,22 @@
+# Without replicas, bundles and local services, and with a port, a
+# ServiceAccount and monitoring namespaces that no other case has.
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata:
+  name: edge
+spec:
+  apis:
+    selector: {}
+  listener:
+    port: 9090
+  bundle:
+    repository: registry.internal/gatewright/bundles/edge
+  envoy:
+    image: envoyproxy/envoy:v1.40.2
+    digest: sha256:8de97e65aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  agent:
+    image: registry.internal/gateway-agent:0.1.0
+    digest: sha256:77aa01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  kubernetes:
+    serviceAccount: gateway.edge
+    monitoringNamespaces: [monitoring, tracing]

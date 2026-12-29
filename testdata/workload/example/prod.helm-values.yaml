@@ -1,4 +1,23 @@
 gatewright:
+  name: gatewright-main
+  labels:
+    app.kubernetes.io/instance: main
+    app.kubernetes.io/name: gatewright
+  service:
+    port: 8080
+  networkPolicy:
+    ingress:
+    - ports:
+      - port: 8080
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: monitoring
+      ports:
+      - port: 8081
+      - port: 8091
+      - port: 8092
+  replicas: 4
   pod:
     terminationGracePeriodSeconds: 45
     serviceAccountName: gatewright-main
@@ -235,4 +254,3 @@ gatewright:
       items:
       - key: .dockerconfigjson
         path: config.json
-  replicas: 4

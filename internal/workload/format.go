@@ -2,16 +2,23 @@ package workload
 
 import (
 	"bytes"
+	"fmt"
 
 	"go.yaml.in/yaml/v4"
 )
 
+// Compose is the format for Docker Compose. All others are for Kubernetes.
+const Compose = "compose"
+
 // Formats are the names of the output formats, in the order of spec 011,
 // Output formats.
-var Formats = []string{"containers", "helm-values", "kustomize-patch", "kubernetes"}
+var Formats = []string{"containers", "helm-values", "kustomize-patch", "kubernetes", Compose}
 
-// Write writes the workload in a format of Formats.
+// Write writes the workload in a format of Formats, for which it was built.
 func (w *Workload) Write(format string) ([]byte, error) {
+	if (format == Compose) != w.forCompose {
+		panic(fmt.Sprintf("workload: the format %s for a workload built with Compose: %t", format, w.forCompose))
+	}
 	switch format {
 	case "containers":
 		return dump(w.containers())
@@ -21,6 +28,8 @@ func (w *Workload) Write(format string) ([]byte, error) {
 		return dump(w.patch())
 	case "kubernetes":
 		return w.manifests()
+	case Compose:
+		return dump(w.compose())
 	}
 	panic("workload: unknown format " + format)
 }
@@ -31,18 +40,70 @@ var yamlOptions = []yaml.Option{yaml.WithIndent(2), yaml.WithLineWidth(-1), yaml
 
 func dump(v any) ([]byte, error) { return yaml.Dump(v, yamlOptions...) }
 
-// containers is the format containers: the pod settings, the sidecars, the
-// Envoy container without its name, the volumes and the replicas.
-func (w *Workload) containers() *Workload {
-	out := *w
+// fragment is the format containers. Its first keys hold what the format
+// kubernetes writes around the pod, for a chart (spec 016, Four more keys).
+type fragment struct {
+	Name          string            `yaml:"name"`
+	Labels        map[string]string `yaml:"labels"`
+	Service       port              `yaml:"service"`
+	NetworkPolicy struct {
+		Ingress []ingress `yaml:"ingress"`
+	} `yaml:"networkPolicy"`
+	Replicas       *int64      `yaml:"replicas,omitempty"`
+	Pod            PodSettings `yaml:"pod"`
+	InitContainers []Container `yaml:"initContainers"`
+	// Envoy has no name: a chart writes the container.
+	Envoy   Container `yaml:"envoy"`
+	Volumes []Volume  `yaml:"volumes"`
+}
+
+func (w *Workload) containers() fragment {
+	out := fragment{
+		Name: w.Name, Labels: w.labels(), Service: port{w.Port}, Replicas: w.Replicas,
+		Pod: w.Pod, InitContainers: w.InitContainers, Envoy: w.Envoy, Volumes: w.Volumes,
+	}
+	out.NetworkPolicy.Ingress = w.ingress()
 	out.Envoy.Name = ""
-	return &out
+	return out
 }
 
 // labels are those of every resource of the format kubernetes, and select
 // the pods.
 func (w *Workload) labels() map[string]string {
 	return map[string]string{"app.kubernetes.io/name": "gatewright", "app.kubernetes.io/instance": w.Instance}
+}
+
+// ingress is a rule of a NetworkPolicy: the ports that From may reach, or
+// everybody without it.
+type ingress struct {
+	From  []namespaceSelector `yaml:"from,omitempty"`
+	Ports []port              `yaml:"ports"`
+}
+
+type namespaceSelector struct {
+	NamespaceSelector selector `yaml:"namespaceSelector"`
+}
+
+type port struct {
+	Port int `yaml:"port"`
+}
+
+// ingress returns the rules of the NetworkPolicy (spec 011, NetworkPolicy):
+// the listener is open to everybody, the metrics to the monitoring
+// namespaces, and the port that drains Envoy to nobody.
+func (w *Workload) ingress() []ingress {
+	out := []ingress{{Ports: []port{{w.Port}}}}
+	if len(w.MonitoringNamespaces) == 0 {
+		return out
+	}
+	var metrics ingress
+	for _, ns := range w.MonitoringNamespaces {
+		metrics.From = append(metrics.From, namespaceSelector{selector{map[string]string{"kubernetes.io/metadata.name": ns}}})
+	}
+	for _, p := range w.Metrics {
+		metrics.Ports = append(metrics.Ports, port{p})
+	}
+	return append(out, metrics)
 }
 
 type metadata struct {
@@ -114,33 +175,12 @@ func (w *Workload) manifests() ([]byte, error) {
 		Selector map[string]string `yaml:"selector"`
 		Ports    []servicePort     `yaml:"ports"`
 	}
-	type port struct {
-		Port int `yaml:"port"`
-	}
-	type namespaceSelector struct {
-		NamespaceSelector selector `yaml:"namespaceSelector"`
-	}
-	type ingress struct {
-		From  []namespaceSelector `yaml:"from,omitempty"`
-		Ports []port              `yaml:"ports"`
-	}
 	type policySpec struct {
 		PodSelector selector  `yaml:"podSelector"`
 		PolicyTypes []string  `yaml:"policyTypes"`
 		Ingress     []ingress `yaml:"ingress"`
 	}
-	policy := policySpec{PodSelector: selector{w.labels()}, PolicyTypes: []string{"Ingress"}, Ingress: []ingress{{Ports: []port{{w.Port}}}}}
-	if len(w.MonitoringNamespaces) > 0 {
-		var from []namespaceSelector
-		for _, ns := range w.MonitoringNamespaces {
-			from = append(from, namespaceSelector{selector{map[string]string{"kubernetes.io/metadata.name": ns}}})
-		}
-		var ports []port
-		for _, p := range w.Metrics {
-			ports = append(ports, port{p})
-		}
-		policy.Ingress = append(policy.Ingress, ingress{From: from, Ports: ports})
-	}
+	policy := policySpec{PodSelector: selector{w.labels()}, PolicyTypes: []string{"Ingress"}, Ingress: w.ingress()}
 	docs := []resource{
 		{APIVersion: "v1", Kind: "ServiceAccount", Metadata: meta(w.Pod.ServiceAccountName)},
 		{APIVersion: "apps/v1", Kind: "Deployment", Metadata: meta(w.Name), Spec: deploymentSpec{

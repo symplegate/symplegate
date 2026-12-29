@@ -408,6 +408,7 @@ type Gateway struct {
 	Replicas         Value[int64]
 	Resources        Value[*GatewayResources]
 	Kubernetes       Value[*Kubernetes]
+	Compose          Value[*Compose]
 }
 
 // GatewayAPIs says which APIs a gateway serves.
@@ -473,4 +474,13 @@ type Kubernetes struct {
 	RegistrySecret       Value[string]
 	CredentialsVolume    Value[any]
 	MonitoringNamespaces Value[[]Value[string]]
+}
+
+// Compose holds the settings that only the format compose reads: paths on
+// the machine that runs the containers.
+type Compose struct {
+	Layout               Value[string]
+	CredentialsEnvFile   Value[string]
+	CredentialsDirectory Value[string]
+	RegistryAuthFile     Value[string]
 }

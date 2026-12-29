@@ -1,8 +1,9 @@
-// Package workload builds what a cluster needs to run a gateway: the
-// containers of its pod with their configuration, volumes and probes, the
-// Envoy bootstrap and the configuration of the agent (spec 011). It has its
-// own types for the fields of Kubernetes that it writes, in a fixed order,
-// and leaves the arrangement to the output formats.
+// Package workload builds what a cluster or a machine with Docker Compose
+// needs to run a gateway: the containers of its pod with their
+// configuration, volumes and probes, the Envoy bootstrap and the
+// configuration of the agent (specs 011 and 016). It has its own types for
+// the fields of Kubernetes and Compose that it writes, in a fixed order, and
+// leaves the arrangement to the output formats.
 package workload
 
 import (
@@ -34,33 +35,55 @@ type Input struct {
 	// File returns the content of the file that a value names (spec 001,
 	// Files), false if it cannot be read.
 	File func(*source.Node) ([]byte, bool)
+	// Compose builds for the format compose instead of a pod: the block
+	// compose of the gateway counts, and kubernetes and replicas do not.
+	Compose bool
 }
 
-// Workload is the pod of a gateway, as the format containers arranges it,
-// and what the other formats need besides.
+// kubernetes returns the block kubernetes, empty without one or for Compose.
+func (in Input) kubernetes() *model.Kubernetes {
+	if k := in.Gateway.Kubernetes.V; k != nil && !in.Compose {
+		return k
+	}
+	return &model.Kubernetes{}
+}
+
+// compose returns the block compose, empty without one or for a pod.
+func (in Input) compose() *model.Compose {
+	if c := in.Gateway.Compose.V; c != nil && in.Compose {
+		return c
+	}
+	return &model.Compose{}
+}
+
+// Workload is the pod of a gateway and what the formats need besides.
 type Workload struct {
-	Pod            PodSettings `yaml:"pod"`
-	InitContainers []Container `yaml:"initContainers"`
+	Pod            PodSettings
+	InitContainers []Container
 	// Envoy is the main container, called envoy.
-	Envoy    Container `yaml:"envoy"`
-	Volumes  []Volume  `yaml:"volumes"`
-	Replicas *int64    `yaml:"replicas,omitempty"`
+	Envoy    Container
+	Volumes  []Volume
+	Replicas *int64
 
 	// Name is that of the Kubernetes resources, Instance the same without
 	// gatewright- (spec 011, Output formats).
-	Name     string `yaml:"-"`
-	Instance string `yaml:"-"`
+	Name     string
+	Instance string
 	// Port is the port of the listener, Metrics those of the agent and the
 	// local services, which the monitoring namespaces may reach.
-	Port                 int      `yaml:"-"`
-	Metrics              []int    `yaml:"-"`
-	MonitoringNamespaces []string `yaml:"-"`
+	Port                 int
+	Metrics              []int
+	MonitoringNamespaces []string
 	// Bootstrap and AgentConfig are the values of GWR_ENVOY_BOOTSTRAP and
 	// GWR_AGENT_CONFIG before every $ is doubled.
-	Bootstrap   string `yaml:"-"`
-	AgentConfig string `yaml:"-"`
+	Bootstrap   string
+	AgentConfig string
 	// parts are the values whose text or file goes into AgentConfig.
 	parts []part
+	// forCompose says that the workload was built for the format compose,
+	// envFile is compose.credentialsEnvFile.
+	forCompose bool
+	envFile    string
 }
 
 // Largest returns the value that adds the most bytes to GWR_AGENT_CONFIG,
@@ -138,6 +161,8 @@ type Quantities struct {
 // Limits hold the memory only.
 type Limits struct {
 	Memory string `yaml:"memory"`
+	// bytes is the same number for Compose, which has other units.
+	bytes int64
 }
 
 // VolumeMount mounts a volume into a container.
@@ -202,6 +227,8 @@ type Volume struct {
 	Secret    *SecretVolume `yaml:"secret,omitempty"`
 	// Source is kubernetes.credentialsVolume, passed on as it is written.
 	Source map[string]any `yaml:",inline"`
+	// Machine is a path on the machine, only for the format compose.
+	Machine string `yaml:"-"`
 }
 
 // volume is a Volume without its MarshalYAML.
@@ -307,6 +334,7 @@ const (
 	tokenVolume       = "gwr-vault-token"
 	registryVolume    = "gwr-registry"
 	credentialsVolume = "gwr-credentials"
+	bundleVolume      = "gwr-bundle"
 )
 
 // The paths of the volumes.
@@ -318,6 +346,7 @@ const (
 	statePath     = "/var/lib/gwr"
 	tokenPath     = "/var/run/secrets/gwr/vault"
 	registryPath  = "/var/run/secrets/gwr/registry"
+	bundlePath    = "/etc/gwr/bundle"
 	bootstrapFile = generatedPath + "/bootstrap.yaml"
 )
 
@@ -332,18 +361,19 @@ func Build(in Input) (*Workload, error) {
 	if store == nil {
 		return nil, errors.New("the environment has no secret store")
 	}
-	k := g.Kubernetes.V
-	if k == nil {
-		k = &model.Kubernetes{}
-	}
-	switch store.Type.V {
-	case "vault":
-	case "file":
+	k := in.kubernetes()
+	switch kind := store.Type.V; {
+	case kind == "vault" && !in.Compose, kind == "env" && in.Compose:
+	case kind == "file" && !in.Compose:
 		if !k.CredentialsVolume.Set() {
 			return nil, errors.New("a secret store of type file needs kubernetes.credentialsVolume")
 		}
+	case kind == "file":
+		if !in.compose().CredentialsDirectory.Set() {
+			return nil, errors.New("a secret store of type file needs compose.credentialsDirectory")
+		}
 	default:
-		return nil, fmt.Errorf("a pod cannot use a secret store of type %q", store.Type.V)
+		return nil, fmt.Errorf("the workload cannot use a secret store of type %q", kind)
 	}
 	drain, err := drainSeconds(g.Gateway)
 	if err != nil {
@@ -353,12 +383,16 @@ func Build(in Input) (*Workload, error) {
 	w := &Workload{
 		Name: name, Instance: strings.TrimPrefix(name, "gatewright-"),
 		Port: int(gateway.Port(g.Gateway)), Metrics: []int{agentPort},
+		forCompose: in.Compose,
+	}
+	if store.Type.V == "env" {
+		w.envFile = in.compose().CredentialsEnvFile.V
 	}
 	for _, ns := range k.MonitoringNamespaces.V {
 		w.MonitoringNamespaces = append(w.MonitoringNamespaces, ns.V)
 	}
 	w.MonitoringNamespaces = unique(w.MonitoringNamespaces)
-	if g.Replicas.Set() {
+	if g.Replicas.Set() && !in.Compose {
 		r := g.Replicas.V
 		w.Replicas = &r
 	}
@@ -382,9 +416,10 @@ func Build(in Input) (*Workload, error) {
 	if w.AgentConfig, w.parts, err = agentConfig(in, drain); err != nil {
 		return nil, err
 	}
-	w.InitContainers = append(w.InitContainers, agent(in, w))
+	own := agentVolumes(in)
+	w.InitContainers = append(w.InitContainers, agent(in, w, own))
 	w.Envoy = envoy(g.Gateway, envoyResources, drain, w.Port)
-	w.Volumes = volumes(store, k)
+	w.Volumes = volumes(own)
 	return w, nil
 }
 
@@ -467,7 +502,7 @@ func (s service) container() Container {
 	}
 }
 
-func agent(in Input, w *Workload) Container {
+func agent(in Input, w *Workload, own []agentVolume) Container {
 	g := in.Gateway
 	mounts := []VolumeMount{
 		{Name: generatedVolume, MountPath: generatedPath},
@@ -476,15 +511,8 @@ func agent(in Input, w *Workload) Container {
 		{Name: filesVolume, MountPath: filesPath},
 		{Name: stateVolume, MountPath: statePath},
 	}
-	store := in.Environment.SecretStore.V
-	if store.Type.V == "vault" {
-		mounts = append(mounts, VolumeMount{Name: tokenVolume, MountPath: tokenPath, ReadOnly: true})
-	}
-	if k := g.Kubernetes.V; k != nil && k.RegistrySecret.Set() {
-		mounts = append(mounts, VolumeMount{Name: registryVolume, MountPath: registryPath, ReadOnly: true})
-	}
-	if store.Type.V == "file" {
-		mounts = append(mounts, VolumeMount{Name: credentialsVolume, MountPath: store.PathPrefix.V, ReadOnly: true})
+	for _, v := range own {
+		mounts = append(mounts, VolumeMount{Name: v.Name, MountPath: v.path, ReadOnly: true})
 	}
 	a := g.Agent.V
 	return Container{
@@ -548,10 +576,10 @@ func hardened(user int64) SecurityContext {
 
 func resources(q gateway.Quantities) Resources {
 	memory := Memory(q.Memory)
-	return Resources{Requests: Quantities{CPU: CPU(q.CPU), Memory: memory}, Limits: Limits{Memory: memory}}
+	return Resources{Requests: Quantities{CPU: CPU(q.CPU), Memory: memory}, Limits: Limits{Memory: memory, bytes: q.Memory}}
 }
 
-func volumes(store *model.SecretStore, k *model.Kubernetes) []Volume {
+func volumes(own []agentVolume) []Volume {
 	out := []Volume{
 		{Name: generatedVolume, EmptyDir: &EmptyDir{Medium: "Memory", SizeLimit: "128Mi"}},
 		{Name: adminVolume, EmptyDir: &EmptyDir{Medium: "Memory", SizeLimit: "1Mi"}},
@@ -559,22 +587,52 @@ func volumes(store *model.SecretStore, k *model.Kubernetes) []Volume {
 		{Name: filesVolume, EmptyDir: &EmptyDir{}},
 		{Name: stateVolume, EmptyDir: &EmptyDir{}},
 	}
+	for _, v := range own {
+		out = append(out, v.Volume)
+	}
+	return out
+}
+
+// agentVolume is a volume that only the agent reads, at a path.
+type agentVolume struct {
+	Volume
+	path string
+}
+
+// agentVolumes returns what the agent reads besides the volumes that every
+// pod has: the token for Vault, the login to the registry, the credentials
+// of a file store and, under Compose, the bundle.
+func agentVolumes(in Input) []agentVolume {
+	var out []agentVolume
+	add := func(path string, v Volume) { out = append(out, agentVolume{v, path}) }
+	store, k, c := in.Environment.SecretStore.V, in.kubernetes(), in.compose()
 	if store.Type.V == "vault" {
 		token := TokenProjection{Path: "token", ExpirationSeconds: tokenSeconds}
 		if a := store.Auth.V; store.Auth.Set() {
 			token.Audience = a.Audience.V
 		}
-		out = append(out, Volume{Name: tokenVolume, Projected: &Projected{Sources: []Projection{{token}}}})
+		add(tokenPath, Volume{Name: tokenVolume, Projected: &Projected{Sources: []Projection{{token}}}})
+	}
+	if c.Layout.Set() {
+		dir, _ := layout(in)
+		add(bundlePath, Volume{Name: bundleVolume, Machine: dir})
 	}
 	if k.RegistrySecret.Set() {
-		out = append(out, Volume{Name: registryVolume, Secret: &SecretVolume{
+		add(registryPath, Volume{Name: registryVolume, Secret: &SecretVolume{
 			SecretName: k.RegistrySecret.V, Items: []KeyPath{{".dockerconfigjson", "config.json"}},
 		}})
 	}
+	if c.RegistryAuthFile.Set() {
+		add(authFile, Volume{Name: registryVolume, Machine: c.RegistryAuthFile.V})
+	}
 	if store.Type.V == "file" {
-		source, _ := k.CredentialsVolume.Node.Plain()
-		if m, ok := numbers(source).(map[string]any); ok {
-			out = append(out, Volume{Name: credentialsVolume, Source: m})
+		if in.Compose {
+			add(store.PathPrefix.V, Volume{Name: credentialsVolume, Machine: c.CredentialsDirectory.V})
+		} else {
+			source, _ := k.CredentialsVolume.Node.Plain()
+			if m, ok := numbers(source).(map[string]any); ok {
+				add(store.PathPrefix.V, Volume{Name: credentialsVolume, Source: m})
+			}
 		}
 	}
 	return out

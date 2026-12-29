@@ -1,0 +1,2 @@
+platform/gateways/main.yaml:19:3: error WORKLOAD_SECRET_STORE kubernetes: environment files keeps its secrets in files, so gateway main needs kubernetes.credentialsVolume (in files)
+1 error, 0 warnings in 5 files (gateway: main; environment: files; overrides: platform/gateways/main.files.yaml)

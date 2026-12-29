@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata:
+  name: split
+spec:
+  apis:
+    selector: { exposure: internal }
+  bundles:
+    finance: { groups: [billing] }
+    sales: { groups: [sales] }
+  policyContainers: []
+  bundle:
+    repository: registry.internal/gatewright/bundles/split
+  envoy:
+    image: envoyproxy/envoy:v1.40.2
+    digest: sha256:8de97e65aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  agent:
+    image: registry.internal/gateway-agent:0.1.0
+    digest: sha256:77aa01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  compose:
+    layout: /srv/bundles/split

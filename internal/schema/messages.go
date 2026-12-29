@@ -40,6 +40,8 @@ var forms = map[string]string{
 	"gateway.json#/$defs/allowedSource":                                                    "an OCI repository without tag and digest, or only a host with an optional port",
 	"gateway.json#/$defs/pollInterval":                                                     "a whole number of ms, s, m or h, from 5s to 24h",
 	"gateway.json#/$defs/credentialRefreshInterval":                                        "a whole number of ms, s, m or h, from 1m to 24h",
+	"gateway.json#/$defs/machinePath":                                                      "a path of 1 to 1024 characters, none of them a control character",
+	"gateway.json#/$defs/layoutPath":                                                       "a path of at most 1024 characters that ends with a name, not with /, . or .., without a backslash and control characters",
 	"gateway.json#/$defs/drainTime":                                                        "a whole number of s, m or h, such as 30s, of at most 24h",
 }
 

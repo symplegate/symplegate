@@ -150,6 +150,10 @@ jobs:
       # Spec 011, Cluster tests, in this job, which already has Docker and the
       # module cache.
       - run: make cluster
+      # Spec 016, Docker Compose. It restarts Docker, so it comes last.
+      - run: make compose
+        env:
+          GWR_COMPOSE_RESTART: sudo systemctl restart docker
       - if: github.ref == 'refs/heads/main' && steps.go.outputs.hit != 'true'
         uses: ./.github/actions/go-save
         with:

@@ -134,7 +134,7 @@ A guide does not explain a concept, and a concept gives no steps. Each links to 
 
 ## Pages
 
-The site has 98 pages. 38 are written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings follows once the registry holds the severity and meaning of every code (spec 001, Validation rules). `gwr-jwt` describes a feature that exists but waits for its tables, which `make site-data` does not write from `catalog/` yet. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
+The site has 99 pages. 38 are written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings follows once the registry holds the severity and meaning of every code (spec 001, Validation rules). `gwr-jwt` describes a feature that exists but waits for its tables, which `make site-data` does not write from `catalog/` yet. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
 
 **Documentation / Overview**
 
@@ -208,7 +208,7 @@ The site has 98 pages. 38 are written first, because specs 001 and 002 are imple
 | Restrict labels | `docs/guides/platform/labels` | guide | now | Say which labels exist and which every API must set. | spec 002: LabelDefinition |
 | Grant exemptions | `docs/guides/platform/exemptions` | guide | now | Allow one API to deviate from a rule for a limited time. | spec 002: Exemptions |
 | Define gateways | `docs/guides/platform/gateways` | guide | with the feature | Decide which gateway serves which APIs. | spec 011; C-18 |
-| Deploy to Kubernetes | `docs/guides/platform/deploy-kubernetes` | guide | with the feature | Produce the workload of a gateway and install it. | spec 011; spec 004 |
+| Deploy to Kubernetes | `docs/guides/platform/deploy-kubernetes` | guide | with the feature | Produce the workload of a gateway and install it. | specs 004, 011, 016 |
 | Sign and verify bundles | `docs/guides/platform/sign-and-verify` | guide | with the feature | Let the gateway accept only what your pipeline signed. | spec 007 |
 | Roll back a change | `docs/guides/platform/rollback` | guide | with the feature | Return to the previous version in a minute. | concept: Delivery; spec 005 |
 | Upgrade Gatewright and Envoy | `docs/guides/platform/upgrade` | guide | with the feature | Bring a new release into operation in the right order. | concept: Versions and Releases; spec 004: Upgrades and versions |
@@ -291,6 +291,7 @@ The site has 98 pages. 38 are written first, because specs 001 and 002 are imple
 | Custom policy contract | `reference/custom-policy-contract` | reference | with the feature | What every Wasm module and service receives and returns. | concept: Custom Policy Contract; spec 003 |
 | Agent | `reference/agent` | reference | with the feature | Settings, endpoints and metrics of the agent. | spec 004 |
 | Bundle format | `reference/bundle` | reference | with the feature | What a bundle contains. | spec 005 |
+| Helm chart | `reference/helm-chart` | reference | with the feature | The options of the chart that runs a gateway in Kubernetes. | spec 016 |
 | JSON Schemas | `reference/schemas` | reference | now | The schemas of all kinds, for editors and other tools. | spec 001: schema export; G-02 |
 | Compatibility | `reference/compatibility` | reference | with the feature | The versions that work together. | concept: Versions and Releases; specs 004, 011 |
 
@@ -420,7 +421,7 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 ## Acceptance criteria
 
 1. `make site` builds the site without network access and without a warning.
-2. The default build contains no page with `draft: true`; a build with `--buildDrafts` contains all 98 pages.
+2. The default build contains no page with `draft: true`; a build with `--buildDrafts` contains all 99 pages.
 3. Every internal link of the built site leads to a file of the site.
 4. No script, style, font or image of the built site comes from another host.
 5. After `make site-data` the working tree has no changes.

@@ -1,0 +1,10 @@
+# A bundle from the registry, and paths that need care in a Compose file.
+apiVersion: gatewright.org/v1alpha1
+kind: GatewayOverride
+metadata: { gateway: main, environment: files }
+spec:
+  listener: { port: 9000 }
+  compose:
+    credentialsEnvFile: unused.env
+    credentialsDirectory: "/srv/$gateway: credentials"
+    registryAuthFile: ~/.docker/config.json
