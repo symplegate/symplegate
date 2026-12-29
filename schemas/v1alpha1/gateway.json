@@ -56,11 +56,11 @@
           "items": { "$ref": "policy.json#/$defs/definitionRef" }
         },
         "logging": {
-          "description": "The log level of custom policies, for all of them or per definition.",
+          "description": "The log level of the policies built as a Wasm module or a local service, for all of them or per definition.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "level": { "description": "The log level of all custom policies: error, warning, info or debug. Default info.", "$ref": "#/$defs/level" },
+            "level": { "description": "The log level of all these policies: error, warning, info or debug. Default info.", "$ref": "#/$defs/level" },
             "policies": {
               "description": "A log level per policy definition, by its name without a version. It wins over level.",
               "$comment": "The keys are definition references of the form name (REF_FORM).",
