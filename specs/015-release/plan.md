@@ -19,19 +19,23 @@ No new Go dependency, except the one for root certificates below.
 .github/workflows/release.yml     # one job per tag family
 build/gwr-agent/Dockerfile        # binary, license files
 build/validator/Dockerfile        # one file for both validators, the binary as an argument
+scripts/build.sh                  # one binary or module, with the flags of a release
+scripts/release-source.sh         # a clone with one tag, in which a release is built
 scripts/release-check.sh          # the checks before anything is published
 scripts/release-module.sh         # build and push a Wasm module
 scripts/release-image.sh          # build and push an image for two architectures
 scripts/release-gwr.sh            # archives and checksums.txt
 scripts/catalog-digests.sh        # every image of the catalog exists under its digest (spec 014)
 scripts/oras-release.txt
+test/release/                     # the tests of these scripts, run by make release-test
 ```
 
-Every script takes the registry and the version as arguments and reads the prefix from `catalog/catalog.go`. The workflow only calls scripts, so `make release-test` runs the same steps against the registry for tests (`scripts/pod-images.txt`).
+Every script that publishes takes the registry and the version as arguments and reads the prefix from `catalog/catalog.go`. The workflow only calls scripts, so `make release-test` runs the same steps against the registry for tests (`scripts/pod-images.txt`).
 
 ## Notes on the implementation
 
-- **Build flags in one place.** `make build` and the release scripts share one variable with `-trimpath`, so a local build and a release differ only in the tag.
+- **Build flags in one place.** `make build`, `make wasm` and the release scripts build with `scripts/build.sh`, so a local build has the flags of a release.
+- **The clone of a release.** `scripts/release-source.sh` makes it: a clone of the repository at the tag, without any other tag. It also switches off the settings of the machine that change a binary, and refuses another version of Go than `.tool-versions` names. The release scripts read it and then work in the clone.
 - **Root certificates of the agent.** Proposal: `cmd/gwr-agent` imports `golang.org/x/crypto/x509roots/fallback`. The package embeds the Mozilla roots, and Go uses them when the system has none (documented, [package fallback](https://pkg.go.dev/golang.org/x/crypto/x509roots/fallback)). The image then has an empty base, the build stays reproducible, and the roots change with a module update that Dependabot proposes. `internal/registry` reads `x509.SystemCertPool()`, which returns the fallback roots in an image without certificate files (assessed from the source of Go; a test with the image must show it). The alternative is a base image with certificates, pinned by its digest. In both cases the roots are as old as the release, and `caBundle` adds to them.
 - **Date of an artifact.** The scripts take the date of the tagged commit (`git log -1 --format=%cI`) for the annotation of a module, the files of an archive and the labels of an image.
 - **Asking for a tag.** `oras manifest fetch --descriptor <image>:<tag>` gives the digest or fails. Any failure other than "not found" ends the run: a registry that does not answer must not look like a free tag.
@@ -41,7 +45,7 @@ Every script takes the registry and the version as arguments and reads the prefi
 
 ## Testing
 
-- **Reproducible builds:** a test clones the repository twice into two directories and compares the module, both binaries and the archives.
+- **Reproducible builds:** a test clones the repository twice into two directories and compares the module, both binaries and the archives. The second clone also has other tags, changed files and other settings for Go. The clones hold the state of the working tree, so the test needs no commit first.
 - **Against the registry for tests:** the criteria 1, 2, 5 and 8 of the spec. No test reaches `ghcr.io`.
 - **The checks** of `release-check.sh` get a table of tags and repositories made in the test: a commit beside `main`, a missing golden bundle, a wrong form.
 - **After a candidate:** one job with the network, criterion 9. It is part of `release.yml`, not of `ci`.

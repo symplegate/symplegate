@@ -13,14 +13,15 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign pod cluster golden-update xsd-suite check hugo-version site site-serve site-data site-check
+.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign pod cluster release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
 
+# With the flags of a release (spec 015, Builds).
 build: go-version
-	go build -o bin/gwr ./cmd/gwr
-	go build -o bin/gwr-agent ./cmd/gwr-agent
+	sh scripts/build.sh bin/gwr ./cmd/gwr
+	sh scripts/build.sh bin/gwr-agent ./cmd/gwr-agent
 
 test: go-version
 	go test ./...
@@ -37,11 +38,11 @@ wasm: go-version
 	cd wasm && go vet ./...
 	cd wasm && go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 	cd wasm && go test ./...
-	@cd wasm && set -e; for p in $$(GOOS=wasip1 GOARCH=wasm go list -f '{{if eq .Name "main"}}{{.ImportPath}}{{end}}' ./...); do \
-		echo "build $$p for wasip1"; GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o /dev/null $$p; done
+	@set -e; for p in $$(cd wasm && GOOS=wasip1 GOARCH=wasm go list -f '{{if eq .Name "main"}}{{.ImportPath}}{{end}}' ./...); do \
+		echo "build $$p for wasip1"; sh scripts/build.sh /dev/null "./wasm/$${p#*/wasm/}"; done
 
 # gwr starts no program, such as git, and only gwr push opens a socket: for
-# linux, darwin and windows on amd64 and arm64, and as make build builds it
+# linux, darwin and windows on amd64 and arm64, and as go install builds it
 # here (spec 001, criteria 9 and 19; spec 005, plan, Network). The agent starts
 # no program either (spec 004, plan).
 guard-imports: go-version
@@ -72,6 +73,10 @@ pod: go-version
 # Docker.
 cluster: go-version
 	@sh scripts/cluster.sh
+
+# Runs the scripts of a release on clones of the working tree (spec 015).
+release-test: go-version
+	GWR_RELEASE_TEST=1 go test -count=1 -v ./test/release
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version

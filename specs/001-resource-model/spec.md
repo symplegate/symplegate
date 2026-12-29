@@ -661,6 +661,7 @@ gwr validate --platform <path>... [--source [<group-path>=]<path>]... [-f <file>
              [--context repository|platform]
              [--base <dir>] [--format text|json|junit] [--strict] [--now YYYY-MM-DD]
 gwr schema export <dir>
+gwr --version
 ```
 
 - `--platform` and `--source` name the inputs, see Inputs. There is no positional argument and no default input.
@@ -670,6 +671,7 @@ gwr schema export <dir>
 - `--now` must be a date in the form `YYYY-MM-DD` that exists in the calendar.
 - `--base <dir>` names a directory with the state before the change, for rules that compare (spec 008). It must be a readable directory; until spec 008 it has no other effect.
 - `gwr schema export` writes one JSON Schema file per kind into `<dir>`. These are the same schemas `validate` uses. The files are named by the kind in lower case (`group.json`, `groupoverride.json`, `contract.json`, `environment.json`, `policydefinition.json`, `policy.json`, `policybinding.json`, `exemption.json`, `labeldefinition.json`, `ruleset.json`, `gateway.json`, `gatewayoverride.json`) and refer to each other with relative `$ref`. Every field has a `description` for the people who write the resources: editors show it, and the reference pages of the documentation site are built from it (spec 012). Notes for developers stand in `$comment`. A date is checked with `format: date`; a validator gives the result of `validate` only with format assertion enabled, and without it checks the form `YYYY-MM-DD` but not the calendar. `<dir>` is created if it does not exist; files of these names are overwritten, other files stay. It also writes the schema of the configuration of every adapter with an `implementation.filter` to `<dir>/adapters/<filter>.json`, e.g. `adapters/envoy.filters.http.jwt_authn.json` (spec 003) (decided, Andreas, 2026-12-27). A missing `<dir>` argument or a directory that cannot be written is exit code 2.
+- `gwr --version` prints one line and exits with code 0. A release prints its version, e.g. `gwr v0.1.0` or `gwr v0.1.0-rc.1`. Any other build prints `gwr (no release)` and the commit that it was built from, followed by `with changes` if the working tree had some. Without a known commit it prints only `gwr (no release)`. The option has no short form and belongs to `gwr` alone, not to its commands (spec 015).
 
 ### Scope and context
 

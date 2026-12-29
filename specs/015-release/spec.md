@@ -71,12 +71,15 @@ A definition names an artifact by its digest, so the artifact comes first. `gwr`
 Two builds of one commit give the same bytes. Then anyone can build a release again and compare it with what the registry holds, which helps until release artifacts are signed (I-07, V1).
 
 - **One tool chain.** The Go version is the one in `.tool-versions`, as in every other build.
-- **Flags.** Every binary is built with `-trimpath` and `CGO_ENABLED=0`, from a clean checkout of the tagged commit.
-- **Why `-trimpath`.** Without it, the module `gwr-client-contract` built in two directories gave two different files. With it, both builds were the same file, and so were `gwr` and `gwr-agent` built from two clones (tested).
+- **Flags.** Every binary is built with `-trimpath` and `CGO_ENABLED=0`, from a clean checkout of the tagged commit. `make build` uses the same flags.
+- **Why `-trimpath`.** Without it, the module `gwr-client-contract` built in two directories gave two different files. With it, both builds were the same file, and so were `gwr` and `gwr-agent` built from two clones (tested). A build on macOS and one on Linux gave the same files, too (tested).
+- **A clone with one tag.** The version that Go records depends not on the commit alone, but also on the other version tags on it and on the commits before it. With a tag `v0.0.9` on an older commit, the same commit gave another `gwr`. With `v0.1.0-rc.1` and `v0.1.0` on one commit, both gave `v0.1.0` (tested). So each artifact is built in a fresh clone that holds only its own tag.
+- **Not with `GOPROXY=off`.** Go then takes the version from its module cache, where an earlier build of the commit may have left another one (tested). The scripts refuse to build with this setting.
+- **Without the settings of the machine.** Variables such as `GOFLAGS`, `GOARM64` and `GOFIPS140`, the file of `go env -w` and the Git configuration of the user can change a binary (tested). The scripts switch them off.
 - **The commit is part of the file.** Go records the commit and whether the tree had changes. With `-buildvcs=false` the module was another file (tested). A build from a changed tree is therefore no release.
 - **The version comes from the tag.** Go records the tag of the commit as the version of the main module. A `gwr` built at the tag `v0.1.0-rc.1` held `v0.1.0-rc.1` (tested), which is what `internal/version` reads. No flag sets the version.
 - **Other systems.** `gwr` builds for Linux on arm64 and for macOS on arm64 without a C compiler (tested).
-- **`gwr --version` and `gwr-agent --version`** print the version, e.g. `gwr v0.1.0`. A build that is no release prints `gwr (no release)` and the commit. Today neither program knows the option (tested), so nobody can ask a binary what it is.
+- **`gwr --version` and `gwr-agent --version`** print the version, e.g. `gwr v0.1.0`. A build that is no release prints `gwr (no release)` and the commit (specs 001 and 004).
 
 ## Wasm modules
 

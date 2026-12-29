@@ -25,7 +25,7 @@
 # - no non-test Go file below cmd and internal names a function that starts a
 #   program;
 # - no binary links a function that starts a program, and the one without push
-#   none that opens a socket, also not as make build builds them on this
+#   none that opens a socket, also not as go install builds them on this
 #   machine;
 # - internal/bundle, which the agent links as well, depends on nothing but the
 #   standard library, internal/canonical and the comparison of versions (spec
@@ -93,7 +93,7 @@ for os in linux darwin windows; do
 		binaries "$t"
 	done
 done
-binaries "this machine, as make build builds it,"
+binaries "this machine, as go install builds it,"
 report "gwr makes a raw system call:" "$(grep -rn --include='*.go' -E 'Syscall' cmd internal | grep -v '_test\.go:' | grep -v 'syscall\.Syscall6(syscall\.SYS_GETATTRLIST, ' || true)"
 report "a program is started in:" "$(grep -rn --include='*.go' -E 'StartProcess|ForkExec|syscall\.Exec' cmd internal | grep -v '_test\.go:' || true)"
 report "internal/bundle depends on:" "$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle | grep -v -x -E "$own/internal/(bundle|canonical)|golang\.org/x/mod/semver" || true)"

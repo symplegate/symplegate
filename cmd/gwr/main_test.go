@@ -16,6 +16,13 @@ func TestRun(t *testing.T) {
 	}{
 		{name: "help flag", args: []string{"--help"}, exit: exitOK, stdout: "validate"},
 		{name: "no arguments", args: []string{}, exit: exitOK, stdout: "validate"},
+		{name: "version", args: []string{"--version"}, exit: exitOK, stdout: "gwr (no release)\n"},
+		{name: "version with a command", args: []string{"--version", "validate"}, exit: exitUsage, stderr: "gwr: unknown flag: --version"},
+		{name: "version of a command", args: []string{"validate", "--version"}, exit: exitUsage, stderr: "gwr: unknown flag: --version"},
+		{name: "version with an argument", args: []string{"--version", "x"}, exit: exitUsage, stderr: `gwr: unknown command "x"`},
+		{name: "version with an argument after --", args: []string{"--version", "--", "x"}, exit: exitUsage, stderr: `gwr: unknown command "x"`},
+		{name: "an argument after --", args: []string{"--", "x"}, exit: exitUsage, stderr: `gwr: unknown command "x"`},
+		{name: "no short form of version", args: []string{"-v"}, exit: exitUsage, stderr: "gwr: unknown shorthand flag: 'v'"},
 		{name: "help command", args: []string{"help", "schema"}, exit: exitOK, stdout: "export"},
 		{name: "schema without subcommand", args: []string{"schema"}, exit: exitOK, stdout: "export"},
 		{name: "gateway without subcommand", args: []string{"gateway"}, exit: exitOK, stdout: "list"},
