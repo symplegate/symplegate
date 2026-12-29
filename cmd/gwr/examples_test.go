@@ -918,20 +918,38 @@ func TestExampleTo(t *testing.T) {
 	}
 }
 
+// TestExampleSigningKey checks that each example that signs names the public
+// key of exampleSigningKey in the environment prod, the signer that its pages
+// call config-pipeline-prod.
 func TestExampleSigningKey(t *testing.T) {
 	data, err := os.ReadFile(exampleSigningKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed := filepath.Join(examplesRoot, "gwr-push-signed", "platform", "environments", "prod.yaml")
-	env, err := os.ReadFile(signed)
+	public := signtest.ParseKey(t, data).Public(t)
+	entries, err := os.ReadDir(examplesRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
-	public := signtest.ParseKey(t, data).Public(t)
-	for _, line := range strings.Split(strings.TrimSpace(public), "\n") {
-		if !strings.Contains(string(env), line) {
-			t.Fatalf("%s does not hold the public key of %s:\n%s", signed, exampleSigningKey, public)
+	signing := 0
+	for _, e := range entries {
+		dir := filepath.Join(examplesRoot, e.Name())
+		if !e.IsDir() || !slices.ContainsFunc(readExampleCommands(t, dir), func(c exampleCommand) bool { return c.sign != "" }) {
+			continue
 		}
+		signing++
+		env, err := os.ReadFile(filepath.Join(dir, "platform", "environments", "prod.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range strings.Split(strings.TrimSpace(public), "\n") {
+			if !strings.Contains(string(env), line) {
+				t.Errorf("%s: prod does not hold the public key of %s:\n%s", e.Name(), exampleSigningKey, public)
+				break
+			}
+		}
+	}
+	if signing == 0 {
+		t.Fatal("no example signs")
 	}
 }
