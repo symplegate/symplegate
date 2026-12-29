@@ -24,7 +24,7 @@ The phase column is a proposal.
 | S-01, S-06 | References instead of values, no secrets in outputs | values only in the files for Envoy, never in logs, metrics or status | MVP |
 | S-02 | Sources: file and environment variable | `file` secret store; `env` for local runs | MVP |
 | S-03 | Sources: Vault and others | `vault` secret store | MVP for Vault (decided) |
-| S-04 | Rotation without restart | periodic refresh, previous hash stays valid | V1 |
+| S-04 | Rotation without restart | periodic refresh, previous hash stays valid | MVP (built with this spec) |
 | S-07 | Client certificates towards backends | formats `pem-certificate` and `pem-private-key`, checks, rotation, expiry metric | V1 |
 | R-05 | Last valid configuration stays active | checks before writing, rollback when Envoy rejects | MVP |
 | R-06 | Changes without restart, graceful draining | per-file updates in stages; `/envoy/drain` for Envoy's `preStop` hook | MVP |

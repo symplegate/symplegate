@@ -36,7 +36,7 @@ Only if the name changes.
 - [ ] CI job for the licenses of linked modules, with the allowed list
 - [ ] CI job for secrets, with `.gitleaks.toml`
 - [ ] `.github/dependabot.yml`; actions pinned by commit
-- [ ] Script that writes the notices file; the release workflow adds it, `LICENSE` and `NOTICE` to every archive and image (with spec 007)
+- [ ] Script that writes the notices file; the release workflow adds it, `LICENSE` and `NOTICE` to every archive and image (with spec 015)
 
 ## Release
 
@@ -46,4 +46,4 @@ Only if the name changes.
 - [ ] (owner) Switch the repository to public
 - [ ] (owner) Ruleset for `main`; approval for workflows from forks
 - [ ] Check the settings and the community profile through the API
-- [ ] (owner) First release; GitHub Pages on (spec 012)
+- [ ] (owner) First release, `v0.1.0` (spec 015); GitHub Pages on (spec 012)

@@ -39,7 +39,7 @@ The first three are tasks of spec 005 as well; tick them in both lists.
 ## V1
 
 - [ ] Keyless verification with an embedded trusted root
-- [ ] Release workflow: sign images, Wasm modules, Helm chart, `checksums.txt`; final verification job
+- [ ] Release workflow (spec 015 builds it without signatures): sign images, Wasm modules, Helm chart, `checksums.txt`; final verification job
 - [ ] Pipeline templates: verify `gwr` and `cosign` before running them; `push --hold`, `cosign sign`, `push --existing`; cosign configured without public Sigstore services
 - [ ] `gwr workload render --format admission-policy` for Kyverno
 - [ ] Verify the Sigstore bundle of a file (`messageSignature`), for receipts (I-11, Later); `gwr catalog import` needs none (spec 014)
