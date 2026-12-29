@@ -50,19 +50,19 @@ After an outage of the registry or of the secret store, the agent tries again by
 
 ## A client gets 401 or 403
 
-Look at `code` in the answer:
+Look at `code` in the answer. [Gateway error responses](/reference/error-responses/#codes) lists every code. The client team finds what to do in [Call an API through the gateway](/docs/guides/consumers/call-an-api/#read-the-answer).
 
 | Code | Status | Cause |
 | --- | --- | --- |
 | `invalid_client` | 401 | The client ID or the secret is missing, or the secret is wrong. A client sends both with HTTP Basic, or in the headers `x-client-id` and `x-client-secret`. If `credentials.missing` in `/status` names the client, the store has no usable hash for it, or `pathPrefix` is wrong. |
 | `no_contract` | 403 | No contract gives this client access to the API, or the contract has expired. A misspelt client ID gets this answer too. |
 | `contract_suspended` | 403 | The contract is suspended. |
-| `token_invalid` | 401 | The JSON Web Token is missing, has expired, or does not come from the right issuer. |
-| `access_denied` | 403 | The address of the client is not on the list of `gwr-ip-allow-list`. |
+| `token_invalid` | 401 | The JSON Web Token is missing, has expired, comes from another issuer, or is meant for another audience. |
+| `access_denied` | 403 | `gwr-ip-allow-list` rejected the request: the address of the client lies outside `allow` or inside `deny`, or a header of `requireHeaders` is missing or empty. |
 
 `gwr-client-contract` gives the reason in `message` of its line in the log of `envoy`. `gwr-jwt` and `gwr-ip-allow-list` write no line of their own. If the API has the policy `gwr-access-log`, its line gives their reason in `details`.
 
-If the client has just changed its secret, check that the store holds [both hashes](/docs/concepts/credentials/#when-a-secret-changes). `POST /sync` makes the agent of a pod read them at once. Send it to every pod.
+If the client has just changed its secret, check that the store holds [both hashes](/docs/guides/consumers/rotate-credentials/#write-both-hashes-into-the-store). `POST /sync` makes the agent of a pod read them at once. Send it to every pod.
 
 ## A client gets another error
 
@@ -71,11 +71,11 @@ If the client has just changed its secret, check that the store holds [both hash
 | `unknown_host` | 404 | No API of this gateway has the host of the request. Check the spelling of the host, and whether the change that adds the API has arrived. |
 | `api_sunset` | 410 | The API has `afterSunset: gone`, and its last day has passed. |
 | `request_too_large` | 413 | The body is larger than `gwr-size-limit` allows, or than a policy that reads the body takes. |
-| `rate_limited` | 429 | The limit of the API, of the route or of the client's plan is used up. The header `retry-after` says how many seconds to wait. |
+| `rate_limited` | 429 | The limit of the API, of the route or of the client's plan is used up. The header [`retry-after`](/reference/error-responses/#retry-after) says how many seconds to wait. |
 | `upstream_unavailable` | 503 or 502 | The gateway does not reach the backend. |
 | `upstream_timeout` | 504 | The backend did not answer in time. The gateway waits 15 seconds, unless a policy sets another time. |
-| `idle_timeout` | 504 or 408 | Nothing moved on the connection for 5 minutes, unless a policy sets another time. |
-| `policy_unavailable` | 503 | A policy could not run. Look for `policy_failed` in the log of `envoy`, and for `"result":"failed"` there or in the log of the service. If there is neither, `gwr-jwt` could not fetch the keys of your identity provider. |
+| `idle_timeout` | 504 or 408 | No byte of the request or its answer moved for 5 minutes, unless a policy sets another time. |
+| `policy_unavailable` | 503 | A policy could not run. Look for [`policy_failed`](/reference/log-formats/#when-a-policy-cannot-run) in the log of `envoy`, and for [`"result":"failed"`](/reference/log-formats/#results) there or in the log of the service. If there is neither, `gwr-jwt` could not fetch the keys of your identity provider. |
 | `policy_overloaded` | 503 | A policy that runs as a service has no memory left for another body. |
 | `gateway_overloaded` | 503 | Envoy is running out of memory and refuses new requests. |
 | `gateway_error` | any | Envoy refused the request for another reason, for example because of `%2F` in the path. |
@@ -92,4 +92,4 @@ The agent compares the files of Envoy once a minute with what it wrote, writes b
 
 ## Related pages
 
-{{< next-steps "docs/guides/operations/status-and-health" "docs/guides/operations/logs" "reference/agent" "docs/guides/platform/rollback" >}}
+{{< next-steps "docs/guides/operations/status-and-health" "docs/guides/operations/logs" "reference/agent" "reference/error-responses" "docs/guides/platform/rollback" >}}

@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: sales/orders
+  environment: prod
+spec:
+  clients:
+    orders-app:
+      credential:
+        version: 8

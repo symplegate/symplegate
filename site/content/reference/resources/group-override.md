@@ -26,7 +26,7 @@ In `prod`, the API `invoices` of `billing` sends its requests to another backend
 
 - Maps merge key by key. A single value replaces the value in `group.yaml`.
 - A list replaces the list in `group.yaml` as a whole. It keeps its length. So the routes and the policy entries of an API keep their number, but each can change.
-- Every key outside a list item must exist in `group.yaml`. Only `credential.path` and `credential.version` of a client and `upstreamTls.clientCertificate.version` of an API may be new.
+- Every key outside a list item must exist in `group.yaml`. Only `credential.path` and [`credential.version`](/docs/guides/consumers/rotate-credentials/#if-the-client-pins-a-version) of a client and `upstreamTls.clientCertificate.version` of an API may be new.
 - A value keeps its kind: a map stays a map and a list a list. No value can be null, so an override cannot remove a value.
 - An override cannot change `drop` of a route. A route that it replaces repeats its `drop`.
 

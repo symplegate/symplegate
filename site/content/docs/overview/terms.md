@@ -76,7 +76,7 @@ A resource of the kind `Contract` that gives one client access to one API with o
 
 ## Credential
 
-A secret, such as the secret of a client or a key that a policy needs. No file holds one. A setting of a policy holds `{ credential: <path> }` instead, a path in the secret store of the environment. gwr reports a secret written in its place as an error. The store holds the hash of a client's secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. See [Secrets and credentials](/docs/concepts/credentials/).
+A secret, such as the secret of a client or a key that a policy needs. No file holds one. A setting of a policy holds `{ credential: <path> }` instead, a path in the secret store of the environment. gwr reports a secret written in its place as an error. The store holds the hash of a client's secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. See [Secrets and credentials](/docs/concepts/credentials/) and [Rotate a client secret](/docs/guides/consumers/rotate-credentials/).
 
 ## Custom policy
 
@@ -192,7 +192,7 @@ The place of a policy in a chain. The request has the phases `pre-auth`, `auth`,
 
 ## Plan
 
-A service level that an API offers, such as `gold`, with its rate limit. A contract names one plan of its API. The plan `gold` of one API has nothing to do with `gold` of another. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
+A service level that an API offers, such as `gold`, with its rate limit. A contract names one plan of its API. The plan `gold` of one API has nothing to do with `gold` of another. See [Contracts and plans](/docs/concepts/contracts-and-plans/) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 
 ## Platform
 
@@ -232,7 +232,7 @@ A bundle that gwr render writes for part of the configuration, with `--group`, `
 
 ## Rate limit
 
-The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy `gwr-contract-rate-limit` applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
+The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy `gwr-contract-rate-limit` applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 
 ## Receipt
 
@@ -249,6 +249,10 @@ The date for which gwr checks and resolves the configuration: today in UTC, or t
 ## Render
 
 `gwr render` turns the configuration of one gateway in one environment into files for Envoy. See [How it works](/docs/overview/how-it-works/#render) and [From Git to the gateway](/docs/concepts/delivery/#render).
+
+## Request ID
+
+The ID that the gateway gives each request. An error answer of the gateway and every log line of the request hold it in `requestId`. The backend gets it in the header `x-request-id`. See [Gateway error responses](/reference/error-responses/#request-id) and [Read the logs](/docs/guides/operations/logs/).
 
 ## Resolution
 
