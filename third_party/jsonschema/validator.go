@@ -48,12 +48,14 @@ var ErrTooManySchemas = errors.New("jsonschema: the check meets too many schemas
 //   - a value that uniqueItems hashes or compares;
 //   - BytesPerUnit bytes of a string that a length, format or content
 //     keyword reads;
-//   - for a pattern, BytesPerUnit bytes of a string or a name times
-//     instructionsPerUnit instructions of its compiled program, counted
-//     before the match begins (patternUnits).
+//   - StepsPerUnit steps of a pattern match of a CountedRegexp, which
+//     charges them as the match goes and stops once the bound is spent;
+//   - for a pattern of another Regexp, BytesPerUnit bytes of the string or
+//     name, counted before the match begins.
 //
 // It also stops once ctx ends, and returns its error: it looks at ctx after
-// every 1024 units, and before each walk or read that takes more.
+// every 1024 units, before each walk or read that takes more, and at each
+// charge of a match.
 //
 // Changed for gatewright: new.
 func (sch *Schema) ValidateFirstWithin(ctx context.Context, v any, max int64) error {
@@ -77,10 +79,11 @@ const lookEvery = 1024
 //
 // Changed for gatewright: new, see ValidateFirstWithin.
 type limit struct {
-	ctx  context.Context
-	left int64 // the units that the check may still do
-	look int64 // the units until the next look at ctx
-	err  error
+	ctx   context.Context
+	left  int64 // the units that the check may still do
+	look  int64 // the units until the next look at ctx
+	steps int64 // the steps of pattern matches not yet counted as a unit
+	err   error
 }
 
 // take counts n units and reports whether the check may go on. Once it may
@@ -127,28 +130,51 @@ func (vd *validator) take(n int) bool {
 // share gives the units for reading a string (changed for gatewright).
 func share(s string) int { return len(s) / BytesPerUnit }
 
-// instructionsPerUnit is k, the instructions of a compiled pattern that
-// count as one unit of work for each BytesPerUnit bytes that the pattern
-// reads (changed for gatewright, see patternUnits). With 16, 8 MB of
-// records with the patterns of real documents pass, which needs at least
-// 12, and a{0,1000}$ on 1 MiB is refused before the match, which allows
-// at most 22 (spec 010, Memory).
-const instructionsPerUnit = 16
+// StepsPerUnit is the number of steps of a pattern match that count as one
+// unit of work (changed for gatewright, see CountedRegexp). A step took 2.2
+// to 4.4 ns in the NFA of Go's matcher and up to 8 ns in its onepass
+// machine (spec 010, Memory).
+const StepsPerUnit = 8
 
-// patternUnits gives the units of matching s against patterns whose
-// compiled programs have size instructions in all: the share of its bytes
-// times the size, divided by instructionsPerUnit, rounded down once, so
-// that a short string against a large program counts too. Go's matcher
-// reads each byte with each instruction at most once, and a match cannot
-// be stopped, so the check counts it before it begins (changed for
-// gatewright).
-func patternUnits(s string, size int) int {
-	// In 64 bits, so that the product cannot overflow on a 32-bit build.
-	u := uint64(len(s)) * uint64(size) / (BytesPerUnit * instructionsPerUnit)
-	if u > math.MaxInt32 {
-		return math.MaxInt32
+// Charge counts the steps of a match of a CountedRegexp, StepsPerUnit for
+// a unit, and keeps the rest for the next charge, so that the steps of the
+// check count the same however its matches split them. It looks at ctx
+// each time, so that a match ends at the time limit too, and reports
+// whether the match may go on (changed for gatewright).
+func (l *limit) Charge(steps int) bool {
+	if l.err != nil {
+		return false
 	}
-	return int(u)
+	l.steps += int64(steps)
+	n := l.steps / StepsPerUnit
+	l.steps -= n * StepsPerUnit
+	if l.left -= n; l.left < 0 {
+		l.err = ErrTooManySchemas
+		return false
+	}
+	l.look = lookEvery
+	l.err = l.ctx.Err()
+	return l.err == nil
+}
+
+// match reports whether s matches re (changed for gatewright). A
+// CountedRegexp charges the steps of its match to the limit as they come,
+// and stops once it is spent. Any other Regexp counts the share of the
+// bytes of s before its match begins, because that match cannot be
+// stopped. Once the limit is spent, the value fails, and ok is false.
+func (vd *validator) match(re Regexp, s string) (matched, ok bool) {
+	if vd.limit == nil {
+		return re.MatchString(s), true
+	}
+	if counted, isCounted := re.(CountedRegexp); isCounted && !vd.limit.spent() {
+		matched, ok = counted.MatchStringCounted(s, vd.limit)
+	} else if ok = vd.limit.take(int64(share(s))); ok {
+		matched = re.MatchString(s)
+	}
+	if !ok {
+		vd.addError(&kind.FalseSchema{})
+	}
+	return matched, ok
 }
 
 // HashBytesPerUnit is the part of a string or a name that counts as one
@@ -467,7 +493,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 	// does nothing without them, and the walk counts in the limit, with the
 	// share of the bytes of each name, and for each pattern of
 	// patternProperties that a name is matched against, one more unit and
-	// the units of the match (patternUnits).
+	// the work of the match (match).
 	walk := len(s.Properties) > 0 || len(s.PatternProperties) > 0 || s.AdditionalProperties != nil
 	if walk && vd.firstOnly && declaredOnly(s) {
 		var ok bool
@@ -500,11 +526,15 @@ func (vd *validator) objValidate(obj map[string]any) {
 		}
 
 		// patternProperties --
-		if len(s.PatternProperties) > 0 && !vd.take(len(s.PatternProperties)+patternUnits(pname, s.patternPropertiesSize)) {
+		if len(s.PatternProperties) > 0 && !vd.take(len(s.PatternProperties)) {
 			return
 		}
 		for regex, sch := range s.PatternProperties {
-			if regex.MatchString(pname) {
+			matched, ok := vd.match(regex, pname)
+			if !ok {
+				return
+			}
+			if matched {
 				evaluated = true
 				vd.addErr(vd.validateVal(sch, pvalue, pname))
 			}
@@ -786,7 +816,7 @@ func (vd *validator) strValidate(str string) {
 	s := vd.sch
 
 	// Changed for gatewright: each keyword that reads the string counts its
-	// share in the limit, and a pattern the units of its match, below.
+	// share in the limit, and a pattern the work of its match, below.
 	reads := 0
 	for _, read := range []bool{s.MinLength != nil || s.MaxLength != nil, s.ContentEncoding != nil || s.ContentMediaType != nil} {
 		if read {
@@ -820,14 +850,14 @@ func (vd *validator) strValidate(str string) {
 	// pattern --
 	// Changed for gatewright: with firstOnly, pattern does not run once
 	// minLength or maxLength has failed. The length keyword comes first by
-	// name, so it is the one reported, and a pattern match cannot be
-	// stopped. For the same reason the match counts its units before it
-	// begins, and only if it runs.
+	// name, so it is the one reported, and the match costs nothing then.
+	// The match counts its work in the limit (match).
 	if s.Pattern != nil && !(vd.firstOnly && len(vd.errors) > 0) {
-		if !vd.take(patternUnits(str, s.patternSize)) {
+		matched, ok := vd.match(s.Pattern, str)
+		if !ok {
 			return
 		}
-		if !s.Pattern.MatchString(str) {
+		if !matched {
 			vd.addError(&kind.Pattern{Got: str, Want: s.Pattern.String()})
 		}
 	}

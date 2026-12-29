@@ -130,7 +130,6 @@ func (c *objCompiler) compileDraft4(s *Schema) error {
 					return &InvalidRegexError{c.up.format("patternProperties"), pname, err}
 				}
 				s.PatternProperties[re] = sch
-				s.patternPropertiesSize += programSize(pname) // changed for gatewright
 			}
 		}
 		s.AdditionalProperties = c.enqueueAdditional("additionalProperties")
@@ -179,7 +178,6 @@ func (c *objCompiler) compileDraft4(s *Schema) error {
 			if err != nil {
 				return &InvalidRegexError{c.up.format("pattern"), *pat, err}
 			}
-			s.patternSize = programSize(*pat) // changed for gatewright
 		}
 
 		s.MinItems = c.intVal("minItems")

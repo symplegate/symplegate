@@ -5,7 +5,6 @@ package jsonschema
 import (
 	"fmt"
 	"regexp"
-	"regexp/syntax"
 	"slices"
 )
 
@@ -316,6 +315,23 @@ type Regexp interface {
 	MatchString(string) bool
 }
 
+// Meter takes the steps of a counted match: Charge counts them and reports
+// whether the match may go on. It is an alias, so that an engine can name
+// the same interface without importing this package (changed for
+// gatewright, see CountedRegexp).
+type Meter = interface{ Charge(steps int) bool }
+
+// CountedRegexp is a Regexp whose match counts its steps (changed for
+// gatewright, see ValidateFirstWithin). MatchStringCounted reports whether
+// s contains a match, and charges the steps of the match to m as it goes,
+// in batches. Once m refuses a charge, the match stops in the middle of s,
+// and ok is false. The check of ValidateFirstWithin charges the steps of
+// such a Regexp to its bound.
+type CountedRegexp interface {
+	Regexp
+	MatchStringCounted(s string, m Meter) (matched, ok bool)
+}
+
 // RegexpEngine parses a regular expression and returns,
 // if successful, a Regexp object that can be used to
 // match against text.
@@ -328,21 +344,6 @@ func (re RegexpEngine) validate(v any) error {
 	}
 	_, err := re(s)
 	return err
-}
-
-// programSize gives the instructions of the program that Go's regexp
-// package compiles for pattern. A pattern that only another RegexpEngine
-// compiles counts its bytes (changed for gatewright, see patternUnits).
-func programSize(pattern string) int {
-	re, err := syntax.Parse(pattern, syntax.Perl)
-	if err != nil {
-		return len(pattern)
-	}
-	prog, err := syntax.Compile(re.Simplify())
-	if err != nil {
-		return len(pattern)
-	}
-	return len(prog.Inst)
 }
 
 func goRegexpCompile(s string) (Regexp, error) {

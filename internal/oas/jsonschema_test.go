@@ -16,7 +16,16 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
+// compileSchema compiles a schema with the engine of the bodies, whose
+// patterns count the steps of their matches.
 func compileSchema(t *testing.T, schema string) *jsonschema.Schema {
+	t.Helper()
+	return compileWith(t, schema, countedPattern)
+}
+
+// compileWith compiles a schema with a regexp engine, nil for the
+// library's own, Go's regexp.
+func compileWith(t *testing.T, schema string, engine jsonschema.RegexpEngine) *jsonschema.Schema {
 	t.Helper()
 	doc, err := jsonschema.UnmarshalJSON(strings.NewReader(schema))
 	if err != nil {
@@ -24,6 +33,7 @@ func compileSchema(t *testing.T, schema string) *jsonschema.Schema {
 	}
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
+	c.UseRegexpEngine(engine)
 	if err := c.AddResource("https://pin.gatewright.invalid/s.json", doc); err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +198,7 @@ func TestJSONSchemaValidateFirstOrder(t *testing.T) {
 		}
 	}
 	// Once minLength has failed, pattern does not run: minLength comes
-	// first by name, and a pattern match cannot be stopped (spec 010,
+	// first by name, and the match would cost for nothing (spec 010,
 	// Memory).
 	for _, c := range []struct {
 		value, kind string
@@ -447,13 +457,16 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 		{"properties walk the names of a smaller object", `{"properties": {"a": {}, "b": {}, "c": {}, "d": {}}}`, map[string]any{"a": 0.0}, 3},
 		{"properties hash a long name", `{"properties": {"` + k512 + `": {}}}`, map[string]any{k512: 0.0, "b": 0.0}, 5},
 		{"additionalProperties walk every name", `{"additionalProperties": {}}`, map[string]any{k512: 0.0}, 5},
+		// A pattern counts one unit for each 8 steps of its match
+		// (TestMatchStringCountedSteps in third_party/regexp pins the
+		// steps). ^a takes fewer on a name of 32 bytes.
 		{"a small pattern counts one unit for a name", `{"patternProperties": {"^a": {}}}`, map[string]any{long: 0.0}, 4},
 		{"patternProperties try each pattern", `{"patternProperties": {"^x": {}, "^y": {}}}`, abc, 10},
-		// A pattern counts the bytes times the instructions of its program,
-		// divided by 16 * 16: a{0,99}$ has 201. Both patterns match every
-		// name, so the value meets two schemas.
-		{"patternProperties count the program for a name", `{"patternProperties": {"a{0,99}$": {}}}`, map[string]any{a256: 0.0}, 206},
-		{"patternProperties add the programs of their patterns", `{"patternProperties": {"a{0,99}$": {}, "b{0,99}$": {}}}`, map[string]any{a256: 0.0}, 409},
+		// a{0,99}$ has 201 instructions, so the backtracker matches it on
+		// 256 bytes and visits 47,072 states. b{0,99}$ takes 1,048 steps.
+		// Both patterns match every name, so the value meets two schemas.
+		{"patternProperties count the steps of the match for a name", `{"patternProperties": {"a{0,99}$": {}}}`, map[string]any{a256: 0.0}, 5890},
+		{"patternProperties add the steps of their patterns", `{"patternProperties": {"a{0,99}$": {}, "b{0,99}$": {}}}`, map[string]any{a256: 0.0}, 6021},
 		// required and dependentRequired look up 16 names for a unit:
 		// 690,000 names below 12 levels of allOf ended up to 1 s after the
 		// time limit when they counted nothing.
@@ -489,9 +502,12 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 		{"contains walks the items and checks each", `{"contains": {"type": "integer"}}`, []any{0.0, 0.0}, 5},
 		{"prefixItems and items walk their items", `{"prefixItems": [{}, {}], "items": {}}`, []any{0.0, 0.0, 0.0}, 7},
 		{"maxLength reads the string", `{"maxLength": 99}`, long, 3},
-		{"maxLength reads the string and a pattern counts its program", `{"pattern": "a{0,99}$", "maxLength": 99}`, long, 28},
-		{"a pattern counts the bytes times its program", `{"pattern": "a{0,99}$"}`, a256, 202},
-		{"a short string counts against a large program", `{"pattern": "a{0,99}$"}`, a256[:15], 12},
+		{"maxLength reads the string and a pattern counts its steps", `{"pattern": "a{0,99}$", "maxLength": 99}`, long, 11},
+		// The onepass machine takes 515 steps for ^[a-z]+$ on 256 bytes.
+		{"a pattern counts the steps of its match", `{"pattern": "^[a-z]+$"}`, a256, 65},
+		{"a pattern counts each state that the backtracker visits", `{"pattern": "a{0,99}$"}`, a256, 5886},
+		// Each item takes 5 steps: the 15 make one unit, and 7 are left.
+		{"the steps of short matches add up", `{"items": {"pattern": "^[a-z]+$"}}`, []any{"a", "a", "a"}, 8},
 		{"a string that no keyword reads", `{"type": "string"}`, long, 1},
 	} {
 		sch := compileSchema(t, c.schema)
@@ -519,8 +535,25 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 	if err := format.ValidateFirstWithin(context.Background(), long, 2); !errors.Is(err, jsonschema.ErrTooManySchemas) {
 		t.Errorf("a format within 2 units: %v, want %v", err, jsonschema.ErrTooManySchemas)
 	}
-	// A pattern that only another engine compiles counts its bytes as its
-	// instructions: 32 for a string of 256 bytes, and the root.
+	// A pattern of an engine that does not count its steps counts the
+	// share of the bytes of the string or name before its match: 16 for a
+	// string of 256 bytes, and the root.
+	for _, c := range []struct {
+		name, schema string
+		v            any
+		units        int64
+	}{
+		{"a pattern of Go's regexp counts the bytes of a name", `{"patternProperties": {"^a": {}}}`, map[string]any{long: 0.0}, 6},
+		{"a pattern of Go's regexp counts the bytes of a string", `{"pattern": "a{0,99}$"}`, a256, 17},
+	} {
+		sch := compileWith(t, c.schema, nil)
+		if err := sch.ValidateFirstWithin(context.Background(), c.v, c.units); err != nil {
+			t.Errorf("%s: %v within %d units", c.name, err, c.units)
+		}
+		if err := sch.ValidateFirstWithin(context.Background(), c.v, c.units-1); !errors.Is(err, jsonschema.ErrTooManySchemas) {
+			t.Errorf("%s: %v within %d units, want %v", c.name, err, c.units-1, jsonschema.ErrTooManySchemas)
+		}
+	}
 	other := strings.Repeat("(?=a)", 6) + "aa"
 	doc, err = jsonschema.UnmarshalJSON(strings.NewReader(`{"pattern": "` + other + `"}`))
 	if err != nil {
@@ -535,19 +568,32 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := engine.ValidateFirstWithin(context.Background(), a256, 33); err != nil {
-		t.Errorf("a pattern of another engine within 33 units: %v", err)
+	if err := engine.ValidateFirstWithin(context.Background(), a256, 17); err != nil {
+		t.Errorf("a pattern of another engine within 17 units: %v", err)
 	}
-	if err := engine.ValidateFirstWithin(context.Background(), a256, 32); !errors.Is(err, jsonschema.ErrTooManySchemas) {
-		t.Errorf("a pattern of another engine within 32 units: %v, want %v", err, jsonschema.ErrTooManySchemas)
+	if err := engine.ValidateFirstWithin(context.Background(), a256, 16); !errors.Is(err, jsonschema.ErrTooManySchemas) {
+		t.Errorf("a pattern of another engine within 16 units: %v, want %v", err, jsonschema.ErrTooManySchemas)
+	}
+	// A match stops once the bound is spent, in the middle of the string:
+	// a{0,1000}$ took 8.1 s on 1 MiB before it counted its steps. A not
+	// cannot turn the stop into a pass.
+	for _, schema := range []string{`{"pattern": "a{0,1000}$"}`, `{"not": {"pattern": "a{0,1000}$"}}`} {
+		sch := compileSchema(t, schema)
+		start := time.Now()
+		err := sch.ValidateFirstWithin(context.Background(), strings.Repeat("a", 1<<20), 100_000)
+		if took := time.Since(start); !errors.Is(err, jsonschema.ErrTooManySchemas) || took > 500*time.Millisecond {
+			t.Errorf("%s on 1 MiB within 100,000 units: %v after %v, want %v at once", schema, err, took, jsonschema.ErrTooManySchemas)
+		}
 	}
 	// The check looks at the context once it has done 1024 units since the
-	// last look, before the walk or read that reaches them.
+	// last look, before the walk or read that reaches them, and at each
+	// charge of a pattern match, every 1,024 steps.
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
 	items := compileSchema(t, `{"items": {"type": "integer"}}`)
 	walk := compileSchema(t, `{"properties": {"a": {}}, "additionalProperties": true}`)
 	read := compileSchema(t, `{"maxLength": 100000}`)
+	letters := compileSchema(t, `{"pattern": "^[a-z]+$"}`)
 	for _, c := range []struct {
 		name string
 		sch  *jsonschema.Schema
@@ -560,6 +606,7 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 		{"a walk of 1024 names", walk, object(1023, key), context.Canceled},
 		{"a read of 1023 units", read, strings.Repeat("a", 1022*16+15), nil},
 		{"a read of 1024 units", read, strings.Repeat("a", 1023*16), context.Canceled},
+		{"a match of 4,003 steps, 500 units", letters, strings.Repeat("a", 2000), context.Canceled},
 	} {
 		if err := c.sch.ValidateFirstWithin(canceled, c.v, 1<<20); !errors.Is(err, c.want) || (err == nil) != (c.want == nil) {
 			t.Errorf("a context that has ended, %s: %v, want %v", c.name, err, c.want)
@@ -673,6 +720,9 @@ func TestJSONSchemaValidateFirstWithinSame(t *testing.T) {
 		{"additionalProperties after a match", `{"oneOf": [{}, {"additionalProperties": {"type": "integer"}}]}`},
 		{"not", `{"not": {"additionalProperties": {"type": "integer"}}}`},
 		{"a member of anyOf", `{"anyOf": [{"patternProperties": {"^p": {"type": "integer"}}}, {}]}`},
+		// Go visits the patterns of patternProperties in a random order
+		// too, and the steps of each match differ.
+		{"patterns", `{"patternProperties": {"^p0": {"type": "integer"}, "p[0-9]$": {}, "^p.*5$": {"pattern": "^x+$"}, "(p|q)[1-2]{1,3}": {}}, "additionalProperties": {"pattern": "a{0,9}$"}}`},
 	} {
 		s := compileSchema(t, c.schema)
 		first := unitsOf(s, obj)

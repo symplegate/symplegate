@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	counted "github.com/andreaseri/gatewright/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
@@ -117,6 +118,7 @@ func newBodies(doc *openapi3.T, schemas int) (*bodies, []Finding, error) {
 	comp := jsonschema.NewCompiler()
 	comp.DefaultDraft(jsonschema.Draft2020)
 	comp.UseLoader(refuseLoader{})
+	comp.UseRegexpEngine(countedPattern)
 	comp.AssertFormat()
 	for _, f := range bodyFormats {
 		comp.RegisterFormat(f)
@@ -1321,6 +1323,18 @@ func (c *converter) schemaAt(ptr string) *openapi3.Schema {
 		ptr = ptr[:strings.LastIndexByte(ptr, '/')]
 	}
 	return c.sources[ptr]
+}
+
+// countedPattern compiles a pattern with the copy of Go's matcher whose
+// match counts its steps (third_party/regexp). The check of a body charges
+// them to its bound, and a match stops once the bound is spent or the
+// context has ended (spec 010, Memory).
+func countedPattern(p string) (jsonschema.Regexp, error) {
+	re, err := counted.Compile(p)
+	if err != nil {
+		return nil, err
+	}
+	return re, nil
 }
 
 // refuseLoader loads nothing: the resource holds every schema, and a

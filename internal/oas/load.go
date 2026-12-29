@@ -65,6 +65,7 @@ func (e *LoadError) Position() (file string, line int) {
 type Document struct {
 	doc      *openapi3.T
 	bodies   *bodies
+	patterns patterns                      // of the parameters
 	routes   map[string]*openapi3.PathItem // the paths in the form a URL has
 	names    map[string]string             // the path as the document writes it, where it differs from its route
 	version  string
@@ -236,6 +237,7 @@ func load(dir fs.FS, name string, origins bool) (*Document, []Finding, error) {
 	d := &Document{
 		doc:      doc,
 		bodies:   b,
+		patterns: parameterPatterns(doc),
 		routes:   routes,
 		names:    names,
 		warnings: f.warnings,
@@ -843,13 +845,14 @@ func locationOf(o *openapi3.Origin, field string) *openapi3.Location {
 // Checker checks requests against a document with one base path. It is
 // safe for concurrent use.
 type Checker struct {
-	doc     *openapi3.T // the copy that the router reads
-	router  routers.Router
-	folded  routers.Router    // the routes in the case of foldCase
-	foldOf  map[string]string // the folded route of each route, its variables unnamed
-	bodies  *bodies
-	names   map[string]string // the path as the document writes it, by its route where they differ
-	options Options
+	doc      *openapi3.T // the copy that the router reads
+	router   routers.Router
+	folded   routers.Router    // the routes in the case of foldCase
+	foldOf   map[string]string // the folded route of each route, its variables unnamed
+	bodies   *bodies
+	patterns patterns          // of the parameters, see parameterPatterns
+	names    map[string]string // the path as the document writes it, by its route where they differ
+	options  Options
 }
 
 // Options are the switches of a configuration (spec 010, Configuration).

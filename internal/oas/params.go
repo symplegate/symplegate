@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	counted "github.com/andreaseri/gatewright/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
@@ -53,6 +54,72 @@ var paramOptions = &openapi3filter.Options{
 	SchemaValidationOptions: []openapi3.SchemaValidationOption{openapi3.VisitAsRequest(), openapi3.DisableReadOnlyValidation()},
 }
 
+// patterns holds the patterns of the schemas of the parameters, compiled
+// once at the load with the copy of Go's matcher whose match counts its
+// steps (third_party/regexp), by the pattern as the library hands it over.
+type patterns map[string]*counted.Regexp
+
+// parameterPatterns compiles the pattern of every schema that the check of
+// a parameter reads, as the library compiles it (kinPattern).
+func parameterPatterns(doc *openapi3.T) patterns {
+	out := patterns{}
+	seen := map[*openapi3.Schema]bool{}
+	for _, p := range parameters(operations(doc)) {
+		for _, root := range checkedSchemas(p.p) {
+			eachSchema(root, seen, func(s *openapi3.Schema) {
+				if _, done := out[s.Pattern]; s.Pattern == "" || done {
+					return
+				}
+				if re, err := counted.Compile(kinPattern(s.Pattern)); err == nil {
+					out[s.Pattern] = re
+				}
+			})
+		}
+	}
+	return out
+}
+
+// kinRewrite is the rewrite of the escape \uXXXX that the library applies
+// to a pattern before it compiles it (intoGoRegexp, openapi3/schema_pattern.go
+// of kin-openapi v0.154.0).
+var kinRewrite = regexp.MustCompile(`(?P<replaced_with_slash_x>\\u)(?P<code>[0-9A-F]{4})`)
+
+// kinPattern gives a pattern as the library compiles it.
+func kinPattern(p string) string { return kinRewrite.ReplaceAllString(p, `\x{${code}}`) }
+
+// compiler gives the compiler of patterns for the library's check of the
+// parameters of one request: each match charges its steps to b, and stops
+// once b is spent (spec 010, Memory). A pattern that the load did not
+// compile, which no document has, is compiled now, as the library would.
+func (ps patterns) compiler(b *schemaBudget) openapi3.RegexCompilerFunc {
+	return func(expr string) (openapi3.RegexMatcher, error) {
+		re := ps[expr]
+		if re == nil {
+			var err error
+			if re, err = counted.Compile(kinPattern(expr)); err != nil {
+				return nil, err
+			}
+		}
+		return boundPattern{re, b}, nil
+	}
+}
+
+// boundPattern is a pattern whose match charges its steps to the budget of
+// the parameters of a request. A match that the budget stops does not
+// match; parameters then gives request_too_complex for the parameter.
+type boundPattern struct {
+	re *counted.Regexp
+	b  *schemaBudget
+}
+
+func (p boundPattern) MatchString(s string) bool {
+	if p.b.left < 0 {
+		return false
+	}
+	matched, ok := p.re.MatchStringCounted(s, p.b)
+	return matched && ok
+}
+
 // errParameter is a failure of the check of a parameter; it never names the
 // error of the library, whose text can quote the request.
 var errParameter = errors.New("oas: the check of a parameter ended with an error the validator does not know")
@@ -85,9 +152,11 @@ func (c *Checker) parameters(route *routers.Route, path map[string]string, u *ur
 	s := &sent{path: path, query: query, header: header, cookies: cookies}
 	params := effective(route)
 	b := &schemaBudget{left: maxParameterSchemas}
+	options := *paramOptions
+	options.RegexCompiler = c.patterns.compiler(b)
 	in := &openapi3filter.RequestValidationInput{
 		Request: req, PathParams: path, QueryParams: query,
-		Options: paramOptions,
+		Options: &options,
 		ParamDecoder: func(p *openapi3.Parameter, values []string) (any, *openapi3.Schema, error) {
 			return decodeContent(p, values, b)
 		},
@@ -112,7 +181,13 @@ func (c *Checker) parameters(route *routers.Route, path map[string]string, u *ur
 		if !b.parameter(s, p, params) {
 			return tooManySchemas(p.In, p.Name), nil
 		}
-		if v, err := s.check(in, p, top); v != nil || err != nil {
+		v, err := s.check(in, p, top)
+		// A pattern match that the budget stopped did not match, and a
+		// not or an anyOf can turn that into a pass.
+		if b.left < 0 {
+			return tooManySchemas(p.In, p.Name), nil
+		}
+		if v != nil || err != nil {
 			return v, err
 		}
 	}

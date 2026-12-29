@@ -67,7 +67,6 @@ type Schema struct {
 	Properties            map[string]*Schema
 	propNames             []string // changed for gatewright: the names of Properties in order, see walkDeclared
 	PatternProperties     map[Regexp]*Schema
-	patternPropertiesSize int            // changed for gatewright: the instructions of all the patterns of PatternProperties, see patternUnits
 	AdditionalProperties  any            // nil or bool or *Schema
 	Dependencies          map[string]any // value is []string or *Schema
 	DependentRequired     map[string][]string
@@ -91,7 +90,6 @@ type Schema struct {
 	MinLength        *int
 	MaxLength        *int
 	Pattern          Regexp
-	patternSize      int // changed for gatewright: the instructions of Pattern, see patternUnits
 	ContentEncoding  *Decoder
 	ContentMediaType *MediaType
 	ContentSchema    *Schema

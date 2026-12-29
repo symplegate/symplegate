@@ -23,9 +23,9 @@ const RuleSchemas = "schemas"
 // schema that it meets on a value, for every path that leads to it, each
 // name and item that a keyword walks or looks up, each value that
 // uniqueItems hashes, each jsonschema.BytesPerUnit bytes of a string that a
-// keyword reads, times the instructions of the program divided by 16 for a
-// pattern, and each jsonschema.HashBytesPerUnit bytes of a name or a string
-// that it hashes or compares. It may do bodyWorkFloor units, and
+// keyword reads, each jsonschema.StepsPerUnit steps of a pattern match, and
+// each jsonschema.HashBytesPerUnit bytes of a name or a string that it
+// hashes or compares. It may do bodyWorkFloor units, and
 // bodyWorkPerValue more for each value of the body, as ScanJSON counts
 // them, and for each BytesPerUnit bytes of it (bodyWork). Bodies of 8 MB
 // whose values each meet a schema once at most needed up to 10 units per
@@ -33,9 +33,9 @@ const RuleSchemas = "schemas"
 // or a 3.1 oneOf of about 38 with unevaluatedProperties, needs more (spec
 // 010, Memory).
 //
-// The parameters count schemas only, from their own bound, because the
-// library checks them more slowly, and Cost checks them before Check does
-// again. Tests lower them.
+// The parameters count schemas and the steps of their pattern matches, from
+// their own bound, because the library checks them more slowly, and Cost
+// checks them before Check does again. Tests lower them.
 var (
 	bodyWorkFloor       int64 = 5_000_000
 	bodyWorkPerValue    int64 = 12
@@ -81,8 +81,27 @@ func tooManySchemas(in, at string) *Violation {
 // count is an upper bound, which holds whichever member the library
 // decodes or chooses. It holds the schemas of a value once, each with the
 // number of its paths, so its own work grows with the schemas and not with
-// the paths, and it stops as soon as the budget is spent.
-type schemaBudget struct{ left int64 }
+// the paths, and it stops as soon as the budget is spent. While the library
+// checks, the patterns charge the steps of their matches to it (Charge).
+type schemaBudget struct {
+	left  int64
+	steps int64 // the steps of pattern matches not yet counted as a unit
+}
+
+// Charge counts the steps of a pattern match in the budget, as the check
+// of a body does: jsonschema.StepsPerUnit for a unit, the rest kept for the
+// next charge. It reports whether the match may go on; once the budget is
+// spent, the match stops, and the parameter is request_too_complex.
+func (b *schemaBudget) Charge(steps int) bool {
+	if b.left < 0 {
+		return false
+	}
+	b.steps += int64(steps)
+	n := b.steps / jsonschema.StepsPerUnit
+	b.steps -= n * jsonschema.StepsPerUnit
+	b.left -= n
+	return b.left >= 0
+}
 
 // flatItems stands for the items of an array parameter, which are no arrays
 // or objects themselves: they cost alike, so the budget counts one of them

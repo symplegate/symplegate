@@ -438,7 +438,7 @@ func (d *Document) newChecker(basePath string) (*Checker, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Checker{doc: &cp, router: router, folded: folded, foldOf: foldOf, bodies: d.bodies, names: d.names}, nil
+	return &Checker{doc: &cp, router: router, folded: folded, foldOf: foldOf, bodies: d.bodies, patterns: d.patterns, names: d.names}, nil
 }
 
 // foldedRouter builds a router of the routes with their text folded by
