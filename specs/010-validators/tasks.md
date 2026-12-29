@@ -29,6 +29,7 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [x] Violations as place and rule, without values and undeclared names
 - [ ] Table of acceptance criterion 4; comparison with the own 3.0 check of `kin-openapi` (waits for milestone 3b: the table needs form and multipart bodies)
 - [x] Bodies of both versions through `jsonschema/v6`, with the check that stops at the first violation; load time of acceptance criterion 16
+- [x] Patterns count the steps of their match on the work bound, in bodies and parameters (`third_party/regexp`)
 
 ## WSDL
 

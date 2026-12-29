@@ -1670,6 +1670,7 @@ gatewright/
 ├── docs/                         # concept with all decisions, runtime
 ├── specs/                        # one directory per feature
 ├── third_party/jsonschema/       # JSON Schema library with one change (spec 001)
+├── third_party/regexp/           # the matching part of Go's regexp, which counts its steps (spec 010)
 ├── go.mod                        # one Go module for everything except wasm/
 └── Makefile
 ```
