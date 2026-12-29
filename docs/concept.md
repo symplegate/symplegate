@@ -328,7 +328,7 @@ apis:
 A definition has two sections. Teams see and use `interface`. `implementation` belongs to the platform only and may change as long as the interface stays the same; such a change is only a new minor or patch version. Example for a built-in Envoy filter:
 
 ```yaml
-# platform/policy-definitions/gwr-rate-limit/1.0.0.yaml
+# platform/policy-definitions/gwr-rate-limit/1.0.0.yaml, shortened
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
 metadata:
@@ -344,7 +344,8 @@ spec:
       required: [requests, per]
       properties:
         requests: { type: integer, minimum: 1, x-merge: min }
-        per: { type: string, enum: [1s, 1m, 1h] }
+        per: { type: string, x-type: duration }
+        burst: { type: integer, minimum: 1, x-merge: min }
   implementation:                   # platform only
     type: envoy
     filter: envoy.filters.http.local_ratelimit
