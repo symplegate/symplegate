@@ -1,0 +1,217 @@
+# 015 Releases
+
+Status: draft
+
+A release publishes what a platform needs to run a gateway: the `gwr` binaries, the image of the agent, the images of the validators and the Wasm modules of the standard policies. This spec defines these artifacts, their names, the order of a release, and the workflow that builds and publishes them.
+
+Background: [docs/concept.md](../../docs/concept.md), sections "Versions and Releases" and "Components and Repository Structure". The catalog and its digests are in [spec 014](../014-catalog-import/spec.md), the validators in [spec 010](../010-validators/spec.md), the signatures of a release in [spec 007](../007-artifact-signing/spec.md), the name and the owner of the project in [spec 013](../013-open-source-release/spec.md).
+
+Until now no spec gave the MVP a release. Spec 014 needs one: a definition of the catalog states the digest of a published artifact. Spec 007 describes a release workflow, but under V1, because it signs. This spec moves the workflow into the MVP and leaves the signatures where they are. Andreas asked for it on 2026-12-29. Its content is a proposal.
+
+Statements are marked. **Tested** means tried on 2026-12-29 with Go 1.27.5, oras 1.5.0 and the tree of `main`. **Documented** refers to the documentation of a project. **Assessed** is neither.
+
+## Requirements covered
+
+| ID | Requirement | Covered here | Phase |
+| --- | --- | --- | --- |
+| R-15 | Releases of the tool repository | the artifacts, their names, the order and the workflow | MVP |
+| E-03 | Policy catalog | the digests that the definitions of the first release state | with the MVP (spec 014) |
+| F-02 | Every release artifact carries the licenses of the third-party code it contains | where the files go; their content is in spec 013 | MVP |
+| F-09 | Names are final before the first public release | what waits for them, see Candidates | MVP |
+| I-07 | Signed release artifacts | nothing: spec 007 adds its steps to this workflow | V1 |
+
+## Scope
+
+In scope:
+
+- What a release holds, and under which names and tags.
+- How each artifact is built, so that two builds of one commit give the same bytes.
+- The order of a release, and what the workflow checks before it publishes.
+- Releases while the repository is private.
+
+Out of scope:
+
+- Signatures, provenance and SBOM (spec 007; I-07, I-12).
+- The reference Helm chart and the Compose setup (R-03). Neither has a spec. `gwr workload render` writes what a cluster needs (spec 011).
+- An image of `gwr` for pipelines, and pipeline templates (G-11, V1). See Open questions.
+- Documentation per release (D-07, V1).
+- The Envoy image. A `Gateway` names the official one (spec 011).
+
+## Overview
+
+```text
+tag wasm/<name>/v1.0.0 ───────► module ──► <prefix>/policies/<name>:1.0.0   ─┐
+tag validators/<name>/v1.0.0 ─► image  ──► <prefix>/validators/<name>:1.0.0 ─┤ digests
+                                                                             ▼
+                          pull request: catalog/policy-definitions/<name>/1.0.0.yaml
+                                                                             │ merged
+tag v0.1.0 ─► checks ─► gwr binaries, checksums.txt ──► GitHub release       ▼
+                     └► image ──► <prefix>/gwr-agent:0.1.0
+```
+
+A definition names an artifact by its digest, so the artifact comes first. `gwr` carries the catalog, so its tag comes last.
+
+## What a release publishes
+
+| Artifact | Source | Published as | Tag in Git |
+| --- | --- | --- | --- |
+| `gwr` | `cmd/gwr` | files of a GitHub release: one archive per system, and `checksums.txt` | `v0.1.0` |
+| agent | `cmd/gwr-agent` | image `<prefix>/gwr-agent:0.1.0` | `v0.1.0`, the same tag |
+| Wasm module of a standard policy | `wasm/policies/<name>/` | OCI artifact `<prefix>/policies/<name>:1.0.0` | `wasm/<name>/v1.0.0` |
+| validator | `cmd/<name>` | image `<prefix>/validators/<name>:1.0.0` | `validators/<name>/v1.0.0` |
+
+- **`<prefix>`** is the release prefix of the catalog, `ghcr.io/<organization>/<project>` (spec 014). `catalog/catalog.go` states it once, and the workflow reads it there. Today it is `ghcr.io/andreaseri/gatewright`.
+- **The tag of an image is the version without the `v`.** A `Gateway` names the agent as `<prefix>/gwr-agent:0.1.0`, and `gwr render` reads the version of the agent from this tag (spec 004).
+- **`gwr` and the agent share one version**, modules and validators have their own (concept, Versions and Releases).
+- **Systems.** The archives of `gwr` are built for Linux and macOS, each on amd64 and arm64. The images are built for Linux on amd64 and arm64, as the official Envoy image is. A Wasm module is the same file on every system.
+- **The first release** holds `gwr` and the agent in version 0.1.0, the module `gwr-client-contract` in 1.0.0 and the validators `gwr-oas-validation` and `gwr-wsdl-validation` in 1.0.0. The other standard policies are adapters inside `gwr` (spec 014, The first release).
+
+## Builds
+
+Two builds of one commit give the same bytes. Then anyone can build a release again and compare it with what the registry holds, which helps until release artifacts are signed (I-07, V1).
+
+- **One tool chain.** The Go version is the one in `.tool-versions`, as in every other build.
+- **Flags.** Every binary is built with `-trimpath` and `CGO_ENABLED=0`, from a clean checkout of the tagged commit.
+- **Why `-trimpath`.** Without it, the module `gwr-client-contract` built in two directories gave two different files. With it, both builds were the same file, and so were `gwr` and `gwr-agent` built from two clones (tested).
+- **The commit is part of the file.** Go records the commit and whether the tree had changes. With `-buildvcs=false` the module was another file (tested). A build from a changed tree is therefore no release.
+- **The version comes from the tag.** Go records the tag of the commit as the version of the main module. A `gwr` built at the tag `v0.1.0-rc.1` held `v0.1.0-rc.1` (tested), which is what `internal/version` reads. No flag sets the version.
+- **Other systems.** `gwr` builds for Linux on arm64 and for macOS on arm64 without a C compiler (tested).
+- **`gwr --version` and `gwr-agent --version`** print the version, e.g. `gwr v0.1.0`. A build that is no release prints `gwr (no release)` and the commit. Today neither program knows the option (tested), so nobody can ask a binary what it is.
+
+## Wasm modules
+
+A module is published as an OCI artifact in the form that the agent and `gwr render --wasm-dir` accept: a manifest with exactly one layer of the type `application/wasm` (spec 004).
+
+```json
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "artifactType": "application/vnd.wasm.config.v0+json",
+  "config": { "mediaType": "application/vnd.wasm.config.v0+json", "digest": "sha256:ca3d…", "size": 3 },
+  "layers": [
+    { "mediaType": "application/wasm", "digest": "sha256:a98b…", "size": 4949086,
+      "annotations": { "org.opencontainers.image.title": "gwr-client-contract.wasm" } }
+  ],
+  "annotations": { "org.opencontainers.image.created": "2026-12-29T10:21:08Z" }
+}
+```
+
+- **Build:** `GOOS=wasip1 GOARCH=wasm go build -trimpath -buildmode=c-shared`, in `wasm/`, as `make wasm` builds it today. The module of `gwr-client-contract` has 4.9 MB (tested).
+- **Push:** `oras push` with the config type and the layer type above. `gwr render --wasm-dir` read the result from an OCI image layout and wrote the digest of the manifest into the bundle (tested). The agent checks a module with the same function (its source, `ocilayout.ModuleDigest`).
+- **The digest of a definition is the digest of this manifest,** not of the file (spec 003).
+- **A fixed date.** `oras` writes the time of the push into the manifest, so two pushes of one file gave two digests. With the annotation `org.opencontainers.image.created` set, two pushes gave the same digest (tested). The workflow sets it to the date of the tagged commit.
+- **A copy keeps the digest.** `oras cp` from one layout into another kept it (tested). A mirror of a platform and a move to another owner therefore need no new definition, only another `image` (spec 014, Mirror).
+
+## Images
+
+- **Content.** An image holds one binary, `LICENSE`, `NOTICE` and the notices of the third-party code (F-02, spec 013). It holds no shell and no package manager. The image of the agent also holds the public root certificates, because the agent reaches the registry and the secret store over TLS (spec 004, `caBundle`). A validator opens no connection and needs none.
+- **User and file system** are set by the pod (spec 011). The image need not name a user, and every binary runs with a read-only root file system.
+- **Two architectures under one tag.** The tag names an index with one image for amd64 and one for arm64. The digest in a `Gateway` or in a definition is that of the index, so one configuration serves both.
+- **Labels.** `org.opencontainers.image.source` names the repository, `org.opencontainers.image.version` the version and `org.opencontainers.image.revision` the commit. The first label connects the image to the repository (documented, [GitHub Docs](https://docs.github.com/en/packages/learn-github-packages/connecting-a-repository-to-a-package)), and a connected package takes the access rules of that repository (documented, [GitHub Docs](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)). A module carries the same three as annotations of its manifest. Whether GitHub connects it by them is assessed; otherwise the owner connects the package once by hand.
+- **The same build in CI.** The cluster test of spec 011 builds its agent image from an empty base with one binary. It uses the build of this spec instead, so the image of a release is not the first of its kind that runs.
+
+## The release of `gwr`
+
+| File | Content |
+| --- | --- |
+| `gwr_0.1.0_linux_amd64.tar.gz`, `…_linux_arm64…`, `…_darwin_amd64…`, `…_darwin_arm64…` | `gwr`, `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES` |
+| `checksums.txt` | the SHA-256 of every archive, one line each, as `sha256sum` writes them |
+
+- **The archives are reproducible too:** the files in a fixed order, with the date of the commit, without the name of a user.
+- **The notes** name the agent image with its digest, and the modules and validators that the catalog of this release names, each with version and digest. They say which agents read the bundles of this `gwr` (`agent.minVersion`, spec 004).
+- **The agent has no archive.** It runs in a pod. Binaries for VMs follow with R-04 (V1).
+- **The site** tells a user to download a release instead of building `gwr` (spec 012, Install gwr).
+
+## Order of a release
+
+1. **Modules and validators.** A maintainer tags each one that has changed, e.g. `wasm/gwr-client-contract/v1.0.0`. The workflow publishes it and prints its `image` and `digest`, as the lines of a definition.
+2. **Catalog.** A pull request adds a definition for each new artifact, with these lines (spec 014, rule 7: as a new version, never as a change). It states whether the version is a patch, a minor or a major one.
+3. **Golden bundle.** The same or another pull request adds `testdata/bundles/<version>/` with `scripts/golden-bundle.sh` (spec 004, Upgrades and versions).
+4. **`gwr`.** A maintainer tags the merge commit, e.g. `v0.1.0`. The workflow checks, builds and publishes.
+
+Step 1 is skipped if no module and no validator has changed. A release of a module alone ends with step 2: platforms get the new definition with the next `gwr`.
+
+## The workflow
+
+One workflow, `release.yml`, starts for a tag of one of the three forms. Each step is a script that takes the registry as an argument, so tests run the same steps against the registry for tests.
+
+**Before it publishes anything**, the workflow checks:
+
+| Check | Tags |
+| --- | --- |
+| the tag has the form of its family, and its version is a semantic version | all |
+| the commit lies on `main` | all |
+| the workflow `ci` has ended with success for this commit | all |
+| the name is a directory below `wasm/policies/`, or a command below `cmd/` | modules, validators |
+| every image that the catalog names exists in the registry under the digest that its definition states, and every image of a local service holds amd64 and arm64 (spec 014, Check at the release) | `v…` |
+| `testdata/bundles/<version>/` exists | `v…` without a pre-release part |
+| `scripts/catalog-unchanged.sh` passes | `v…` |
+
+- **No second run of the tests.** `ci` has run every check for the commit when it was merged. The workflow asks GitHub for the result instead of repeating 20 minutes of jobs.
+- **A tag is never overwritten.** The registry lets a workflow move a tag. Before a push, the workflow asks for the tag. If it exists with the digest it is about to push, the step is done, so a run can be repeated. If it exists with another digest, the run fails.
+- **Rights.** The workflow may write packages and releases and read the runs of `ci` (`packages: write`, `contents: write`, `actions: read`), and nothing else. It reads no secret other than the token of its run. Its actions are pinned by commit (spec 013).
+- **Order inside a run.** Everything is built and compared before the first push. The GitHub release is created as a draft and published last, so a failed run leaves no release that looks complete.
+- **Who may tag** is a setting of the repository: a ruleset lets only maintainers create tags of the three forms, and lets nobody move or delete one.
+- **Signatures** are further steps of this workflow, after the push and before the release is published (spec 007, V1).
+
+## Candidates
+
+A version with a pre-release part, such as `v0.1.0-rc.1` or `wasm/gwr-client-contract/v1.0.0-rc.1`, is a candidate. The workflow publishes it like a release, and GitHub marks a candidate of `gwr` as a pre-release.
+
+- **A candidate does not freeze the catalog.** Rule 7 of spec 014 counts from the newest tag of the form `v1.2.3`, and `scripts/catalog-unchanged.sh` skips every other tag (its source). A definition may still change after a candidate.
+- **Everything before `v0.1.0` is a candidate.** The names are open: the owner, the project, and perhaps the command `gwr`, whose letters begin the name of every standard policy (spec 013, F-09). They stand in every `image` of the catalog, in every `Gateway` and in what platforms import. `v0.1.0` fixes them. Until they are decided, `gwr`, the modules and the validators get candidates only, and the definition `1.0.0.yaml` of a policy names its newest candidate.
+- **The first release** then publishes each module and validator as `1.0.0`, writes their digests into the catalog and tags `v0.1.0`.
+- **If only the owner changes,** an artifact is copied to the new prefix and keeps its digest (see Wasm modules; for images assessed, as in spec 014).
+
+## Private and public
+
+- **A package starts private.** A package takes the access rules of the repository it is connected to, but not its visibility (documented, GitHub Docs as above). While the repository is private, the agent pulls modules with `registry.authFile` (spec 004) and the cluster pulls images with `pod.imagePullSecrets` (spec 011). The files of a release need a token as well.
+- **Public is for good.** A public package can be pulled without a login, and it cannot be made private again (documented, as above). The workflow never changes the visibility. The owner does it when the repository becomes public (spec 013, Order of the steps).
+
+## Acceptance criteria
+
+Criteria 1 to 8 run against the registry for tests, without the network.
+
+1. The steps for a tag `wasm/gwr-client-contract/v1.0.0` publish a manifest of the form above. `gwr render --wasm-dir` accepts a layout copied from the registry, and the agent of the pod test loads the module from it.
+2. Run twice for the same tag, the steps push once and report the same digest twice. If the tag exists in the registry with another digest, they fail and push nothing.
+3. Two clones of one commit, in two directories, give the same module, the same `gwr`, the same `gwr-agent` and the same archives, byte for byte.
+4. A tag on a commit that is not on `main`, a tag `wasm/nope/v1.0.0`, a tag `v0.1` and a tag whose commit `ci` has not passed each fail before anything is built.
+5. With a catalog that names an image the registry lacks, or under another digest, the steps for `v0.1.0` fail and name the definition. So do those for a local service whose image lacks arm64.
+6. `v0.1.0` fails without `testdata/bundles/0.1.0/`. `v0.1.0-rc.1` passes without it.
+7. Every archive holds `gwr`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`, and `sha256sum -c checksums.txt` passes. The `gwr` of the archive for this system prints `gwr v0.1.0` for `--version`.
+8. The image of the agent holds its binary, the three license files and root certificates, and nothing that can be run besides the binary. The index holds amd64 and arm64. The cluster test of spec 011 passes with this image.
+9. After a candidate is published, a job pulls every artifact that the release notes name by its digest, and `gwr catalog import` followed by `gwr validate` passes on an empty platform with the `gwr` of the release. This job needs the network.
+10. `scripts/catalog-unchanged.sh` passes for a changed definition after `v0.1.0-rc.1` and fails for one after `v0.1.0`.
+
+## Alternatives considered
+
+| Alternative | Why not |
+| --- | --- |
+| Run every check of `ci` again in the release workflow | about 20 minutes for each tag, for a commit that has passed them |
+| One tag for everything, modules and validators with the version of `gwr` | a new `gwr` would give every module a new digest and every validator a new service name (spec 010, Releases), without a change in them |
+| The workflow writes the digests into the catalog and opens the pull request | the pull request states what a change means for a configuration (spec 014), which a person decides; the workflow would need the right to write to the repository |
+| Publish from a maintainer's machine | no record of what ran, and the artifacts depend on that machine |
+| Set the version with `-ldflags` | Go records it from the tag already, and `internal/version` reads it |
+| Wait with every release until name and owner are decided | nothing could be tested end to end before; candidates do not bind the names |
+
+## Changes needed in other specs
+
+| Spec | Change | State |
+| --- | --- | --- |
+| concept | feature R-15; Versions and Releases names the tags of images and the candidates; the layout of the tool repository gets `release.yml` and the release scripts | in this pull request |
+| 014 | The first release and its two open tasks point here for the order and the check | in this pull request |
+| 007 | its release workflow is the one of this spec; spec 007 adds the signing steps (V1) | in this pull request |
+| 010 | the task for the images of the validators points here | open: a CLI session is changing the files of spec 010 |
+| 013 | the first release of its step 8 is `v0.1.0`; candidates come before; the notices go into every archive and image as described here | in this pull request |
+| 001 | `gwr --version` | with the implementation |
+| 004 | `gwr-agent --version` | with the implementation |
+| 011 | the cluster test uses the image build of this spec | with the implementation |
+| 012 | Install gwr downloads a release; Project status names the candidates | with the implementation |
+
+## Open questions
+
+1. **An image of `gwr` for pipelines.** The concept lists one. A GitLab job needs a shell in its image, so this image would need a base system that must be kept up to date. Proposal: none in the MVP; a pipeline downloads the archive and compares its checksum.
+2. **Windows.** `gwr` compiles for it (tested), but no test runs there, and some tests are for Unix only. Proposal: no archive for Windows until someone needs one.
+3. **Where the root certificates of the agent come from:** a base image pinned by its digest, or the roots that a Go module embeds in the binary. The plan proposes the second.
+4. **The reference Helm chart** (R-03, tag `chart/v0.1.0`) has no spec. `gwr workload render --format helm-values` writes values for a chart that the platform owns. Is a chart of the project part of the MVP?
+5. **The service name of a validator candidate.** The name holds the version of the image (spec 010, Releases). Proposal: without the pre-release part, so `gwr-oas-validation-1-0-0` for `1.0.0-rc.1`; a gateway then runs one candidate at a time.

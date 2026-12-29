@@ -32,20 +32,20 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## WSDL
 
-- [ ] Load: WSDL imports, inline schemas with inherited prefixes, imported namespaces, operations per SOAP version
-- [ ] `Schemas` interface, limits, error codes and paths
-- [ ] Pass 1: media type, encoding, envelope, operation, action, header attributes
-- [ ] Pass 2 with the envelope schemas; `rpc/literal`
-- [ ] MTOM: parts, references, replacement stream, `attachment_invalid`
-- [ ] `wsdlRequests`
-- [ ] W3C suite in CI
+- [x] Load: WSDL imports, inline schemas with inherited prefixes, references checked against an own index, operations and actions per SOAP version
+- [x] `Schemas` interface, embedded schemas, limits, error codes and paths
+- [x] Pass 1: media type with a strict parser, encoding, processing instructions, schema hints, envelope, encrypted body and header blocks, operation, action, header attributes, the limits for XML
+- [x] Pass 2 with the envelope schemas; `rpc/literal`
+- [x] MTOM: strict splitter, parts, references, replacement stream, `attachment_invalid`
+- [x] `wsdlRequests`
+- [x] W3C suite in CI, with the counts of acceptance criterion 17
 
 ## Pipeline and catalog
 
 - [ ] `API_DOCUMENT_INVALID` (spec 008), `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints
 - [ ] `DOCUMENT_VERSION` (spec 009) in `gwr validate`, for every document that an API names
 - [ ] Images for both validators, release with tag `validators/<name>/v1.0.0`, e.g. `validators/gwr-oas-validation/v1.0.0`
-- [ ] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml` with a page each: options, example, error codes
+- [ ] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml` with a page each: options, example, error codes; the page of `gwr-wsdl-validation` recommends that a route to an Axis2 backend names the exact path of the endpoint
 - [ ] Both definitions follow spec 014, The catalog: the image begins with the release prefix, every property has a `description`, and `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning
 - [ ] Release order of spec 014, The first release: the images are published under their tags first, then a pull request writes their digests into the catalog
 

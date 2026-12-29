@@ -1,0 +1,8 @@
+load ShipmentService.wsdl
+soap11 bound
+soap11 {http://shipments.example.com/2024/01}GetShipmentRequest IShipmentService/GetShipment http://shipments.example.com/2024/01/IShipmentService/GetShipment
+soap11 {http://shipments.example.com/2024/01}Shipment IShipmentService/StoreShipment http://shipments.example.com/2024/01/IShipmentService/StoreShipment
+soap12 bound
+soap12 {http://shipments.example.com/2024/01}GetShipmentRequest IShipmentService/GetShipment http://shipments.example.com/2024/01/IShipmentService/GetShipment
+soap12 {http://shipments.example.com/2024/01}Shipment IShipmentService/StoreShipment http://shipments.example.com/2024/01/IShipmentService/StoreShipment
+identity 1

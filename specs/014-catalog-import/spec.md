@@ -238,6 +238,7 @@ The catalog of the first release holds one definition for each policy of the MVP
 - **What a definition checks.** It states types, required properties and simple limits, such as `minimum` and `maxItems`. The adapter checks the rest, such as the form of an origin, on the merged configuration (`RESOLVE_CONFIG`, spec 002).
 - **Order of a release.** A definition states the digest of its artifact, so the artifact is published first: the Wasm module and the validators under their own tags (concept, Versions and Releases), then the pull request that writes the digests into the catalog, then the tag of `gwr`.
 - **Check at the release.** Before the tag of `gwr`, the release workflow asks the registry for every image of the catalog and compares the digest. This is the one step that needs the network, and it runs outside `gwr`.
+- **The workflow itself** is in [spec 015](../015-release/spec.md): how a module and an image are built and published, what is checked before, and why everything is a candidate until the names of the project are final.
 
 ## Findings
 

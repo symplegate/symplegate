@@ -1,0 +1,6 @@
+load ZSHIPMENT_GET.wsdl
+soap11 bound
+soap11 {urn:sap-com:document:sap:rfc:functions}ZSHIPMENT_GET ZSHIPMENT_GET/ZSHIPMENT_GET urn:sap-com:document:sap:rfc:functions:ZSHIPMENT_GET:ZSHIPMENT_GET urn:sap-com:document:sap:rfc:functions:ZSHIPMENT_GET:ZSHIPMENT_GETRequest
+soap12 bound
+soap12 {urn:sap-com:document:sap:rfc:functions}ZSHIPMENT_GET ZSHIPMENT_GET/ZSHIPMENT_GET urn:sap-com:document:sap:rfc:functions:ZSHIPMENT_GET:ZSHIPMENT_GET urn:sap-com:document:sap:rfc:functions:ZSHIPMENT_GET:ZSHIPMENT_GETRequest
+identity 0

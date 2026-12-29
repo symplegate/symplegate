@@ -106,8 +106,9 @@ type Outcome struct {
 type Violation struct {
 	Code   string // e.g. request_invalid
 	Status int
-	// In is the part of the request: body, query, header, cookie, path or
-	// message. At is the place inside it, a JSON pointer or an element path.
+	// In is the part of the request: body, query, header, cookie, path,
+	// message, or part for a MIME part of the body. At is the place inside
+	// it: a JSON pointer, an element path, or the number of the part.
 	// Neither holds a value of the request or a name that the document does
 	// not declare.
 	In, At string

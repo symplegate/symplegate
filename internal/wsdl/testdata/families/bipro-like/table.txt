@@ -1,0 +1,7 @@
+load wsdl/TransferService.wsdl
+soap11 bound
+soap11 {http://www.example.com/bipro-like/transfer}acknowledgeShipment TransferPortType/acknowledgeShipment urn:acknowledgeShipment
+soap11 {http://www.example.com/bipro-like/transfer}getShipment TransferPortType/getShipment urn:getShipment
+soap11 {http://www.example.com/bipro-like/transfer}listShipments TransferPortType/listShipments urn:listShipments
+soap11 {http://www.example.com/bipro-like/transfer}uploadDocument TransferPortType/uploadDocument urn:uploadDocument
+identity 1

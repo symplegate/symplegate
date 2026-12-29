@@ -134,6 +134,8 @@ func TestReject(t *testing.T) {
 		{"body", Violation{Code: "request_invalid", Status: 400, In: "body", At: "/amount/currency", Rule: "enum"}, 400, "request_invalid", "body /amount/currency: enum"},
 		{"query", Violation{Code: "request_invalid", Status: 400, In: "query", At: "limit", Rule: "maximum"}, 400, "request_invalid", "query limit: maximum"},
 		{"message", Violation{Code: "request_invalid", Status: 400, In: "message", At: "/Envelope/Body/setShipment/Id", Rule: "facet"}, 400, "request_invalid", "/Envelope/Body/setShipment/Id: facet"},
+		{"a MIME part", Violation{Code: "attachment_invalid", Status: 400, In: "part", At: "2", Rule: "contentId"}, 400, "attachment_invalid", "part 2: contentId"},
+		{"the MIME package", Violation{Code: "attachment_invalid", Status: 400, In: "part", Rule: "syntax"}, 400, "attachment_invalid", "part: syntax"},
 		{"no place", Violation{Code: "operation_not_found", Status: 404}, 404, "operation_not_found", ""},
 		{"a place that XML cannot hold", Violation{Code: "request_invalid", Status: 400, In: "body", At: "/a<b", Rule: "enum"}, 400, "request_invalid", ""},
 		{"a place that ends a CDATA section", Violation{Code: "request_invalid", Status: 400, In: "body", At: "/a]]", Rule: ">x"}, 400, "request_invalid", ""},

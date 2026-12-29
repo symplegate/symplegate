@@ -1,0 +1,5 @@
+load ShipmentService.wsdl
+soap11 bound
+soap11 {http://shipments.example.com/}cancelShipment Shipments/cancelShipment http://shipments.example.com/Shipments/cancelShipment
+soap11 {http://shipments.example.com/}getShipment Shipments/getShipment http://shipments.example.com/Shipments/getShipmentRequest
+identity 0

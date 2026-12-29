@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shaped like the ?wsdl of an Axis2 POJO service: SOAP 1.1, SOAP 1.2
+     and HTTP bindings, urn: actions, an input element without content and
+     an input message without parts. Written by hand for the tests of
+     internal/wsdl. -->
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:ns1="http://org.apache.axis2/xsd" xmlns:ns="http://service.shipments.example.com" xmlns:wsaw="http://www.w3.org/2006/05/addressing/wsdl" xmlns:http="http://schemas.xmlsoap.org/wsdl/http/" xmlns:ax21="http://beans.shipments.example.com/xsd" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:mime="http://schemas.xmlsoap.org/wsdl/mime/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/" targetNamespace="http://service.shipments.example.com">
+    <wsdl:documentation>ShipmentService</wsdl:documentation>
+    <wsdl:types>
+        <xs:schema attributeFormDefault="qualified" elementFormDefault="qualified" targetNamespace="http://beans.shipments.example.com/xsd">
+            <xs:complexType name="Shipment">
+                <xs:sequence>
+                    <xs:element minOccurs="0" name="id" nillable="true" type="xs:string"/>
+                    <xs:element minOccurs="0" name="weight" type="xs:double"/>
+                </xs:sequence>
+            </xs:complexType>
+        </xs:schema>
+        <xs:schema xmlns:ax22="http://beans.shipments.example.com/xsd" attributeFormDefault="qualified" elementFormDefault="qualified" targetNamespace="http://service.shipments.example.com">
+            <xs:import namespace="http://beans.shipments.example.com/xsd"/>
+            <xs:element name="getShipment">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element minOccurs="0" name="id" nillable="true" type="xs:string"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="getShipmentResponse">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element minOccurs="0" name="return" nillable="true" type="ax22:Shipment"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="listShipments">
+                <xs:complexType>
+                    <xs:sequence/>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="listShipmentsResponse">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element maxOccurs="unbounded" minOccurs="0" name="return" nillable="true" type="ax22:Shipment"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+        </xs:schema>
+    </wsdl:types>
+    <wsdl:message name="getShipmentRequest">
+        <wsdl:part name="parameters" element="ns:getShipment"/>
+    </wsdl:message>
+    <wsdl:message name="getShipmentResponse">
+        <wsdl:part name="parameters" element="ns:getShipmentResponse"/>
+    </wsdl:message>
+    <wsdl:message name="listShipmentsRequest">
+        <wsdl:part name="parameters" element="ns:listShipments"/>
+    </wsdl:message>
+    <wsdl:message name="listShipmentsResponse">
+        <wsdl:part name="parameters" element="ns:listShipmentsResponse"/>
+    </wsdl:message>
+    <wsdl:message name="pingRequest"/>
+    <wsdl:portType name="ShipmentServicePortType">
+        <wsdl:operation name="getShipment">
+            <wsdl:input message="ns:getShipmentRequest" wsaw:Action="urn:getShipment"/>
+            <wsdl:output message="ns:getShipmentResponse" wsaw:Action="urn:getShipmentResponse"/>
+        </wsdl:operation>
+        <wsdl:operation name="listShipments">
+            <wsdl:input message="ns:listShipmentsRequest" wsaw:Action="urn:listShipments"/>
+            <wsdl:output message="ns:listShipmentsResponse" wsaw:Action="urn:listShipmentsResponse"/>
+        </wsdl:operation>
+        <wsdl:operation name="ping">
+            <wsdl:input message="ns:pingRequest" wsaw:Action="urn:ping"/>
+        </wsdl:operation>
+    </wsdl:portType>
+    <wsdl:binding name="ShipmentServiceSoap11Binding" type="ns:ShipmentServicePortType">
+        <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+        <wsdl:operation name="getShipment">
+            <soap:operation soapAction="urn:getShipment" style="document"/>
+            <wsdl:input><soap:body use="literal"/></wsdl:input>
+            <wsdl:output><soap:body use="literal"/></wsdl:output>
+        </wsdl:operation>
+        <wsdl:operation name="listShipments">
+            <soap:operation soapAction="urn:listShipments" style="document"/>
+            <wsdl:input><soap:body use="literal"/></wsdl:input>
+            <wsdl:output><soap:body use="literal"/></wsdl:output>
+        </wsdl:operation>
+        <wsdl:operation name="ping">
+            <soap:operation soapAction="urn:ping" style="document"/>
+            <wsdl:input><soap:body use="literal"/></wsdl:input>
+        </wsdl:operation>
+    </wsdl:binding>
+    <wsdl:binding name="ShipmentServiceSoap12Binding" type="ns:ShipmentServicePortType">
+        <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+        <wsdl:operation name="getShipment">
+            <soap12:operation soapAction="urn:getShipment" style="document"/>
+            <wsdl:input><soap12:body use="literal"/></wsdl:input>
+            <wsdl:output><soap12:body use="literal"/></wsdl:output>
+        </wsdl:operation>
+        <wsdl:operation name="listShipments">
+            <soap12:operation soapAction="urn:listShipments" style="document"/>
+            <wsdl:input><soap12:body use="literal"/></wsdl:input>
+            <wsdl:output><soap12:body use="literal"/></wsdl:output>
+        </wsdl:operation>
+        <wsdl:operation name="ping">
+            <soap12:operation soapAction="urn:ping" style="document"/>
+            <wsdl:input><soap12:body use="literal"/></wsdl:input>
+        </wsdl:operation>
+    </wsdl:binding>
+    <wsdl:binding name="ShipmentServiceHttpBinding" type="ns:ShipmentServicePortType">
+        <http:binding verb="POST"/>
+        <wsdl:operation name="getShipment">
+            <http:operation location="getShipment"/>
+            <wsdl:input><mime:content type="application/xml" part="parameters"/></wsdl:input>
+            <wsdl:output><mime:content type="application/xml" part="parameters"/></wsdl:output>
+        </wsdl:operation>
+        <wsdl:operation name="listShipments">
+            <http:operation location="listShipments"/>
+            <wsdl:input><mime:content type="application/xml" part="parameters"/></wsdl:input>
+            <wsdl:output><mime:content type="application/xml" part="parameters"/></wsdl:output>
+        </wsdl:operation>
+        <wsdl:operation name="ping">
+            <http:operation location="ping"/>
+            <wsdl:input><mime:content type="application/xml" part="parameters"/></wsdl:input>
+        </wsdl:operation>
+    </wsdl:binding>
+    <wsdl:service name="ShipmentService">
+        <wsdl:port name="ShipmentServiceHttpSoap11Endpoint" binding="ns:ShipmentServiceSoap11Binding">
+            <soap:address location="http://shipments.example.com:8080/axis2/services/ShipmentService.ShipmentServiceHttpSoap11Endpoint/"/>
+        </wsdl:port>
+        <wsdl:port name="ShipmentServiceHttpSoap12Endpoint" binding="ns:ShipmentServiceSoap12Binding">
+            <soap12:address location="http://shipments.example.com:8080/axis2/services/ShipmentService.ShipmentServiceHttpSoap12Endpoint/"/>
+        </wsdl:port>
+        <wsdl:port name="ShipmentServiceHttpEndpoint" binding="ns:ShipmentServiceHttpBinding">
+            <http:address location="http://shipments.example.com:8080/axis2/services/ShipmentService.ShipmentServiceHttpEndpoint/"/>
+        </wsdl:port>
+    </wsdl:service>
+</wsdl:definitions>

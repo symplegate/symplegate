@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Orders: the schemas use ID, IDREFS, unique and keyref, so the check
+     reserves identity entries and passes their number to pass 2. -->
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="urn:orders" targetNamespace="urn:orders">
+  <types>
+    <xs:schema targetNamespace="urn:orders" elementFormDefault="qualified">
+      <xs:element name="order">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="item" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:attribute name="id" type="xs:ID"/>
+                <xs:attribute name="refs" type="xs:IDREFS"/>
+                <xs:attribute name="sku" type="xs:string"/>
+              </xs:complexType>
+            </xs:element>
+            <xs:element name="ref" minOccurs="0" maxOccurs="unbounded">
+              <xs:complexType><xs:attribute name="sku" type="xs:string"/></xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+        <xs:unique name="skus"><xs:selector xpath="tns:item"/><xs:field xpath="@sku"/></xs:unique>
+        <xs:keyref name="skuRef" refer="tns:skus"><xs:selector xpath="tns:ref"/><xs:field xpath="@sku"/></xs:keyref>
+      </xs:element>
+    </xs:schema>
+  </types>
+  <message name="Order"><part name="body" element="tns:order"/></message>
+  <portType name="Orders"><operation name="place"><input message="tns:Order"/></operation></portType>
+  <binding name="OrdersSoap" type="tns:Orders">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="place"><soap:operation soapAction="urn:orders/place"/><input><soap:body/></input></operation>
+  </binding>
+  <binding name="OrdersSoap12" type="tns:Orders">
+    <soap12:binding transport="http://www.w3.org/2003/05/soap/bindings/HTTP/"/>
+    <operation name="place"><soap12:operation soapAction="urn:orders/place"/><input><soap12:body/></input></operation>
+  </binding>
+</definitions>
