@@ -19,6 +19,11 @@ GET /shop?singleWsdl
 
 --- pass
 
+=== O1 singleWsdl in any case
+HEAD /shop?SINGLEWSDL
+
+--- pass
+
 === O1 a key with a value: WCF and Metro
 GET /shop?wsdl=wsdl0&x=1
 
@@ -114,13 +119,13 @@ HEAD /axis2/services/Shipments/urn:shop:Shipments:ping?singleWsdl
 
 --- method_not_allowed 405 -
 
-=== O3 a request for the WSDL whose query names an operation: Axis2 runs it as REST
-GET /axis2/services/Shipments?singleWsdl&x=Shipments/ping
+=== O3 a request for the WSDL whose query names an operation
+GET /axis2/services/Shipments?wsdl&x=Shipments/ping
 
 --- method_not_allowed 405 -
 
 === O3 the same for HEAD
-HEAD /axis2/services/Shipments?singleWsdl&x=Shipments/ping
+HEAD /axis2/services/Shipments?wsdl&x=Shipments/ping
 
 --- method_not_allowed 405 -
 
@@ -137,7 +142,25 @@ GET /axis2/services/Shipments/ListShipments?singleWsdl
 --- method_not_allowed 405 -
 
 === O3 a request for the WSDL whose query names an operation after a "."
-GET /axis2/services/Shipments?singleWsdl&x=Shipments.ping
+GET /axis2/services/Shipments?wsdl&x=Shipments.ping
+
+--- method_not_allowed 405 -
+
+# singleWsdl passes only as the whole query (decided, Andreas, 2026-12-29):
+# Axis2 knows no such key, reads the GET as REST and takes the service and
+# the operation from the query, also those of another service.
+=== O3 singleWsdl with a value that names an operation of another service
+GET /axis2/services/Shipments?singleWsdl=/axis2/services/Admin/deleteAll
+
+--- method_not_allowed 405 -
+
+=== O3 singleWsdl with a second key
+GET /axis2/services/Shipments?singleWsdl&x=/axis2/services/Version/getVersion
+
+--- method_not_allowed 405 -
+
+=== O3 the same for HEAD, an empty value and another case
+HEAD /shop?singlewsdl=
 
 --- method_not_allowed 405 -
 

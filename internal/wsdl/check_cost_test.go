@@ -233,7 +233,7 @@ func TestCostAllocations(t *testing.T) {
 	}
 	// A request for the WSDL: Cost reads every piece of its target.
 	w := d.Checker(Options{AllowWSDLRequests: true})
-	g := &Request{Method: "GET", Path: "/services/Shipments?singleWsdl&x=" + strings.Repeat("Shipments/x?", 100)}
+	g := &Request{Method: "GET", Path: "/services/Shipments?wsdl&x=" + strings.Repeat("Shipments/x?", 100)}
 	if n := testing.AllocsPerRun(100, func() { w.Cost(g) }); n != 0 {
 		t.Errorf("Cost of a request for the WSDL allocates %v times", n)
 	}
@@ -245,8 +245,9 @@ func TestCostAllocations(t *testing.T) {
 // letters that no binding serves. A target of 60 KiB that names one of
 // them in each of its 15,000 pieces allocates no more than one that names
 // one, and a target of 60 KiB that names the operation of the body in each
-// piece no more than one that names it once. A list of the pieces took 3.8
-// MB, which Cost did not reserve (tested, 2026-12-29).
+// piece, by its name or by the name of its message, no more than one that
+// names it once. A list of the pieces took 3.8 MB, which Cost did not
+// reserve (tested, 2026-12-29).
 func TestTargetPiecesKeepNothing(t *testing.T) {
 	if raceEnabled {
 		t.Skip("the race detector allocates")
@@ -298,6 +299,9 @@ func TestTargetPiecesKeepNothing(t *testing.T) {
 	}
 	if many, one := allocated(target(func(int) string { return "getShipment" }), pass), allocated("/getShipment", pass); many > one+1024 {
 		t.Errorf("a target that names the operation in each piece: %d bytes, one that names it once: %d", many, one)
+	}
+	if many, one := allocated(target(func(int) string { return "Get" }), pass), allocated("/Get", pass); many > one+1024 {
+		t.Errorf("a target that names the message of the operation in each piece: %d bytes, one that names it once: %d", many, one)
 	}
 }
 

@@ -722,7 +722,7 @@ func TestMarker(t *testing.T) {
 			func(c *proctest.Call) { c.Path = "/" + m + "/urn:up:Uploads:scan" },
 			func(c *proctest.Call) { c.Path = "/" + m + "?" + logtest.Marker + "=/scan?" + m },
 			func(c *proctest.Call) {
-				c.Method, c.Path, c.Body = "GET", "/"+m+"?singleWsdl&"+logtest.Marker+"=/urn:up:Uploads:scan", nil
+				c.Method, c.Path, c.Body = "GET", "/"+m+"?wsdl&"+logtest.Marker+"=/urn:up:Uploads:scan", nil
 			},
 			func(c *proctest.Call) { c.Method, c.Path, c.Body = "GET", "/up?"+m, nil },
 			func(c *proctest.Call) { c.Method, c.Path, c.Body = "GET", "/"+m+"/scan?wsdl&"+logtest.Marker, nil },

@@ -185,17 +185,25 @@ type edit struct {
 
 // carrier is an action of the request, with the place a detail names. A
 // carrier byName is a piece of the request target, which names an
-// operation by its name, by an action or by the name of a message. A
-// target carrier holds the whole target and stands for each such piece of
-// it.
+// operation by its name, by an action or by the name of a message; isName
+// says that it is the name of an operation. A target carrier holds the
+// whole target and stands for each such piece of it.
 type carrier struct {
-	value, in, at  string
-	byName, target bool
+	value, in, at          string
+	byName, isName, target bool
 }
 
-// names reports whether a carrier names an operation.
+// names reports whether a carrier names an operation. A piece that is the
+// name of an operation names only the operations of that name, also if it
+// is an action or a message name of another (decided, Andreas,
+// 2026-12-29): Axis2 looks a piece up as a name first, unless the portType
+// comes from an imported WSDL of another namespace (tested, Axis2 1.6.4 and
+// 2.0.2).
 func (c *carrier) names(op *operation) bool {
-	if c.byName && (op.key.name == c.value || op.inMessage == c.value || op.outMessage == c.value) {
+	switch {
+	case c.isName:
+		return op.key.name == c.value
+	case c.byName && (op.inMessage == c.value || op.outMessage == c.value):
 		return true
 	}
 	return op.actions[c.value]
@@ -625,14 +633,14 @@ func (p *pass1) narrow(candidates []*operation, c *carrier) (next []*operation, 
 		return withAction(candidates, c), *c
 	}
 	next = candidates
-	p.d.eachNamedPiece(c.value, func(piece string) bool {
+	p.d.eachNamedPiece(c.value, func(piece string, name bool) bool {
 		if p.compared += len(next); p.compared >= comparesPerRead {
 			p.compared = 0
 			if p.err = p.ctx.Err(); p.err != nil {
 				return false
 			}
 		}
-		failed = carrier{value: piece, in: c.in, at: c.at, byName: true}
+		failed = carrier{value: piece, in: c.in, at: c.at, byName: true, isName: name}
 		next = withAction(next, &failed)
 		return len(next) > 0
 	})

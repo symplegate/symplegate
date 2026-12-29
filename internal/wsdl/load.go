@@ -67,7 +67,8 @@ type Document struct {
 	// named holds the names, the actions and the message names of the
 	// operations in every portType of the document: a piece of the request
 	// target that is one of them names an operation (decided, Andreas,
-	// 2026-12-28 and 2026-12-29). longestName is the length of the longest.
+	// 2026-12-28 and 2026-12-29). It maps each to whether it is the name of
+	// an operation. longestName is the length of the longest.
 	named       map[string]bool
 	longestName int
 	bytes       int64
@@ -370,30 +371,32 @@ func operationCount(tables [3]table) int {
 // and 2026-12-29). The actions are the soapAction of every SOAP binding,
 // whatever its transport, and the WS-Addressing actions of the input. An
 // action with a "/" or a "?" is left out: no piece of a target holds
-// either. longest is the length of the longest name.
+// either. Each maps to whether it is the name of an operation. longest is
+// the length of the longest.
 func (l *loader) operationNames() (names map[string]bool, longest int) {
 	names = map[string]bool{}
-	add := func(s string) {
+	add := func(s string, name bool) {
 		if s != "" && !strings.ContainsAny(s, "/?") {
-			names[s] = true
+			names[s] = names[s] || name
 			longest = max(longest, len(s))
 		}
 	}
+	alias := func(s string) { add(s, false) }
 	for _, w := range l.wsdl {
 		for _, pt := range w.portTypes {
 			for _, po := range pt.operations {
-				add(po.name)
-				add(po.outMessage)
+				add(po.name, true)
+				alias(po.outMessage)
 				if po.input != nil {
-					add(po.input.message.Local)
-					eachInputAction(pt, po, add)
+					alias(po.input.message.Local)
+					eachInputAction(pt, po, alias)
 				}
 			}
 		}
 		for _, b := range w.bindings {
 			for _, bo := range b.operations {
 				if bo.soap != nil {
-					add(strings.TrimSpace(bo.soap.action))
+					alias(strings.TrimSpace(bo.soap.action))
 				}
 			}
 		}

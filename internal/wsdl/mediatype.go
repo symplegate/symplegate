@@ -458,19 +458,25 @@ func identityEncoding(v string) bool {
 }
 
 // wsdlQuery reports whether the query of a path asks for the WSDL or a
-// schema: its first key, cut at the first "&" and then at "=", is wsdl,
-// singlewsdl or xsd in any case, with any value. Nothing is decoded, so
-// "%77sdl" is no such key. A ";" ends no key: Axis2 splits a query only at
-// "&", and it runs the operation of the path for a GET whose first key is
-// "wsdl;x" (spec 010, Requests without a message).
+// schema: it is singlewsdl, or its first key, cut at the first "&" and then
+// at "=", is wsdl or xsd with any value, each in any case. singlewsdl
+// counts only as the whole query (decided, Andreas, 2026-12-29): Axis2
+// knows no such key, and for "?singleWsdl=/axis2/services/Admin/deleteAll"
+// it runs an operation of another service (tested, Axis2 1.6.4 and 2.0.2).
+// Nothing is decoded, so "%77sdl" is no such key. A ";" ends no key: Axis2
+// splits a query only at "&", and it runs the operation of the path for a
+// GET whose first key is "wsdl;x" (spec 010, Requests without a message).
 func wsdlQuery(p string) bool {
 	_, q, ok := strings.Cut(p, "?")
 	if !ok {
 		return false
 	}
+	if asciiEqualFold(q, "singlewsdl") {
+		return true
+	}
 	if i := strings.IndexByte(q, '&'); i >= 0 {
 		q = q[:i]
 	}
 	key, _, _ := strings.Cut(q, "=")
-	return asciiEqualFold(key, "wsdl") || asciiEqualFold(key, "singlewsdl") || asciiEqualFold(key, "xsd")
+	return asciiEqualFold(key, "wsdl") || asciiEqualFold(key, "xsd")
 }

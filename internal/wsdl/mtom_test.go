@@ -641,7 +641,7 @@ func TestMarker(t *testing.T) {
 			func(r *Request) { r.Path = "/" + m + "/urn:up:Uploads:scan" },
 			func(r *Request) { r.Path = "/" + m + "?" + m + "=/scan?" + m },
 			func(r *Request) {
-				r.Method, r.Path, r.Body = "GET", "/"+m+"?singleWsdl&"+m+"=/urn:up:Uploads:scan", nil
+				r.Method, r.Path, r.Body = "GET", "/"+m+"?wsdl&"+m+"=/urn:up:Uploads:scan", nil
 			},
 			func(r *Request) { r.Method, r.Path, r.Body = "GET", "/up?"+m, nil },
 			func(r *Request) { r.Method, r.Path, r.Body = "GET", "/"+m+"/scan?wsdl&"+m, nil },

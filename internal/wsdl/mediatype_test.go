@@ -193,11 +193,15 @@ func TestSOAPActionValue(t *testing.T) {
 }
 
 func TestWSDLQuery(t *testing.T) {
-	yes := []string{"/s?wsdl", "/s?WSDL", "/s?Wsdl=", "/s?wsdl=wsdl0", "/s?singleWsdl", "/s?xsd=1", "/s?XSD=schema1.xsd", "/s?wsdl&x", "/s?wsdl=a;b", "/a/b.svc?singlewsdl=x=y"}
+	yes := []string{"/s?wsdl", "/s?WSDL", "/s?Wsdl=", "/s?wsdl=wsdl0", "/s?singleWsdl", "/a/b.svc?singlewsdl", "/s?SINGLEWSDL", "/s?xsd=1", "/s?XSD=schema1.xsd", "/s?wsdl&x", "/s?wsdl=a;b",
+		"/s?wsdl&singleWsdl=x"}
 	// Axis2 splits a query only at "&", so for it the first key of
 	// "?wsdl;x" is "wsdl;x", and it runs the operation of the path.
+	// singleWsdl counts only as the whole query (decided, Andreas,
+	// 2026-12-29).
 	no := []string{"/s", "/s?", "/s?x&wsdl", "/s?%77sdl", "/s?wsdlx", "/s?w%73dl", "/s?wsd", "/s?wſdl", "/s?xſd", "/s?wsdl0", "/wsdl", "/s?=wsdl", "/s? wsdl",
-		"/s?wsdl;x", "/s?wsdl;", "/s?xsd;=1", "/s?wsdl;x&confirm=true", "/s?;wsdl"}
+		"/s?wsdl;x", "/s?wsdl;", "/s?xsd;=1", "/s?wsdl;x&confirm=true", "/s?;wsdl",
+		"/a/b.svc?singlewsdl=x=y", "/s?singleWsdl=", "/s?singleWsdl&x", "/s?singleWsdl&", "/s?singleWsdl=/axis2/services/Admin/deleteAll", "/s?singleWsdl?x", "/s?singleWsdl;x", "/s?singleWsdl#x", "/s?x&singleWsdl", "/s?ſinglewsdl"}
 	for _, p := range yes {
 		if !wsdlQuery(p) {
 			t.Errorf("%q is no WSDL request", p)

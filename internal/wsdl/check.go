@@ -342,23 +342,25 @@ func mtomStage(st *stage, body []byte, parts *[]mimePart) *Violation {
 }
 
 // eachNamedPiece calls f with every piece of a request target that names
-// an operation of the document, in their order, until f returns false. The
-// target, query included, is cut at every "/" and "?", and each piece
-// counts as it stands, undecoded and in its own case, and by the text
-// after each "." in it (decided, Andreas, 2026-12-29): Axis2 also takes the
-// operation from the text after "<service>." (its source). The name of an
-// operation and an alias of it are two pieces that name one operation, so
-// none may be left out. A text longer than every name is not looked up,
-// so that a piece is not hashed again for each "." in it: 60 KiB of them
-// took 26 ms that way, and 0.5 ms this way (tested, 2026-12-29). It
-// allocates nothing.
-func (d *Document) eachNamedPiece(target string, f func(piece string) bool) {
+// an operation of the document, in their order, until f returns false; name
+// says that the piece is the name of an operation. The target, query
+// included, is cut at every "/" and "?", and each piece counts as it
+// stands, undecoded and in its own case, and by the text after each "." in
+// it (decided, Andreas, 2026-12-29): Axis2 also takes the operation from
+// the text after "<service>." (its source). The name of an operation and
+// an alias of it are two pieces that name one operation, so none may be
+// left out. A text longer than every name is not looked up, so that a
+// piece is not hashed again for each "." in it: 60 KiB of them took 26 ms
+// that way, and 0.5 ms this way (tested, 2026-12-29). It allocates nothing.
+func (d *Document) eachNamedPiece(target string, f func(piece string, name bool) bool) {
 	for rest, more := target, true; more; {
 		var piece string
 		piece, rest, more = cutPiece(rest)
 		for {
-			if len(piece) <= d.longestName && d.named[piece] && !f(piece) {
-				return
+			if len(piece) <= d.longestName {
+				if name, ok := d.named[piece]; ok && !f(piece, name) {
+					return
+				}
 			}
 			i := strings.IndexByte(piece, '.')
 			if i < 0 {
@@ -373,7 +375,7 @@ func (d *Document) eachNamedPiece(target string, f func(piece string) bool) {
 // operation. It allocates nothing.
 func (d *Document) namesOperation(target string) bool {
 	found := false
-	d.eachNamedPiece(target, func(string) bool {
+	d.eachNamedPiece(target, func(string, bool) bool {
 		found = true
 		return false
 	})

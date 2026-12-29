@@ -396,7 +396,9 @@ func TestMemoryGate(t *testing.T) {
 		}
 		match(t, files, sortFindings(l.findings), []at{{unsupported, "svc.wsdl", "", 1, "the schemas need more memory than the validator has: loading them takes an estimated "}})
 		t.Logf("%d chains of 20 refused in %v", n, took.Round(time.Millisecond))
-		if !raceEnabled && took > time.Second {
+		// The finding proves the refusal. The bound shows that it comes before
+		// the compile; it is loose because a busy machine once took over 1 s.
+		if !raceEnabled && took > 3*time.Second {
 			t.Errorf("%d chains of 20: the refusal took %v", n, took)
 		}
 	}
@@ -414,7 +416,7 @@ func TestMemoryGate(t *testing.T) {
 		took := time.Since(start)
 		match(t, files, sortFindings(l.findings), []at{{unsupported, "svc.wsdl", "", 1, "the schemas need more memory than the validator has: loading them takes an estimated "}})
 		t.Logf("%s refused in %v, estimate %d MiB", name, took.Round(time.Millisecond), l.peak>>20)
-		if !raceEnabled && took > time.Second {
+		if !raceEnabled && took > 3*time.Second {
 			t.Errorf("%s: the refusal took %v", name, took)
 		}
 	}
