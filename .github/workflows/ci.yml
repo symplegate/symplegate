@@ -96,6 +96,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0 # with the tags of the releases
+      # Spec 014, acceptance criterion 15: a released definition never changes.
+      - run: sh scripts/catalog-unchanged.sh
       - id: go
         uses: ./.github/actions/go
         with:

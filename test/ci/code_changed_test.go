@@ -5,7 +5,6 @@ package ci_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,25 +13,8 @@ import (
 // TestCodeChanged guards the script that can switch off every other check
 // (spec 001, plan, CI).
 func TestCodeChanged(t *testing.T) {
-	script, err := filepath.Abs("../../scripts/code-changed.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("no git")
-	}
-	t.Chdir(t.TempDir())
-	run := func(name string, args ...string) string {
-		t.Helper()
-		cmd := exec.Command(name, args...)
-		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
-			"GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com")
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("%s %q: %v\n%s", name, args, err, out)
-		}
-		return strings.TrimSpace(string(out))
-	}
+	script := script(t, "code-changed.sh")
+	run := newRepository(t)
 	commit := func(paths ...string) string {
 		t.Helper()
 		for _, path := range paths {
@@ -59,7 +41,6 @@ func TestCodeChanged(t *testing.T) {
 		}
 	}
 
-	run("git", "init", "-q")
 	commit("cmd/a.txt", "specs/a.md")
 	is("the first commit", "true")
 	for _, c := range []struct {

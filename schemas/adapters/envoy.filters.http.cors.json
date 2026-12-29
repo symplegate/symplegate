@@ -50,7 +50,7 @@
       "pattern": "^[0-9]{1,5}(s|m|h)$"
     },
     "allowCredentials": {
-      "description": "Whether the browser may send cookies and the Authorization header; not with *.",
+      "description": "Whether a page may send requests with cookies and read the answers; not with *.",
       "type": "boolean",
       "default": false
     }
