@@ -1663,7 +1663,7 @@ gatewright/
 ├── ci/
 │   ├── github/action.yml         # pipeline template for configuration repositories
 │   └── gitlab/gatewright.yml
-├── build/<image>/Dockerfile      # one per container image
+├── scripts/                      # checks of CI and the steps of a release (spec 015)
 ├── examples/config-repo/         # example configuration repository: platform/, groups/
 ├── test/e2e/                     # pinned Envoy, agent and validators, real requests
 ├── testdata/                     # golden tests (spec 001 plan)
@@ -1672,6 +1672,7 @@ gatewright/
 ├── specs/                        # one directory per feature
 ├── third_party/jsonschema/       # JSON Schema library with one change (spec 001)
 ├── go.mod                        # one Go module for everything except wasm/
+├── LICENSE, NOTICE               # Apache License 2.0 (spec 013)
 └── Makefile
 ```
 
@@ -1683,7 +1684,7 @@ gatewright/
 - **Schemas check structure, rules check meaning:** decided (Andreas, 2026-12-22). The schemas check field names, types, fixed sets of values, required fields and value forms without a code of their own, such as a digest, a URL or a date. Every constraint with a finding code of its own, in any spec, is a rule in `gwr`, so a problem is reported once. Editors therefore see the structure but not those constraints.
 - **Spec 001 writes the schemas of the ten kinds it validates:** decided (Andreas, 2026-12-22). They include the structural `Ruleset` schema and the fields that specs 002, 004, 007, 008 and 009 add, because unknown fields are errors; the rules of those specs stay with them. `promotion` in an `Environment` (spec 005) is not accepted until its spec adds it to spec 001. The kinds `Gateway` and `GatewayOverride` were added with spec 011 (2026-12-26).
 - **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog, as a new version: a released version never changes. `gwr` embeds the definitions, and `gwr catalog import` copies them into a configuration repository, where they are committed (decided, open decision 12; spec 014).
-- **Releases** come from one workflow, `.github/workflows/release.yml`, which calls scripts in `scripts/` and builds the images from `build/<image>/Dockerfile`. A module or validator is published first, then a pull request writes its digest into the catalog, then `gwr` is tagged ([spec 015](../specs/015-release/spec.md), proposal).
+- **Releases** come from one workflow, `.github/workflows/release.yml`, which calls scripts in `scripts/`. They build the images without Docker, from an empty base, so that two builds of one commit give the same image. A module or validator is published first, then a pull request writes its digest into the catalog, then `gwr` is tagged ([spec 015](../specs/015-release/spec.md), proposal).
 - **Separate binaries for CLI and agent:** the agent holds the Vault token and needs neither the renderer nor the Envoy API types, so its image stays small and has fewer dependencies (assessed).
 - **End-to-end tests** run the gateway with the pinned Envoy and repeat everything that specs mark as tested with throwaway configurations, and close the remaining gaps such as `STRICT_DNS`.
 
