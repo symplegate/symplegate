@@ -1,0 +1,6 @@
+--platform
+.
+--source
+billing=teams/billing
+--to
+platform/definitions

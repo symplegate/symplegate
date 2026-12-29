@@ -1,0 +1,46 @@
+{
+  "catalog": "",
+  "added": [
+    {
+      "name": "gwr-access-log",
+      "version": "1.10.0",
+      "file": "platform/definitions/gwr-access-log/1.10.0.yaml"
+    },
+    {
+      "name": "gwr-cors",
+      "version": "1.2.0",
+      "file": "platform/definitions/gwr-cors/1.2.0.yaml"
+    },
+    {
+      "name": "gwr-header-mutation",
+      "version": "9.1.0",
+      "file": "platform/definitions/gwr-header-mutation/9.1.0.yaml"
+    },
+    {
+      "name": "gwr-header-mutation",
+      "version": "10.0.0",
+      "file": "platform/definitions/gwr-header-mutation/10.0.0.yaml"
+    },
+    {
+      "name": "gwr-ip-allow-list",
+      "version": "1.1.0",
+      "file": "platform/definitions/gwr-ip-allow-list/1.1.0.yaml"
+    },
+    {
+      "name": "gwr-ip-allow-list",
+      "version": "2.0.0",
+      "file": "platform/definitions/gwr-ip-allow-list/2.0.0.yaml"
+    },
+    {
+      "name": "gwr-jwt",
+      "version": "2.0.0",
+      "file": "platform/definitions/gwr-jwt/2.0.0.yaml"
+    }
+  ],
+  "findings": [],
+  "summary": {
+    "added": 7,
+    "errors": 0,
+    "warnings": 0
+  }
+}

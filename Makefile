@@ -75,7 +75,7 @@ cluster: go-version
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version
-	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Explain|GatewayList|Render)?Golden$$' ./cmd/gwr
+	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Catalog|Explain|GatewayList|Render)?Golden$$' ./cmd/gwr
 	@# They pack what the tests above have written.
 	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(BundleGolden|BundleFindings|PushFindings)$$' ./cmd/gwr
 

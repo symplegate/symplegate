@@ -14,16 +14,16 @@ The definitions of the two validators are tasks of spec 010.
 
 ## Import
 
-- [ ] Selection: update per major, new major, `--policy`
-- [ ] `--to`: platform input, dot names and links, creation, no overwrite, undo after a failed write
-- [ ] `--mirror`
-- [ ] `CATALOG_MODIFIED`, with its entry in the registry of codes (spec 001)
-- [ ] Command `gwr catalog import`: options, order of usage errors, text and JSON output, exit codes
+- [x] Selection: update per major, new major, `--policy`
+- [x] `--to`: platform input, dot names and links, creation, no overwrite, undo after a failed write
+- [x] `--mirror`
+- [x] `CATALOG_MODIFIED`, with its entry in the registry of codes (spec 001)
+- [x] Command `gwr catalog import`: options, order of usage errors, text and JSON output, exit codes
 
 ## Acceptance
 
-- [ ] Golden cases for acceptance criteria 1 to 13
-- [ ] Test with the embedded catalog (criterion 14)
+- [x] Golden cases for acceptance criteria 1 to 13
+- [x] Test with the embedded catalog (criterion 14)
 - [ ] Check of the digests in the release workflow (The first release)
 - [ ] Set status in `spec.md` to "implemented"
 

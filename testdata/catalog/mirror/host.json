@@ -1,0 +1,16 @@
+{
+  "catalog": "",
+  "added": [
+    {
+      "name": "gwr-client-contract",
+      "version": "1.0.0",
+      "file": "platform/definitions/gwr-client-contract/1.0.0.yaml"
+    }
+  ],
+  "findings": [],
+  "summary": {
+    "added": 1,
+    "errors": 0,
+    "warnings": 0
+  }
+}

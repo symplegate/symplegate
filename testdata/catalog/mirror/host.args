@@ -1,0 +1,8 @@
+--platform
+platform
+--to
+platform/definitions
+--mirror
+registry.internal/
+--policy
+gwr-client-contract

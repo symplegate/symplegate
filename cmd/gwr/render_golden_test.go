@@ -85,8 +85,8 @@ func (r renderRun) run(t *testing.T, more ...string) (stdout string, out, check 
 	return o.String(), out, check
 }
 
-// readDir returns the files below a directory by their paths, nil if it does
-// not exist.
+// readDir returns the files below a directory by their paths, a symbolic link
+// as its target, nil if the directory does not exist.
 func readDir(t *testing.T, dir string) map[string][]byte {
 	t.Helper()
 	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
@@ -101,7 +101,14 @@ func readDir(t *testing.T, dir string) map[string][]byte {
 		if err != nil {
 			return err
 		}
-		files[filepath.ToSlash(rel)], err = os.ReadFile(path)
+		read := os.ReadFile
+		if d.Type()&fs.ModeSymlink != 0 {
+			read = func(name string) ([]byte, error) {
+				target, err := os.Readlink(name)
+				return []byte("-> " + target), err
+			}
+		}
+		files[filepath.ToSlash(rel)], err = read(path)
 		return err
 	})
 	if err != nil {

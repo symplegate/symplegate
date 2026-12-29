@@ -1,0 +1,3 @@
+platform/a.yaml:4:19: warning CATALOG_MODIFIED gwr-jwt@1.0.0 differs from the definition of this version of gwr; a newer version will not have the change
+platform/b.yaml:15:19: warning CATALOG_MODIFIED gwr-cors@1.0.0 differs from the definition of this version of gwr; a newer version will not have the change
+0 definitions added, 0 errors, 2 warnings (catalog of this version of gwr)

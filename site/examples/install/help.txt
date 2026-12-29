@@ -5,6 +5,7 @@ Usage:
 
 Available Commands:
   bundle      Pack a rendered directory as an OCI image layout
+  catalog     Work with the standard policies that gwr carries
   explain     Show the policies of an API and where they come from, or the APIs that a binding matches
   gateway     Work with the gateways of a configuration
   help        Help about any command

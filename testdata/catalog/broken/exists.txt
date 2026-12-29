@@ -1,0 +1,4 @@
+platform/b.yaml:4:1: error LOAD_YAML the file is not valid YAML
+platform/c.yaml:3:11: error LOAD_YAML anchors are not allowed
+platform/c.yaml:4:7: error LOAD_YAML aliases are not allowed
+0 definitions added, 3 errors, 0 warnings (catalog of this version of gwr)

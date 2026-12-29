@@ -1,0 +1,3 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: gwr-cors, version: 1.0.0

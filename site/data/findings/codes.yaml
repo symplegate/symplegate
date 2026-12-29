@@ -64,6 +64,9 @@
 - code: BUNDLE_UNLISTED_FILE
   severity: error
   meaning: The directory holds a file that `bundle.json` does not list.
+- code: CATALOG_MODIFIED
+  severity: warning
+  meaning: A policy definition has the name and version of a standard policy, but not its content.
 - code: CLIENT_CREDENTIAL_VERSION
   severity: error
   meaning: The credential version of a client is below 1, or is set for an environment whose secret store has no versions.

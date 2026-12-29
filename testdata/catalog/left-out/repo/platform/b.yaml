@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: gwr-cors, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema: { type: object, additionalProperties: false }
+  implementation: { type: envoy, filter: gwr.soap_fault }
+---
+# The load stage leaves out the second one.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: gwr-cors, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema: { type: object, required: [maxRequestBytes], properties: { maxRequestBytes: { type: integer, default: 1 } } }
+  implementation: { type: envoy, filter: envoy.filters.http.buffer }

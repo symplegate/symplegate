@@ -1,0 +1,11 @@
+# From a mirror, with another digest.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: gwr-header-guard, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema: { type: object, additionalProperties: false }
+  implementation: { type: wasm, image: registry.internal/gateway/policies/gwr-header-guard:1.0.0, digest: sha256:5c2f0000000000000000000000000000000000000000000000000000000000aa }
