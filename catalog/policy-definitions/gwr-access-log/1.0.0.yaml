@@ -1,0 +1,37 @@
+# A standard policy of Gatewright. To change it, copy it under a name of your own.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: gwr-access-log
+  version: 1.0.0
+spec:
+  interface:
+    category: logging
+    directions: [response]
+    defaultPhase:
+      response: pre-client
+    capabilities:
+      - logs-metadata
+      - { name: logs-headers, when: config.includeHeaders }
+    configSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        includeHeaders:
+          description: Whether the log line contains the request headers that headers names.
+          type: boolean
+          default: false
+          x-merge: min
+        headers:
+          description: The names of the request headers to log, in lower case, at most 20. host and the headers that hold credentials, such as authorization, are not accepted.
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+          x-merge: intersect
+  implementation:
+    type: envoy
+    filter: gwr.access_log
