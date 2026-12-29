@@ -153,9 +153,10 @@ func (r *Result) Locate(abs string, dir bool) Located {
 // identity; another link ends the search, so that a link below an input
 // does not lead into another input (spec 001, --changed-files, Matching).
 func (t *tree) match(abs, written string, paths *[]string) []level {
-	if !slices.Contains(*paths, abs) {
-		*paths = append(*paths, abs)
+	if slices.Contains(*paths, abs) {
+		return nil // a cycle, which the check of the system below rules out
 	}
+	*paths = append(*paths, abs)
 	ids := t.identities()
 	vol := filepath.VolumeName(abs)
 	sep := string(filepath.Separator)
@@ -203,9 +204,7 @@ func (t *tree) match(abs, written string, paths *[]string) []level {
 			// link is replaced by its target as written, and the path is
 			// matched again, so that each link on the target is matched in
 			// turn and a segment of it below the directory of an input is
-			// compared exactly (spec 001, Files, Links and dot names). The
-			// directory of the link has no link on it, so a ".." in the
-			// target is resolved in the text.
+			// compared exactly (spec 001, Files, Links and dot names).
 			var next string
 			if t.linkIDs[linkID(info, p)] {
 				real, err := filepath.EvalSymlinks(p)
@@ -218,10 +217,9 @@ func (t *tree) match(abs, written string, paths *[]string) []level {
 				if err != nil {
 					break
 				}
-				if !filepath.IsAbs(to) {
-					to = filepath.Join(parent, to)
+				if next, err = target(parent, to); err != nil {
+					break
 				}
-				next = to
 			}
 			for i := range levels {
 				levels[i].spelling = true
@@ -236,6 +234,33 @@ func (t *tree) match(abs, written string, paths *[]string) []level {
 		}
 	}
 	return levels
+}
+
+// target returns the path that a link in dir names, whose target is to. A
+// ".." behind another link leads out of the directory that this link names,
+// as the system resolves it. Any other link stays in the path. dir has no
+// link on it.
+func target(dir, to string) (string, error) {
+	sep := string(filepath.Separator)
+	if filepath.IsAbs(to) {
+		dir = filepath.VolumeName(to) + sep
+		to = to[len(dir):]
+	}
+	for _, seg := range strings.Split(filepath.ToSlash(to), "/") {
+		if seg != ".." {
+			dir = filepath.Join(dir, seg)
+			continue
+		}
+		info, err := os.Lstat(dir)
+		if err == nil && info.Mode()&fs.ModeSymlink != 0 {
+			dir, err = filepath.EvalSymlinks(dir)
+		}
+		if err != nil {
+			return "", err
+		}
+		dir = filepath.Dir(dir)
+	}
+	return dir, nil
 }
 
 // identities returns the areas by the identity of their directory, and
