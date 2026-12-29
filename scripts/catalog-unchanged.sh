@@ -3,14 +3,15 @@
 # in the newest release (spec 014, The catalog, rule 7). A definition that is
 # new or gone passes, and so does everything before the first release.
 #
-#   catalog-unchanged.sh [<commit>]
+#   catalog-unchanged.sh [<commit> [<tag>]]
 #
-# The repository needs its tags. A tag of a release has the form v1.2.3.
+# The repository needs its tags. A tag of a release has the form v1.2.3. The tag that
+# the workflow of a release is about to publish does not count as a release yet.
 set -eu
 
 commit=${1:-HEAD}
 tags=$(git tag --list 'v*' --sort=-version:refname)
-releases=$(printf '%s\n' "$tags" | grep -x -E 'v[0-9]+\.[0-9]+\.[0-9]+') || [ $? = 1 ]
+releases=$(printf '%s\n' "$tags" | grep -x -E 'v[0-9]+\.[0-9]+\.[0-9]+' | grep -v -x -F "${2:-}") || [ $? = 1 ]
 newest=$(printf '%s\n' "$releases" | head -n 1)
 if [ -z "$newest" ]; then
 	if [ "$(git rev-parse --is-shallow-repository)" = true ]; then

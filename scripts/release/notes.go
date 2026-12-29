@@ -15,9 +15,8 @@ import (
 
 // artifact is a module or an image that a definition of the catalog names.
 type artifact struct {
-	name, version, image, digest string
-	// service says that it is the image of a local service, not a module.
-	service bool
+	// kind is module, or service for the image of a local service.
+	name, version, kind, image, digest string
 }
 
 // artifacts returns what the definitions of a catalog name, sorted by name and
@@ -43,10 +42,10 @@ func artifacts(files fs.FS) ([]artifact, error) {
 		}
 		i := file.Spec.Implementation
 		if i.Image != "" {
-			out = append(out, artifact{d.Name, d.Version, i.Image, i.Digest, false})
+			out = append(out, artifact{d.Name, d.Version, "module", i.Image, i.Digest})
 		}
 		if i.Local.Image != "" {
-			out = append(out, artifact{d.Name, d.Version, i.Local.Image, i.Local.Digest, true})
+			out = append(out, artifact{d.Name, d.Version, "service", i.Local.Image, i.Local.Digest})
 		}
 	}
 	return out, nil
@@ -70,9 +69,9 @@ func notes(w io.Writer, agent, digest string, named []artifact, oldest string, n
 	if len(named) == 0 {
 		b.WriteString("No definition of the catalog names a module or an image.\n")
 	} else {
-		b.WriteString("The definitions of the catalog name these modules and images:\n\n| Definition | Version | Image | Digest |\n| --- | --- | --- | --- |\n")
+		b.WriteString("The definitions of the catalog name these modules and images:\n\n| Policy | Version | Module or image |\n| --- | --- | --- |\n")
 		for _, a := range named {
-			fmt.Fprintf(&b, "| `%s` | %s | `%s` | `%s` |\n", a.name, a.version, a.image, a.digest)
+			fmt.Fprintf(&b, "| `%s` | %s | `%s@%s` |\n", a.name, a.version, a.image, a.digest)
 		}
 	}
 	b.WriteString("\n## Checksums\n\n`sha256sum --ignore-missing -c checksums.txt` checks a downloaded archive.\n")

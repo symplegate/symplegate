@@ -37,11 +37,11 @@ The bundles of this ~gwr~ need an agent of version 0.9.0 or newer. A bundle that
 
 The definitions of the catalog name these modules and images:
 
-| Definition | Version | Image | Digest |
-| --- | --- | --- | --- |
-| ~gwr-client-contract~ | 1.9.0 | ~r.io/policies/gwr-client-contract:1.9.0~ | ~sha256:b~ |
-| ~gwr-client-contract~ | 1.10.0 | ~r.io/policies/gwr-client-contract:1.10.0~ | ~sha256:c~ |
-| ~gwr-wsdl-validation~ | 1.0.0 | ~r.io/validators/gwr-wsdl-validation:1.0.0~ | ~sha256:d~ |
+| Policy | Version | Module or image |
+| --- | --- | --- |
+| ~gwr-client-contract~ | 1.9.0 | ~r.io/policies/gwr-client-contract:1.9.0@sha256:b~ |
+| ~gwr-client-contract~ | 1.10.0 | ~r.io/policies/gwr-client-contract:1.10.0@sha256:c~ |
+| ~gwr-wsdl-validation~ | 1.0.0 | ~r.io/validators/gwr-wsdl-validation:1.0.0@sha256:d~ |
 
 ## Checksums
 

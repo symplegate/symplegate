@@ -1,0 +1,95 @@
+# Publishes what a tag releases (spec 015). The steps are scripts, which make
+# release-test and make check run without GitHub. Push each tag on its own: GitHub
+# starts no workflow for a push of more than three tags.
+name: release
+
+on:
+  push:
+    tags: ["v*", "wasm/**", "validators/**"]
+
+permissions: {}
+
+# A second run of a tag waits. It then finds everything published.
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  TAG: ${{ github.ref_name }}
+  GH_TOKEN: ${{ github.token }}
+
+# The actions are pinned by commit, and no job reads a cache: both could change what
+# a release holds.
+jobs:
+  # A Wasm module or the image of a validator.
+  artifact:
+    if: contains(github.ref_name, '/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read # the result of ci
+      contents: read
+      packages: write
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # main and every tag
+      - &go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .tool-versions
+          cache: false
+      - &check
+        run: sh scripts/release-check.sh "$TAG"
+      - &login
+        name: Log in to the registry
+        run: |
+          ORAS=$(sh scripts/oras.sh "$RUNNER_TEMP")
+          echo "ORAS=$ORAS" >>"$GITHUB_ENV"
+          printf '%s' "$GH_TOKEN" | "$ORAS" login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - &publish
+        name: Build and push the artifact
+        run: |
+          sh scripts/release-artifact.sh "$TAG" >"$RUNNER_TEMP/artifact"
+          cat "$RUNNER_TEMP/artifact"
+          { echo '```yaml'; cat "$RUNNER_TEMP/artifact"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+
+  # gwr and the agent. The agent is pushed before the release is published, whose
+  # notes name its digest.
+  gwr:
+    if: ${{ !contains(github.ref_name, '/') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write # the release
+      packages: write
+    steps:
+      - *checkout
+      - *go
+      - *check
+      - *login
+      - run: sh scripts/catalog-digests.sh
+      - run: sh scripts/release-gwr.sh "$TAG" "$RUNNER_TEMP/gwr"
+      - *publish
+      - name: Publish the release
+        run: |
+          image=$(sed -n 's/^image: //p' "$RUNNER_TEMP/artifact")
+          digest=$(sed -n 's/^digest: //p' "$RUNNER_TEMP/artifact")
+          sh scripts/release-publish.sh "$TAG" "$RUNNER_TEMP/gwr" "$image" "$digest"
+
+  # Spec 015, acceptance criterion 9: a platform can use what a candidate holds.
+  candidate:
+    needs: gwr
+    if: contains(github.ref_name, '-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - *checkout
+      - *go
+      - *login
+      - run: sh scripts/release-verify.sh "$TAG"

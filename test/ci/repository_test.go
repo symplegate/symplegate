@@ -10,6 +10,17 @@ import (
 	"testing"
 )
 
+func TestMain(m *testing.M) {
+	// Git sets GIT_DIR for a hook, and the repositories of the tests would then be
+	// this one.
+	if local, err := exec.Command("git", "rev-parse", "--local-env-vars").Output(); err == nil {
+		for name := range strings.FieldsSeq(string(local)) {
+			os.Unsetenv(name)
+		}
+	}
+	os.Exit(m.Run())
+}
+
 // script returns the path of a script. It reads the file, because go test
 // uses a cached result again unless a file that the test read has changed.
 func script(t *testing.T, name string) string {

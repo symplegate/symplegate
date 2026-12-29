@@ -30,10 +30,10 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 
 ## Workflow
 
-- [ ] `scripts/release-check.sh` with its table of tags (criteria 4 and 6)
-- [ ] `scripts/catalog-digests.sh` (criterion 5; the open task of spec 014)
-- [ ] `release.yml`: one job per tag family, a draft release that is published last, actions pinned by commit
-- [ ] The job after a candidate (criterion 9)
+- [x] `scripts/release-check.sh` with its table of tags (criteria 4 and 6)
+- [x] `scripts/catalog-digests.sh` (criterion 5; the open task of spec 014)
+- [x] `release.yml`: a job for modules and validators and one for `gwr`, a draft release that is published last, actions pinned by commit
+- [x] The job after a candidate (criterion 9)
 - [ ] (owner) A ruleset for the tags `v*`, `wasm/*` and `validators/*`
 
 ## The first release
