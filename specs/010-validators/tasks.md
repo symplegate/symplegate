@@ -30,6 +30,7 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [ ] Table of acceptance criterion 4; comparison with the own 3.0 check of `kin-openapi` (waits for milestone 3b: the table needs form and multipart bodies)
 - [x] Bodies of both versions through `jsonschema/v6`, with the check that stops at the first violation; load time of acceptance criterion 16
 - [x] Patterns count the steps of their match on the work bound, in bodies and parameters (`third_party/regexp`)
+- [x] The work bound has a fixed maximum, and the costly kinds of work count more units; the body decodes a string with an escape in one allocation
 
 ## WSDL
 
