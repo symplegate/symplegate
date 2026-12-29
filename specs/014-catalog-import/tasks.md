@@ -24,8 +24,8 @@ The definitions of the two validators are tasks of spec 010.
 
 - [x] Golden cases for acceptance criteria 1 to 13
 - [x] Test with the embedded catalog (criterion 14)
-- [ ] Check of the digests in the release workflow (The first release; `scripts/catalog-digests.sh` of spec 015)
-- [ ] Set status in `spec.md` to "implemented", once the two open tasks above are done
+- [x] Check of the digests in the release workflow (The first release; `scripts/catalog-digests.sh` of spec 015)
+- [ ] Set status in `spec.md` to "implemented", once the open task above is done
 
 ## Documentation
 

@@ -60,7 +60,7 @@ levels:
     - text: object
       level: spec.logging
     required: false
-    description: The log level of custom policies, for all of them or per definition.
+    description: The log level of the policies built as a Wasm module or a local service, for all of them or per definition.
   - name: listener
     type:
     - text: object
@@ -122,7 +122,7 @@ levels:
     - text: '"info"'
     - text: '"debug"'
     required: false
-    description: 'The log level of all custom policies: error, warning, info or debug. Default info.'
+    description: 'The log level of all these policies: error, warning, info or debug. Default info.'
   - name: policies
     type:
     - text: map of "error", "warning", "info" or "debug"
@@ -180,7 +180,7 @@ levels:
     type:
     - text: string
     required: false
-    description: 'The image of the agent. Its tag is the release version: MAJOR.MINOR.PATCH without v. Set it together with digest.'
+    description: 'The image of the agent. Its tag is the version of the agent: MAJOR.MINOR.PATCH without v, with -rc.1 or the like for a candidate. Set it together with digest.'
   - name: digest
     type:
     - text: string

@@ -3,6 +3,8 @@ package gateway
 import (
 	"strings"
 
+	"golang.org/x/mod/semver"
+
 	"github.com/andreaseri/gatewright/internal/imageref"
 	"github.com/andreaseri/gatewright/internal/model"
 )
@@ -23,6 +25,9 @@ func SupportedEnvoy(version string) bool {
 	return model.CompareVersions(version, MinimumEnvoy) >= 0
 }
 
-// ReleaseTag reports whether the tag of an image is a release version,
-// MAJOR.MINOR.PATCH.
-func ReleaseTag(image string) bool { return model.ValidVersion(imageref.Tag(image)) }
+// ReleaseTag reports whether the tag of an image is the version of a release,
+// MAJOR.MINOR.PATCH, or of a candidate, with a pre-release part.
+func ReleaseTag(image string) bool {
+	v := "v" + imageref.Tag(image)
+	return semver.IsValid(v) && semver.Canonical(v) == v
+}

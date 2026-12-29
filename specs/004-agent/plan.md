@@ -43,6 +43,7 @@ Assessed, to be confirmed before implementation:
 | Signature verification | none: `internal/bundle/sign` (plan of spec 007); signing the status records (V1) needs only the standard library, too (assessed) |
 | Vault | plain HTTP client with the two calls needed (login, KV read) instead of `github.com/hashicorp/vault/api`, to keep dependencies small |
 | Metrics | `github.com/prometheus/client_golang` |
+| Public root certificates | `golang.org/x/crypto/x509roots/fallback`, because the image holds no certificate files (spec 015, Images) |
 | YAML | `go.yaml.in/yaml/v4` (`yaml.Node`), the library of spec 001 |
 | Registry for tests | none: `internal/registry/registrytest` (spec 005, plan) (decided, Andreas, 2026-12-27) |
 

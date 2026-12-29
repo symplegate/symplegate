@@ -15,7 +15,7 @@ import (
 // The codes of the rules on a gateway itself (spec 011, Findings); those on
 // the APIs behind it are in gatewayapis.go.
 var (
-	codeGatewayAgentVersion        = finding.Define("GATEWAY_AGENT_VERSION", finding.Error, "The tag of a gateway's `agent.image` is no release version such as `0.4.0`.")
+	codeGatewayAgentVersion        = finding.Define("GATEWAY_AGENT_VERSION", finding.Error, "The tag of a gateway's `agent.image` is neither a release such as `0.4.0` nor a candidate such as `0.4.0-rc.1`.")
 	codeGatewayPort                = finding.Define("GATEWAY_PORT", finding.Error, "A gateway listens on a port that the agent or a service in its pod already takes.")
 	codeGatewayRepositoryDuplicate = finding.Define("GATEWAY_REPOSITORY_DUPLICATE", finding.Error, "Two gateways have the same `bundle.repository`, or the repository of one lies below that of the other.")
 	codeGatewayPolicyContainer     = finding.Define("GATEWAY_POLICY_CONTAINER", finding.Error, "`policyContainers` of a gateway names a policy definition of which no version has a `local` block, so no container runs it.")
@@ -138,14 +138,14 @@ func noLocal(ix *index.Index, name string) bool {
 	})
 }
 
-// gatewayAgentVersion checks that the tag of agent.image is a release
-// version.
+// gatewayAgentVersion checks that the tag of agent.image is the version of a
+// release or a candidate.
 func gatewayAgentVersion(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	image := ix.Gateway.Agent.V.Image
 	if !image.Set() || gateway.ReleaseTag(image.V) {
 		return nil
 	}
-	return []finding.Finding{at(codeGatewayAgentVersion, image.Node, ix.Gateway.Units, "%s: the tag must be a release version MAJOR.MINOR.PATCH", image.Path)}
+	return []finding.Finding{at(codeGatewayAgentVersion, image.Node, ix.Gateway.Units, "%s: the tag must be a version MAJOR.MINOR.PATCH, with -rc.1 or the like for a candidate", image.Path)}
 }
 
 // gatewayEnvoyVersion checks that the tag of envoy.image is a version that

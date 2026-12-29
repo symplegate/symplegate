@@ -12,6 +12,10 @@ import (
 	"runtime/debug"
 	"syscall"
 
+	// The public root certificates, for the image, which holds no others (spec
+	// 015, Images). A file of the system or in SSL_CERT_FILE comes first.
+	_ "golang.org/x/crypto/x509roots/fallback"
+
 	"github.com/andreaseri/gatewright/internal/agent"
 	"github.com/andreaseri/gatewright/internal/version"
 )

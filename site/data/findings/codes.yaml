@@ -165,7 +165,7 @@
   meaning: A YAML file below an input is no resource, and no resource refers to it, directly or through a document.
 - code: GATEWAY_AGENT_VERSION
   severity: error
-  meaning: The tag of a gateway's `agent.image` is no release version such as `0.4.0`.
+  meaning: The tag of a gateway's `agent.image` is neither a release such as `0.4.0` nor a candidate such as `0.4.0-rc.1`.
 - code: GATEWAY_API_UNSERVED
   severity: warning
   meaning: No gateway selects the API in any environment.

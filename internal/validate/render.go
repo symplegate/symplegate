@@ -235,7 +235,7 @@ func (r *Rendering) Limits(b Finished) []finding.Finding {
 	}
 	image := g.Agent.V.Image
 	switch agent := imageref.Tag(image.V); {
-	case bundle.Compare(agent, b.Needs.Since) < 0:
+	case !bundle.Understands(agent, b.Needs.Since):
 		add(codeBundleAgentVersion, image.Node, "%s: agent %s is too old, %s needs at least %s", image.Path, agent, b.Needs.Name, b.Needs.Since)
 	case b.Version != "" && bundle.Compare(agent, b.Version) < 0:
 		add(codeBundleAgentBehind, image.Node, "%s: agent %s is older than gwr %s, upgrade the agents first", image.Path, agent, b.Version)

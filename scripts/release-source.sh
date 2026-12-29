@@ -9,7 +9,7 @@
 # A hook of Git sets GIT_DIR, and every command below would then work on this
 # repository in place of the clone.
 unset $(git rev-parse --local-env-vars)
-commit=$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}") || { echo "there is no tag $tag"; exit 1; }
+commit=$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}") || { echo "there is no tag $tag" >&2; exit 1; }
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 trap 'exit 1' INT TERM # a shell that a signal ends does not run the trap above
@@ -22,8 +22,8 @@ git checkout --quiet --detach "$commit"
 
 export GOENV=off GOWORK=off GOTOOLCHAIN=local GOAMD64=v1 GOARM64=v8.0 GOFIPS140=off
 unset GOFLAGS GOEXPERIMENT GOWASM GOOS GOARCH GO_EXTLINK_ENABLED
-make --no-print-directory --quiet go-version
+make --no-print-directory --quiet go-version >&2
 if [ "$(go env GOPROXY)" = off ]; then
-	echo "with GOPROXY=off, Go takes the version of a build from its module cache, which can hold another one"
+	echo "with GOPROXY=off, Go takes the version of a build from its module cache, which can hold another one" >&2
 	exit 1
 fi

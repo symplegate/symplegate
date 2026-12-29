@@ -34,6 +34,25 @@ func NewKey(t testing.TB) Key {
 	return Key{k}
 }
 
+// ParseKey returns the ECDSA key in the first PEM block of data, of the type
+// PRIVATE KEY (PKCS #8). Text before the block is allowed.
+func ParseKey(t testing.TB, data []byte) Key {
+	t.Helper()
+	block, _ := pem.Decode(data)
+	if block == nil || block.Type != "PRIVATE KEY" {
+		t.Fatal("no PEM block of the type PRIVATE KEY")
+	}
+	k, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ec, ok := k.(*ecdsa.PrivateKey)
+	if !ok {
+		t.Fatalf("the key is a %T, want an ECDSA key", k)
+	}
+	return Key{ec}
+}
+
 // Public returns the public key as an Environment holds it.
 func (k Key) Public(t testing.TB) string { return Public(t, k.private.Public()) }
 

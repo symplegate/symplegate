@@ -17,7 +17,7 @@ Find out what happened to one request, and what the agent did with the last bund
 
 ### Get the ID of the request
 
-An error that the gateway answers itself names the ID of the request. It is missing if Envoy refused the request before it read it, for example with `gateway_overloaded`.
+An error that the gateway answers itself names the ID of the request. If the gateway refused the request before it gave it an ID, for example with `gateway_overloaded`, `requestId` holds the `x-request-id` of the client, or is missing. [Gateway error responses](/reference/error-responses/#request-id) lists every such case.
 
 ```json
 {"code":"invalid_client","requestId":"25bd44e6-b66f-43fc-b640-deebc712e4ea","status":401}
@@ -33,7 +33,7 @@ The policy `gwr-access-log` writes this line into the log of the container `envo
 {"api":"billing:invoices","clientIp":"127.0.0.1","details":"","durationMs":0,"environment":"prod","event":"access","gateway":"main","group":"billing","level":"info","method":"GET","path":"/","requestId":"25bd44e6-b66f-43fc-b640-deebc712e4ea","route":"billing:invoices default","status":401,"time":"2026-12-28T06:46:50.264Z"}
 ```
 
-`details` is Envoy's reason for the answer. `via_upstream` means that the answer came from the backend. A rejection by `gwr-jwt` or `gwr-ip-allow-list` has its reason only here. The field is empty if a Wasm policy rejected the request, as in this example. A request for an unknown host leaves no line.
+[`details`](/reference/log-formats/#details) is Envoy's reason for the answer. `via_upstream` means that the answer came from the backend. A rejection by `gwr-jwt` or `gwr-ip-allow-list` has its reason only here. The field is empty if a Wasm policy rejected the request, as in this example. A request for an unknown host leaves no line. [Log formats](/reference/log-formats/#access-line) lists every field.
 
 ### Find the lines of the policies
 
@@ -45,9 +45,9 @@ A policy built as a Wasm module or a service writes a line for every request, wi
 
 - **`result`** is `passed`, `rejected`, `reported` for a violation that the policy only reports, `unchecked`, or `failed` if the policy could not run.
 - **`message`** and **`data`** give the reason. They never hold a value from the request.
-- **`correlationId`** is the header `x-correlation-id` of the client, or else the request ID. With it you find all requests of one business case.
+- **`correlationId`** is the header [`x-correlation-id`](/docs/guides/consumers/call-an-api/#ask-the-api-team-with-the-request-id) of the client, or else the request ID. With it you find all requests of one business case.
 
-`event` is `policy_failed` if a policy could not even write its own line, for example because its service is not there.
+`event` is [`policy_failed`](/reference/log-formats/#when-a-policy-cannot-run) if a policy could not even write its own line, for example because its service is not there. [Log formats](/reference/log-formats/#lines-of-policies) lists every field.
 
 ### Read what the agent did
 
@@ -61,7 +61,7 @@ The agent writes into the log of its own container:
 {"time":"2026-12-28T06:46:56.114379667Z","level":"info","message":"the agent has applied the bundle","digest":"sha256:237c6a1e9492dd45a5d158e0fb43fbe7437852fcb562d724c1d4159853f89234","revision":"8315e6013e175ad2f132e96036c191ce57b542ae","slice":"0"}
 ```
 
-Every line with the level `warning` or `error` has a `code`. The [reference](/reference/agent/#status-codes) says what each one means. `digest` and `revision` name the bundle, and `credential` the secret that is concerned, never its value.
+Every line with the level `warning` or `error` has a `code`. The [reference](/reference/agent/#status-codes) says what each one means. `digest` and `revision` name the bundle, and `credential` the secret that is concerned, never its value. [Log formats](/reference/log-formats/#lines-of-the-agent) lists every field.
 
 {{% /steps %}}
 
@@ -73,8 +73,8 @@ Send a request with a wrong secret to an API with `gwr-client-contract`:
 curl -u orders-app:wrong https://invoices.example.com/
 ```
 
-Look for the ID in the answer. You find the line of the policy at once. The line of `gwr-access-log` can take 10 seconds, because Envoy collects these lines before it writes them.
+Look for the ID in the answer. You find the line of the policy at once. The line of `gwr-access-log` can take a second, because Envoy collects these lines before it writes them.
 
 ## Related pages
 
-{{< next-steps "docs/guides/operations/troubleshooting" "docs/guides/operations/status-and-health" "reference/agent" >}}
+{{< next-steps "reference/log-formats" "docs/guides/operations/troubleshooting" "docs/guides/operations/status-and-health" "reference/agent" >}}

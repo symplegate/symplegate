@@ -26,7 +26,7 @@ No command needs Git. Only gwr push needs network access.
 
 ### Agent
 
-[The agent](/reference/agent/) runs next to Envoy. It loads the bundle of its environment from a registry, checks its signature if its settings require one, and inserts the secrets from Vault, from files or from environment variables. A new bundle or a new secret needs no restart of Envoy. If Envoy refuses a file, the agent goes back to the previous files. The agent also begins the next [time slice](/docs/overview/terms/#time-slice) by itself when a contract or an exemption has expired, or when an API with `afterSunset: gone` has passed its last day.
+[The agent](/reference/agent/) runs next to Envoy. It loads the bundle of its environment from a registry, [checks its signature](/docs/concepts/signing/) if its settings require one, and inserts the secrets from Vault, from files or from environment variables. A new bundle or a new secret needs no restart of Envoy. If Envoy refuses a file, the agent goes back to the previous files. The agent also begins the next [time slice](/docs/overview/terms/#time-slice) by itself when a contract or an exemption has expired, or when an API with `afterSunset: gone` has passed its last day.
 
 ### Helm chart
 
@@ -36,7 +36,7 @@ No command needs Git. Only gwr push needs network access.
 
 gwr reads and checks these kinds: [Group](/reference/resources/group/), [GroupOverride](/reference/resources/group-override/), [Contract](/reference/resources/contract/), [Environment](/reference/resources/environment/), [PolicyDefinition](/reference/resources/policy-definition/), [Policy](/reference/resources/policy/), [PolicyBinding](/reference/resources/policy-binding/), [Exemption](/reference/resources/exemption/), [LabelDefinition](/reference/resources/label-definition/), and for the gateways [Gateway](/reference/resources/gateway/) and [GatewayOverride](/reference/resources/gateway-override/).
 
-An API can announce its end. With [`lifecycle`](/reference/resources/group/#spec-apis-name-lifecycle), the gateway names its deprecation, its last day and its successor in response headers. With `afterSunset: gone`, it answers `410` after the last day.
+An API can announce its end. With [`lifecycle`](/reference/resources/group/#spec-apis-name-lifecycle), the gateway names its deprecation, its last day and its successor in [response headers](/reference/error-responses/#lifecycle-headers). With `afterSunset: gone`, it answers `410` after the last day.
 
 ### Policies
 
