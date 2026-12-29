@@ -39,10 +39,10 @@ The first three are tasks of spec 005 as well; tick them in both lists.
 ## V1
 
 - [ ] Keyless verification with an embedded trusted root
-- [ ] Release workflow: sign images, Wasm modules, Helm chart, `checksums.txt`, catalog archive; final verification job
+- [ ] Release workflow: sign images, Wasm modules, Helm chart, `checksums.txt`; final verification job
 - [ ] Pipeline templates: verify `gwr` and `cosign` before running them; `push --hold`, `cosign sign`, `push --existing`; cosign configured without public Sigstore services
 - [ ] `gwr workload render --format admission-policy` for Kyverno
-- [ ] Verify the Sigstore bundle of a file (`messageSignature`); `gwr catalog import` verifies the archive signature with it
+- [ ] Verify the Sigstore bundle of a file (`messageSignature`), for receipts (I-11, Later); `gwr catalog import` needs none (spec 014)
 - [ ] Status records: agent signs with `status.signingKey`, signature before tag, `AGENT_STATUS_SIGN`; `push --wait` verifies against the manifest's `status` signers, `PUSH_STATUS_SIGNATURE`
 - [ ] `TRUST_SIGNER_KEYLESS` for a keyless signer under `verify.status`
 - [ ] `wasm`, `image` and `status` leave the list of `TRUST_CLASS_UNVERIFIED`, each with the task that builds its reader

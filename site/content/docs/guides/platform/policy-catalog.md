@@ -7,4 +7,4 @@ draft: true
 
 - Type: guide
 - Written: with the feature
-- Sources: concept: Names of Policies; C-17
+- Sources: concept: Names of Policies; spec 014

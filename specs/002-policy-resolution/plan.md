@@ -99,7 +99,7 @@ For each environment and each API in the context, in the order of the spec's ove
 
 ## Reserved names
 
-`internal/catalog` holds the names from the table "Standard policies" of the concept as a Go list; a test compares it with the table. Once `catalog/policy-definitions/` exists, a test compares both: every directory there has the prefix `gwr-` and is on the list. The list may contain more names, because a name is never removed. The definitions themselves are not embedded.
+`internal/catalog` holds the names from the table "Standard policies" of the concept as a Go list; a test compares it with the table. Once `catalog/policy-definitions/` exists, the test of spec 014 compares both: every directory there has the prefix `gwr-` and is on the list. The list may contain more names, because a name is never removed. `internal/catalog` embeds no definition; the package `catalog/` does, for `gwr catalog import` (spec 014).
 
 ## Testing
 

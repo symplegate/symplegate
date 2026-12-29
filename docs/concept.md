@@ -161,7 +161,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-14 | `report` | governance report: which API meets which rule, exemptions, lifecycle and affected clients; details in spec 008 | V1 |
 | C-15 | `document import` | copy an API document into the configuration repository and set it at the API, without Git or network access; details in spec 009 (proposal) | V1 |
 | C-16 | Explicit inputs | for all commands that read resources: `--platform <path>` and `--source [<group-path>=]<path>` name the files and what they may define; nothing is derived from directory or file names (decided, open decision 27; details in spec 001) | MVP |
-| C-17 | `catalog import` | copy the standard definitions of a release into the configuration repository, one document per version, without changing existing versions; the result is committed (decided, open decision 12) | MVP without verification; V1 verifies the catalog signature (I-10) |
+| C-17 | `catalog import` | copy the standard definitions that `gwr` carries into the configuration repository, one document per version, without changing existing versions; the result is committed (decided, open decision 12); details in spec 014 | MVP (proposal) |
 | C-18 | `gateway list` | print the bundles of each gateway per environment, with their hosts, as input for the pipeline and the load balancer; details in spec 011 | MVP |
 | C-19 | `ai` | help from a language model at the user's desk, not in pipelines: `ai new`, `ai fix`, `ai explain`; sends to a model the user chooses (decided, open decision 31; the rest is a proposal, see Writing Configurations with a Language Model) | V1 |
 | C-20 | `mcp` | local server for the Model Context Protocol that only reads: `validate`, `explain`, schemas and the policies of the catalog (proposal) | Later |
@@ -173,7 +173,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | --- | --- | --- |
 | E-01 | Custom policies as Wasm modules | MVP |
 | E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | MVP for local `ext_proc` services (E-11), V1 for `ext_authz` and services outside the pod |
-| E-03 | Policy catalog with version, schema, description and examples | V1 |
+| E-03 | Policy catalog with version, schema, description and examples | V1; the definitions of the MVP policies with the MVP (proposal, spec 014) |
 | E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | MVP for Wasm, OAS, WSDL and XSD, V1 for CA bundles |
 | E-05 | Sources: OCI registry and local OCI image layout (narrowed, decided) | MVP |
 | E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |
@@ -210,10 +210,10 @@ Decided (Andreas, 2026-12-21): every artifact can be signed and verified, option
 | I-04 | The pipeline signs the bundle with cosign between `push --hold` and `push --existing`; `gwr` only verifies | MVP |
 | I-05 | The agent verifies the bundle signature before reading content, also after a restart | MVP |
 | I-06 | The agent verifies Wasm module signatures | V1 |
-| I-07 | Signed release artifacts: binaries, images, Wasm modules, catalog, Helm chart | V1 |
+| I-07 | Signed release artifacts: binaries with the catalog they carry, images, Wasm modules, Helm chart | V1 |
 | I-08 | Admission policy for container images, generated from the environment's trust | V1 |
 | I-09 | Verification works offline: signatures travel with the artifact, trust roots with the configuration | MVP |
-| I-10 | Catalog import verifies the catalog signature | V1 |
+| I-10 | The signature of `gwr` covers the catalog that it carries; catalog import verifies nothing of its own (decided, Andreas, 2026-12-29; spec 014) | V1, with I-07 |
 | I-11 | Signed push receipts for promotion | Later |
 | I-12 | Build provenance and SBOM as signed attestations | Later |
 | I-13 | Protection against moving the environment tag back to an older, validly signed bundle | Later |
@@ -423,7 +423,7 @@ The rule does not cover the renderer's own adapters such as `gwr.access_log`, wh
 | `gwr-message-logging` | O-02 | V1 |
 | `gwr-hmac-signature` | A-11 | Later |
 
-- **Adapting a standard policy** (proposal). A platform that needs other options, defaults or limits writes a definition with a name of its own and the same `implementation`. If it changed the copy of `gwr-size-limit` instead, the next import would add a newer version, `@1` would select it, and the change would be gone without a message. Only `image` may differ in the copy, for a registry mirror; the digest stays the same. Plans always use `gwr-rate-limit` (spec 001); the platform bounds them with a rule for plans (P-03).
+- **Adapting a standard policy** (proposal). A platform that needs other options, defaults or limits writes a definition with a name of its own and the same `implementation`. If it changed the copy of `gwr-size-limit` instead, the next import would add a newer version, `@1` would select it, and the change would no longer apply. The import warns about a changed copy (`CATALOG_MODIFIED`, spec 014). Only `image` may differ in the copy, for a registry mirror; the import writes it with `--mirror`, and the digest stays the same. Plans always use `gwr-rate-limit` (spec 001); the platform bounds them with a rule for plans (P-03).
 - **Rulesets of the catalog** (P-10) have no prefix (proposal): they are templates that the platform adapts after copying, so they belong to the platform from then on.
 
 ## Resource Model
@@ -1296,7 +1296,7 @@ Decided (Andreas, 2026-12-21): every artifact Gatewright produces or loads can b
 | Bundle, incl. xDS files, validator data and time slices | pipeline of the configuration repository, with cosign between `gwr push --hold` and `gwr push --existing` | agent, before reading any content; `gwr push --existing` |
 | Wasm modules | release pipeline | agent, before writing the module |
 | Container images: agent, validators, `gwr`, Envoy (mirrored and signed by the platform) | release pipeline or platform | admission controller in the cluster; deploy step elsewhere |
-| `gwr` binaries, catalog, Helm chart | release pipeline | pipeline templates, catalog import, deploy step |
+| `gwr` binaries with the catalog they carry, Helm chart | release pipeline | pipeline templates, deploy step |
 | Push receipts (Later) | pipeline, with cosign | `gwr push --promoted-from` |
 | Status records (V1) | agent, with a key per environment from the secret store | `gwr push --wait` |
 | Workload output: bootstrap, Helm values, manifests (V1) | pipeline, with cosign | deploy step, or Flux itself |
@@ -1325,7 +1325,7 @@ spec:
 Decided (Andreas, 2026-12-27), three rules for `trust`:
 
 - **No Ed25519 keys.** A signer's key is ECDSA P-256 or P-384, or RSA. cosign 3.1.7 cannot verify the signatures it writes with an Ed25519 key (tested, spec 007), so `gwr validate` rejects the key.
-- **A class that nothing verifies gets a warning.** The MVP verifies only bundles. `gwr validate` warns about every other class listed with `enforce` or `warn`, until the release verifies it. There is no class for the `gwr` binaries, the catalog and the Helm chart: what verifies them reads no `Environment`.
+- **A class that nothing verifies gets a warning.** The MVP verifies only bundles. `gwr validate` warns about every other class listed with `enforce` or `warn`, until the release verifies it. There is no class for the `gwr` binaries and the Helm chart: what verifies them reads no `Environment`.
 - **Status records need a key.** An agent signs only with a key, so a keyless signer listed for status records never counts. From V1 on, `gwr validate` reports it.
 
 **Trust never comes from the artifact it protects.** The agent gets `trust` through the workload, not through the bundle, so changing it is a platform pull request and a rollout. Private keys never appear in Git or in a resource, and `gwr` never handles them.
@@ -1541,7 +1541,7 @@ The validators of spec 010 and their library live in this repository, in the roo
 | Agent `gwr-agent` | Go | container image, native sidecar | E-04 to E-09, S-02 to S-04, R-05, R-06, R-09 | 004 |
 | Bundle format | Go package and spec | signed OCI artifact | G-08, E-06, E-07 | [005](../specs/005-bundle-format/spec.md), draft |
 | JSON Schemas per kind | JSON | embedded in `gwr`, published for editors | G-01, G-02 | 001 |
-| Standard policy catalog | YAML, Markdown | `PolicyDefinition` files and one page per policy | E-03, chapter 4 | per policy |
+| Standard policy catalog | YAML, Markdown | `PolicyDefinition` files, carried by `gwr` for `gwr catalog import`, and one page per policy | E-03, C-17, chapter 4 | [014](../specs/014-catalog-import/spec.md), draft, for the directory and the import; the content per policy |
 | Standard rulesets | YAML, Markdown | `Ruleset` and Spectral files in the catalog | P-10 | 008 |
 | Wasm policy modules, e.g. `gwr-client-contract`, `gwr-message-logging` | Go first, Rust if needed (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
 | Wasm SDK helpers and test harness | same as the modules | library, test tool with fuzzing | E-10, E-14 | open; log helper in 003 |
@@ -1637,12 +1637,14 @@ gatewright/
 │   ├── secrets/                  # secret store clients: file, environment, Vault
 │   ├── workload/                 # workload render and verify, Envoy bootstrap template
 │   ├── policylog/                # document and log lines of custom policies, and their common test (spec 003)
+│   ├── catalog/ catalogimport/   # names of the standard policies (spec 002), catalog import (spec 014)
 │   └── extproc/                  # shared ext_proc server for local validators
 ├── schemas/
 │   ├── v1alpha1/<kind>.json      # one JSON Schema per kind (source of truth)
 │   ├── adapters/<filter>.json    # configuration of each built-in adapter (spec 003)
 │   └── schemas.go                # embeds the files for gwr
 ├── catalog/
+│   ├── catalog.go                                 # embeds the definitions for gwr catalog import (spec 014)
 │   ├── policy-definitions/<name>/<version>.yaml   # standard definitions, docs per policy
 │   └── rulesets/<name>.yaml                       # standard rulesets (spec 008, proposal)
 ├── wasm/                         # Go module of its own
@@ -1675,7 +1677,7 @@ gatewright/
 - **`schemas/` at the top level:** editors and the non-Go parts reference the files directly, and `gwr schema export` writes the same files. A small package in `schemas/` embeds them, because `go:embed` cannot reach parent directories.
 - **Schemas check structure, rules check meaning:** decided (Andreas, 2026-12-22). The schemas check field names, types, fixed sets of values, required fields and value forms without a code of their own, such as a digest, a URL or a date. Every constraint with a finding code of its own, in any spec, is a rule in `gwr`, so a problem is reported once. Editors therefore see the structure but not those constraints.
 - **Spec 001 writes the schemas of the ten kinds it validates:** decided (Andreas, 2026-12-22). They include the structural `Ruleset` schema and the fields that specs 002, 004, 007, 008 and 009 add, because unknown fields are errors; the rules of those specs stay with them. `promotion` in an `Environment` (spec 005) is not accepted until its spec adds it to spec 001. The kinds `Gateway` and `GatewayOverride` were added with spec 011 (2026-12-26).
-- **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog. A command copies the catalog into a configuration repository, where it is committed (decided, open decision 12).
+- **`catalog/`** holds the standard definitions. When a Wasm module or validator is released, a pull request writes its new digest into the catalog, as a new version: a released version never changes. `gwr` embeds the definitions, and `gwr catalog import` copies them into a configuration repository, where they are committed (decided, open decision 12; spec 014).
 - **Separate binaries for CLI and agent:** the agent holds the Vault token and needs neither the renderer nor the Envoy API types, so its image stays small and has fewer dependencies (assessed).
 - **End-to-end tests** run the gateway with the pinned Envoy and repeat everything that specs mark as tested with throwaway configurations, and close the remaining gaps such as `STRICT_DNS`.
 
@@ -1704,7 +1706,7 @@ The specification is split into separate chapters so that format, runtime and po
 | 1 | Requirements | this feature list with IDs and phases | draft |
 | 2 | Resource model | Group with clients and APIs, GroupOverride, Contract, Environment, PolicyDefinition, Policy, PolicyBinding, Exemption, Gateway, GatewayOverride; proposal: Ruleset | draft, see specs 001, 008 and 011 |
 | 3 | Policy format | configuration schema, implementation types, order, versioning, failure behavior | draft |
-| 4 | Policy catalog | one page per policy: options, example, error codes | open |
+| 4 | Policy catalog | one page per policy: options, example, error codes | open; the directory and the import in spec 014 |
 | 5 | Runtime | listeners, HCMs, filter chains, xDS files, updates | draft, see spec 003; the older runtime document needs revision |
 | 6 | Artifacts | sources, checksums, signatures, cache, swapping | draft: loading, cache and swapping in spec 004, signatures in spec 007 |
 | 7 | Credentials | sources, resolution, rotation, protection against disclosure | draft, see spec 004 (agent) and spec 001 (references) |
@@ -1740,7 +1742,7 @@ The first three items affect architecture and MVP the most.
 9. **Which language for Wasm modules?** Go with `proxy-wasm-go-sdk` (upstream Go 1.24 or later, `GOOS=wasip1`; per its README the host must be Envoy 1.33 or later) or Rust with `proxy-wasm-rust-sdk`. Decided (Andreas, 2026-12-23): try Go first, one tool chain for the whole project. Rust stays the alternative if Go proves unsuitable for a module. The choice can be made per module and is invisible to teams, because `implementation` names only image and digest.
 10. **Which language for the WSDL validator?** Decided (Andreas, 2026-12-23): Go, with the pure Go library `github.com/jacoelho/xsd` for XSD validation, for the MVP and with safeguards. The library has one author and is younger than a year, so: its version is pinned, the W3C suite for XSD 1.0 and our own samples run in CI on every update, and XSD validation stays behind a narrow internal interface. A Java service remains the way out, because `gwr` and Envoy know a validator only by image, digest and socket. Rejected: Go with libxml2 via cgo. Tests and facts are in "Candidates for XSD Validation". Not checked: whether the BiPRO files in use contain `xs:redefine`, which the library does not support. This is not relevant for now (Andreas, 2026-12-23); such a file would fail in the pipeline when the schema is compiled, not at runtime.
 11. **How are `type: envoy` definitions mapped to Envoy?** Decided: custom policies use the generic custom policy contract. Built-in filters get one Go adapter per filter in the renderer, type-checked against the `go-control-plane` types and testable with golden files; the number of built-in filters is limited. Rejected: a template of the Envoy configuration in the definition. It would need no `gwr` release for a new filter, but it moves Envoy configuration into platform YAML and covers per-route configuration and policies with several Envoy resources only with extra template logic.
-12. **How does the standard catalog get into a configuration repository?** Decided (Andreas, 2026-12-23): a command copies the definitions of a release into the platform's configuration repository, and the result is committed; definitions always arrive via Git. The configuration repository stays the only source of truth, an update is a pull request with a visible diff, and a rollback of the repository restores the definitions too. Every version is a `PolicyDefinition` document of its own (`metadata.name` plus `metadata.version`, by convention `<name>/<version>.yaml`, spec 001), so the command adds new versions next to the existing ones and never changes a version that is already there (decided). Rejected: definitions built into `gwr`, because an update of `gwr` would then change policies without a commit in the configuration repository; a reference to a catalog version with a lock file, because the content would not be in the repository and adapted definitions would need a second mechanism. The command is `gwr catalog import` (C-17). In the MVP it copies without verifying; in V1 it verifies the signature of the catalog archive first (I-10, spec 007). Signing happens outside `gwr`, with cosign in the release pipeline of the tool repository; `gwr` only verifies, as for bundles (I-04). Open: the options of the command.
+12. **How does the standard catalog get into a configuration repository?** Decided (Andreas, 2026-12-23): a command copies the definitions of a release into the platform's configuration repository, and the result is committed; definitions always arrive via Git. The configuration repository stays the only source of truth, an update is a pull request with a visible diff, and a rollback of the repository restores the definitions too. Every version is a `PolicyDefinition` document of its own (`metadata.name` plus `metadata.version`, by convention `<name>/<version>.yaml`, spec 001), so the command adds new versions next to the existing ones and never changes a version that is already there (decided). Rejected: `gwr` using definitions built into it, because an update of `gwr` would then change policies without a commit in the configuration repository; a reference to a catalog version with a lock file, because the content would not be in the repository and adapted definitions would need a second mechanism. The command is `gwr catalog import` (C-17, [spec 014](../specs/014-catalog-import/spec.md)). Decided (Andreas, 2026-12-29): `gwr` carries the catalog of its release, and the command copies from it without a download. `gwr` uses these definitions for nothing else; every other command reads the configuration repository. Whoever verifies `gwr` has verified the catalog, so the command verifies no signature of its own (I-10). Rejected: a catalog archive that the pipeline downloads and passes as a file, because it needs a second download and a second signature and can differ from the adapters in `gwr`; the same with an option for another catalog, because nothing needs it yet. Proposal (spec 014): the options `--to`, `--policy` and `--mirror`, only the highest version of each major, a warning for a changed copy, and the MVP as its phase.
 13. **Flat domains or nested groups?** Decided: nested groups named `Group`, see Groups and References. One HCM per group with APIs replaces one HCM per domain.
 14. **Where do agents report their status?** Decided (Andreas, 2026-12-22): optional status records in a separate repository of the registry, written by the agents and read by `push --wait`; optionally signed (spec 007, I-14). Rejected: `push --wait` queries the agents' metrics in Prometheus, where the agents would need no write access but every installation would need a Prometheus-compatible system. See spec 004.
 15. **What happens if a client's hash is missing in the secret store?** Decided (Andreas, 2026-12-22): the agent denies only that client and applies the rest, because refusing the whole bundle would let one client without a hash block every change on the gateway. An unreachable store never counts as missing, and neither does one that knows none of several paths: a wrong prefix looks the same (2026-12-28). See specs 004 and 005.

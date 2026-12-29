@@ -201,7 +201,7 @@ Proposal. A name that appears in what users configure must not change after the 
 
 - **Owner:** a GitHub organization named like the project, with the repository transferred to it. A user account in the path ties the project to one person in every address below.
 - **Go module:** `github.com/<organization>/<name>`. The path is written in `go.mod` and in every import, so it changes with the owner.
-- **Images and charts:** `ghcr.io/<organization>/...`.
+- **Images and charts:** `ghcr.io/<organization>/...`. The definitions of the catalog name these images, and `gwr catalog import` writes them into configuration repositories ([spec 014](../014-catalog-import/spec.md)).
 - **Release identity:** the keyless identity that signs releases contains the path of the repository (spec 007, `subjectRegexp`). Platform teams copy it into `trust.signers`. A later move would break their verification.
 - **Site and schemas:** the `.org` domain of the project, served by GitHub Pages. The addresses of the JSON Schemas and of the error types must not change later (spec 012, open question 2).
 
