@@ -1,0 +1,27 @@
+# A standard policy of Gatewright. To change it, copy it under a name of your own.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: gwr-size-limit
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    defaultPhase:
+      request: custom
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      additionalProperties: false
+      required: [maxRequestBytes]
+      properties:
+        maxRequestBytes:
+          description: The size of the longest request body in bytes, at most 104857600 (100 MiB). The gateway holds each body in memory until it is complete.
+          type: integer
+          minimum: 1
+          maximum: 5242880
+          x-merge: min
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.buffer

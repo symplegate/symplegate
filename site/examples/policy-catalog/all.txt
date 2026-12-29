@@ -1,0 +1,10 @@
+added platform/policy-definitions/gwr-access-log/1.0.0.yaml
+added platform/policy-definitions/gwr-contract-rate-limit/1.0.0.yaml
+added platform/policy-definitions/gwr-cors/1.0.0.yaml
+added platform/policy-definitions/gwr-header-mutation/1.0.0.yaml
+added platform/policy-definitions/gwr-ip-allow-list/1.0.0.yaml
+added platform/policy-definitions/gwr-jwt/1.0.0.yaml
+added platform/policy-definitions/gwr-rate-limit/1.0.0.yaml
+added platform/policy-definitions/gwr-size-limit/1.0.0.yaml
+added platform/policy-definitions/gwr-soap-fault/1.0.0.yaml
+9 definitions added, 0 errors, 0 warnings (catalog of this version of gwr)

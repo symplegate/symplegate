@@ -209,7 +209,7 @@ With exit code 2, `gwr` prints one line `gwr: <message>` on standard error and n
 | 6 | platform team, later | deletes versions that nothing needs any more |
 
 - **One pull request for `gwr` and the definitions.** A definition can use an option of its adapter that an older `gwr` does not know, and an older `gwr` does not know the name of a new policy (`POLICY_NAME_RESERVED`). Steps 1 to 3 therefore belong together.
-- **Deleting an old version** is the platform's step, not the import's. A version can go once no gateway runs a bundle that uses it and no reference names it exactly. A reference that still names a deleted version is `REF_VERSION` (spec 001). The import does not bring it back, because the platform holds a higher one.
+- **Deleting an old version** is the platform's step, not the import's. A version can go once no gateway runs a bundle that uses it and no reference takes it, neither by its exact version nor as the highest of its major. A reference that no version matches is `REF_VERSION` (spec 001). The import brings a deleted version back only if the platform still holds a lower one with the same major.
 - **A rollback** by Git revert removes the new files and restores the old state (G-08).
 - The pipeline templates (G-11, V1) get a job for steps 2 and 3.
 
