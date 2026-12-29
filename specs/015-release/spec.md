@@ -32,7 +32,7 @@ In scope:
 Out of scope:
 
 - Signatures, provenance and SBOM (spec 007; I-07, I-12).
-- The reference Helm chart and the Compose setup (R-03). Neither has a spec. `gwr workload render` writes what a cluster needs (spec 011).
+- The reference Helm chart and the Compose setup (R-03, spec 016). That spec adds the tag `chart/v…` to this workflow.
 - An image of `gwr` for pipelines, and pipeline templates (G-11, V1). See Open questions.
 - Documentation per release (D-07, V1).
 - The Envoy image. A `Gateway` names the official one (spec 011).
@@ -136,16 +136,16 @@ A module is published as an OCI artifact in the form that the agent and `gwr ren
 
 ## Order of a release
 
-1. **Modules and validators.** A maintainer tags each one that has changed, e.g. `wasm/gwr-client-contract/v1.0.0`. The workflow publishes it and prints its `image` and `digest`, as the lines of a definition.
+1. **Modules and validators.** A maintainer tags each one that has changed, e.g. `wasm/gwr-client-contract/v1.0.0`. The workflow publishes it and prints its `image` and `digest`, as the lines of a definition. Each tag is pushed on its own, because GitHub starts no workflow for a push of more than three tags (documented, [GitHub Docs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push)).
 2. **Catalog.** A pull request adds a definition for each new artifact, with these lines (spec 014, rule 7: as a new version, never as a change). It states whether the version is a patch, a minor or a major one.
 3. **Golden bundle and root certificates.** The same or another pull request adds `testdata/bundles/<version>/` with `scripts/golden-bundle.sh` (spec 004, Upgrades and versions). It also takes the newest root certificates of the agent, with `go get golang.org/x/crypto/x509roots/fallback@latest`. The module has no tagged versions, so Dependabot finds no update for it (assessed from its source).
-4. **`gwr`.** A maintainer tags the merge commit, e.g. `v0.1.0`. The workflow checks, builds and publishes.
+4. **`gwr`.** A maintainer tags the merge commit, e.g. `v0.1.0`. The workflow checks, builds and publishes. A tag cannot be moved, so the maintainer can run `scripts/catalog-digests.sh` first.
 
 Step 1 is skipped if no module and no validator has changed. A release of a module alone ends with step 2: platforms get the new definition with the next `gwr`.
 
 ## The workflow
 
-One workflow, `release.yml`, starts for a tag of one of the three forms. Each step is a script that takes the registry as an argument, so tests run the same steps against the registry for tests.
+One workflow, `release.yml`, starts for a tag of one of the three forms. Its steps are scripts, so tests run the same steps against the registry for tests.
 
 **Before it publishes anything**, the workflow checks:
 
@@ -153,16 +153,18 @@ One workflow, `release.yml`, starts for a tag of one of the three forms. Each st
 | --- | --- |
 | the tag has the form of its family, and its version is a semantic version | all |
 | the commit lies on `main` | all |
-| the workflow `ci` has ended with success for this commit | all |
+| the workflow `ci` has run every job on this commit and ended with success | all |
 | the name is a directory below `wasm/policies/`, or a command below `cmd/` | modules, validators |
 | every image that the catalog names exists in the registry under the digest that its definition states, and every image of a local service holds amd64 and arm64 (spec 014, Check at the release) | `v…` |
 | `testdata/bundles/<version>/` exists | `v…` without a pre-release part |
-| `scripts/catalog-unchanged.sh` passes | `v…` |
+| no definition has changed since the release before (`scripts/catalog-unchanged.sh`) | `v…` |
 
 - **No second run of the tests.** `ci` has run every check for the commit when it was merged. The workflow asks GitHub for the result instead of repeating 20 minutes of jobs.
+- **A commit that changes only documents** runs only the first job of `ci`, and the others are skipped (spec 001, plan). `ci` then ends with success even if the commit before it failed (tested on `main`). So the workflow goes back to the newest commit for which no job was skipped, and every commit on the way must have passed.
 - **A tag is never overwritten.** The registry lets a workflow move a tag. Before a push, the workflow asks for the tag. If it exists with the digest it is about to push, the step is done, so a run can be repeated. If it exists with another digest, the run fails.
-- **Rights.** The workflow may write packages and releases and read the runs of `ci` (`packages: write`, `contents: write`, `actions: read`), and nothing else. It reads no secret other than the token of its run. Its actions are pinned by commit (spec 013).
-- **Order inside a run.** Everything is built and compared before the first push. The GitHub release is created as a draft and published last, so a failed run leaves no release that looks complete.
+- **Rights.** The workflow may write packages and releases and read the runs of `ci` (`packages: write`, `contents: write`, `actions: read`), and nothing else. Only the job for `gwr` may write releases. It reads no secret other than the token of its run. Its actions are pinned by commit (spec 013), and it reads no cache, because the other workflows can write one.
+- **Order inside a run.** Everything is built before the first push. The GitHub release is created as a draft and published last, so a failed run leaves no release that looks complete.
+- **A run can be repeated.** It replaces a draft that an earlier run has left. A published release stays as it is: the run passes if the release has the same archives, and fails otherwise. A run that is repeated late does not make an older version the latest release.
 - **Who may tag** is a setting of the repository: a ruleset lets only maintainers create tags of the three forms, and lets nobody move or delete one.
 - **Signatures** are further steps of this workflow, after the push and before the release is published (spec 007, V1).
 
@@ -226,5 +228,4 @@ Criteria 1 to 8 run against the registry for tests, without the network.
 
 1. **An image of `gwr` for pipelines.** The concept lists one. A GitLab job needs a shell in its image, so this image would need a base system that must be kept up to date. Proposal: none in the MVP; a pipeline downloads the archive and compares its checksum.
 2. **Windows.** `gwr` compiles for it (tested), but no test runs there, and some tests are for Unix only. Proposal: no archive for Windows until someone needs one.
-3. **The reference Helm chart** (R-03, tag `chart/v0.1.0`) has no spec. `gwr workload render --format helm-values` writes values for a chart that the platform owns. Is a chart of the project part of the MVP?
-4. **The service name of a validator candidate.** The name holds the version of the image (spec 010, Releases). Proposal: without the pre-release part, so `gwr-oas-validation-1-0-0` for `1.0.0-rc.1`; a gateway then runs one candidate at a time.
+3. **The service name of a validator candidate.** The name holds the version of the image (spec 010, Releases). Proposal: without the pre-release part, so `gwr-oas-validation-1-0-0` for `1.0.0-rc.1`; a gateway then runs one candidate at a time.

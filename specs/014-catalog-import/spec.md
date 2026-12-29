@@ -237,7 +237,7 @@ The catalog of the first release holds one definition for each policy of the MVP
 - **What a higher level leaves out is free** (spec 002, Unset values). A platform that wants to bound bursts sets `burst` too. A lower level can also add names to the maps `set` and `append` of `gwr-header-mutation`, even one that a higher level removes. A binding that names a `Policy` instead of a `ref` keeps a filter of its own, and on the response that filter runs last.
 - **What a definition checks.** It states types, required properties and simple limits, such as `minimum` and `maxItems`. The adapter checks the rest, such as the form of an origin, on the merged configuration (`RESOLVE_CONFIG`, spec 002).
 - **Order of a release.** A definition states the digest of its artifact, so the artifact is published first: the Wasm module and the validators under their own tags (concept, Versions and Releases), then the pull request that writes the digests into the catalog, then the tag of `gwr`.
-- **Check at the release.** Before the tag of `gwr`, the release workflow asks the registry for every image of the catalog and compares the digest. This is the one step that needs the network, and it runs outside `gwr`.
+- **Check at the release.** Before it publishes `gwr`, the release workflow asks the registry for every image of the catalog and compares the digest (spec 015). The check runs outside `gwr`, which needs no network.
 - **The workflow itself** is in [spec 015](../015-release/spec.md): how a module and an image are built and published, what is checked before, and why everything is a candidate until the names of the project are final.
 
 ## Findings
