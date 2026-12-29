@@ -6,7 +6,7 @@ Status: draft
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Integrating Local Services" and "Versions and Releases". The containers, their users, volumes and start order are in [spec 011](../011-workload/spec.md), the agent in [spec 004](../004-agent/spec.md), the bundle in [spec 005](../005-bundle-format/spec.md), the release workflow in [spec 015](../015-release/spec.md).
 
-Both stay in the MVP, because they are the shortest way to a running gateway (decided, Andreas, 2026-12-29). The content of this spec is a proposal.
+Both stay in the MVP, because they are the shortest way to a running gateway (decided, Andreas, 2026-12-29). The six questions at the end are decided as proposed on the same day. The rest of this spec is a proposal.
 
 Statements are marked. **Tested** means tried on 2026-12-29 on Linux (amd64) with Docker Engine 29.10.2, Compose v5.8.1, Helm 3.22.2 and 4.3.3, the agent built from `main`, the official Envoy image 1.40.2 and the test helper of spec 011 as local service. **Documented** refers to the documentation of a project. **Assessed** is neither. Nothing here was tried in a Kubernetes cluster: the chart is compared with the format `kubernetes`, which spec 011 tested there. Docker Desktop, cgroup v2 and older versions of Compose were not tried either.
 
@@ -20,7 +20,7 @@ Statements are marked. **Tested** means tried on 2026-12-29 on Linux (amd64) wit
 | R-14 | Hardened pod | the same settings for the containers of Compose | MVP |
 | R-15 | Releases of the tool repository | the chart as a fourth artifact | MVP |
 | S-01, S-06 | No secrets in outputs | only paths of files on the machine | MVP |
-| R-06 | Graceful connection draining | under Compose only for configuration changes, not at a stop; see Open questions | – |
+| R-06 | Graceful connection draining | under Compose only for configuration changes, not at a stop (decided, Andreas, 2026-12-29) | – |
 | C-05 | `run` | nothing: the command would start what this format writes | V1 |
 | I-07 | Signed release artifacts | nothing: the signature of the chart is in spec 007 | V1 |
 
@@ -102,7 +102,7 @@ gatewright:
 
 ### Resources and options
 
-With its defaults the chart gives the four resources of the format `kubernetes`: ServiceAccount, Deployment, Service and NetworkPolicy. For the golden cases `example/prod`, `bundles/finance` and `bundles/sales` of spec 011, with the four keys added by a script, `helm template` gave the same resources as `--format kubernetes`, compared as data, with Helm 3 and Helm 4 (tested).
+With its defaults the chart gives the four resources of the format `kubernetes`: ServiceAccount, Deployment, Service and NetworkPolicy. Its options are those of the table below (decided, Andreas, 2026-12-29). For the golden cases `example/prod`, `bundles/finance` and `bundles/sales` of spec 011, with the four keys added by a script, `helm template` gave the same resources as `--format kubernetes`, compared as data, with Helm 3 and Helm 4 (tested).
 
 | Value | Default | Effect |
 | --- | --- | --- |
@@ -147,7 +147,7 @@ The chart is a fourth artifact of a release (spec 015):
 | --- | --- | --- | --- |
 | chart | `deploy/helm/gatewright/` | OCI artifact `<prefix>/charts/gatewright:0.1.0` | `chart/v0.1.0` |
 
-- **A version of its own,** as the concept states. The chart changes only with a new key or a new option, `gwr` far more often.
+- **A version of its own** (decided, Andreas, 2026-12-29), as the concept states. The chart changes only with a new key or a new option, `gwr` far more often.
 - **The same checks as every tag:** the commit lies on `main`, `ci` has passed, and a tag in the registry is never overwritten.
 - **The version comes from the tag.** `Chart.yaml` in the repository states `0.0.0`, and the workflow packages with `--version`. A chart copied from the repository thus shows that it is no release.
 - **Helm 4 builds the package.** Two runs of `helm package` over the same files gave two different archives with Helm 3.22 and the same archive with Helm 4.3. Helm 4 takes the dates from the files: with the files set to one date, packages built in two directories were the same file. `helm push` writes the date of the archive into the manifest, and with that date fixed two pushes gave the same digest (all tested). The workflow sets both to the date of the tagged commit.
@@ -259,7 +259,7 @@ A file of this form, written by hand from the output of `--format containers`, s
 | disk volumes | named volumes, and the step `gwr-volumes` |
 | start order by startup probes | `depends_on` with `service_healthy` |
 | liveness probes, readiness probe of Envoy | nothing; see Restarts |
-| `preStop` hook | nothing; see Open questions |
+| `preStop` hook | nothing (decided, Andreas, 2026-12-29) |
 | hardening | `read_only`, `cap_drop: [ALL]`, `no-new-privileges`; Docker's default seccomp profile applies |
 | Service | the listener port, published on `127.0.0.1` |
 | NetworkPolicy | 8081 published on `127.0.0.1`; 8082 and the ports of the services not published |
@@ -269,7 +269,7 @@ A file of this form, written by hand from the output of `--format containers`, s
 - **`gwr-volumes`.** Docker creates a named volume for root with mode 0755, so the agent could not write its state. One container changes the owner of `gwr-files` and `gwr-state` and ends. It uses the Envoy image, the only one here with a shell, and runs as root with the capability `CHOWN` alone, without network and with a read-only file system (tested). It is the only root in the file. The step can run again, because it changes nothing the second time.
 - **Dollar signs.** Compose replaces `$NAME` in the file and turns `$$` into `$`, like Kubernetes. `^a$$(b)$$$$c$$` reached the container as `^a$(b)$$c$` (tested).
 - **A network without a way out.** The services share the network `gwr-services`, which is `internal`. A service reached neither the backend nor an address outside nor the agent (tested). Envoy and the agent reach the services through sockets and need no network to them. A container that reads the metrics of the services joins this network.
-- **Ports on the machine only.** The listener and port 8081 are published on `127.0.0.1`, and another address of the machine refused both (tested). TLS ends at a load balancer in front of Envoy, so the listener speaks plain HTTP and must not face a network by default. This mirrors the `ClusterIP` Service of the chart.
+- **Ports on the machine only** (decided, Andreas, 2026-12-29). The listener and port 8081 are published on `127.0.0.1`, and another address of the machine refused both (tested). TLS ends at a load balancer in front of Envoy, so the listener speaks plain HTTP and must not face a network by default. This mirrors the `ClusterIP` Service of the chart.
 - **A backend on the machine.** Envoy gets the name `host.docker.internal` for the machine, as Docker Desktop gives it. On Linux the name resolved only with this line (tested).
 - **Images** are pulled by Docker with the login of the machine. The file names no credential.
 - **What the platform adds goes into a second file,** never into the output, which the next run replaces: `docker compose -f compose.yaml -f site.yaml up`. `ports: !override ["8080:8080"]` there replaced the list of the output (tested).
@@ -279,7 +279,7 @@ A file of this form, written by hand from the output of `--format containers`, s
 Compose starts `gwr-volumes`, then the services, then the agent, then Envoy, and stops them in the opposite order (documented, [startup order](https://docs.docker.com/compose/how-tos/startup-order/); tested).
 
 - **Compose waits through the health check of a container** (`service_healthy`). A container without one stops the start: `up` failed after one second with "has no healthcheck configured" (tested).
-- **Every image declares its health check itself.** Docker runs a check inside the container, and the images of a release hold no shell and no `curl` (spec 015). So the binary checks itself: `gwr-agent --probe` asks `/ready` on the port of its configuration and ends with 0 after an answer 200, otherwise with 1. The library of spec 010 gives every service built with it the same option, which reads `GWR_PROC_LISTEN`. The Dockerfiles of the agent and the validators state `HEALTHCHECK` with this call. A service of a platform that does not use the library declares a check of its own.
+- **Every image declares its health check itself.** Docker runs a check inside the container, and the images of a release hold no shell and no `curl` (spec 015). So the binary checks itself, with an option named `--probe` (decided, Andreas, 2026-12-29): `gwr-agent --probe` asks `/ready` on the port of its configuration and ends with 0 after an answer 200, otherwise with 1. The library of spec 010 gives every service built with it the same option, which reads `GWR_PROC_LISTEN`. The Dockerfiles of the agent and the validators state `HEALTHCHECK` with this call. A service of a platform that does not use the library declares a check of its own.
 - **The file adds only the timing,** which keeps the check of the image (tested): every 2 seconds for up to 30 minutes at the start, as the startup probes of spec 011, then every 30 seconds.
 - **An image for two architectures keeps its health check** through a push and a pull (tested). Kubernetes does not run it (assessed), so the pod is unchanged.
 - **Without a bundle, `up` waits.** The agent is healthy only after its first apply. Its `/status` named the reason, and it became healthy 12 seconds after the bundle arrived. If `up` was interrupted in between, Envoy stayed created and not started, until `up` ran again (tested). The tutorial therefore builds the bundle first.
@@ -292,12 +292,12 @@ Every container except `gwr-volumes` has `restart: unless-stopped`.
 - **A process that hangs is not restarted.** Docker shows the container as unhealthy and does nothing (assessed). The liveness probes of the pod have no counterpart.
 - **After a restart of Docker or the machine all containers start at once,** in no order, and the memory volumes are empty. After a restart of Docker the agent wrote its files again (spec 004, Lifecycle) and Envoy came up. Started alone before the agent, Envoy ended because the bootstrap was missing, and Docker started it again six times in six seconds. A request succeeded one second after the agent had started (both tested).
 - **Whether Envoy is ready** says `/envoy/ready` of the agent on port 8081, as in the pod.
-- **A stop cuts open requests.** `docker compose stop` ended Envoy at once (tested). See Open questions.
+- **A stop cuts open requests.** `docker compose stop` ended Envoy at once (tested). No hook drains Envoy in the MVP (decided, Andreas, 2026-12-29); the reasons are at the end.
 - **A changed workload** needs `docker compose up -d` with the new file, which replaces the changed containers and interrupts traffic. A changed bundle needs nothing: the agent applies it while Envoy runs.
 
 ### The `compose` block of the Gateway
 
-What Compose needs from the machine stands in the `Gateway`, beside `kubernetes`, and usually in the override of one environment. The same gateway then runs in a cluster and on a laptop:
+What Compose needs from the machine stands in the `Gateway`, in a block `compose` beside `kubernetes` (names decided, Andreas, 2026-12-29), and usually in the override of one environment. The same gateway then runs in a cluster and on a laptop:
 
 ```yaml
 # platform/gateways/main.local.yaml
@@ -335,7 +335,7 @@ gwr bundle out --revision "$(git rev-parse HEAD)" -o bundles/main
 - **The file mounts the directory above the layout,** here `bundles`, at `/etc/gwr/bundle`, and the agent gets `bundle.layout: /etc/gwr/bundle/main`. The directory above must exist before `up`.
 - **Why not the layout itself.** `gwr bundle` wants `-o` empty or missing (spec 005), so a new bundle replaces the directory. With the layout itself mounted, the agent kept reading the directory that was removed and reported nothing. With the directory above mounted, it applied the new bundle within 6 seconds at a poll interval of 5 (both tested).
 - **With `bundles`,** the name of the bundle is appended to the path, as to the repository: `bundles/main/sales`.
-- **Wasm modules** come from the same layout (spec 004). `oras cp <image>@<digest> --to-oci-layout bundles/main` copies one in, after every `gwr bundle`. See Open questions.
+- **Wasm modules** come from the same layout (spec 004). `oras cp <image>@<digest> --to-oci-layout bundles/main` copies one in, after every `gwr bundle` (decided, Andreas, 2026-12-29).
 - **Without `compose.layout`** the agent follows `bundle.repository`, and `gwr push` delivers as in a cluster. A registry on the same machine must be reachable from the container under the name in `bundle.repository`.
 
 ### Secret stores
@@ -393,7 +393,7 @@ Compose:
 | A chart that derives names, selector and network rules from the release name and the containers | a second place that knows the rules of spec 011, and other names than the format `kubernetes` gives |
 | Options of the chart for images, memory or variables | two sources for one value; the `Gateway` is reviewed in the configuration repository, the values of a deploy step perhaps not |
 | An Ingress, a ServiceMonitor and similar resources in the chart | each needs a controller that a cluster may lack; `extraObjects` carries them |
-| The chart with the version of `gwr` | a new chart with every release of `gwr`, although it rarely changes; see Open questions |
+| The chart with the version of `gwr` | a new chart with every release of `gwr`, although it rarely changes |
 | The health check written into the Compose file | the file would have to know where the binary lies in every image, also in a service of a platform |
 | No `depends_on`: start everything and let restarts settle it | it settles (tested after a restart of Docker), but while the agent waits for a bundle Envoy ends and is started again and again, and `up --wait` cannot tell a gateway that serves from one that waits (assessed) |
 | Directories of the machine instead of named volumes | the user would have to create them with the right owner and mode |
@@ -408,7 +408,7 @@ This pull request changes the concept only. CLI sessions are working on specs 01
 
 | Spec | Change | State |
 | --- | --- | --- |
-| concept | R-03 with this spec; the format `compose`; the chart in Versions and Releases; `deploy/compose/` leaves the layout of the repository | in this pull request |
+| concept | R-03 with this spec; the format `compose`; the chart in Versions and Releases; `deploy/compose/` leaves the layout of the repository; open decision 32 | in this pull request |
 | 011 | `helm-values` and `containers` get `name`, `labels`, `service.port` and `networkPolicy.ingress`; the format `compose` in the command line and the table of formats; `Gateway.spec.compose` in the table of fields, in Forms and in the list of fields that cause no rollout of pods; the rule of `WORKLOAD_SECRET_STORE`; the row R-03 and the two lines under Out of scope | with the implementation |
 | 001 | schema: `Gateway.spec.compose`, also in a `GatewayOverride` | with the implementation |
 | 004 | the option `--probe`; Outside Kubernetes names this spec | with the implementation |
@@ -419,9 +419,11 @@ This pull request changes the concept only. CLI sessions are working on specs 01
 
 ## Open questions
 
-1. **Draining at a stop under Compose.** A `pre_stop` hook on Envoy that calls `/envoy/drain` works: with `drainTime: 8s` the stop took 8.7 seconds and every request in that time succeeded (tested). But the hook needs `bash` in the Envoy image, which has neither `curl` nor `wget` (tested), and a hook that fails stops nothing: all containers kept running (tested). Proposal: no hook in the MVP. One Envoy on one machine interrupts traffic at every restart anyway. Decide it with VMs (R-04), where several machines stand behind a load balancer.
-2. **Wasm modules in a local layout.** `gwr bundle` wants an empty directory, so a module must be copied in after every bundle. The policy for client ID and secret is a module, so the first gateway with a contract meets this. Proposal: accept it for the MVP and describe the `oras cp` line. Later `gwr bundle` could copy the modules from the layout that `gwr render --wasm-dir` reads, or `gwr run` (C-05) could do it.
-3. **The listener on `127.0.0.1`.** Safe on a laptop, but a machine behind a load balancer needs the second file with `ports`. Proposal: keep it, and show the two lines in the guide.
-4. **The options of the chart.** Proposal: the table above, and no resource of a monitoring system.
-5. **The version of the chart.** Its own, as the concept states, and the schema refuses values it does not know. The alternative is the version of `gwr`: one number for the pipeline, but a new chart with every release. Proposal: its own.
-6. **Names.** The option `--probe`, the block `compose` and its four fields are proposals.
+None. Decided as proposed (Andreas, 2026-12-29):
+
+1. **No draining at a stop under Compose in the MVP.** A `pre_stop` hook on Envoy that calls `/envoy/drain` works: with `drainTime: 8s` the stop took 8.7 seconds and every request in that time succeeded (tested). But the hook needs `bash` in the Envoy image, which has neither `curl` nor `wget` (tested), and a hook that fails stops nothing: all containers kept running (tested). One Envoy on one machine interrupts traffic at every restart anyway. The question returns with VMs (R-04), where several machines stand behind a load balancer.
+2. **Wasm modules in a local layout are copied in with `oras cp`.** `gwr bundle` wants an empty directory, so the copy follows every bundle. The policy for client ID and secret is a module, so the first gateway with a contract meets this, and the tutorial shows the line. Later `gwr bundle` could copy the modules from the layout that `gwr render --wasm-dir` reads, or `gwr run` (C-05) could do it.
+3. **The listener is published on `127.0.0.1`.** A machine behind a load balancer opens it with a second Compose file, and the guide shows the two lines.
+4. **The options of the chart** are those of the table. The chart holds no resource of a monitoring system.
+5. **The chart has a version of its own,** and its schema refuses values it does not know. The alternative was the version of `gwr`: one number for the pipeline, but a new chart with every release.
+6. **Names:** the option `--probe`, the block `compose` and its fields `layout`, `credentialsEnvFile`, `credentialsDirectory` and `registryAuthFile`.
