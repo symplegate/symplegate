@@ -65,7 +65,7 @@ out/
 | `revision` | The hash of the commit, as `gwr bundle --revision` gave it. The rendered directory has none. |
 | `partial` | `true` for a [preview](/docs/overview/terms/#preview). gwr push and the agent refuse it. |
 | `generator` | `name` is `gwr`, and `version` its release. A gwr that is no release, such as one built from a branch, writes no `version`. Information only. |
-| `agent.minVersion` | The oldest agent that understands every part of the bundle. An older agent refuses it. gwr render stops with `BUNDLE_AGENT_VERSION` if the agent in `agent.image` of the gateway is older. |
+| `agent.minVersion` | The oldest agent that understands every part of the bundle. An older agent refuses it. A release stands for its candidates too: with `0.4.0`, the agent `0.4.0-rc.1` applies the bundle. gwr render stops with `BUNDLE_AGENT_VERSION` if the agent in `agent.image` of the gateway is older. |
 | `envoy.version` | The version of Envoy in `envoy.image` of the gateway, for which gwr rendered the bundle. The agent refuses a bundle for a newer minor version than its own Envoy. |
 | `signature.required` | `true` if `trust.verify.bundle` of the environment has the mode `enforce`, which is the default. gwr push then uploads the bundle only with `--hold`. |
 | `status` | The mode and the signers with a public key from `trust.verify.status` of the environment. Missing without it or with `mode: off`. |

@@ -26,9 +26,9 @@ func TestNotes(t *testing.T) {
 	}{
 		"with newer features": {named, []bundle.Feature{{Name: "x", Since: "0.10.0"}, {Name: "y", Since: "0.11.0"}}, `## Agent
 
-~r.io/gwr-agent:0.10.0@sha256:a~
+~r.io:5000/gwr-agent:0.10.0@sha256:a~
 
-The bundles of this ~gwr~ need an agent of version 0.9.0 or newer. A bundle that uses one of these needs a newer one:
+The bundles of this ~gwr~ need an agent of version 0.9.0 or newer. A bundle that uses one of these needs at least the version behind it:
 
 - x: 0.10.0
 - y: 0.11.0
@@ -49,7 +49,7 @@ The definitions of the catalog name these modules and images:
 `},
 		"without images": {nil, nil, `## Agent
 
-~r.io/gwr-agent:0.10.0@sha256:a~
+~r.io:5000/gwr-agent:0.10.0@sha256:a~
 
 The bundles of this ~gwr~ need an agent of version 0.9.0 or newer.
 
@@ -64,11 +64,21 @@ No definition of the catalog names a module or an image.
 	} {
 		t.Run(name, func(t *testing.T) {
 			var b strings.Builder
-			if err := notes(&b, "r.io/gwr-agent:0.10.0", "sha256:a", tt.named, "0.9.0", tt.newer); err != nil {
+			if err := notes(&b, "r.io:5000/gwr-agent:0.10.0", "sha256:a", tt.named, "0.9.0", tt.newer); err != nil {
 				t.Fatal(err)
 			}
-			if want := strings.ReplaceAll(tt.want, "~", "`"); b.String() != want {
+			want := strings.ReplaceAll(tt.want, "~", "`")
+			if b.String() != want {
 				t.Errorf("got\n%s\nwant\n%s", b.String(), want)
+			}
+			b.Reset()
+			if err := notes(&b, "r.io:5000/gwr-agent:0.10.0-rc.1", "sha256:a", tt.named, "0.9.0", tt.newer); err != nil {
+				t.Fatal(err)
+			}
+			want = strings.Replace(want, "gwr-agent:0.10.0", "gwr-agent:0.10.0-rc.1", 1)
+			want = strings.Replace(want, "\n\n## Catalog", "\n\nA release includes its candidates, such as the agent above.\n\n## Catalog", 1)
+			if b.String() != want {
+				t.Errorf("a candidate: got\n%s\nwant\n%s", b.String(), want)
 			}
 		})
 	}

@@ -6,7 +6,7 @@
       "file": "platform/gateways/main.prod.yaml",
       "line": 5,
       "column": 19,
-      "message": "agent.image: the tag must be a release version MAJOR.MINOR.PATCH (in prod)"
+      "message": "agent.image: the tag must be a version MAJOR.MINOR.PATCH, with -rc.1 or the like for a candidate (in prod)"
     }
   ],
   "summary": {

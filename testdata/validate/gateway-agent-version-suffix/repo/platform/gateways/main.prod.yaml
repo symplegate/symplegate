@@ -2,4 +2,4 @@ apiVersion: gatewright.org/v1alpha1
 kind: GatewayOverride
 metadata: { gateway: main, environment: prod }
 spec: 
-  agent: { image: "registry.internal/gateway-agent:0.1.0-rc1", digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }
+  agent: { image: "registry.internal/gateway-agent:0.1.0rc1", digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }

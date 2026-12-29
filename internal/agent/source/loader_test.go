@@ -850,6 +850,23 @@ func TestDevelopment(t *testing.T) {
 	}
 }
 
+// The agent of a candidate reads what its release reads.
+func TestCandidate(t *testing.T) {
+	both(t, func(t *testing.T, p *pod, local bool) {
+		p.version = "0.4.0-rc.1"
+		for needs, want := range map[string]string{
+			"0.4.0":      "",
+			"0.4.0-rc.2": fmt.Sprint(Never) + ` AGENT_VERSION: the bundle needs the agent "0.4.0-rc.2" or a newer one, and this is 0.4.0-rc.1`,
+		} {
+			p.push(func(m *bundle.Manifest, _ map[string][]byte) { m.Agent.MinVersion = needs })
+			p.start(local)
+			if _, r := p.load(); text(r) != want {
+				t.Errorf("%s: got %s, want %s", needs, text(r), want)
+			}
+		}
+	})
+}
+
 // A part that is missing or that arrives damaged can come with the next try,
 // which asks only for what is not there.
 func TestAgain(t *testing.T) {

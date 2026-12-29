@@ -108,7 +108,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "image": { "description": "The image of the agent. Its tag is the release version: MAJOR.MINOR.PATCH without v. Set it together with digest.", "$ref": "policydefinition.json#/$defs/image" },
+            "image": { "description": "The image of the agent. Its tag is the version of the agent: MAJOR.MINOR.PATCH without v, with -rc.1 or the like for a candidate. Set it together with digest.", "$ref": "policydefinition.json#/$defs/image" },
             "digest": { "description": "The digest of the image: sha256: followed by 64 lower-case hex digits. Set it together with image.", "$ref": "policydefinition.json#/$defs/digest" },
             "pollInterval": { "description": "How often the agent looks for a new bundle, from 5s to 24h. Default 30s.", "$ref": "#/$defs/pollInterval" },
             "credentialRefreshInterval": { "description": "How often the agent reads the credentials that pin no version from the secret store again, from 1m to 24h. Default 15m.", "$ref": "#/$defs/credentialRefreshInterval" },
