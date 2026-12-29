@@ -35,11 +35,11 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 - [x] `release.yml`: a job for modules and validators and one for `gwr`, a draft release that is published last, actions pinned by commit
 - [x] The job after a candidate (criterion 9)
 - [x] A gateway may run the agent of a candidate (specs 004, 005 and 011 first)
-- [ ] (owner) A ruleset for the tags `v*`, `wasm/*` and `validators/*`
+- [ ] (owner) A ruleset for the tags `v*`, `wasm/*` and `validators/*`, once the repository is public
 
 ## The first release
 
-- [ ] Tag `wasm/gwr-client-contract/v1.0.0-rc.1`; then its definition in the catalog (the open task of spec 014)
+- [x] Tag `wasm/gwr-client-contract/v1.0.0-rc.1`; then its definition in the catalog (the open task of spec 014)
 - [ ] The candidates of the two validators and their definitions (tasks of spec 010)
 - [ ] `v0.1.0-rc.1`
 - [ ] (owner) Once the names are final (spec 013, F-09): the tags of the module and the validators as `1.0.0`, their digests in the catalog, then `v0.1.0`
