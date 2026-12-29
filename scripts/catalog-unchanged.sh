@@ -13,6 +13,10 @@ tags=$(git tag --list 'v*' --sort=-version:refname)
 releases=$(printf '%s\n' "$tags" | grep -x -E 'v[0-9]+\.[0-9]+\.[0-9]+') || [ $? = 1 ]
 newest=$(printf '%s\n' "$releases" | head -n 1)
 if [ -z "$newest" ]; then
+	if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+		echo "a shallow clone does not know the releases: fetch the whole history with its tags"
+		exit 1
+	fi
 	echo "no release yet"
 	exit
 fi

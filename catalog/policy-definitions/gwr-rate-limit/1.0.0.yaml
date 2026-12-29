@@ -17,7 +17,7 @@ spec:
       required: [requests, per]
       properties:
         requests:
-          description: The number of requests that may pass per period. Each pod of the gateway counts on its own.
+          description: The number of requests that may pass per period, of all clients together, or of each client in a plan. A route with other values than its API counts on its own, and so does each pod of the gateway.
           type: integer
           minimum: 1
           x-merge: min
@@ -26,7 +26,7 @@ spec:
           type: string
           x-type: duration
         burst:
-          description: The number of requests that may pass at once after a pause. Without it, the value of requests.
+          description: The number of requests that may pass at once after a pause. Without it, the value of requests. A binding that limits an API should set it, because otherwise a lower level can set any burst.
           type: integer
           minimum: 1
           x-merge: min

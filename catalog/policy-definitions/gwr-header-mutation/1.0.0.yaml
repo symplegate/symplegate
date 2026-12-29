@@ -18,7 +18,7 @@ spec:
       minProperties: 1
       properties:
         request:
-          description: The changes to the headers of the request. The gateway first removes, then sets, then appends.
+          description: The changes to the headers of the request. The gateway first removes, then sets, then appends. A lower level can add headers to set and append, also one that a higher level removes.
           type: object
           additionalProperties: false
           minProperties: 1
@@ -45,7 +45,7 @@ spec:
                 type: string
                 minLength: 1
         response:
-          description: The changes to the headers of the response. The gateway first removes, then sets, then appends.
+          description: The changes to the headers of the response. The gateway first removes, then sets, then appends. A lower level can add headers to set and append, also one that a higher level removes.
           type: object
           additionalProperties: false
           minProperties: 1

@@ -173,7 +173,8 @@ func replace(t *testing.T, text, old, new string) string {
 }
 
 // broken returns what in the catalog at dir breaks one of the rules 1 to 6.
-// A file that breaks the first is checked for no other.
+// Rules 2 and 4 to 6 are skipped for a file that is not one PolicyDefinition
+// at a path of the right form, and rule 2 also if the path does not match.
 func broken(t *testing.T, dir string) []string {
 	t.Helper()
 	var out []string

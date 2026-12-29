@@ -49,6 +49,7 @@ func TestCatalogUnchanged(t *testing.T) {
 
 	set(jwt, "a: 1\nb: 1\nc: 1\n")
 	set(cors, "a: 2\n")
+	set("catalog/catalog.go", "package catalog\n")
 	commit()
 	is("before the first release")
 	// None of these is a release of gwr.
@@ -62,7 +63,6 @@ func TestCatalogUnchanged(t *testing.T) {
 	run("git", "tag", "v0.9.0")
 	is("the commit of the release")
 	set("catalog/policy-definitions/gwr-jwt/1.1.0.yaml", "a: 1\nb: 1\nc: 3\n")
-	set("catalog/catalog.go", "package catalog\n")
 	commit()
 	is("a new version")
 	set("catalog/catalog.go", "package catalog // changed\n")
@@ -96,4 +96,16 @@ func TestCatalogUnchanged(t *testing.T) {
 	}
 	commit()
 	is("a link in place of a version", jwt)
+
+	// A clone that does not know the tags cannot tell.
+	root, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	clone := filepath.Join(t.TempDir(), "clone")
+	run("git", "clone", "-q", "--depth", "1", "--no-tags", "file://"+root, clone)
+	t.Chdir(clone)
+	if out, ok := command("sh", script); ok || !strings.Contains(out, "a shallow clone does not know the releases") {
+		t.Errorf("a shallow clone: passes: %v\n%s", ok, out)
+	}
 }
