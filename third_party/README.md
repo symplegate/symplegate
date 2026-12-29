@@ -8,6 +8,10 @@ One change, in `validator.go`: the location of a `propertyNames` error, and of a
 
 To update: copy the same files of the new release, apply the change again, and run `make check`. `TestJSONSchemaPropertyNamesLocationIsCopied` in `internal/schema` fails if the change is missing.
 
+## Notices
+
+`notices/<package>.txt` is what the notices of a release say about a package whose module does not hold the license itself (spec 015, plan). A package of others that embeds files needs one: read where the files come from, and write down their origin and license.
+
 ## Schemas of the WSDL validator
 
 `internal/wsdl` embeds six W3C schemas and one of its own. `go:embed` reaches only files in the package's directory, so they lie there and not in `third_party/`. Each W3C file keeps its notice, carries the full text of the W3C Software License it names, and lists our changes with their date in a comment. Each was downloaded on 2026-12-28; the hash is that of the download.

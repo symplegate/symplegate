@@ -1,0 +1,8 @@
+The embedded root certificates are made from certdata.txt of Mozilla NSS, which is
+subject to the terms of the Mozilla Public License, v. 2.0:
+
+    https://mozilla.org/MPL/2.0/
+
+The file can be obtained at
+
+    https://raw.githubusercontent.com/mozilla/nss/refs/heads/master/lib/ckfw/builtins/certdata.txt

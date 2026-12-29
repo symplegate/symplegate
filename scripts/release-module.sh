@@ -5,6 +5,9 @@
 #
 #   release-module.sh <policy> <version> <layout>
 #
+# The agent takes only an artifact with one layer (spec 004), so the licenses lie in
+# the module, as custom sections, which Envoy skips.
+#
 # It needs oras (scripts/oras.sh). The date is that of the commit, because oras
 # writes the time of the run otherwise, and with it another manifest every time.
 set -eu
@@ -23,7 +26,13 @@ revision=$(git rev-parse HEAD)
 created=$(TZ=UTC git log -1 --no-show-signature --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)
 
 sh scripts/build.sh "$dir/$policy.wasm" "./wasm/policies/$policy"
+go build -o "$dir/release" ./scripts/release
+"$dir/release" notices "./wasm/policies/$policy" >"$dir/THIRD_PARTY_NOTICES"
+cp LICENSE NOTICE "$dir"
 cd "$dir"
+for file in LICENSE NOTICE THIRD_PARTY_NOTICES; do
+	./release section "$policy.wasm" $file $file
+done
 echo '{}' >config.json
 "$ORAS" push --oci-layout "$layout:$version" --no-tty \
 	--artifact-type application/vnd.wasm.config.v0+json \

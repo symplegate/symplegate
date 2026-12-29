@@ -1,11 +1,13 @@
 #!/bin/sh
-# Builds what a tag releases, pushes it, and prints its image and its digest as a
-# definition of the catalog names them (spec 015, Order of a release):
+# Builds what a tag publishes in the registry, pushes it, and prints its image and
+# its digest as a definition of the catalog names them (spec 015, Order of a
+# release):
 #
 #   release-artifact.sh <tag> [<registry>]
 #
-# The tag has the form wasm/<policy>/v1.0.0. The registry is a host that takes the
-# place of the one in catalog/catalog.go, for tests.
+# The tag is wasm/<policy>/v1.0.0 for a module, validators/<name>/v1.0.0 for the
+# image of a validator, or v1.0.0 for that of the agent. The registry is a host that
+# takes the place of the one in catalog/catalog.go, for tests.
 #
 # A tag in the registry never moves. If it is there with the digest of this build,
 # nothing is left to do, so a run can be repeated. With another digest, or if the
@@ -29,8 +31,19 @@ wasm/*/v*)
 	image=$prefix/policies/$name:$version
 	sh scripts/release-module.sh "$name" "$version" "$dir/layout"
 	;;
+validators/*/v*)
+	name=${tag#validators/}
+	name=${name%/*}
+	image=$prefix/validators/$name:$version
+	sh scripts/release-image.sh "./cmd/$name" "$version" "$dir/layout"
+	;;
+v[0-9]*)
+	version=${tag#v}
+	image=$prefix/gwr-agent:$version
+	sh scripts/release-image.sh ./cmd/gwr-agent "$version" "$dir/layout"
+	;;
 *)
-	echo "the tag $tag names no module" >&2
+	echo "the tag $tag names no artifact" >&2
 	exit 1
 	;;
 esac

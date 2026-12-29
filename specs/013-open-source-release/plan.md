@@ -20,7 +20,8 @@ README.md                          # status, license, trademark line, links to t
 .gitleaks.toml                     # allow list for the test data
 scripts/check-signoff.sh           # every commit of the pull request has Signed-off-by
 scripts/check-licenses.sh          # license of every linked module is allowed
-scripts/third-party-notices.sh     # writes the notices file of a release
+scripts/release/                   # its verb notices writes the notices file of a release (spec 015)
+third_party/notices/               # licenses that a module does not hold
 ```
 
 ## Checks in CI
@@ -32,7 +33,7 @@ scripts/third-party-notices.sh     # writes the notices file of a release
 
 ## Notices in releases
 
-`scripts/third-party-notices.sh` writes `THIRD_PARTY_NOTICES` for one binary: the name, version and full license text of every module it links. The release workflow (spec 007) puts the file, `LICENSE` and `NOTICE` into each archive and into `/licenses/` of each image.
+`scripts/release` writes `THIRD_PARTY_NOTICES` for one binary: the name, version and full license text of every module it links, and the licenses that stand only in a source file or in `third_party/notices/` (spec 015, plan). The release scripts (spec 015) put the file, `LICENSE` and `NOTICE` into each archive, into `/licenses/` of each image and into each Wasm module.
 
 ## Renaming
 

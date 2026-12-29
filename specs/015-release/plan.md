@@ -7,24 +7,25 @@ How releases are built and published. The spec in [spec.md](spec.md) is authorit
 | Purpose | Tool | Notes |
 | --- | --- | --- |
 | OCI artifacts | `oras` 1.5.0 | pinned by its SHA-256 in `scripts/oras-release.txt`, for Linux and macOS. Writes a module with its config and layer type into a layout, asks the registry for a tag, copies an artifact |
-| Images | `docker buildx` of the runner | each Dockerfile only copies files that the job has built, so the arm64 image needs no emulation (assessed) |
-| Archives | `tar` and `gzip` | files sorted by name, owner 0, the date of the commit, `gzip -n` |
+| Images | `scripts/release-image.sh` with `scripts/release` and `oras` | `scripts/release` writes the layer, the script the configuration, `oras` the manifests and the index. No step runs a file of the image, so the arm64 image needs no emulation |
+| Archives | `scripts/release`, a small Go program | writes the `tar.gz` files: owner 0, the date of the commit, no name of a user. `tar` and `gzip` write other bytes on macOS than on Linux |
 | GitHub release | `gh` of the runner | `gh release create --draft`, then `gh release edit --draft=false` |
 
-No new Go dependency, except the one for root certificates below.
+One new Go dependency: the root certificates below.
 
 ## Layout
 
 ```text
 .github/workflows/release.yml     # one job per tag family
-build/gwr-agent/Dockerfile        # binary, license files
-build/validator/Dockerfile        # one file for both validators, the binary as an argument
+LICENSE, NOTICE                   # as spec 013 describes them
 scripts/build.sh                  # one binary or module, with the flags of a release
 scripts/release-source.sh         # a clone with one tag, in which a release is built
 scripts/release-check.sh          # the checks before anything is published
 scripts/release-artifact.sh       # build what a tag releases, push it, print its image and digest
 scripts/release-module.sh         # a Wasm module as an OCI artifact, in a layout
 scripts/release-image.sh          # an image for two architectures, in a layout
+scripts/release/                  # the Go program: tar.gz files, notices, sections of a Wasm module
+third_party/notices/              # licenses that a module does not hold
 scripts/release-gwr.sh            # archives and checksums.txt
 scripts/catalog-digests.sh        # every image of the catalog exists under its digest (spec 014)
 scripts/oras.sh                   # oras: $ORAS, or the release in scripts/oras-release.txt
@@ -37,11 +38,12 @@ The workflow only calls scripts, so `make release-test` runs the same steps agai
 
 - **Build flags in one place.** `make build`, `make wasm` and the release scripts build with `scripts/build.sh`, so a local build has the flags of a release.
 - **The clone of a release.** `scripts/release-source.sh` makes it: a clone of the repository at the tag, without any other tag. It also switches off the settings of the machine that change a binary, and refuses another version of Go than `.tool-versions` names. The release scripts read it and then work in the clone.
-- **Root certificates of the agent.** Proposal: `cmd/gwr-agent` imports `golang.org/x/crypto/x509roots/fallback`. The package embeds the Mozilla roots, and Go uses them when the system has none (documented, [package fallback](https://pkg.go.dev/golang.org/x/crypto/x509roots/fallback)). The image then has an empty base, the build stays reproducible, and the roots change with a module update that Dependabot proposes. `internal/registry` reads `x509.SystemCertPool()`, which returns the fallback roots in an image without certificate files (assessed from the source of Go; a test with the image must show it). The alternative is a base image with certificates, pinned by its digest. In both cases the roots are as old as the release, and `caBundle` adds to them.
-- **Date of an artifact.** The scripts take the date of the tagged commit (`git log -1 --format=%cI`) for the annotation of a module, the files of an archive and the labels of an image.
+- **Root certificates of the agent.** `cmd/gwr-agent` imports `golang.org/x/crypto/x509roots/fallback`. The package embeds the Mozilla roots, and Go uses them when the system has none (documented, [package fallback](https://pkg.go.dev/golang.org/x/crypto/x509roots/fallback)). `x509.SystemCertPool()`, which `internal/registry` reads for `caBundle`, then returns them too. `TestRoots` checks both; `go test` runs it with the certificates of the system switched off, and `make release-test` runs it in the image.
+- **Notices.** `release notices <package>` asks `go list -deps` for the packages of a binary on one system. It prints the license files of their modules and of Go, and the comments of their source files that hold a license, such as the BSD license of Google in the types of protobuf. `third_party/notices/<package>.txt` holds what a module does not, such as the origin of the root certificates. The comments of the W3C schemas that the WSDL validator embeds come last (`third_party/README.md`). A module without a license file ends the build, and so does a package of others that embeds files and has no text in `third_party/notices/`. Tables made from data of Unicode, as in `golang.org/x/text`, carry no license in their files and are not covered.
+- **Date of an artifact.** The scripts take the date of the tagged commit for the files of an archive and of a layer, for the configuration of an image and for the annotations of a module and an image.
 - **Asking for a tag.** `oras resolve <image>:<tag>` gives the digest or fails. Any failure other than "not found" ends the run: a registry that does not answer must not look like a free tag. How `ghcr.io` answers for a package that does not exist yet is assessed; if it refuses instead, the first run of each package fails and pushes nothing.
 - **Result of `ci`.** `gh api repos/<repository>/commits/<sha>/check-runs`, filtered by the workflow `ci`. A commit that changes only documents runs only the job `smoke`; the jobs that were skipped count as passed, because the commit before it ran them.
-- **The cluster test** (`scripts/cluster.sh`) builds its images with `scripts/release-image.sh` for the architecture of the machine, in place of its own `FROM scratch` lines.
+- **The cluster test** (`scripts/cluster.sh`) builds its images with `scripts/release-image.sh`, for the architecture of the machine only.
 - **Notes of a release.** A script reads the catalog of the tag and the table of manifest features (spec 004) and writes the list of artifacts with their digests.
 
 ## Testing

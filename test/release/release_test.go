@@ -133,9 +133,13 @@ func (r *repository) committed() time.Time {
 	return time.Unix(seconds, 0).UTC()
 }
 
+// read returns a file of the clone, or one that an absolute path names.
 func (r *repository) read(name string) string {
 	r.Helper()
-	data, err := os.ReadFile(filepath.Join(r.dir, name))
+	if !filepath.IsAbs(name) {
+		name = filepath.Join(r.dir, name)
+	}
+	data, err := os.ReadFile(name)
 	if err != nil {
 		r.Fatal(err)
 	}
@@ -161,8 +165,11 @@ tag=$1 out=$2
 . scripts/release-source.sh
 sh scripts/build.sh "$out/gwr" ./cmd/gwr
 sh scripts/build.sh "$out/gwr-agent" ./cmd/gwr-agent
-sh scripts/build.sh "$out/gwr-client-contract.wasm" ./wasm/policies/gwr-client-contract`
-	files := []string{"gwr", "gwr-agent", "gwr-client-contract.wasm"}
+sh scripts/release-module.sh gwr-client-contract 1.0.0 "$out/layout"
+sh scripts/release-image.sh ./cmd/gwr-agent 0.1.0 "$out/layout"
+"$ORAS" resolve --oci-layout "$out/layout:1.0.0" >"$out/module"
+"$ORAS" resolve --oci-layout "$out/layout:0.1.0" >"$out/image"`
+	files := []string{"gwr", "gwr-agent", "module", "image"} // the last two hold a digest
 
 	a, b := clone(t), clone(t)
 	b.git("tag", "v0.0.9", "HEAD^")

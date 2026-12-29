@@ -1,0 +1,117 @@
+// Command release does what the scripts of a release cannot do in the shell (spec
+// 015):
+//
+//   - release archive <file.tar.gz> <seconds> <name>=<path>... packs files under
+//     new names, with the seconds since 1970 as their date. tar and gzip write
+//     other bytes on every system.
+//   - release section <file.wasm> <name> <path> appends a file to a Wasm module as
+//     a custom section, which engines skip.
+//   - release notices <package> prints the licenses of the code of others in a
+//     binary.
+package main
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "release:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	switch {
+	case len(args) > 3 && args[0] == "archive":
+		seconds, err := strconv.ParseInt(args[2], 10, 64)
+		if err != nil {
+			return err
+		}
+		f, err := os.Create(args[1])
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		if err := archive(f, time.Unix(seconds, 0), args[3:]); err != nil {
+			return err
+		}
+		return f.Close()
+	case len(args) == 4 && args[0] == "section":
+		content, err := os.ReadFile(args[3])
+		if err != nil {
+			return err
+		}
+		f, err := os.OpenFile(args[1], os.O_WRONLY|os.O_APPEND, 0)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		if _, err := f.Write(section(args[2], content)); err != nil {
+			return err
+		}
+		return f.Close()
+	case len(args) == 2 && args[0] == "notices":
+		return notices(os.Stdout, args[1])
+	}
+	return fmt.Errorf("unknown arguments %q", args)
+}
+
+// archive writes files, each as <name>=<path>, in the order given. A directory
+// of a name comes before the first file in it.
+func archive(w io.Writer, date time.Time, files []string) error {
+	z := gzip.NewWriter(w)
+	t := tar.NewWriter(z)
+	seen := map[string]bool{".": true}
+	for _, file := range files {
+		name, from, ok := strings.Cut(file, "=")
+		if !ok {
+			return fmt.Errorf("%q is no <name>=<path>", file)
+		}
+		if dir := path.Dir(name); !seen[dir] {
+			seen[dir] = true
+			if err := t.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: dir + "/", Mode: 0o755, ModTime: date}); err != nil {
+				return err
+			}
+		}
+		content, err := os.ReadFile(from)
+		if err != nil {
+			return err
+		}
+		info, err := os.Stat(from)
+		if err != nil {
+			return err
+		}
+		mode := int64(0o644)
+		if info.Mode()&0o100 != 0 {
+			mode = 0o755
+		}
+		if err := t.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: name, Size: int64(len(content)), Mode: mode, ModTime: date}); err != nil {
+			return err
+		}
+		if _, err := t.Write(content); err != nil {
+			return err
+		}
+	}
+	if err := t.Close(); err != nil {
+		return err
+	}
+	return z.Close()
+}
+
+// section is a custom section of the binary format of Wasm: the id 0, the
+// length of the rest, the length of the name, the name and the content.
+func section(name string, content []byte) []byte {
+	rest := binary.AppendUvarint(nil, uint64(len(name)))
+	rest = append(append(rest, name...), content...)
+	return append(binary.AppendUvarint([]byte{0}, uint64(len(rest))), rest...)
+}

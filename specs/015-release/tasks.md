@@ -17,10 +17,10 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 
 ## Images
 
-- [ ] `build/gwr-agent/Dockerfile` and `build/validator/Dockerfile`: binary, `LICENSE`, `NOTICE`, the notices of spec 013
-- [ ] Root certificates of the agent; test with an image that holds no certificate files
-- [ ] `scripts/release-image.sh`: index with amd64 and arm64, labels, same tag with another digest fails (criterion 8)
-- [ ] The cluster test of spec 011 builds its images with this script
+- [x] `LICENSE`, `NOTICE` and the notices of third-party code (tasks of spec 013); they go into every image and module
+- [x] Root certificates of the agent; test in the image, which holds no certificate files
+- [x] `scripts/release-image.sh`: index with amd64 and arm64, labels (criterion 8)
+- [x] The cluster test of spec 011 builds its images with this script
 
 ## `gwr`
 

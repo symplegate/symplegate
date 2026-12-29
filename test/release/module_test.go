@@ -3,6 +3,7 @@
 package release_test
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/opencontainers/go-digest"
 
 	"github.com/andreaseri/gatewright/catalog"
 )
@@ -79,6 +82,30 @@ func (r *repository) release(tag, registry string) (image, digest string, err er
 	return image, digest, nil
 }
 
+// sections reads the custom sections of a Wasm module.
+func sections(t *testing.T, module string) map[string]string {
+	t.Helper()
+	found := map[string]string{}
+	take := func(from *string) string { // a length and as many bytes
+		n, size := binary.Uvarint([]byte(*from))
+		if size <= 0 || n > uint64(len(*from)-size) {
+			t.Fatal("this is no Wasm module")
+		}
+		taken := (*from)[size:][:n]
+		*from = (*from)[size:][n:]
+		return taken
+	}
+	for rest := module[len("\x00asm\x01\x00\x00\x00"):]; rest != ""; {
+		id := rest[0]
+		rest = rest[1:]
+		if content := take(&rest); id == 0 {
+			name := take(&content)
+			found[name] = content
+		}
+	}
+	return found
+}
+
 // TestModule publishes the module of a policy (criteria 1 and 2).
 func TestModule(t *testing.T) {
 	oras := os.Getenv("ORAS")
@@ -86,34 +113,33 @@ func TestModule(t *testing.T) {
 	const policy, tag = "gwr-client-contract", "wasm/gwr-client-contract/v1.0.0"
 	repository := reg.repository("policies/" + policy)
 	r.git("tag", tag)
-	image, digest, err := r.release(tag, reg.host)
+	image, pinned, err := r.release(tag, reg.host)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if image != repository+":1.0.0" {
 		t.Errorf("the image is %s", image)
 	}
-	if got := r.run(oras, "resolve", image); got != digest {
-		t.Errorf("the registry has %s under the tag, and the script prints %s", got, digest)
+	if got := r.run(oras, "resolve", image); got != pinned {
+		t.Errorf("the registry has %s under the tag, and the script prints %s", got, pinned)
 	}
 
 	layout := filepath.Join(t.TempDir(), "layout")
-	r.run(oras, "cp", repository+"@"+digest, "--to-oci-layout", layout)
+	r.run(oras, "cp", repository+"@"+pinned, "--to-oci-layout", layout)
 	var got, want any
-	manifest := r.run(oras, "manifest", "fetch", repository+"@"+digest)
+	manifest := r.run(oras, "manifest", "fetch", repository+"@"+pinned)
 	if err := json.Unmarshal([]byte(manifest), &got); err != nil {
 		t.Fatal(err)
 	}
 	var layer struct {
 		Layers []struct {
-			Digest string
-			Size   int64
+			Digest digest.Digest
 		}
 	}
 	if err := json.Unmarshal([]byte(manifest), &layer); err != nil || len(layer.Layers) != 1 {
 		t.Fatalf("the manifest is %s", manifest)
 	}
-	form := strings.NewReplacer("$layer", layer.Layers[0].Digest, "$date", r.committed().Format(time.RFC3339), "$commit", r.git("rev-parse", "HEAD")).Replace(`{
+	form := strings.NewReplacer("$layer", string(layer.Layers[0].Digest), "$date", r.committed().Format(time.RFC3339), "$commit", r.git("rev-parse", "HEAD")).Replace(`{
 		"schemaVersion": 2,
 		"mediaType": "application/vnd.oci.image.manifest.v1+json",
 		"artifactType": "application/vnd.wasm.config.v0+json",
@@ -135,11 +161,20 @@ func TestModule(t *testing.T) {
 		t.Errorf("the manifest is %s\nwant the form\n%s", manifest, form)
 	}
 
+	// The module carries its licenses.
+	module := sections(t, r.read(filepath.Join(layout, "blobs/sha256", layer.Layers[0].Digest.Encoded())))
+	for _, want := range [][2]string{{"LICENSE", r.read("LICENSE")}, {"NOTICE", r.read("NOTICE")},
+		{"THIRD_PARTY_NOTICES", "\ngithub.com/proxy-wasm/proxy-wasm-go-sdk v"}, {"THIRD_PARTY_NOTICES", "Copyright (C) 1993 by Sun Microsystems"}} {
+		if got := module[want[0]]; !strings.Contains(got, want[1]) {
+			t.Errorf("the section %s of the module is %.60q, want %.60q", want[0], got, want[1])
+		}
+	}
+
 	// gwr reads the module from the copy.
 	gwr := filepath.Join(t.TempDir(), "gwr")
 	r.run("sh", "scripts/build.sh", gwr, "./cmd/gwr")
 	const example = "testdata/render/example/repo/platform/policy-definitions/gwr-client-contract/1.3.0.yaml"
-	r.write(example, strings.Replace(r.read(example), "sha256:4b1e0000000000000000000000000000000000000000000000000000000000aa", digest, 1))
+	r.write(example, strings.Replace(r.read(example), "sha256:4b1e0000000000000000000000000000000000000000000000000000000000aa", pinned, 1))
 	render := func(modules string) (string, error) {
 		return r.try(gwr, "render", "--platform", "testdata/render/example/repo/platform", "--source", "testdata/render/example/repo/groups",
 			"--gateway", "main", "--env", "prod", "--now", "2027-06-01", "-o", t.TempDir(), "--validation-dir", t.TempDir(), "--wasm-dir", modules)
@@ -156,8 +191,8 @@ func TestModule(t *testing.T) {
 		relative.env = []string{"ORAS=./oras.link"}
 		before := reg.writes.Load()
 		_, again, err := relative.release(tag, reg.host)
-		if err != nil || again != digest {
-			t.Errorf("the second run gives %s, %v, and the first %s", again, err, digest)
+		if err != nil || again != pinned {
+			t.Errorf("the second run gives %s, %v, and the first %s", again, err, pinned)
 		}
 		if n := reg.writes.Load() - before; n > 0 {
 			t.Errorf("the second run changes the registry with %d requests", n)
@@ -167,7 +202,7 @@ func TestModule(t *testing.T) {
 		r.git("tag", "wasm/gwr-client-contract/v1.0.1")
 		r.run(oras, "tag", image, "1.0.1")
 		before := reg.writes.Load()
-		if _, d, err := r.release("wasm/gwr-client-contract/v1.0.1", reg.host); err == nil || !strings.Contains(err.Error(), "exists with the digest "+digest) {
+		if _, d, err := r.release("wasm/gwr-client-contract/v1.0.1", reg.host); err == nil || !strings.Contains(err.Error(), "exists with the digest "+pinned) {
 			t.Errorf("the script gives %s, %v", d, err)
 		}
 		if n := reg.writes.Load() - before; n > 0 {
