@@ -21,7 +21,7 @@ Teams use only the name and the settings of a policy. So the implementation can 
 
 ## Names and versions
 
-- **Standard policies** are those that Gatewright provides, such as `gwr-jwt` and `gwr-rate-limit`. The prefix `gwr-` is theirs. gwr validate reports it in any other name as `POLICY_NAME_RESERVED`. The platform team writes their definitions.
+- **Standard policies** are those that Gatewright provides, such as `gwr-jwt` and `gwr-rate-limit`. The prefix `gwr-` is theirs. gwr validate reports it in any other name as `POLICY_NAME_RESERVED`. The platform team [imports their definitions](/docs/guides/platform/policy-catalog/), except that of `gwr-client-contract`, which it writes itself.
 - **Custom policies,** which your organization builds, take any other name, such as `message-log`.
 - **A name says what a policy does,** not how it is built, so the implementation can change under the same name. It holds no version.
 - **The version** stands in `metadata.version`, as `MAJOR.MINOR.PATCH`. A reference names a definition with a version. `gwr-jwt@1` takes the highest version 1.x, and `gwr-jwt@1.0.0` exactly that one. With `@1`, a new version 1.x reaches every API that uses the policy. An incompatible change comes as version 2, which an API takes with `@2`.

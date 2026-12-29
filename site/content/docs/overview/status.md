@@ -19,6 +19,7 @@ Today gwr checks a configuration, writes the files for Envoy and uploads them to
 | [gwr bundle](/reference/cli/gwr-bundle/) | Packs the files of gwr render into a bundle, an OCI image layout. |
 | [gwr push](/reference/cli/gwr-push/) | Uploads a bundle to an OCI registry and moves the tag of its environment to it. With `--existing`, it moves the tag to a bundle that is already there, such as an earlier one for a rollback, and first checks its signature if the environment asks for one. |
 | [gwr workload render](/reference/cli/gwr-workload-render/) | Writes the workload of one bundle of a gateway for Kubernetes: its containers, as Helm values, as a Kustomize patch or as complete manifests. |
+| [gwr catalog import](/reference/cli/gwr-catalog-import/) | Copies the definitions of the standard policies into your configuration repository. |
 | [gwr schema export](/reference/cli/gwr-schema-export/) | Writes the JSON Schemas of the kinds into a directory, for editors and other tools. |
 
 No command needs Git. Only gwr push needs network access.
@@ -50,7 +51,7 @@ gwr render renders these standard policies:
 | `gwr-access-log` | Writes one log line per request, with selected headers. |
 | `gwr-soap-fault` | Turns every error response into a valid SOAP fault. |
 
-Gatewright ships no definitions of these policies yet. Your platform team writes the definition of each policy it uses. [Write a policy definition](/docs/guides/custom-policies/policy-definition/) shows how.
+gwr carries the definitions of these policies, except that of `gwr-client-contract`. [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/) brings them into your repository. Your platform team writes the definition of `gwr-client-contract` itself, as [Write a policy definition](/docs/guides/custom-policies/policy-definition/) shows.
 
 gwr render also renders custom policies, built as a Wasm module or as a service next to Envoy (see [Choose how to build a policy](/docs/guides/custom-policies/choose/)). It renders timeouts, retries, rewrites and redirects as well, from a definition of your own. No standard policy offers them yet.
 
@@ -58,7 +59,7 @@ gwr render also renders custom policies, built as a Wasm module or as a service 
 
 - **Signatures without a key,** made with the identity of your pipeline.
 - **Request validation.** `gwr-oas-validation` checks requests against the OpenAPI document of an API. `gwr-wsdl-validation` checks SOAP messages against the WSDL of an API, also those with MTOM attachments. Each runs as a service next to Envoy.
-- **The policy catalog.** The definitions of the standard policies with a page for each, and gwr catalog import, which copies the definitions into your configuration repository.
+- **The rest of the policy catalog.** The definition of `gwr-client-contract`, and a page for each standard policy.
 - **A first release** of gwr.
 
 ## Planned

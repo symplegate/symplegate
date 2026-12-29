@@ -2,9 +2,91 @@
 title: "Import and adapt the policy catalog"
 description: "Bring the policies of a release into your repository."
 weight: 4
-draft: true
 ---
 
-- Type: guide
-- Written: with the feature
-- Sources: concept: Names of Policies; spec 014
+Copy the definitions of the [standard policies](/docs/overview/terms/#standard-policy) into your repository, so that APIs and bindings can use them. gwr carries these definitions but reads only those in your repository. A new version of gwr therefore changes no policy until you import its definitions and merge them.
+
+Here the API `invoices` uses `gwr-jwt` and `gwr-size-limit`:
+
+{{< example "policy-catalog/groups/billing/group.yaml" >}}
+
+The platform has no definition of either:
+
+{{< output "policy-catalog/before" >}}
+
+## What you need
+
+- A configuration repository with the platform in a directory of its own, here `platform/`. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
+- The version of gwr that your pipeline runs. The definitions belong to it.
+
+## Steps
+
+{{% steps %}}
+
+### Import the definitions
+
+Name the policies that you want with `--policy`, and the directory for them with `--to`:
+
+{{< output "policy-catalog/import" >}}
+
+Without `--policy`, gwr imports every policy of the catalog. The catalog does not hold `gwr-client-contract`. [Write its definition](/docs/guides/custom-policies/policy-definition/) yourself. `gwr-contract-rate-limit` needs the client that this policy identifies, so without the definition gwr validate warns with [`DEF_FACT_UNPROVIDED`](/reference/findings/#DEF_FACT_UNPROVIDED).
+
+If your gateways pull images only from your own registry, add `--mirror` with its name. gwr then writes your registry into each definition that names an image. A policy that uses a built-in filter names none. See [gwr catalog import](/reference/cli/gwr-catalog-import/#options).
+
+### Check the configuration
+
+{{< output "policy-catalog/validate" >}}
+
+### Commit the files
+
+Open a pull request with the new files. Teams can use the policies once you merge it.
+
+Do not edit an imported file. The next version from the catalog would not have your change.
+
+{{% /steps %}}
+
+## Adapt a policy
+
+To change a standard policy, copy its definition under a name of your own. This one is `gwr-size-limit` with a maximum of 5 MiB instead of 100 MiB, and with a default:
+
+{{< example "policy-catalog/platform/policy-definitions/upload-limit/1.0.0.yaml" >}}
+
+- Choose a name without the prefix `gwr-`, which belongs to the standard policies.
+- Start with version `1.0.0`. The versions of your policy are your own.
+- An API uses it as `upload-limit@1`. Once no API uses `gwr-size-limit` any more, forbid it in a [binding](/docs/guides/platform/require-and-forbid/), so that none goes back to it.
+
+The import never touches your copy. When a new version of the standard policy arrives, compare the two files and take over what you need.
+
+If someone edits an imported file instead, the next import warns:
+
+{{< output "policy-catalog-modified/import" >}}
+
+Move the change to a policy of your own. Then delete the edited file and import again. gwr writes the original back, unless you hold a higher version.
+
+## Take over a new release
+
+{{% steps %}}
+
+### Raise the version of gwr
+
+Change the version in your pipeline and import with the options of the last run, in the same pull request. An older gwr may reject a new definition, because it does not know one of its settings.
+
+### Review what changes
+
+The import adds a new version next to the one that you hold. An entry such as `gwr-jwt@1` takes the highest version 1.x, so the new file changes every API that uses it. In the pull request, gwr validate checks every API against the new definitions, and [gwr explain](/reference/cli/gwr-explain/) shows which version an entry takes.
+
+A new major version changes no API until its entry names it, such as `gwr-jwt@2`. `gwr-rate-limit` is the exception: gwr checks the limits in [plans and contracts](/docs/concepts/contracts-and-plans/) against its highest version.
+
+### Install new local services first
+
+A policy that runs as a [local service](/docs/overview/terms/#local-service) needs its container before a bundle uses it. If the new files hold a `local` block, roll out the [workload](/reference/cli/gwr-workload-render/) before you deliver the bundle. See [Workload and bundle together](/docs/guides/platform/deploy-kubernetes/#workload-and-bundle-together).
+
+### Remove old versions
+
+Delete a version once no gateway runs a bundle with it and no entry takes it, neither by its exact version nor as the highest of its major version. Delete the oldest first: the import adds a deleted version again if you still hold a lower one with the same major version.
+
+{{% /steps %}}
+
+## Related pages
+
+{{< next-steps "reference/cli/gwr-catalog-import" "docs/concepts/policies" "docs/guides/platform/require-and-forbid" "docs/guides/custom-policies/policy-definition" >}}

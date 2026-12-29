@@ -210,6 +210,10 @@ The team that runs the platform. It writes environments, policy definitions, bin
 
 A step that the gateway carries out for the requests or responses of an API, such as checking a token with `gwr-jwt` or limiting requests with `gwr-rate-limit`. A policy definition describes it. A policy entry uses it. The kind `Policy` holds a [named policy](#named-policy). See [Policies](/docs/concepts/policies/).
 
+## Policy catalog
+
+The definitions of the standard policies that gwr carries. [gwr catalog import](/reference/cli/gwr-catalog-import/) copies them into your configuration repository. See [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/).
+
 ## Policy definition
 
 A resource of the kind `PolicyDefinition`: one version of a policy. Its interface tells teams the category, the directions, the default phase, the capabilities and the settings (`configSchema`). Its implementation tells the gateway how to carry it out. See [Write a policy definition](/docs/guides/custom-policies/policy-definition/) and [PolicyDefinition](/reference/resources/policy-definition/).
@@ -288,7 +292,7 @@ An input for groups, overrides and contracts, named with `--source`. A bound sou
 
 ## Standard policy
 
-A policy that Gatewright provides, such as `gwr-jwt` or `gwr-rate-limit`. Your platform team writes its definition. Gatewright reserves the prefix `gwr-` for standard policies. gwr reports it in the name of any other policy definition or named policy, and in the `id` of a policy entry. See [Policies](/docs/concepts/policies/) and [Project status](/docs/overview/status/#policies).
+A policy that Gatewright provides, such as `gwr-jwt` or `gwr-rate-limit`. Your platform team imports its definition from the [policy catalog](#policy-catalog), or writes it if the catalog lacks it. Gatewright reserves the prefix `gwr-` for standard policies. gwr reports it in the name of any other policy definition or named policy, and in the `id` of a policy entry. See [Policies](/docs/concepts/policies/) and [Project status](/docs/overview/status/#policies).
 
 ## Tag
 

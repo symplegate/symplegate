@@ -1,0 +1,19 @@
+commands:
+  - name: before
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    exit: 1
+  - name: import
+    args: ["catalog", "import", "--platform", "platform/", "--source", "groups/", "--to", "platform/policy-definitions", "--policy", "gwr-jwt,gwr-size-limit"]
+  - name: validate
+    in: import
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: again
+    in: import
+    args: ["catalog", "import", "--platform", "platform/", "--source", "groups/", "--to", "platform/policy-definitions", "--policy", "gwr-jwt,gwr-size-limit"]
+  - name: all
+    args: ["catalog", "import", "--platform", "platform/", "--to", "platform/policy-definitions"]
+  - name: json
+    args: ["catalog", "import", "--platform", "platform/", "--to", "platform/policy-definitions", "--policy", "gwr-jwt", "--format", "json"]
+  - name: outside
+    args: ["catalog", "import", "--platform", "platform/", "--to", "policy-definitions"]
+    exit: 2

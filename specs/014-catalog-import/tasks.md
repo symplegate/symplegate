@@ -25,8 +25,8 @@ The definitions of the two validators are tasks of spec 010.
 - [x] Golden cases for acceptance criteria 1 to 13
 - [x] Test with the embedded catalog (criterion 14)
 - [ ] Check of the digests in the release workflow (The first release)
-- [ ] Set status in `spec.md` to "implemented"
+- [ ] Set status in `spec.md` to "implemented", once the two open tasks above are done
 
 ## Documentation
 
-- [ ] Its pages on the documentation site (spec 012): gwr catalog import, Import and adapt the policy catalog
+- [x] Its pages on the documentation site (spec 012): gwr catalog import, Import and adapt the policy catalog
