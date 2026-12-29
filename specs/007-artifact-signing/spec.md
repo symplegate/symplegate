@@ -20,10 +20,10 @@ The phase column is a proposal.
 | I-04 | The pipeline signs the bundle with cosign between `gwr push --hold` and `gwr push --existing`; `gwr` only verifies | signing bundles | MVP |
 | I-05 | The agent verifies the bundle signature before reading content, also when it restarts from its state | agent: bundles | MVP |
 | I-06 | The agent verifies Wasm module signatures before writing a module | agent: Wasm modules | V1 |
-| I-07 | The tool repository signs all release artifacts: binaries, images, Wasm modules, catalog, Helm chart | release artifacts | V1 |
+| I-07 | The tool repository signs all release artifacts: binaries with the catalog they carry, images, Wasm modules, Helm chart | release artifacts | V1 |
 | I-08 | Admission policy for container images, generated from the environment's trust | container images | V1 |
 | I-09 | Verification works offline: signatures travel with the artifact, trust roots with the configuration | offline verification | MVP |
-| I-10 | `gwr catalog import` (C-17) verifies the catalog signature | catalog | V1 |
+| I-10 | The signature of `gwr` covers the catalog that it carries; `gwr catalog import` (C-17) verifies nothing of its own | catalog | V1, with I-07 |
 | I-11 | Signed push receipts for promotion | receipts | Later |
 | I-12 | Build provenance and SBOM as signed attestations | open questions | Later |
 | I-13 | Protection against moving the environment tag back to an older, validly signed bundle | open questions | Later |
@@ -42,7 +42,7 @@ In scope:
 - Signature format and where signatures are stored.
 - Trust configuration in `Environment` and its validation.
 - Signing in `gwr push` and in the release pipeline of the tool repository.
-- Verification in the agent, in `gwr push`, in catalog import and in the pipeline templates.
+- Verification in the agent, in `gwr push` and in the pipeline templates.
 - Generated admission policies for container images.
 - Findings, status codes and metrics.
 
@@ -68,7 +68,7 @@ Out of scope:
 | Wasm policy modules | `wasm` | release pipeline of the tool repository, or the platform's own module pipeline | that pipeline | agent, before writing the module |
 | Container images: `gwr-agent`, local services such as validators, `gwr` for pipelines | `image` | release pipeline of the tool repository | that pipeline | admission controller of the cluster (I-08); deploy step outside Kubernetes |
 | Envoy image | `image` | upstream | the platform, after mirroring (see Release artifacts) | as above |
-| `gwr` binaries, checksum file, catalog archive, Helm chart | – | release pipeline of the tool repository | that pipeline | pipeline templates before running `gwr`; catalog import; deploy step |
+| `gwr` binaries with the catalog they carry, checksum file, Helm chart | – | release pipeline of the tool repository | that pipeline | pipeline templates before running `gwr`; deploy step |
 | Push receipt | `receipt` | `gwr push` | the pipeline, with `cosign sign-blob` | `gwr push --promoted-from` |
 | Status records (spec 004, optional) | `status` | agent | the agent, with a key per environment from the secret store | `gwr push --wait` |
 | Workload output: Envoy bootstrap, Helm values, manifests | – | `gwr workload render` | the pipeline, with cosign | the deploy step or the GitOps tool |
@@ -82,7 +82,7 @@ Decided (Andreas, 2026-12-21, open decision 18): Sigstore.
 - **One format for all classes:** a Sigstore bundle (media type `application/vnd.dev.sigstore.bundle.v0.3+json`), as written by cosign 3.
 - **OCI artifacts** (bundle, Wasm modules, images, Helm chart): the signature is stored as an OCI 1.1 referrer whose `subject` is the signed manifest. This is the default of cosign 3 ([cosign changelog](https://github.com/sigstore/cosign/blob/main/CHANGELOG.md), documented). A registry lists the referrers of a digest through the referrers API of OCI 1.1.
 - **Registries without the referrers API.** If the registry answers the request for the list with `400` or `404`, cosign 3.1.7 keeps the list itself, as an index under the tag `sha256-<the 64 hex digits of the digest>`, the referrers tag schema of OCI 1.1 (tested; the Sigstore documentation says otherwise). `gwr` and the agent read it there after the same answers, and also after `406` and after `200` with another content type than that of an OCI index, because other tools write the tag then. cosign does not: after `406` it fails, and after such a `200` it reports success and keeps no list, so that its signature cannot be found (tested). The tag needs no protection, because every signature in the list is verified. A missing tag, or one that holds no index, is an empty list. An answer for the tag that is no JSON by its content type and does not state its digest can be the page of a login, and is an error of the registry. Any other status, and an answer with the type of an index that cannot be read as one, is an error of the registry and not a missing signature. The older format of cosign, under the tag `sha256-<digest>.sig`, is not read (decided, Andreas, 2026-12-27).
-- **Files** (binaries, checksum file, catalog archive, receipt): a detached file `<file>.sigstore.json` next to the file.
+- **Files** (binaries, checksum file, receipt): a detached file `<file>.sigstore.json` next to the file.
 - **What is signed:** for an OCI artifact a statement that names the digest of its manifest, for a file the hash of the file (tested, see What cosign writes). A signature on an OCI artifact covers its config blob and all layers, because the manifest names their digests.
 - **Interoperability:** cosign writes every signature, and `gwr`, the agent, admission controllers and humans verify the same format (acceptance criterion 1).
 - **No public transparency log by default.** Bundles, modules of the platform, receipts and status records are private, and a keyless certificate names the repository and workflow. No Gatewright component contacts a Sigstore service; the pipeline configures cosign accordingly (see Bundles). Keyless signing then needs a timestamp authority or a transparency log of a private Sigstore instance; GitHub's own instance for private repositories has no transparency log and needs GitHub Enterprise Cloud ([GitHub documentation](https://docs.github.com/en/actions/concepts/security/artifact-attestations), documented).
@@ -211,7 +211,7 @@ Who reads a class:
 
 A class takes effect once its reader exists. Until then nothing verifies it, and `gwr validate` says so (decided, Andreas, 2026-12-27). A class whose `mode` is `enforce` or `warn`, also by default, gets the warning `TRUST_CLASS_UNVERIFIED` if this release of `gwr` knows no reader for it. In the MVP that is every class except `bundle`. `gwr` holds the list: `wasm`, `image` and `status` leave it with their readers in V1, `receipt` with `push --promoted-from`. A platform that prepares a class before its phase sets `mode: off` and gets no warning. The name of the code is a proposal.
 
-There is no class `release` (decided, Andreas, 2026-12-27). The pipeline templates verify `gwr` before it runs, catalog import takes its signer as an option, and the deploy step verifies the Helm chart. None of them reads an `Environment`, so the class could never verify anything. `verify.release` is an unknown key and gets `SCHEMA`.
+There is no class `release` (decided, Andreas, 2026-12-27). The pipeline templates verify `gwr` before it runs, and with it the catalog that it carries, and the deploy step verifies the Helm chart. Neither reads an `Environment`, so the class could never verify anything. `verify.release` is an unknown key and gets `SCHEMA`.
 
 Under `verify.status` a keyless signer never counts, because an agent signs only with a key (spec 005). From V1 on, `gwr validate` reports such a signer at its item in `verify.status.signers` as `TRUST_SIGNER_KEYLESS` (decided, Andreas, 2026-12-27; name and severity are a proposal). It comes with V1 because `push --wait` verifies status records from then on.
 
@@ -271,7 +271,6 @@ The release workflow of the tool repository signs everything it publishes:
 | Wasm modules | referrer on the module digest |
 | Helm chart as OCI artifact | referrer on the chart digest |
 | `gwr` binaries | one `checksums.txt` listing their SHA-256, signed as `checksums.txt.sigstore.json` |
-| catalog archive | `catalog-<version>.tar.gz.sigstore.json` |
 
 - **Signer:** the keyless identity of the release workflow, or a KMS key if no private Sigstore instance is available. The release notes name the identity, so platform teams can copy it into `trust.signers`.
 - **Public repository:** once Gatewright is open source (open decision 8), its release artifacts are public. The reason against the public Sigstore instance then no longer holds for them, and the release workflow can sign keyless with it; platforms list its trusted root (proposal, to be settled with open decision 8).
@@ -315,7 +314,9 @@ A signed layout comes from a registry. `gwr bundle` writes a layout without sign
 
 ### Catalog (I-10)
 
-Decided (Andreas, 2026-12-23, open decision 12): `gwr catalog import` (C-17) copies the definitions of a release into the configuration repository. In the MVP it copies without verifying. In V1 it reads a signed catalog archive and verifies its detached signature against `--trust-key <file>` or `--trust-identity <issuer>=<subject>` before writing any file (proposal; the options of the command are open). Failure: `CATALOG_SIGNATURE`. The catalog is not tied to an environment, so it does not use `Environment.trust`.
+Decided (Andreas, 2026-12-29; [spec 014](../014-catalog-import/spec.md)): `gwr` carries the catalog of its release, and `gwr catalog import` (C-17) copies from it. The signature of `gwr` therefore covers the catalog. Whoever verifies `checksums.txt` and the binary before running it has verified the definitions. The command verifies nothing of its own and has no option for a signer, and the release publishes no catalog archive.
+
+Replaced: a signed catalog archive that the command verifies against `--trust-key` or `--trust-identity`, with the finding `CATALOG_SIGNATURE` (proposal until 2026-12-29).
 
 ### Receipts (I-11, Later)
 
@@ -368,7 +369,6 @@ Decided (Andreas, 2026-12-22): status records are optional, written only if the 
 | `AGENT_SIGNATURE` | agent | bundle signature missing or invalid; error under `enforce`, warning under `warn` (code already in spec 004) |
 | `AGENT_ARTIFACT_SIGNATURE` | agent | Wasm module signature missing or invalid; severity as above |
 | `AGENT_STATE_SIGNATURE` | agent, error | the stored bundle fails verification under `enforce` after a restart, or the state is damaged |
-| `CATALOG_SIGNATURE` | catalog import, error | catalog archive signature missing or invalid |
 | `AGENT_STATUS_SIGN` | agent, warning | `status.signingKey` is set but the key cannot be read or used; the record is written unsigned (V1) |
 
 Metric of the agent: `gwr_agent_signature_checks_total` with labels `class` (`bundle`, `wasm`, `state`) and `result` (`valid`, `invalid`, `missing`).

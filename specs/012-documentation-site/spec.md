@@ -203,7 +203,7 @@ The site has 98 pages. 38 are written first, because specs 001 and 002 are imple
 | Set up a configuration repository | `docs/guides/platform/configuration-repository` | guide | now | Choose an arrangement and give every team its place. | spec 001: Inputs; concept: Explicit Inputs |
 | Set up the pipeline | `docs/guides/platform/pipeline` | guide | with the feature | Check every pull request and deliver after the merge. | concept: Delivery, CLI for Pipelines; G-11 |
 | Define environments and the secret store | `docs/guides/platform/environments-and-secrets` | guide | with the feature | Describe test and production and connect Vault. | spec 001: Environment; spec 004 |
-| Import and adapt the policy catalog | `docs/guides/platform/policy-catalog` | guide | with the feature | Bring the policies of a release into your repository. | concept: Names of Policies; C-17 |
+| Import and adapt the policy catalog | `docs/guides/platform/policy-catalog` | guide | with the feature | Bring the policies of a release into your repository. | concept: Names of Policies; spec 014 |
 | Require and forbid policies | `docs/guides/platform/require-and-forbid` | guide | now | Set rules for many APIs at once. | spec 002: Bindings |
 | Restrict labels | `docs/guides/platform/labels` | guide | now | Say which labels exist and which every API must set. | spec 002: LabelDefinition |
 | Grant exemptions | `docs/guides/platform/exemptions` | guide | now | Allow one API to deviate from a rule for a limited time. | spec 002: Exemptions |
@@ -262,7 +262,7 @@ The site has 98 pages. 38 are written first, because specs 001 and 002 are imple
 | gwr bundle | `reference/cli/gwr-bundle` | generated | with the feature | Pack rendered files into a bundle. | spec 005 |
 | gwr push | `reference/cli/gwr-push` | generated | with the feature | Upload a bundle and move the tag of the environment. | specs 005, 007 |
 | gwr workload render | `reference/cli/gwr-workload-render` | generated | with the feature | Produce the workload of a gateway. | spec 011 |
-| gwr catalog import | `reference/cli/gwr-catalog-import` | generated | with the feature | Copy the standard definitions of a release into a configuration. | concept: C-17 |
+| gwr catalog import | `reference/cli/gwr-catalog-import` | generated | with the feature | Copy the standard definitions of a release into a configuration. | spec 014 |
 
 **Reference / Resources**
 

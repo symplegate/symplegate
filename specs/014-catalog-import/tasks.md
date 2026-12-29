@@ -1,0 +1,32 @@
+# 014 Tasks
+
+Work through in order, after the tasks of specs 001 to 003. Tick off each task when its tests pass.
+
+## Catalog
+
+- [ ] `catalog/catalog.go`: embed `policy-definitions/`, state the release prefix
+- [ ] Test for rules 1 to 6 of The catalog; it replaces the comparison planned in spec 002
+- [ ] The definitions of the adapter policies of spec 003, from its test data, with a `description` for every property
+- [ ] `scripts/catalog-unchanged.sh`, its test and its step in CI
+- [ ] The definition of `gwr-client-contract`, once its module is published (The first release)
+
+The definitions of the two validators are tasks of spec 010.
+
+## Import
+
+- [ ] Selection: update per major, new major, `--policy`
+- [ ] `--to`: platform input, dot names and links, creation, no overwrite, undo after a failed write
+- [ ] `--mirror`
+- [ ] `CATALOG_MODIFIED`, with its entry in the registry of codes (spec 001)
+- [ ] Command `gwr catalog import`: options, order of usage errors, text and JSON output, exit codes
+
+## Acceptance
+
+- [ ] Golden cases for acceptance criteria 1 to 13
+- [ ] Test with the embedded catalog (criterion 14)
+- [ ] Check of the digests in the release workflow (The first release)
+- [ ] Set status in `spec.md` to "implemented"
+
+## Documentation
+
+- [ ] Its pages on the documentation site (spec 012): gwr catalog import, Import and adapt the policy catalog
