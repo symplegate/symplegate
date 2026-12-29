@@ -6,7 +6,7 @@ Status: draft
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Names of Policies" and "Layout of the Tool Repository", and open decision 12. The `PolicyDefinition` kind is in [spec 001](../001-resource-model/spec.md), the reserved prefix `gwr-` in [spec 002](../002-policy-resolution/spec.md), the signatures of a release in [spec 007](../007-artifact-signing/spec.md).
 
-Two things are decided. A command copies the definitions, the result is committed, every version is a document of its own, and a version that exists never changes (Andreas, 2026-12-23, open decision 12). The definitions come from `gwr` itself, which carries the catalog of its release (Andreas, 2026-12-29). Everything else in this spec is a proposal.
+Three things are decided. A command copies the definitions, the result is committed, every version is a document of its own, and a version that exists never changes (Andreas, 2026-12-23, open decision 12). The definitions come from `gwr` itself, which carries the catalog of its release (Andreas, 2026-12-29). The command and the catalog belong to the MVP (Andreas, 2026-12-29). Everything else in this spec is a proposal.
 
 Statements are marked. **Tested** means tried on 2026-12-29 with a `gwr` built from `main`. **Documented** refers to the documentation of a project. **Assessed** is neither.
 
@@ -14,8 +14,8 @@ Statements are marked. **Tested** means tried on 2026-12-29 with a `gwr` built f
 
 | ID | Requirement | Covered here | Phase |
 | --- | --- | --- | --- |
-| C-17 | `catalog import` | the command | MVP (proposal) |
-| E-03 | Policy catalog with version, schema, description and examples | the directory `catalog/`, its rules and the definitions of the first release; the pages are in spec 012 | the definitions with the MVP (proposal); the rest of E-03 stays V1 |
+| C-17 | `catalog import` | the command | MVP (decided, Andreas, 2026-12-29) |
+| E-03 | Policy catalog with version, schema, description and examples | the directory `catalog/`, its rules and the definitions of the first release; the pages are in spec 012 | the definitions with the MVP, because the command copies them (decided with C-17); the rest of E-03 stays V1 |
 | I-10 | Catalog import verifies the catalog signature | no check of its own: the signature of `gwr` covers the catalog, see Origin (decided) | V1, with I-07 |
 | C-08 | Output as JSON, stable exit codes | `--format`, exit codes | MVP |
 | C-16 | Explicit inputs | `--platform` and `--to` | MVP |
@@ -289,8 +289,7 @@ Criteria 3 to 6 run against a test catalog, because the first release holds one 
 
 ## Open questions
 
-1. **Phase.** Is the import part of the MVP, as proposed? Without it, a platform copies the files from the tool repository by hand.
-2. **Listing.** Is a command needed that prints the policies and versions of the catalog, e.g. `gwr catalog list`? An import into an empty directory shows them too, and the site has a page for each.
-3. **Rulesets.** Does the import copy the standard rulesets later (spec 008, open question 7)? Proposal: with an option of its own, `--rulesets <dir>`, and only a ruleset whose name the platform does not hold.
-4. **Agent skill.** Does the same command copy the skill and `AGENTS.md` (L-03), or a command of its own?
-5. **`gwr validate`.** Should it warn about a changed copy as well? It would then read the catalog, which only the import does so far.
+1. **Listing.** Is a command needed that prints the policies and versions of the catalog, e.g. `gwr catalog list`? An import into an empty directory shows them too, and the site has a page for each.
+2. **Rulesets.** Does the import copy the standard rulesets later (spec 008, open question 7)? Proposal: with an option of its own, `--rulesets <dir>`, and only a ruleset whose name the platform does not hold.
+3. **Agent skill.** Does the same command copy the skill and `AGENTS.md` (L-03), or a command of its own?
+4. **`gwr validate`.** Should it warn about a changed copy as well? It would then read the catalog, which only the import does so far.
