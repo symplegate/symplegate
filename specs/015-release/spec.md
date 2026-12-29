@@ -95,12 +95,17 @@ A module is published as an OCI artifact in the form that the agent and `gwr ren
     { "mediaType": "application/wasm", "digest": "sha256:a98b…", "size": 4949086,
       "annotations": { "org.opencontainers.image.title": "gwr-client-contract.wasm" } }
   ],
-  "annotations": { "org.opencontainers.image.created": "2026-12-29T10:21:08Z" }
+  "annotations": {
+    "org.opencontainers.image.created": "2026-12-29T10:21:08Z",
+    "org.opencontainers.image.source": "https://github.com/andreaseri/gatewright",
+    "org.opencontainers.image.version": "1.0.0",
+    "org.opencontainers.image.revision": "3f2c1ab9…"
+  }
 }
 ```
 
 - **Build:** `GOOS=wasip1 GOARCH=wasm go build -trimpath -buildmode=c-shared`, in `wasm/`, as `make wasm` builds it today. The module of `gwr-client-contract` has 4.9 MB (tested).
-- **Push:** `oras push` with the config type and the layer type above. `gwr render --wasm-dir` read the result from an OCI image layout and wrote the digest of the manifest into the bundle (tested). The agent checks a module with the same function (its source, `ocilayout.ModuleDigest`).
+- **Push:** `oras push` with the config type and the layer type above, into an OCI image layout first. So the digest is known before the registry is asked for the tag, and `oras cp` then copies the finished artifact. `gwr render --wasm-dir` read the result from an OCI image layout and wrote the digest of the manifest into the bundle (tested). The agent checks a module with the same function (its source, `ocilayout.ModuleDigest`).
 - **The digest of a definition is the digest of this manifest,** not of the file (spec 003).
 - **A fixed date.** `oras` writes the time of the push into the manifest, so two pushes of one file gave two digests. With the annotation `org.opencontainers.image.created` set, two pushes gave the same digest (tested). The workflow sets it to the date of the tagged commit.
 - **A copy keeps the digest.** `oras cp` from one layout into another kept it (tested). A mirror of a platform and a move to another owner therefore need no new definition, only another `image` (spec 014, Mirror).
