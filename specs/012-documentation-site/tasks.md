@@ -34,6 +34,8 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 - [x] `site/examples/` with the sample organization
 - [x] Shortcodes `example` and `output`
 - [x] Test that runs the commands and compares the outputs
+- [x] Commands in the files of an earlier one, and a registry for `gwr push`
+- [x] Files that a command writes, and changes before a command; shortcodes `written` and `change`
 
 ## Workflow
 

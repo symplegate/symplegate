@@ -1,13 +1,16 @@
 package main
 
 // The examples of the documentation site (spec 012). Each directory below
-// site/examples is one example, which pages show with the shortcodes example
-// and output:
+// site/examples is one example, which pages show with the shortcodes
+// example, output, written and change:
 //
 //	commands.yaml  the commands of the example
 //	<name>.txt     standard output followed by standard error of the
 //	               command <name>
-//	<file>         standard input of a command that names it in stdin
+//	<name>.<base>  the file that the command <name> wrote and names in
+//	               files, by its last name <base>
+//	<file>         standard input of a command that names it in stdin, or
+//	               a file that a command puts in place with change
 //	<directory>/   the configuration, e.g. platform/ and groups/
 //
 // Any other file at the top level of an example fails the test, and so does
@@ -15,7 +18,9 @@ package main
 // its inputs, or below an input directory one whose name does not end in
 // .yaml or .yml or whose path holds a name that starts with ".". A command
 // with --group, --env or --changed-files checks only part of its inputs and
-// does not count. An excerpt that passes no check belongs in the text of its
+// does not count. Nor does one with in or change, which reads other files in
+// place of those of the example. A change that puts a file where gwr
+// validate reads needs a validate command with the same change. An excerpt that passes no check belongs in the text of its
 // page. A file or an output that holds {{< or {{% fails too, because Hugo
 // would read a shortcode in it.
 // commands.yaml lists the commands; name and args are required:
@@ -26,12 +31,15 @@ package main
 //	    exit: 0                   # the exit code, default 0
 //	    stdin: change.yaml        # standard input, e.g. for -f -
 //	    in: render                # start in the files that render left
+//	    files: [push-receipt.json] # compare a file that it writes
+//	    change:                   # put new.yaml in place before it runs
+//	      groups/billing/group.prod.yaml: new.yaml
 //
 // An unknown key fails, and so does an argument that YAML reads as anything
 // but a string, such as a date: Hugo might show it in another form. Every
 // example with a directory has a command that runs gwr validate on all of
-// it: one that exits with 0 or 1, does not ask for --help and names no
-// --group, --env or --changed-files.
+// it: one that exits with 0 or 1, does not ask for --help, names no
+// --group, --env or --changed-files, and has no in or change.
 //
 // Each run of a command starts in a fresh copy of its example, so a command
 // that writes files, such as gwr render, leaves the example as it is. A
@@ -53,19 +61,39 @@ package main
 // A command fails if -run leaves out an earlier command that it needs: the
 // one whose files it starts in, and for gwr push every earlier push.
 //
-// GWR_UPDATE_GOLDEN=1 writes the .txt files and removes those of commands
-// that no longer exist. make site-data does not run this test.
+// files names the files that a command leaves, by their paths in its
+// directory, and the test compares each one with <name>.<base>. The command
+// has to name --now if it accepts it, and it has to write each file: one
+// that is as it was before the run fails. The test writes a JSON file indented
+// by two spaces, because gwr writes some on one line. A time in a file such
+// as 2027-01-15T10:42:07Z becomes exampleRunTime if it falls within the
+// run, so that the file does not depend on the hour of the test. The
+// shortcode written shows the file.
+//
+// change puts files of the example in place before the command runs, in its
+// fresh copy: a page shows what a change does without a second copy of the
+// configuration. Each key is a path in that copy, each value a file at the
+// top level of the example. A command with in can name a change too. The
+// shortcode change shows the file in its place.
+//
+// GWR_UPDATE_GOLDEN=1 writes the .txt files and those of files, and removes
+// the .txt files of commands that no longer exist. make site-data does not
+// run this test.
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.yaml.in/yaml/v4"
 
@@ -82,27 +110,44 @@ const exampleUpdate = "GWR_UPDATE_GOLDEN=1 go test -run TestSiteExamples ./cmd/g
 
 var exampleName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-// exampleStdin is the form of a file for standard input: a name that the
-// shortcode output can show without quotes.
+// exampleStdin is the form of a file for standard input or a change: a name
+// that the shortcode output can show without quotes.
 var exampleStdin = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
+
+// exampleRunTime stands for a time of the run in a file that a command
+// writes: 10:42:07 UTC on the reference date of most examples.
+const exampleRunTime = "2027-01-15T10:42:07Z"
+
+// exampleTime finds a time as gwr writes it into a file.
+var exampleTime = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\b`)
 
 // exampleEntry is a command as commands.yaml holds it. The arguments are
 // nodes, so that their YAML types can be checked.
 type exampleEntry struct {
-	Name  string      `yaml:"name"`
-	Args  []yaml.Node `yaml:"args"`
-	Exit  int         `yaml:"exit"`
-	Stdin string      `yaml:"stdin"`
-	In    string      `yaml:"in"`
+	Name   string            `yaml:"name"`
+	Args   []yaml.Node       `yaml:"args"`
+	Exit   int               `yaml:"exit"`
+	Stdin  string            `yaml:"stdin"`
+	In     string            `yaml:"in"`
+	Files  []string          `yaml:"files"`
+	Change map[string]string `yaml:"change"`
 }
 
 // exampleCommand is a command of commands.yaml.
 type exampleCommand struct {
-	name  string
-	args  []string
-	exit  int
-	stdin string
-	in    string // the command in whose files this one starts, or ""
+	name   string
+	args   []string
+	exit   int
+	stdin  string
+	in     string            // the command in whose files this one starts, or ""
+	files  []string          // the files that it writes and the test compares
+	change map[string]string // path in the copy -> file of the example
+}
+
+// fileOutput is the name of the file that holds the file path that command
+// name writes.
+func fileOutput(name, file string) string {
+	return name + "." + path.Base(file)
 }
 
 func TestSiteExamples(t *testing.T) {
@@ -139,6 +184,12 @@ func testExample(t *testing.T, dir string) {
 		if c.stdin != "" {
 			known[c.stdin] = true
 		}
+		for _, f := range c.files {
+			known[fileOutput(c.name, f)] = true
+		}
+		for _, source := range c.change {
+			known[source] = true
+		}
 		validates = validates || c.validates()
 	}
 	entries, err := os.ReadDir(dir)
@@ -147,7 +198,7 @@ func testExample(t *testing.T, dir string) {
 	}
 	if !validates && slices.ContainsFunc(entries, fs.DirEntry.IsDir) {
 		t.Error("no command runs gwr validate on the whole configuration: one that exits with 0 or 1, " +
-			"does not ask for --help and names no --group, --env or --changed-files")
+			"does not ask for --help, names no --group, --env or --changed-files, and has no in or change")
 	}
 	for _, e := range entries {
 		switch {
@@ -161,6 +212,11 @@ func testExample(t *testing.T, dir string) {
 		}
 	}
 	inputs := validateInputs(commands)
+	for _, c := range commands {
+		if problem := changeProblem(commands, c, inputs); problem != "" {
+			t.Error(problem)
+		}
+	}
 	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -206,19 +262,32 @@ func testExample(t *testing.T, dir string) {
 					t.Fatalf("starts in the files that %s left, but %s failed", c.in, c.in)
 				}
 			}
+			// before holds what each file of files holds before the run.
+			before := map[string][]byte{}
+			for _, f := range c.files {
+				source := filepath.Join(from, filepath.FromSlash(f))
+				if s, ok := c.change[f]; ok {
+					source = filepath.Join(dir, s)
+				}
+				if data, err := os.ReadFile(source); err == nil {
+					before[f] = data
+				}
+			}
 			var got string
 			var exit int
+			start := time.Now().UTC().Truncate(time.Second)
 			if acceptsNow(c.args) && !namesNow(c.args) {
-				got, exit = runExample(t, from, work, slices.Concat(c.args, []string{"--now", exampleDates[0]}), c.stdin)
-				later, laterExit := runExample(t, from, t.TempDir(), slices.Concat(c.args, []string{"--now", exampleDates[1]}), c.stdin)
+				got, exit = runExample(t, dir, from, work, c, slices.Concat(c.args, []string{"--now", exampleDates[0]}))
+				later, laterExit := runExample(t, dir, from, t.TempDir(), c, slices.Concat(c.args, []string{"--now", exampleDates[1]}))
 				if later != got || laterExit != exit {
 					t.Fatalf("the output depends on the date: add --now to args, so that the page shows it.\n"+
 						"With --now %s, exit code %d:\n%s\nWith --now %s, exit code %d:\n%s",
 						exampleDates[0], exit, got, exampleDates[1], laterExit, later)
 				}
 			} else {
-				got, exit = runExample(t, from, work, c.args, c.stdin)
+				got, exit = runExample(t, dir, from, work, c, c.args)
 			}
+			end := time.Now().UTC()
 			if exit != c.exit {
 				t.Errorf("exit code %d, want %d", exit, c.exit)
 			}
@@ -226,6 +295,26 @@ func testExample(t *testing.T, dir string) {
 				t.Errorf("the output holds {{< or {{%%, which Hugo reads as a shortcode: the site cannot show it")
 			}
 			compareExample(t, filepath.Join(dir, c.name+".txt"), got)
+			for _, f := range c.files {
+				data, err := os.ReadFile(filepath.Join(work, filepath.FromSlash(f)))
+				if err != nil {
+					t.Errorf("files: %s wrote no file %s: %v", c.name, f, err)
+					continue
+				}
+				if was, ok := before[f]; ok && bytes.Equal(was, data) {
+					t.Errorf("files: %s did not write %s, which is as it was before the run", c.name, f)
+					continue
+				}
+				written, err := exampleFile(f, data, start, end)
+				if err != nil {
+					t.Errorf("files: %s: %v", f, err)
+					continue
+				}
+				if shortcode.MatchString(written) {
+					t.Errorf("%s holds {{< or {{%%, which Hugo reads as a shortcode: the site cannot show it", f)
+				}
+				compareExample(t, filepath.Join(dir, fileOutput(c.name, f)), written)
+			}
 			if !t.Failed() {
 				left[c.name] = work
 			}
@@ -310,6 +399,22 @@ func readExampleCommands(t *testing.T, dir string) []exampleCommand {
 			t.Fatalf("commands.yaml: two commands have the name %s", c.Name)
 		}
 		outputs[c.Name+".txt"] = true
+		for _, f := range c.Files {
+			switch {
+			case !fs.ValidPath(f) || f == ".":
+				t.Fatalf("commands.yaml: files of %s holds %q: want a path below the directory of the command, with /", c.Name, f)
+			case fileOutput(c.Name, f) == "commands.yaml":
+				t.Fatalf("commands.yaml: files of %s holds %q, whose output would be commands.yaml", c.Name, f)
+			case outputs[fileOutput(c.Name, f)]:
+				t.Fatalf("commands.yaml: files of %s holds two files with the name %s", c.Name, path.Base(f))
+			}
+			outputs[fileOutput(c.Name, f)] = true
+		}
+		for target := range c.Change {
+			if !fs.ValidPath(target) || target == "." {
+				t.Fatalf("commands.yaml: change of %s has the key %q: want a path below the directory of the command, with /", c.Name, target)
+			}
+		}
 		if len(c.Args) == 0 {
 			t.Fatalf("commands.yaml: %s has no args", c.Name)
 		}
@@ -320,36 +425,50 @@ func readExampleCommands(t *testing.T, dir string) []exampleCommand {
 			}
 			args = append(args, a.Value)
 		}
-		commands = append(commands, exampleCommand{c.Name, args, c.Exit, c.Stdin, c.In})
+		commands = append(commands, exampleCommand{
+			name: c.Name, args: args, exit: c.Exit, stdin: c.Stdin, in: c.In, files: c.Files, change: c.Change,
+		})
 	}
 	if problem := chainProblem(commands); problem != "" {
 		t.Fatal("commands.yaml: " + problem)
 	}
 	for _, c := range commands {
-		if c.stdin == "" {
-			continue
+		if len(c.files) > 0 && acceptsNow(c.args) && !namesNow(c.args) {
+			t.Fatalf("commands.yaml: the files that %s writes depend on the date: add --now to its args", c.name)
 		}
-		info, err := os.Stat(filepath.Join(dir, c.stdin))
-		switch {
-		case !exampleStdin.MatchString(c.stdin) || c.stdin == "commands.yaml" || outputs[c.stdin]:
-			t.Fatalf("commands.yaml: stdin of %s is %q: want a file at the top level, named with letters, digits, dots, "+
-				"hyphens and underscores, that is neither commands.yaml nor an output", c.name, c.stdin)
-		case err != nil || !info.Mode().IsRegular():
-			t.Fatalf("commands.yaml: stdin of %s is %s, which is no file", c.name, c.stdin)
+		if c.stdin != "" {
+			checkInputFile(t, dir, "stdin of "+c.name, c.stdin, outputs)
+		}
+		for _, target := range slices.Sorted(maps.Keys(c.change)) {
+			checkInputFile(t, dir, fmt.Sprintf("change of %s for %s", c.name, target), c.change[target], outputs)
 		}
 	}
 	return commands
 }
 
+// checkInputFile fails the test unless name is a file at the top level of
+// the example dir that no command writes, for standard input or a change.
+func checkInputFile(t *testing.T, dir, what, name string, outputs map[string]bool) {
+	t.Helper()
+	info, err := os.Stat(filepath.Join(dir, name))
+	switch {
+	case !exampleStdin.MatchString(name) || name == "commands.yaml" || outputs[name]:
+		t.Fatalf("commands.yaml: %s is %q: want a file at the top level, named with letters, digits, dots, "+
+			"hyphens and underscores, that is neither commands.yaml nor an output", what, name)
+	case err != nil || !info.Mode().IsRegular():
+		t.Fatalf("commands.yaml: %s is %s, which is no file", what, name)
+	}
+}
+
 // shortcode finds what Hugo reads as the start of a shortcode.
 var shortcode = regexp.MustCompile(`\{\{[<%]`)
 
-// validates reports whether a command checks all its inputs with gwr
-// validate: it runs validate, does not ask for --help and is expected to
-// exit with 0 or 1, not with 2 for a command line that gwr refuses. It names
-// no --group, --env or --changed-files, which leave the files outside their
-// scope unchecked.
-func (c exampleCommand) validates() bool {
+// checks reports whether a command checks all the inputs that it names
+// with gwr validate: it runs validate, does not ask for --help and is
+// expected to exit with 0 or 1, not with 2 for a command line that gwr
+// refuses. It names no --group, --env or --changed-files, which leave the
+// files outside their scope unchecked.
+func (c exampleCommand) checks() bool {
 	return c.args[0] == "validate" && (c.exit == 0 || c.exit == 1) &&
 		!slices.ContainsFunc(c.args, func(a string) bool {
 			name, _, _ := strings.Cut(a, "=")
@@ -357,33 +476,65 @@ func (c exampleCommand) validates() bool {
 		})
 }
 
+// validates reports whether a command checks all its inputs as the example
+// holds them. It has no in or change, with which it would read other files.
+func (c exampleCommand) validates() bool {
+	return c.checks() && c.in == "" && len(c.change) == 0
+}
+
+// changeProblem returns why a change of c is not checked, or "". A change
+// that puts a file where the validate commands of the example read, in
+// their inputs, needs a command that checks it there: one with the same
+// change, no in, and the target in its inputs.
+func changeProblem(commands []exampleCommand, c exampleCommand, inputs []string) string {
+	for _, target := range slices.Sorted(maps.Keys(c.change)) {
+		source := c.change[target]
+		if readBy(inputs, target) != "" {
+			continue
+		}
+		if !slices.ContainsFunc(commands, func(v exampleCommand) bool {
+			return v.checks() && v.in == "" && v.change[target] == source && readBy(commandInputs(v), target) == ""
+		}) {
+			return fmt.Sprintf("change of %s puts %s at %s, where gwr validate reads: add a validate command with this change", c.name, source, target)
+		}
+	}
+	return ""
+}
+
 // validateInputs returns the inputs that the validate commands of an
-// example read: the values of --platform, --source without a group path in
-// front, and -f other than standard input.
+// example read, as validates counts them.
 func validateInputs(commands []exampleCommand) []string {
 	var inputs []string
 	for _, c := range commands {
-		if !c.validates() {
+		if c.validates() {
+			inputs = append(inputs, commandInputs(c)...)
+		}
+	}
+	return inputs
+}
+
+// commandInputs returns the inputs that a command names: the values of
+// --platform, --source without a group path in front, and -f other than
+// standard input.
+func commandInputs(c exampleCommand) []string {
+	var inputs []string
+	for i := 1; i < len(c.args); i++ {
+		name, value, inline := strings.Cut(c.args[i], "=")
+		if name != "--platform" && name != "--source" && name != "-f" && name != "--file" {
 			continue
 		}
-		for i := 1; i < len(c.args); i++ {
-			name, value, inline := strings.Cut(c.args[i], "=")
-			if name != "--platform" && name != "--source" && name != "-f" && name != "--file" {
-				continue
+		if !inline {
+			if i+1 == len(c.args) {
+				break
 			}
-			if !inline {
-				if i+1 == len(c.args) {
-					break
-				}
-				i++
-				value = c.args[i]
-			}
-			if _, path, ok := strings.Cut(value, "="); ok && name == "--source" {
-				value = path
-			}
-			if value != "-" {
-				inputs = append(inputs, filepath.Clean(value))
-			}
+			i++
+			value = c.args[i]
+		}
+		if _, path, ok := strings.Cut(value, "="); ok && name == "--source" {
+			value = path
+		}
+		if value != "-" {
+			inputs = append(inputs, filepath.Clean(value))
 		}
 	}
 	return inputs
@@ -441,25 +592,59 @@ func namesNow(args []string) bool {
 	})
 }
 
-// runExample copies the files of from into the empty directory work, runs
-// gwr with args there and returns standard output followed by standard
-// error, and the exit code.
-func runExample(t *testing.T, from, work string, args []string, stdin string) (string, int) {
+// runExample copies the files of from into the empty directory work, puts
+// the files of the change of c from the example dir in place, runs gwr with
+// args there and returns standard output followed by standard error, and the
+// exit code.
+func runExample(t *testing.T, dir, from, work string, c exampleCommand, args []string) (string, int) {
 	t.Helper()
 	if err := os.CopyFS(work, os.DirFS(from)); err != nil {
 		t.Fatal(err)
 	}
+	for _, target := range slices.Sorted(maps.Keys(c.change)) {
+		data, err := os.ReadFile(filepath.Join(dir, c.change[target]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		to := filepath.Join(work, filepath.FromSlash(target))
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(to, data, 0o644); err != nil {
+			t.Fatalf("change: %s: %v", target, err)
+		}
+	}
 	t.Chdir(work)
 	var in []byte
-	if stdin != "" {
+	if c.stdin != "" {
 		var err error
-		if in, err = os.ReadFile(stdin); err != nil {
+		if in, err = os.ReadFile(c.stdin); err != nil {
 			t.Fatal(err)
 		}
 	}
 	var stdout, stderr bytes.Buffer
 	exit := run(args, bytes.NewReader(in), &stdout, &stderr)
 	return stdout.String() + stderr.String(), exit
+}
+
+// exampleFile returns a file that a command wrote in the form that the test
+// compares: a JSON file indented by two spaces, and every time between start
+// and end as exampleRunTime.
+func exampleFile(name string, data []byte, start, end time.Time) (string, error) {
+	if strings.HasSuffix(name, ".json") {
+		var indented bytes.Buffer
+		if err := json.Indent(&indented, data, "", "  "); err != nil {
+			return "", fmt.Errorf("no JSON: %w", err)
+		}
+		data = append(bytes.TrimRight(indented.Bytes(), "\n"), '\n')
+	}
+	return exampleTime.ReplaceAllStringFunc(string(data), func(s string) string {
+		at, err := time.Parse(time.RFC3339, s)
+		if err != nil || at.Before(start) || at.After(end) {
+			return s
+		}
+		return exampleRunTime
+	}), nil
 }
 
 func compareExample(t *testing.T, path, got string) {
@@ -488,6 +673,8 @@ func TestExampleInputs(t *testing.T) {
 		{name: "group", args: []string{"validate", "--platform", "group/", "--group", "billing"}},
 		{name: "env", args: []string{"validate", "--platform", "env/", "--env=prod"}},
 		{name: "changed", args: []string{"validate", "--platform", "changed/", "--changed-files", "-"}},
+		{name: "chained", args: []string{"validate", "--platform", "chained/"}, in: "explain"},
+		{name: "swapped", args: []string{"validate", "--platform", "swapped/"}, change: map[string]string{"swapped/a.yaml": "a.yaml"}},
 	}
 	want := []string{"platform", filepath.Join("teams", "billing"), filepath.Join("groups", "sales"), "change.yaml"}
 	if got := validateInputs(commands); !slices.Equal(got, want) {
@@ -592,6 +779,59 @@ func TestNotRun(t *testing.T) {
 		}
 		if got := notRun(commands, tt.i, ran); got != tt.want {
 			t.Errorf("%s after %q: got %q, want %q", commands[tt.i].name, tt.ran, got, tt.want)
+		}
+	}
+}
+
+func TestExampleFile(t *testing.T) {
+	start := time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
+	end := start.Add(2*time.Second + 300*time.Millisecond)
+	for _, tt := range []struct{ name, data, want string }{
+		{"push-receipt.json", `{"pushedAt":"2026-12-29T09:00:01Z","referenceTime":"2027-01-15T00:00:00Z","tags":["prod"]}`,
+			"{\n  \"pushedAt\": \"2027-01-15T10:42:07Z\",\n  \"referenceTime\": \"2027-01-15T00:00:00Z\",\n  \"tags\": [\n    \"prod\"\n  ]\n}\n"},
+		{"indented.json", "{\n    \"a\": 1\n}\n\n", "{\n  \"a\": 1\n}\n"},
+		{"start.yaml", "at: 2026-12-29T09:00:00Z\n", "at: 2027-01-15T10:42:07Z\n"},
+		{"end.yaml", "at: 2026-12-29T09:00:02Z\n", "at: 2027-01-15T10:42:07Z\n"},
+		{"before.yaml", "at: 2026-12-29T08:59:59Z\n", "at: 2026-12-29T08:59:59Z\n"},
+		{"after.yaml", "at: 2026-12-29T09:00:03Z\n", "at: 2026-12-29T09:00:03Z\n"},
+		{"offset.yaml", "at: 2026-12-29T09:00:01+01:00\n", "at: 2026-12-29T09:00:01+01:00\n"},
+	} {
+		got, err := exampleFile(tt.name, []byte(tt.data), start, end)
+		if err != nil || got != tt.want {
+			t.Errorf("%s: got %q, %v, want %q", tt.name, got, err, tt.want)
+		}
+	}
+	if _, err := exampleFile("broken.json", []byte("{"), start, end); err == nil {
+		t.Error("broken.json: no error")
+	}
+}
+
+func TestChangeProblem(t *testing.T) {
+	change := map[string]string{"groups/billing/group.prod.yaml": "next.yaml"}
+	validate := exampleCommand{name: "validate", args: []string{"validate", "--platform", "platform/", "--source", "groups/"}}
+	next := exampleCommand{name: "validate-next", args: validate.args, change: change}
+	render := exampleCommand{name: "render-next", args: []string{"render", "--platform", "platform/", "--source", "groups/", "-o", "out/"}, change: change}
+	other := exampleCommand{name: "validate-other", args: validate.args, change: map[string]string{"groups/billing/group.prod.yaml": "other.yaml"}}
+	chained := exampleCommand{name: "validate-chained", args: validate.args, change: change, in: "validate"}
+	narrow := exampleCommand{name: "validate-narrow", args: []string{"validate", "--platform", "platform/"}, change: change}
+	unlisted := exampleCommand{name: "bundle", args: []string{"bundle", "out/"}, change: map[string]string{"out/.DS_Store": "ds-store"}}
+	for _, tt := range []struct {
+		name     string
+		commands []exampleCommand
+		c        exampleCommand
+		want     string
+	}{
+		{"checked", []exampleCommand{validate, next, render}, render, ""},
+		{"by itself", []exampleCommand{validate, next}, next, ""},
+		{"unchecked", []exampleCommand{validate, render}, render, "change of render-next puts next.yaml at groups/billing/group.prod.yaml, where gwr validate reads"},
+		{"other source", []exampleCommand{validate, other, render}, render, "add a validate command with this change"},
+		{"chained", []exampleCommand{validate, chained, render}, render, "add a validate command with this change"},
+		{"not in its inputs", []exampleCommand{validate, narrow, render}, render, "add a validate command with this change"},
+		{"where gwr validate does not read", []exampleCommand{validate, unlisted}, unlisted, ""},
+	} {
+		got := changeProblem(tt.commands, tt.c, validateInputs(tt.commands))
+		if (tt.want == "") != (got == "") || !strings.Contains(got, tt.want) {
+			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }

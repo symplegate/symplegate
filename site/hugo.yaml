@@ -19,9 +19,10 @@ module:
         - { source: i18n, target: i18n }
         - { source: layouts, target: layouts }
   # The schemas are served as gwr schema export writes them: the kinds and,
-  # below them, the adapters. The shortcodes example and output read the
-  # examples as assets, so that hugo server rebuilds a page when its example
-  # changes. An asset is published only if a template asks for its address.
+  # below them, the adapters. The shortcodes example, output, written and
+  # change read the examples as assets, so that hugo server rebuilds a page
+  # when its example changes. An asset is published only if a template asks
+  # for its address.
   # Hextra's hook for links does so, so a Markdown link to /examples/...
   # would publish the file; TestNoExamples in test/site forbids it. A list
   # of mounts replaces the default one, so it names every directory of the

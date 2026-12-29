@@ -1,0 +1,47 @@
+{{- /*
+  Shows a file that a command of an example puts in place before it runs, as
+  a code block with its name and a copy button:
+
+    {{< change "rollback/render-8d41c07b/groups/billing/group.prod.yaml" >}}
+
+  The first part names the example below site/examples, the second a command
+  of its commands.yaml, and the rest a path that the change of the command
+  names. The block shows the file of the example that the change puts there,
+  with the path as the name of the file.
+*/ -}}
+{{- $arg := .Get 0 | default "" -}}
+{{- $parts := split $arg "/" -}}
+{{- if or (lt (len $parts) 3) (eq (index $parts 0) "") (eq (index $parts 1) "") (strings.Contains $arg "..") -}}
+  {{- errorf "%s: change %q: want <example>/<command>/<path>" .Position $arg -}}
+{{- else -}}
+  {{- $dir := path.Join "examples" (index $parts 0) -}}
+  {{- $file := path.Join $dir "commands.yaml" -}}
+  {{- $path := delimit (after 2 $parts) "/" -}}
+  {{- if not (resources.Get $file) -}}
+    {{- errorf "%s: change %q: no example %s, because site/%s does not exist" .Position $arg (index $parts 0) $file -}}
+  {{- else -}}
+    {{- $command := false -}}
+    {{- range (transform.Unmarshal (resources.Get $file)).commands -}}
+      {{- if eq .name (index $parts 1) -}}{{- $command = . -}}{{- end -}}
+    {{- end -}}
+    {{- $source := "" -}}
+    {{- with $command -}}{{- with .change -}}{{- $source = index . $path | default "" -}}{{- end -}}{{- end -}}
+    {{- if not $command -}}
+      {{- errorf "%s: change %q: site/%s has no command %s" .Position $arg $file (index $parts 1) -}}
+    {{- else if not $source -}}
+      {{- errorf "%s: change %q: the change of %s in site/%s does not name %s" .Position $arg (index $parts 1) $file $path -}}
+    {{- else if not (resources.Get (path.Join $dir $source)) -}}
+      {{- errorf "%s: change %q: site/%s is no file" .Position $arg (path.Join $dir $source) -}}
+    {{- else -}}
+      {{- $lang := strings.TrimPrefix "." (path.Ext $path) | default "text" -}}
+      {{- $content := (resources.Get (path.Join $dir $source)).Content -}}
+      {{- /* A fence longer than every run of backticks in the file. */ -}}
+      {{- $fence := "```" -}}
+      {{- range findRE "`{3,}" $content -}}
+        {{- if ge (len .) (len $fence) -}}{{- $fence = print . "`" -}}{{- end -}}
+      {{- end -}}
+      {{- $markdown := printf "%s%s {filename=%q}\n%s\n%s\n" $fence $lang $path (strings.TrimSuffix "\n" $content) $fence -}}
+      {{- .Page.RenderString (dict "display" "block") $markdown -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
