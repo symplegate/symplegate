@@ -29,7 +29,7 @@ A plan is a service level of an API, such as `gold`, with the rate limit that ea
 
 - A plan belongs to its API. `gold` of `invoices` has nothing to do with a `gold` of another API.
 - `rateLimit` takes the settings of the policy `gwr-rate-limit`: here at most 100 requests per second for each client with `gold`. gwr checks them against the definition of `gwr-rate-limit` with the highest version (`PLAN_RATE_LIMIT`). An API with plans needs such a definition (`PLAN_NO_DEFINITION`).
-- The policy `gwr-contract-rate-limit` applies these limits. A route without it limits no client. gwr does not warn about such a route. The platform team therefore requires the policy with a binding. Each replica of the gateway counts the requests on its own.
+- The policy `gwr-contract-rate-limit` [applies these limits](/docs/guides/api-teams/plans-and-rate-limits/). A route without it limits no client. gwr does not warn about such a route. The platform team therefore requires the policy with a binding. Each replica of the gateway counts the requests on its own.
 - An override can change a plan in one environment, but cannot add one. Here `gold` allows 200 requests per second in `prod`:
 
 {{< example "contracts-and-plans/groups/billing/group.prod.yaml" >}}
@@ -53,7 +53,7 @@ A contract belongs to the group of its API, not to the group of its client, beca
 
 ## When access ends
 
-A contract stops granting access when you suspend it with `suspended: true`, when you delete it, or at the end of the day in `expires`, in UTC. gwr explain lists a suspended contract as `suspended`. Access returns when you remove `suspended`. [Approve and manage access](/docs/guides/api-teams/approve-access/) shows each change.
+A contract stops granting access when you suspend it with `suspended: true`, when you delete it, or at the end of the day in `expires`, in UTC. The gateway then [answers the client](/reference/error-responses/#codes) with `403 contract_suspended`, or with `403 no_contract` for a deleted or expired contract. gwr explain lists a suspended contract as `suspended`. Access returns when you remove `suspended`. [Approve and manage access](/docs/guides/api-teams/approve-access/) shows each change.
 
 From 30 days before the date in `expires`, gwr validate warns:
 
@@ -75,4 +75,4 @@ An exemption that expires starts a slice as well. So does the end of the last da
 
 ## Related pages
 
-{{< next-steps "docs/guides/consumers/request-access" "docs/guides/api-teams/approve-access" "reference/resources/contract" >}}
+{{< next-steps "docs/guides/consumers/request-access" "docs/guides/api-teams/approve-access" "docs/guides/api-teams/plans-and-rate-limits" "docs/guides/consumers/call-an-api" "reference/resources/contract" >}}

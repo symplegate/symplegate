@@ -91,7 +91,7 @@ A secret that stops a new bundle is not on this list. The log of the agent names
 
 ### Apply a change at once
 
-The agent looks at the registry every 30 seconds and at the secret store every 15 minutes. If a suspended contract or a new secret cannot wait, tell the agent of every pod to look now:
+The agent looks at the registry every 30 seconds and at the secret store every 15 minutes. If a suspended contract or a [new secret](/docs/guides/consumers/rotate-credentials/) cannot wait, tell the agent of every pod to look now:
 
 ```sh
 curl -X POST http://localhost:8081/sync

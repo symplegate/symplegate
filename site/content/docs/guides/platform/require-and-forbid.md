@@ -45,6 +45,8 @@ Write a resource of the kind `PolicyBinding` below `platform/`. A group can writ
 
 gwr reads a platform binding only from `--platform`.
 
+The plans of an API limit clients only on routes that run `gwr-contract-rate-limit`. A binding that requires this policy makes the plans of every selected API count. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/#apply-the-plans).
+
 To let the API team choose the policy, require a category. Every route of a selected API then needs one of the policies in `oneOf`. Each definition in `oneOf` must have the category. An excerpt:
 
 ```yaml

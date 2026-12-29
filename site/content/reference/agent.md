@@ -53,7 +53,7 @@ An example of `GWR_AGENT_CONFIG`:
 | `caBundle` | no | | CA certificates in PEM for the registry and the secret store, besides the public ones. |
 | `trust` | no | | The signers whose signature a bundle needs, in the form of the [environment](/reference/resources/environment/), but with only `bundle` and `wasm` under `verify`. Without `verify.bundle`, the agent checks no signature. A bundle that only a keyless signer has signed counts as unsigned, and the agent does not check the signatures of Wasm modules yet. |
 | `secretStore` | yes | | The secret store, as in the [environment](/reference/resources/environment/). |
-| `credentials.refreshInterval` | no | `15m` | How often the agent reads the secrets again, from `1m` to `24h`. |
+| `credentials.refreshInterval` | no | `15m` | How often the agent reads the secrets again, from `1m` to `24h`. See [Rotate a client secret](/docs/guides/consumers/rotate-credentials/). |
 | `confirmTimeout` | no | `2m` | How long Envoy may take to confirm a file. |
 | `limits.bundleBytes` | no | 64 MiB | The size of all files in a bundle, in bytes. |
 | `limits.files` | no | 10000 | The number of files in a bundle. |
@@ -141,7 +141,7 @@ No answer holds a secret. No endpoint asks for a login, so let a network policy 
 
 ## Status codes
 
-The agent reports these codes in its log, in `lastError` of `/status` and in `gwr_agent_errors_total`. Unless a table says otherwise, the gateway keeps running what it has.
+The agent reports these codes in its [log](/reference/log-formats/#lines-of-the-agent), in `lastError` of `/status` and in `gwr_agent_errors_total`. Unless a table says otherwise, the gateway keeps running what it has.
 
 ### Start
 

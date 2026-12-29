@@ -30,6 +30,7 @@ Only a platform input holds a `Gateway`. A [GatewayOverride](/reference/resource
 - **Repository.** The agent follows `bundle.repository`. With `bundles`, it follows the repository with the name of its bundle appended, such as `registry.example.com/gatewright/bundles/main/finance`.
 - **Pods.** `drainTime`, `replicas`, `resources` and `kubernetes` shape the pods. Without `replicas`, the output names no number, so an autoscaler can own it.
 - **Services.** Without `policyContainers`, every policy definition with a `local` block runs its service in every pod. `policyContainers` names the definitions whose services run.
+- **Logging.** `logging` sets the log level of the policies built as a Wasm module or a local service, such as `gwr-client-contract`. [Log formats](/reference/log-formats/#log-level) shows which lines each level writes.
 - **Agent.** `agent.ca` names a PEM file with the certificates of the authorities that signed the registry and the secret store, besides the public ones. Its path is relative to the file of the gateway. An excerpt:
 
 ```yaml

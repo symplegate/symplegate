@@ -32,7 +32,7 @@ No command needs Git. Only gwr push needs network access.
 
 gwr reads and checks these kinds: [Group](/reference/resources/group/), [GroupOverride](/reference/resources/group-override/), [Contract](/reference/resources/contract/), [Environment](/reference/resources/environment/), [PolicyDefinition](/reference/resources/policy-definition/), [Policy](/reference/resources/policy/), [PolicyBinding](/reference/resources/policy-binding/), [Exemption](/reference/resources/exemption/), [LabelDefinition](/reference/resources/label-definition/), and for the gateways [Gateway](/reference/resources/gateway/) and [GatewayOverride](/reference/resources/gateway-override/).
 
-An API can announce its end. With [`lifecycle`](/reference/resources/group/#spec-apis-name-lifecycle), the gateway names its deprecation, its last day and its successor in response headers. With `afterSunset: gone`, it answers `410` after the last day.
+An API can announce its end. With [`lifecycle`](/reference/resources/group/#spec-apis-name-lifecycle), the gateway names its deprecation, its last day and its successor in [response headers](/reference/error-responses/#lifecycle-headers). With `afterSunset: gone`, it answers `410` after the last day.
 
 ### Policies
 

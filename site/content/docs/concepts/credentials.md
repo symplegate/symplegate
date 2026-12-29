@@ -51,14 +51,11 @@ The agent keeps the values in memory and writes them only into the files that En
 
 The agent reads all values again every 15 minutes, unless its settings name another interval. If a value has changed, it writes the files with the new value, and Envoy loads them without a restart.
 
-A client changes its secret without an outage, because the store can hold two hashes and the gateway accepts both:
-
-1. Write the hash of the new secret as `sha256` and that of the old one as `sha256Previous`.
-2. Wait a few minutes longer than the interval, or [tell the agent of every pod to look now](/docs/guides/operations/status-and-health/#apply-a-change-at-once). Before that, a replica can still refuse the new secret.
-3. Let the client use the new secret.
-4. Remove `sha256Previous` once the client no longer sends the old one.
+A client changes its secret without an outage, because the store can hold two hashes, `sha256` for the new secret and `sha256Previous` for the old one, and the gateway accepts both. Until the agent of a pod has read the new value, that pod can still refuse the new secret.
 
 **Pinned versions.** A client or a certificate for a backend can name one version of its value in Vault, with the field `version`. The gateway then uses exactly that version. Every new secret takes a commit, so Git shows each change.
+
+[Rotate a client secret](/docs/guides/consumers/rotate-credentials/) shows both ways.
 
 ## When a value is missing
 
@@ -69,4 +66,4 @@ A client changes its secret without an outage, because the store can hold two ha
 
 ## Related pages
 
-{{< next-steps "docs/concepts/environments" "docs/guides/operations/status-and-health" "reference/agent" "reference/resources/environment" "reference/bundle" >}}
+{{< next-steps "docs/guides/consumers/rotate-credentials" "docs/concepts/environments" "docs/guides/operations/status-and-health" "reference/agent" "reference/resources/environment" "reference/bundle" >}}
