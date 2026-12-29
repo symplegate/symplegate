@@ -39,7 +39,7 @@ After an outage of the registry or of the secret store, the agent tries again by
 
 | Code | Cause | What to do |
 | --- | --- | --- |
-| `AGENT_SIGNATURE` | No signer from `trust` in the settings of the agent has signed the bundle. | Check the [step of your pipeline that signs](/reference/cli/gwr-push/#push-a-bundle-that-needs-a-signature). A signature that comes late still counts. |
+| `AGENT_SIGNATURE` | No signer from `trust` in the settings of the agent has signed the bundle. | Check the [step of your pipeline that signs](/docs/guides/platform/sign-and-verify/#sign-in-the-pipeline). After a [new key](/docs/guides/platform/sign-and-verify/#change-the-key), check that the pods have its signer. A signature that comes late [still counts](/docs/guides/platform/sign-and-verify/#when-a-bundle-has-no-valid-signature). |
 | `AGENT_TARGET` | The bundle was rendered for another gateway or environment. | Render and push it for this one. |
 | `AGENT_VERSION` | The bundle needs a newer agent. | Upgrade the agent. |
 | `AGENT_ENVOY_VERSION` | The bundle was rendered for a newer Envoy than the setting `envoy.version` names. | Upgrade Envoy and raise `envoy.version`. |

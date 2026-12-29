@@ -77,9 +77,13 @@ Then `--existing` checks the signature against the signers of `prod` and moves t
 
 {{< output "gwr-push-signed/existing" >}}
 
-The finding points to the entry that demands the signature. It names the signer and the digest to sign. Once cosign has signed that digest, the same call moves `prod` and names both tags.
+The finding points to the entry that demands the signature. It names the signer and the digest to sign. Once cosign has signed that digest, the same call moves `prod` and names both tags:
 
-With `mode: enforce`, gwr push ends with exit code 2 if the registry does not give the signatures. With `mode: warn`, it moves the tag without a valid signature, and also when the registry does not give the signatures. It then reports `PUSH_SIGNATURE_INVALID` as a warning.
+{{< output "gwr-push-signed/existing-signed" >}}
+
+[Sign and verify bundles](/docs/guides/platform/sign-and-verify/#sign-in-the-pipeline) puts gwr push `--hold`, cosign and gwr push `--existing` into a pipeline.
+
+With `mode: enforce`, gwr push ends with exit code 2 if the registry does not give the signatures. With `mode: warn`, it moves the tag without a valid signature, and also when the registry does not give the signatures. It then reports `PUSH_SIGNATURE_INVALID` as a warning. [Signatures and trust](/docs/concepts/signing/#modes) compares the modes.
 
 ### Return to an earlier bundle
 
@@ -191,4 +195,4 @@ With exit code 2, gwr writes one line to standard error and nothing to standard 
 
 ## See also
 
-{{< next-steps "reference/cli/gwr-bundle" "docs/guides/platform/rollback" "docs/concepts/delivery" >}}
+{{< next-steps "reference/cli/gwr-bundle" "docs/guides/platform/rollback" "docs/guides/platform/sign-and-verify" "docs/concepts/delivery" "docs/concepts/signing" >}}

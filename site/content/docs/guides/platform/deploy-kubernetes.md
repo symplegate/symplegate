@@ -146,7 +146,7 @@ A changed workload replaces the pods. A changed bundle does not. Some changes ne
 
 `listener.port` cannot change without an interruption, because the bundle and the workload both hold it. Add a second gateway with the new port instead, and switch the load balancer.
 
-These replace the pods: a change to the gateway, except to `apis`, `bundles`, `logging`, `listener.trustedProxies`, `envoy.maxSubscriptions`, `kubernetes.monitoringNamespaces` and `replicas`; a change to the secret store or to `trust` of the environment; and a new image or new resources of a local service. A change to a group, an API, a contract or a policy never does.
+These replace the pods: a change to the gateway, except to `apis`, `bundles`, `logging`, `listener.trustedProxies`, `envoy.maxSubscriptions`, `kubernetes.monitoringNamespaces` and `replicas`; a change to the secret store or to [`trust`](/docs/concepts/signing/#who-checks) of the environment; and a new image or new resources of a local service. A change to a group, an API, a contract or a policy never does.
 
 ## Draining
 

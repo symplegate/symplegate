@@ -56,4 +56,4 @@ The first three are tasks of spec 005 as well; tick them in both lists.
 
 ## Documentation
 
-- [ ] Its pages on the documentation site (spec 012): Signatures and trust, Sign and verify bundles
+- [x] Its pages on the documentation site (spec 012): Signatures and trust, Sign and verify bundles

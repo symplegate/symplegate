@@ -60,7 +60,7 @@ Then name the immutable tag with `--existing`:
 gwr push finds the bundle in the registry, uploads nothing and moves `prod` to it. The line names the digest of the first push and both tags. gwr push writes `push-receipt.json` into the current directory.
 
 - `--platform` names the platform of the main branch. gwr push uses only the environment of the bundle from it, so a mistake in another resource does not stop the rollback. A file that is no valid YAML does, because it could hold the environment.
-- If the environment sets `trust.verify.bundle`, gwr push first checks the signature of the bundle against its signers. With `mode: enforce`, the default, it moves no tag without a valid one and reports `PUSH_SIGNATURE_INVALID`. Your pipeline signed the bundle when it delivered it. The check fails for a bundle from the time before signatures, or for one whose signer you have removed since. Then [sign its digest](/reference/cli/gwr-push/#push-a-bundle-that-needs-a-signature) with the key of a listed signer, and run the command again. Keep a signer as long as one of its bundles may be the target of a rollback.
+- If the environment sets `trust.verify.bundle`, gwr push first checks the signature of the bundle against its signers. With `mode: enforce`, the default, it moves no tag without a valid one and reports `PUSH_SIGNATURE_INVALID`. Your pipeline signed the bundle when it delivered it. The check fails for a bundle from the time before signatures, or for one whose signer you have removed since. Then [sign its digest](/docs/guides/platform/sign-and-verify/#roll-back-to-a-bundle-from-before-signatures) with the key of a listed signer, and run the command again. [Keep a signer](/docs/concepts/signing/#several-signers-and-a-new-key) as long as you may roll back to one of its bundles.
 - gwr push ignores fields of the manifest that it does not know. So it also moves the tag to a bundle that another release of gwr packed.
 
 A change can reach several gateways and environments. Each gateway has a repository of its own, and so does each bundle of a gateway with `bundles`. Each environment has a tag in it. Move every tag that got the change.
@@ -108,4 +108,4 @@ In `applied`, `digest` is the one that gwr push printed, `sha256:aa5f5b96…`, a
 
 ## Related pages
 
-{{< next-steps "docs/concepts/delivery" "reference/cli/gwr-push" "docs/guides/operations/status-and-health" >}}
+{{< next-steps "docs/concepts/delivery" "reference/cli/gwr-push" "docs/guides/operations/status-and-health" "docs/guides/platform/sign-and-verify" >}}

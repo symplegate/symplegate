@@ -60,7 +60,7 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 - [ ] Spec 003: the policy pages, Gateway error responses, Log formats, Custom policy contract, `gwr render`, How a request passes the gateway, the guides that use policies
 - [x] Spec 004: Agent, Secrets and credentials, Operate a gateway
 - [x] Spec 005: Bundle format, `gwr bundle`, `gwr push`, From Git to the gateway, Roll back a change
-- [ ] Spec 007: Signatures and trust, Sign and verify bundles
+- [x] Spec 007: Signatures and trust, Sign and verify bundles
 - [ ] Spec 010: `gwr-oas-validation`, `gwr-wsdl-validation`, Validate requests against OpenAPI or WSDL, Build a policy as a service
 - [x] Spec 011: `Gateway`, `GatewayOverride`, `gwr workload render`, Gateways and workloads, Define gateways, Deploy to Kubernetes
 - [ ] Spec 011: the two tutorials with a gateway. The first runs one on your machine, which needs `gwr run` (C-05), and the second brings that gateway into a cluster

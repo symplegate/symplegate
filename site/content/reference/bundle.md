@@ -67,7 +67,7 @@ out/
 | `generator` | `name` is `gwr`, and `version` its release. A gwr that is no release, such as one built from a branch, writes no `version`. Information only. |
 | `agent.minVersion` | The oldest agent that understands every part of the bundle. An older agent refuses it. gwr render stops with `BUNDLE_AGENT_VERSION` if the agent in `agent.image` of the gateway is older. |
 | `envoy.version` | The version of Envoy in `envoy.image` of the gateway, for which gwr rendered the bundle. The agent refuses a bundle for a newer minor version than its own Envoy. |
-| `signature.required` | `true` if `trust.verify.bundle` of the environment has the mode `enforce`, which is the default. gwr push then uploads the bundle only with `--hold`. |
+| `signature.required` | `true` if `trust.verify.bundle` of the environment has the mode `enforce`, which is the default. gwr push then uploads the bundle only with `--hold`. [Signatures and trust](/docs/concepts/signing/#the-flag-in-the-manifest) explains the flag. |
 | `status` | The mode and the signers with a public key from `trust.verify.status` of the environment. Missing without it or with `mode: off`. |
 | `referenceTime` | Midnight UTC of the reference date. Time slice 0 holds from then on. Information only. |
 | `files` | Every file below `envoy/` and `files/`, sorted by `path`, with its `type` and the SHA-256 of its content. |

@@ -51,7 +51,7 @@ An example of `GWR_AGENT_CONFIG`:
 | `registry.allowedSources` | yes | | The repositories from which the agent loads bundles and Wasm modules, each with everything below it. |
 | `registry.authFile` | no | | The login for the registry, in the format of Docker. Without it, the agent reads as an anonymous user. |
 | `caBundle` | no | | CA certificates in PEM for the registry and the secret store, besides the public ones. |
-| `trust` | no | | The signers whose signature a bundle needs, in the form of the [environment](/reference/resources/environment/), but with only `bundle` and `wasm` under `verify`. Without `verify.bundle`, the agent checks no signature. A bundle that only a keyless signer has signed counts as unsigned, and the agent does not check the signatures of Wasm modules yet. |
+| `trust` | no | | The [signers](/docs/concepts/signing/#the-trust-of-an-environment) whose signature a bundle needs, in the form of the [environment](/reference/resources/environment/), but with only `bundle` and `wasm` under `verify`. Without `verify.bundle`, the agent checks no signature. A bundle that only a keyless signer has signed counts as unsigned. The agent checks no signature of a Wasm module. |
 | `secretStore` | yes | | The secret store, as in the [environment](/reference/resources/environment/). |
 | `credentials.refreshInterval` | no | `15m` | How often the agent reads the secrets again, from `1m` to `24h`. |
 | `confirmTimeout` | no | `2m` | How long Envoy may take to confirm a file. |
@@ -134,7 +134,7 @@ No answer holds a secret. No endpoint asks for a login, so let a network policy 
 | `gwr_agent_next_slice_timestamp_seconds` | gauge | | When the next time slice begins. Absent if there is none. |
 | `gwr_agent_credentials_missing` | gauge | | The number of secrets in `credentials.missing` of `/status`. |
 | `gwr_agent_certificate_expiry_timestamp_seconds` | gauge | `credential` | When a certificate for a backend expires. |
-| `gwr_agent_signature_checks_total` | counter | `class`, `result` | Checks of signatures, by `class`: `bundle` for one from the registry, `state` for the stored one after a restart. The result is `valid`, `invalid` or `missing`. |
+| `gwr_agent_signature_checks_total` | counter | `class`, `result` | [Checks of signatures](/docs/concepts/signing/#when-the-agent-refuses-a-bundle), by `class`: `bundle` for one from the registry, `state` for the stored one after a restart. The result is `valid`, `invalid` or `missing`. |
 | `gwr_agent_registry_throttled_total` | counter | | Answers with `429` from a registry. |
 | `gwr_agent_errors_total` | counter | `code` | Status codes with the level warning or error. |
 | `gwr_agent_envoy_live` | gauge | | 1 if Envoy answers that it is ready. |
@@ -147,9 +147,9 @@ The agent reports these codes in its log, in `lastError` of `/status` and in `gw
 
 | Code | Level | Meaning | What the agent does |
 | --- | --- | --- | --- |
-| `AGENT_CONFIG` | error, warning | A setting is wrong or missing. As a warning: `trust` names a keyless signer or `verify.wasm`, which the agent does not check yet. | It ends with code 1. After a warning it runs on without this check. |
+| `AGENT_CONFIG` | error, warning | A setting is wrong or missing. As a warning: `trust` names a keyless signer or `verify.wasm`, which the agent does not check. | It ends with code 1. After a warning it runs on without this check. |
 | `AGENT_BOOTSTRAP` | error | `GWR_ENVOY_BOOTSTRAP` is missing or is no YAML mapping, or its file cannot be written. | It ends with code 1. |
-| `AGENT_STATE_SIGNATURE` | error | After a restart, the bundle in the volume of the agent is damaged or its signature does not hold. | It loads the bundle from the registry again. |
+| `AGENT_STATE_SIGNATURE` | error | After a restart, the bundle in the volume of the agent is damaged or [its signature does not hold](/docs/concepts/signing/#after-a-restart). | It loads the bundle from the registry again. |
 
 ### Bundle
 
@@ -158,7 +158,7 @@ The agent does not try a refused bundle again until the tag names another one, u
 | Code | Level | Meaning | What the agent does |
 | --- | --- | --- | --- |
 | `AGENT_REGISTRY` | warning | The registry does not answer, refuses the login, asks to wait, or does not have the bundle. | It tries again, less and less often. |
-| `AGENT_SIGNATURE` | error, warning | The bundle lacks a valid signature. As a warning: `trust` only warns. | It refuses the bundle and looks for a signature that comes later. After a warning, it applies the bundle. |
+| `AGENT_SIGNATURE` | error, warning | The bundle lacks a valid signature. As a warning: `trust` only warns. | It [refuses the bundle](/docs/concepts/signing/#when-the-agent-refuses-a-bundle) and looks for a signature that comes later. After a warning, it applies the bundle. |
 | `AGENT_TARGET` | error | The bundle is for another gateway, bundle or environment. | It refuses the bundle. |
 | `AGENT_PARTIAL` | error | The bundle holds only a part of the APIs, from a run of gwr render for a preview. | It refuses the bundle. |
 | `AGENT_FORMAT` | error | The tag names something that is no bundle, its [`bundle.json`](/reference/bundle/#manifest) is invalid, or it has a format that the agent does not know. | It refuses the bundle. |
@@ -194,4 +194,4 @@ The agent does not try a refused bundle again until the tag names another one, u
 
 ## Related pages
 
-{{< next-steps "docs/guides/operations/status-and-health" "docs/guides/operations/troubleshooting" "docs/concepts/delivery" "reference/bundle" "docs/concepts/credentials" "reference/resources/environment" >}}
+{{< next-steps "docs/guides/operations/status-and-health" "docs/guides/operations/troubleshooting" "docs/concepts/delivery" "reference/bundle" "docs/concepts/credentials" "docs/concepts/signing" "reference/resources/environment" >}}

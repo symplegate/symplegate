@@ -52,7 +52,7 @@ For each line, the pipeline runs gwr render. gwr render first repeats the checks
 
 {{< output "how-it-works/render" >}}
 
-The files hold no secrets. [gwr bundle](/reference/cli/gwr-bundle/) packs them into a [bundle](/docs/overview/terms/#bundle). [gwr push](/reference/cli/gwr-push/) uploads it to a registry and moves the [tag](/docs/overview/terms/#tag) of the environment to it.
+The files hold no secrets. [gwr bundle](/reference/cli/gwr-bundle/) packs them into a [bundle](/docs/overview/terms/#bundle). [gwr push](/reference/cli/gwr-push/) uploads it to a registry and moves the [tag](/docs/overview/terms/#tag) of the environment to it. An environment can require that your pipeline [signs each bundle](/docs/concepts/signing/). The agents then apply only a bundle with a valid signature.
 
 ## Apply
 

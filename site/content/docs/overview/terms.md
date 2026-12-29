@@ -88,7 +88,7 @@ A file that a resource names by its path, such as an OpenAPI document. gwr reads
 
 ## Digest
 
-The name of a bundle by its content: `sha256:` and 64 hexadecimal characters. The image of a Wasm module or a service has a digest too. Unlike a [tag](#tag), a digest never names other content. gwr bundle prints the digest of a bundle, gwr push uploads the bundle under it, and the [agent](#agent) shows it in `/status`. See [Bundle format](/reference/bundle/#digest).
+The name of a bundle by its content: `sha256:` and 64 hexadecimal characters. The image of a Wasm module or a service has a digest too. Unlike a [tag](#tag), a digest never names other content. gwr bundle prints the digest of a bundle, gwr push uploads the bundle under it, cosign [signs it](/docs/concepts/signing/#what-is-signed), and the [agent](#agent) shows it in `/status`. See [Bundle format](/reference/bundle/#digest).
 
 ## Direction
 
@@ -285,6 +285,10 @@ The values that adjust a policy, such as `requests: 100`, in the field `config` 
 ## Severity
 
 How serious a finding is: `error`, `warning` or `info`. An error makes gwr exit with code 1, a warning only with `--strict`, and `info` never. See [Fix validation findings](/docs/guides/api-teams/fix-findings/) and [Findings](/reference/findings/#severities).
+
+## Signer
+
+A public key or a keyless identity that the field `trust` of an environment names, such as `config-pipeline-prod`. `trust` also says whose signature a bundle needs. Only a signer with a public key makes a signature valid. The pipeline signs a bundle with the private key. gwr push `--existing` and the [agent](#agent) check the signature. See [Signatures and trust](/docs/concepts/signing/) and [Sign and verify bundles](/docs/guides/platform/sign-and-verify/).
 
 ## Source
 
