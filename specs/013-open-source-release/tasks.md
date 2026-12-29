@@ -9,7 +9,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [x] (owner) Rights: no part belongs to an employer or a client (2026-12-27)
 - [ ] (owner) Owner of the repository: organization or user account
 - [ ] (owner) History: keep it, or start a new repository
-- [ ] (owner) Sign-off on every commit
+- [x] (owner) Sign-off on every commit: required (2026-12-29)
 - [ ] Record the decisions in `docs/concept.md`, open decision 8, and update this spec
 
 ## Name
