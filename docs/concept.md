@@ -156,7 +156,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | MVP (decided, open decision 3) |
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
-| C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--context` with `repository` or `platform`; details in spec 001. `gateway list` takes only `--env`, and `workload render` none of them (spec 011) | MVP |
+| C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--context` with `repository` or `platform`; details in spec 001. `gateway list` takes only `--env`, and `workload render` and `catalog import` none of them (specs 011 and 014) | MVP |
 | C-13 | `explain` | show the resolved policy chain of an API or route and where each policy comes from, and which APIs a binding matches; details in spec 002 | MVP |
 | C-14 | `report` | governance report: which API meets which rule, exemptions, lifecycle and affected clients; details in spec 008 | V1 |
 | C-15 | `document import` | copy an API document into the configuration repository and set it at the API, without Git or network access; details in spec 009 (proposal) | V1 |
@@ -1631,7 +1631,7 @@ gatewright/
 │   ├── trust/                    # trust configuration and its checks (spec 001, extended by 007)
 │   ├── resolve/                  # effective policy chain (spec 002)
 │   ├── render/                   # Envoy xDS from the resolved model, a file per adapter (spec 003)
-│   ├── outdir/                   # writes into a new or empty directory and undoes it (spec 003)
+│   ├── outdir/                   # writes new files into a directory and removes them again (specs 003 and 014)
 │   ├── bundle/                   # bundle format, OCI push and pull, signatures
 │   ├── agent/                    # sync loop, file writer, admin socket (spec 004)
 │   ├── imageref/                 # names of images and the sources that cover them, for gwr and the agent
