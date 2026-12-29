@@ -1,0 +1,34 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: validate-wasm
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    change:
+      platform/environments/prod.yaml: prod.wasm.yaml
+  - name: validate-rotation
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    change:
+      platform/environments/prod.yaml: prod.rotation.yaml
+  - name: validate-new-key
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    change:
+      platform/environments/prod.yaml: prod.new-key.yaml
+  - name: render
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "prod", "--now", "2027-01-15", "-o", "out/"]
+  - name: bundle
+    args: ["bundle", "out/", "--revision", "3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2", "-o", "bundle/"]
+    in: render
+  - name: hold
+    args: ["push", "bundle/", "--to", "registry.example.com/gateway/bundles/main", "--hold"]
+    in: bundle
+  - name: existing-rotation
+    args: ["push", "--existing", "prod-3f2c1ab9e0d4", "--to", "registry.example.com/gateway/bundles/main", "--platform", "platform/"]
+    in: hold
+    sign: bundle/
+    change:
+      platform/environments/prod.yaml: prod.rotation.yaml
+  - name: existing-new-key
+    args: ["push", "--existing", "prod-3f2c1ab9e0d4", "--to", "registry.example.com/gateway/bundles/main", "--platform", "platform/"]
+    change:
+      platform/environments/prod.yaml: prod.new-key.yaml
+    exit: 1

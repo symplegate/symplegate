@@ -32,7 +32,7 @@ The type of the secret store decides which other fields it takes:
 
 Every credential path in groups and policies is relative to `pathPrefix`, so the same path works in every environment. gwr never connects to the store.
 
-`trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form. [gwr push](/reference/cli/gwr-push/#push-a-bundle-that-needs-a-signature) `--existing` checks the signature of a bundle against it. Today gwr and the agent accept only signers with a public key.
+`trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form. [gwr push](/reference/cli/gwr-push/#push-a-bundle-that-needs-a-signature) `--existing` checks the signature of a bundle against it. Only a signer with a public key makes a signature valid, for gwr push and for the agent. [Signatures and trust](/docs/concepts/signing/#the-trust-of-an-environment) explains the fields and the [modes](/docs/concepts/signing/#modes). [Sign and verify bundles](/docs/guides/platform/sign-and-verify/) adds `trust` to an environment whose gateways run already.
 
 The agent does not read this resource. gwr workload render copies `secretStore` and `trust` into its [settings](/reference/agent/#settings), so a change here needs new pods. Without `trust` the agent checks no signature.
 

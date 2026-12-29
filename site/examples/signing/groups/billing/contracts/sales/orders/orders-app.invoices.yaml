@@ -1,0 +1,7 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Contract
+spec:
+  client: sales/orders:orders-app
+  api: billing:invoices
+  plan: premium
+  reason: Create invoices for orders
