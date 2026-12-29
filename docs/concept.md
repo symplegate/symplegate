@@ -153,7 +153,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | C-06 | `test` | run sample requests against an API | V1 |
 | C-07 | `policy new` | scaffold a custom policy | Later |
 | C-08 | Output as JSON and JUnit, stable exit codes | for all commands | MVP |
-| C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch or Deployment | MVP (decided, open decision 3) |
+| C-09 | `workload render` | produce the gateway workload: containers, Helm values, Kustomize patch, Deployment or Compose file | MVP (decided, open decision 3) |
 | C-10 | `workload verify` | check a final manifest for required sidecars, digests and hardening | V1 |
 | C-11 | `bundle` | pack rendered files, validator data and a manifest (bundle format version, source revision passed by the pipeline, artifact digests) into a bundle, without network access | MVP |
 | C-12 | Scope selection | for all commands that read resources: `--group`, `--env` (both as comma-separated lists), `--changed-files` with paths from the pipeline, `-f <file>` or standard input, `--context` with `repository` or `platform`; details in spec 001. `gateway list` takes only `--env`, and `workload render` and `catalog import` none of them (specs 011 and 014) | MVP |
@@ -226,7 +226,7 @@ Decided (Andreas, 2026-12-21): every artifact can be signed and verified, option
 | --- | --- | --- |
 | R-01 | Separate filter chain per group | MVP |
 | R-02 | Container image with pinned Envoy version | MVP |
-| R-03 | Deployment via Docker Compose and Kubernetes (Helm) | MVP |
+| R-03 | Deployment via Docker Compose and Kubernetes (Helm): a reference chart and a Compose file from `workload render` | MVP (decided, open decision 3) |
 | R-04 | Deployment on VMs (systemd) and cloud container services | V1 |
 | R-05 | Last valid configuration stays active on errors | MVP |
 | R-06 | Changes without restart and with graceful connection draining | MVP |
@@ -1167,7 +1167,7 @@ Decided. The bundle and the workload are rendered by separate commands, because 
 | Output | Command | Goes to | Changes with |
 | --- | --- | --- | --- |
 | Bundle | `gwr render`, `gwr bundle`, `gwr push` | OCI registry, loaded by the agent at runtime | group and platform pull requests, often |
-| Workload | `gwr workload render` | cluster via Helm, Argo CD or Flux | platform pull requests, rarely |
+| Workload | `gwr workload render` | cluster via Helm, Argo CD or Flux, or one machine via Docker Compose | platform pull requests, rarely |
 
 `gwr workload render` reads only platform resources: the `Gateway`, the `Environment` and all `PolicyDefinition`s with `local`. It renders every local service, or those the `Gateway` lists, not only those used by an API right now. Otherwise the first OAS policy in a group pull request would trigger a pod rollout. Group files are not needed, so the two pipelines stay separate.
 
@@ -1224,10 +1224,10 @@ Rejected alternatives: a list of groups alone puts all APIs of a group on the sa
 ```text
 gwr workload render --gateway main --env prod --format <format>
   containers        initContainers (validators, agent), volumes, the Envoy container, settings of the pod
-  helm-values       the same fragment as a values file
+  helm-values       the same fragment as a values file, for the reference chart or a chart of your own
   kustomize-patch   patch for an existing Deployment
   kubernetes        ServiceAccount, Deployment, Service and NetworkPolicy
-  compose           later (R-03)
+  compose           a Compose file with the same containers, for one machine (spec 016)
 gwr workload verify <manifest.yaml | ->
 ```
 
@@ -1260,6 +1260,8 @@ gatewright:
     args: ["-c", "/etc/envoy/generated/bootstrap.yaml", ...]
     volumeMounts: [...]    # generated (read-only), admin, sockets
 ```
+
+**No chart yet.** The reference chart `oci://<prefix>/charts/gatewright` takes the values file and gives the resources of the format `kubernetes`. Its own values hold only what the cluster decides, such as the type of the Service, scheduling and a disruption budget, and none of them changes a container ([spec 016](../specs/016-helm-and-compose/spec.md)).
 
 **Existing Helm chart.**
 
@@ -1553,7 +1555,7 @@ The validators of spec 010 and their library live in this repository, in the roo
 | Local validators `gwr-oas-validation` and `gwr-wsdl-validation` | Go (open decision 10) | container images | V-01, V-02; V-04 later | [010](../specs/010-validators/spec.md), draft |
 | Generic ext_proc host | Go | container image | E-13 | later |
 | Workload rendering incl. Envoy bootstrap | Go | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | [011](../specs/011-workload/spec.md), draft |
-| Reference Helm chart and Compose setup | YAML | chart as OCI artifact, Compose file | R-03, C-05 | open |
+| Reference Helm chart and Compose file | YAML, Go | chart as OCI artifact; the Compose file is an output of `gwr workload render` | R-03 | [016](../specs/016-helm-and-compose/spec.md), draft |
 | Pipeline templates | YAML | GitHub Action, GitLab CI template | G-11 | open |
 | Example configuration repository | YAML | examples and test fixture | – | – |
 | Agent skill for configuration repositories | Markdown | `SKILL.md` and `AGENTS.md`, copied into the configuration repository | L-03 | open |
@@ -1657,8 +1659,7 @@ gatewright/
 │   ├── probe/                    # module for tests
 │   └── harness/                  # test harness and fuzzing (E-10)
 ├── deploy/
-│   ├── helm/gatewright/          # reference chart (R-03)
-│   └── compose/                  # local gateway for gwr run (C-05) and end-to-end tests
+│   └── helm/gatewright/          # reference chart (R-03); the Compose file is an output of gwr (spec 016)
 ├── ci/
 │   ├── github/action.yml         # pipeline template for configuration repositories
 │   └── gitlab/gatewright.yml
@@ -1698,7 +1699,7 @@ gatewright/
 
 `<name>` is the name of the policy including its prefix, e.g. `wasm/gwr-client-contract/v1.3.0` (see Names of Policies).
 
-One workflow builds and publishes a release for each of these tags; [spec 015](../specs/015-release/spec.md) defines the artifacts, the order and the checks. An image carries the version without the `v` as its tag, e.g. `gwr-agent:0.1.0`. A version with a pre-release part, such as `v0.1.0-rc.1`, is a candidate: it is published like a release, but it does not fix the definitions of the catalog. The Helm chart has no spec yet.
+One workflow builds and publishes a release for each of these tags; [spec 015](../specs/015-release/spec.md) defines the artifacts, the order and the checks. An image carries the version without the `v` as its tag, e.g. `gwr-agent:0.1.0`. A version with a pre-release part, such as `v0.1.0-rc.1`, is a candidate: it is published like a release, but it does not fix the definitions of the catalog. The Helm chart is published as `<prefix>/charts/gatewright` ([spec 016](../specs/016-helm-and-compose/spec.md)).
 
 - The renderer writes the bundle format version into the manifest, and the agent states which versions it reads. Mixed versions during a rollout are thus detected, not misread. Decided (Andreas, 2026-12-22; spec 004, Upgrades and versions): agents are upgraded first, gateway by gateway and at different times, so they may run different versions but never one older than the central pipeline's `gwr`; the pipeline moves to a new `gwr` once the oldest agent runs that release; the newest agent therefore reads every older bundle; Decided (Andreas, 2026-12-22): the manifest names the lowest agent version it needs (`agent.minVersion`); `gwr render` checks it against the agent of `Gateway.spec.agent` in the environment, so an incompatibility fails in the pull request. An older agent refuses the whole bundle, ignores unknown fields with a warning otherwise, and keeps running with its applied configuration in every case. `formatVersion` stays at 1 unless the manifest structure itself breaks. Optionally, `push --check-agents` also checks the agents that actually run, from their presence records.
 - The Envoy version is pinned in one place and used by `envoy --mode validate` in CI, and by the end-to-end tests. A `Gateway` has no default for it: `envoy.image` and `envoy.digest` are required (spec 011), so an update of `gwr` never changes the Envoy that runs. The Go types of the Envoy API from `go-control-plane` are updated with it. Its `envoy` module has its own tags such as `envoy/v1.32.2` (documented in the release list); whether they follow Envoy releases exactly is assessed only.
@@ -1718,7 +1719,7 @@ The specification is split into separate chapters so that format, runtime and po
 | 6 | Artifacts | sources, checksums, signatures, cache, swapping | draft: loading, cache and swapping in spec 004, signatures in spec 007 |
 | 7 | Credentials | sources, resolution, rotation, protection against disclosure | draft, see spec 004 (agent) and spec 001 (references) |
 | 8 | CLI and GitOps | commands, exit codes, pipeline flow, rollback | open |
-| 9 | Deployment | container, Compose, Kubernetes, VM, cloud | draft for Kubernetes, see spec 011 |
+| 9 | Deployment | container, Compose, Kubernetes, VM, cloud | draft: Kubernetes in spec 011, the reference chart and Compose in spec 016 |
 | 10 | Security | threat model, tenant isolation, Wasm approval | open |
 | 11 | Operations | logs, metrics, alerts, failure behavior | open |
 | 12 | Testing and acceptance | test levels and acceptance criteria per feature ID | partly exists |
@@ -1740,7 +1741,7 @@ The first three items affect architecture and MVP the most.
 
 1. **Where does TLS terminate?** Decided: at the upstream load balancer, not in Envoy. The hairpin architecture therefore stays.
 2. **How trustworthy are the clients?** Decided: not trusted. The first Wasm policies are still part of the MVP; the measures are listed under Choosing an Implementation Type.
-3. **What belongs in the MVP?** Decided (Andreas, 2026-12-23): OAS and WSDL validation (V-01, V-02) must be in the MVP, like the policy for client ID and secret (A-02, A-03). What they need moves with them: local `ext_proc` services (E-11 and that part of E-02), validator data in the bundle (E-04) and its reload at runtime (E-12), because otherwise every changed OAS or WSDL file would need a rollout. `ext_authz`, services outside the pod, response validation (V-04) and the generic host (E-13) keep their phases. Open decision 10 (language of the WSDL validator), which this made part of the MVP, is decided as well. The validators parse untrusted JSON and XML from their first version, so they refuse external entities and limit depth and size themselves; V-06 as a policy of its own stays in V1 (decided, Andreas, 2026-12-23). The pod needs the validator containers, so `workload render` (C-09) moves into the MVP as well (decided, Andreas, 2026-12-23): local services are configured in YAML like everything else (`PolicyDefinition` with `local`) and reach the pod through the command, not by hand. This holds for custom policies too, which were in the MVP as Wasm modules already (E-01) and are now also as local `ext_proc` services (E-11). The workload spec is therefore needed for the MVP. The hardening of the pod (R-14) is in the MVP as well (decided, Andreas, 2026-12-23): it was planned for V1 while it was untested, works in a test cluster, and without it namespaces that enforce the Pod Security Standard `restricted` refuse the pod. `workload verify` (C-10) stays in V1 (decided, Andreas, 2026-12-23). `gwr catalog import` (C-17) and the catalog that it copies are in the MVP as well (decided, Andreas, 2026-12-29; spec 014): without the command, the standard policies have no way into a configuration repository but a copy by hand.
+3. **What belongs in the MVP?** Decided (Andreas, 2026-12-23): OAS and WSDL validation (V-01, V-02) must be in the MVP, like the policy for client ID and secret (A-02, A-03). What they need moves with them: local `ext_proc` services (E-11 and that part of E-02), validator data in the bundle (E-04) and its reload at runtime (E-12), because otherwise every changed OAS or WSDL file would need a rollout. `ext_authz`, services outside the pod, response validation (V-04) and the generic host (E-13) keep their phases. Open decision 10 (language of the WSDL validator), which this made part of the MVP, is decided as well. The validators parse untrusted JSON and XML from their first version, so they refuse external entities and limit depth and size themselves; V-06 as a policy of its own stays in V1 (decided, Andreas, 2026-12-23). The pod needs the validator containers, so `workload render` (C-09) moves into the MVP as well (decided, Andreas, 2026-12-23): local services are configured in YAML like everything else (`PolicyDefinition` with `local`) and reach the pod through the command, not by hand. This holds for custom policies too, which were in the MVP as Wasm modules already (E-01) and are now also as local `ext_proc` services (E-11). The workload spec is therefore needed for the MVP. The hardening of the pod (R-14) is in the MVP as well (decided, Andreas, 2026-12-23): it was planned for V1 while it was untested, works in a test cluster, and without it namespaces that enforce the Pod Security Standard `restricted` refuse the pod. `workload verify` (C-10) stays in V1 (decided, Andreas, 2026-12-23). `gwr catalog import` (C-17) and the catalog that it copies are in the MVP as well (decided, Andreas, 2026-12-29; spec 014): without the command, the standard policies have no way into a configuration repository but a copy by hand. The reference Helm chart and Docker Compose (R-03) stay in the MVP (decided, Andreas, 2026-12-29; spec 016), because they are the shortest way to a running gateway: the chart turns the values of `gwr workload render` into a release, and the format `compose` runs the same containers on one machine.
 4. **How do changes reach the gateway?** Decided: pull. An agent running as a sidecar fetches the bundle from the OCI registry and also loads the Wasm artifacts (see Delivery).
 5. **Where are clients managed?** Decided: in Git as entries in `group.yaml` with contract files, hashes in Vault (see Resource Model). With 100 to 200 clients per gateway this works without a separate service.
 6. **May the policy order be free?** Decided: fixed phases per direction; teams cannot choose a phase, their policies go to the definition's default phase. Only platform bindings set a phase, with `phase` in `require` or with `place` (see Enforcing Policies, spec 002).
@@ -1769,3 +1770,4 @@ The first three items affect architecture and MVP the most.
 29. **How are policies named?** Decided (Andreas, 2026-12-23): every policy that Gatewright ships has the reserved prefix `gwr-`, e.g. `gwr-jwt`, which own policies of an organization must not use. The name says what a policy does and not how it is built, is written in lower case with hyphens, contains no version, and is the same in definition, image, logs and metrics. Reason: standard and own definitions stand next to each other in the configuration repository (open decision 12), and `gwr` knows some of them by name, e.g. `gwr-rate-limit` for plans. Accepted drawback: longer names. Still proposals: the check in `gwr validate` and the names `gwr-size-limit` and `gwr-cors`. See Names of Policies.
 30. **How is the documentation site built, and when is it published?** The generator is decided (Andreas, 2026-12-27): Hugo with the theme Hextra, because the pair needs no Node or Python tool chain, the theme is pinned like a Go dependency, and search, dark mode and the parts of a home page come with it. Not chosen: Astro Starlight, Docusaurus, Material for MkDocs and Jekyll; the reasons and what a preview showed are in spec 012. When the site is published is open. Proposal: with GitHub Pages when the repository becomes public (open decision 8): a Pages site is public also if its repository is private, and a private repository needs a paid plan for it (documented, GitHub Docs). Until then every pull request builds and checks the site without deploying it.
 31. **How do language models help users write configurations?** Decided (Andreas, 2026-12-27): `gwr ai` is a command of `gwr`, in the same code base and the same binary, and it sends to a model the user chooses. No model is built into `gwr`, also not in a later stage. A model on the user's machine stays possible as one such choice: a local runtime such as Ollama serves it, and `gwr` neither ships nor starts it. Rejected: a binary of its own, which would add a second release artifact although `push` needs the network in the same binary anyway. Rejected: a model built into `gwr`. The weights of a small open model take several gigabytes and llama.cpp is a native library, so neither fits into the binary; `gwr` would have to download both and maintain the library per platform (assessed; the Go binding [yzma](https://github.com/hybridgroup/yzma) loads llama.cpp as shared libraries that are installed apart, documented). Decided as well (Andreas, 2026-12-27): a result that still has errors after the last round is not dropped. `--write` leaves the files as they are and keeps it next to its target as `<file>.invalid`, which `-f` reads again. Still proposals: the rule that the model proposes and `gwr validate` decides, the features L-01 to L-10 with their phases, and the names of the subcommands, options and variables. See Writing Configurations with a Language Model.
+32. **How does a gateway run with Helm and with Docker Compose?** Decided (Andreas, 2026-12-29; [spec 016](../specs/016-helm-and-compose/spec.md)): the reference chart has a version of its own (`chart/v0.1.0`), and its options hold only what the cluster decides, with no resource of a monitoring system. Under Compose the listener is published on `127.0.0.1` only, a stop does not drain Envoy in the MVP, because the hook would need a shell in the Envoy image and a failing hook blocks the stop, and Wasm modules reach a local bundle with `oras cp`. Draining returns with VMs (R-04). The names are `--probe` for the option with which an image checks its own health, and `compose` for the block of the `Gateway` with the fields `layout`, `credentialsEnvFile`, `credentialsDirectory` and `registryAuthFile`. Still proposals: the rest of spec 016, e.g. that the Compose file is an output of `gwr workload render`, that each image declares its health check, and the four new keys in the Helm values.
