@@ -723,15 +723,28 @@ func status(r map[string]any) int {
 	return int(n)
 }
 
+// through asks for a URL of a Service until something answers, for a minute
+// at most, and returns the last answer. A node refuses connections to a
+// Service until it has learned of a ready pod, and that can be a moment
+// after kubectl has reported the rollout.
+func (c *cluster) through(url, host string) map[string]any {
+	c.Helper()
+	for end := time.Now().Add(time.Minute); ; time.Sleep(time.Second) {
+		if r := c.check(other, "get", url, host); r["error"] == nil || time.Now().After(end) {
+			return r
+		}
+	}
+}
+
 // Criterion 3, and 17 for the agent: the pods start in the namespace that
 // enforces restricted, and a request passes Envoy and both services. The
 // agent got the client certificate from Vault, so it found its token.
 func (c *cluster) traffic(t *testing.T) {
-	r := c.check(other, "get", "http://gatewright-main--finance."+gateways+".svc:8080/invoices", "invoices.example.com")
+	r := c.through("http://gatewright-main--finance."+gateways+".svc:8080/invoices", "invoices.example.com")
 	if status(r) != 200 || !strings.HasPrefix(fmt.Sprint(r["body"]), "backend "+backendHost) {
 		t.Fatalf("a request through the gateway: %v", r)
 	}
-	if r := c.check(other, "get", "http://gatewright-main--sales."+gateways+".svc:8080/orders", "orders.example.com"); status(r) != 200 {
+	if r := c.through("http://gatewright-main--sales."+gateways+".svc:8080/orders", "orders.example.com"); status(r) != 200 {
 		t.Errorf("a request through the bundle sales: %v", r)
 	}
 	_, ip := c.pod("main--finance")
