@@ -24,25 +24,27 @@ Only if the name changes.
 ## Files
 
 - [x] `LICENSE` and `NOTICE` (with spec 015)
-- [ ] `CONTRIBUTING.md` and `SECURITY.md` from `drafts/`; remove `drafts/`
-- [ ] `CODE_OF_CONDUCT.md`
-- [ ] `README.md`: status, license, trademark line, links
-- [ ] Issue forms, `config.yml` and the pull request template
-- [ ] License files next to copied code that lacks one
+- [x] `CONTRIBUTING.md` and `SECURITY.md` from `drafts/`; remove `drafts/`
+- [x] `CODE_OF_CONDUCT.md`
+- [ ] (owner) The contact in `CODE_OF_CONDUCT.md` (open question 5)
+- [x] `README.md`: status, license, trademark line, links
+- [x] Issue forms, `config.yml` and the pull request template
+- [x] License files next to copied code that lacks one: every copy has one (checked 2026-12-30)
 
 ## Checks
 
-- [ ] CI job for sign-off
-- [ ] CI job for the licenses of linked modules, with the allowed list
-- [ ] CI job for secrets, with `.gitleaks.toml`
-- [ ] `.github/dependabot.yml`; actions pinned by commit
+- [x] Check of the sign-off, in the CI job `smoke`
+- [x] Check of the licenses of linked modules, with the allowed list, in `make check`
+- [x] Check for secrets, with `.gitleaks.toml`, in the CI job `smoke`
+- [x] `.github/dependabot.yml`; actions pinned by commit
+- [ ] Once the pull requests that were open before the check of the sign-off are merged or closed, and at the latest before the repository becomes public: take its two exceptions out of `scripts/check-signoff.sh`
 - [x] Script that writes the notices file; the release scripts add it, `LICENSE` and `NOTICE` to every archive, image and Wasm module (with spec 015)
 
 ## Release
 
 - [ ] (owner) Transfer the repository to the organization
 - [ ] (owner) Settings before the switch: private vulnerability reporting, secret scanning with push protection, Dependabot, Discussions, description and topics
-- [ ] Repeat the scan for secrets on all commits
+- [ ] Repeat the scan for secrets on all commits: `sh scripts/check-secrets.sh --all`
 - [ ] (owner) Switch the repository to public
 - [ ] (owner) Ruleset for `main`; approval for workflows from forks
 - [ ] Check the settings and the community profile through the API

@@ -1,0 +1,28 @@
+# Once a month, one pull request for the actions and one for the Go modules, because
+# every pull request costs a run of CI (spec 013, Repository settings).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: gomod
+    directories: ["/", "/wasm"]
+    schedule:
+      interval: monthly
+    groups:
+      go:
+        patterns: ["*"]
+    ignore:
+      # Its types go with the pinned Envoy (docs/concept.md, Versions and Releases).
+      # A new grpc can require newer ones, and TestPinnedEnvoy then fails.
+      - dependency-name: github.com/envoyproxy/go-control-plane/envoy
+      - dependency-name: google.golang.org/grpc
+      # third_party/jsonschema is a changed copy.
+      - dependency-name: github.com/santhosh-tekuri/jsonschema/v6
+      # A new version must pass the W3C suite first: make xsd-suite (spec 010).
+      - dependency-name: github.com/jacoelho/xsd

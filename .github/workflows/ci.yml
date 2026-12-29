@@ -10,18 +10,18 @@ permissions:
 
 jobs:
   # Runs first and in every run, because it finds out what has changed. If only
-  # documents have, it runs the tests, and no other job starts: nothing else
-  # reads documents (spec 001, plan, CI). So every other job needs the lines
+  # documents have, it runs the tests and the two checks of the commits, and no
+  # other job starts: nothing else reads documents (spec 001, plan, CI). So every other job needs the lines
   # "needs" and "if" of check.
   smoke:
     runs-on: ubuntu-24.04
     outputs:
       code: ${{ steps.changes.outputs.code }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2 # the commit and its parents
+          fetch-depth: 0 # every commit of a pull request, and main
       # Without an answer every check runs, as in a pull request to another branch:
       # its base can become main later, and that starts no new run.
       - id: changes
@@ -76,7 +76,15 @@ jobs:
           kill "$agent"
           wait "$agent"
 
-      # These three also run if a step above has failed, as they need none of them.
+      # These five also run if a step above has failed, as they need none of them.
+      # Spec 013, acceptance criteria 4 and 5: every commit of the pull request has a
+      # sign-off, and none holds a secret. HEAD merges the pull request into its base.
+      - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: sh scripts/check-signoff.sh HEAD^1 HEAD^2 "$OPENED"
+        env:
+          OPENED: ${{ github.event.pull_request.created_at }}
+      - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: sh scripts/check-secrets.sh HEAD^1..HEAD^2
       # Spec 003, Validation with Envoy: Envoy accepts what the renderer writes.
       - if: ${{ !cancelled() && steps.changes.outputs.code != 'false' }}
         run: make envoy-validate
@@ -96,7 +104,7 @@ jobs:
     if: ${{ !cancelled() && needs.smoke.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0 # with the tags of the releases
@@ -119,7 +127,7 @@ jobs:
     if: ${{ !cancelled() && needs.smoke.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - id: go
@@ -139,7 +147,7 @@ jobs:
     if: ${{ !cancelled() && needs.smoke.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - id: go
@@ -165,7 +173,7 @@ jobs:
     if: ${{ !cancelled() && needs.smoke.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - id: go
