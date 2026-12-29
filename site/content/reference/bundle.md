@@ -52,55 +52,9 @@ out/
 
 ## Manifest
 
-`bundle.json` says where the bundle belongs and lists every file with its SHA-256. This excerpt shows `out/bundle.json` with spaces and line breaks added and the hashes shortened. gwr writes it on one line:
+`bundle.json` says where the bundle belongs and lists every file with its SHA-256. gwr writes it on one line. Here is `out/bundle.json` of this example, with spaces and line breaks added:
 
-```json
-{
-  "agent": { "minVersion": "0.1.0" },
-  "artifacts": [
-    {
-      "digest": "sha256:4b1e00000000…",
-      "image": "registry.example.com/gateway/policies/gwr-client-contract:1.3.0",
-      "name": "gwr-client-contract",
-      "path": "wasm/gwr-client-contract-4b1e00000000….wasm",
-      "type": "wasm"
-    }
-  ],
-  "credentials": [
-    {
-      "files": ["envoy/rds/billing.yaml"],
-      "format": "sha256-hex-list",
-      "id": "sales.orders.orders-app",
-      "path": "sales/orders/orders-app"
-    }
-  ],
-  "environment": "prod",
-  "envoy": { "version": "1.40.2" },
-  "files": [
-    { "path": "envoy/cds.yaml", "sha256": "91adb19601c4…", "type": "cds" },
-    { "path": "envoy/lds.yaml", "sha256": "c62f7a1a5771…", "type": "lds" },
-    { "path": "envoy/rds/billing.yaml", "sha256": "02181324313f…", "type": "rds" },
-    { "path": "envoy/rds/gwr---ingress.yaml", "sha256": "6b216ffe0647…", "type": "rds" }
-  ],
-  "formatVersion": 1,
-  "gateway": "main",
-  "generator": { "name": "gwr" },
-  "partial": false,
-  "referenceTime": "2027-01-15T00:00:00Z",
-  "schedule": [
-    {
-      "at": "2027-04-01T00:00:00Z",
-      "files": [
-        { "path": "schedule/1/envoy/rds/billing.yaml", "sha256": "013c5eae924d…", "type": "rds" }
-      ],
-      "remove": [],
-      "slice": 1
-    }
-  ],
-  "services": [],
-  "signature": { "required": false }
-}
-```
+{{< written "bundle-format/render/out/bundle.json" >}}
 
 | Field | Meaning |
 | --- | --- |
