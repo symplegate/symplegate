@@ -246,8 +246,10 @@ func TestCostAllocations(t *testing.T) {
 // them in each of its 15,000 pieces allocates no more than one that names
 // one, and a target of 60 KiB that names the operation of the body in each
 // piece, by its name or by the name of its message, no more than one that
-// names it once. A list of the pieces took 3.8 MB, which Cost did not
-// reserve (tested, 2026-12-29).
+// names it once. The soapAction of getShipment is a, the name of an
+// operation, so the piece a names none; a target that ends in it after
+// 60 KiB of getShipment allocates no more than a alone. A list of the
+// pieces took 3.8 MB, which Cost did not reserve (tested, 2026-12-29).
 func TestTargetPiecesKeepNothing(t *testing.T) {
 	if raceEnabled {
 		t.Skip("the race detector allocates")
@@ -263,7 +265,7 @@ func TestTargetPiecesKeepNothing(t *testing.T) {
 	svc := doc(`      <xs:element name="getShipment"><xs:complexType/></xs:element>`, `  <message name="Get"><part name="body" element="tns:getShipment"/></message>
   <portType name="Svc"><operation name="getShipment"><input message="tns:Get"/></operation></portType>
   <portType name="Many">`+ops.String()+`</portType>
-`+bindingOver("B", "tns:Svc", 11, "document")+`    <operation name="getShipment"><soap:operation soapAction=""/><input><soap:body/></input></operation>
+`+bindingOver("B", "tns:Svc", 11, "document")+`    <operation name="getShipment"><soap:operation soapAction="a"/><input><soap:body/></input></operation>
   </binding>
 `)
 	d := mustLoad(t, map[string]string{"svc.wsdl": svc}, "svc.wsdl")
@@ -302,6 +304,9 @@ func TestTargetPiecesKeepNothing(t *testing.T) {
 	}
 	if many, one := allocated(target(func(int) string { return "Get" }), pass), allocated("/Get", pass); many > one+1024 {
 		t.Errorf("a target that names the message of the operation in each piece: %d bytes, one that names it once: %d", many, one)
+	}
+	if many, one := allocated(target(func(int) string { return "getShipment" })+"/a", mismatch), allocated("/a", mismatch); many > one+1024 {
+		t.Errorf("a target that names the operation in each piece and ends in a piece that names none: %d bytes, the last piece alone: %d", many, one)
 	}
 }
 

@@ -66,10 +66,10 @@ type Document struct {
 	identityK int
 	// named holds the names, the actions and the message names of the
 	// operations in every portType of the document: a piece of the request
-	// target that is one of them names an operation (decided, Andreas,
-	// 2026-12-28 and 2026-12-29). It maps each to whether it is the name of
-	// an operation. longestName is the length of the longest.
-	named       map[string]bool
+	// target that is one of them names an operation, or none if it has both
+	// marks (decided, Andreas, 2026-12-28 and 2026-12-29). It maps each to
+	// its marks. longestName is the length of the longest.
+	named       map[string]pieceMark
 	longestName int
 	bytes       int64
 	warnings    []Finding
@@ -371,38 +371,60 @@ func operationCount(tables [3]table) int {
 // and 2026-12-29). The actions are the soapAction of every SOAP binding,
 // whatever its transport, and the WS-Addressing actions of the input. An
 // action with a "/" or a "?" is left out: no piece of a target holds
-// either. Each maps to whether it is the name of an operation. longest is
-// the length of the longest.
-func (l *loader) operationNames() (names map[string]bool, longest int) {
-	names = map[string]bool{}
-	add := func(s string, name bool) {
+// either. Each maps to its marks. longest is the length of the longest.
+func (l *loader) operationNames() (names map[string]pieceMark, longest int) {
+	names = map[string]pieceMark{}
+	add := func(s string, m pieceMark) {
 		if s != "" && !strings.ContainsAny(s, "/?") {
-			names[s] = names[s] || name
+			names[s] |= m
 			longest = max(longest, len(s))
 		}
 	}
-	alias := func(s string) { add(s, false) }
+	// alias adds an action or a message name of the operation op, marked
+	// only if op has another name: such a text names op itself.
+	alias := func(op, s string) {
+		var m pieceMark
+		if s != op {
+			m = markAlias
+		}
+		add(s, m)
+	}
 	for _, w := range l.wsdl {
 		for _, pt := range w.portTypes {
 			for _, po := range pt.operations {
-				add(po.name, true)
-				alias(po.outMessage)
+				add(po.name, markName)
+				alias(po.name, po.outMessage)
 				if po.input != nil {
-					alias(po.input.message.Local)
-					eachInputAction(pt, po, alias)
+					alias(po.name, po.input.message.Local)
+					eachInputAction(pt, po, func(s string) { alias(po.name, s) })
 				}
 			}
 		}
 		for _, b := range w.bindings {
 			for _, bo := range b.operations {
 				if bo.soap != nil {
-					alias(strings.TrimSpace(bo.soap.action))
+					alias(bo.name, strings.TrimSpace(bo.soap.action))
 				}
 			}
 		}
 	}
 	return names, longest
 }
+
+// pieceMark says what a text of the document is to a piece of the request
+// target that equals it.
+type pieceMark uint8
+
+const (
+	// markName: the text is the name of an operation.
+	markName pieceMark = 1 << iota
+	// markAlias: the text is an action or a message name of an operation
+	// of another name. A text with both marks names no operation (decided,
+	// Andreas, 2026-12-29): Axis2 looks it up as a name first, or as an
+	// action first if the portType comes from an imported WSDL of another
+	// namespace (tested, Axis2 1.6.4 and 2.0.2).
+	markAlias
+)
 
 // hasErrors reports whether a finding is an error.
 func hasErrors(fs []Finding) bool {

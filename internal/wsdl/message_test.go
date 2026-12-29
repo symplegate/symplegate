@@ -481,16 +481,18 @@ func TestPathNamesAxis2Alias(t *testing.T) {
 }
 
 // TestPathNameGoesFirst: a piece of the target that is the name of an
-// operation names only the operations of that name, also when it is a
-// message name or an action of another; the message name or the action
-// counts only when no operation has that name (decided, Andreas,
-// 2026-12-29). Axis2 looks a piece up as a name first when the portType
-// shares the namespace of the service's WSDL: with a cancel body
-// it runs cancelRequest for /axis2/services/Orders/cancelRequest (tested,
-// Axis2 1.6.4 and 2.0.2). The input message of cancel is cancelRequest and
-// its soapAction cancelOrder. Only the first document has the operations
-// cancelRequest, whose soapAction is cancel, and cancelOrder, in a portType
-// that no binding serves.
+// operation names no other operation, also when it is a message name or an
+// action of another; the message name or the action counts only when no
+// operation has that name (decided, Andreas, 2026-12-29). Such a piece
+// names none (decided, Andreas, 2026-12-29), so in the first document
+// cancel, cancelRequest and cancelOrder name none. Axis2 looks a piece up
+// as a name first when the portType shares the namespace of the service's
+// WSDL: with a cancel body it runs cancelRequest for
+// /axis2/services/Orders/cancelRequest (tested, Axis2 1.6.4 and 2.0.2). The
+// input message of cancel is cancelRequest and its soapAction cancelOrder.
+// Only the first document has the operations cancelRequest, whose
+// soapAction is cancel, and cancelOrder, in a portType that no binding
+// serves.
 func TestPathNameGoesFirst(t *testing.T) {
 	orders := func(others bool) string {
 		elements, messages, ops, adminOps := "", "", "", ""
@@ -543,10 +545,10 @@ func TestPathNameGoesFirst(t *testing.T) {
 			{"/axis2/services/Orders/cancelOrder", "cancel", mismatch},
 			{endpoint + "Orders.cancelRequest", "cancel", mismatch},
 			{"/axis2/services/Orders?x=/cancelOrder", "cancel", mismatch},
-			{"/axis2/services/Orders/cancel", "cancel", cancel},
+			{"/axis2/services/Orders/cancel", "cancel", mismatch},
 			{"/axis2/services/Orders/cancelResponse", "cancel", cancel},
 			{"/axis2/services/Orders/cancel", "cancelRequest", mismatch},
-			{"/axis2/services/Orders/cancelRequest", "cancelRequest", cancelRequest},
+			{"/axis2/services/Orders/cancelRequest", "cancelRequest", mismatch},
 			{"/axis2/services/Orders/cancelRequestRequest", "cancelRequest", cancelRequest},
 		}},
 		{false, []row{
@@ -595,6 +597,126 @@ func TestPathNameGoesFirst(t *testing.T) {
 				}
 				if got := verdictOf(op, viol); got != want {
 					t.Errorf("others %v, %s %s: %s, want %s", c.others, method, path, got, want)
+				}
+			}
+		}
+	}
+}
+
+// TestNameAndActionNameNone is the reproducer of round 4g: Orders.wsdl in
+// urn:shop:concrete imports the portType from abstract.wsdl in
+// urn:shop:abstract, and in both bindings cancelOrder is the soapAction of
+// cancel. For such a portType Axis2 tries actions first and runs cancel
+// for /axis2/services/Orders/cancelOrder with a cancelOrder body (tested,
+// Axis2 1.6.4 and 2.0.2). A piece that is the name of one operation and an
+// action of another names neither (decided, Andreas, 2026-12-29), so it is
+// action_mismatch for any body, an empty one included, and the GET form is
+// 405. In the second document cancel has the soapAction urn:shop:cancel,
+// and the piece cancelOrder names cancelOrder. The soapAction and the input
+// message of purge are its own name, so the piece purge names purge.
+func TestNameAndActionNameNone(t *testing.T) {
+	const abstract = `<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:a="urn:shop:abstract" targetNamespace="urn:shop:abstract">
+  <types>
+    <xs:schema targetNamespace="urn:shop:abstract" elementFormDefault="qualified">
+      <xs:element name="cancel"><xs:complexType/></xs:element>
+      <xs:element name="cancelOrder"><xs:complexType/></xs:element>
+    </xs:schema>
+  </types>
+  <message name="CancelIn"><part name="parameters" element="a:cancel"/></message>
+  <message name="CancelOrderIn"><part name="parameters" element="a:cancelOrder"/></message>
+  <message name="purge"/>
+  <portType name="OrdersPortType">
+    <operation name="cancel"><input message="a:CancelIn"/></operation>
+    <operation name="cancelOrder"><input message="a:CancelOrderIn"/></operation>
+    <operation name="purge"><input message="a:purge"/></operation>
+  </portType>
+</definitions>
+`
+	orders := func(cancelAction string) string {
+		var b strings.Builder
+		b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/" xmlns:a="urn:shop:abstract" targetNamespace="urn:shop:concrete">
+  <import namespace="urn:shop:abstract" location="abstract.wsdl"/>
+`)
+		for _, v := range []int{11, 12} {
+			p, name := "soap", "OrdersSoap11Binding"
+			if v == 12 {
+				p, name = "soap12", "OrdersSoap12Binding"
+			}
+			b.WriteString(bindingOver(name, "a:OrdersPortType", v, "document"))
+			for _, op := range [][2]string{{"cancel", cancelAction}, {"cancelOrder", "urn:shop:cancelOrder"}, {"purge", "purge"}} {
+				b.WriteString(`    <operation name="` + op[0] + `"><` + p + `:operation soapAction="` + op[1] + `"/><input><` + p + `:body use="literal"/></input></operation>
+`)
+			}
+			b.WriteString("  </binding>\n")
+		}
+		b.WriteString("</definitions>\n")
+		return b.String()
+	}
+	const mismatch, endpoint = "action_mismatch 400 path: action", "/axis2/services/Orders.OrdersHttpSoap11Endpoint/"
+	type row struct{ path, body, want string }
+	for _, c := range []struct {
+		cancelAction string
+		rows         []row
+	}{
+		{"cancelOrder", []row{
+			{"/axis2/services/Orders/cancelOrder", "cancelOrder", mismatch},
+			{endpoint + "cancelOrder", "cancelOrder", mismatch},
+			{endpoint + "Orders.cancelOrder", "cancelOrder", mismatch},
+			{"/axis2/services/Orders/cancelOrder", "cancel", mismatch},
+			{"/axis2/services/Orders/cancelOrder", "", mismatch},
+			{"/axis2/services/Orders/cancel", "cancel", "pass @ OrdersPortType/cancel"},
+			{"/axis2/services/Orders/purge", "", "pass @ OrdersPortType/purge"},
+		}},
+		{"urn:shop:cancel", []row{
+			{"/axis2/services/Orders/cancelOrder", "cancelOrder", "pass @ OrdersPortType/cancelOrder"},
+			{endpoint + "Orders.cancelOrder", "cancelOrder", "pass @ OrdersPortType/cancelOrder"},
+			{"/axis2/services/Orders/cancelOrder", "cancel", mismatch},
+			{"/axis2/services/Orders/cancelOrder", "", "request_invalid 400 /Envelope/Body: required"},
+		}},
+	} {
+		d := mustLoad(t, map[string]string{"Orders.wsdl": orders(c.cancelAction), "abstract.wsdl": abstract}, "Orders.wsdl")
+		for _, v := range []int{11, 12} {
+			ns := nsEnvelope11
+			if v == 12 {
+				ns = nsEnvelope12
+			}
+			for _, r := range c.rows {
+				body := ""
+				if r.body != "" {
+					body = `<a:` + r.body + `/>`
+				}
+				env := `<s:Envelope xmlns:s="` + ns + `" xmlns:a="urn:shop:abstract"><s:Body>` + body + `</s:Body></s:Envelope>`
+				req := soapRequest(v, env, Header{"soapaction", `""`})
+				req.Path = r.path
+				op, viol, err := d.Checker(Options{}).Check(context.Background(), req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := verdictOf(op, viol); got != r.want {
+					t.Errorf("soapAction of cancel %s, SOAP %d %s with %q: %s, want %s", c.cancelAction, v, r.path, r.body, got, r.want)
+				}
+			}
+		}
+		for path, want := range map[string]string{
+			"/axis2/services/Orders/cancelOrder?wsdl": "method_not_allowed 405 -",
+			"/axis2/services/Orders?wsdl":             "pass",
+		} {
+			for _, method := range []string{"GET", "HEAD"} {
+				r := &Request{Method: method, Path: path}
+				ch := d.Checker(Options{AllowWSDLRequests: true})
+				if _, cv := ch.Cost(r); verdictOf("", cv) != want {
+					t.Errorf("soapAction of cancel %s, %s %s: Cost %+v, want %s", c.cancelAction, method, path, cv, want)
+				}
+				op, viol, err := ch.Check(context.Background(), r)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := verdictOf(op, viol); got != want {
+					t.Errorf("soapAction of cancel %s, %s %s: %s, want %s", c.cancelAction, method, path, got, want)
 				}
 			}
 		}

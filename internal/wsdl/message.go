@@ -185,23 +185,27 @@ type edit struct {
 
 // carrier is an action of the request, with the place a detail names. A
 // carrier byName is a piece of the request target, which names an
-// operation by its name, by an action or by the name of a message; isName
-// says that it is the name of an operation. A target carrier holds the
-// whole target and stands for each such piece of it.
+// operation by its name, by an action or by the name of a message; mark
+// holds its marks. A target carrier holds the whole target and stands for
+// each such piece of it.
 type carrier struct {
-	value, in, at          string
-	byName, isName, target bool
+	value, in, at  string
+	byName, target bool
+	mark           pieceMark
 }
 
 // names reports whether a carrier names an operation. A piece that is the
-// name of an operation names only the operations of that name, also if it
-// is an action or a message name of another (decided, Andreas,
-// 2026-12-29): Axis2 looks a piece up as a name first, unless the portType
-// comes from an imported WSDL of another namespace (tested, Axis2 1.6.4 and
-// 2.0.2).
+// name of an operation names only the operations of that name (decided,
+// Andreas, 2026-12-29). If it is also an action or a message name of an
+// operation of another name, it names none (decided, Andreas, 2026-12-29):
+// Axis2 looks a piece up as a name first, but as an action first if the
+// portType comes from an imported WSDL of another namespace (tested, Axis2
+// 1.6.4 and 2.0.2).
 func (c *carrier) names(op *operation) bool {
 	switch {
-	case c.isName:
+	case c.mark == markName|markAlias:
+		return false
+	case c.mark == markName:
 		return op.key.name == c.value
 	case c.byName && (op.inMessage == c.value || op.outMessage == c.value):
 		return true
@@ -633,14 +637,14 @@ func (p *pass1) narrow(candidates []*operation, c *carrier) (next []*operation, 
 		return withAction(candidates, c), *c
 	}
 	next = candidates
-	p.d.eachNamedPiece(c.value, func(piece string, name bool) bool {
+	p.d.eachNamedPiece(c.value, func(piece string, mark pieceMark) bool {
 		if p.compared += len(next); p.compared >= comparesPerRead {
 			p.compared = 0
 			if p.err = p.ctx.Err(); p.err != nil {
 				return false
 			}
 		}
-		failed = carrier{value: piece, in: c.in, at: c.at, byName: true, isName: name}
+		failed = carrier{value: piece, in: c.in, at: c.at, byName: true, mark: mark}
 		next = withAction(next, &failed)
 		return len(next) > 0
 	})

@@ -341,9 +341,9 @@ func mtomStage(st *stage, body []byte, parts *[]mimePart) *Violation {
 	})
 }
 
-// eachNamedPiece calls f with every piece of a request target that names
-// an operation of the document, in their order, until f returns false; name
-// says that the piece is the name of an operation. The target, query
+// eachNamedPiece calls f with every piece of a request target that is a
+// name, an action or a message name of an operation of the document, with
+// its marks, in their order, until f returns false. The target, query
 // included, is cut at every "/" and "?", and each piece counts as it
 // stands, undecoded and in its own case, and by the text after each "." in
 // it (decided, Andreas, 2026-12-29): Axis2 also takes the operation from
@@ -352,13 +352,13 @@ func mtomStage(st *stage, body []byte, parts *[]mimePart) *Violation {
 // left out. A text longer than every name is not looked up, so that a
 // piece is not hashed again for each "." in it: 60 KiB of them took 26 ms
 // that way, and 0.5 ms this way (tested, 2026-12-29). It allocates nothing.
-func (d *Document) eachNamedPiece(target string, f func(piece string, name bool) bool) {
+func (d *Document) eachNamedPiece(target string, f func(piece string, mark pieceMark) bool) {
 	for rest, more := target, true; more; {
 		var piece string
 		piece, rest, more = cutPiece(rest)
 		for {
 			if len(piece) <= d.longestName {
-				if name, ok := d.named[piece]; ok && !f(piece, name) {
+				if mark, ok := d.named[piece]; ok && !f(piece, mark) {
 					return
 				}
 			}
@@ -371,11 +371,12 @@ func (d *Document) eachNamedPiece(target string, f func(piece string, name bool)
 	}
 }
 
-// namesOperation reports whether a piece of a request target names an
-// operation. It allocates nothing.
+// namesOperation reports whether a piece of a request target is a name, an
+// action or a message name of an operation, also a piece with both marks,
+// which names none (decided, Andreas, 2026-12-29). It allocates nothing.
 func (d *Document) namesOperation(target string) bool {
 	found := false
-	d.eachNamedPiece(target, func(string, bool) bool {
+	d.eachNamedPiece(target, func(string, pieceMark) bool {
 		found = true
 		return false
 	})
