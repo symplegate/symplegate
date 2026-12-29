@@ -26,7 +26,7 @@ Only a platform input holds a `Gateway`. A [GatewayOverride](/reference/resource
 
 - **APIs.** `apis.selector` chooses the APIs by their labels, as a binding does. `{}` matches every API. `apis.groups` limits the gateway to some groups; an API that the selector matches outside them is an error.
 - **Bundles.** Without `bundles`, the gateway has one bundle with every API it serves. Each entry of `bundles` is a bundle with pods of its own. `groups` lists the groups whose APIs it holds, each with its subgroups. `except` takes subgroups out again. Every API that the gateway serves must be in a bundle.
-- **Images.** `envoy` and `agent` name an image and its digest. The tag of `envoy.image` is the version of Envoy, such as `v1.40.2`. The tag of `agent.image` is a release of the agent, such as `0.1.0`.
+- **Images.** `envoy` and `agent` name an image and its digest. The tag of `envoy.image` is the version of Envoy, such as `v1.40.2`. The tag of `agent.image` is the version of the agent, such as `0.1.0`, or `0.1.0-rc.1` for a candidate.
 - **Repository.** The agent follows `bundle.repository`. With `bundles`, it follows the repository with the name of its bundle appended, such as `registry.example.com/gatewright/bundles/main/finance`.
 - **Pods.** `drainTime`, `replicas`, `resources` and `kubernetes` shape the pods. Without `replicas`, the output names no number, so an autoscaler can own it.
 - **Services.** Without `policyContainers`, every policy definition with a `local` block runs its service in every pod. `policyContainers` names the definitions whose services run.
@@ -50,7 +50,7 @@ gwr validate, gwr render and gwr workload render report these codes for a gatewa
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
-| `GATEWAY_AGENT_VERSION` | error | The tag of `agent.image` is no release version such as `0.4.0`. |
+| `GATEWAY_AGENT_VERSION` | error | The tag of `agent.image` is neither a release such as `0.4.0` nor a candidate such as `0.4.0-rc.1`. |
 | `RENDER_ENVOY_VERSION` | error | The tag of `envoy.image` is no version such as `v1.40.2`, or the version is older than 1.40.0. |
 | `GATEWAY_PORT` | error | `listener.port` is 8081, 8082 or the port of a service in the pod. |
 | `GATEWAY_REPOSITORY_DUPLICATE` | error | Two gateways have the same `bundle.repository`, or the repository of one lies below that of the other. |

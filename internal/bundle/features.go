@@ -6,7 +6,8 @@ import "golang.org/x/mod/semver"
 type Feature struct {
 	// Name stands in the message of BUNDLE_AGENT_VERSION.
 	Name string
-	// Since is the first release of the agent that understands it.
+	// Since is the first release of the agent that understands it, or the first
+	// candidate if an earlier one of this release does not.
 	Since string
 	// format is the value format of the credentials that use it; every bundle
 	// uses a feature without one.
@@ -32,7 +33,7 @@ func Agents() (oldest string, newer []Feature) { return agents(features) }
 func agents(all []Feature) (oldest string, newer []Feature) {
 	oldest = minAgent(all, &Manifest{}).Since
 	for _, f := range all {
-		if Compare(f.Since, oldest) > 0 {
+		if Compare(first(f.Since), first(oldest)) > 0 {
 			newer = append(newer, f)
 		}
 	}
@@ -54,11 +55,25 @@ func minAgent(all []Feature, m *Manifest) Feature {
 	}
 	var out Feature
 	for _, f := range all {
-		if used[f.format] && (out.Name == "" || Compare(f.Since, out.Since) > 0) {
+		if used[f.format] && (out.Name == "" || Compare(first(f.Since), first(out.Since)) > 0) {
 			out = f
 		}
 	}
 	return out
+}
+
+// Understands reports whether an agent understands what came with a version. The
+// candidates of a release understand what the release does (spec 004, Upgrades and
+// versions).
+func Understands(agent, since string) bool { return Compare(agent, first(since)) >= 0 }
+
+// first returns the oldest version that a version stands for: a release stands for
+// its candidates too, and none of them is older than -0.
+func first(version string) string {
+	if semver.Prerelease("v"+version) != "" {
+		return version
+	}
+	return version + "-0"
 }
 
 // Compare compares two versions without v: a pre-release is older than its

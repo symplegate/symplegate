@@ -34,6 +34,7 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 - [x] `scripts/catalog-digests.sh` (criterion 5; the open task of spec 014)
 - [x] `release.yml`: a job for modules and validators and one for `gwr`, a draft release that is published last, actions pinned by commit
 - [x] The job after a candidate (criterion 9)
+- [x] A gateway may run the agent of a candidate (specs 004, 005 and 011 first)
 - [ ] (owner) A ruleset for the tags `v*`, `wasm/*` and `validators/*`
 
 ## The first release

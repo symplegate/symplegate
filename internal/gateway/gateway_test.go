@@ -44,8 +44,10 @@ func TestBytes(t *testing.T) {
 func TestReleaseTag(t *testing.T) {
 	for image, want := range map[string]bool{
 		"gateway-agent:0.1.0": true, "registry.internal:5000/a/gateway-agent:10.20.30": true,
+		"gateway-agent:0.1.0-rc.1": true, "registry.internal:5000/gateway-agent:0.1.0-rc1": true, "gateway-agent:0.1.0-alpha": true,
 		"gateway-agent": false, "registry.internal:5000/gateway-agent": false, "gateway-agent:latest": false, "gateway-agent:v0.1.0": false,
-		"gateway-agent:0.1": false, "gateway-agent:0.1.0-rc1": false, "gateway-agent:0.01.0": false, "registry:1.2.3/gateway-agent": false,
+		"gateway-agent:0.1": false, "gateway-agent:0.1-rc.1": false, "gateway-agent:v0.1.0-rc.1": false, "gateway-agent:0.1.0-": false, "gateway-agent:0.1.0-rc.01": false,
+		"gateway-agent:0.1.0-rc..1": false, "gateway-agent:0.1.0rc1": false, "gateway-agent:0.1.0_rc1": false, "gateway-agent:0.1.0.1": false, "gateway-agent:0.01.0": false, "registry:1.2.3/gateway-agent": false,
 	} {
 		if got := ReleaseTag(image); got != want {
 			t.Errorf("ReleaseTag(%q) = %t", image, got)

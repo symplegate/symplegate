@@ -623,7 +623,7 @@ func TestRenderFiles(t *testing.T) {
 func TestLimits(t *testing.T) {
 	files := renderRepo(t)
 	files["platform/external.yaml"] = strings.Replace(files["platform/external.yaml"], "  envoy: { ", "  envoy: { maxSubscriptions: 60, ", 1)
-	files["platform/internal.prod.yaml"] = header + "kind: GatewayOverride\nmetadata: { gateway: internal, environment: prod }\nspec: { agent: { image: \"registry.example.com/agent:0.3.9\", digest: \"sha256:" + strings.Repeat("b", 64) + "\" } }\n"
+	files["platform/internal.prod.yaml"] = header + "kind: GatewayOverride\nmetadata: { gateway: internal, environment: prod }\nspec: { agent: { image: \"registry.example.com/agent:0.4.0-rc.2\", digest: \"sha256:" + strings.Repeat("b", 64) + "\" } }\n"
 	writeRepo(t, files)
 	format := bundle.Feature{Name: "formatVersion 1", Since: "0.1.0"}
 	for _, c := range []struct {
@@ -648,8 +648,13 @@ func TestLimits(t *testing.T) {
 			"platform/external.yaml:8:19 error BUNDLE_AGENT_VERSION agent.image: agent 0.1.0 is too old, x needs at least 0.10.0 (in prod/trade)"},
 		{"a later gwr", "external", "trade", Finished{Needs: format, Version: "0.3.0"},
 			"platform/external.yaml:8:19 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.1.0 is older than gwr 0.3.0, upgrade the agents first (in prod/trade)"},
-		{"a pre-release of a later gwr", "internal", "", Finished{Needs: format, Version: "0.4.0-rc.1"},
-			"platform/internal.prod.yaml:4:25 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.3.9 is older than gwr 0.4.0-rc.1, upgrade the agents first (in prod)"},
+		{"a candidate of a later gwr", "internal", "", Finished{Needs: format, Version: "0.4.0-rc.10"},
+			"platform/internal.prod.yaml:4:25 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.4.0-rc.2 is older than gwr 0.4.0-rc.10, upgrade the agents first (in prod)"},
+		{"the release after the candidate", "internal", "", Finished{Needs: bundle.Feature{Name: "x", Since: "0.4.0"}, Version: "0.4.0"},
+			"platform/internal.prod.yaml:4:25 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.4.0-rc.2 is older than gwr 0.4.0, upgrade the agents first (in prod)"},
+		{"the gwr of the candidate", "internal", "", Finished{Needs: bundle.Feature{Name: "x", Since: "0.4.0"}, Version: "0.4.0-rc.2"}, ""},
+		{"a feature after the candidate", "internal", "", Finished{Needs: bundle.Feature{Name: "x", Since: "0.4.0-rc.3"}, Version: "0.4.0"},
+			"platform/internal.prod.yaml:4:25 error BUNDLE_AGENT_VERSION agent.image: agent 0.4.0-rc.2 is too old, x needs at least 0.4.0-rc.3 (in prod)"},
 		{"an earlier gwr", "internal", "", Finished{Needs: format, Version: "0.3.0"}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {

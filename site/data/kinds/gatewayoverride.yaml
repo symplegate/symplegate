@@ -174,7 +174,7 @@ levels:
     type:
     - text: string
     required: false
-    description: 'The image of the agent. Its tag is the release version: MAJOR.MINOR.PATCH without v. Set it together with digest.'
+    description: 'The image of the agent. Its tag is the version of the agent: MAJOR.MINOR.PATCH without v, with -rc.1 or the like for a candidate. Set it together with digest.'
   - name: digest
     type:
     - text: string

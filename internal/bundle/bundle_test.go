@@ -481,8 +481,33 @@ func TestAgents(t *testing.T) {
 	if oldest != "0.9.0" || !slices.Equal(newer, []Feature{newest}) {
 		t.Errorf("%s, %+v", oldest, newer)
 	}
+	// Some candidates of 0.9.0 lack x, so it needs a newer agent than the release.
+	newest = credentialsOf("x", "0.9.0-rc.2")
+	oldest, newer = agents([]Feature{{Name: "formatVersion 1", Since: "0.9.0"}, newest, credentialsOf("y", "0.8.0-rc.2")})
+	if oldest != "0.9.0" || !slices.Equal(newer, []Feature{newest}) {
+		t.Errorf("%s, %+v", oldest, newer)
+	}
 	if oldest, _ := Agents(); !validVersion(oldest) {
 		t.Errorf("%q is no version", oldest)
+	}
+}
+
+func TestUnderstands(t *testing.T) {
+	for _, tt := range []struct {
+		agent, since string
+		want         bool
+	}{
+		{"0.4.0", "0.4.0", true}, {"0.10.0", "0.9.0", true}, {"0.9.0", "0.10.0", false}, {"0.3.9", "0.4.0", false},
+		// A release stands for its candidates too, whatever they are called.
+		{"0.4.0-rc.1", "0.4.0", true}, {"0.4.0-alpha", "0.4.0", true}, {"0.4.0-0", "0.4.0", true}, {"0.4.0-rc.1", "0.3.9", true},
+		{"0.4.0-rc.1", "0.4.1", false}, {"0.4.0-rc.1", "0.5.0", false},
+		// A candidate stands for itself and what follows.
+		{"0.4.0-rc.2", "0.4.0-rc.2", true}, {"0.4.0-rc.10", "0.4.0-rc.2", true}, {"0.4.0", "0.4.0-rc.2", true}, {"0.5.0-rc.1", "0.4.0-rc.2", true},
+		{"0.4.0-rc.1", "0.4.0-rc.2", false}, {"0.3.9", "0.4.0-rc.2", false},
+	} {
+		if got := Understands(tt.agent, tt.since); got != tt.want {
+			t.Errorf("an agent %s and a feature since %s: %t", tt.agent, tt.since, got)
+		}
 	}
 }
 
@@ -490,7 +515,7 @@ func TestMinAgent(t *testing.T) {
 	all := []Feature{{Name: "formatVersion 1", Since: "0.1.0"}, credentialsOf("string", "0.9.0"), credentialsOf("x", "0.10.0"), credentialsOf("y", "0.10.0"), credentialsOf("z", "0.10.0-rc.1")}
 	for formats, want := range map[string]string{
 		"": "formatVersion 1 0.1.0", "unknown": "formatVersion 1 0.1.0", "string": "credentials of the format string 0.9.0",
-		"string x": "credentials of the format x 0.10.0", "y x": "credentials of the format x 0.10.0", "z string": "credentials of the format z 0.10.0-rc.1", "z y": "credentials of the format y 0.10.0",
+		"string x": "credentials of the format x 0.10.0", "y x": "credentials of the format x 0.10.0", "z string": "credentials of the format z 0.10.0-rc.1", "z y": "credentials of the format z 0.10.0-rc.1", "y z": "credentials of the format z 0.10.0-rc.1",
 	} {
 		m := &Manifest{}
 		for _, f := range strings.Fields(formats) {

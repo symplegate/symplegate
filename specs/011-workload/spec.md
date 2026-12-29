@@ -114,7 +114,7 @@ spec:
 | `bundle.allowedSources` | no | `[]` | further repositories, each with everything below it, needed for Wasm modules (see Agent configuration, Sources) |
 | `envoy.image`, `envoy.digest` | yes | – | official image; its tag is the version (`v1.40.2`) |
 | `envoy.maxSubscriptions` | no | 60 | see File subscriptions |
-| `agent.image`, `agent.digest` | yes | – | its tag is the release version (spec 004) |
+| `agent.image`, `agent.digest` | yes | – | its tag is the version of the agent, `0.4.0` or for a candidate `0.4.0-rc.1` (spec 004) |
 | `agent.pollInterval`, `agent.credentialRefreshInterval` | no | `30s`, `15m` | at least `5s` and `1m`; decided, spec 004 |
 | `agent.ca` | no | – | PEM file with CA certificates of the registry and the secret store, in addition to the public ones |
 | `agent.status` | no | – | `{ repository, presenceInterval?, signingKey? }`, not accepted before V1 (spec 004) |
@@ -568,7 +568,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 
 | Code | Severity | Command | Rule |
 | --- | --- | --- | --- |
-| `GATEWAY_AGENT_VERSION` | error | all | the tag of `agent.image` is no release version |
+| `GATEWAY_AGENT_VERSION` | error | all | the tag of `agent.image` is no version of a release or a candidate |
 | `GATEWAY_PORT` | error | all | `listener.port` is 8081, 8082 or the port of a local service |
 | `GATEWAY_REPOSITORY_DUPLICATE` | error | all | two gateways have the same bundle repository, or one lies below the other |
 | `GATEWAY_POLICY_CONTAINER` | error | all | `policyContainers` names a definition without a `local` block, e.g. a Wasm policy |
@@ -589,7 +589,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 
 What the rules check in detail (decided, Andreas, 2026-12-26):
 
-- `GATEWAY_AGENT_VERSION`: a tag is a release version if it has the form of `metadata.version` of a `PolicyDefinition` (spec 001): `MAJOR.MINOR.PATCH` without `v`, leading zeros or a suffix. Every other tag, and an image without a tag, is this finding.
+- `GATEWAY_AGENT_VERSION`: the tag of a release has the form of `metadata.version` of a `PolicyDefinition` (spec 001): `MAJOR.MINOR.PATCH` without `v`, leading zeros or a suffix. That of a candidate has a pre-release part behind it, as semantic versioning defines it, e.g. `0.4.0-rc.1` (spec 015, Candidates; decided, Andreas, 2026-12-29). Every other tag, and an image without a tag, is this finding.
 - `RENDER_ENVOY_VERSION` (spec 003): the tag of `envoy.image` must be `v` and a release version `MAJOR.MINOR.PATCH` without leading zeros or a suffix, e.g. `v1.40.2`, and not older than the minimum of spec 003. A newer version is accepted. Every other tag, and an image without a tag, is this finding. Like `GATEWAY_AGENT_VERSION` it reads one field of the `Gateway`, so `validate` reports it as well.
 - `GATEWAY_PORT`: with n services of the bundle, the ports 8081, 8082 and 8091 to 8090 + n are taken.
 - `GATEWAY_ENVOY_MEMORY`, `GATEWAY_PORT`: a service that is unknown because of a finding, and for the memory one whose memory is unknown, is not counted. The number or the sum can then only be too small, so what is reported is always true.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/catalogimport"
+	"github.com/andreaseri/gatewright/internal/imageref"
 )
 
 // artifact is a module or an image that a definition of the catalog names.
@@ -57,15 +58,15 @@ func notes(w io.Writer, agent, digest string, named []artifact, oldest string, n
 	fmt.Fprintf(&b, "## Agent\n\n`%s@%s`\n\n", agent, digest)
 	fmt.Fprintf(&b, "The bundles of this `gwr` need an agent of version %s or newer.", oldest)
 	if len(newer) > 0 {
-		b.WriteString(" A bundle that uses one of these needs a newer one:\n\n")
+		b.WriteString(" A bundle that uses one of these needs at least the version behind it:\n")
 	}
 	for _, f := range newer {
-		fmt.Fprintf(&b, "- %s: %s\n", f.Name, f.Since)
+		fmt.Fprintf(&b, "\n- %s: %s", f.Name, f.Since)
 	}
-	if len(newer) == 0 {
-		b.WriteString("\n")
+	if strings.Contains(imageref.Tag(agent), "-") {
+		b.WriteString("\n\nA release includes its candidates, such as the agent above.")
 	}
-	b.WriteString("\n## Catalog\n\n")
+	b.WriteString("\n\n## Catalog\n\n")
 	if len(named) == 0 {
 		b.WriteString("No definition of the catalog names a module or an image.\n")
 	} else {
