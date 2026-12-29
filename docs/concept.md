@@ -193,8 +193,8 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | S-01 | References instead of values in all definitions | MVP |
 | S-02 | Sources: file, and environment variable for local runs | MVP |
 | S-03 | Sources: Vault (MVP, decided); cloud secret managers later. Kubernetes Secrets only as mounted files (S-02) | MVP for Vault |
-| S-04 | Rotation without restart | V1 |
-| S-05 | Client management with ID, secret hash and contract | V1 |
+| S-04 | Rotation without restart | MVP (built with spec 004) |
+| S-05 | Client management with ID, secret hash and contract | MVP (specs 001 to 003) |
 | S-06 | No secrets in logs, diffs and error messages | MVP |
 | S-07 | Client certificates towards backends (mTLS), with rotation and expiry metric (spec 004) | V1 |
 
