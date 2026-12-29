@@ -1,0 +1,89 @@
+# rpc/literal through Check, with the verdicts of R0 "rpc/literal works".
+load svc.wsdl
+
+=== P valid
+POST /calc
+Content-Type: $CT
+SOAPAction: "urn:calc/add"
+
+<s:Envelope xmlns:s="$NS"><s:Body><c:add xmlns:c="urn:calc"><a>1</a><b>2.50</b></c:add></s:Body></s:Envelope>
+--- pass @ Calc/add
+
+=== O63 qualified accessors
+POST /calc
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><c:add xmlns:c="urn:calc"><c:a>1</c:a><c:b>2.50</c:b></c:add></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/add: element @ Calc/add
+
+=== O63 accessors in a default namespace
+POST /calc
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><add xmlns="urn:calc"><a>1</a><b>2.50</b></add></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/add: element @ Calc/add
+
+=== O63 a missing part
+POST /calc
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><c:add xmlns:c="urn:calc"><a>1</a></c:add></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/add: content @ Calc/add
+
+=== O63 the parts in the wrong order
+POST /calc
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><c:add xmlns:c="urn:calc"><b>2.50</b><a>1</a></c:add></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/add: element @ Calc/add
+
+=== O63 an extra part
+POST /calc
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><c:add xmlns:c="urn:calc"><a>1</a><b>2.50</b><c>3</c></c:add></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/add: element @ Calc/add
+
+=== O62 a value of the wrong type
+POST /calc
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><c:add xmlns:c="urn:calc"><a>1</a><b>2.505</b></c:add></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/add/b: facet @ Calc/add
+
+=== P an operation without parts
+POST /calc
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><c:now xmlns:c="urn:calc"/></s:Body></s:Envelope>
+--- pass @ Calc/now
+
+=== O47 an operation the document does not have
+POST /calc
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><c:sub xmlns:c="urn:calc"/></s:Body></s:Envelope>
+--- operation_not_found 400 -
+
+=== O58 two elements in Body
+POST /calc
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><c:now xmlns:c="urn:calc"/><c:now xmlns:c="urn:calc"/></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body: element @ Calc/now
+
+=== O48 an empty Body: an rpc operation always has its wrapper
+POST /calc
+Content-Type: $CT
+SOAPAction: "urn:calc/now"
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- request_invalid 400 /Envelope/Body: required
+
+=== O50 the action of another operation
+POST /calc
+Content-Type: $CT
+SOAPAction: "urn:calc/now"
+
+<s:Envelope xmlns:s="$NS"><s:Body><c:add xmlns:c="urn:calc"><a>1</a><b>2.50</b></c:add></s:Body></s:Envelope>
+--- action_mismatch 400 header SOAPAction: action

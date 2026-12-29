@@ -1,0 +1,5 @@
+load SI_Shipment_Sync_OB.wsdl
+soap11 bound
+soap11 {urn:example.com:pi:shipments}MT_CreateShipment SI_Shipment_Sync_OB/CreateShipment http://sap.com/xi/WebService/soap1.1 urn:example.com:pi:shipments:SI_Shipment_Sync_OB:CreateShipment urn:example.com:pi:shipments:SI_Shipment_Sync_OB:CreateShipmentRequest
+soap11 {urn:example.com:pi:shipments}MT_GetShipment SI_Shipment_Sync_OB/GetShipment http://sap.com/xi/WebService/soap1.1 urn:example.com:pi:shipments:SI_Shipment_Sync_OB:GetShipment urn:example.com:pi:shipments:SI_Shipment_Sync_OB:GetShipmentRequest
+identity 0

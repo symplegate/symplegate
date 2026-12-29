@@ -1,0 +1,1456 @@
+# Rows of design section 5 against svc.wsdl, for SOAP 1.1 and 1.2. The
+# format is described in check_test.go.
+load svc.wsdl
+
+# Requests without a message (criterion 10).
+
+=== O1 a GET for the WSDL passes unchecked
+GET /shop?wsdl
+
+--- pass
+
+=== O1 HEAD counts as GET, and the key has any case
+HEAD /shop?WSDL
+
+--- pass
+
+=== O1 singleWsdl
+GET /shop?singleWsdl
+
+--- pass
+
+=== O1 a key with a value: WCF and Metro
+GET /shop?wsdl=wsdl0&x=1
+
+--- pass
+
+=== O1 xsd with a value: CXF and Axis2
+GET /shop?xsd=schema1.xsd
+
+--- pass
+
+=== O1 the address of WCF
+GET /Shipments.svc?singleWsdl
+
+--- pass
+
+=== O1 a segment with a path parameter names no operation
+GET /shop/ping;jsessionid=1?wsdl
+
+--- pass
+
+=== O1 a key and its value are one piece, which names no operation
+GET /shop?xsd=ping
+
+--- pass
+
+=== O1 the schema of WCF
+GET /Shipments.svc?xsd=xsd0.xsd
+
+--- pass
+
+=== O2 a request for the WSDL with a body
+GET /shop?wsdl
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- method_not_allowed 405 -
+
+=== O3 a GET without a query
+GET /shop
+
+--- method_not_allowed 405 -
+
+=== O3 [reject] a GET for the WSDL with wsdlRequests: reject
+GET /shop?wsdl
+
+--- method_not_allowed 405 -
+
+=== O3 the first key counts
+GET /shop?x=1&wsdl
+
+--- method_not_allowed 405 -
+
+=== O3 the key is not decoded
+GET /shop?%77sdl
+
+--- method_not_allowed 405 -
+
+=== O3 only "&" ends the first key: Axis2 reads wsdl;x and asks for no WSDL
+GET /shop?wsdl;x&confirm=true
+
+--- method_not_allowed 405 -
+
+=== O3 the same for HEAD and xsd
+HEAD /shop?xsd;=1
+
+--- method_not_allowed 405 -
+
+=== O3 a request for the WSDL whose path names an operation: Axis2 knows no singleWsdl and runs it
+GET /services/Shipments/ping?singleWsdl
+
+--- method_not_allowed 405 -
+
+=== O3 the same for HEAD, wsdl and a segment before the last
+HEAD /services/getShipment/x?wsdl
+
+--- method_not_allowed 405 -
+
+=== O3 the same for xsd and an operation of another portType
+GET /services/Archive/fetchShipment/?xsd=1
+
+--- method_not_allowed 405 -
+
+# A piece names an operation also by an action, and the query counts as
+# well (decided, Andreas, 2026-12-29): Axis2 finds an operation by its
+# action, and it reads the query of a REST request.
+=== O3 a request for the WSDL whose path names an operation by its wsam:Action
+GET /axis2/services/Shipments/urn:shop:list?singleWsdl
+
+--- method_not_allowed 405 -
+
+=== O3 the same for HEAD and a default action
+HEAD /axis2/services/Shipments/urn:shop:Shipments:ping?singleWsdl
+
+--- method_not_allowed 405 -
+
+=== O3 a request for the WSDL whose query names an operation: Axis2 runs it as REST
+GET /axis2/services/Shipments?singleWsdl&x=Shipments/ping
+
+--- method_not_allowed 405 -
+
+=== O3 the same for HEAD
+HEAD /axis2/services/Shipments?singleWsdl&x=Shipments/ping
+
+--- method_not_allowed 405 -
+
+=== O3 a piece after a second "?"
+GET /shop?wsdl&x=1?ping
+
+--- method_not_allowed 405 -
+
+# A piece names an operation also by the name of its message, and by the
+# text after each "." in it (decided, Andreas, 2026-12-29).
+=== O3 a request for the WSDL whose path names an operation by its message
+GET /axis2/services/Shipments/ListShipments?singleWsdl
+
+--- method_not_allowed 405 -
+
+=== O3 a request for the WSDL whose query names an operation after a "."
+GET /axis2/services/Shipments?singleWsdl&x=Shipments.ping
+
+--- method_not_allowed 405 -
+
+=== O3 a key that only starts like one
+GET /shop?wsdlx
+
+--- method_not_allowed 405 -
+
+=== O3 a key that folds into one only outside ASCII
+GET /shop?w${hex:C5BF}dl
+
+--- method_not_allowed 405 -
+
+=== O4 PUT
+PUT /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- method_not_allowed 405 -
+
+=== O4 OPTIONS
+OPTIONS /shop?wsdl
+
+--- method_not_allowed 405 -
+
+=== O4 a method in lower case
+post /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- method_not_allowed 405 -
+
+# Valid messages (criteria 6 and 7).
+
+=== P valid, without an action
+POST /shop
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop">
+  <s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>
+</s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P a quoted SOAPAction
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P an unquoted SOAPAction
+POST /shop
+Content-Type: $CT
+SOAPAction: urn:shop/getShipment
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P an empty SOAPAction names no action
+POST /shop
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P a SOAPAction without a value
+POST /shop
+Content-Type: $CT
+SOAPAction:
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P the default action of WS-Addressing
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop:Shipments:getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P the action parameter
+POST /shop
+Content-Type: $CT; charset=utf-8; action="urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P every carrier names the operation
+POST /shop
+Content-Type: $CT; action="urn:shop:Shipments:getShipment"
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:a="http://www.w3.org/2005/08/addressing">
+  <s:Header><a:Action s:mustUnderstand="1"> urn:shop/getShipment
+  </a:Action></s:Header>
+  <s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>
+</s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P wsa:Action of the submission of 2004
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing">
+  <s:Header><a:Action>urn:shop/getShipment</a:Action></s:Header>
+  <s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>
+</s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P wsa:Action of the submission of 2004/03, with an attribute of its namespace
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:a="http://schemas.xmlsoap.org/ws/2004/03/addressing">
+  <s:Header><a:Action s:mustUnderstand="1">urn:shop/getShipment</a:Action><t:ctx a:x="1"><t:user>u</t:user></t:ctx></s:Header>
+  <s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>
+</s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P the action chooses among the operations of one element
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/fetchShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Archive/fetchShipment
+
+=== P an action of WS-Addressing Metadata
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop:list"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:listShipments><t:from>2026-12-28</t:from><t:note xsi:nil="true" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"/></t:listShipments></s:Body></s:Envelope>
+--- pass @ Shipments/listShipments
+
+=== P wsse:Security with mustUnderstand="1" (criterion 7)
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd">
+  <s:Header>
+    <wsse:Security s:mustUnderstand="1"><wsu:Timestamp wsu:Id="TS-1"><wsu:Created>2026-12-28T10:00:00Z</wsu:Created></wsu:Timestamp></wsse:Security>
+  </s:Header>
+  <s:Body wsu:Id="Body-1"><t:getShipment wsu:Id="P-1"><t:id>A1</t:id></t:getShipment></s:Body>
+</s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P [11] mustUnderstand="true" on an undeclared block of SOAP 1.1
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">
+  <s:Header><wsse:Security s:mustUnderstand="true"/></s:Header>
+  <s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>
+</s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P a declared header block with mustUnderstand="1" (criterion 7)
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop">
+  <s:Header><t:ctx s:mustUnderstand="1" s:encodingStyle="urn:x"><t:user>u</t:user></t:ctx></s:Header>
+  <s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>
+</s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P comments and white space in Body before its element
+POST /shop
+Content-Type: $CT
+
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a comment before the root -->
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop">
+  <s:Body>
+    <!-- a comment -->
+    <t:getShipment><t:id><![CDATA[A1]]></t:id><!-- in --></t:getShipment>
+  </s:Body>
+</s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P a UTF-8 byte order mark
+POST /shop
+Content-Type: $CT; charset=utf-8
+
+${hex:EFBBBF}<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P an empty Body with the action of an operation without parts
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/ping"
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- pass @ Shipments/ping
+
+=== P Content-Encoding identity, in any case
+POST /shop
+Content-Type: $CT
+Content-Encoding: identity
+Content-Encoding:  IDENTITY
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P a quoted charset in any case, and a ";" at the end
+POST /shop
+Content-Type: $CT ; charset="UTF-8" ;
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P [11] a media type in another case
+POST /shop
+Content-Type: TEXT/XML
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P [12] an unqualified header block passes in SOAP 1.2 (O60)
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header><h/></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P [12] mustUnderstand="true" on a declared block of SOAP 1.2
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header><t:ctx s:mustUnderstand="true" s:role="urn:r" s:relay="1"><t:user>u</t:user></t:ctx></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P a text of 210 KiB split by comments, which pass 2 reads as one
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:listShipments><t:from>2026-12-28</t:from><t:note>${71680*a}<!-- c -->${71680*b}<!-- c -->${71680*c}</t:note></t:listShipments></s:Body></s:Envelope>
+--- pass @ Shipments/listShipments
+
+=== P a start tag of 70 KiB in an undeclared header block
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:x="urn:x"><s:Header><x:h x:a="${71680*a}"/></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P 1,024 attributes removed from header blocks
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:x="urn:x"><s:Header>${1024*<x:h s:mustUnderstand="1"/>}</s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P 16 values of type ID in a document without identity
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:x="urn:x" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Header>${16*<x:h xsi:type="xs:ID">v%d</x:h>}</s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P an XInclude in an undeclared header block reads no file (criterion 9)
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:x="urn:x" xmlns:xi="http://www.w3.org/2001/XInclude"><s:Header><x:h><xi:include href="svc.wsdl" parse="text"/></x:h></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P an xsi:type of another namespace reads no file (criterion 9)
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:x="urn:x" xmlns:o="svc.wsdl" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Header><x:h xsi:type="o:T"/></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header: type @ Shipments/getShipment
+
+# The HTTP stage.
+
+=== O5 Content-Encoding gzip
+POST /shop
+Content-Type: $CT
+Content-Encoding: gzip
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Encoding: unsupported
+
+=== O5 identity and then gzip
+POST /shop
+Content-Type: $CT
+Content-Encoding: identity
+Content-Encoding: gzip
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Encoding: unsupported
+
+=== O5 gzip and then identity
+POST /shop
+Content-Type: $CT
+Content-Encoding: gzip
+Content-Encoding: identity
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Encoding: unsupported
+
+=== O5 two encodings on one line
+POST /shop
+Content-Type: $CT
+Content-Encoding: identity, identity
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Encoding: unsupported
+
+=== O6 no Content-Type
+POST /shop
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: required
+
+=== O7 Content-Type on two lines
+POST /shop
+Content-Type: $CT
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: repeated
+
+=== O8 two media types joined
+POST /shop
+Content-Type: $CT; charset=utf-8,$CT
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O8 a parameter twice, in another case
+POST /shop
+Content-Type: $CT; action="urn:a"; ACTION="urn:b"
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O8 an unquoted action with a colon
+POST /shop
+Content-Type: $CT; action=urn:shop/getShipment
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O8 white space around "="
+POST /shop
+Content-Type: $CT; charset = utf-8
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O8 a quoted pair other than \" and \\
+POST /shop
+Content-Type: $CT; action="urn:\a"
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O8 an unclosed quoted string
+POST /shop
+Content-Type: $CT; action="urn:a
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O8 no subtype
+POST /shop
+Content-Type: text
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O9 an encoded action that Go would read in place of action
+POST /shop
+Content-Type: $CT; action="urn:shop/getShipment"; action*=utf-8''urn%3Ashop%2Fping
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: encodedParameter
+
+=== O9 a continuation of an encoded parameter
+POST /shop
+Content-Type: $CT; action*0="urn:"; action*1="x"
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: encodedParameter
+
+=== O10 an encoded parameter on the header of an MTOM request
+POST /shop
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start*=utf-8''%3Croot%3E
+
+--b
+--- attachment_invalid 400 header Content-Type: encodedParameter
+
+=== O11 application/xml
+POST /shop
+Content-Type: application/xml
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: unsupported
+
+# Axis2 reads a POST as REST if its raw Content-Type holds
+# application/xml, application/x-www-form-urlencoded or multipart/form-data,
+# and then takes the operation from the target (decided, Andreas,
+# 2026-12-29).
+=== O11 application/xml in an action, with a query that names another operation
+POST /axis2/services/Shipments?x=Shipments/ping
+Content-Type: $CT; action="application/xml"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: unsupported
+
+=== O11 application/x-www-form-urlencoded in another case
+POST /shop
+Content-Type: $CT; action="urn:Application/X-WWW-Form-Urlencoded"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: unsupported
+
+=== O11 multipart/form-data next to the charset
+POST /shop
+Content-Type: $CT; charset=utf-8; action="multipart/form-data"
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: unsupported
+
+=== O11 text/plain
+POST /shop
+Content-Type: text/plain; charset=utf-8
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: unsupported
+
+=== O12 xaction, which CXF reads as the action
+POST /shop
+Content-Type: $CT; xaction="urn:shop/ping"
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: parameter
+
+=== O12 a parameter of MTOM on a plain message
+POST /shop
+Content-Type: $CT; boundary=b
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: parameter
+
+=== O12 action= inside the value of another parameter
+POST /shop
+Content-Type: $CT; charset="utf-8;action=urn:shop/ping"
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: parameter
+
+=== O12 action = with white space inside a value
+POST /shop
+Content-Type: $CT; action="urn:a"; charset="utf-8 Action =y"
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: parameter
+
+=== O12 action= in the value of the action
+POST /shop
+Content-Type: $CT; action="action=urn:shop/ping"
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: parameter
+
+=== O12 a parameter outside the set on an MTOM request
+POST /shop
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; charset=utf-8
+
+--b
+--- media_type_unsupported 415 header Content-Type: parameter
+
+=== O12 action= in start-info outside its action parameter
+POST /shop
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="application/soap+xml; charset=\"action=x\""
+
+--b
+--- media_type_unsupported 415 header Content-Type: parameter
+
+=== O13 a charset other than UTF-8
+POST /shop
+Content-Type: $CT; charset=iso-8859-1
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== O13 a byte beyond ASCII without a charset
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><!-- ${hex:E282AC} --><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== O13 a UTF-8 byte order mark without a charset
+POST /shop
+Content-Type: $CT
+
+${hex:EFBBBF}<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== P a byte beyond ASCII with the value of the charset in another case
+POST /shop
+Content-Type: $CT; charset="Utf-8"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><!-- ${hex:E282AC} --><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+# The name charset must be lower case, and every charset= of the header
+# must name UTF-8, in any case and inside any value (decided, Andreas,
+# 2026-12-28). CXF takes the first charset= of the raw header.
+=== O13 a byte beyond ASCII with the name of the charset in another case
+POST /shop
+Content-Type: $CT; CharSet="UTF-8"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><!-- ${hex:E282AC} --><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== O13 the name of the charset in upper case, in a body of ASCII
+POST /shop
+Content-Type: $CT; CHARSET=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== O13 charset= in the action, before the charset
+POST /shop
+Content-Type: $CT; action="urn:a;charset=JIS"; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== O13 CHARSET= in the action
+POST /shop
+Content-Type: $CT; action="urn:a;CHARSET=JIS"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== O50 charset= that names UTF-8 in an action passes the rules of the media type
+POST /shop
+Content-Type: $CT; action="urn:a;charset=utf-8"; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 header Content-Type: action
+
+=== O13 a charset of start-info other than UTF-8
+POST /shop
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="application/soap+xml; charset=utf-16"
+
+--b
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== O15 SOAPAction on two lines
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 header SOAPAction: repeated
+
+=== O16 an empty body
+POST /shop
+Content-Type: $CT
+
+--- request_invalid 400 /Envelope: required
+
+# The XML reader of pass 1. What it refuses has no place.
+
+=== O33 not well-formed
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body></s:Envelope>
+--- request_invalid 400 syntax
+
+=== O33 a second root
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope><s:Envelope xmlns:s="$NS"/>
+--- request_invalid 400 syntax @ Shipments/getShipment
+
+=== O33 text after the root
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>x
+--- request_invalid 400 syntax @ Shipments/getShipment
+
+=== O33 an unbound prefix
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><u:getShipment/></s:Body></s:Envelope>
+--- request_invalid 400 syntax
+
+=== O33 a duplicate attribute
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:a="urn:x" xmlns:b="urn:x"><s:Body a:x="1" b:x="2"/></s:Envelope>
+--- request_invalid 400 syntax
+
+=== O33 invalid UTF-8
+POST /shop
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A${hex:FF}</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 syntax @ Shipments/getShipment
+
+=== O34 a DOCTYPE (criterion 9)
+POST /shop
+Content-Type: $CT
+
+<!DOCTYPE s:Envelope SYSTEM "file:///etc/passwd"><s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- request_invalid 400 doctype
+
+=== O34 a DOCTYPE with an entity
+POST /shop
+Content-Type: $CT
+
+<?xml version="1.0"?>
+<!DOCTYPE e [<!ENTITY x SYSTEM "http://example.com/">]><s:Envelope xmlns:s="$NS"><s:Body>&x;</s:Body></s:Envelope>
+--- request_invalid 400 doctype
+
+=== O35 an undeclared entity
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>&x;</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 entity @ Shipments/getShipment
+
+=== O36 another encoding in the declaration
+POST /shop
+Content-Type: $CT
+
+<?xml version="1.0" encoding="ISO-8859-1"?><s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- request_invalid 400 encoding
+
+=== O36 a UTF-16 byte order mark
+POST /shop
+Content-Type: $CT; charset=utf-8
+
+${hex:FFFE}<s:Envelope/>
+--- request_invalid 400 encoding
+
+=== O37 XML 1.1
+POST /shop
+Content-Type: $CT
+
+<?xml version="1.1"?><s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- request_invalid 400 xmlVersion
+
+=== O38 nesting above 100
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment>${98*<t:x>}${98*</t:x>}</t:getShipment></s:Body></s:Envelope>
+--- request_too_complex 400 depth @ Shipments/getShipment
+
+=== O39 more than 256 attributes
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment ${257*a%d="1" }><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_too_complex 400 attributes
+
+=== P 256 attributes pass the reader and fail the schema
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment ${256*a%d="1" }><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment: attribute @ Shipments/getShipment
+
+# The rules of pass 1.
+
+=== O41 a namespace declaration above 64 KiB on a header block
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header><x:h xmlns:x="urn:${65536*a}"/></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_too_complex 400 /Envelope/Header: scope
+
+=== O41 element names of the open elements above 64 KiB
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment>${33*<t:${2000*n}>}${33*</t:${2000*n}>}</t:getShipment></s:Body></s:Envelope>
+--- request_too_complex 400 /Envelope/Body/getShipment: scope @ Shipments/getShipment
+
+=== P names and declarations of closed elements do not add up
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header>${40*<x:h xmlns:x="urn:${2000*a}"/>}</s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== O42 a processing instruction in Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><?php x?><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body: processingInstruction
+
+=== O42 a processing instruction in an undeclared element
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:x="urn:x"><s:Header><x:h><?pi?></x:h></s:Header><s:Body/></s:Envelope>
+--- request_invalid 400 /Envelope/Header: processingInstruction
+
+=== O42 a processing instruction before the root
+POST /shop
+Content-Type: $CT
+
+<?xml version="1.0"?><?xml-stylesheet href="x"?><s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- request_invalid 400 /: processingInstruction
+
+=== O43 a root that is not Envelope
+POST /shop
+Content-Type: $CT
+
+<t:getShipment xmlns:t="urn:shop"><t:id>A1</t:id></t:getShipment>
+--- request_invalid 400 /: root
+
+=== O43 Body as the root
+POST /shop
+Content-Type: $CT
+
+<s:Body xmlns:s="$NS"/>
+--- request_invalid 400 /: root
+
+=== O43 Envelope in no namespace
+POST /shop
+Content-Type: $CT
+
+<Envelope><Body/></Envelope>
+--- request_invalid 400 /: root
+
+=== O44 an Envelope of the other version
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$OTHERNS"><s:Body/></s:Envelope>
+--- media_type_unsupported 415 /Envelope: version
+
+=== O45 no Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Header/></s:Envelope>
+--- request_invalid 400 /Envelope/Body: required
+
+=== O45 Body in another namespace
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><b:Body xmlns:b="urn:x"/></s:Envelope>
+--- request_invalid 400 /Envelope/Body: required
+
+=== O46 an encrypted Body
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS"><s:Body><xenc:EncryptedData xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"/></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body: encrypted
+
+# Encrypted header blocks are refused (decided, Andreas, 2026-12-28): WSS4J
+# puts the decrypted block in the place of such a block before the service
+# reads it.
+=== O46 an encrypted header block of WS-Security 1.1
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd" xmlns:wsse11="http://docs.oasis-open.org/wss/oasis-wss-wssecurity-secext-1.1.xsd" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#">
+  <s:Header>
+    <wsse:Security s:mustUnderstand="1"><xenc:EncryptedKey Id="EK-1"><xenc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p"/><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData><xenc:ReferenceList><xenc:DataReference URI="#ED-1"/></xenc:ReferenceList></xenc:EncryptedKey></wsse:Security>
+    <wsse11:EncryptedHeader wsu:Id="EH-1"><xenc:EncryptedData Id="ED-1" Type="http://www.w3.org/2001/04/xmlenc#Element"><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData></wsse11:EncryptedHeader>
+  </s:Header>
+  <s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>
+</s:Envelope>
+--- request_invalid 400 /Envelope/Header: encrypted
+
+=== O46 xenc:EncryptedData as a header block, after a plain one
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"><s:Header><t:ctx><t:user>u</t:user></t:ctx><xenc:EncryptedData Type="http://www.w3.org/2001/04/xmlenc#Element"><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header: encrypted
+
+=== P encrypted parts inside wsse:Security
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd" xmlns:wsse11="http://docs.oasis-open.org/wss/oasis-wss-wssecurity-secext-1.1.xsd" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#">
+  <s:Header>
+    <wsse:Security s:mustUnderstand="1"><xenc:EncryptedKey Id="EK-1"><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedKey><xenc:EncryptedData Id="ED-1"><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData><wsse11:EncryptedHeader><xenc:EncryptedData/></wsse11:EncryptedHeader></wsse:Security>
+  </s:Header>
+  <s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>
+</s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== O47 an element in Body of no operation
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:deleteShipment/></s:Body></s:Envelope>
+--- operation_not_found 400 -
+
+=== O47 the element of an operation in another namespace
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><getShipment><id>A1</id></getShipment></s:Body></s:Envelope>
+--- operation_not_found 400 -
+
+=== O47 a header block in Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:ctx><t:user>u</t:user></t:ctx></s:Body></s:Envelope>
+--- operation_not_found 400 -
+
+=== O47 a nested Envelope in Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body><s:Envelope><s:Body/></s:Envelope></s:Body></s:Envelope>
+--- operation_not_found 400 -
+
+=== O48 an empty Body with the action of an operation with parts
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- request_invalid 400 /Envelope/Body: required
+
+=== O49 an empty Body without an action
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body> <!-- nothing --> </s:Body></s:Envelope>
+--- operation_not_found 400 -
+
+=== O50 the SOAPAction of another operation (criterion 6)
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/ping"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 header SOAPAction: action
+
+=== O50 a SOAPAction that names no operation
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/nothing"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 header SOAPAction: action
+
+=== O50 a SOAPAction in single quotes
+POST /shop
+Content-Type: $CT
+SOAPAction: 'urn:shop/getShipment'
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 header SOAPAction: action
+
+=== O50 two SOAPAction values that a proxy joined
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment","urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 header SOAPAction: action
+
+=== O50 an action parameter of another operation
+POST /shop
+Content-Type: $CT; action="urn:shop/ping"
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 header Content-Type: action
+
+=== O50 a wsa:Action of another operation
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:a="http://www.w3.org/2005/08/addressing"><s:Header><a:Action>urn:shop/ping</a:Action></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 /Envelope/Header/Action: action
+
+=== O50 a wsa:Action of 2004/03 of another operation, without SOAPAction
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header><w:Action xmlns:w="http://schemas.xmlsoap.org/ws/2004/03/addressing">urn:shop/ping</w:Action></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 /Envelope/Header/Action: action
+
+=== O50 a wsa:Action of 2004/03 of another operation, with an empty SOAPAction
+POST /shop
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header><w:Action xmlns:w="http://schemas.xmlsoap.org/ws/2004/03/addressing">urn:shop/ping</w:Action></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 /Envelope/Header/Action: action
+
+=== O50 actions of two operations that share the element
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/fetchShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:a="http://www.w3.org/2005/08/addressing"><s:Header><a:Action>urn:shop/getShipment</a:Action></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 /Envelope/Header/Action: action
+
+=== O50 a path that names another operation, with an empty SOAPAction
+POST /services/Shipments/ping
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 a path that names an operation of another portType
+POST /services/Shipments/fetchShipment
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 a path that names an operation, with a query
+POST /services/Shipments/ping?x=1
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 a path whose operation Axis2 reads before a trailing slash
+POST /services/Shipments/ping/
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 a segment before the one of the body's operation
+POST /ping/getShipment
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 a segment after the name of an endpoint of Axis2
+POST /services/Shipments.ShipmentsHttpSoap11Endpoint/ping/x
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 a piece of the path that is the wsam:Action of another operation
+POST /axis2/services/Shipments/urn:shop:list
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 a piece of the path that is the default action of another operation
+POST /axis2/services/Shipments/urn:shop:Shipments:ping
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 a third piece after the name and the default action of the body's operation
+POST /getShipment/urn:shop:Shipments:getShipment/x/Shipments/listShipments
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 a query that names another operation: Axis2 reads it for REST
+POST /axis2/services/Shipments?x=Shipments/ping
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 a piece after a second "?"
+POST /shop?x=1?ping
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+# A piece names an operation also by the name of its input or output
+# message, and by the text after each "." in it (decided, Andreas,
+# 2026-12-29): Axis2 maps the message names of an operation it builds from
+# code to the operation, and it takes the operation from the text after
+# "<service>.".
+=== O50 a piece of the path that is the message of another operation
+POST /axis2/services/Shipments/ListShipments
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 another operation after the name of the service and a "."
+POST /axis2/services/Shipments.ShipmentsHttpSoap11Endpoint/Shipments.listShipments
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== P a message that two operations of the element share names both
+POST /axis2/services/Shipments/GetShipment
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P the operation of the body after the name of the service and a "."
+POST /axis2/services/Shipments.ShipmentsHttpSoap11Endpoint/Shipments.getShipment
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P a piece of the path that is the default action of the body's operation
+POST /axis2/services/Shipments/urn:shop:Shipments:getShipment
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P a piece that is the default action of one of the operations of the element chooses it
+POST /axis2/services/Archive/urn:shop:Archive:fetchShipment
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Archive/fetchShipment
+
+=== P a path that names the operation of the body
+POST /services/Shipments/getShipment
+Content-Type: $CT
+SOAPAction: ""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P a path that names one of the operations of the element chooses it
+POST /services/Archive/fetchShipment
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Archive/fetchShipment
+
+=== P a path whose segments name no operation
+POST /services/Shipments/deleteAll/ping;jsessionid=1
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== P a path that names an operation in another case names none
+POST /services/Shipments/Ping
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== O50 an empty Body and a path that names an operation without parts
+POST /services/Shipments/ping
+Content-Type: $CT
+SOAPAction: "urn:shop/status"
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- action_mismatch 400 path: action
+
+=== O50 an empty Body with an action of no operation
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/nothing"
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- action_mismatch 400 header SOAPAction: action
+
+=== O51 wsa:Action twice
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:a="http://www.w3.org/2005/08/addressing" xmlns:b="http://schemas.xmlsoap.org/ws/2004/08/addressing"><s:Header><a:Action>urn:shop/getShipment</a:Action><b:Action>urn:shop/getShipment</b:Action></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header: repeated
+
+=== O51 wsa:Action with a child element
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:a="http://www.w3.org/2005/08/addressing"><s:Header><a:Action>urn:shop/<b/>getShipment</a:Action></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header/Action: content
+
+=== O52 1,025 attributes removed from header blocks
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:x="urn:x"><s:Header>${1025*<x:h s:mustUnderstand="1"/>}</s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_too_complex 400 /Envelope/Header: attributes
+
+=== O57 xsi:schemaLocation on the element in Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Body><t:getShipment xsi:schemaLocation="urn:shop svc.wsdl"><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment: schemaLocation @ Shipments/getShipment
+
+=== O57 xsi:noNamespaceSchemaLocation on Envelope
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="x.xsd"><s:Body/></s:Envelope>
+--- request_invalid 400 /Envelope: schemaLocation
+
+=== O57 xsi:schemaLocation in an undeclared header block
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:x="urn:x" xmlns:i="http://www.w3.org/2001/XMLSchema-instance"><s:Header><x:h><x:g i:schemaLocation="urn:x x.xsd"/></x:h></s:Header><s:Body/></s:Envelope>
+--- request_invalid 400 /Envelope/Header: schemaLocation
+
+# The schemas: pass 2.
+
+=== O58 a second element in Body (criterion 6)
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment><t:getShipment><t:id>A2</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body: element @ Shipments/getShipment
+
+=== O59 an element after Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><t:ctx><t:user>u</t:user></t:ctx></s:Envelope>
+--- request_invalid 400 /Envelope: element @ Shipments/getShipment
+
+=== O59 a second Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><s:Body/></s:Envelope>
+--- request_invalid 400 /Envelope: element @ Shipments/getShipment
+
+=== O59 a Header after Body, with a wsa:Action that pass 1 does not compare
+POST /shop
+Content-Type: $CT
+SOAPAction: "urn:shop/getShipment"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:a="http://www.w3.org/2005/08/addressing"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><s:Header><a:Action>urn:shop/ping</a:Action></s:Header></s:Envelope>
+--- request_invalid 400 /Envelope: element @ Shipments/getShipment
+
+=== O60 [11] an unqualified header block
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header><h/></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header: element @ Shipments/getShipment
+
+=== O60 [11] a header block in the envelope namespace
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header><s:Body/></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header: element @ Shipments/getShipment
+
+=== O61 a declared header block with wrong content (criterion 7)
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header><t:ctx s:mustUnderstand="1"><t:name>u</t:name></t:ctx></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header/ctx: element @ Shipments/getShipment
+
+=== O61 a declared header block without its content
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header><t:ctx/></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header/ctx: content @ Shipments/getShipment
+
+=== O62 a value above maxLength (criterion 6)
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1234567890</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment/id: facet @ Shipments/getShipment
+
+=== O62 a value against the pattern
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>a1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment/id: facet @ Shipments/getShipment
+
+=== O62 a value outside the enumeration
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id><t:carrier>FedEx</t:carrier></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment/carrier: facet @ Shipments/getShipment
+
+=== O62 a lexical form that is no decimal
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id><t:weight>1,5</t:weight></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment/weight: facet @ Shipments/getShipment
+
+=== O62 an attribute value
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment priority="high"><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment: facet @ Shipments/getShipment
+
+=== O63 an unexpected child
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id><t:secret>x</t:secret></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment: element @ Shipments/getShipment
+
+=== O63 a missing child
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment/></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment: content @ Shipments/getShipment
+
+=== O64 an undeclared attribute
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment secret="1"><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment: attribute @ Shipments/getShipment
+
+=== O64 an undeclared Id without a namespace on the element in Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment Id="body"><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment: attribute @ Shipments/getShipment
+
+=== O64 an undeclared Id of another namespace than wsu on the element in Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:u="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.1.xsd"><s:Body><t:getShipment u:Id="body"><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment: attribute @ Shipments/getShipment
+
+=== O65 text in element-only content
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment>text<t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment: text @ Shipments/getShipment
+
+=== O66 an unknown xsi:type
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Body><t:getShipment><t:id xsi:type="t:Nothing">A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment/id: type @ Shipments/getShipment
+
+=== O67 xsi:nil on an element that is not nillable
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Body><t:getShipment><t:id xsi:nil="true"/></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment/id: nil @ Shipments/getShipment
+
+=== O68 two equal values of type ID in a document without identity
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:x="urn:x" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Header><x:h xsi:type="xs:ID">v</x:h><x:h xsi:type="xs:ID">v</x:h></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header: type @ Shipments/getShipment
+
+=== O69 17 values of type ID in a document without identity
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:x="urn:x" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Header>${17*<x:h xsi:type="xs:ID">v%d</x:h>}</s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- request_too_complex 400 /Envelope/Header: limit @ Shipments/getShipment

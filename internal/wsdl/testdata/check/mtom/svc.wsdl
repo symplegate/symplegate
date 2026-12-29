@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Uploads: document/literal over SOAP 1.1 and 1.2, with binary content
+     as JAX-WS writes it for MTOM. data holds at most 10 bytes, blob any
+     number of bytes, note is a string, count a number. -->
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:xmime="http://www.w3.org/2005/05/xmlmime"
+    xmlns:tns="urn:up" targetNamespace="urn:up">
+  <types>
+    <xs:schema targetNamespace="urn:up" elementFormDefault="qualified">
+      <xs:import namespace="http://www.w3.org/2005/05/xmlmime"/>
+      <xs:element name="upload">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="name" type="xs:string"/>
+            <xs:element name="data" type="tns:Small" minOccurs="0"/>
+            <xs:element name="blob" type="xmime:base64Binary" minOccurs="0" maxOccurs="unbounded"
+                xmime:expectedContentTypes="application/octet-stream"/>
+            <xs:element name="note" type="xs:string" minOccurs="0"/>
+            <xs:element name="count" type="xs:int" minOccurs="0"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:simpleType name="Small">
+        <xs:restriction base="xs:base64Binary"><xs:maxLength value="10"/></xs:restriction>
+      </xs:simpleType>
+      <xs:element name="scan">
+        <xs:complexType><xs:sequence><xs:element name="data" type="xs:base64Binary"/></xs:sequence></xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </types>
+  <message name="Upload"><part name="body" element="tns:upload"/></message>
+  <message name="Scan"><part name="body" element="tns:scan"/></message>
+  <portType name="Uploads">
+    <operation name="upload"><input message="tns:Upload"/></operation>
+    <operation name="scan"><input message="tns:Scan"/></operation>
+  </portType>
+  <binding name="UploadsSoap" type="tns:Uploads">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="upload"><soap:operation soapAction="urn:up/upload"/><input><soap:body use="literal"/></input></operation>
+    <operation name="scan"><soap:operation soapAction="urn:up/scan"/><input><soap:body use="literal"/></input></operation>
+  </binding>
+  <binding name="UploadsSoap12" type="tns:Uploads">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="upload"><soap12:operation soapAction="urn:up/upload"/><input><soap12:body use="literal"/></input></operation>
+    <operation name="scan"><soap12:operation soapAction="urn:up/scan"/><input><soap12:body use="literal"/></input></operation>
+  </binding>
+  <service name="UploadService">
+    <port name="UploadsSoap" binding="tns:UploadsSoap"><soap:address location="http://backend.internal/up"/></port>
+  </service>
+</definitions>

@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shaped like the WSDL of an SAP NetWeaver ABAP service from an RFC
+     function module: sidl, wsp:UsingPolicy with wsdl:required, policies of
+     SAP features, rfc types and soapAction per operation. Written by hand
+     for the tests of internal/wsdl. -->
+<wsdl:definitions targetNamespace="urn:sap-com:document:sap:rfc:functions" xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:http="http://schemas.xmlsoap.org/wsdl/http/" xmlns:mime="http://schemas.xmlsoap.org/wsdl/mime/" xmlns:tns="urn:sap-com:document:sap:rfc:functions" xmlns:wsoap12="http://schemas.xmlsoap.org/wsdl/soap12/" xmlns:wsp="http://schemas.xmlsoap.org/ws/2004/09/policy" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd">
+ <wsdl:documentation>
+  <sidl:sidl xmlns:sidl="http://www.sap.com/2007/03/sidl"/>
+ </wsdl:documentation>
+ <wsp:UsingPolicy wsdl:required="true"/>
+ <wsp:Policy wsu:Id="BN__ZSHIPMENT_GET">
+  <wsp:ExactlyOne>
+   <wsp:All>
+    <sapattahnd:Enabled xmlns:sapattahnd="http://www.sap.com/710/features/attachment/">false</sapattahnd:Enabled>
+    <saptrnbnd:OptimizedMimeSerialization xmlns:saptrnbnd="http://schemas.xmlsoap.org/ws/2004/09/policy/optimizedmimeserialization" wsp:Optional="true"/>
+    <wsaw:UsingAddressing xmlns:wsaw="http://www.w3.org/2006/05/addressing/wsdl" wsp:Optional="true"/>
+    <wsp:All xmlns:wsp="http://schemas.xmlsoap.org/ws/2004/09/policy">
+     <sp:TransportBinding xmlns:sp="http://docs.oasis-open.org/ws-sx/ws-securitypolicy/200702" xmlns:sapsp="http://www.sap.com/webas/630/soap/features/security/policy" xmlns:wsa="http://www.w3.org/2005/08/addressing" xmlns:wst="http://docs.oasis-open.org/ws-sx/ws-trust/200512" xmlns:wsu="http://schemas.xmlsoap.org/ws/2002/07/utility" xmlns:wsx="http://schemas.xmlsoap.org/ws/2004/09/mex">
+      <wsp:Policy>
+       <sp:TransportToken>
+        <wsp:Policy>
+         <sp:HttpsToken>
+          <wsp:Policy>
+           <sp:HttpBasicAuthentication/>
+          </wsp:Policy>
+         </sp:HttpsToken>
+        </wsp:Policy>
+       </sp:TransportToken>
+       <sp:AlgorithmSuite>
+        <wsp:Policy>
+         <sp:Basic128Rsa15/>
+        </wsp:Policy>
+       </sp:AlgorithmSuite>
+       <sp:Layout>
+        <wsp:Policy>
+         <sp:Strict/>
+        </wsp:Policy>
+       </sp:Layout>
+      </wsp:Policy>
+     </sp:TransportBinding>
+    </wsp:All>
+   </wsp:All>
+  </wsp:ExactlyOne>
+ </wsp:Policy>
+ <wsp:Policy wsu:Id="IF__ZSHIPMENT_GET">
+  <wsp:ExactlyOne>
+   <wsp:All>
+    <sapsession:Session xmlns:sapsession="http://www.sap.com/webas/630/soap/features/session/">
+     <sapsession:enableSession>false</sapsession:enableSession>
+    </sapsession:Session>
+    <sapcentraladmin:CentralAdministration xmlns:sapcentraladmin="http://www.sap.com/webas/700/soap/features/CentralAdministration/" wsp:Optional="true"/>
+   </wsp:All>
+  </wsp:ExactlyOne>
+ </wsp:Policy>
+ <wsp:Policy wsu:Id="OP__ZSHIPMENT_GET">
+  <wsp:ExactlyOne>
+   <wsp:All>
+    <saptrhnw05:required xmlns:saptrhnw05="http://www.sap.com/NW05/soap/features/transaction/">no</saptrhnw05:required>
+    <sapcomhnd:enableCommit xmlns:sapcomhnd="http://www.sap.com/NW05/soap/features/commit/">false</sapcomhnd:enableCommit>
+    <sapblock:enableBlocking xmlns:sapblock="http://www.sap.com/NW05/soap/features/blocking/">true</sapblock:enableBlocking>
+    <saprmnw05:enableWSRM xmlns:saprmnw05="http://www.sap.com/NW05/soap/features/wsrm/">false</saprmnw05:enableWSRM>
+   </wsp:All>
+  </wsp:ExactlyOne>
+ </wsp:Policy>
+ <wsdl:types>
+  <xsd:schema attributeFormDefault="qualified" targetNamespace="urn:sap-com:document:sap:rfc:functions" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+   <xsd:simpleType name="char10">
+    <xsd:restriction base="xsd:string">
+     <xsd:maxLength value="10"/>
+    </xsd:restriction>
+   </xsd:simpleType>
+   <xsd:simpleType name="char40">
+    <xsd:restriction base="xsd:string">
+     <xsd:maxLength value="40"/>
+    </xsd:restriction>
+   </xsd:simpleType>
+   <xsd:simpleType name="date10">
+    <xsd:restriction base="xsd:string">
+     <xsd:maxLength value="10"/>
+     <xsd:pattern value="\d\d\d\d-\d\d-\d\d"/>
+    </xsd:restriction>
+   </xsd:simpleType>
+   <xsd:simpleType name="quantum13.3">
+    <xsd:restriction base="xsd:decimal">
+     <xsd:totalDigits value="13"/>
+     <xsd:fractionDigits value="3"/>
+    </xsd:restriction>
+   </xsd:simpleType>
+   <xsd:complexType name="ZSHIPMENT">
+    <xsd:sequence>
+     <xsd:element name="VBELN" type="tns:char10"/>
+     <xsd:element name="ERDAT" type="tns:date10"/>
+     <xsd:element name="NAME1" type="tns:char40"/>
+     <xsd:element name="BRGEW" type="tns:quantum13.3"/>
+    </xsd:sequence>
+   </xsd:complexType>
+   <xsd:complexType name="BAPIRET2">
+    <xsd:sequence>
+     <xsd:element name="TYPE" type="tns:char10"/>
+     <xsd:element name="MESSAGE" type="tns:char40"/>
+    </xsd:sequence>
+   </xsd:complexType>
+   <xsd:element name="ZSHIPMENT_GET">
+    <xsd:complexType>
+     <xsd:sequence>
+      <xsd:element name="IV_VBELN" type="tns:char10"/>
+      <xsd:element name="IV_LANGU" type="tns:char10" minOccurs="0"/>
+     </xsd:sequence>
+    </xsd:complexType>
+   </xsd:element>
+   <xsd:element name="ZSHIPMENT_GETResponse">
+    <xsd:complexType>
+     <xsd:sequence>
+      <xsd:element name="ES_SHIPMENT" type="tns:ZSHIPMENT"/>
+      <xsd:element name="ES_RETURN" type="tns:BAPIRET2"/>
+     </xsd:sequence>
+    </xsd:complexType>
+   </xsd:element>
+  </xsd:schema>
+ </wsdl:types>
+ <wsdl:message name="ZSHIPMENT_GET">
+  <wsdl:part name="parameters" element="tns:ZSHIPMENT_GET"/>
+ </wsdl:message>
+ <wsdl:message name="ZSHIPMENT_GETResponse">
+  <wsdl:part name="parameter" element="tns:ZSHIPMENT_GETResponse"/>
+ </wsdl:message>
+ <wsdl:portType name="ZSHIPMENT_GET">
+  <wsp:Policy>
+   <wsp:PolicyReference URI="#IF__ZSHIPMENT_GET"/>
+  </wsp:Policy>
+  <wsdl:operation name="ZSHIPMENT_GET">
+   <wsp:Policy>
+    <wsp:PolicyReference URI="#OP__ZSHIPMENT_GET"/>
+   </wsp:Policy>
+   <wsdl:input message="tns:ZSHIPMENT_GET"/>
+   <wsdl:output message="tns:ZSHIPMENT_GETResponse"/>
+  </wsdl:operation>
+ </wsdl:portType>
+ <wsdl:binding name="ZSHIPMENT_GET" type="tns:ZSHIPMENT_GET">
+  <wsp:Policy>
+   <wsp:PolicyReference URI="#BN__ZSHIPMENT_GET"/>
+  </wsp:Policy>
+  <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+  <wsdl:operation name="ZSHIPMENT_GET">
+   <soap:operation soapAction="urn:sap-com:document:sap:rfc:functions:ZSHIPMENT_GET:ZSHIPMENT_GETRequest" style="document"/>
+   <wsdl:input>
+    <soap:body use="literal"/>
+   </wsdl:input>
+   <wsdl:output>
+    <soap:body use="literal"/>
+   </wsdl:output>
+  </wsdl:operation>
+ </wsdl:binding>
+ <wsdl:binding name="ZSHIPMENT_GET_soap12" type="tns:ZSHIPMENT_GET">
+  <wsp:Policy>
+   <wsp:PolicyReference URI="#BN__ZSHIPMENT_GET_soap12"/>
+  </wsp:Policy>
+  <wsoap12:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+  <wsdl:operation name="ZSHIPMENT_GET">
+   <wsoap12:operation soapAction="urn:sap-com:document:sap:rfc:functions:ZSHIPMENT_GET:ZSHIPMENT_GETRequest" style="document"/>
+   <wsdl:input>
+    <wsoap12:body use="literal"/>
+   </wsdl:input>
+   <wsdl:output>
+    <wsoap12:body use="literal"/>
+   </wsdl:output>
+  </wsdl:operation>
+ </wsdl:binding>
+ <wsdl:service name="ZSHIPMENT_GET">
+  <wsdl:port name="ZSHIPMENT_GET" binding="tns:ZSHIPMENT_GET">
+   <soap:address location="http://sap.example.com:8000/sap/bc/srt/rfc/sap/zshipment_get/100/zshipment_get/zshipment_get"/>
+  </wsdl:port>
+  <wsdl:port name="ZSHIPMENT_GET_soap12" binding="tns:ZSHIPMENT_GET_soap12">
+   <wsoap12:address location="http://sap.example.com:8000/sap/bc/srt/rfc/sap/zshipment_get/100/zshipment_get/zshipment_get"/>
+  </wsdl:port>
+ </wsdl:service>
+</wsdl:definitions>

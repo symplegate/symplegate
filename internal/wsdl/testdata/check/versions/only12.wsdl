@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- One operation with body parts, bound for SOAP 1.2 only. -->
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:shop" targetNamespace="urn:shop">
+  <types>
+    <xs:schema targetNamespace="urn:shop" elementFormDefault="qualified">
+      <xs:element name="getShipment">
+        <xs:complexType><xs:sequence><xs:element name="id" type="xs:string"/></xs:sequence></xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </types>
+  <message name="GetShipment"><part name="body" element="tns:getShipment"/></message>
+  <portType name="Shipments"><operation name="getShipment"><input message="tns:GetShipment"/></operation></portType>
+  <binding name="ShipmentsSoap" type="tns:Shipments">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="getShipment"><soap12:operation soapAction="urn:shop/getShipment"/><input><soap12:body/></input></operation>
+  </binding>
+</definitions>

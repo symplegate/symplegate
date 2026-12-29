@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Shaped like the ?wsdl of a JAX-WS (Metro or CXF) service with
+     addressing: the schemas are separate files, faults and wsam:Action.
+     Written by hand for the tests of internal/wsdl. -->
+<definitions xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd" xmlns:wsp="http://www.w3.org/ns/ws-policy" xmlns:wsp1_2="http://schemas.xmlsoap.org/ws/2004/09/policy" xmlns:wsam="http://www.w3.org/2007/05/addressing/metadata" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tns="http://shipments.example.com/" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://schemas.xmlsoap.org/wsdl/" targetNamespace="http://shipments.example.com/" name="ShipmentService">
+  <wsp:Policy wsu:Id="ShipmentPortBinding_WSAM_Addressing_Policy">
+    <wsam:Addressing wsp:Optional="true">
+      <wsp:Policy/>
+    </wsam:Addressing>
+  </wsp:Policy>
+  <types>
+    <xsd:schema>
+      <xsd:import namespace="http://shipments.example.com/" schemaLocation="ShipmentService_schema1.xsd"/>
+    </xsd:schema>
+  </types>
+  <message name="getShipment">
+    <part name="parameters" element="tns:getShipment"/>
+  </message>
+  <message name="getShipmentResponse">
+    <part name="parameters" element="tns:getShipmentResponse"/>
+  </message>
+  <message name="ShipmentNotFoundException">
+    <part name="fault" element="tns:ShipmentNotFoundException"/>
+  </message>
+  <message name="cancelShipment">
+    <part name="parameters" element="tns:cancelShipment"/>
+  </message>
+  <portType name="Shipments">
+    <operation name="getShipment">
+      <input wsam:Action="http://shipments.example.com/Shipments/getShipmentRequest" message="tns:getShipment"/>
+      <output wsam:Action="http://shipments.example.com/Shipments/getShipmentResponse" message="tns:getShipmentResponse"/>
+      <fault message="tns:ShipmentNotFoundException" name="ShipmentNotFoundException" wsam:Action="http://shipments.example.com/Shipments/getShipment/Fault/ShipmentNotFoundException"/>
+    </operation>
+    <operation name="cancelShipment">
+      <input message="tns:cancelShipment"/>
+    </operation>
+  </portType>
+  <binding name="ShipmentPortBinding" type="tns:Shipments">
+    <wsp:PolicyReference URI="#ShipmentPortBinding_WSAM_Addressing_Policy"/>
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="getShipment">
+      <soap:operation soapAction=""/>
+      <input><soap:body use="literal"/></input>
+      <output><soap:body use="literal"/></output>
+      <fault name="ShipmentNotFoundException"><soap:fault name="ShipmentNotFoundException" use="literal"/></fault>
+    </operation>
+    <operation name="cancelShipment">
+      <soap:operation soapAction=""/>
+      <input><soap:body use="literal"/></input>
+    </operation>
+  </binding>
+  <service name="ShipmentService">
+    <port name="ShipmentPort" binding="tns:ShipmentPortBinding">
+      <soap:address location="http://shipments.example.com:8080/shipments/ShipmentService"/>
+    </port>
+  </service>
+</definitions>

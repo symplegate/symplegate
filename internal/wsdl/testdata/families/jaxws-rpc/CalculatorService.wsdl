@@ -1,0 +1,65 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Shaped like the ?wsdl of a JAX-WS service with
+     @SOAPBinding(style = RPC): parts with type=, a namespace on soap:body
+     and a schema for the bean types. Written by hand for the tests of
+     internal/wsdl. -->
+<definitions xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tns="http://calc.example.com/" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://schemas.xmlsoap.org/wsdl/" targetNamespace="http://calc.example.com/" name="CalculatorService">
+  <types>
+    <xsd:schema>
+      <xsd:import namespace="http://calc.example.com/" schemaLocation="CalculatorService_schema1.xsd"/>
+    </xsd:schema>
+  </types>
+  <message name="add">
+    <part name="arg0" type="xsd:int"/>
+    <part name="arg1" type="tns:money"/>
+  </message>
+  <message name="addResponse">
+    <part name="return" type="tns:money"/>
+  </message>
+  <message name="convert">
+    <part name="arg0" type="tns:conversion"/>
+    <part name="arg1" type="xsd:string"/>
+  </message>
+  <message name="convertResponse">
+    <part name="return" type="tns:money"/>
+  </message>
+  <message name="reset"/>
+  <message name="resetResponse"/>
+  <portType name="Calculator">
+    <operation name="add" parameterOrder="arg0 arg1">
+      <input message="tns:add"/>
+      <output message="tns:addResponse"/>
+    </operation>
+    <operation name="convert" parameterOrder="arg0 arg1">
+      <input message="tns:convert"/>
+      <output message="tns:convertResponse"/>
+    </operation>
+    <operation name="reset">
+      <input message="tns:reset"/>
+      <output message="tns:resetResponse"/>
+    </operation>
+  </portType>
+  <binding name="CalculatorPortBinding" type="tns:Calculator">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="rpc"/>
+    <operation name="add">
+      <soap:operation soapAction=""/>
+      <input><soap:body use="literal" namespace="http://calc.example.com/"/></input>
+      <output><soap:body use="literal" namespace="http://calc.example.com/"/></output>
+    </operation>
+    <operation name="convert">
+      <soap:operation soapAction=""/>
+      <input><soap:body use="literal" namespace="http://calc.example.com/"/></input>
+      <output><soap:body use="literal" namespace="http://calc.example.com/"/></output>
+    </operation>
+    <operation name="reset">
+      <soap:operation soapAction=""/>
+      <input><soap:body use="literal" namespace="http://calc.example.com/"/></input>
+      <output><soap:body use="literal" namespace="http://calc.example.com/"/></output>
+    </operation>
+  </binding>
+  <service name="CalculatorService">
+    <port name="CalculatorPort" binding="tns:CalculatorPortBinding">
+      <soap:address location="http://calc.example.com:8080/calc/CalculatorService"/>
+    </port>
+  </service>
+</definitions>

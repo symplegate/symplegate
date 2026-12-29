@@ -1,0 +1,1814 @@
+# Rows of design section 5 for MTOM against svc.wsdl, for SOAP 1.1 and
+# 1.2: the root part's type is $CT. The format is described in
+# check_test.go. The bodies are MIME, so their lines end with CRLF.
+load svc.wsdl
+lines crlf
+
+# Valid messages (criterion 8).
+
+=== P a valid MTOM message, 10 bytes for maxLength 10
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+SOAPAction: "urn:up/upload"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-Transfer-Encoding: binary
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1@x"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: binary
+Content-ID: <p1@x>
+
+0123456789
+--b--
+--- pass @ Uploads/upload
+
+=== P 11 bytes for maxLength 10
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1@x"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1@x>
+
+0123456789A
+--b--
+--- request_invalid 400 /Envelope/Body/upload/data: facet @ Uploads/upload
+
+=== P the shape of WCF: a CRLF before the first delimiter, a quoted boundary, escaped Content-IDs, the action in every carrier
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; start="<http://tempuri.org/0>"; boundary="uuid:5f1a9b7c-0000-4b8e-9c1d-2f0e3a4b5c6d+id=1"; start-info="$CT; action=\"urn:up/upload\""; action="urn:up/upload"
+SOAPAction: "urn:up/upload"
+
+${hex:}
+--uuid:5f1a9b7c-0000-4b8e-9c1d-2f0e3a4b5c6d+id=1
+Content-ID: <http://tempuri.org/0>
+Content-Transfer-Encoding: 8bit
+Content-Type: application/xop+xml;charset=utf-8;type="$CT; action=\"urn:up/upload\""; action="urn:up/upload"
+
+<s:Envelope xmlns:s="$NS"><s:Body><upload xmlns="urn:up"><name>a</name><blob><xop:Include href="cid:http%3A%2F%2Ftempuri.org%2F1%2F639%2Fpart" xmlns:xop="http://www.w3.org/2004/08/xop/include"/></blob><blob><xop:Include href="CID:http://tempuri.org/1/639/other" xmlns:xop="http://www.w3.org/2004/08/xop/include"/></blob></upload></s:Body></s:Envelope>
+--uuid:5f1a9b7c-0000-4b8e-9c1d-2f0e3a4b5c6d+id=1
+Content-ID: <http://tempuri.org/1/639/part>
+Content-Transfer-Encoding: binary
+Content-Type: application/octet-stream
+
+${hex:00FF0D0A2D2D0D0A00}
+--uuid:5f1a9b7c-0000-4b8e-9c1d-2f0e3a4b5c6d+id=1
+Content-ID: <http://tempuri.org/1/639/other>
+Content-Transfer-Encoding: binary
+Content-Type: application/octet-stream
+
+${200*binary data %d }
+--uuid:5f1a9b7c-0000-4b8e-9c1d-2f0e3a4b5c6d+id=1--
+
+--- pass @ Uploads/upload
+
+=== P without start the first part is the envelope; no Content-ID on it, no Content-Transfer-Encoding on any part
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+content-id: p1
+
+abc
+--b--
+--- pass @ Uploads/upload
+
+=== P an Include in an element of type string: pass 2 checks the base64 text
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:note><xop:Include href="cid:p1"/></t:note></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+any bytes
+--b--
+--- pass @ Uploads/upload
+
+=== P an Include in an element of type int: the base64 text is no number
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:count><xop:Include href="cid:p1"/></t:count></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+12
+--b--
+--- request_invalid 400 /Envelope/Body/upload/count: facet @ Uploads/upload
+
+=== P an Include with qualified attributes and elements of other namespaces, and white space in it
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include" xmlns:e="urn:e"><s:Body><t:upload><t:name>a</t:name><t:blob><xop:Include e:a="1" href="cid:p1">
+  <e:x>text <e:y/> and <![CDATA[more]]></e:x>
+</xop:Include></t:blob></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- pass @ Uploads/upload
+
+=== P an attachment with a Content-Type and parameters
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:blob xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmime:contentType="application/pdf"><xop:Include href="cid:p1"/></t:blob></t:upload></s:Body></s:Envelope>
+--b
+Content-Type: application/pdf; name="a b.pdf"
+Content-ID: <p1>
+
+%PDF-1.7
+--b--
+--- pass @ Uploads/upload
+
+=== P an empty attachment
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+
+--b--
+--- pass @ Uploads/upload
+
+=== P a message without an attachment
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- pass @ Uploads/upload
+
+# The outer Content-Type.
+
+=== O17 multipart/related without a type: SOAP with Attachments
+POST /up
+Content-Type: multipart/related; boundary=b
+
+--b--
+--- media_type_unsupported 415 header Content-Type: unsupported
+
+=== O17 a type other than application/xop+xml
+POST /up
+Content-Type: multipart/related; type="$CT"; boundary=b
+
+--b--
+--- media_type_unsupported 415 header Content-Type: unsupported
+
+=== O18 no boundary
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"
+
+--b--
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O18 an empty boundary
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=""
+
+----
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O18 a boundary of 71 characters
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=${71*b}
+
+--${71*b}--
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O18 a boundary with another character
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary="a@b"
+
+--a@b--
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O18 a boundary that ends with a space
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary="b "
+
+--b --
+--- media_type_unsupported 415 header Content-Type: syntax
+
+# CXF searches the raw header for "boundary=", case-sensitively, and takes
+# the first match. Here it would take zz> as the boundary and read the
+# second envelope, in the data of p1, as the root part.
+=== O18 boundary= in the value of start
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; start="<boundary=zz>"; start-info="$CT"; boundary=b
+SOAPAction: "urn:up/upload"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <boundary=zz>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:blob><xop:Include href="cid:p1"/></t:blob></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+--zz>
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name><t:data>${300*QUJD}</t:data><t:count>not-a-number</t:count></t:upload></s:Body></s:Envelope>
+--zz>--
+--b--
+--- media_type_unsupported 415 header Content-Type: parameter
+
+# CXF's search misses Boundary=, and it then takes the first line of the
+# body that starts with "--" and has no space as the delimiter.
+=== O18 the boundary parameter in another case
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; Boundary="a b"
+SOAPAction: "urn:up/upload"
+
+--a b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--a b--
+--- media_type_unsupported 415 header Content-Type: parameter
+
+=== O18 the boundary parameter in another case, and boundary= once in start
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; start="<boundary=zz>"; Boundary=b
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <boundary=zz>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 header Content-Type: parameter
+
+=== O18 boundary= in the outer action parameter
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; action="urn:up/upload;boundary=zz"; boundary=b
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 header Content-Type: parameter
+
+# The MIME grammar, checked by Cost as well.
+
+=== O19 101 parts
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+${100*--b
+Content-ID: <p%d>
+
+x
+}--b--
+--- request_too_complex 400 part: parts
+
+=== O19 100 parts pass the MIME grammar
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name>${99*<t:blob><xop:Include href="cid:p%d"/></t:blob>}</t:upload></s:Body></s:Envelope>
+${99*--b
+Content-ID: <p%d>
+
+x
+}--b--
+--- pass @ Uploads/upload
+
+=== O20 the headers of a part above 16 KiB
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+X-Pad: ${16400*a}
+
+x
+--b--
+--- request_too_complex 400 part 2: headerSize
+
+=== O21 a bare LF ends a header line
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"${hex:0A}Content-ID: <root>
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part 1: syntax
+
+=== O21 a bare LF before a delimiter
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>${hex:0A}--b--
+--- attachment_invalid 400 part 1: syntax
+
+=== O21 bare LF everywhere
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b${hex:0A}Content-Type: application/xop+xml; type="$CT"${hex:0A}${hex:0A}<s:Envelope xmlns:s="$NS"/>${hex:0A}--b--
+--- attachment_invalid 400 part 1: syntax
+
+=== O21 content in the preamble
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+This is a multi-part message in MIME format.
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part: syntax
+
+=== O21 a preamble line that starts with the delimiter
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--bx
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part 1: syntax
+
+=== O21 padding after a delimiter
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b${hex:20}
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 part 2: syntax
+
+=== O21 content in the epilogue
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+an epilogue
+--- attachment_invalid 400 part: syntax
+
+=== O21 a folded header line
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml;
+ type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part 1: syntax
+
+=== O21 a space before the colon of a header
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID : <p1>
+
+x
+--b--
+--- attachment_invalid 400 part 2: syntax
+
+=== O21 the delimiter inside the data
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+
+x--by
+--b--
+--- attachment_invalid 400 part 2: syntax
+
+=== O21 the delimiter followed by another character
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--bc
+--b--
+--- attachment_invalid 400 part 2: syntax
+
+=== O21 no closing delimiter
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--- attachment_invalid 400 part 1: syntax
+
+=== O21 a part without data whose empty line also ends it
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+--b--
+--- attachment_invalid 400 part 2: syntax
+
+=== O21 a body that is no MIME package
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+<s:Envelope xmlns:s="$NS"/>
+--- attachment_invalid 400 part: syntax
+
+# The package rules of Check.
+
+=== O22 no parts
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b--
+--- attachment_invalid 400 part: required
+
+=== O23 Content-ID twice in a part
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+content-id: <p2>
+
+x
+--b--
+--- attachment_invalid 400 part 2: repeated
+
+=== O23 Content-Type twice in the root part
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-Type: text/plain
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part 1: repeated
+
+=== O23 Content-Transfer-Encoding twice
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+Content-Transfer-Encoding: binary
+CONTENT-TRANSFER-ENCODING: base64
+
+x
+--b--
+--- attachment_invalid 400 part 2: repeated
+
+=== O24 base64
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+Content-Transfer-Encoding: base64
+
+eA==
+--b--
+--- attachment_invalid 400 part 2: transferEncoding
+
+=== O24 quoted-printable on the root part
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-Transfer-Encoding: quoted-printable
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part 1: transferEncoding
+
+=== O25 an attachment without Content-ID
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-Type: application/octet-stream
+
+x
+--b--
+--- attachment_invalid 400 part 2: contentId
+
+=== O25 an empty Content-ID
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <>
+
+x
+--b--
+--- attachment_invalid 400 part 2: contentId
+
+=== O25 a Content-ID with a space
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p 1>
+
+x
+--b--
+--- attachment_invalid 400 part 2: contentId
+
+=== O25 a Content-ID with a comment
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>(comment)
+
+x
+--b--
+--- attachment_invalid 400 part 2: contentId
+
+=== O25 a Content-ID with an escape
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p%31>
+
+x
+--b--
+--- attachment_invalid 400 part 2: contentId
+
+=== O25 a Content-ID with a quote
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <"p1">
+
+x
+--b--
+--- attachment_invalid 400 part 2: contentId
+
+=== O25 a Content-ID outside ASCII
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p${hex:C3BC}>
+
+x
+--b--
+--- attachment_invalid 400 part 2: contentId
+
+=== O25 the Content-ID of the root part follows the same rule
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-ID: <root(c)>
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part 1: contentId
+
+# CXF and Metro strip only a lower-case "cid:" from an href, and CXF also
+# from a Content-ID. Here they would put part 3, 2,000 bytes, into data.
+=== O25 a Content-ID that starts with cid: in another case
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="CID:x"/></t:data><t:blob><xop:Include href="cid:CID:x"/></t:blob></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <x>
+
+0123456789
+--b
+Content-ID: <CID:x>
+
+${200*0123456789}
+--b--
+--- attachment_invalid 400 part 3: contentId
+
+# CXF reads the Content-ID of part 2 as x and takes the first part of an
+# id, so data would get its 2,000 bytes.
+=== O25 a Content-ID that starts with cid:
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:x"/></t:data><t:blob><xop:Include href="cid:cid:x"/></t:blob></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <cid:x>
+
+${200*0123456789}
+--b
+Content-ID: <x>
+
+0123456789
+--b--
+--- attachment_invalid 400 part 2: contentId
+
+=== P a Content-ID that holds cid: after its start
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:a.cid:x"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <a.cid:x>
+
+0123456789
+--b--
+--- pass @ Uploads/upload
+
+=== O26 two parts with one Content-ID
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+
+x
+--b
+Content-ID: <p2>
+
+y
+--b
+Content-ID: p1
+
+z
+--b--
+--- attachment_invalid 400 part 4: duplicateId
+
+=== O26 two Content-IDs that differ only in case
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <P1@X>
+
+x
+--b
+Content-ID: <p1@x>
+
+z
+--b--
+--- attachment_invalid 400 part 3: duplicateId
+
+=== O26 an attachment with the Content-ID of the root
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-ID: <root>
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <ROOT>
+
+x
+--b--
+--- attachment_invalid 400 part 2: duplicateId
+
+=== O27 start names no part
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<other>"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-ID: <root>
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 header Content-Type: start
+
+=== O27 start names the second part
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<p1>"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-ID: <root>
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-ID: <p1>
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 header Content-Type: start
+
+=== O27 start names the root in another case
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<ROOT>"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-ID: <root>
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 header Content-Type: start
+
+=== O27 start with a root part without Content-ID
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root>"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 header Content-Type: start
+
+=== P start without angle brackets
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="root@x"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- pass @ Uploads/upload
+
+=== O28 a root part of type text/xml
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 part 1: unsupported
+
+=== O28 a root part of another type with a SOAP type parameter
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 part 1: unsupported
+
+=== O28 a root part without type
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; charset=utf-8
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 part 1: unsupported
+
+=== O28 a root type that is no SOAP type
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="application/xml"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 part 1: unsupported
+
+=== O28 a root part without Content-Type
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-ID: <root>
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 part 1: unsupported
+
+=== O28 a root Content-Type that does not parse
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type=$CT
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 part 1: syntax
+
+=== O28 a root type that does not parse
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT; x"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 part 1: syntax
+
+=== O29 a parameter outside charset, type and action on the root
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"; name=x
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part 1: parameter
+
+=== O29 a parameter outside charset and action in the root type
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT; boundary=x"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part 1: parameter
+
+=== O29 action= outside an action parameter of the root
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"; charset="utf-8;action=urn:up/scan"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part 1: parameter
+
+=== O29 an encoded parameter on the root
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"; action*=utf-8''urn%3Aup%2Fscan
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- attachment_invalid 400 part 1: encodedParameter
+
+=== O29 an encoded parameter on an attachment
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+Content-Type: application/pdf; name*=utf-8''a.pdf
+
+x
+--b--
+--- attachment_invalid 400 part 2: encodedParameter
+
+=== O29 an attachment Content-Type that does not parse
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+Content-Type: application/pdf; name="a.pdf
+
+x
+--b--
+--- attachment_invalid 400 part 2: syntax
+
+=== O30 a root charset other than UTF-8
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; charset=utf-16; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 part 1: charset
+
+=== O30 a root part beyond ASCII without a charset
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>${hex:C3A4}</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 part 1: charset
+
+=== O30 a root part beyond ASCII with a charset only in its type
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT; charset=utf-8"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>${hex:C3A4}</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 part 1: charset
+
+=== P a root part beyond ASCII with the value of the charset in another case
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; charset=Utf-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>${hex:C3A4}</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- pass @ Uploads/upload
+
+# The name charset must be lower case, and every charset= of a
+# Content-Type must name UTF-8, in any case and inside any value (decided,
+# Andreas, 2026-12-28). CXF finds the charset of the root only by a
+# lower-case charset=, and in the header of the request it takes the first
+# charset=, also one in start or boundary.
+=== O30 a root part beyond ASCII with the name of the charset in another case
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; CHARSET=Utf-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>${hex:C3A4}</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 part 1: charset
+
+=== O30 the name of the root charset in upper case, in a root of ASCII
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; CHARSET=utf-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 part 1: charset
+
+=== O30 charset= in the root action, before the charset
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; action="urn:up/upload;charset=JIS"; charset=utf-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 part 1: charset
+
+=== O13 charset= in start, without angle brackets
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="charset=JIS_X0201"; start-info="$CT"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-ID: <charset=JIS_X0201>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== O13 charset= in the boundary
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary="charset=JIS_X0201"; start-info="$CT"
+
+--charset=JIS_X0201
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--charset=JIS_X0201--
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== O13 charset= in the action of the request
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; action="urn:up/upload;charset=JIS"
+
+--b
+Content-Type: application/xop+xml; charset=utf-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== O13 the name of the charset in start-info in upper case
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="$CT; CHARSET=utf-8"
+
+--b
+Content-Type: application/xop+xml; charset=utf-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== P start-info with charset=utf-8
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT; charset=utf-8"
+
+--b
+Content-Type: application/xop+xml; charset=utf-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>${hex:C3A4}</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- pass @ Uploads/upload
+
+=== P an attachment beyond ASCII needs no charset
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+${hex:C3A4FF}
+--b--
+--- pass @ Uploads/upload
+
+=== O30 a charset in the root type other than UTF-8
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT; charset=iso-8859-1"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 part 1: charset
+
+=== O31 start-info differs from the root type
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="$OTHERCT"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 header Content-Type: startInfo
+
+=== O31 startinfo differs from the root type
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; startinfo="text/plain"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 header Content-Type: startInfo
+
+=== O31 a start-info that does not parse
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="$CT; x"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 header Content-Type: syntax
+
+=== O44 an envelope of the other version than the root type
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$OTHERNS"/>
+--b--
+--- media_type_unsupported 415 /Envelope: version
+
+# Axis2 reads a POST as REST if its raw Content-Type holds
+# application/xml, application/x-www-form-urlencoded or multipart/form-data,
+# and then takes the operation from the target. Such a Content-Type of the
+# request is 415 (decided, Andreas, 2026-12-29). That of a part may hold
+# them.
+
+=== O11 application/xml as the boundary, with a query that names another operation
+POST /axis2/services/Uploads?x=Uploads/scan
+Content-Type: multipart/related; type="application/xop+xml"; boundary="application/xml"; start="<root@x>"; start-info="$CT"
+SOAPAction: "urn:up/upload"
+
+--application/xml
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--application/xml--
+--- media_type_unsupported 415 header Content-Type: unsupported
+
+=== O11 application/xml in start, with a root part of that Content-ID
+POST /axis2/services/Uploads?x=Uploads/scan
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<application/xml@x>"; start-info="$CT"
+SOAPAction: "urn:up/upload"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <application/xml@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 header Content-Type: unsupported
+
+=== O11 application/xml as startinfo
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; startinfo="application/xml"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 header Content-Type: unsupported
+
+=== O50 multipart/form-data in another case as the action of the root part names no operation
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"; action="Multipart/Form-Data"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- action_mismatch 400 part 1: action
+
+=== P an attachment of type application/xml
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+SOAPAction: "urn:up/upload"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-Type: application/xml
+Content-ID: <p1>
+
+<a/>
+--b--
+--- pass @ Uploads/upload
+
+=== P application/x-www-form-urlencoded in a parameter of an attachment
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+SOAPAction: "urn:up/upload"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-Type: application/octet-stream; x="application/x-www-form-urlencoded"
+Content-ID: <p1>
+
+0123456789
+--b--
+--- pass @ Uploads/upload
+
+# The actions of MTOM (criterion 6).
+
+=== O50 start-info names another operation
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="$CT; action=\"urn:up/scan\""
+SOAPAction: "urn:up/upload"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- action_mismatch 400 header Content-Type: action
+
+=== O50 the root type names another operation
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="$CT; action=\"urn:up/upload\""; action="urn:up/upload"
+
+--b
+Content-Type: application/xop+xml; type="$CT; action=\"urn:up/scan\""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- action_mismatch 400 part 1: action
+
+=== O50 the action parameter of the root part names another operation
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT; action=\"urn:up/upload\""; action="urn:up/scan"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- action_mismatch 400 part 1: action
+
+=== O50 the outer action parameter names another operation
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; action="urn:up/scan"
+
+--b
+Content-Type: application/xop+xml; type="$CT; action=\"urn:up/upload\""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- action_mismatch 400 header Content-Type: action
+
+=== P every carrier of MTOM names the operation of the body
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; action="urn:up/scan"; start-info="$CT;action=\"urn:up/scan\""
+SOAPAction: urn:up/scan
+
+--b
+Content-Type: application/xop+xml; action="urn:up/scan"; type="$CT; action=\"urn:up/scan\""
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:scan><t:data><xop:Include href="cid:p1"/></t:data></t:scan></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+${1000*scan }
+--b--
+--- pass @ Uploads/scan
+
+# Every piece of the target, query included, that names an operation by its
+# name or by an action must name the operation of the body (decided,
+# Andreas, 2026-12-28 and 2026-12-29).
+
+=== O50 a query that names another operation: Axis2 reads it for REST
+POST /axis2/services/Uploads?x=Uploads/scan
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+SOAPAction: "urn:up/upload"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- action_mismatch 400 path: action
+
+=== O50 a piece of the path that is the default action of another operation
+POST /axis2/services/Uploads/urn:up:Uploads:scan
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+SOAPAction: ""
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- action_mismatch 400 path: action
+
+=== P a piece of the path that is the default action of the body's operation
+POST /axis2/services/Uploads/urn:up:Uploads:upload?x=Uploads/upload
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+SOAPAction: ""
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b--
+--- pass @ Uploads/upload
+
+# The rules of xop:Include in pass 1.
+
+=== O53 text before an Include
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data>QUJD<xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+xyz
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: include @ Uploads/upload
+
+=== O53 white space after an Include
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"/> </t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+xyz
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: include @ Uploads/upload
+
+=== O53 a comment next to an Include
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><!-- c --><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+xyz
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: include @ Uploads/upload
+
+=== O53 two Includes in one element
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:blob><xop:Include href="cid:p1"/><xop:Include href="cid:p2"/></t:blob></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b
+Content-ID: <p2>
+
+y
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/blob: include @ Uploads/upload
+
+=== O53 an element after an Include
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:blob><xop:Include href="cid:p1"/><t:x/></t:blob></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/blob: include @ Uploads/upload
+
+=== O53 an unqualified attribute other than href
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1" id="1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: include @ Uploads/upload
+
+=== O53 an attribute in the namespace of XOP
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include xop:href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: include @ Uploads/upload
+
+=== O53 an Include without href
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: include @ Uploads/upload
+
+=== O53 an unqualified element in an Include
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name><t:data><Include xmlns="http://www.w3.org/2004/08/xop/include" href="cid:p1"><x xmlns=""/></Include></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: include @ Uploads/upload
+
+=== O53 an element of XOP in an Include
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include" xmlns:e="urn:e"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"><e:x><xop:Include href="cid:p1"/></e:x></xop:Include></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: include @ Uploads/upload
+
+=== O53 text in an Include
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1">QUJD</xop:Include></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: include @ Uploads/upload
+
+=== O53 a comment in an Include
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"><!-- c --></xop:Include></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: include @ Uploads/upload
+
+=== O53 another element of XOP
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name><xop:include href="cid:p1"/></t:name></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/name: include @ Uploads/upload
+
+=== O53 an Include in a header block
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:x="urn:x" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Header><x:h s:mustUnderstand="1">text<xop:Include href="cid:p1"/></x:h></s:Header><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Header: include
+
+=== O53 an Include as a header block keeps its attributes: its own edit replaces it, and pass 2 sees text in Header
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Header><xop:Include s:mustUnderstand="1" href="cid:p1"/></s:Header><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- request_invalid 400 /Envelope/Header: text @ Uploads/upload
+
+=== O54 an href that is no cid
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="http://internal/p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: href @ Uploads/upload
+
+=== O54 a bad escape
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p%zz"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: href @ Uploads/upload
+
+=== O54 an href that names no part
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p2"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: href @ Uploads/upload
+
+=== O54 an href that names a part in another case
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:P1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: href @ Uploads/upload
+
+=== O54 an href that names the root part
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root>"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+Content-ID: <root>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:root"/></t:data></t:upload></s:Body></s:Envelope>
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: href @ Uploads/upload
+
+=== O54 an empty cid
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:"/></t:data></t:upload></s:Body></s:Envelope>
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/data: href @ Uploads/upload
+
+lines lf
+
+=== O54 an Include in a message without MTOM
+POST /up
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--- attachment_invalid 400 /Envelope/Body/upload/data: href @ Uploads/upload
+
+=== O54 an Include in a lax header block of a message without MTOM
+POST /up
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:x="urn:x" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Header><x:h><xop:Include href="cid:p1"/></x:h></s:Header><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
+--- attachment_invalid 400 /Envelope/Header: href
+
+lines crlf
+
+=== O55 a part named by two Includes
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:blob><xop:Include href="cid:p1"/></t:blob><t:blob><xop:Include href="cid:%70%31"/></t:blob></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- attachment_invalid 400 /Envelope/Body/upload/blob: referencedTwice @ Uploads/upload
+
+=== O56 a part that no Include names
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:blob><xop:Include href="cid:p1"/></t:blob></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+x
+--b
+Content-ID: <p2>
+
+y
+--b--
+--- attachment_invalid 400 part 3: unreferenced @ Uploads/upload
+
+=== O45 no Body comes before an unreferenced part
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+
+x
+--b--
+--- request_invalid 400 /Envelope/Body: required

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Calc: rpc/literal over SOAP 1.1 and 1.2, the shape of R0 "rpc/literal
+     works". The wrappers {urn:calc}add and {urn:calc}now are generated. -->
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="urn:t" targetNamespace="urn:t">
+  <types>
+    <xs:schema targetNamespace="urn:t">
+      <xs:simpleType name="Money"><xs:restriction base="xs:decimal"><xs:fractionDigits value="2"/></xs:restriction></xs:simpleType>
+    </xs:schema>
+  </types>
+  <message name="Add"><part name="a" type="xs:int"/><part name="b" type="tns:Money"/></message>
+  <message name="None"/>
+  <portType name="Calc">
+    <operation name="add"><input message="tns:Add"/></operation>
+    <operation name="now"><input message="tns:None"/></operation>
+  </portType>
+  <binding name="CalcSoap" type="tns:Calc">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="rpc"/>
+    <operation name="add"><soap:operation soapAction="urn:calc/add"/><input><soap:body namespace="urn:calc"/></input></operation>
+    <operation name="now"><soap:operation soapAction="urn:calc/now"/><input><soap:body namespace="urn:calc"/></input></operation>
+  </binding>
+  <binding name="CalcSoap12" type="tns:Calc">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" style="rpc"/>
+    <operation name="add"><soap12:operation soapAction="urn:calc/add"/><input><soap12:body namespace="urn:calc"/></input></operation>
+    <operation name="now"><soap12:operation soapAction="urn:calc/now"/><input><soap12:body namespace="urn:calc"/></input></operation>
+  </binding>
+</definitions>

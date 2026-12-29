@@ -1,0 +1,9 @@
+load ShipmentService.wsdl
+soap11 bound
+soap11 {http://tempuri.org/}GetShipment IShipmentService/GetShipment http://tempuri.org/IShipmentService/GetShipment
+soap11 {http://tempuri.org/}ListShipments IShipmentService/ListShipments http://tempuri.org/IShipmentService/ListShipments
+soap12 bound
+soap12 {http://tempuri.org/}GetShipment IShipmentService/GetShipment http://tempuri.org/IShipmentService/GetShipment
+soap12 {http://tempuri.org/}ListShipments IShipmentService/ListShipments http://tempuri.org/IShipmentService/ListShipments
+warning DOCUMENT_UNCHECKED ShipmentService.wsdl:56 the policy encrypts the body: the validator refuses every request whose body is encrypted
+identity 1

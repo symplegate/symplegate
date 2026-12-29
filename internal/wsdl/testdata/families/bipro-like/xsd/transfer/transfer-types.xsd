@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsd:schema targetNamespace="http://www.example.com/bipro-like/transfer" elementFormDefault="qualified" attributeFormDefault="unqualified"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns:transfer="http://www.example.com/bipro-like/transfer"
+    xmlns:basis="http://www.example.com/bipro-like/basis"
+    xmlns:xmime="http://www.w3.org/2005/05/xmlmime">
+  <xsd:import namespace="http://www.example.com/bipro-like/basis" schemaLocation="../basis/basis.xsd"/>
+
+  <xsd:complexType name="CT_ShipmentInfo">
+    <xsd:sequence>
+      <xsd:element name="ShipmentId" type="basis:ST_Id"/>
+      <xsd:element name="Created" type="xsd:dateTime"/>
+      <xsd:element name="Category" type="basis:ST_Category"/>
+      <xsd:element name="Acknowledged" type="xsd:boolean"/>
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:complexType name="CT_Shipment">
+    <xsd:complexContent>
+      <xsd:extension base="transfer:CT_ShipmentInfo">
+        <xsd:sequence>
+          <xsd:element name="Document" type="transfer:CT_Document" maxOccurs="unbounded"/>
+        </xsd:sequence>
+      </xsd:extension>
+    </xsd:complexContent>
+  </xsd:complexType>
+  <xsd:complexType name="CT_Document">
+    <xsd:sequence>
+      <xsd:element name="Name" type="basis:ST_Text255"/>
+      <xsd:element name="MimeType" type="xsd:string"/>
+      <xsd:element name="Content" type="xsd:base64Binary" xmime:expectedContentTypes="application/pdf, image/tiff"/>
+    </xsd:sequence>
+    <xsd:attribute name="id" type="xsd:ID"/>
+  </xsd:complexType>
+</xsd:schema>

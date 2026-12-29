@@ -1,0 +1,91 @@
+# Documents that bind one version of SOAP only.
+load only11.wsdl
+
+=== P [11] SOAP 1.1
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== O14 [12] SOAP 1.2 without a binding
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: binding
+
+=== O48 [11] an empty Body in a document without operations without parts
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- request_invalid 400 /Envelope/Body: required
+
+lines crlf
+
+=== P [11] MTOM with the root type of SOAP 1.1
+POST /shop
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--b--
+--- pass @ Shipments/getShipment
+
+=== O32 [12] MTOM with the root type of SOAP 1.2, which has no binding
+POST /shop
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 part 1: binding
+
+lines lf
+
+load only12.wsdl
+
+=== P [12] SOAP 1.2
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
+
+=== O14 [11] SOAP 1.1 without a binding
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: binding
+
+lines crlf
+
+=== P [12] MTOM with the root type of SOAP 1.2
+POST /shop
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--b--
+--- pass @ Shipments/getShipment
+
+=== O32 [11] MTOM with the root type of SOAP 1.1, which has no binding
+POST /shop
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 part 1: binding
+
+lines lf

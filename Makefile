@@ -13,7 +13,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign pod cluster golden-update check hugo-version site site-serve site-data site-check
+.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign pod cluster golden-update xsd-suite check hugo-version site site-serve site-data site-check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -78,6 +78,13 @@ golden-update: go-version
 	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Explain|GatewayList|Render)?Golden$$' ./cmd/gwr
 	@# They pack what the tests above have written.
 	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(BundleGolden|BundleFindings|PushFindings)$$' ./cmd/gwr
+
+# Downloads the W3C suite for XSD 1.0 and runs the XSD library of the WSDL
+# validator on it (spec 010, acceptance criterion 17). A run that passes
+# records the library in internal/wsdl/testdata/w3c/library; go test fails
+# while the build uses another one.
+xsd-suite: go-version
+	GWR_XSD_SUITE=1 go test -count=1 -run '^TestW3CSuite$$' ./internal/wsdl
 
 check: lint test wasm guard-imports
 

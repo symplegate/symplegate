@@ -1,0 +1,43 @@
+# Spec 010, acceptance criterion 17: the XSD library of the WSDL validator
+# on the W3C suite for XSD 1.0. It runs when the library, the test, this
+# workflow or the make target may have changed (TestW3CSuiteWorkflow). It
+# is no required check: a workflow that its paths skip stays pending, and a
+# required one would block every other pull request. A library that the
+# suite has not passed with fails TestW3CSuiteRecorded in ci.yml.
+name: xsd-suite
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/xsd-suite.yml
+      - Makefile
+      - go.sum
+      - internal/wsdl/testdata/w3c/library
+      - internal/wsdl/w3c_test.go
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/xsd-suite.yml
+      - Makefile
+      - go.sum
+      - internal/wsdl/testdata/w3c/library
+      - internal/wsdl/w3c_test.go
+
+permissions:
+  contents: read
+
+jobs:
+  xsd-suite:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .tool-versions
+          cache-dependency-path: '**/go.sum'
+      - run: make xsd-suite
+      # A run that passes writes the library it used. If that differs from
+      # the recorded one, the line must be committed.
+      - run: git diff --exit-code internal/wsdl/testdata/w3c/library

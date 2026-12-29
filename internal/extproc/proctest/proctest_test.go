@@ -9,10 +9,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	procv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/andreaseri/gatewright/internal/extproc"
 	"github.com/andreaseri/gatewright/internal/policylog"
@@ -212,5 +218,177 @@ func TestJudge(t *testing.T) {
 	}
 	if a, err := judge([]*procv3.ProcessingResponse{headers, piece("{", false), piece("}", false), piece("", true)}, []byte("{}")); err != nil || a != (logtest.Answer{}) {
 		t.Errorf("a body in pieces: %v, %v", a, err)
+	}
+}
+
+// recorder is a policy that keeps the request it checks and the time its
+// check had left, and rejects a body with "bad" with the detail body /a: enum.
+type recorder struct {
+	mu   sync.Mutex
+	seen *extproc.Request
+	left time.Duration
+}
+
+func (p *recorder) configure(*policylog.Document) (extproc.Instance, error) { return p, nil }
+
+func (p *recorder) Report() bool { return false }
+
+func (p *recorder) Cost(r *extproc.Request) (int64, *extproc.Violation) {
+	r.Step("counted", map[string]int{"values": 1})
+	return 1, nil
+}
+
+func (p *recorder) Check(ctx context.Context, r *extproc.Request) (extproc.Outcome, error) {
+	deadline, _ := ctx.Deadline()
+	p.mu.Lock()
+	seen := *r
+	p.seen, p.left = &seen, time.Until(deadline)
+	p.mu.Unlock()
+	o := extproc.Outcome{Operation: "POST /a"}
+	if bytes.Contains(r.Body, []byte("bad")) {
+		o.Violations, o.Total = []extproc.Violation{{Code: "request_invalid", Status: 400, In: "body", At: "/a", Rule: "enum"}}, 1
+	}
+	return o, nil
+}
+
+func (p *recorder) request() (*extproc.Request, time.Duration) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.seen, p.left
+}
+
+// TestDo checks that Do sends the headers in their order with their
+// repeats, and returns the status, the code, the detail, the passed body and
+// the lines.
+func TestDo(t *testing.T) {
+	large := bytes.Repeat([]byte("0123456789abcdef"), 200<<10/16) // more than three pieces
+	for _, c := range []struct {
+		name        string
+		call        Call
+		headers     []extproc.Header // what the policy sees
+		want        Result           // without the lines
+		lines, none []string         // what the lines hold, and what not
+	}{
+		{
+			name: "a body that passes, in pieces",
+			call: Call{Path: "/a?b", Headers: []extproc.Header{{Name: "x-b", Value: "2"}, {Name: "x-a", Value: "1"}, {Name: "x-b", Value: "3"}}, Body: large},
+			headers: []extproc.Header{
+				{Name: ":method", Value: "POST"}, {Name: ":path", Value: "/a?b"}, {Name: "x-b", Value: "2"}, {Name: "x-a", Value: "1"}, {Name: "x-b", Value: "3"}, {Name: "content-length", Value: strconv.Itoa(len(large))},
+			},
+			want:  Result{Passed: large},
+			lines: []string{`"result":"passed"`, `"operation":"POST /a"`},
+			none:  []string{`"policy_step"`},
+		},
+		{
+			name:    "a content-length of the call",
+			call:    Call{Method: "PUT", Headers: []extproc.Header{{Name: "content-length", Value: "2"}}, Body: []byte("ok")},
+			headers: []extproc.Header{{Name: ":method", Value: "PUT"}, {Name: ":path", Value: "/"}, {Name: "content-length", Value: "2"}},
+			want:    Result{Passed: []byte("ok")},
+		},
+		{
+			name:    "a request without a body",
+			call:    Call{Method: "GET"},
+			headers: []extproc.Header{{Name: ":method", Value: "GET"}, {Name: ":path", Value: "/"}},
+			want:    Result{},
+		},
+		{
+			name:  "a rejection with its detail, at the level debug",
+			call:  Call{LogLevel: policylog.Debug, Headers: []extproc.Header{{Name: "x-correlation-id", Value: "c-1"}}, Body: []byte("bad")},
+			want:  Result{Status: 400, Code: "request_invalid", Detail: "body /a: enum"},
+			lines: []string{`"result":"rejected"`, `"policy_step"`, `"correlationId":"c-1"`},
+		},
+		{
+			name:  "too large",
+			call:  Call{MaxRequestBytes: 2, Body: []byte("bad")},
+			want:  Result{Status: 413, Code: "request_too_large"},
+			lines: []string{`"result":"rejected"`},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := &recorder{}
+			got, err := Do(Service{Configure: p.configure}, c.call)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Status != c.want.Status || got.Code != c.want.Code || got.Detail != c.want.Detail || !bytes.Equal(got.Passed, c.want.Passed) {
+				t.Errorf("got %d %q %q and %d bytes, want %d %q %q and %d bytes", got.Status, got.Code, got.Detail, len(got.Passed), c.want.Status, c.want.Code, c.want.Detail, len(c.want.Passed))
+			}
+			if (got.Passed == nil) != (c.want.Passed == nil) {
+				t.Errorf("passed %v, want %v", got.Passed == nil, c.want.Passed == nil)
+			}
+			if c.headers != nil {
+				r, left := p.request()
+				if r == nil || !slices.Equal(r.Headers, c.headers) || !bytes.Equal(r.Body, c.call.Body) {
+					t.Errorf("the policy saw %+v", r)
+				}
+				// The time limit is 500 ms, as in the log test.
+				if left <= 100*time.Millisecond || left > 500*time.Millisecond {
+					t.Errorf("the check had %v left", left)
+				}
+			}
+			for _, s := range c.lines {
+				if !bytes.Contains(got.Lines, []byte(s)) {
+					t.Errorf("the lines lack %s:\n%s", s, got.Lines)
+				}
+			}
+			for _, s := range c.none {
+				if bytes.Contains(got.Lines, []byte(s)) {
+					t.Errorf("the lines hold %s:\n%s", s, got.Lines)
+				}
+			}
+			if !bytes.Contains(got.Lines, []byte(`"event":"stopped"`)) {
+				t.Errorf("the lines end before the stop:\n%s", got.Lines)
+			}
+		})
+	}
+	if _, err := Do(Service{Configure: configure, Loader: loader{}}, Call{}); err == nil || !strings.Contains(err.Error(), "a Service with a Loader needs Files") {
+		t.Errorf("a Loader without Files: %v", err)
+	}
+	if _, err := Do(Service{Configure: configure}, Call{Config: "{"}); err == nil {
+		t.Error("a configuration that is no JSON passes")
+	}
+}
+
+// TestRead checks what read takes from a rejection: the detail as the only
+// dynamic metadata.
+func TestRead(t *testing.T) {
+	reject := func(metadata map[string]any) *procv3.ProcessingResponse {
+		r := &procv3.ProcessingResponse{Response: &procv3.ProcessingResponse_ImmediateResponse{ImmediateResponse: &procv3.ImmediateResponse{
+			Status: &typev3.HttpStatus{Code: 400}, Body: []byte("request_invalid"), Details: "gwr.request_invalid",
+		}}}
+		if metadata != nil {
+			r.DynamicMetadata, _ = structpb.NewStruct(metadata)
+		}
+		return r
+	}
+	detail := map[string]any{"gatewright": map[string]any{"detail": "body /a: enum"}}
+	if a, err := read([]*procv3.ProcessingResponse{reject(detail)}, true); err != nil || a.status != 400 || a.code != "request_invalid" || a.detail != "body /a: enum" || a.passed != nil {
+		t.Errorf("a rejection with a detail: %+v, %v", a, err)
+	}
+	if a, err := read([]*procv3.ProcessingResponse{reject(nil)}, true); err != nil || a.detail != "" {
+		t.Errorf("a rejection without a detail: %+v, %v", a, err)
+	}
+	for _, m := range []map[string]any{
+		{"gatewright": map[string]any{"detail": "x", "other": "y"}},
+		{"gatewright": map[string]any{"detail": "x"}, "other": map[string]any{}},
+		{"gatewright": map[string]any{"detail": 1}},
+		{"gatewright": map[string]any{"detail": ""}},
+		{"other": map[string]any{"detail": "x"}},
+	} {
+		if _, err := read([]*procv3.ProcessingResponse{reject(m)}, true); err == nil {
+			t.Errorf("the metadata %v pass", m)
+		}
+	}
+	// A request with a body needs the end of the body, as a piece of its
+	// own, also when no other piece came.
+	headers := &procv3.ProcessingResponse{Response: &procv3.ProcessingResponse_RequestHeaders{RequestHeaders: &procv3.HeadersResponse{Response: &procv3.CommonResponse{}}}}
+	end := &procv3.ProcessingResponse{Response: &procv3.ProcessingResponse_RequestBody{RequestBody: &procv3.BodyResponse{Response: &procv3.CommonResponse{
+		BodyMutation: &procv3.BodyMutation{Mutation: &procv3.BodyMutation_StreamedResponse{StreamedResponse: &procv3.StreamedBodyResponse{EndOfStream: true}}},
+	}}}}
+	if a, err := read([]*procv3.ProcessingResponse{headers}, true); err == nil {
+		t.Errorf("a body without its end passes: %+v", a)
+	}
+	if a, err := read([]*procv3.ProcessingResponse{headers, end}, true); err != nil || a.status != 0 || a.passed == nil || len(a.passed) != 0 {
+		t.Errorf("the end of the body alone: %+v, %v", a, err)
 	}
 }
