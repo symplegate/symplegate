@@ -1,0 +1,6 @@
+load CalculatorService.wsdl
+soap11 bound
+soap11 {http://calc.example.com/}add Calculator/add http://calc.example.com/Calculator/add http://calc.example.com/Calculator/addRequest
+soap11 {http://calc.example.com/}convert Calculator/convert http://calc.example.com/Calculator/convert http://calc.example.com/Calculator/convertRequest
+soap11 {http://calc.example.com/}reset Calculator/reset http://calc.example.com/Calculator/reset http://calc.example.com/Calculator/resetRequest
+identity 0

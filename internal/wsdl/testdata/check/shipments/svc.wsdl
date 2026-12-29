@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shipments: document/literal over SOAP 1.1 and 1.2. Two portTypes share
+     the input element getShipment, and ping and status have no body parts.
+     The schemas use neither ID nor identity constraints. -->
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:wsam="http://www.w3.org/2007/05/addressing/metadata"
+    xmlns:tns="urn:shop" targetNamespace="urn:shop">
+  <types>
+    <xs:schema targetNamespace="urn:shop" elementFormDefault="qualified">
+      <xs:element name="getShipment">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="id" type="tns:Id"/>
+            <xs:element name="carrier" type="tns:Carrier" minOccurs="0"/>
+            <xs:element name="weight" type="xs:decimal" minOccurs="0"/>
+          </xs:sequence>
+          <xs:attribute name="priority" type="xs:int"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:simpleType name="Id">
+        <xs:restriction base="xs:string">
+          <xs:maxLength value="10"/>
+          <xs:pattern value="[A-Z][0-9A-Z]*"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:simpleType name="Carrier">
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="DHL"/>
+          <xs:enumeration value="UPS"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:element name="listShipments">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="from" type="xs:date"/>
+            <xs:element name="note" type="xs:string" nillable="true" minOccurs="0"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="ctx">
+        <xs:complexType>
+          <xs:sequence><xs:element name="user" type="xs:string"/></xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </types>
+  <message name="GetShipment"><part name="body" element="tns:getShipment"/></message>
+  <message name="ListShipments"><part name="body" element="tns:listShipments"/></message>
+  <message name="Empty"/>
+  <portType name="Shipments">
+    <operation name="getShipment"><input message="tns:GetShipment"/></operation>
+    <operation name="listShipments"><input message="tns:ListShipments" wsam:Action="urn:shop:list"/></operation>
+    <operation name="ping"><input message="tns:Empty"/></operation>
+    <operation name="status"><input message="tns:Empty"/></operation>
+  </portType>
+  <portType name="Archive">
+    <operation name="fetchShipment"><input message="tns:GetShipment"/></operation>
+  </portType>
+  <binding name="ShipmentsSoap" type="tns:Shipments">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="getShipment"><soap:operation soapAction="urn:shop/getShipment"/><input><soap:body use="literal"/></input></operation>
+    <operation name="listShipments"><soap:operation soapAction=""/><input><soap:body use="literal"/></input></operation>
+    <operation name="ping"><soap:operation soapAction="urn:shop/ping"/><input><soap:body use="literal"/></input></operation>
+    <operation name="status"><soap:operation soapAction="urn:shop/status"/><input><soap:body use="literal"/></input></operation>
+  </binding>
+  <binding name="ShipmentsSoap12" type="tns:Shipments">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="getShipment"><soap12:operation soapAction="urn:shop/getShipment"/><input><soap12:body use="literal"/></input></operation>
+    <operation name="listShipments"><soap12:operation soapAction=""/><input><soap12:body use="literal"/></input></operation>
+    <operation name="ping"><soap12:operation soapAction="urn:shop/ping"/><input><soap12:body use="literal"/></input></operation>
+    <operation name="status"><soap12:operation soapAction="urn:shop/status"/><input><soap12:body use="literal"/></input></operation>
+  </binding>
+  <binding name="ArchiveSoap" type="tns:Archive">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="fetchShipment"><soap:operation soapAction="urn:shop/fetchShipment"/><input><soap:body/></input></operation>
+  </binding>
+  <binding name="ArchiveSoap12" type="tns:Archive">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="fetchShipment"><soap12:operation soapAction="urn:shop/fetchShipment"/><input><soap12:body/></input></operation>
+  </binding>
+  <service name="ShipmentService">
+    <port name="ShipmentsSoap" binding="tns:ShipmentsSoap"><soap:address location="http://backend.internal/shop"/></port>
+  </service>
+</definitions>

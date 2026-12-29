@@ -1,0 +1,5 @@
+load shipments.wsdl
+soap11 bound
+soap11 {http://shipments.example.com/schema}getShipmentRequest ShipmentsPort/getShipment http://shipments.example.com/schema/ShipmentsPort/getShipmentRequest
+soap11 {http://shipments.example.com/schema}trackShipmentRequest ShipmentsPort/trackShipment http://shipments.example.com/schema/ShipmentsPort/trackShipmentRequest
+identity 0

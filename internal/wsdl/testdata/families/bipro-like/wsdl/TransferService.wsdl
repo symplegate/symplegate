@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shaped like a document transfer service of the German insurance
+     industry: wsdl/ and xsd/ side by side with ../ locations, one
+     namespace per part of the standard, extension chains, an MTOM upload
+     and a security policy with a token from an STS. The names are made up.
+     Written by hand for the tests of internal/wsdl. -->
+<wsdl:definitions name="TransferService" targetNamespace="http://www.example.com/bipro-like/transfer/wsdl"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns:wsp="http://www.w3.org/ns/ws-policy"
+    xmlns:sp="http://docs.oasis-open.org/ws-sx/ws-securitypolicy/200702"
+    xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd"
+    xmlns:wsam="http://www.w3.org/2007/05/addressing/metadata"
+    xmlns:wsoma="http://schemas.xmlsoap.org/ws/2004/09/policy/optimizedmimeserialization"
+    xmlns:tns="http://www.example.com/bipro-like/transfer/wsdl"
+    xmlns:transfer="http://www.example.com/bipro-like/transfer"
+    xmlns:basis="http://www.example.com/bipro-like/basis"
+    xmlns:nachrichten="http://www.example.com/bipro-like/nachrichten">
+  <wsp:Policy wsu:Id="TransferPolicy">
+    <wsp:ExactlyOne>
+      <wsp:All>
+        <sp:TransportBinding>
+          <wsp:Policy>
+            <sp:TransportToken><wsp:Policy><sp:HttpsToken/></wsp:Policy></sp:TransportToken>
+            <sp:AlgorithmSuite><wsp:Policy><sp:Basic256/></wsp:Policy></sp:AlgorithmSuite>
+            <sp:IncludeTimestamp/>
+          </wsp:Policy>
+        </sp:TransportBinding>
+        <sp:SupportingTokens>
+          <wsp:Policy>
+            <sp:IssuedToken sp:IncludeToken="http://docs.oasis-open.org/ws-sx/ws-securitypolicy/200702/IncludeToken/AlwaysToRecipient">
+              <sp:RequestSecurityTokenTemplate>
+                <t:TokenType xmlns:t="http://docs.oasis-open.org/ws-sx/ws-trust/200512">http://schemas.xmlsoap.org/ws/2005/02/sc/sct</t:TokenType>
+              </sp:RequestSecurityTokenTemplate>
+              <wsp:Policy><sp:RequireInternalReference/></wsp:Policy>
+            </sp:IssuedToken>
+          </wsp:Policy>
+        </sp:SupportingTokens>
+        <wsoma:OptimizedMimeSerialization wsp:Optional="true"/>
+      </wsp:All>
+    </wsp:ExactlyOne>
+  </wsp:Policy>
+  <wsdl:types>
+    <xsd:schema targetNamespace="http://www.example.com/bipro-like/transfer/wsdl">
+      <xsd:import namespace="http://www.example.com/bipro-like/transfer" schemaLocation="../xsd/transfer/transfer.xsd"/>
+    </xsd:schema>
+  </wsdl:types>
+  <wsdl:message name="listShipmentsRequest">
+    <wsdl:part name="Request" element="transfer:listShipments"/>
+  </wsdl:message>
+  <wsdl:message name="listShipmentsResponse">
+    <wsdl:part name="Response" element="transfer:listShipmentsResponse"/>
+  </wsdl:message>
+  <wsdl:message name="getShipmentRequest">
+    <wsdl:part name="Request" element="transfer:getShipment"/>
+  </wsdl:message>
+  <wsdl:message name="getShipmentResponse">
+    <wsdl:part name="Response" element="transfer:getShipmentResponse"/>
+  </wsdl:message>
+  <wsdl:message name="acknowledgeShipmentRequest">
+    <wsdl:part name="Request" element="transfer:acknowledgeShipment"/>
+  </wsdl:message>
+  <wsdl:message name="acknowledgeShipmentResponse">
+    <wsdl:part name="Response" element="transfer:acknowledgeShipmentResponse"/>
+  </wsdl:message>
+  <wsdl:message name="uploadDocumentRequest">
+    <wsdl:part name="Request" element="transfer:uploadDocument"/>
+  </wsdl:message>
+  <wsdl:message name="uploadDocumentResponse">
+    <wsdl:part name="Response" element="transfer:uploadDocumentResponse"/>
+  </wsdl:message>
+  <wsdl:portType name="TransferPortType">
+    <wsdl:operation name="listShipments">
+      <wsdl:input message="tns:listShipmentsRequest" wsam:Action="urn:listShipments"/>
+      <wsdl:output message="tns:listShipmentsResponse"/>
+    </wsdl:operation>
+    <wsdl:operation name="getShipment">
+      <wsdl:input message="tns:getShipmentRequest" wsam:Action="urn:getShipment"/>
+      <wsdl:output message="tns:getShipmentResponse"/>
+    </wsdl:operation>
+    <wsdl:operation name="acknowledgeShipment">
+      <wsdl:input message="tns:acknowledgeShipmentRequest" wsam:Action="urn:acknowledgeShipment"/>
+      <wsdl:output message="tns:acknowledgeShipmentResponse"/>
+    </wsdl:operation>
+    <wsdl:operation name="uploadDocument">
+      <wsdl:input message="tns:uploadDocumentRequest" wsam:Action="urn:uploadDocument"/>
+      <wsdl:output message="tns:uploadDocumentResponse"/>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="TransferBinding" type="tns:TransferPortType">
+    <wsp:PolicyReference URI="#TransferPolicy"/>
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="listShipments">
+      <soap:operation soapAction="urn:listShipments"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="getShipment">
+      <soap:operation soapAction="urn:getShipment"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="acknowledgeShipment">
+      <soap:operation soapAction="urn:acknowledgeShipment"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="uploadDocument">
+      <soap:operation soapAction="urn:uploadDocument"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="TransferService">
+    <wsdl:port name="TransferPort" binding="tns:TransferBinding">
+      <soap:address location="https://transfer.example.com/services/TransferService_2.7.0.1.0"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

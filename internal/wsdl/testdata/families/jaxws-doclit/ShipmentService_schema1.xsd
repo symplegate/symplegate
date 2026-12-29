@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xs:schema version="1.0" targetNamespace="http://shipments.example.com/" xmlns:tns="http://shipments.example.com/" xmlns:ns1="http://types.shipments.example.com/" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <xs:import namespace="http://types.shipments.example.com/" schemaLocation="ShipmentService_schema2.xsd"/>
+
+  <xs:element name="ShipmentNotFoundException" type="tns:ShipmentNotFoundException"/>
+
+  <xs:element name="cancelShipment" type="tns:cancelShipment"/>
+
+  <xs:element name="getShipment" type="tns:getShipment"/>
+
+  <xs:element name="getShipmentResponse" type="tns:getShipmentResponse"/>
+
+  <xs:complexType name="getShipment">
+    <xs:sequence>
+      <xs:element name="id" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="getShipmentResponse">
+    <xs:sequence>
+      <xs:element name="return" type="ns1:shipment" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="cancelShipment">
+    <xs:sequence>
+      <xs:element name="id" type="xs:string" minOccurs="0"/>
+      <xs:element name="reason" type="ns1:reason" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ShipmentNotFoundException">
+    <xs:sequence>
+      <xs:element name="message" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+</xs:schema>

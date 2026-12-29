@@ -1,0 +1,61 @@
+# Identity constraints and values of type ID: the check reserves one entry
+# per start tag, at least 1,024, and pass 2 refuses more.
+load svc.wsdl
+
+=== P valid
+POST /orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:order><o:item id="i1" sku="a"/><o:item id="i2" refs="i1" sku="b"/><o:ref sku="a"/></o:order></s:Body></s:Envelope>
+--- pass @ Orders/place
+
+# The library reports a value of type ID twice, and an IDREF without its
+# ID, as validation.type, so their rule is type.
+=== O68 two equal values of type ID
+POST /orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:order><o:item id="i1"/><o:item id="i1"/></o:order></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/order/item: type @ Orders/place
+
+=== O68 two equal values of a unique constraint
+POST /orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:order><o:item sku="a"/><o:item sku="a"/></o:order></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/order/item: identity @ Orders/place
+
+=== O68 a keyref without its key
+POST /orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:order><o:item sku="a"/><o:ref sku="b"/></o:order></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/order/ref: identity @ Orders/place
+
+=== O68 an IDREF without its ID
+POST /orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:order><o:item refs="i9"/></o:order></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/order/item: type @ Orders/place
+
+=== P 1,001 entries in a message of a few elements fit the floor of 1,024
+POST /orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:order><o:item id="i1" refs="${1000*i1 }"/></o:order></s:Body></s:Envelope>
+--- pass @ Orders/place
+
+=== O69 1,101 entries in a message of a few elements
+POST /orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:order><o:item id="i1" refs="${1100*i1 }"/></o:order></s:Body></s:Envelope>
+--- request_too_complex 400 /Envelope/Body/order/item: limit @ Orders/place
+
+=== P 1,101 entries in a message of 1,105 elements
+POST /orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:order><o:item id="i1"/>${1100*<o:item refs="i1"/>}</o:order></s:Body></s:Envelope>
+--- pass @ Orders/place

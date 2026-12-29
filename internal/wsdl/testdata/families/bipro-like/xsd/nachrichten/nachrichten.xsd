@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsd:schema targetNamespace="http://www.example.com/bipro-like/nachrichten" elementFormDefault="qualified" attributeFormDefault="unqualified"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns:nachrichten="http://www.example.com/bipro-like/nachrichten"
+    xmlns:basis="http://www.example.com/bipro-like/basis">
+  <xsd:import namespace="http://www.example.com/bipro-like/basis" schemaLocation="../basis/basis.xsd"/>
+
+  <xsd:complexType name="CT_Message" abstract="true">
+    <xsd:sequence>
+      <xsd:element name="Version" type="basis:ST_Version"/>
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:complexType name="CT_Request">
+    <xsd:complexContent>
+      <xsd:extension base="nachrichten:CT_Message">
+        <xsd:sequence>
+          <xsd:element name="ConsumerId" type="basis:ST_Text255" minOccurs="0"/>
+          <xsd:element name="Test" type="xsd:boolean" minOccurs="0"/>
+        </xsd:sequence>
+      </xsd:extension>
+    </xsd:complexContent>
+  </xsd:complexType>
+  <xsd:complexType name="CT_Response">
+    <xsd:complexContent>
+      <xsd:extension base="nachrichten:CT_Message">
+        <xsd:sequence>
+          <xsd:element name="Status" type="nachrichten:CT_Status"/>
+        </xsd:sequence>
+      </xsd:extension>
+    </xsd:complexContent>
+  </xsd:complexType>
+  <xsd:complexType name="CT_Status">
+    <xsd:sequence>
+      <xsd:element name="ProcessId" type="basis:ST_Id"/>
+      <xsd:element name="Timestamp" type="xsd:dateTime"/>
+      <xsd:element name="Code" type="nachrichten:ST_StatusCode"/>
+      <xsd:element name="Message" type="basis:CT_Message" minOccurs="0" maxOccurs="unbounded"/>
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:simpleType name="ST_StatusCode">
+    <xsd:restriction base="xsd:string">
+      <xsd:enumeration value="OK"/>
+      <xsd:enumeration value="NOK"/>
+      <xsd:enumeration value="Pending"/>
+    </xsd:restriction>
+  </xsd:simpleType>
+</xsd:schema>

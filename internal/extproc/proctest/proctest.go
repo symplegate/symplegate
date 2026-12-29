@@ -1,12 +1,16 @@
 // Package proctest runs the log test of all custom policies for a service on
 // the library internal/extproc (spec 003, How the rule is enforced). It calls
 // the service as Envoy does without a size limit in front: the headers, the
-// body in pieces and its end as an empty piece of its own.
+// body in pieces and its end as an empty piece of its own. Do sends one
+// request the same way and returns the whole answer, for the tests of a
+// service that the log test cannot express.
 package proctest
 
 import (
 	"bytes"
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -69,20 +73,27 @@ func sender(s Service) logtest.Send {
 		if c.Direction != "request" {
 			return nil, logtest.Answer{}, errors.New("the library acts on requests only")
 		}
-		out := &lines{}
-		o := extproc.Options{Service: "tested-1-2-3", MemoryLimit: 512 << 20, Version: "1.2.3", Log: out, Loader: s.Loader, Files: s.Files}
-		service, err := extproc.NewService(o, s.Configure)
+		answers, out, err := serve(s, document, messages(c, r))
 		if err != nil {
-			return nil, logtest.Answer{}, err
-		}
-		answers, err := call(service, document, messages(c, r))
-		service.Stop()
-		if err != nil {
-			return out.bytes(), logtest.Answer{}, err
+			return out, logtest.Answer{}, err
 		}
 		answer, err := judge(answers, []byte(c.Body))
-		return out.bytes(), answer, err
+		return out, answer, err
 	}
+}
+
+// serve sends the messages of one request to a new service of the policy
+// and returns its answers and its lines, once it has stopped.
+func serve(s Service, document []byte, messages []*procv3.ProcessingRequest) ([]*procv3.ProcessingResponse, []byte, error) {
+	out := &lines{}
+	o := extproc.Options{Service: "tested-1-2-3", MemoryLimit: 512 << 20, Version: "1.2.3", Log: out, Loader: s.Loader, Files: s.Files}
+	service, err := extproc.NewService(o, s.Configure)
+	if err != nil {
+		return nil, nil, err
+	}
+	answers, err := call(service, document, messages)
+	service.Stop()
+	return answers, out.bytes(), err
 }
 
 // messages are those of Envoy for a case: the marker in every part of the
@@ -100,6 +111,13 @@ func messages(c logtest.Case, r policylog.Request) []*procv3.ProcessingRequest {
 	for name, value := range headers {
 		h.Headers = append(h.Headers, &corev3.HeaderValue{Key: name, RawValue: []byte(value)})
 	}
+	return envoyMessages(h, r, []byte(c.Body))
+}
+
+// envoyMessages are the messages of Envoy for a request: its headers with
+// the attributes that name it, the body in pieces, and the end of the body as
+// an empty piece of its own.
+func envoyMessages(h *corev3.HeaderMap, r policylog.Request, body []byte) []*procv3.ProcessingRequest {
 	attributes, _ := structpb.NewStruct(map[string]any{
 		"xds.route_name": r.Route, "request.id": r.RequestID,
 		"request.headers['x-correlation-id']": r.CorrelationID, "request.headers['traceparent']": r.Traceparent,
@@ -107,15 +125,15 @@ func messages(c logtest.Case, r policylog.Request) []*procv3.ProcessingRequest {
 	// Envoy states the body mode of the filter in the first message of
 	// every stream, also for a request without a body.
 	first := &procv3.ProcessingRequest{
-		Request:        &procv3.ProcessingRequest_RequestHeaders{RequestHeaders: &procv3.HttpHeaders{Headers: h, EndOfStream: c.Body == ""}},
+		Request:        &procv3.ProcessingRequest_RequestHeaders{RequestHeaders: &procv3.HttpHeaders{Headers: h, EndOfStream: len(body) == 0}},
 		Attributes:     map[string]*structpb.Struct{"envoy.filters.http.ext_proc": attributes},
 		ProtocolConfig: &procv3.ProtocolConfiguration{RequestBodyMode: filterv3.ProcessingMode_FULL_DUPLEX_STREAMED},
 	}
-	if c.Body == "" {
-		return []*procv3.ProcessingRequest{first}
-	}
 	out := []*procv3.ProcessingRequest{first}
-	for body := []byte(c.Body); len(body) > 0; {
+	if len(body) == 0 {
+		return out
+	}
+	for len(body) > 0 {
 		n := min(len(body), readPiece)
 		out = append(out, bodyMessage(body[:n], false))
 		body = body[n:]
@@ -175,8 +193,33 @@ func callWith(process func(procv3.ExternalProcessor_ProcessServer) error, docume
 // what the client got: nothing if the request passed with its body
 // unchanged, otherwise the status and the code of the rejection.
 func judge(answers []*procv3.ProcessingResponse, body []byte) (logtest.Answer, error) {
-	broke := func(format string, args ...any) (logtest.Answer, error) {
-		return logtest.Answer{}, fmt.Errorf("the service broke the protocol: "+format, args...)
+	a, err := read(answers, len(body) > 0)
+	if err != nil {
+		return logtest.Answer{}, err
+	}
+	if a.status == 0 && !bytes.Equal(a.passed, body) {
+		return logtest.Answer{}, errors.New("the service broke the protocol: the body changed")
+	}
+	return logtest.Answer{Status: a.status, Code: a.code}, nil
+}
+
+// answer is what the client got from a service that kept the protocol.
+type answer struct {
+	status       int // 0 if the request passed
+	code, detail string
+	// passed is the body as the service returned it, nil for a rejection
+	// and for a request without a body.
+	passed []byte
+}
+
+// read checks that the answers keep the protocol of spec 003 and returns
+// what the client got. A rejection is the only answer, with the details
+// gwr.<code> and the detail, if any, as the only dynamic metadata. A request
+// that passes gets its headers unchanged first, then its body in pieces of
+// at most 64 KiB, and the end of the body as an empty piece of its own.
+func read(answers []*procv3.ProcessingResponse, hasBody bool) (answer, error) {
+	broke := func(format string, args ...any) (answer, error) {
+		return answer{}, fmt.Errorf("the service broke the protocol: "+format, args...)
 	}
 	if len(answers) == 0 {
 		return broke("no answer")
@@ -186,19 +229,30 @@ func judge(answers []*procv3.ProcessingResponse, body []byte) (logtest.Answer, e
 		if len(answers) != 1 || r.GetDetails() != "gwr."+code {
 			return broke("a rejection with other answers or details %q", r.GetDetails())
 		}
-		return logtest.Answer{Status: int(r.GetStatus().GetCode()), Code: code}, nil
+		a := answer{status: int(r.GetStatus().GetCode()), code: code}
+		if m := answers[0].GetDynamicMetadata(); m != nil {
+			fields := m.GetFields()["gatewright"].GetStructValue().GetFields()
+			a.detail = fields["detail"].GetStringValue()
+			if len(m.GetFields()) != 1 || len(fields) != 1 || a.detail == "" {
+				return broke("dynamic metadata other than the detail: %v", m)
+			}
+		}
+		return a, nil
 	}
 	h := answers[0].GetRequestHeaders().GetResponse()
 	if answers[0].GetRequestHeaders() == nil || h.GetStatus() != procv3.CommonResponse_CONTINUE || h.GetHeaderMutation() != nil || h.GetBodyMutation() != nil {
 		return broke("the first answer does not let the headers pass: %v", answers[0])
 	}
-	if len(body) == 0 {
+	if !hasBody {
 		if len(answers) != 1 {
 			return broke("%d answers for a request without a body", len(answers))
 		}
-		return logtest.Answer{}, nil
+		return answer{}, nil
 	}
-	var got []byte
+	if len(answers) == 1 {
+		return broke("no end of the body")
+	}
+	got := []byte{}
 	for i, a := range answers[1:] {
 		piece := a.GetRequestBody().GetResponse().GetBodyMutation().GetStreamedResponse()
 		if piece == nil {
@@ -215,10 +269,128 @@ func judge(answers []*procv3.ProcessingResponse, body []byte) (logtest.Answer, e
 		}
 		got = append(got, piece.GetBody()...)
 	}
-	if !bytes.Equal(got, body) {
-		return broke("the body changed")
+	return answer{passed: got}, nil
+}
+
+// Call is one request for Do.
+type Call struct {
+	// Config is the config of the instance, JSON; {} if empty.
+	Config string
+	// LogLevel is info and OnFailure deny if empty. MaxRequestBytes is 1
+	// MiB and TimeoutMs 500 if zero, as in the log test.
+	LogLevel                   policylog.Level
+	OnFailure                  string
+	MaxRequestBytes, TimeoutMs int64
+	// Method and Path are POST and / if empty.
+	Method, Path string
+	// Headers have lower-case names and go to the service in this order,
+	// with their repeats, after :method and :path. Do adds content-length
+	// for a body unless they have one. The first x-correlation-id and
+	// traceparent are also the attributes that Envoy sends along.
+	Headers []extproc.Header
+	// Body is nil or empty for a request without one.
+	Body []byte
+}
+
+// Result is what came of a Call.
+type Result struct {
+	// Status is 0 if the request passed; then the headers passed unchanged,
+	// content-length included.
+	Status int
+	// Code is the code of the rejection, and Detail its detail, "" for none.
+	Code, Detail string
+	// Passed is the body as the service returned it, nil for a rejection
+	// and for a request without a body.
+	Passed []byte
+	// Lines are the lines of the service, up to its stopped.
+	Lines []byte
+}
+
+// The names of a Call's request, as the log test gives them.
+const (
+	doRoute     = "billing:invoices default"
+	doRequestID = "1e639755-0000-4000-8000-000000000000"
+)
+
+// Do sends one request to a new service of the policy as Envoy sends it,
+// checks that the answers keep the protocol of spec 003, and returns what
+// came of the request. It compares nothing: what the client should get is
+// up to the test. A Service with a Loader needs Files, as for Check.
+func Do(s Service, c Call) (Result, error) {
+	if err := s.check(); err != nil {
+		return Result{}, err
 	}
-	return logtest.Answer{}, nil
+	c = c.withDefaults()
+	ctx := policylog.Context{
+		Gateway: "main", Environment: "test", Group: "billing", API: "billing:invoices", Definition: "tested@1.2.3", ID: "instance",
+		Directions: []string{"request"}, LogLevel: c.LogLevel, TimeoutMs: c.TimeoutMs, OnFailure: c.OnFailure, MaxRequestBytes: c.MaxRequestBytes, MaxResponseBytes: 1 << 20,
+	}
+	document, err := json.Marshal(policylog.Document{Config: json.RawMessage(c.Config), Context: ctx})
+	if err != nil {
+		return Result{}, fmt.Errorf("the configuration is no JSON: %w", err)
+	}
+	answers, out, err := serve(s, document, c.messages())
+	if err != nil {
+		return Result{Lines: out}, err
+	}
+	a, err := read(answers, len(c.Body) > 0)
+	if err != nil {
+		return Result{Lines: out}, err
+	}
+	return Result{Status: a.status, Code: a.code, Detail: a.detail, Passed: a.passed, Lines: out}, nil
+}
+
+func (c Call) withDefaults() Call {
+	if c.Config == "" {
+		c.Config = "{}"
+	}
+	if c.LogLevel == "" {
+		c.LogLevel = policylog.Info
+	}
+	if c.OnFailure == "" {
+		c.OnFailure = "deny"
+	}
+	if c.MaxRequestBytes == 0 {
+		c.MaxRequestBytes = 1 << 20
+	}
+	if c.TimeoutMs == 0 {
+		c.TimeoutMs = 500
+	}
+	if c.Method == "" {
+		c.Method = "POST"
+	}
+	if c.Path == "" {
+		c.Path = "/"
+	}
+	return c
+}
+
+// messages are those of Envoy for a Call: the pseudo headers, then the
+// headers in their order.
+func (c Call) messages() []*procv3.ProcessingRequest {
+	r := policylog.Request{Route: doRoute, RequestID: doRequestID}
+	h := &corev3.HeaderMap{}
+	add := func(name, value string) {
+		h.Headers = append(h.Headers, &corev3.HeaderValue{Key: name, RawValue: []byte(value)})
+	}
+	add(":method", c.Method)
+	add(":path", c.Path)
+	length := false
+	for _, x := range c.Headers {
+		add(x.Name, x.Value)
+		switch x.Name {
+		case "content-length":
+			length = true
+		case "x-correlation-id":
+			r.CorrelationID = cmp.Or(r.CorrelationID, x.Value)
+		case "traceparent":
+			r.Traceparent = cmp.Or(r.Traceparent, x.Value)
+		}
+	}
+	if len(c.Body) > 0 && !length {
+		add("content-length", strconv.Itoa(len(c.Body)))
+	}
+	return envoyMessages(h, r, c.Body)
 }
 
 // stream is a stream from Envoy.

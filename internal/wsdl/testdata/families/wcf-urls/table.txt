@@ -1,0 +1,10 @@
+load published/ShipmentService.wsdl
+finding DOCUMENT_UNSUPPORTED published/ShipmentService.wsdl:10 the wsdl:import location "http://shipments.example.com/ShipmentService.svc?wsdl=wsdl0" has a scheme: copy the file next to the WSDL and refer to it with a relative location
+load published/contract.wsdl
+finding DOCUMENT_UNSUPPORTED published/contract.wsdl:12 the xs:import location "http://shipments.example.com/ShipmentService.svc?xsd=xsd0" has a scheme: copy the schema next to the WSDL and refer to it with a relative location
+finding DOCUMENT_UNSUPPORTED published/contract.wsdl:13 the xs:import location "http://shipments.example.com/ShipmentService.svc?xsd=xsd1" has a scheme: copy the schema next to the WSDL and refer to it with a relative location
+finding DOCUMENT_UNSUPPORTED published/contract.wsdl:14 the xs:import location "http://shipments.example.com/ShipmentService.svc?xsd=xsd2" has a scheme: copy the schema next to the WSDL and refer to it with a relative location
+load copied/shipments.example.com.services.wsdl
+soap11 bound
+soap11 {http://tempuri.org/}GetShipment IShipmentService/GetShipment http://tempuri.org/IShipmentService/GetShipment
+identity 1

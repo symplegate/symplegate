@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsd:schema targetNamespace="http://www.example.com/bipro-like/transfer" elementFormDefault="qualified" attributeFormDefault="unqualified"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns:transfer="http://www.example.com/bipro-like/transfer"
+    xmlns:nachrichten="http://www.example.com/bipro-like/nachrichten"
+    xmlns:basis="http://www.example.com/bipro-like/basis"
+    xmlns:xmime="http://www.w3.org/2005/05/xmlmime">
+  <xsd:import namespace="http://www.example.com/bipro-like/nachrichten" schemaLocation="../nachrichten/nachrichten.xsd"/>
+  <xsd:import namespace="http://www.example.com/bipro-like/basis" schemaLocation="../basis/basis.xsd"/>
+  <xsd:include schemaLocation="transfer-types.xsd"/>
+
+  <xsd:element name="listShipments" type="transfer:CT_listShipmentsRequest"/>
+  <xsd:element name="listShipmentsResponse" type="transfer:CT_listShipmentsResponse"/>
+  <xsd:element name="getShipment" type="transfer:CT_getShipmentRequest"/>
+  <xsd:element name="getShipmentResponse" type="transfer:CT_getShipmentResponse"/>
+  <xsd:element name="acknowledgeShipment" type="transfer:CT_acknowledgeShipmentRequest"/>
+  <xsd:element name="acknowledgeShipmentResponse" type="nachrichten:CT_Response"/>
+  <xsd:element name="uploadDocument" type="transfer:CT_uploadDocumentRequest"/>
+  <xsd:element name="uploadDocumentResponse" type="nachrichten:CT_Response"/>
+
+  <xsd:complexType name="CT_listShipmentsRequest">
+    <xsd:complexContent>
+      <xsd:extension base="nachrichten:CT_Request">
+        <xsd:sequence>
+          <xsd:element name="OnlyUnacknowledged" type="xsd:boolean" minOccurs="0"/>
+        </xsd:sequence>
+      </xsd:extension>
+    </xsd:complexContent>
+  </xsd:complexType>
+  <xsd:complexType name="CT_listShipmentsResponse">
+    <xsd:complexContent>
+      <xsd:extension base="nachrichten:CT_Response">
+        <xsd:sequence>
+          <xsd:element name="Shipment" type="transfer:CT_ShipmentInfo" minOccurs="0" maxOccurs="unbounded"/>
+        </xsd:sequence>
+      </xsd:extension>
+    </xsd:complexContent>
+  </xsd:complexType>
+  <xsd:complexType name="CT_getShipmentRequest">
+    <xsd:complexContent>
+      <xsd:extension base="nachrichten:CT_Request">
+        <xsd:sequence>
+          <xsd:element name="ShipmentId" type="basis:ST_Id"/>
+        </xsd:sequence>
+      </xsd:extension>
+    </xsd:complexContent>
+  </xsd:complexType>
+  <xsd:complexType name="CT_getShipmentResponse">
+    <xsd:complexContent>
+      <xsd:extension base="nachrichten:CT_Response">
+        <xsd:sequence>
+          <xsd:element name="Shipment" type="transfer:CT_Shipment" minOccurs="0"/>
+        </xsd:sequence>
+      </xsd:extension>
+    </xsd:complexContent>
+  </xsd:complexType>
+  <xsd:complexType name="CT_acknowledgeShipmentRequest">
+    <xsd:complexContent>
+      <xsd:extension base="transfer:CT_getShipmentRequest"/>
+    </xsd:complexContent>
+  </xsd:complexType>
+  <xsd:complexType name="CT_uploadDocumentRequest">
+    <xsd:complexContent>
+      <xsd:extension base="nachrichten:CT_Request">
+        <xsd:sequence>
+          <xsd:element name="Document" type="transfer:CT_Document"/>
+        </xsd:sequence>
+      </xsd:extension>
+    </xsd:complexContent>
+  </xsd:complexType>
+</xsd:schema>

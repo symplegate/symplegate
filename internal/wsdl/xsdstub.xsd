@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Gatewright's stand-in for the element schema of XML Schema.
+
+     ASMX and WCF describe a .NET DataSet as <s:element ref="s:schema"/>
+     followed by <s:any/>. The XSD library knows no element schema in the
+     XML Schema namespace, so such a reference does not compile. The
+     loader adds this file only if a schema of the document refers to
+     that element. Its content is skipped; the strict <s:any/> after it
+     still refuses a request that carries a DataSet.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="schema">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:any processContents="skip" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:anyAttribute processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

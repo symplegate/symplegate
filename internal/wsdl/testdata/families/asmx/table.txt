@@ -1,0 +1,10 @@
+load ShipmentService.asmx.wsdl
+soap11 bound
+soap11 {http://shipments.example.com/}GetShipments ShipmentServiceSoap/GetShipments http://shipments.example.com/GetShipments http://shipments.example.com/ShipmentServiceSoap/GetShipments http://shipments.example.com/ShipmentServiceSoap/GetShipmentsRequest
+soap11 {http://shipments.example.com/}UpdateShipments ShipmentServiceSoap/UpdateShipments http://shipments.example.com/ShipmentServiceSoap/UpdateShipments http://shipments.example.com/ShipmentServiceSoap/UpdateShipmentsRequest http://shipments.example.com/UpdateShipments
+soap12 bound
+soap12 {http://shipments.example.com/}GetShipments ShipmentServiceSoap/GetShipments http://shipments.example.com/GetShipments http://shipments.example.com/ShipmentServiceSoap/GetShipments http://shipments.example.com/ShipmentServiceSoap/GetShipmentsRequest
+soap12 {http://shipments.example.com/}UpdateShipments ShipmentServiceSoap/UpdateShipments http://shipments.example.com/ShipmentServiceSoap/UpdateShipments http://shipments.example.com/ShipmentServiceSoap/UpdateShipmentsRequest http://shipments.example.com/UpdateShipments
+warning DOCUMENT_UNCHECKED ShipmentService.asmx.wsdl:134 the binding "ShipmentServiceHttpGet" is not a SOAP binding: the validator refuses requests for operations that only it binds
+warning DOCUMENT_UNCHECKED ShipmentService.asmx.wsdl:142 the binding "ShipmentServiceHttpPost" is not a SOAP binding: the validator refuses requests for operations that only it binds
+identity 0

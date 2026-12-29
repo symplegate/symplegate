@@ -1,0 +1,11 @@
+load ShipmentService.wsdl
+soap11 bound
+soap11 {http://service.shipments.example.com}getShipment ShipmentServicePortType/getShipment urn:getShipment
+soap11 {http://service.shipments.example.com}listShipments ShipmentServicePortType/listShipments urn:listShipments
+soap11 - ShipmentServicePortType/ping urn:ping
+soap12 bound
+soap12 {http://service.shipments.example.com}getShipment ShipmentServicePortType/getShipment urn:getShipment
+soap12 {http://service.shipments.example.com}listShipments ShipmentServicePortType/listShipments urn:listShipments
+soap12 - ShipmentServicePortType/ping urn:ping
+warning DOCUMENT_UNCHECKED ShipmentService.wsdl:107 the binding "ShipmentServiceHttpBinding" is not a SOAP binding: the validator refuses requests for operations that only it binds
+identity 0

@@ -1139,6 +1139,8 @@ The WSDL validator (V-02) needs a library that checks XML against XSD 1.0. Go's 
 | Go, `github.com/jacoelho/xsd` v0.7.8 | 98.66 % | 99.60 % | refuses 162 schemas as unsupported, nearly all because of `xs:redefine`; without them 99.78 % and 99.97 %; no crash, no timeout |
 | libxml2 2.9.14 through `xmllint` | 96.81 % | 99.60 % | accepts 415 invalid schemas; 3 schemas take more than 30 seconds; the 77 tests with several schema documents are left out |
 
+The copy used is the one the Go library ships; it lacks some tests of the official suite. On the official suite, `github.com/w3c/xsdtests` at commit 3d686a51, v0.7.8 matches 14,190 of 14,393 schema tests and 24,788 of 25,068 instance tests (tested, 2026-12-28). Acceptance criterion 17 of spec 010 sets these counts as its floor (decided, Andreas, 2026-12-28).
+
 **SOAP messages:** a SOAP 1.2 envelope and two schemas as they appear inline in a WSDL (import without `schemaLocation`, abstract types with `xsi:type`, enumerations, patterns, an extension point with `xs:any`), with 20 messages.
 
 - The Go library and Java give the expected verdict, with one difference: Java accepted a `DOCTYPE` with an internal entity although `disallow-doctype-decl` was set on the `Validator`. The Go library refuses every `DOCTYPE`.

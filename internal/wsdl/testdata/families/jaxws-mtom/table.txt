@@ -1,0 +1,8 @@
+load DocumentService.wsdl
+soap11 bound
+soap11 {http://documents.example.com/}upload Documents/upload http://documents.example.com/Documents/upload
+soap11 {http://documents.example.com/}uploadScan Documents/uploadScan http://documents.example.com/Documents/uploadScan
+soap12 bound
+soap12 {http://documents.example.com/}upload Documents/upload http://documents.example.com/Documents/upload
+soap12 {http://documents.example.com/}uploadScan Documents/uploadScan http://documents.example.com/Documents/uploadScan
+identity 0
