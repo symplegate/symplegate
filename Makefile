@@ -74,9 +74,10 @@ pod: go-version
 cluster: go-version
 	@sh scripts/cluster.sh
 
-# Runs the scripts of a release on clones of the working tree (spec 015).
+# Runs the scripts of a release on clones of the working tree, against a
+# registry on this machine (spec 015). It needs Docker.
 release-test: go-version
-	GWR_RELEASE_TEST=1 go test -count=1 -v ./test/release
+	@sh scripts/release-test.sh
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version

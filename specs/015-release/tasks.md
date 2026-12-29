@@ -11,8 +11,9 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 
 ## Wasm modules
 
-- [ ] `scripts/oras-release.txt` and the download with its checksum, as for cosign
-- [ ] `scripts/release-module.sh`: build, push with the date of the commit, same tag with another digest fails (criteria 1 and 2)
+- [x] `scripts/oras-release.txt` and the download with its checksum, as for cosign
+- [x] `scripts/release-module.sh`: build with the date of the commit; the pod test loads this module (criterion 1)
+- [x] `scripts/release-artifact.sh`: push, same tag with another digest fails (criteria 1 and 2)
 
 ## Images
 

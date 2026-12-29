@@ -1,22 +1,25 @@
 //go:build unix
 
 // Package release_test runs the scripts that build a release (spec 015). It
-// builds every program several times, so make release-test runs it and go test
-// skips it.
+// needs a registry and oras and builds every program several times, so
+// scripts/release-test.sh runs it and go test skips it.
 package release_test
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("GWR_RELEASE_TEST") == "" {
+	if os.Getenv("GWR_RELEASE_REGISTRY") == "" {
 		os.Exit(0)
 	}
 	// Git sets GIT_DIR for a hook, and a clone would then be this repository.
@@ -74,14 +77,31 @@ func clone(t *testing.T) *repository {
 
 // try runs a program in the clone and returns what it prints.
 func (r *repository) try(name string, args ...string) (string, error) {
+	out, err := r.command(name, args...).CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
+// output runs a program in the clone and returns what it prints on standard
+// output. The error has what it prints on standard error.
+func (r *repository) output(name string, args ...string) (string, error) {
+	c := r.command(name, args...)
+	var stderr strings.Builder
+	c.Stderr = &stderr
+	out, err := c.Output()
+	if err != nil {
+		err = fmt.Errorf("%w\n%s", err, stderr.String())
+	}
+	return strings.TrimSpace(string(out)), err
+}
+
+func (r *repository) command(name string, args ...string) *exec.Cmd {
 	c := exec.Command(name, args...)
 	c.Dir = r.dir
 	c.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_AUTHOR_DATE="+date,
 		"GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com", "GIT_COMMITTER_DATE="+date)
 	c.Env = append(c.Env, r.env...)
-	out, err := c.CombinedOutput()
-	return strings.TrimSpace(string(out)), err
+	return c
 }
 
 func (r *repository) run(name string, args ...string) string {
@@ -101,6 +121,25 @@ func (r *repository) write(name, text string) {
 	if err := os.WriteFile(filepath.Join(r.dir, name), []byte(text), 0o644); err != nil {
 		r.Fatal(err)
 	}
+}
+
+// committed is the time of the commit, in UTC.
+func (r *repository) committed() time.Time {
+	r.Helper()
+	seconds, err := strconv.ParseInt(r.git("log", "-1", "--format=%ct"), 10, 64)
+	if err != nil {
+		r.Fatal(err)
+	}
+	return time.Unix(seconds, 0).UTC()
+}
+
+func (r *repository) read(name string) string {
+	r.Helper()
+	data, err := os.ReadFile(filepath.Join(r.dir, name))
+	if err != nil {
+		r.Fatal(err)
+	}
+	return string(data)
 }
 
 func sum(t *testing.T, path string) string {
