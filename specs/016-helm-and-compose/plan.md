@@ -54,8 +54,9 @@ No new Go dependency. `gwr` writes the Compose file with `internal/canonical`, l
 
 - **`hasKey` for `replicas`,** not a test for a value: `replicas: 0` is a number that a `Gateway` may state.
 - **The ServiceAccount takes its name from `gatewright.pod.serviceAccountName`,** which is `kubernetes.serviceAccount` if the `Gateway` sets it. Every other resource takes `gatewright.name`.
+- **Every `toYaml` of a map or a list goes through one helper,** which fails if the result is empty.
 - **`extraObjects`** is written with `toYaml` and never passed to `tpl`, so `{{` in a manifest stays text.
-- **The schema** is draft-07, which Helm 3 and Helm 4 both read (tested). It checks the keys below `gatewright` and the types of the platform's options, and nothing below `pod`, `initContainers`, `envoy` and `volumes`.
+- **The schema** is draft-07, which Helm 3 and Helm 4 both read (tested). It checks the keys below `gatewright` and the options of the platform. Below `pod` it checks only `serviceAccountName`, and nothing below `initContainers`, `envoy` and `volumes`.
 - **Fixed dates.** `scripts/release-chart.sh` sets the modification time of every file of the chart to the date of the tagged commit, runs `helm package --version` with Helm 4, sets the time of the archive to the same date and pushes. It asks the registry for the tag first, as the other release scripts do (spec 015).
 - **Helm 4 is pinned already,** with its checksum, in `scripts/cluster-tools.txt`.
 

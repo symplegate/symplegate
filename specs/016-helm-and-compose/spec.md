@@ -8,7 +8,7 @@ Background: [docs/concept.md](../../docs/concept.md), sections "Integrating Loca
 
 Both stay in the MVP, because they are the shortest way to a running gateway (decided, Andreas, 2026-12-29). The six questions at the end are decided as proposed on the same day. The rest of this spec is a proposal.
 
-Statements are marked. **Tested** means tried on 2026-12-29 on Linux (amd64) with Docker Engine 29.10.2, Compose v5.8.1, Helm 3.22.2 and 4.3.3, the agent built from `main`, the official Envoy image 1.40.2 and the test helper of spec 011 as local service. **Documented** refers to the documentation of a project. **Assessed** is neither. Nothing here was tried in a Kubernetes cluster: the chart is compared with the format `kubernetes`, which spec 011 tested there. Docker Desktop, cgroup v2 and older versions of Compose were not tried either.
+Statements are marked. **Tested** means tried on 2026-12-29 on Linux (amd64) with Docker Engine 29.10.2, Compose v5.8.1, Helm 3.22.2 and 4.3.3, the agent built from `main`, the official Envoy image 1.40.2 and the test helper of spec 011 as local service. **Documented** refers to the documentation of a project. **Assessed** is neither. The chart also ran in the cluster tests of spec 011 (kind with Kubernetes 1.37, linux/arm64), installed with both Helm versions. Docker Desktop, cgroup v2 and older versions of Compose were not tried either.
 
 ## Requirements covered
 
@@ -69,11 +69,11 @@ The chart lies in `deploy/helm/gatewright/`.
 
 ### Four more keys in `helm-values`
 
-The chart needs four values that today only the format `kubernetes` computes:
+The chart needs four values besides the containers, the same that the format `kubernetes` writes around the pod:
 
 | Key below `gatewright` | Value | The chart uses it for |
 | --- | --- | --- |
-| `name` | `gatewright-<gateway>`, or `gatewright-<gateway>--<bundle>` | the name of every resource |
+| `name` | `gatewright-<gateway>`, or `gatewright-<gateway>--<bundle>` | the name of every resource except the ServiceAccount, which is called as `pod.serviceAccountName` says |
 | `labels` | the two labels of the format `kubernetes` | labels and selectors |
 | `service.port` | `listener.port` | the Service |
 | `networkPolicy.ingress` | the rules of the NetworkPolicy of spec 011 | the NetworkPolicy |
@@ -109,19 +109,21 @@ With its defaults the chart gives the four resources of the format `kubernetes`:
 | `serviceAccount.create` | `true` | `false`: the platform owns the ServiceAccount that `gatewright.pod.serviceAccountName` names |
 | `serviceAccount.annotations` | `{}` | e.g. the identity of a cloud |
 | `service.type` | `ClusterIP` | |
-| `service.port` | the port of the listener | the port that the Service offers; the target stays the listener |
+| `service.port` | the port of the listener | the port that the Service offers; the target stays the listener. `null` is the same as no value |
 | `service.annotations` | `{}` | e.g. for a load balancer |
 | `networkPolicy.create` | `true` | `false` where the platform writes its policies itself |
 | `podDisruptionBudget.create`, `.maxUnavailable` | `false`, `1` | a PodDisruptionBudget for the pods |
 | `autoscaling.create`, `.minReplicas`, `.maxReplicas`, `.targetCPUUtilizationPercentage` | `false`, `2`, `10`, `80` | a HorizontalPodAutoscaler on CPU |
 | `pod.labels`, `pod.annotations` | `{}` | added to the pods, e.g. annotations that a monitoring system reads |
 | `pod.nodeSelector`, `.tolerations`, `.affinity`, `.topologySpreadConstraints`, `.priorityClassName` | empty | where the pods run |
-| `labels` | `{}` | added to every resource |
+| `labels` | `{}` | added to every resource of the chart, but not to the pods, which would restart, and not to `extraObjects` |
 | `extraObjects` | `[]` | further manifests, written as they are and not read as templates |
 
-Each option gave the expected resource with both Helm versions (tested by `helm template`; none ran in a cluster).
+Each option gave the expected resource with both Helm versions (tested with `helm template`). In a cluster, an upgrade that turned on `podDisruptionBudget.create` replaced no pod (tested).
 
 - **Autoscaling needs a `Gateway` without `replicas`.** With both set, the chart fails and says which to remove (tested). Without `replicas` the Deployment states no number, so the autoscaler owns it (spec 011).
+- **Moving a running gateway to the autoscaler scales it down first.** An upgrade that takes `replicas` out of the Deployment leaves the number to Kubernetes, whose default is one pod, until the autoscaler raises it (computed from the patch that Helm sends, not tried in a cluster). The page of the options says so.
+- **One release owns a ServiceAccount.** `kubernetes.serviceAccount` gives all bundles of a gateway the same one. Helm refuses a second release that brings a resource of another (tested against a stand-in for the API server). Where several releases share the ServiceAccount, the platform creates it and sets `serviceAccount.create: false` in each.
 - **A label of the platform cannot replace a label of `gwr`.** `labels` or `pod.labels` with one of the two names of `gatewright.labels` fails.
 - **The chart creates no Secret.** The `Gateway` names the Secrets (`kubernetes.registrySecret`, `kubernetes.credentialsVolume`), and the platform creates them.
 - **`extraObjects`** carries what this chart leaves out: a PodMonitor, an Ingress, a route. They belong to the release and are removed with it.
@@ -132,11 +134,15 @@ Each option gave the expected resource with both Helm versions (tested by `helm 
 
 ### Schema
 
-`values.schema.json` requires `gatewright` with the keys `name`, `labels`, `service`, `networkPolicy`, `pod`, `initContainers`, `envoy` and `volumes`, and it allows no key below `gatewright` besides these and `replicas`.
+`values.schema.json` requires `gatewright` with the keys `name`, `labels`, `service`, `networkPolicy`, `pod`, `initContainers`, `envoy` and `volumes`, and it allows no key below `gatewright` besides these and `replicas`. It checks the options of the platform as strictly: a name that the chart does not know and a value of the wrong type fail. `global` is allowed, because Helm hands it to a chart that another chart includes.
 
-- Without a values file, with the values of today's `gwr`, and with an unknown key below `gatewright`, Helm stops and names the key (tested with `helm template`). Helm checks the schema for `install`, `upgrade`, `lint` and `template` (documented, [Schema Files](https://helm.sh/docs/topics/charts/#schema-files)).
+- Without a values file, with values that lack one of these keys, and with an unknown key below `gatewright`, Helm stops and names the key (tested with `helm template`). Helm checks the schema for `install`, `upgrade`, `lint` and `template` (documented, [Schema Files](https://helm.sh/docs/topics/charts/#schema-files)).
 - **Why so strict.** A chart that is older than `gwr` would drop a new key without a word. With the schema the pipeline fails in the pull request.
-- **What lies below the keys is not checked.** It is passed on, and the API server checks it.
+- **Why the options too.** A misspelled option would do nothing without a word. A strict schema can be relaxed later, while a lax one cannot become strict without breaking a platform.
+- **`service` and `networkPolicy` hold one key each,** `port` and `ingress`. The chart reads these two by name, so a further key there fails as well.
+- **What lies below the other keys is not checked,** except that `labels` is not empty and that `pod.serviceAccountName` is a name, because the chart reads both. The rest is passed on, and the API server checks it.
+- **An option that is left empty fails.** Helm takes `networkPolicy: { create: }` for the wish to drop the default, and the policy would vanish without a word. Every option whose default is a switch, a number or a type therefore needs a value. `service.port` has no default, so `null` is allowed there.
+- **A value that Helm cannot write fails.** `toYaml` gives no text and no error for a string with a control character such as U+0091 (tested with Helm 3 and 4). The Deployment would lose all init containers. The chart stops and names the value, and `gwr` escapes these characters in the configuration of the agent (spec 011).
 - **`gwr` and the chart move in one pull request.** A pull request that moves the pipeline to a `gwr` with a new key moves it to the chart that knows the key. The release notes of a chart name the oldest `gwr` whose values it takes.
 
 ### Version and release
@@ -365,7 +371,7 @@ It points to the value of `secretStore.type`; for `file`, to the key `compose` o
 The chart:
 
 1. For every golden case of spec 011, `helm template` with the output of `--format helm-values` and no other value gives the resources of `--format kubernetes`, compared as data, with Helm 3 and Helm 4.
-2. Without a values file, without `gatewright.name`, and with an unknown key below `gatewright`, `helm template` fails and names the key. A cluster version 1.28 is refused.
+2. Without a values file, without `gatewright.name`, with an unknown key below `gatewright`, with an unknown option and with a switch left empty, `helm template` fails and names the key. A value with the character U+0091 fails as well. A cluster version 1.28 is refused.
 3. Every option of the table gives its resource or field, and no option changes a container. `autoscaling.create` with `replicas` fails, and so does a label of the platform named like one of `gatewright.labels`. A manifest in `extraObjects` that holds `{{` is written unchanged.
 4. In the cluster test of spec 011, the gateway is installed with `helm upgrade --install` and the chart instead of plain manifests, and criteria 3, 16 and 17 of spec 011 pass. A second `helm upgrade` that only turns `podDisruptionBudget.create` on replaces no pod.
 5. The release steps for a tag `chart/v0.1.0` push `charts/gatewright:0.1.0` to the registry for tests. Run twice they push once and report the same digest. Two clones in two directories give the same archive. The same tag with another digest fails. Helm 3 and Helm 4 render the pushed chart by version and by digest. The tag `chart/v0.1.0-rc.1` gives the version `0.1.0-rc.1`.
@@ -383,7 +389,7 @@ Compose:
 14. `gwr-agent --probe` ends with 1 before the first apply and when nothing listens, and with 0 once `/ready` answers 200. The same holds for a service built with the library.
 15. With `compose`, a `vault` store and a `file` store without `compose.credentialsDirectory` give `WORKLOAD_SECRET_STORE`, and an `env` store passes. With `kubernetes`, the `env` store still fails. `compose.layout: [a]` is `SCHEMA`.
 16. The output contains no value from a secret store and no content of a file that the `compose` block names.
-17. Changing `compose` leaves the output of the other three formats unchanged, and changing `kubernetes` or `replicas` leaves the output of `compose` unchanged, byte by byte.
+17. Changing `compose` leaves the output of the other four formats unchanged, and changing `kubernetes` or `replicas` leaves the output of `compose` unchanged, byte by byte.
 
 ## Alternatives considered
 
@@ -404,11 +410,11 @@ Compose:
 
 ## Changes needed in other specs
 
-This pull request changes the concept only. CLI sessions are working on specs 010 and 015, and spec 011 changes with the code.
+The pull request of this spec changed the concept only. CLI sessions are working on specs 010 and 015, and spec 011 changes with the code: the four keys together with the chart, the rest together with the format `compose`.
 
 | Spec | Change | State |
 | --- | --- | --- |
-| concept | R-03 with this spec; the format `compose`; the chart in Versions and Releases; `deploy/compose/` leaves the layout of the repository; open decision 32 | in this pull request |
+| concept | R-03 with this spec; the format `compose`; the chart in Versions and Releases; `deploy/compose/` leaves the layout of the repository; open decision 32 | done |
 | 011 | `helm-values` and `containers` get `name`, `labels`, `service.port` and `networkPolicy.ingress`; the format `compose` in the command line and the table of formats; `Gateway.spec.compose` in the table of fields, in Forms and in the list of fields that cause no rollout of pods; the rule of `WORKLOAD_SECRET_STORE`; the row R-03 and the two lines under Out of scope | with the implementation |
 | 001 | schema: `Gateway.spec.compose`, also in a `GatewayOverride` | with the implementation |
 | 004 | the option `--probe`; Outside Kubernetes names this spec | with the implementation |

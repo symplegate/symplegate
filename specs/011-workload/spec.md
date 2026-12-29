@@ -15,7 +15,7 @@ Statements about Envoy and Kubernetes are marked: **tested** means tried in a th
 | C-09 | `workload render` | command and output formats | MVP (decided, open decision 3) |
 | E-11 | Local `ext_proc` services in the gateway pod | one container per service | MVP |
 | R-02 | Pinned Envoy version | image and digest from the `Gateway` | MVP |
-| R-03 | Deployment on Kubernetes | formats for Helm, Kustomize and plain manifests | MVP; Docker Compose later |
+| R-03 | Deployment on Kubernetes | formats for Helm, Kustomize and plain manifests; the chart is in spec 016 | MVP; Docker Compose later |
 | R-06 | Graceful connection draining | `preStop` hook, grace period | MVP |
 | R-09 | Ready only after configuration is loaded | start order and probes | MVP |
 | R-10 | Admin interface only via Unix socket | bootstrap | MVP |
@@ -35,9 +35,9 @@ Out of scope:
 
 - `gwr workload verify` (C-10, V1) and the admission policy output (I-08, V1, spec 007).
 - What a local service does with its environment variables, and its endpoints (spec 010).
-- The reference Helm chart (R-03). This spec defines the values it receives and shows the template lines.
+- The reference Helm chart (R-03, [spec 016](../016-helm-and-compose/spec.md)). This spec defines the values it receives and shows the template lines for a chart of your own.
 - Docker Compose and VMs (R-03, R-04). The containers, variables and paths are the same there; the output format follows with `gwr run` (C-05).
-- The load balancer, Ingress, autoscaling, disruption budgets, affinity and namespaces. The organization adds them, e.g. with Kustomize on top of the output.
+- The load balancer, Ingress, autoscaling, disruption budgets, affinity and namespaces. The organization adds them, e.g. with the options of the reference chart or with Kustomize on top of the output.
 
 ## Overview
 
@@ -463,6 +463,7 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 
 - **Sources.** An image or a repository matches an entry of `allowedSources` if it equals the entry or lies below it: without its tag it is the same text or continues it after a `/`, where a `/` at the end of the entry does not count. Whole path segments are compared, so `registry.internal/gateway/pol` does not cover `registry.internal/gateway/policies/x`, and `registry.internal` does not cover `registry.internal.example.org/x`. The text is compared byte by byte as it is written; no host is added. A module below `bundle.repository` but outside the repository of a named bundle is therefore `GATEWAY_SOURCE`, because the agent of this bundle would refuse it (decided, Andreas, 2026-12-26).
 - **Dollar signs.** Kubernetes replaces `$(NAME)` in the values of environment variables and arguments and turns `$$` into `$` (tested). A regular expression in `trust` can contain both. The command therefore writes every `$` as `$$` in all formats of this spec.
+- **Control characters.** The comment of a certificate can hold characters such as U+0091, which YAML takes only with an escape. `toYaml` of Helm gives nothing at all for a value that holds one (tested with Helm 3 and 4). The command writes U+007F to U+009F, U+FFFE and U+FFFF as `\u` escapes of JSON.
 - **Size.** Linux accepts at most 128 KiB per environment variable, counted as `NAME=value` with a zero byte at its end; with 140 KB the container does not start, although Kubernetes accepts the manifest (tested). A variable that does not fit is `WORKLOAD_ENV_SIZE`.
 - **Defaults.** `bundle.pollInterval`, `credentials.refreshInterval` and `drainTime` are written also if the `Gateway` leaves them out, with the defaults of the `Gateway`.
 - Neither variable contains a secret.
@@ -489,17 +490,36 @@ All four contain the same containers.
 
 | Format | Content | For |
 | --- | --- | --- |
-| `containers` | `pod`, `initContainers`, `envoy`, `volumes`, and `replicas` if the `Gateway` sets it | own tooling |
-| `helm-values` | the same below the key `gatewright` | a chart the organization maintains |
+| `containers` | `name`, `labels`, `service`, `networkPolicy`, `pod`, `initContainers`, `envoy`, `volumes`, and `replicas` if the `Gateway` sets it | own tooling |
+| `helm-values` | the same below the key `gatewright` | the reference chart (spec 016) or a chart the organization maintains |
 | `kustomize-patch` | strategic merge patch for a Deployment | a chart or manifest that cannot be changed |
 | `kubernetes` | ServiceAccount, Deployment, Service, NetworkPolicy | no chart at all |
 
 `pod` holds the settings of the whole pod: `terminationGracePeriodSeconds`, `serviceAccountName`, `automountServiceAccountToken` and `imagePullSecrets`. `replicas` belongs to the Deployment and not to the pod: `kustomize-patch` and `kubernetes` write it there, and a chart takes it over from `gatewright.replicas` (proposal).
 
+Four keys of `containers` and `helm-values` hold what the format `kubernetes` writes around the pod, so that a chart computes no name and no rule itself (spec 016):
+
+| Key | Value |
+| --- | --- |
+| `name` | the name of the resources, as in the format `kubernetes` |
+| `labels` | the two labels of the resources, which also select the pods |
+| `service.port` | `listener.port` |
+| `networkPolicy.ingress` | the rules of the NetworkPolicy below |
+
+They come first in the output, in this order. A chart that does not read them gives the same pod as before.
+
 **`helm-values`.** The chart takes the values over once, as below (tested with Helm 3.22 and 4.3, same result). `gatewright.envoy` holds image, arguments, ports, mounts, probe, hook, resources and security context of the Envoy container.
 
 ```yaml
 {{- $g := required "pass the values file of gwr workload render" .Values.gatewright }}
+metadata:
+  name: {{ $g.name }}
+spec:
+  selector:
+    matchLabels: {{- toYaml $g.labels | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- toYaml $g.labels | nindent 8 }}
     spec:
       {{- toYaml $g.pod | nindent 6 }}
       initContainers: {{- toYaml $g.initContainers | nindent 8 }}
@@ -513,7 +533,7 @@ All four contain the same containers.
 
 **`kubernetes`.** All resources are called `gatewright-<gateway>`, or `gatewright-<gateway>--<bundle>` if the gateway has `bundles`, and have the labels `app.kubernetes.io/name: gatewright` and `app.kubernetes.io/instance` with the same name without `gatewright-`. Only the ServiceAccount takes the name of `kubernetes.serviceAccount` if that is set, because the pod uses it. They name no namespace. The Service is a `ClusterIP` for the listener port. The Deployment replaces pods with `maxUnavailable: 0`.
 
-**NetworkPolicy** (required by spec 004, only in the format `kubernetes`):
+**NetworkPolicy** (required by spec 004; the format `kubernetes` writes it, `containers` and `helm-values` hold its rules):
 
 | Port | Reachable from |
 | --- | --- |
@@ -521,7 +541,7 @@ All four contain the same containers.
 | 8081 and the ports of the services | `kubernetes.monitoringNamespaces` |
 | 8082 (drain) | no other pod |
 
-With the other formats the organization adds this policy itself.
+The reference chart writes the policy as well. With a chart of its own or with `kustomize-patch`, the organization adds it, and the ServiceAccount that the pod names.
 
 **Kubernetes version.** Native sidecars are on by default from 1.29 and stable from 1.33 (documented).
 
@@ -651,7 +671,7 @@ For findings about a gateway, the `Gateway` takes the place of `group.yaml` and 
 ## Acceptance criteria
 
 1. For the example `Gateway` with the environment `prod` and definitions with the services `gwr-oas-validation-1-0-0` and `gwr-wsdl-validation-1-0-0`, `--format containers` gives the sidecars `service-gwr-oas-validation-1-0-0`, `service-gwr-wsdl-validation-1-0-0`, `gateway-agent` in this order, and `replicas: 4` and `pollInterval: 10s` from the override take effect. Two runs give identical bytes, also with networking disabled and with `--source` pointing to a group with errors.
-2. A Kubernetes API server accepts the output of `kubernetes` (server-side dry run). `helm-values` with the template above, for Helm 3 and 4, and `kustomize-patch` on a minimal Deployment give the same containers and volumes.
+2. A Kubernetes API server accepts the output of `kubernetes` (server-side dry run). `helm-values` with the template above, for Helm 3 and 4, and `kustomize-patch` on a minimal Deployment give the same containers and volumes. `name`, `labels`, `service.port` and `networkPolicy.ingress` in `helm-values` and `containers` are those of the format `kubernetes`.
 3. In a cluster, a pod with two local services becomes ready, and a request passes through Envoy to both sockets.
 4. With the sidecar order changed to agent first, the same pod does not become ready (guards against changing the order back).
 5. The agent reads the admin socket, a local service sees neither `/etc/envoy/generated` nor the admin socket nor a token, and one service cannot replace the socket of another.
@@ -691,6 +711,7 @@ For findings about a gateway, the `Gateway` takes the place of `group.yaml` and 
 | 001 | schemas: `Gateway`, `GatewayOverride` as platform kinds (identity of an override: `metadata.gateway`, `environment` and `bundle`), `secretStore.auth.audience`; `agent.ca` as a field that names a file; `local.resources` greater than 0; scope options and references for both kinds | in spec 001 |
 | 002 | `GATEWAY_*` belongs to the codes of `gwr validate`; only `GATEWAY_SERVICE_MISSING` and `GATEWAY_SOURCE` are evaluated in every slice; an unreadable `Gateway` changes no result of `gwr explain` | in spec 002 |
 | 003, 004 | selected and served APIs, `GATEWAY_API_UNSERVED`; how an image matches `allowedSources` | in specs 003 and 004 |
+| 016 | the four keys above for the reference chart | in this spec |
 
 ## Open questions
 
