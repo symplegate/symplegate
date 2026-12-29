@@ -130,7 +130,7 @@ A module is published as an OCI artifact in the form that the agent and `gwr ren
 | `checksums.txt` | the SHA-256 of every archive, one line each, as `sha256sum` writes them |
 
 - **The archives are reproducible too:** the files in a fixed order, with the date of the commit, without the name of a user.
-- **The notes** name the agent image with its digest, and the modules and validators that the catalog of this release names, each with version and digest. They say which agents read the bundles of this `gwr` (`agent.minVersion`, spec 004) and how to check a download. From the second release on they also say whether the bootstrap of Envoy has changed, because such a release restarts every gateway pod (spec 011, Rollout and bundle).
+- **The notes** name the agent image with its digest, and the modules and validators that the catalog of this release names, each with version and digest. They say which agents read the bundles of this `gwr` (`agent.minVersion`, spec 004) and how to check a download. Those of a candidate add that a release includes its candidates. From the second release on they also say whether the bootstrap of Envoy has changed, because such a release restarts every gateway pod (spec 011, Rollout and bundle).
 - **The agent has no archive.** It runs in a pod. Binaries for VMs follow with R-04 (V1).
 - **The site** tells a user to download a release instead of building `gwr` (spec 012, Install gwr).
 
@@ -172,6 +172,7 @@ One workflow, `release.yml`, starts for a tag of one of the three forms. Its ste
 
 A version with a pre-release part, such as `v0.1.0-rc.1` or `wasm/gwr-client-contract/v1.0.0-rc.1`, is a candidate. The workflow publishes it like a release, and GitHub marks a candidate of `gwr` as a pre-release.
 
+- **The agent of a candidate runs.** A `Gateway` may name `gwr-agent:0.1.0-rc.1` (spec 011), and this agent applies the bundles of its `gwr` (spec 004, Upgrades and versions). So a candidate can be tried on a gateway before the release.
 - **A candidate does not freeze the catalog.** Rule 7 of spec 014 counts from the newest tag of the form `v1.2.3`, and `scripts/catalog-unchanged.sh` skips every other tag (its source). A definition may still change after a candidate.
 - **Everything before `v0.1.0` is a candidate.** The names are open: the owner, the project, and perhaps the command `gwr`, whose letters begin the name of every standard policy (spec 013, F-09). They stand in every `image` of the catalog, in every `Gateway` and in what platforms import. `v0.1.0` fixes them. Until they are decided, `gwr`, the modules and the validators get candidates only, and the definition `1.0.0.yaml` of a policy names its newest candidate.
 - **The first release** then publishes each module and validator as `1.0.0`, writes their digests into the catalog and tags `v0.1.0`.
@@ -219,6 +220,7 @@ Criteria 1 to 8 run against the registry for tests, without the network.
 | 007 | its release workflow is the one of this spec; spec 007 adds the signing steps (V1) | in this pull request |
 | 010 | the task for the images of the validators points here | open: a CLI session is changing the files of spec 010 |
 | 013 | the first release of its step 8 is `v0.1.0`; candidates come before; the notices go into every archive and image as described here | in this pull request |
+| 004, 005, 011 | a `Gateway` may name the agent of a candidate, and `agent.minVersion` of a release stands for its candidates too | with the implementation |
 | 001 | `gwr --version` | with the implementation |
 | 004 | `gwr-agent --version` | with the implementation |
 | 011 | the cluster test uses the image build of this spec | with the implementation |
