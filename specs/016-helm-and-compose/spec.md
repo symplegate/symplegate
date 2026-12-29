@@ -8,7 +8,7 @@ Background: [docs/concept.md](../../docs/concept.md), sections "Integrating Loca
 
 Both stay in the MVP, because they are the shortest way to a running gateway (decided, Andreas, 2026-12-29). The six questions at the end are decided as proposed on the same day. The rest of this spec is a proposal.
 
-Statements are marked. **Tested** means tried on 2026-12-29 on Linux (amd64) with Docker Engine 29.10.2, Compose v5.8.1, Helm 3.22.2 and 4.3.3, the agent built from `main`, the official Envoy image 1.40.2 and the test helper of spec 011 as local service. **Documented** refers to the documentation of a project. **Assessed** is neither. The chart also ran in the cluster tests of spec 011 (kind with Kubernetes 1.37, linux/arm64), installed with both Helm versions. Docker Desktop, cgroup v2 and older versions of Compose were not tried either.
+Statements are marked. **Tested** means tried on 2026-12-29 on Linux (amd64) with Docker Engine 29.10.2, Compose v5.8.1, Helm 3.22.2 and 4.3.3, the agent built from `main`, the official Envoy image 1.40.2 and the test helper of spec 011 as local service. **Documented** refers to the documentation of a project. **Assessed** is neither. The chart also ran in the cluster tests of spec 011 (kind with Kubernetes 1.37, linux/arm64), installed with both Helm versions. The format `compose` as `gwr` writes it ran in the tests of `make compose` on arm64: on Docker Desktop and on Linux with Engine 29.10.2 and Compose v5.8.1, and on Linux with Engine 28.0.4 and Compose v2.36.0 and v2.38.2. Compose v2.35.0 crashed once while it pulled images (tested), which 2.36.0 fixes ([pull request 12752](https://github.com/docker/compose/pull/12752)).
 
 ## Requirements covered
 
@@ -176,18 +176,18 @@ For a gateway `main` with one local service, shortened:
 ```yaml
 name: gatewright-main
 services:
-  gwr-volumes:                          # one step: gives the two disk volumes to the agent
+  gwr-volumes:                          # one step: prepares volumes for their users
     image: envoyproxy/envoy:v1.40.2@sha256:8de97e65...
     user: "0:0"
     entrypoint: ["/bin/sh", "-c"]
-    command: ["chown 10001:101 /var/lib/gwr /etc/gwr/files"]
+    command: ["chown 10001:101 /etc/gwr/files /var/lib/gwr && find /var/run/gwr/proc ..."]     # see gwr-volumes below
     network_mode: none
     read_only: true
     cap_drop: [ALL]
     cap_add: [CHOWN]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
-    volumes: [gwr-files:/etc/gwr/files, gwr-state:/var/lib/gwr]
+    volumes: [gwr-files:/etc/gwr/files, gwr-state:/var/lib/gwr, gwr-proc:/var/run/gwr/proc]
   service-gwr-oas-validation-1-0-0:
     image: registry.internal/gatewright/validators/gwr-oas-validation:1.0.0@sha256:5f0c...
     user: "10101:101"
@@ -222,7 +222,8 @@ services:
       - gwr-proc:/var/run/gwr/proc:ro
       - gwr-files:/etc/gwr/files
       - gwr-state:/var/lib/gwr
-      - ./bundles:/etc/gwr/bundle:ro               # the directory above compose.layout
+      # the directory above compose.layout
+      - { type: bind, source: bundles, target: /etc/gwr/bundle, read_only: true, bind: { create_host_path: false } }
     depends_on:
       gwr-volumes: { condition: service_completed_successfully }
       service-gwr-oas-validation-1-0-0: { condition: service_healthy }
@@ -240,7 +241,7 @@ services:
     depends_on:
       gateway-agent: { condition: service_healthy }
 networks:
-  gwr-services: { internal: true }
+  gwr-services: { internal: true, driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated } }     # and the same for ipv6
 volumes:
   gwr-generated: { driver_opts: { type: tmpfs, device: tmpfs, o: "size=128m,uid=10001,gid=101,mode=0750" } }
   gwr-admin:     { driver_opts: { type: tmpfs, device: tmpfs, o: "size=1m,uid=101,gid=101,mode=0750" } }
@@ -268,14 +269,18 @@ A file of this form, written by hand from the output of `--format containers`, s
 | `preStop` hook | nothing (decided, Andreas, 2026-12-29) |
 | hardening | `read_only`, `cap_drop: [ALL]`, `no-new-privileges`; Docker's default seccomp profile applies |
 | Service | the listener port, published on `127.0.0.1` |
-| NetworkPolicy | 8081 published on `127.0.0.1`; 8082 and the ports of the services not published |
+| NetworkPolicy | 8081 published on `127.0.0.1`; the ports of the services not published; 8082 on the loopback address of the agent |
 | `replicas`, ServiceAccount, `kubernetes.*` | nothing |
 
-- **Volumes.** The modes of spec 011 hold: `/etc/envoy/generated` belonged to the agent with mode 0750, `/var/run/gwr/proc` had mode 1770 with group 101, files had 0640 and sockets 0660. A service saw neither the admin socket nor the files of Envoy, could not write outside its volume and could not replace the socket of another service (all tested).
+- **Mounts** are written in the long form, in which a path may hold a colon. A path of the machine has `create_host_path: false`: `up` stops if it is missing and names it (tested). In the short form Docker would create an empty directory for root.
+- **Volumes.** The modes of spec 011 hold: `/etc/envoy/generated` belonged to the agent with mode 0750, `/var/run/gwr/proc` had mode 1770 with group 101, files had 0640 and sockets 0660. A service saw neither the admin socket nor the files of Envoy, could not write outside its volume, except to the `/dev/shm` of its own container, and could not replace the socket of another service (all tested).
 - **`gwr-volumes`.** Docker creates a named volume for root with mode 0755, so the agent could not write its state. One container changes the owner of `gwr-files` and `gwr-state` and ends. It uses the Envoy image, the only one here with a shell, and runs as root with the capability `CHOWN` alone, without network and with a read-only file system (tested). It is the only root in the file. The step can run again, because it changes nothing the second time.
+- **A new list of services** numbers their users anew (spec 011). `gwr-proc` outlives the change, because the agent keeps it mounted, and only its owner can remove a socket there. The services that had moved up could not remove their old sockets and restarted in a loop (tested). So `gwr-volumes` also gives each socket to the new user of its service and removes those of other services. After that, `up` with one service more and with one less succeeded (tested).
 - **Dollar signs.** Compose replaces `$NAME` in the file and turns `$$` into `$`, like Kubernetes. `^a$$(b)$$$$c$$` reached the container as `^a$(b)$$c$` (tested).
-- **A network without a way out.** The services share the network `gwr-services`, which is `internal`. A service reached neither the backend nor an address outside nor the agent (tested). Envoy and the agent reach the services through sockets and need no network to them. A container that reads the metrics of the services joins this network.
-- **Ports on the machine only** (decided, Andreas, 2026-12-29). The listener and port 8081 are published on `127.0.0.1`, and another address of the machine refused both (tested). TLS ends at a load balancer in front of Envoy, so the listener speaks plain HTTP and must not face a network by default. This mirrors the `ClusterIP` Service of the chart.
+- **A network without a way out.** The services share the network `gwr-services`, which is `internal`. A service reached neither the backend nor an address outside nor the agent (tested). A gateway without local services has no such network. Envoy and the agent reach the services through sockets and need no network to them. A container that reads the metrics of the services joins this network.
+- **The machine is out of reach too.** In an ordinary internal network, Docker on Linux gives the machine an address, at which a service reached a port that the machine opens to all (tested; documented, [port publishing](https://docs.docker.com/engine/network/port-publishing/)). The mode `isolated` leaves this address out, for IPv4 and for IPv6 (both tested). It needs Docker Engine 28 (documented, [release notes](https://docs.docker.com/engine/release-notes/28/)). Engine 27.5.1 refused the file, and 26.1.4 ignored the option (both tested).
+- **Ports on the machine only** (decided, Andreas, 2026-12-29). The listener and port 8081 are published on `127.0.0.1`, and another address of the machine refused both (tested). TLS ends at a load balancer in front of Envoy, so the listener speaks plain HTTP and must not face a network by default. This mirrors the `ClusterIP` Service of the chart. On Linux the machine has a route to its containers, so its own processes reach the listener and 8081 at the addresses of the containers as well (tested).
+- **The drain endpoint is closed.** Nothing calls it under Compose, and one request to it took the gateway out of service until a restart (tested). So the configuration of the agent gets `drainListen: 127.0.0.1:8082`, which only the container of the agent reaches.
 - **A backend on the machine.** Envoy gets the name `host.docker.internal` for the machine, as Docker Desktop gives it. On Linux the name resolved only with this line (tested).
 - **Images** are pulled by Docker with the login of the machine. The file names no credential.
 - **What the platform adds goes into a second file,** never into the output, which the next run replaces: `docker compose -f compose.yaml -f site.yaml up`. `ports: !override ["8080:8080"]` there replaced the list of the output (tested).
@@ -288,7 +293,7 @@ Compose starts `gwr-volumes`, then the services, then the agent, then Envoy, and
 - **Every image declares its health check itself.** Docker runs a check inside the container, and the images of a release hold no shell and no `curl` (spec 015). So the binary checks itself, with an option named `--probe` (decided, Andreas, 2026-12-29): `gwr-agent --probe` asks `/ready` on the port of its configuration and ends with 0 after an answer 200, otherwise with 1. The library of spec 010 gives every service built with it the same option, which reads `GWR_PROC_LISTEN`. The Dockerfiles of the agent and the validators state `HEALTHCHECK` with this call. A service of a platform that does not use the library declares a check of its own.
 - **The file adds only the timing,** which keeps the check of the image (tested): every 2 seconds for up to 30 minutes at the start, as the startup probes of spec 011, then every 30 seconds.
 - **An image for two architectures keeps its health check** through a push and a pull (tested). Kubernetes does not run it (assessed), so the pod is unchanged.
-- **Without a bundle, `up` waits.** The agent is healthy only after its first apply. Its `/status` named the reason, and it became healthy 12 seconds after the bundle arrived. If `up` was interrupted in between, Envoy stayed created and not started, until `up` ran again (tested). The tutorial therefore builds the bundle first.
+- **Without a bundle, `up` waits.** The agent is healthy only after its first apply. Its `/status` reported `AGENT_REGISTRY`, its log named the missing directory, and it became healthy 12 seconds after the bundle arrived. If `up` was interrupted in between, Envoy stayed created and not started, until `up` ran again. When `--wait-timeout` ran out, Compose 2.36 sometimes started Envoy all the same, and it restarted until the bundle was there (both tested). `up` then sometimes ended with success. The code of Compose 5.8.1 no longer does this, that of 2.38 and 5.1 still does (documented in source, `waitDependencies`). So a script asks `/envoy/ready` and does not rely on the result of `up`. The tutorial therefore builds the bundle first.
 
 ### Restarts
 
@@ -297,9 +302,9 @@ Every container except `gwr-volumes` has `restart: unless-stopped`.
 - **Docker restarts a container whose process ends.** After a service crashed, one request failed and the next succeeded half a second later. While the agent restarted, every request succeeded. After Envoy was killed, one request failed (all tested).
 - **A process that hangs is not restarted.** Docker shows the container as unhealthy and does nothing (assessed). The liveness probes of the pod have no counterpart.
 - **After a restart of Docker or the machine all containers start at once,** in no order, and the memory volumes are empty. After a restart of Docker the agent wrote its files again (spec 004, Lifecycle) and Envoy came up. Started alone before the agent, Envoy ended because the bootstrap was missing, and Docker started it again six times in six seconds. A request succeeded one second after the agent had started (both tested).
-- **Whether Envoy is ready** says `/envoy/ready` of the agent on port 8081, as in the pod.
+- **Whether Envoy is ready** says `/envoy/ready` of the agent on port 8081, as in the pod. The Envoy image has no health check, so `up --wait` returns as soon as Envoy runs, about one second before it answers (tested). A script waits for `/envoy/ready`.
 - **A stop cuts open requests.** `docker compose stop` ended Envoy at once (tested). No hook drains Envoy in the MVP (decided, Andreas, 2026-12-29); the reasons are at the end.
-- **A changed workload** needs `docker compose up -d` with the new file, which replaces the changed containers and interrupts traffic. A changed bundle needs nothing: the agent applies it while Envoy runs.
+- **A changed workload** needs `docker compose up -d --remove-orphans` with the new file, which replaces the changed containers and interrupts traffic. The name of a local service holds its version, so an update removes one service and adds another. Without the option the old one keeps running, with a user that may now belong to another service (tested). A changed bundle needs nothing: the agent applies it while Envoy runs.
 
 ### The `compose` block of the Gateway
 
@@ -323,10 +328,12 @@ spec:
 | `compose.credentialsDirectory` | with a `file` secret store | directory mounted read-only at the `pathPrefix` of the secret store |
 | `compose.registryAuthFile` | no | file in the form of a Docker `config.json` with the login of the agent to the registry |
 
-- **All four are paths on the machine.** `gwr` passes them on and reads none of them. Compose reads a relative path from the directory of the Compose file, not from the working directory (documented, [volumes](https://docs.docker.com/reference/compose-file/container-spec/#volumes); tested). A path is a string of 1 to 1024 bytes; any other form is `SCHEMA`. `compose.layout` ends with a name and not with `.`, `..` or `/`, because the agent reads the layout under this name.
+- **All four are paths on the machine.** `gwr` passes them on and reads none of them. Compose reads a relative path from the directory of the Compose file, not from the working directory (documented, [volumes](https://docs.docker.com/reference/compose-file/container-spec/#volumes); tested). A path is a string of 1 to 1024 characters without control characters; any other form is `SCHEMA`. `compose.layout` ends with a name and not with `.`, `..` or `/`, because the agent reads the layout under this name. It holds no backslash, which separates names on Windows only.
 - **Only the format `compose` reads the block,** and it ignores `kubernetes` and `replicas`. The other formats ignore `compose`.
-- **The files must be readable for the agent,** user 10001 or group 101. A bind mount keeps the owner of the machine (assessed).
-- `compose.registryAuthFile` and `compose.credentialsDirectory` were not tried.
+- **The agent reads three of them,** as user 10001 or group 101: `layout`, `credentialsDirectory` and `registryAuthFile`. A bind mount keeps the owner of the machine (assessed). Compose itself reads `credentialsEnvFile`, as the user who runs it, so mode 0600 is right for that file (tested).
+- **`compose.credentialsEnvFile` counts only with an `env` store,** `compose.credentialsDirectory` only with a `file` store. An override for another environment may leave them standing.
+- **`compose.registryAuthFile`** is mounted as one file at `/var/run/secrets/gwr/registry/config.json`. Docker keeps showing the old file if the machine replaces it under the same name (assessed), so a new login needs `up --force-recreate gateway-agent`.
+- With both fields the agent logged in to a registry, loaded the bundle and a Wasm module from it, and accepted a client whose credential lay in the directory (tested).
 
 ### The bundle from a directory
 
@@ -354,7 +361,7 @@ gwr bundle out --revision "$(git rev-parse HEAD)" -o bundles/main
 
 - **`compose.credentialsEnvFile`** holds one line per credential, `GWR_CREDENTIAL_<PATH>=<JSON object>` (spec 004). The file gives it to the agent alone, as `env_file` with `format: raw`. In the default format Compose replaced `$x` inside a value, so `abc$x` arrived as `abc`. `raw` passes the value on as written (tested with a container that printed it; documented, [`env_file`](https://docs.docker.com/reference/compose-file/container-spec/#env_file)).
 - **The file holds secrets and stays out of Git.** The output names only its path. Whoever may use Docker on the machine can read the variables of a container (assessed), which is why spec 004 keeps this store for local runs.
-- An agent that reads a credential this way under Compose was not tried.
+- A client was accepted whose credential reached the agent this way, with `$x`, `${HOME}`, `$$` and quotes in the same line (tested).
 
 ## Findings
 
@@ -380,14 +387,14 @@ Compose:
 
 6. For a `Gateway` with two local services, an `env` store and `compose.layout`, `--format compose` gives the services `gwr-volumes`, both `service-…`, `gateway-agent` and `envoy`. Two runs give the same bytes, and `docker compose config` accepts the file.
 7. With a bundle in the layout, `docker compose up -d --wait` succeeds with the images of a release. A request passes through Envoy and both sockets, and `/status` reports the bundle as applied.
-8. A local service sees neither `/etc/envoy/generated` nor the admin socket, cannot write outside its volume, cannot replace the socket of another service and cannot open a connection to another container or to the outside.
-9. From the machine, the listener and 8081 answer on `127.0.0.1` and on no other address. 8082 and the ports of the services answer on none.
-10. After a local service ends, after the agent is killed and after Envoy is killed, requests succeed again without a command. So they do after a restart of Docker.
+8. A local service sees neither `/etc/envoy/generated` nor the admin socket, cannot write outside its volume and the `/dev/shm` of its container, cannot replace the socket of another service and cannot open a connection to the agent, to Envoy, to the machine or to the outside. It can reach the other services, which share its network.
+9. The listener and 8081 are published on `127.0.0.1` and on no other address of the machine, 8082 and the ports of the services on none. 8082 does not answer at the address of the agent's container either.
+10. After a local service ends, after the agent is killed and after Envoy is killed, requests succeed again without a command. So they do after a restart of Docker, and after `up --remove-orphans` with a file that has one local service more or less.
 11. A new bundle in the layout is applied within two poll intervals, and no container restarts. While `gwr bundle` replaces the layout once a second for a minute, the agent applies no broken bundle and ends in sync with the last one.
-12. Without a bundle, `docker compose up -d --wait --wait-timeout 20` fails and `/status` names the missing layout. After `gwr bundle` and a second `up`, a request succeeds.
+12. Without a bundle, no request succeeds after `docker compose up -d --wait --wait-timeout 20`, the agent does not become healthy, `/status` reports `AGENT_REGISTRY` and the log of the agent names the missing layout. After `gwr bundle` and a second `up`, a request succeeds.
 13. A trust configuration with the pattern `^a$(b)$$c$` reaches the agent unchanged. A client whose credential in `compose.credentialsEnvFile` holds `$x` is accepted with its secret.
 14. `gwr-agent --probe` ends with 1 before the first apply and when nothing listens, and with 0 once `/ready` answers 200. The same holds for a service built with the library.
-15. With `compose`, a `vault` store and a `file` store without `compose.credentialsDirectory` give `WORKLOAD_SECRET_STORE`, and an `env` store passes. With `kubernetes`, the `env` store still fails. `compose.layout: [a]` is `SCHEMA`.
+15. With `compose`, a `vault` store and a `file` store without `compose.credentialsDirectory` give `WORKLOAD_SECRET_STORE`, and an `env` store passes. With `kubernetes`, the `env` store still fails. `compose.layout: [a]` and a layout that ends with `/` are `SCHEMA`.
 16. The output contains no value from a secret store and no content of a file that the `compose` block names.
 17. Changing `compose` leaves the output of the other four formats unchanged, and changing `kubernetes` or `replicas` leaves the output of `compose` unchanged, byte by byte.
 
@@ -415,9 +422,10 @@ The pull request of this spec changed the concept only. CLI sessions are working
 | Spec | Change | State |
 | --- | --- | --- |
 | concept | R-03 with this spec; the format `compose`; the chart in Versions and Releases; `deploy/compose/` leaves the layout of the repository; open decision 32 | done |
-| 011 | `helm-values` and `containers` get `name`, `labels`, `service.port` and `networkPolicy.ingress`; the format `compose` in the command line and the table of formats; `Gateway.spec.compose` in the table of fields, in Forms and in the list of fields that cause no rollout of pods; the rule of `WORKLOAD_SECRET_STORE`; the row R-03 and the two lines under Out of scope | with the implementation |
-| 001 | schema: `Gateway.spec.compose`, also in a `GatewayOverride` | with the implementation |
-| 004 | the option `--probe`; Outside Kubernetes names this spec | with the implementation |
+| 011 | `helm-values` and `containers` get `name`, `labels`, `service.port` and `networkPolicy.ingress`; the format `compose` in the command line and the table of formats; `Gateway.spec.compose` in the table of fields, in Forms and in the list of fields that cause no rollout of pods; the rule of `WORKLOAD_SECRET_STORE`; the row R-03 and the two lines under Out of scope | done |
+| 001 | schema: `Gateway.spec.compose`, also in a `GatewayOverride` | done |
+| 004 | Outside Kubernetes names this spec | done |
+| 004 | the option `--probe` | open: with `HEALTHCHECK` in the images |
 | 010 | the library gives a service the option `--probe` | open: a CLI session is changing the files of spec 010 |
 | 015 | `HEALTHCHECK` in both Dockerfiles; the tag family `chart/v…` in the workflow, its checks and the ruleset; open question 4 is answered: the chart is part of the MVP | open: a CLI session is building spec 015 |
 | 007 | nothing: it lists the chart among the signed artifacts already (V1) | – |

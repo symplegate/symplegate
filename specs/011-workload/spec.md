@@ -2,7 +2,7 @@
 
 Status: draft
 
-`gwr workload render` turns the platform's `Gateway` into everything a cluster needs to run it: the containers of the pod (Envoy, agent, local services), their configuration, volumes and probes, and the Envoy bootstrap. The result is a container fragment, Helm values, a Kustomize patch or a complete set of manifests. This spec also defines the `Gateway` kind and how its values differ per environment.
+`gwr workload render` turns the platform's `Gateway` into everything a cluster needs to run it: the containers of the pod (Envoy, agent, local services), their configuration, volumes and probes, and the Envoy bootstrap. The result is a container fragment, Helm values, a Kustomize patch, a complete set of manifests or a Compose file for one machine. This spec also defines the `Gateway` kind and how its values differ per environment.
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Agent as Sidecar", "Local ext_proc Services" and "Integrating Local Services". The agent is defined in [spec 004](../004-agent/spec.md), the validators, which are the first local services, in [spec 010](../010-validators/spec.md), the Envoy configuration itself in [spec 003](../003-renderer/spec.md).
 
@@ -15,7 +15,7 @@ Statements about Envoy and Kubernetes are marked: **tested** means tried in a th
 | C-09 | `workload render` | command and output formats | MVP (decided, open decision 3) |
 | E-11 | Local `ext_proc` services in the gateway pod | one container per service | MVP |
 | R-02 | Pinned Envoy version | image and digest from the `Gateway` | MVP |
-| R-03 | Deployment on Kubernetes | formats for Helm, Kustomize and plain manifests; the chart is in spec 016 | MVP; Docker Compose later |
+| R-03 | Deployment via Docker Compose and Kubernetes | formats for Helm, Kustomize, plain manifests and Docker Compose; the chart and the Compose file are in spec 016 | MVP |
 | R-06 | Graceful connection draining | `preStop` hook, grace period | MVP |
 | R-09 | Ready only after configuration is loaded | start order and probes | MVP |
 | R-10 | Admin interface only via Unix socket | bootstrap | MVP |
@@ -36,7 +36,8 @@ Out of scope:
 - `gwr workload verify` (C-10, V1) and the admission policy output (I-08, V1, spec 007).
 - What a local service does with its environment variables, and its endpoints (spec 010).
 - The reference Helm chart (R-03, [spec 016](../016-helm-and-compose/spec.md)). This spec defines the values it receives and shows the template lines for a chart of your own.
-- Docker Compose and VMs (R-03, R-04). The containers, variables and paths are the same there; the output format follows with `gwr run` (C-05).
+- What the format `compose` makes of the pod (R-03, [spec 016](../016-helm-and-compose/spec.md)). The containers, variables and paths are those of this spec.
+- VMs (R-04).
 - The load balancer, Ingress, autoscaling, disruption budgets, affinity and namespaces. The organization adds them, e.g. with the options of the reference chart or with Kustomize on top of the output.
 
 ## Overview
@@ -50,7 +51,7 @@ The command reads only platform resources: the `Gateway` with its `GatewayOverri
 
 ```text
 gwr workload render --platform <path>... [--gateway <name>] --env <env> [--bundle <name>]
-                    --format containers|helm-values|kustomize-patch|kubernetes
+                    --format containers|helm-values|kustomize-patch|kubernetes|compose
                     [-o <file>] [--findings text|json|junit]
 ```
 
@@ -125,6 +126,7 @@ spec:
 | `kubernetes.registrySecret` | no | – | name of a Secret of type `kubernetes.io/dockerconfigjson`, for the agent and for pulling images |
 | `kubernetes.credentialsVolume` | with a `file` secret store | – | a Kubernetes volume source, e.g. `{ secret: { secretName: ... } }`, passed on unchanged and mounted at the `pathPrefix` of the secret store |
 | `kubernetes.monitoringNamespaces` | no | `[]` | namespaces that may read metrics, see NetworkPolicy |
+| `compose.layout`, `.credentialsEnvFile`, `.credentialsDirectory`, `.registryAuthFile` | `.credentialsDirectory` with a `file` secret store | – | paths on a machine with Docker Compose; only the format `compose` reads them (spec 016) |
 
 `Gateway` is a platform kind: it is accepted only from a platform input. Images are always written as `<image>@<digest>`.
 
@@ -137,6 +139,7 @@ spec:
 - An item of `apis.groups`, `bundles.<name>.groups` and `bundles.<name>.except` is a group path without a leading `/` whose segments have the name pattern.
 - `kubernetes.serviceAccount` and `kubernetes.registrySecret` have the form of an API's `host`, an item of `kubernetes.monitoringNamespaces` has the name pattern.
 - `kubernetes.credentialsVolume` is a map with exactly one key, a volume kind that the Pod Security Standard `restricted` allows: `configMap`, `csi`, `downwardAPI`, `emptyDir`, `ephemeral`, `persistentVolumeClaim`, `projected` or `secret` (documented, [Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/)). Any other key, such as `hostPath`, is `SCHEMA` at the key; a map without a key or with several of these kinds is one `SCHEMA` at the value. A key that is no such kind, for example the `name` of an entry copied from a pod, does not count as one of several, so it is one finding. What stands below the key is a map that is passed on and not checked, except that `null` is `SCHEMA` in an override also there, as in a `config` (spec 001) (decided, Andreas, 2026-12-26).
+- The four fields of `compose` are strings of 1 to 1024 characters without control characters. `compose.layout` holds no backslash either, and its last segment is a name, not empty, `.` or `..` (spec 016).
 - `agent.status` is an unknown field until the status records of spec 004 are implemented (V1), so that nobody relies on a field without effect.
 
 **Lists.** `[]` is none and a value listed twice counts once, as for `environments` in spec 001. `policyContainers: []` thus runs no local service, `apis.groups: []` lists no group, and a bundle with `groups: []` contains no API. `bundles: {}` is `SCHEMA`, because it could mean one bundle for everything or none (decided, Andreas, 2026-12-26).
@@ -459,7 +462,8 @@ Arguments: `-c /etc/envoy/generated/bootstrap.yaml --concurrency <n> --drain-tim
 | `caBundle` | content of the file `agent.ca`; replaces `credentials.caFile` of spec 004, because the registry needs it as well |
 | `status` | `agent.status` (V1) |
 | `drainTime` | `drainTime` |
-| `confirmTimeout`, `limits`, `listen`, `drainListen` | not written, the defaults of spec 004 apply |
+| `confirmTimeout`, `limits`, `listen` | not written, the defaults of spec 004 apply |
+| `drainListen` | not written; with `compose` `127.0.0.1:8082` (spec 016) |
 
 - **Sources.** An image or a repository matches an entry of `allowedSources` if it equals the entry or lies below it: without its tag it is the same text or continues it after a `/`, where a `/` at the end of the entry does not count. Whole path segments are compared, so `registry.internal/gateway/pol` does not cover `registry.internal/gateway/policies/x`, and `registry.internal` does not cover `registry.internal.example.org/x`. The text is compared byte by byte as it is written; no host is added. A module below `bundle.repository` but outside the repository of a named bundle is therefore `GATEWAY_SOURCE`, because the agent of this bundle would refuse it (decided, Andreas, 2026-12-26).
 - **Dollar signs.** Kubernetes replaces `$(NAME)` in the values of environment variables and arguments and turns `$$` into `$` (tested). A regular expression in `trust` can contain both. The command therefore writes every `$` as `$$` in all formats of this spec.
@@ -486,7 +490,7 @@ The output contains no scrape configuration, e.g. annotations or a `PodMonitor`,
 
 ## Output formats
 
-All four contain the same containers.
+All five contain the same containers.
 
 | Format | Content | For |
 | --- | --- | --- |
@@ -494,6 +498,7 @@ All four contain the same containers.
 | `helm-values` | the same below the key `gatewright` | the reference chart (spec 016) or a chart the organization maintains |
 | `kustomize-patch` | strategic merge patch for a Deployment | a chart or manifest that cannot be changed |
 | `kubernetes` | ServiceAccount, Deployment, Service, NetworkPolicy | no chart at all |
+| `compose` | a Compose file with the same containers (spec 016) | one machine without a cluster |
 
 `pod` holds the settings of the whole pod: `terminationGracePeriodSeconds`, `serviceAccountName`, `automountServiceAccountToken` and `imagePullSecrets`. `replicas` belongs to the Deployment and not to the pod: `kustomize-patch` and `kubernetes` write it there, and a chart takes it over from `gatewright.replicas` (proposal).
 
@@ -561,7 +566,7 @@ A changed workload replaces the pods, a changed bundle does not. Some changes ne
 
 **`listener.port` cannot be changed without an interruption** (assessed). The port of the listener comes from the bundle, the port of the container, the Service and the NetworkPolicy from the workload. Until both are there, traffic goes to a port on which Envoy does not listen, and the pods still count as ready. A change is rarely needed, because a Service can offer any port to the outside. Whoever needs it adds a second `Gateway` with the new port and switches the load balancer.
 
-These cause a rollout: every field of the `Gateway` except `apis`, `bundles`, `logging`, `listener.trustedProxies`, `envoy.maxSubscriptions`, `kubernetes.monitoringNamespaces` and `replicas`, which only changes the number of pods; the secret store and trust of the `Environment`; image, digest or resources of a local service; and a new `gwr` release that changes the bootstrap, which its release notes state. Groups, APIs, contracts and policies never do.
+These cause a rollout: every field of the `Gateway` except `apis`, `bundles`, `logging`, `listener.trustedProxies`, `envoy.maxSubscriptions`, `kubernetes.monitoringNamespaces`, `compose` and `replicas`, which only changes the number of pods; the secret store and trust of the `Environment`; image, digest or resources of a local service; and a new `gwr` release that changes the bootstrap, which its release notes state. Groups, APIs, contracts and policies never do.
 
 ## File subscriptions
 
@@ -600,7 +605,7 @@ Tested with all of these settings: the pod starts and serves requests in a names
 | `GATEWAY_ENVOY_MEMORY` | error | all | `resources.envoy.memory` below 256 MiB plus the budgets of the services of the bundle |
 | `GATEWAY_CA` | error | all | the file `agent.ca` does not hold PEM certificates and nothing else in PEM |
 | `GATEWAY_SOURCE` | error | `validate`, `render` | a Wasm module that a bundle uses lies outside its repository and `bundle.allowedSources`; the agent would refuse it (`AGENT_SOURCE`) |
-| `WORKLOAD_SECRET_STORE` | error | `workload render` | secret store `env`, which is for local runs, or `file` without `kubernetes.credentialsVolume` |
+| `WORKLOAD_SECRET_STORE` | error | `workload render` | with a format for Kubernetes, secret store `env`, which is for local runs, or `file` without `kubernetes.credentialsVolume`; with `compose`, `vault`, or `file` without `compose.credentialsDirectory` (spec 016) |
 | `WORKLOAD_ENV_SIZE` | error | `workload render` | `GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` does not fit into 128 KiB |
 
 - "all" means `workload render`, `render` and `validate`. `validate` checks every gateway in every environment, with each of its bundles, and reports the same finding once (see When a rule runs).
@@ -645,7 +650,7 @@ For findings about a gateway, the `Gateway` takes the place of `group.yaml` and 
 | `RENDER_SERVICE_BUDGET` (spec 003) | slices | the entry of the smallest size limit, otherwise the `ref` or `policy` of the policy | the value of the memory, otherwise the key `apis`; the key of the API |
 | `GATEWAY_SOURCE` | slices | the same | the key `allowedSources`, or the key `bundle` without it; the key of the API |
 | `GATEWAY_API_UNSERVED` (spec 003) | all environments together | the key of the API | – |
-| `WORKLOAD_SECRET_STORE` | only `workload render` | the value of `secretStore.type`; for `file`, the key `kubernetes` of the `Gateway`, or its key `spec` without it | – |
+| `WORKLOAD_SECRET_STORE` | only `workload render` | the value of `secretStore.type`; for `file`, the key `kubernetes` of the `Gateway`, with the format `compose` its key `compose`, or its key `spec` without it | – |
 | `WORKLOAD_ENV_SIZE` | only `workload render` | for the bootstrap the key `envoy`; for the configuration of the agent the value of `agent.ca`, `publicKey` or `trustedRoot` that adds the most bytes, the first of them if several add as many, otherwise the key `agent` | – |
 
 - **gateway:** once on the `Gateway` as it is and once per environment and bundle on the merged result, like the rules of spec 001. A finding that occurs on the `Gateway` has no environments in its message. An override that names only a bundle takes part in every environment, and in none if there is no `Environment`. The references in `policyContainers` and `logging.policies` are checked in the same way.
@@ -682,7 +687,7 @@ For findings about a gateway, the `Gateway` takes the place of `group.yaml` and 
 10. A route with a size limit of 200 MiB and a policy whose service has 512 MiB gives `RENDER_SERVICE_BUDGET`; with 1 GiB in `resources.services` it passes.
 11. With a heap above the upper threshold, a request gets `503 gateway_overloaded` in the format of spec 003, and `/envoy/ready` still answers 200.
 12. With `maxConnections: 2`, the third connection of a client is closed, while the two others reach their group.
-13. `apis`, `bundles` or `metadata.name` in a `GatewayOverride` gives `SCHEMA`; `listener.port: 8081` gives `GATEWAY_PORT`; an `env` secret store gives `WORKLOAD_SECRET_STORE`; an embedded trusted root of 130 KB gives `WORKLOAD_ENV_SIZE`.
+13. `apis`, `bundles` or `metadata.name` in a `GatewayOverride` gives `SCHEMA`; `listener.port: 8081` gives `GATEWAY_PORT`; an `env` secret store gives `WORKLOAD_SECRET_STORE` with every format for Kubernetes; an embedded trusted root of 130 KB gives `WORKLOAD_ENV_SIZE`.
 14. The output contains no value from a secret store, only names of Secrets and paths.
 15. Adding an API, a contract or a policy to a group leaves the output unchanged, byte by byte.
 16. In the format `kubernetes`, a pod in another namespace reaches the listener port but not 8082, and 8081 only from a namespace in `monitoringNamespaces` (in a cluster that enforces network policies).

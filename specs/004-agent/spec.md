@@ -759,7 +759,7 @@ Alternatives:
 
 ## Outside Kubernetes
 
-The same binary works with the same variables in Docker Compose (R-03) and on VMs (R-04). Compose starts Envoy with `depends_on` and `condition: service_healthy` on the agent's `/ready`; on VMs a systemd unit of the agent runs before the Envoy unit. With `bundle.layout` the agent reads a local OCI image layout instead of a registry, e.g. for `gwr run` (C-05), and verifies signatures as configured, unless `mode` is `off`. It treats the layout like a registry: with every poll it reads `index.json` and the manifests that carry the tag, and it loads the bundle only if the digest changed (decided, Andreas, 2026-12-28).
+The same binary works with the same variables in Docker Compose (R-03) and on VMs (R-04). `gwr workload render --format compose` writes the file for Compose, which starts Envoy with `depends_on` once the agent's `/ready` answers 200 ([spec 016](../016-helm-and-compose/spec.md)); on VMs a systemd unit of the agent runs before the Envoy unit. With `bundle.layout` the agent reads a local OCI image layout instead of a registry, e.g. for `gwr run` (C-05), and verifies signatures as configured, unless `mode` is `off`. It treats the layout like a registry: with every poll it reads `index.json` and the manifests that carry the tag, and it loads the bundle only if the digest changed (decided, Andreas, 2026-12-28).
 
 ## Acceptance criteria
 
