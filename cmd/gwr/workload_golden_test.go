@@ -6,7 +6,9 @@ package main
 //	repo/                 the working directory of the runs, holding the inputs
 //	<run>.args            the arguments besides the inputs and --format, with
 //	                      spaces or line breaks between them
-//	<run>.err             standard error, the same with every format
+//	<run>.err             standard error, the same with every format for
+//	                      Kubernetes
+//	<run>.compose.err     standard error of the format compose, if it differs
 //	<run>.<format>.yaml   standard output of each format; none after an error
 //
 // The inputs are those of golden_test.go. GWR_UPDATE_GOLDEN=1 rewrites the
@@ -88,6 +90,12 @@ func TestWorkloadGolden(t *testing.T) {
 				if i == 0 {
 					stderr = e
 					compareFile(t, r.stem+".err", []byte(e))
+				} else if format == workload.Compose {
+					if e != stderr {
+						path := r.stem + ".compose.err"
+						known[path] = true
+						compareFile(t, path, []byte(e))
+					}
 				} else if e != stderr {
 					t.Errorf("%s: standard error differs from that of %s:\n%s", format, workload.Formats[0], e)
 				}

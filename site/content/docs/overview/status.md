@@ -4,7 +4,7 @@ description: "What works today, what is being built and what is planned."
 weight: 4
 ---
 
-Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry. An agent loads them into Envoy. gwr workload render writes the pod of a gateway for Kubernetes, and a Helm chart installs it. There is no release. You build gwr from its source, as [Install gwr](/docs/get-started/install/) shows.
+Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry. An agent loads them into Envoy. gwr workload render writes the pod of a gateway for Kubernetes, and a Helm chart installs it. It writes the same containers for Docker Compose. There is no release. You build gwr from its source, as [Install gwr](/docs/get-started/install/) shows.
 
 ## Works today
 
@@ -18,7 +18,7 @@ Today gwr checks a configuration, writes the files for Envoy and uploads them to
 | [gwr gateway list](/reference/cli/gwr-gateway-list/) | Lists the gateways per environment, and with `--format json` the hosts they serve. |
 | [gwr bundle](/reference/cli/gwr-bundle/) | Packs the files of gwr render into a bundle, an OCI image layout. |
 | [gwr push](/reference/cli/gwr-push/) | Uploads a bundle to an OCI registry and moves the tag of its environment to it. With `--existing`, it moves the tag to a bundle that is already there, such as an earlier one for a rollback, and first checks its signature if the environment asks for one. |
-| [gwr workload render](/reference/cli/gwr-workload-render/) | Writes the workload of one bundle of a gateway for Kubernetes: its containers, as Helm values, as a Kustomize patch or as complete manifests. |
+| [gwr workload render](/reference/cli/gwr-workload-render/) | Writes the workload of one bundle of a gateway for Kubernetes: its containers, as Helm values, as a Kustomize patch or as complete manifests. For one machine it writes a Compose file. |
 | [gwr catalog import](/reference/cli/gwr-catalog-import/) | Copies the definitions of the standard policies into your configuration repository. |
 | [gwr schema export](/reference/cli/gwr-schema-export/) | Writes the JSON Schemas of the kinds into a directory, for editors and other tools. |
 
@@ -64,6 +64,7 @@ gwr render also renders custom policies, built as a Wasm module or as a service 
 - **Signatures without a key,** made with the identity of your pipeline.
 - **Request validation.** `gwr-oas-validation` checks requests against the OpenAPI document of an API. `gwr-wsdl-validation` checks SOAP messages against the WSDL of an API, also those with MTOM attachments. Each runs as a service next to Envoy.
 - **The rest of the policy catalog.** The definition of `gwr-client-contract`, and a page for each standard policy.
+- **Health checks in the images.** Docker Compose needs an image that checks its own health. Until the images of Gatewright do, the Compose file runs only with images that you build with a `HEALTHCHECK`.
 - **A first release** of gwr.
 
 ## Planned

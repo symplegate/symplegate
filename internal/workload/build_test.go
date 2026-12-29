@@ -46,6 +46,12 @@ func definitionText(name, service, resources string) string {
 // and a bundle, "" for none.
 func fromFiles(t *testing.T, gw, bundle string, files map[string]string) (*Workload, error) {
 	t.Helper()
+	return fromFilesWith(t, gw, bundle, files, false)
+}
+
+// fromFilesWith builds for a pod or for Compose.
+func fromFilesWith(t *testing.T, gw, bundle string, files map[string]string, compose bool) (*Workload, error) {
+	t.Helper()
 	t.Chdir(t.TempDir())
 	for name, text := range files {
 		path := filepath.Join("platform", name)
@@ -63,7 +69,9 @@ func fromFiles(t *testing.T, gw, bundle string, files map[string]string) (*Workl
 	if len(fs) > 0 {
 		t.Fatalf("findings: %v", fs)
 	}
-	return Build(input(t, b, gw, "prod", bundle))
+	in := input(t, b, gw, "prod", bundle)
+	in.Compose = compose
+	return Build(in)
 }
 
 func mustBuild(t *testing.T, gw, bundle string, files map[string]string) *Workload {
@@ -124,6 +132,9 @@ func TestSecretCredentialsVolume(t *testing.T) {
 		"prod.yaml": environmentText("secretStore: { type: file, pathPrefix: /var/run/secrets/gateway }"),
 	})
 	for _, format := range Formats {
+		if format == Compose {
+			continue
+		}
 		out, err := w.Write(format)
 		if err != nil {
 			t.Fatalf("%s: %v", format, err)

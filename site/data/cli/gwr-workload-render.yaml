@@ -1,7 +1,7 @@
 command: gwr workload render
 use:
-- gwr workload render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <name>] --env <env> [--bundle <name>] --format containers|helm-values|kustomize-patch|kubernetes [-o <file>] [--findings text|json|junit] [flags]
-short: 'Render the pods of a gateway in an environment: containers, volumes, probes and the Envoy bootstrap'
+- gwr workload render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <name>] --env <env> [--bundle <name>] --format containers|helm-values|kustomize-patch|kubernetes|compose [-o <file>] [--findings text|json|junit] [flags]
+short: Render the pods of a gateway in an environment, or its containers for Docker Compose, with volumes, probes and the Envoy bootstrap
 options:
 - name: bundle
   type: string
@@ -19,7 +19,7 @@ options:
 - name: format
   type: string
   repeatable: false
-  usage: 'the output format: containers, helm-values, kustomize-patch, kubernetes'
+  usage: 'the output format: containers, helm-values, kustomize-patch, kubernetes, compose'
 - name: gateway
   type: string
   repeatable: false

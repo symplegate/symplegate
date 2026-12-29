@@ -14,7 +14,7 @@ Available Commands:
   render      Render the Envoy configuration of a gateway in an environment
   schema      Work with the JSON Schemas of the resource kinds
   validate    Check a configuration against the resource model
-  workload    Build what a cluster needs to run a gateway
+  workload    Build what a cluster or Docker Compose needs to run a gateway
 
 Flags:
   -h, --help      help for gwr

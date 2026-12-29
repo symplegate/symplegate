@@ -28,7 +28,7 @@ The agent reads the secrets from the store of the environment. With a Vault, it 
 - `auth.audience` sets the audience of the token. If the role names an audience, the two must be equal.
 - With a store of type `file`, the secrets lie in a volume that you name in `kubernetes.credentialsVolume`, such as `{ secret: { secretName: gateway-credentials } }`. The pod mounts it at `pathPrefix`.
 
-An `env` store is for runs on your machine. gwr workload render refuses it.
+An `env` store is for runs on your machine with [Docker Compose](/reference/cli/gwr-workload-render/#docker-compose). The formats for Kubernetes refuse it.
 
 If the images or the bundles need a login, create a Secret of type `kubernetes.io/dockerconfigjson` and name it in `kubernetes.registrySecret`. The agent uses it for the registry, and Kubernetes for the images.
 
@@ -185,7 +185,7 @@ A changed workload replaces the pods. A changed bundle does not. Some changes ne
 
 `listener.port` cannot change without an interruption, because the bundle and the workload both hold it. Add a second gateway with the new port instead, and switch the load balancer.
 
-These replace the pods: a change to the gateway, except to `apis`, `bundles`, `logging`, `listener.trustedProxies`, `envoy.maxSubscriptions`, `kubernetes.monitoringNamespaces` and `replicas`; a change to the secret store or to `trust` of the environment; and a new image or new resources of a local service. A change to a group, an API, a contract or a policy never does.
+These replace the pods: a change to the gateway, except to `apis`, `bundles`, `logging`, `listener.trustedProxies`, `envoy.maxSubscriptions`, `kubernetes.monitoringNamespaces`, `compose` and `replicas`; a change to the secret store or to `trust` of the environment; and a new image or new resources of a local service. A change to a group, an API, a contract or a policy never does.
 
 ## Draining
 

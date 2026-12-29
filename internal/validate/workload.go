@@ -15,7 +15,7 @@ import (
 
 // The codes that only gwr workload render reports (spec 011, Findings).
 var (
-	codeWorkloadSecretStore = finding.Define("WORKLOAD_SECRET_STORE", finding.Error, "A pod cannot use the secret store of the environment: `env` is for local runs, and `file` needs `kubernetes.credentialsVolume` in the gateway.")
+	codeWorkloadSecretStore = finding.Define("WORKLOAD_SECRET_STORE", finding.Error, "The agent cannot use the secret store of the environment. In a pod, `env` does not work and `file` needs `kubernetes.credentialsVolume` in the gateway. With Docker Compose, `vault` does not work and `file` needs `compose.credentialsDirectory`.")
 	codeWorkloadEnvSize     = finding.Define("WORKLOAD_ENV_SIZE", finding.Error, "`GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` does not fit into the 128 KiB that Linux takes for an environment variable.")
 )
 
@@ -37,10 +37,11 @@ type Workloading struct {
 }
 
 // Workload checks the platform inputs of o and builds the workload of a
-// gateway in the only environment of o (spec 011). It reads no group, so o
-// holds no --source input, and references to groups are not checked. An
-// error means that the run could not be done, which is exit code 2.
-func Workload(o Options, t Target) (*Workloading, error) {
+// gateway in the only environment of o for an output format (specs 011 and
+// 016). It reads no group, so o holds no --source input, and references to
+// groups are not checked. An error means that the run could not be done,
+// which is exit code 2.
+func Workload(o Options, t Target, format string) (*Workloading, error) {
 	if slices.ContainsFunc(o.Inputs, func(in load.Input) bool { return !in.Platform }) {
 		panic("validate: Workload reads only platform inputs")
 	}
@@ -86,6 +87,7 @@ func Workload(o Options, t Target) (*Workloading, error) {
 			}
 			return a.files.data(res, n)
 		},
+		Compose: format == workload.Compose,
 	}
 	if f, ok := secretStoreFinding(in); ok {
 		w.Findings = finding.Sort(append(w.Findings, f))
@@ -198,27 +200,30 @@ func suffix(in workload.Input) string {
 	return where + ")"
 }
 
-// secretStoreFinding reports a secret store that a pod cannot use, at the
-// value of its type, or for a store of type file at the key kubernetes of
-// the gateway, or its key spec without it.
+// secretStoreFinding reports a secret store that the agent cannot use in a
+// pod or under Docker Compose, at the value of its type, or for a store of
+// type file at the key kubernetes or compose of the gateway, or its key spec
+// without it.
 func secretStoreFinding(in workload.Input) (finding.Finding, bool) {
 	g, env, where := in.Gateway, in.Index.Env, suffix(in)
 	store := in.Environment.SecretStore.V
-	switch store.Type.V {
-	case "env":
-		f := at(codeWorkloadSecretStore, store.Type.Node, nil, "%s: a store of type env is for local runs; a pod needs vault or file%s", store.Type.Path, where)
-		return f, true
-	case "file":
-		if k := g.Kubernetes.V; g.Kubernetes.Set() && k.CredentialsVolume.Set() {
-			return finding.Finding{}, false
-		}
-		n, path := g.Kubernetes.Key, g.Kubernetes.Path
-		if n == nil {
-			n, _ = g.Root.Entry("spec")
+	block, path, field := g.Kubernetes.Key, g.Kubernetes.Path, "kubernetes.credentialsVolume"
+	given := g.Kubernetes.Set() && g.Kubernetes.V.CredentialsVolume.Set()
+	if in.Compose {
+		block, path, field = g.Compose.Key, g.Compose.Path, "compose.credentialsDirectory"
+		given = g.Compose.Set() && g.Compose.V.CredentialsDirectory.Set()
+	}
+	switch kind := store.Type.V; {
+	case kind == "env" && !in.Compose:
+		return at(codeWorkloadSecretStore, store.Type.Node, nil, "%s: a store of type env is for local runs; a pod needs vault or file%s", store.Type.Path, where), true
+	case kind == "vault" && in.Compose:
+		return at(codeWorkloadSecretStore, store.Type.Node, nil, "%s: the agent logs in to Vault only from a pod; Docker Compose needs env or file%s", store.Type.Path, where), true
+	case kind == "file" && !given:
+		if block == nil {
+			block, _ = g.Root.Entry("spec")
 			path = "spec"
 		}
-		f := at(codeWorkloadSecretStore, n, nil, "%s: environment %s keeps its secrets in files, so gateway %s needs kubernetes.credentialsVolume%s", path, env, g.ID.Name, where)
-		return f, true
+		return at(codeWorkloadSecretStore, block, nil, "%s: environment %s keeps its secrets in files, so gateway %s needs %s%s", path, env, g.ID.Name, field, where), true
 	}
 	return finding.Finding{}, false
 }

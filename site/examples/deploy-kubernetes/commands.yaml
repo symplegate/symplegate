@@ -12,6 +12,8 @@ commands:
   - name: local
     args: ["workload", "render", "--platform", "platform/", "--env", "local", "--bundle", "finance", "--format", "kubernetes"]
     exit: 1
+  - name: compose
+    args: ["workload", "render", "--platform", "platform/", "--env", "local", "--bundle", "finance", "--format", "compose", "-o", "compose.yaml"]
   - name: no-bundle
     args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--format", "kubernetes"]
     exit: 2

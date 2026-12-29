@@ -13,7 +13,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign pod cluster release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
+.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign pod cluster compose release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -77,6 +77,13 @@ cluster: go-version
 # Runs the scripts of a release on clones of the working tree (spec 015).
 release-test: go-version
 	GWR_RELEASE_TEST=1 go test -count=1 -v ./test/release
+
+# Runs what gwr workload render --format compose writes with Docker Compose,
+# with the agent, stand-ins for the local services and a backend on the machine
+# (spec 016). It needs Docker with Compose, and the ports 5002, 8081,
+# 18080 and 18081.
+compose: go-version
+	@sh scripts/compose.sh
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version

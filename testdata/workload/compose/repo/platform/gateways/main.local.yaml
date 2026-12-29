@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GatewayOverride
+metadata: { gateway: main, environment: local }
+spec:
+  agent: { pollInterval: 5s }
+  drainTime: 0s
+  resources:
+    envoy: { cpu: 250m, memory: 1Gi }
+    services:
+      gwr-wsdl-validation-1-0-0: { memory: 200M }
+  compose:
+    layout: bundles/main
+    credentialsEnvFile: credentials.env

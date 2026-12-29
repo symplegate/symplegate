@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: local
+spec:
+  secretStore:
+    type: env
+  trust:
+    signers:
+      - name: ci
+        keyless:
+          issuer: https://token.actions.githubusercontent.com
+          subjectRegexp: '^https://github\.com/acme/(a|b)$$'
+          trustedRoot: files/root.json
+    verify:
+      bundle: { signers: [ci], mode: "off" }

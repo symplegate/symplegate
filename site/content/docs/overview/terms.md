@@ -316,4 +316,4 @@ The version of a policy definition, `MAJOR.MINOR.PATCH` in `metadata.version`, s
 
 ## Workload
 
-What a cluster runs for one bundle of a gateway: the pod with Envoy, the agent and the local services, and around it a ServiceAccount, a Service and a NetworkPolicy. gwr workload render writes it from the platform. See [Gateways and workloads](/docs/concepts/gateways/) and [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).
+What a cluster runs for one bundle of a gateway: the pod with Envoy, the agent and the local services, and around it a ServiceAccount, a Service and a NetworkPolicy. gwr workload render writes it from the platform. With [Docker Compose](/reference/cli/gwr-workload-render/#docker-compose), it is the same containers on one machine. See [Gateways and workloads](/docs/concepts/gateways/) and [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).

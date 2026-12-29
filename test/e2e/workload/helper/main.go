@@ -1,10 +1,12 @@
-// Command helper stands in for what surrounds a gateway pod in the cluster
-// tests of spec 011. Without arguments it is a local service; "backend" is
-// the upstream of the APIs; "client" runs one check from another pod and
-// prints its result as one line of JSON.
+// Command helper stands in for what surrounds a gateway in the cluster tests
+// of spec 011 and the Compose tests of spec 016. Without arguments it is a
+// local service; "backend" is the upstream of the APIs; "client" runs one
+// check from another pod or container and prints its result as one line of
+// JSON; "probe" is the health check of an image.
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,6 +37,8 @@ func main() {
 	switch os.Args[1] {
 	case "backend":
 		backend()
+	case "probe":
+		probe()
 	case "client":
 		out, err := client(os.Args[2:])
 		if err != nil {
@@ -47,12 +51,27 @@ func main() {
 	}
 }
 
+// probe ends with 0 if /ready answers 200 on the port of the container, which
+// for the agent is 8081. It stands in for the option --probe (spec 016, Start
+// order and health checks).
+func probe() {
+	_, port, _ := strings.Cut(cmp.Or(os.Getenv("GWR_PROC_LISTEN"), ":8081"), ":")
+	r, err := (&http.Client{Timeout: 2 * time.Second}).Get("http://127.0.0.1:" + port + "/ready")
+	if err != nil {
+		fatal(err)
+	}
+	if r.StatusCode != http.StatusOK {
+		fatal(errors.New(r.Status))
+	}
+}
+
 const procDir = "/var/run/gwr/proc"
 
 // service is a local service as spec 011 defines it: its socket in the
 // proc volume with mode 0660, and /ready, /healthz and /metrics on
 // GWR_PROC_LISTEN. It lets every message pass and counts the requests.
-// /checks reports what it can reach in the pod, and /crash ends it.
+// /checks reports what it can reach in the pod, /open whether a connection to
+// an address opens, and /crash ends it.
 func service() {
 	name := os.Getenv("GWR_PROC_SERVICE")
 	socket := filepath.Join(procDir, name+".sock")
@@ -95,6 +114,9 @@ func service() {
 	})
 	mux.HandleFunc("GET /checks", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(checks(socket))
+	})
+	mux.HandleFunc("GET /open", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"open": dialable(r.FormValue("address"))})
 	})
 	mux.HandleFunc("GET /crash", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Println("crash")

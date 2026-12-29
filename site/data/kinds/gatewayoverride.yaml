@@ -107,6 +107,12 @@ levels:
       level: spec.kubernetes
     required: false
     description: Settings that only a workload on Kubernetes needs.
+  - name: compose
+    type:
+    - text: object
+      level: spec.compose
+    required: false
+    description: 'Settings that only a workload with Docker Compose needs: paths on the machine that runs the containers. gwr reads none of them. A relative path starts at the directory of the Compose file.'
 - path: spec.logging
   fields:
   - name: level
@@ -294,3 +300,25 @@ levels:
     - text: object
     required: false
     description: Files from a Secret, written as in a Kubernetes pod.
+- path: spec.compose
+  fields:
+  - name: layout
+    type:
+    - text: string
+    required: false
+    description: The directory with the bundle as an OCI image layout, such as bundles/main; with bundles, the name of each bundle is appended. Without it the agent loads the bundle from bundle.repository.
+  - name: credentialsEnvFile
+    type:
+    - text: string
+    required: false
+    description: The file with the variables of a secret store of type env, one per line.
+  - name: credentialsDirectory
+    type:
+    - text: string
+    required: false
+    description: The directory with the credentials of a secret store of type file. The agent finds it at the pathPrefix of the store.
+  - name: registryAuthFile
+    type:
+    - text: string
+    required: false
+    description: A file in the form of a Docker config.json with the agent's login to the registry.

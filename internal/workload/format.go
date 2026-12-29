@@ -2,16 +2,23 @@ package workload
 
 import (
 	"bytes"
+	"fmt"
 
 	"go.yaml.in/yaml/v4"
 )
 
+// Compose is the format for Docker Compose. All others are for Kubernetes.
+const Compose = "compose"
+
 // Formats are the names of the output formats, in the order of spec 011,
 // Output formats.
-var Formats = []string{"containers", "helm-values", "kustomize-patch", "kubernetes"}
+var Formats = []string{"containers", "helm-values", "kustomize-patch", "kubernetes", Compose}
 
-// Write writes the workload in a format of Formats.
+// Write writes the workload in a format of Formats, for which it was built.
 func (w *Workload) Write(format string) ([]byte, error) {
+	if (format == Compose) != w.forCompose {
+		panic(fmt.Sprintf("workload: the format %s for a workload built with Compose: %t", format, w.forCompose))
+	}
 	switch format {
 	case "containers":
 		return dump(w.containers())
@@ -21,6 +28,8 @@ func (w *Workload) Write(format string) ([]byte, error) {
 		return dump(w.patch())
 	case "kubernetes":
 		return w.manifests()
+	case Compose:
+		return dump(w.compose())
 	}
 	panic("workload: unknown format " + format)
 }
