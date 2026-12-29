@@ -25,27 +25,32 @@ const RuleSchemas = "schemas"
 // uniqueItems hashes, each jsonschema.BytesPerUnit bytes of a string that a
 // keyword reads, each jsonschema.StepsPerUnit steps of a pattern match, and
 // each jsonschema.HashBytesPerUnit bytes of a name or a string that it
-// hashes or compares. It may do bodyWorkFloor units, and
-// bodyWorkPerValue more for each value of the body, as ScanJSON counts
-// them, and for each BytesPerUnit bytes of it (bodyWork). Bodies of 8 MB
-// whose values each meet a schema once at most needed up to 10 units per
-// value; a discriminator of about 75 branches over objects of ten names,
-// or a 3.1 oneOf of about 38 with unevaluatedProperties, needs more (spec
-// 010, Memory).
+// hashes or compares. The costly kinds of work count more units, so that a
+// unit takes about the same time whatever its kind. It may do
+// bodyWorkFloor units, and bodyWorkPerValue more for each value of the
+// body, as ScanJSON counts them, and for each BytesPerUnit bytes of it, but
+// never more than bodyWorkMax (bodyWork): the maximum ends the costliest
+// check after about 1.1 s on an Apple M4, well before the time limit also
+// on a slower machine. Bodies of 8 MB whose values each meet a schema once
+// at most needed up to 10 units per value. A discriminator, a oneOf and a
+// multipleOf of a fraction reach the maximum from 3 to 8 MB, a multipleOf
+// of 1e-300 from 1.5 MB (spec 010, Memory).
 //
-// The parameters count schemas and the steps of their pattern matches, from
-// their own bound, because the library checks them more slowly, and Cost
-// checks them before Check does again. Tests lower them.
+// The parameters count schemas, the costly work of the library beyond them
+// (visits) and the steps of their pattern matches, from their own bound,
+// because the library checks them more slowly, and Cost checks them before
+// Check does again. Tests lower them.
 var (
 	bodyWorkFloor       int64 = 5_000_000
-	bodyWorkPerValue    int64 = 12
+	bodyWorkPerValue    int64 = 16
+	bodyWorkMax         int64 = 20_000_000
 	maxParameterSchemas int64 = 100_000
 )
 
 // bodyWork gives the units of work that the check of a decoded body of n
 // bytes may do.
 func bodyWork(v any, n int) int64 {
-	return bodyWorkFloor + bodyWorkPerValue*(scanValues(v)+int64(n/jsonschema.BytesPerUnit))
+	return min(bodyWorkMax, bodyWorkFloor+bodyWorkPerValue*(scanValues(v)+int64(n/jsonschema.BytesPerUnit)))
 }
 
 // scanValues counts the values of a decoded body as ScanJSON does: each
@@ -120,7 +125,7 @@ func (p paths) add(s *openapi3.Schema, n int64) { p[s] = min(p[s]+n, math.MaxInt
 // flatItems, or nil for a value without names or items.
 func (b *schemaBudget) value(reach paths, v any) bool {
 	on, ok := b.on(reach)
-	if !ok {
+	if !ok || !b.visits(on, v) {
 		return false
 	}
 	switch x := v.(type) {
@@ -212,6 +217,106 @@ func (b *schemaBudget) value(reach paths, v any) bool {
 		}
 	}
 	return true
+}
+
+// visits counts the work that the library does on a value at each schema
+// beyond the schema itself, for every path that leads to it, and reports
+// false once the budget is spent (spec 010, Memory): at an object it sorts
+// the properties that the schema declares and the names of the object, at
+// each member of a oneOf or an anyOf it copies the value, and under
+// uniqueItems it writes each item as JSON. The check of names in another
+// case also folds the declared names of an object. Each declared name,
+// name of the object and value copied or written counts one. Before, 6,000
+// empty objects against 2,000 declared names took 9 s.
+//
+// For each required name that an object lacks, the library looks for a
+// readOnly property of that name in the members of allOf, of this schema
+// and of every schema on the value above it, and keeps the schemas it has
+// seen in a list that it searches at each member. A name counts the
+// schemas on the value times these schemas and their allOf members, one
+// unit for each readOnlyComparesPerUnit. Before, 20 bytes of 5 empty
+// objects against 1,000 required names, each readOnly at the end of a
+// chain of 1,000 levels of allOf, took 1.5 s.
+func (b *schemaBudget) visits(on paths, v any) bool {
+	size := int64(-1) // the values of v, counted once it is needed
+	walk := int64(-1) // the compares of a search for a readOnly name
+	n := int64(0)
+	for s, paths := range on {
+		w := int64(0)
+		if x, ok := v.(map[string]any); ok && s.Type.Permits(openapi3.TypeObject) {
+			w += int64(len(s.Properties) + len(x))
+			if missing := missingNames(s, x); missing > 0 {
+				if walk < 0 {
+					walk = searchCompares(on)
+				}
+				w += missing * walk / readOnlyComparesPerUnit
+			}
+		}
+		if copies := int64(len(s.OneOf) + len(s.AnyOf)); copies > 0 || s.UniqueItems {
+			if size < 0 {
+				size = valuesOf(v)
+			}
+			w += copies * size
+			if s.UniqueItems {
+				w += size
+			}
+		}
+		if n += paths * w; n > b.left {
+			b.left = -1
+			return false
+		}
+	}
+	b.left -= n
+	return true
+}
+
+// readOnlyComparesPerUnit is the number of compares of the library's
+// search for a readOnly name that count one unit: a compare took about
+// 0.3 ns, a schema that the library checks on a value about 120 ns.
+const readOnlyComparesPerUnit = 256
+
+// missingNames counts the required names of s that x lacks.
+func missingNames(s *openapi3.Schema, x map[string]any) int64 {
+	n := int64(0)
+	for _, name := range s.Required {
+		if _, ok := x[name]; !ok {
+			n++
+		}
+	}
+	return n
+}
+
+// searchCompares bounds the compares of one search for a readOnly name on
+// a value: the schemas on the value times these schemas and their allOf
+// members, at most 2^40.
+func searchCompares(on paths) int64 {
+	n, members := int64(len(on)), int64(0)
+	for s := range on {
+		members += int64(len(s.AllOf))
+	}
+	return min(n*(n+members), 1<<40)
+}
+
+// valuesOf counts the values of a value of schemaBudget.value: each name,
+// item and scalar, and the value itself.
+func valuesOf(v any) int64 {
+	switch x := v.(type) {
+	case map[string]any:
+		n := int64(1)
+		for _, c := range x {
+			n += 1 + valuesOf(c)
+		}
+		return n
+	case []any:
+		n := int64(1)
+		for _, c := range x {
+			n += valuesOf(c)
+		}
+		return n
+	case flatItems:
+		return 1 + int64(x)
+	}
+	return 1
 }
 
 // on gives the schemas on a value, from those that reach it and through

@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json/jsontext"
+	"errors"
 	"hash/maphash"
 	"io"
 	"slices"
 	"strconv"
+	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -343,6 +345,103 @@ func (ns *names) same(a, b nameEntry) bool {
 			return true
 		}
 	}
+}
+
+// decodeJSON decodes a body that ScanJSON has accepted as json.Unmarshal
+// does into an any: an object as a map[string]any, an array as an []any, a
+// number as a float64. Unlike json.Unmarshal, it builds a string or a name
+// with an escape in one allocation. Go unquotes such a string into a buffer
+// and copies the buffer into the string: a string of 8 MB with an escape
+// needed 16.8 MB, and 32,768 objects next to it up to 98.6 % of their
+// reserve on the CI runner (spec 010, Memory). The decoder reads body in
+// place, and the depth that ScanJSON allows bounds the recursion.
+func decodeJSON(body []byte) (any, error) {
+	d := jsontext.NewDecoder(bytes.NewBuffer(body), jsontext.AllowDuplicateNames(true))
+	v, err := decodeValue(d)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := d.ReadToken(); err != io.EOF {
+		return nil, errTrailingData
+	}
+	return v, nil
+}
+
+var errTrailingData = errors.New("oas: data after the JSON value")
+
+// decodeValue decodes the next value of d.
+func decodeValue(d *jsontext.Decoder) (any, error) {
+	switch d.PeekKind() {
+	case '{':
+		if _, err := d.ReadToken(); err != nil {
+			return nil, err
+		}
+		m := map[string]any{}
+		for d.PeekKind() == '"' {
+			name, err := d.ReadValue()
+			if err != nil {
+				return nil, err
+			}
+			v, err := decodeValue(d)
+			if err != nil {
+				return nil, err
+			}
+			m[unquote(name)] = v
+		}
+		_, err := d.ReadToken()
+		return m, err
+	case '[':
+		if _, err := d.ReadToken(); err != nil {
+			return nil, err
+		}
+		a := []any{}
+		for k := d.PeekKind(); k != ']' && k != 0; k = d.PeekKind() {
+			v, err := decodeValue(d)
+			if err != nil {
+				return nil, err
+			}
+			a = append(a, v)
+		}
+		_, err := d.ReadToken()
+		return a, err
+	}
+	raw, err := d.ReadValue()
+	if err != nil {
+		return nil, err
+	}
+	switch raw[0] {
+	case '"':
+		return unquote(raw), nil
+	case 'n':
+		return nil, nil
+	case 't':
+		return true, nil
+	case 'f':
+		return false, nil
+	}
+	return strconv.ParseFloat(string(raw), 64)
+}
+
+// unquote gives the string of a JSON string that the decoder has accepted,
+// in one allocation.
+func unquote(raw []byte) string {
+	in := raw[1 : len(raw)-1]
+	i := bytes.IndexByte(in, '\\')
+	if i < 0 {
+		return string(in)
+	}
+	var sb strings.Builder
+	sb.Grow(len(in))
+	for i >= 0 {
+		sb.Write(in[:i])
+		r := runeReader{raw: in, i: i}
+		c, _ := r.next()
+		sb.WriteRune(c)
+		in = in[r.i:]
+		i = bytes.IndexByte(in, '\\')
+	}
+	sb.Write(in)
+	return sb.String()
 }
 
 // runeReader reads the runes of a JSON string that the decoder has

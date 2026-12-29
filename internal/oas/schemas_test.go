@@ -66,6 +66,13 @@ const ipv6 = `^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7
 
 var ipv6YAML = strings.ReplaceAll(ipv6, `\`, `\\`)
 
+// chainDoc makes a document whose operation refers to L0, with n levels of
+// a schema whose allOf refers to the next level once, and the schema below
+// the last level: a chain of 2n+1 schemas on one value.
+func chainDoc(version, operation, last string, n int) string {
+	return diamondDoc(version, operation, `{ allOf: [ { $ref: "#/components/schemas/L%[2]d" } ] }`, last, n)
+}
+
 // A request whose check would meet more schemas than the bound is
 // request_too_complex with the rule schemas: the parameters by what the keys
 // and items that the request sends can meet, before the library checks them
@@ -101,13 +108,15 @@ func TestCheckSchemas(t *testing.T) {
 			{"ten items in one value", get("/q?csv=" + zeros(10, ",")), "request_too_complex query csv: schemas"},
 			{"nine items of a content parameter", get("/q?f=" + url.QueryEscape("["+zeros(9, ",")+"]")), "pass"},
 			{"ten items of a content parameter", get("/q?f=" + url.QueryEscape("["+zeros(10, ",")+"]")), "request_too_complex query f: schemas"},
-			// The object, its key a and the keys below it.
-			{"eight keys of a deepObject", get("/q?" + deep(8)), "pass"},
-			{"nine keys of a deepObject", get("/q?" + deep(9)), "request_too_complex query d: schemas"},
+			// The object, its key a and the keys below it, and each name
+			// of an object once more for the schema of the object, whose
+			// check sorts the names.
+			{"three keys of a deepObject", get("/q?" + deep(3)), "pass"},
+			{"four keys of a deepObject", get("/q?" + deep(4)), "request_too_complex query d: schemas"},
 			{"nine header items", get("/q", "x-ids", zeros(9, ",")), "pass"},
 			{"ten header items", get("/q", "x-ids", zeros(10, ",")), "request_too_complex header X-Ids: schemas"},
-			{"nine names of an exploded object", get("/o?" + names(9)), "pass"},
-			{"ten names of an exploded object", get("/o?" + names(10)), "request_too_complex query o: schemas"},
+			{"four names of an exploded object", get("/o?" + names(4)), "pass"},
+			{"five names of an exploded object", get("/o?" + names(5)), "request_too_complex query o: schemas"},
 			// The parameters of a request share the bound.
 			{"two parameters", get("/q?ids=" + zeros(5, "&ids=") + "&csv=" + zeros(3, ",")), "pass"},
 			{"two parameters above the bound", get("/q?ids=" + zeros(5, "&ids=") + "&csv=" + zeros(4, ",")), "request_too_complex query csv: schemas"},
@@ -128,8 +137,9 @@ func TestCheckBodyWork(t *testing.T) {
 	defer func(f, p int64) { bodyWorkFloor, bodyWorkPerValue = f, p }(bodyWorkFloor, bodyWorkPerValue)
 	thousand := post("/b", "["+zeros(1000, ",")+"]")        // 2,001 units, 1,002 values, 2,001 bytes
 	long := post("/s", `"`+strings.Repeat("a", 16_000)+`"`) // 1,001 units, 1 value, 16,002 bytes
-	// 1,002 units: the object, the one name that properties looks up, and
-	// the 1,000 names that nameCase walks.
+	// 1,006 units: the object, the one name that properties looks up, the
+	// 1,000 names that nameCase walks, and the 290 bytes of the 100 names
+	// of up to three bytes that it folds, one for each 64.
 	var names []string
 	for i := range 1000 {
 		names = append(names, `"n`+strconv.Itoa(i)+`":1`)
@@ -150,8 +160,8 @@ func TestCheckBodyWork(t *testing.T) {
 			{"a string, by its bytes", 0, 2, long, "pass"},
 			{"a string within the floor", 1001, 0, long, "pass"},
 			{"a string above it", 1000, 0, long, "request_too_complex body: schemas"},
-			{"an object, by its names", 1002, 0, wide, "pass"},
-			{"an object above it", 1001, 0, wide, "request_too_complex body: schemas"},
+			{"an object, by its names", 1006, 0, wide, "pass"},
+			{"an object above it", 1005, 0, wide, "request_too_complex body: schemas"},
 		} {
 			bodyWorkFloor, bodyWorkPerValue = cc.floor, cc.per
 			if _, got := outcome(t, c, cc.r); got != cc.want {
@@ -162,13 +172,13 @@ func TestCheckBodyWork(t *testing.T) {
 }
 
 // A oneOf of objects that a property with an enum tells apart, the usual
-// tagged union of both versions, stays below the bound for each value
-// whatever the size of the body: each member that does not apply stops at
-// its tag (spec 010, Memory). The body chooses the last of 20 members, so
+// tagged union of both versions, stays below the bound for each value up
+// to the maximum of the bound: each member that does not apply stops at its
+// tag (spec 010, Memory). The body chooses the last of 20 members, so
 // the check meets all of them before the match; 3.1 adds
-// unevaluatedProperties, which copies the names for each member. A check
-// that walked every name of each member needed about 23 units per value,
-// the bound gives 14 to this body.
+// unevaluatedProperties, which copies the names for each member. The 3.1
+// body needs 17.6 units per value, and the bound gives it 19; with 12 units
+// per value, it gave 14.
 func TestCheckBodyWorkTaggedUnion(t *testing.T) {
 	defer func(f int64) { bodyWorkFloor = f }(bodyWorkFloor)
 	bodyWorkFloor = 0
@@ -215,11 +225,17 @@ func TestScanValues(t *testing.T) {
 // timeout: 5s). A check whose bound ends it must end before it.
 const timeLimit = 5 * time.Second
 
+// boundMargin is the time that a check which its bound ends leaves before
+// the time limit (spec 010, Memory): the bound ends the costliest check
+// after about 1.5 s on an Apple M4 and about 3 s on the CI runner.
+const boundMargin = 1500 * time.Millisecond
+
 // The bounds end, well within the time limit, the requests that a document
 // which loads can make costly (spec 010, Memory), and a body whose values
 // each meet a schema once at most passes. Each check runs with a context
 // that ends at the time limit: one that the bound does not end gives an
-// error, and one that ends after it fails. The costly bodies:
+// error, and one that ends less than boundMargin before it fails. The
+// costly bodies:
 //   - many values that each meet a diamond of 8,191 schemas, which took
 //     1.5 s for 1,000 items and would take about 25 minutes for a million;
 //   - a schema that meets itself twice below a property, which doubled the
@@ -238,15 +254,27 @@ const timeLimit = 5 * time.Second
 //     match the pattern for 18 s after maxLength had failed;
 //   - a not that turns the failure of its member into a pass, after which
 //     unevaluatedItems sorted 4 million items for 0.27 s after the time
-//     limit.
+//     limit;
+//   - the attacks of the third to the seventh round, which ended at the
+//     time limit or up to 1 s after it before the bound had a maximum: 8 MB
+//     of [1,...] against an anyOf of ten strings and an integer, 690,000
+//     names that required looks up below 12 levels of allOf, and in 3.1 a
+//     dependentRequired of 120,000 names in 2.6 million objects, 4 million
+//     items against contains, behind a not or an if, 690,000 names behind
+//     a not, and 880,000 names against 33 patterns;
+//   - the attacks of the eighth round, whose kinds of work counted fewer
+//     units than their time: 600 items against a chain of 2,000 levels of
+//     allOf, 8 MB of names in Cyrillic against 200 schemas that fold them,
+//     and 8 MB of tiny numbers against ten multipleOf, which took 7 s,
+//     18 s and 2.5 s.
 //
 // The parameters are refused by Cost before the library checks them, which
-// took 1.2 to 2.4 s for 1,000 ids.
+// took 1.2 to 2.4 s for 1,000 ids, or pass as fast near the bound.
 func TestCheckSchemasTime(t *testing.T) {
 	if testing.Short() || raceEnabled {
 		t.Skip("measures time")
 	}
-	defer func(f int64) { bodyWorkFloor = f }(bodyWorkFloor)
+	defer func(f, m int64) { bodyWorkFloor, bodyWorkMax = f, m }(bodyWorkFloor, bodyWorkMax)
 	arrayOf := func(doc string) string {
 		return strings.Replace(doc, `schema: { $ref: "#/components/schemas/L0" }`, `schema: { type: array, items: { $ref: "#/components/schemas/L0" } }`, 1)
 	}
@@ -399,6 +427,55 @@ func TestCheckSchemasTime(t *testing.T) {
                   n: { type: string, pattern: "^\\d{1,10}$" }
       responses: { "204": { description: done } }
 `, "")
+		// bodyOf gives a checker of a body with the schema, whose $ref L0
+		// leads to 12 levels of allOf above leaf.
+		bodyOf := func(schema, leaf string) *Checker {
+			return checkerOf(t, diamondDoc(version, `  /b:
+    post:
+      requestBody: { content: { application/json: { schema: `+schema+` } } }
+      responses: { "204": { description: done } }
+`, allOfLevel, leaf, 12), "")
+		}
+		// Each schema of a chain on one value walks the scopes above it
+		// for its check of cycles: 600 items against 2,000 levels passed
+		// after 7 s.
+		chain := checkerOf(t, chainDoc(version, arrayOf(bodyL0), "{ type: integer }", 2000), "")
+		// nameCase folds each name of up to three times the longest name
+		// that it declares, a letter of Cyrillic through the tables of
+		// Unicode: 8 MB of such names against 200 members passed after 18 s.
+		var declare []string
+		for range 200 {
+			declare = append(declare, `{ properties: { "`+strings.Repeat("Ж", 100)+`": {} } }`)
+		}
+		folded := checkerOf(t, head+`  /b:
+    post:
+      requestBody: { content: { application/json: { schema: { type: object, allOf: [ `+strings.Join(declare, ", ")+` ] } } } }
+      responses: { "204": { description: done } }
+`, "")
+		var cyrillic strings.Builder
+		cyrillic.WriteByte('{')
+		for i := range 13_979 {
+			if i > 0 {
+				cyrillic.WriteByte(',')
+			}
+			fmt.Fprintf(&cyrillic, `"%s%07d":0`, strings.Repeat("ж", 296), i)
+		}
+		cyrillic.WriteByte('}')
+		// An enum compares the numbers of an array with those of its
+		// members: 8 MB of 1e-300 passed after 9.4 s.
+		var arrays []string
+		for i := range 10 {
+			arrays = append(arrays, "["+strings.Repeat("1e-300, ", 100)+strconv.Itoa(2*i)+"]")
+		}
+		var tenStrings, required []string
+		for range 10 {
+			tenStrings = append(tenStrings, "{ type: string }")
+		}
+		for i := range 690_000 {
+			required = append(required, "k"+strconv.Itoa(i))
+		}
+		ones := "[" + strings.Repeat("1,", 3_999_999) + "1]"
+		zeros4 := "[" + zeros(4_000_000, ",") + "]"
 		const tooComplex = "request_too_complex body: schemas"
 		cases := []struct {
 			name string
@@ -443,8 +520,21 @@ func TestCheckSchemasTime(t *testing.T) {
 			{"8 MB of texts of 350 characters against ^.{1,350}$", itemsOf(`{ type: string, pattern: "^.{1,350}$" }`), post("/b", texts), "pass"},
 			{"2 MB of IPv6 addresses", itemsOf(`{ type: string, pattern: "` + ipv6YAML + `" }`), post("/b", fill(address, 2<<20)), "pass"},
 			// An address takes 1,000 steps, 125 units, and the bound
-			// gives it about 44: from 2.5 MB, the addresses are refused.
+			// gives it about 59: from 3.05 MB, the addresses are refused.
 			{"8 MB of IPv6 addresses", itemsOf(`{ type: string, pattern: "` + ipv6YAML + `" }`), post("/b", fill(address, 8<<20)), tooComplex},
+			// Each member builds an error for an item; the check ended at
+			// the time limit before the bound had a maximum.
+			{"8 MB of [1,...] against an anyOf of ten strings and an integer", itemsOf(`{ anyOf: [ ` + strings.Join(tenStrings, ", ") + `, { type: integer } ] }`), post("/b", ones), tooComplex},
+			{"690,000 names against 12 levels above required", bodyOf(`{ $ref: "#/components/schemas/L0" }`, `{ type: object, required: [ `+strings.Join(required, ", ")+` ] }`), post("/b", names(690_000)), tooComplex},
+			{"600 items against a chain of 2,000 levels of allOf", chain, post("/b", "["+zeros(600, ",")+"]"), tooComplex},
+			{"8 MB of names in Cyrillic against 200 schemas that fold them", folded, post("/b", cyrillic.String()), tooComplex},
+			{"8 MB of arrays of 1e-300 against an enum of such arrays", itemsOf(`{ enum: [ ` + strings.Join(arrays, ", ") + ` ] }`), post("/b", fill("["+strings.Repeat("1e-300,", 100)+"18]", 8<<20)), "pass"},
+			// A number read exactly counts by the size of its exponent:
+			// these took 2.5 s with four units for each read.
+			{"8 MB of 1.2345678901234567e-300 against 10 multipleOf of 1e-316", itemsOf(`{ allOf: [ ` + strings.TrimSuffix(strings.Repeat("{ multipleOf: 1e-316 }, ", 10), ", ") + ` ] }`), post("/b", fill("1.2345678901234567e-300", 8<<20)), tooComplex},
+			// A bound that is the shortest decimal form of its float64
+			// needs no exact read of an equal number.
+			{"8 MB of [0,...] against minimum 0", itemsOf(`{ type: integer, minimum: 0 }`), post("/b", "["+zeros(4_000_000, ",")+"]"), "pass"},
 		}
 		// In 3.0 an array needs items, and 3.0 has no patternProperties.
 		if version == "3.1.0" {
@@ -488,6 +578,10 @@ components:
 			oneOfNames := members("oneOf", tagged, "unevaluatedProperties: { type: integer }")
 			anyOfNames := members("anyOf", tagged, "unevaluatedProperties: { type: integer }")
 			oneOfItems := members("oneOf", `{ type: array, prefixItems: [ { const: %d } ] }`, "unevaluatedItems: { type: integer }")
+			var dependent []string
+			for i := range 120_000 {
+				dependent = append(dependent, fmt.Sprintf(`"m%d": [x]`, i))
+			}
 			cases = append(cases, []struct {
 				name string
 				c    *Checker
@@ -506,6 +600,17 @@ components:
 				{"400,000 names against oneOf of 1,000 members", oneOfNames, post("/b", `{"t":"zz",`+names(400_000)[1:]), tooComplex},
 				{"400,000 names against anyOf of 1,000 members", anyOfNames, post("/b", `{"t":"zz",`+names(400_000)[1:]), tooComplex},
 				{"400,000 items against oneOf of 1,000 members", oneOfItems, post("/b", "[-1,"+numbers(399_999)[1:]), tooComplex},
+				{"2.6 million objects against dependentRequired of 120,000 names", itemsOf(`{ type: object, dependentRequired: { ` + strings.Join(dependent, ", ") + ` } }`), post("/b", "["+strings.Repeat("{},", 2_599_999)+"{}]"), tooComplex},
+				{"4 million items against contains of 12 levels", bodyOf(`{ type: array, contains: { $ref: "#/components/schemas/L0" } }`, "{ type: string }"), post("/b", zeros4), tooComplex},
+				{"4 million items behind a not", bodyOf(`{ type: array, not: { items: { $ref: "#/components/schemas/L0" } }, unevaluatedItems: { type: integer } }`, "{ type: integer }"), post("/b", zeros4), tooComplex},
+				{"4 million items behind an if", bodyOf(`{ type: array, if: { items: { $ref: "#/components/schemas/L0" } }, unevaluatedItems: { type: integer } }`, "{ type: integer }"), post("/b", zeros4), tooComplex},
+				{"690,000 names behind a not of additionalProperties", bodyOf(`{ type: object, not: { additionalProperties: { $ref: "#/components/schemas/L0" } }, unevaluatedProperties: { type: integer } }`, "{ type: integer }"), post("/b", names(690_000)), tooComplex},
+				{"4 million items behind a not of an anyOf of 30 strings", bodyOf(`{ type: array, not: { items: { anyOf: [ `+strings.Repeat("{ type: string }, ", 30)+`{ type: integer } ] } }, unevaluatedItems: { type: integer } }`, "{ type: integer }"), post("/b", ones), tooComplex},
+				{"880,000 names against 33 patterns", checkerOf(t, head+`  /b:
+    post:
+      requestBody: { content: { application/json: { schema: { type: object, patternProperties: { `+strings.Join(patterns[:33], ", ")+` } } } } }
+      responses: { "204": { description: done } }
+`, ""), post("/b", names(880_000)), tooComplex},
 			}...)
 		}
 		for _, c := range cases {
@@ -516,27 +621,27 @@ components:
 			cancel()
 			t.Logf("%s, %s: %s in %v", version, c.name, got, took.Round(time.Millisecond))
 			// A check that ignored the context would end late with any
-			// verdict.
-			if got != c.want || took > timeLimit {
-				t.Errorf("%s, %s: %s after %v, want %s within %v", version, c.name, got, took.Round(time.Millisecond), c.want, timeLimit)
+			// verdict, and one that the bound ends late is too costly.
+			if got != c.want || took > timeLimit-boundMargin {
+				t.Errorf("%s, %s: %s after %v, want %s within %v", version, c.name, got, took.Round(time.Millisecond), c.want, timeLimit-boundMargin)
 			}
 		}
 		// A check that the bound does not end ends at the time limit, and
 		// within 0.1 s after it (spec 010, Memory); the test puts the bound
-		// out of reach. In 3.1 a not turns the failure of its member into a
+		// and its maximum out of reach. In 3.1 a not turns the failure of its member into a
 		// pass, and unevaluatedItems sorted the items that were left after
 		// the end.
 		if version == "3.1.0" {
 			behindNot := checkerOf(t, diamondDoc(version, strings.Replace(bodyL0, `schema: { $ref: "#/components/schemas/L0" }`,
 				`schema: { type: array, not: { items: { $ref: "#/components/schemas/L0" } }, unevaluatedItems: { type: integer } }`, 1), allOfLevel, "{ type: integer }", 12), "")
-			floor := bodyWorkFloor
-			bodyWorkFloor = 1 << 50
+			floor, most := bodyWorkFloor, bodyWorkMax
+			bodyWorkFloor, bodyWorkMax = 1<<50, 1<<50
 			ctx, cancel := context.WithTimeout(context.Background(), timeLimit)
 			start := time.Now()
-			_, got := outcomeIn(t, ctx, behindNot, post("/b", "["+zeros(4_000_000, ",")+"]"))
+			_, got := outcomeIn(t, ctx, behindNot, post("/b", zeros4))
 			took := time.Since(start)
 			cancel()
-			bodyWorkFloor = floor
+			bodyWorkFloor, bodyWorkMax = floor, most
 			t.Logf("%s, 4 million items behind a not: %s in %v", version, got, took.Round(time.Millisecond))
 			if !strings.Contains(got, "time limit") || took > timeLimit+100*time.Millisecond {
 				t.Errorf("%s, 4 million items behind a not: %s after %v, want the time limit within %v", version, got, took.Round(time.Millisecond), timeLimit+100*time.Millisecond)
@@ -547,28 +652,81 @@ components:
 		// context. The match would take about 10 s.
 		{
 			slow := stringOf(huge)
-			floor := bodyWorkFloor
-			bodyWorkFloor = 1 << 50
+			floor, most := bodyWorkFloor, bodyWorkMax
+			bodyWorkFloor, bodyWorkMax = 1<<50, 1<<50
 			const limit = time.Second
 			ctx, cancel := context.WithTimeout(context.Background(), limit)
 			start := time.Now()
 			_, got := outcomeIn(t, ctx, slow, post("/b", `"`+letters[:640]+`"`))
 			took := time.Since(start)
 			cancel()
-			bodyWorkFloor = floor
+			bodyWorkFloor, bodyWorkMax = floor, most
 			t.Logf("%s, a match beyond the time limit: %s in %v", version, got, took.Round(time.Millisecond))
 			if !strings.Contains(got, "time limit") || took > limit+100*time.Millisecond {
 				t.Errorf("%s, a match beyond the time limit: %s after %v, want the time limit within %v", version, got, took.Round(time.Millisecond), limit+100*time.Millisecond)
 			}
 		}
 		// The parameters end in Cost, well before the library would take
-		// more than a second.
-		for _, c := range []struct{ name, target, want string }{
-			{"1,000 query items", "/q?ids=" + zeros(1000, "&ids="), "request_too_complex query ids: schemas"},
-			{"1,000 items of a content parameter", "/q?f=" + url.QueryEscape("["+zeros(1000, ",")+"]"), "request_too_complex query f: schemas"},
+		// more than a second, or pass as fast. The library asks each schema
+		// whether it is empty, which walked the levels of a chain below it:
+		// 99 items against 1,000 levels took 8.3 s. At an object it sorts
+		// the declared names and the names of the object, and at each
+		// member of a oneOf it copies the value.
+		params := checkerOf(t, chainDoc(version, items, "{ type: integer }", 1000), "")
+		var declared, sent []string
+		for i := range 2000 {
+			declared = append(declared, fmt.Sprintf("%s%08d: { type: integer }", strings.Repeat("p", 42), i))
+		}
+		for i := range 5000 {
+			sent = append(sent, fmt.Sprintf(`"n%d":0`, i))
+		}
+		objects := checkerOf(t, head+`  /q:
+    get:
+      parameters:
+        - { name: F, in: query, content: { application/json: { schema: { type: array, items: { type: object, properties: { `+strings.Join(declared, ", ")+` } } } } } }
+        - { name: G, in: query, content: { application/json: { schema: { allOf: [ `+strings.TrimSuffix(strings.Repeat(`{ $ref: "#/components/schemas/A" }, `, 1000), ", ")+` ] } } } }
+        - { name: H, in: query, content: { application/json: { schema: { oneOf: [ `+strings.TrimSuffix(strings.Repeat(`{ $ref: "#/components/schemas/A" }, `, 1000), ", ")+` ] } } } }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    A: { type: object, properties: { a: { type: integer } } }
+`, "")
+		// Schemas without a type that name each other in their properties
+		// made the walk of the question grow with the factorial of their
+		// number: {} took 42 ms against 9 of them and 4.1 s against 11.
+		var circle strings.Builder
+		circle.WriteString(head + `  /q:
+    get:
+      parameters:
+        - { name: f, in: query, content: { application/json: { schema: { $ref: "#/components/schemas/S0" } } } }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+`)
+		for i := range 11 {
+			var props []string
+			for j := range 11 {
+				props = append(props, fmt.Sprintf(`p%d: { $ref: "#/components/schemas/S%d" }`, j, j))
+			}
+			fmt.Fprintf(&circle, "    S%d: { properties: { %s } }\n", i, strings.Join(props, ", "))
+		}
+		for _, c := range []struct {
+			name   string
+			c      *Checker
+			target string
+			want   string
+		}{
+			{"1,000 query items", diamond, "/q?ids=" + zeros(1000, "&ids="), "request_too_complex query ids: schemas"},
+			{"1,000 items of a content parameter", diamond, "/q?f=" + url.QueryEscape("["+zeros(1000, ",")+"]"), "request_too_complex query f: schemas"},
+			{"99 query items against a chain of 1,000 levels", params, "/q?ids=" + zeros(99, "&ids="), "pass"},
+			{"99 items of a content parameter against a chain of 1,000 levels", params, "/q?f=" + url.QueryEscape("["+zeros(99, ",")+"]"), "pass"},
+			{"6,000 empty objects against 2,000 declared names", objects, "/q?F=" + url.QueryEscape("["+strings.TrimSuffix(strings.Repeat("{},", 6000), ",")+"]"), "request_too_complex query F: schemas"},
+			{"5,000 names against an allOf of 1,000 objects", objects, "/q?G=" + url.QueryEscape("{"+strings.Join(sent, ",")+"}"), "request_too_complex query G: schemas"},
+			{"6,000 items against a oneOf of 1,000 members", objects, "/q?H=" + url.QueryEscape("["+zeros(6000, ",")+"]"), "request_too_complex query H: schemas"},
+			{"{} against 11 schemas that name each other", checkerOf(t, circle.String(), ""), "/q?f=" + url.QueryEscape("{}"), "pass"},
 		} {
 			start := time.Now()
-			_, got := outcome(t, diamond, get(c.target))
+			_, got := outcome(t, c.c, get(c.target))
 			took := time.Since(start)
 			if got != c.want || took > 500*time.Millisecond {
 				t.Errorf("%s, %s: %s in %v, want %s within 500 ms", version, c.name, got, took, c.want)
@@ -720,6 +878,107 @@ components:
 		r := get("/p?f=" + url.QueryEscape(`[`+strings.TrimSuffix(strings.Repeat(`{"kind":"dog","bark":true},`, 100), ",")+`]`))
 		if _, got := outcome(t, c, r); got != "pass" {
 			t.Errorf("%s: %s, want pass", version, got)
+		}
+	}
+}
+
+// The bound of a body has a fixed maximum of 20 million units, whatever the
+// size of the body (spec 010, Memory): a body that needs 20,000,000 units
+// passes, and one that needs one more is refused. The test puts the bound
+// for the values of the body out of reach, so that only the maximum counts.
+// It measures the units of an item and of the rest on small bodies, and
+// fills the last units with bytes of a string that maxLength reads, one
+// unit for each 16.
+func TestCheckBodyWorkMax(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("checks 20 million units")
+	}
+	defer func(f, p int64) { bodyWorkFloor, bodyWorkPerValue = f, p }(bodyWorkFloor, bodyWorkPerValue)
+	c := checkerOf(t, diamondDoc("3.1.0", `  /b:
+    post:
+      requestBody: { content: { application/json: { schema: { type: object, properties: { a: { type: array, items: { $ref: "#/components/schemas/L0" } }, s: { type: string, maxLength: 1000000000 } } } } } }
+      responses: { "204": { description: done } }
+`, allOfLevel, "{ type: integer }", 12), "")
+	body := func(items, bytes int64) Request {
+		return post("/b", `{"a":[`+zeros(int(items), ",")+`],"s":"`+strings.Repeat("x", int(bytes))+`"}`)
+	}
+	// units gives the least floor within which a small body passes.
+	units := func(r Request) int64 {
+		bodyWorkPerValue = 0
+		lo, hi := int64(0), int64(1<<20)
+		for hi-lo > 1 {
+			bodyWorkFloor = (lo + hi) / 2
+			if _, got := outcome(t, c, r); got == "pass" {
+				hi = bodyWorkFloor
+			} else {
+				lo = bodyWorkFloor
+			}
+		}
+		return hi
+	}
+	one, two := units(body(1, 0)), units(body(2, 0))
+	item, rest := two-one, 2*one-two
+	if got := units(body(1, 16)); got != one+1 {
+		t.Fatalf("16 bytes of the string: %d units, want %d", got, one+1)
+	}
+	const most = 20_000_000
+	items := (most - rest) / item
+	bytes := 16 * (most - rest - items*item)
+	bodyWorkFloor, bodyWorkPerValue = 1<<50, 0
+	for _, c2 := range []struct {
+		units int64
+		r     Request
+		want  string
+	}{
+		{most, body(items, bytes), "pass"},
+		{most + 1, body(items, bytes+16), "request_too_complex body: schemas"},
+	} {
+		if _, got := outcome(t, c, c2.r); got != c2.want {
+			t.Errorf("a body of %d units: %s, want %s", c2.units, got, c2.want)
+		}
+	}
+}
+
+// The verdict of a body does not depend on the time that its check may
+// take (spec 010, Memory): the bound ends a costly check well before the
+// time limit, so the body is request_too_complex within 5 s and within
+// 60 s. Before the bound had a maximum, the anyOf ended at the time limit
+// after 5.0 to 5.1 s, and passed after 8.6 to 16 s without one.
+func TestCheckSameVerdictInTime(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("measures time")
+	}
+	var tenStrings []string
+	for range 10 {
+		tenStrings = append(tenStrings, "{ type: string }")
+	}
+	ones := "[" + strings.Repeat("1,", 3_999_999) + "1]"
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		anyOf := checkerOf(t, `openapi: `+version+`
+info: { title: t, version: "1" }
+paths:
+  /b:
+    post:
+      requestBody: { content: { application/json: { schema: { type: array, items: { anyOf: [ `+strings.Join(tenStrings, ", ")+`, { type: integer } ] } } } } }
+      responses: { "204": { description: done } }
+`, "")
+		// 600 items against a chain of 2,000 levels of allOf ended at the
+		// time limit after 5 s, and passed after 7 s without it.
+		chain := checkerOf(t, chainDoc(version, strings.Replace(bodyL0, `schema: { $ref: "#/components/schemas/L0" }`,
+			`schema: { type: array, items: { $ref: "#/components/schemas/L0" } }`, 1), "{ type: integer }", 2000), "")
+		for _, c := range []struct {
+			name string
+			c    *Checker
+			body string
+		}{{"an anyOf", anyOf, ones}, {"a chain", chain, "[" + zeros(600, ",") + "]"}} {
+			for _, limit := range []time.Duration{timeLimit, 60 * time.Second} {
+				ctx, cancel := context.WithTimeout(context.Background(), limit)
+				_, got := outcomeIn(t, ctx, c.c, post("/b", c.body))
+				cancel()
+				if got != "request_too_complex body: schemas" {
+					t.Errorf("%s, %s within %v: %s, want request_too_complex body: schemas", version, c.name, limit, got)
+				}
+			}
 		}
 	}
 }

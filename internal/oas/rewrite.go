@@ -66,6 +66,16 @@ func (r *reader) rewrite(doc *openapi3.T) []Finding {
 //     body check does not (spec 010, discriminator). A value that names a
 //     component outside the branches gets its schema, which the loader
 //     leaves out, so that a parameter chooses it as a body does.
+//   - Every schema but a boolean one gets AllowEmptyValue, so that
+//     Schema.IsEmpty answers false at its first test (spec 010, Memory).
+//     The library asks it of each schema that it checks on each value, and
+//     it walked every schema below one without a keyword of its own: each
+//     level of a chain of allOf walked the levels below it, and schemas
+//     without a type that name each other in their properties made the
+//     walk grow with the factorial of their number. No check of a value
+//     reads AllowEmptyValue of a schema. The library then checks a schema
+//     that asserts nothing below it as any other: not: {} refuses every
+//     value, as in a body, where IsEmpty let it pass.
 func parameterSchemas(doc *openapi3.T) {
 	is31 := doc.IsOpenAPI31OrLater()
 	seen := map[*openapi3.Schema]bool{}
@@ -73,6 +83,9 @@ func parameterSchemas(doc *openapi3.T) {
 		roots := checkedSchemas(p.p)
 		for _, root := range roots {
 			eachSchema(root, seen, func(s *openapi3.Schema) {
+				if s.Always == nil {
+					s.AllowEmptyValue = true
+				}
 				if t := soleType(s); is31 && t != "" && s.Type.IncludesNull() {
 					s.Type, s.Nullable = &openapi3.Types{t}, true
 				}

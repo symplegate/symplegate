@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"runtime"
 	"slices"
 	"strconv"
@@ -278,14 +279,19 @@ func TestJSONSchemaFloats(t *testing.T) {
 		{`{"type":"integer"}`, 9007199254740993, true, true}, // read as 2^53
 		{`{"type":"integer"}`, 1.5, false, true},
 		{`{"type":"integer"}`, 0.1, false, true},
-		// A bound that is no float64: only the float64 next to it needs the
-		// decimal form.
+		// A bound that is no float64 but the shortest decimal form of one:
+		// that float64 equals it, and the others lie below or above.
 		{`{"maximum":0.1}`, 0.09999999999999999, true, true},
-		{`{"maximum":0.1}`, 0.1, true, false},
+		{`{"maximum":0.1}`, 0.1, true, true},
 		{`{"maximum":0.1}`, 0.10000000000000002, false, true},
 		{`{"exclusiveMaximum":0.1}`, 0.1, false, false},
-		{`{"minimum":0.1}`, 0.1, true, false},
+		{`{"minimum":0.1}`, 0.1, true, true},
 		{`{"exclusiveMinimum":0.1}`, 0.1, false, false},
+		// The float64 of 0.1 itself is a bound that its float64 equals but
+		// its shortest form, 0.1, lies below: only the exact comparison
+		// tells.
+		{`{"maximum":0.1000000000000000055511151231257827021181583404541015625}`, 0.1, true, false},
+		{`{"minimum":0.1000000000000000055511151231257827021181583404541015625}`, 0.1, false, false},
 		// Bounds that round to the float64 of 0.1 or 2^53 but lie beside it.
 		{`{"maximum":0.0999999999999999999}`, 0.1, false, false},
 		{`{"minimum":0.10000000000000001}`, 0.1, false, false},
@@ -294,7 +300,10 @@ func TestJSONSchemaFloats(t *testing.T) {
 		// Bounds that are a float64, and bounds beyond float64.
 		{`{"exclusiveMinimum":5}`, 5, false, false},
 		{`{"exclusiveMinimum":5}`, 5.000000000000001, true, true},
-		{`{"type":"number","maximum":1e308}`, 1e308, true, false},
+		{`{"type":"number","maximum":1e308}`, 1e308, true, true},
+		{`{"minimum":0}`, 0, true, true},
+		{`{"minimum":0}`, math.Copysign(0, -1), true, true},
+		{`{"maximum":0.5}`, 0.5, true, true},
 		{`{"type":"number","maximum":1e308}`, 0, true, true},
 		{`{"type":"number","maximum":1e308}`, 1.7976931348623157e308, false, true},
 		{`{"maximum":1e400}`, 1.7976931348623157e308, true, true},
@@ -392,16 +401,66 @@ func TestJSONSchemaEnumIndex(t *testing.T) {
 	}
 }
 
+// An enum or a const compares a number of a body with a number of an array
+// or an object of its members as equals compares their decimal forms, and
+// builds no big.Rat for it (third change): comparing [1e-300, …] of 8 MB
+// with ten such members took 9.4 s, about 0.8 µs for each number. A number
+// of a body equals one of a member exactly when the member holds its
+// shortest decimal form; the decimal form of a member may hold more digits
+// or zeros, or be the shortest form of no float64.
+func TestJSONSchemaEnumMembers(t *testing.T) {
+	texts := []string{"1e-300", "1.0e-300", "1E-300", "10e-301", "1.00000000000000000001e-300", "0.1", "0.10000000000000001",
+		"0.1000000000000000055511151231257827021181583404541015625", "100", "1e2", "100.000", "1e400", "1e-400", "0", "-0", "0.0e5",
+		"9007199254740993", "9007199254740992", "5e-324", "-2.5", "-2.50E0"}
+	floats := []float64{1e-300, 0.1, 100, 0, math.Copysign(0, -1), 9007199254740992, 5e-324, -2.5}
+	for _, text := range texts {
+		want, _ := new(big.Rat).SetString(text)
+		for _, keyword := range []string{"enum", "const"} {
+			schema := `{"enum": [[` + text + `], {"a": [` + text + `]}]}`
+			if keyword == "const" {
+				schema = `{"const": {"a": [` + text + `]}}`
+			}
+			s := compileSchema(t, schema)
+			for _, f := range floats {
+				got, _ := new(big.Rat).SetString(strconv.FormatFloat(f, 'g', -1, 64))
+				equal := got.Cmp(want) == 0
+				for _, v := range []any{map[string]any{"a": []any{f}}, map[string]any{"a": []any{json.Number(strconv.FormatFloat(f, 'g', -1, 64))}}} {
+					if err := s.ValidateFirst(v); (err == nil) != equal {
+						t.Errorf("%s with %v: %v, want pass %v", schema, v, err, equal)
+					}
+				}
+			}
+		}
+	}
+	if raceEnabled {
+		return
+	}
+	numbers := "[" + strings.TrimSuffix(strings.Repeat("1e-300,", 100), ",") + "]"
+	s := compileSchema(t, `{"enum": [`+numbers+`, `+strings.Replace(numbers, "1e-300]", "2]", 1)+`]}`)
+	items := make([]any, 100)
+	for i := range items {
+		items[i] = 1e-300
+	}
+	var v any = items
+	if n := testing.AllocsPerRun(10, func() { _ = s.ValidateFirst(v) }); n > 20 {
+		t.Errorf("an array of 100 numbers against an enum: %v allocations, want no big.Rat", n)
+	}
+}
+
 // ValidateFirstWithin, the sixth change in third_party/jsonschema, stops
 // once the check has done as much work as it may, or once its context ends
 // (spec 010, Memory). A unit is a schema that the check meets on a value, a
-// name or an item that a keyword walks or looks up, 16 names that required
-// or dependentRequired looks up, a name that unevaluatedProperties keeps
-// track of, three for each value that
+// name or an item that a keyword walks or looks up, a name that
+// unevaluatedProperties keeps track of, three for each value that
 // uniqueItems hashes or compares, 16 bytes of a string for each keyword
 // that reads it, once more for each pattern that a name is matched
 // against, and 256 bytes of a name or a string that a keyword hashes or
-// compares. A schema without a keyword for the names of an object does not
+// compares. The costly kinds count more: two units for a schema that
+// checks the same value as the schema it belongs to, and one for each 16
+// schemas above it on the value, three for an error, four for a number
+// read exactly and more for its exponent, four for a number of an enum
+// that is no float64, three for each name or item copied into a map of
+// more than 262,144, and one for every four compares of a sort. A schema without a keyword for the names of an object does not
 // walk them, and one whose names meet only properties looks up the
 // declared names, or walks the names of the object if they are fewer. An
 // enum looks a string or a float64 up. A failure that a not turns into a
@@ -431,6 +490,11 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 		}
 		return "[" + strings.Join(all, ", ") + "]"
 	}
+	var names []string
+	for i := range 32 {
+		names = append(names, strconv.Quote(key(i))+`: {}`)
+	}
+	declared := strings.Join(names, ", ")
 	entries := func(n int) []string {
 		var all []string
 		for i := range n {
@@ -438,6 +502,13 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 		}
 		return all
 	}
+	// chain refers through 20 levels of allOf and $ref, 39 schemas on one
+	// value below the root.
+	var levels []string
+	for i := range 19 {
+		levels = append(levels, fmt.Sprintf(`"a%d": {"allOf": [{"$ref": "#/$defs/a%d"}]}`, i, i+1))
+	}
+	chain := `{"$defs": {` + strings.Join(levels, ", ") + `, "a19": {"type": "integer"}}, "$ref": "#/$defs/a0"}`
 	abc := object(3, func(i int) string { return string(rune('a' + i)) })
 	long := strings.Repeat("a", 32)  // two units for each keyword that reads it
 	k512 := strings.Repeat("k", 512) // two units for each hash or comparison
@@ -448,10 +519,22 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 		units        int64
 	}{
 		{"the root, the walk and three items", `{"items": {"type": "integer"}}`, []any{0.0, 0.0, 0.0}, 7},
-		{"a not and its member", `{"not": {"type": "string"}}`, 0.0, 2},
+		// The member checks the value of the not, two units, and builds
+		// an error, three.
+		{"a not and its member", `{"not": {"type": "string"}}`, 0.0, 6},
 		// Each item meets its schema, the member of allOf and the target
-		// of the $ref.
-		{"a $ref counts on its own", `{"$defs": {"x": {"type": "integer"}}, "items": {"allOf": [{"$ref": "#/$defs/x"}]}}`, []any{0.0, 0.0}, 9},
+		// of the $ref, two units each.
+		{"a $ref counts on its own", `{"$defs": {"x": {"type": "integer"}}, "items": {"allOf": [{"$ref": "#/$defs/x"}]}}`, []any{0.0, 0.0}, 13},
+		// The first member builds an error.
+		{"an error counts three units", `{"anyOf": [{"type": "string"}, {"type": "integer"}]}`, 0.0, 8},
+		// The k-th schema of a chain on one value walks k scopes for its
+		// check of cycles, one unit for each 16: the 39 schemas count two
+		// units each, and those from the 16th one more, from the 32nd two.
+		{"a chain on one value counts the scopes of its check of cycles", chain, 0.0, 111},
+		// An array of an enum is compared with each member, two units for
+		// its two values; a number that is the shortest form of no float64
+		// counts four units more.
+		{"an enum counts a number that no float64 equals", `{"enum": [[1.00000000000000000001e-300], [1e-300]]}`, []any{1e-300}, 9},
 		{"an object without a keyword for its names", `{"type": "object"}`, abc, 1},
 		{"properties look up their names", `{"properties": {"a": {}}}`, abc, 3},
 		{"properties walk the names of a smaller object", `{"properties": {"a": {}, "b": {}, "c": {}, "d": {}}}`, map[string]any{"a": 0.0}, 3},
@@ -467,27 +550,30 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 		// Both patterns match every name, so the value meets two schemas.
 		{"patternProperties count the steps of the match for a name", `{"patternProperties": {"a{0,99}$": {}}}`, map[string]any{a256: 0.0}, 5890},
 		{"patternProperties add the steps of their patterns", `{"patternProperties": {"a{0,99}$": {}, "b{0,99}$": {}}}`, map[string]any{a256: 0.0}, 6021},
-		// required and dependentRequired look up 16 names for a unit:
-		// 690,000 names below 12 levels of allOf ended up to 1 s after the
-		// time limit when they counted nothing.
-		{"required looks up 16 names for a unit", `{"required": ` + quoted(32, key) + `}`, object(32, key), 3},
-		{"required hashes a long name", `{"required": ["` + k512 + `"]}`, map[string]any{k512: 0.0}, 3},
-		{"dependentRequired looks up its names", `{"dependentRequired": {` + strings.Join(entries(32), ", ") + `}}`, abc, 3},
-		{"dependentRequired hashes a long name", `{"dependentRequired": {"` + k512 + `": ["a"]}}`, abc, 3},
+		// required and dependentRequired look up one name for a unit: a
+		// lookup in an object of 690,000 names took as long as a unit.
+		{"required looks up a name for a unit", `{"required": ` + quoted(32, key) + `}`, object(32, key), 33},
+		{"required hashes a long name", `{"required": ["` + k512 + `"]}`, map[string]any{k512: 0.0}, 4},
+		{"dependentRequired looks up its names", `{"dependentRequired": {` + strings.Join(entries(32), ", ") + `}}`, abc, 33},
+		{"dependentRequired hashes a long name", `{"dependentRequired": {"` + k512 + `": ["a"]}}`, abc, 4},
 		{"dependentRequired looks up the names that apply", `{"dependentRequired": {"a": ` + quoted(32, key) + `}}`, object(33, func(i int) string {
 			if i == 32 {
 				return "a"
 			}
 			return key(i)
-		}), 3},
+		}), 34},
 		{"propertyNames walk the names and check each", `{"propertyNames": {"maxLength": 99}}`, object(2, key), 5},
 		{"propertyNames hash a long name", `{"propertyNames": {}}`, map[string]any{k512: 0.0}, 5},
-		{"unevaluatedProperties keep track of the names", `{"allOf": [{"properties": {"a": {}}}], "unevaluatedProperties": {}}`, object(2, func(i int) string { return string(rune('a' + i)) }), 9},
+		{"propertyNames sort the names", `{"propertyNames": {}}`, object(32, key), 105},
+		{"unevaluatedProperties keep track of the names", `{"allOf": [{"properties": {"a": {}}}], "unevaluatedProperties": {}}`, object(2, func(i int) string { return string(rune('a' + i)) }), 10},
 		{"unevaluatedProperties hash a long name", `{"unevaluatedProperties": {}}`, map[string]any{k512: 0.0}, 5},
 		{"uniqueItems compares a few items", `{"uniqueItems": true}`, numbers(3), 10},
 		{"uniqueItems compares the values of items", `{"uniqueItems": true}`, []any{[]any{1.0, 2.0}, []any{3.0, 4.0}, []any{5.0, 6.0}}, 28},
 		{"uniqueItems compares strings by their bytes", `{"uniqueItems": true}`, []any{k512 + "1", k512 + "2", k512 + "3"}, 28},
-		{"uniqueItems hashes many items", `{"uniqueItems": true}`, numbers(21), 64},
+		// A number that uniqueItems hashes counts three units and four
+		// for its exact value.
+		{"uniqueItems hashes many items", `{"uniqueItems": true}`, numbers(21), 148},
+		{"uniqueItems hashes strings without an exact value", `{"uniqueItems": true}`, []any{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u"}, 64},
 		{"an enum looks a string up by its bytes", `{"enum": ["x", "` + k512 + `"]}`, k512, 3},
 		{"an enum looks a number up", `{"enum": [1, 2]}`, 2.0, 1},
 		{"an enum compares an object with each object", `{"enum": [{"a": 1}, {"a": 2}, "x"]}`, map[string]any{"a": 2.0}, 5},
@@ -495,10 +581,29 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 		// A member of a oneOf or an anyOf is checked as with boolResult:
 		// the names whose schema has a const or an enum come first, and
 		// the check of the member stops at the first that fails.
-		{"an anyOf checks a const first", `{"anyOf": [{"properties": {"t": {"const": "b"}, "a": {"type": "integer"}, "b": {"type": "integer"}}}, {"properties": {"t": {"const": "a"}}}]}`, map[string]any{"t": "a", "a": 1.0, "b": 1.0}, 7},
-		{"a oneOf checks a const first", `{"oneOf": [{"properties": {"t": {"const": "b"}, "a": {"type": "integer"}, "b": {"type": "integer"}}}, {"properties": {"t": {"const": "a"}}}]}`, map[string]any{"t": "a", "a": 1.0, "b": 1.0}, 7},
-		{"a oneOf checks a const behind a $ref first", `{"$defs": {"T": {"const": "b"}}, "oneOf": [{"properties": {"t": {"$ref": "#/$defs/T"}, "a": {"type": "integer"}, "b": {"type": "integer"}}}, {"properties": {"t": {"const": "a"}}}]}`, map[string]any{"t": "a", "a": 1.0, "b": 1.0}, 8},
-		{"a oneOf checks a const first after the match", `{"oneOf": [{"properties": {"t": {"const": "a"}}}, {"properties": {"t": {"const": "b"}, "a": {"type": "integer"}, "b": {"type": "integer"}}}]}`, map[string]any{"t": "a", "a": 1.0, "b": 1.0}, 7},
+		{"an anyOf checks a const first", `{"anyOf": [{"properties": {"t": {"const": "b"}, "a": {"type": "integer"}, "b": {"type": "integer"}}}, {"properties": {"t": {"const": "a"}}}]}`, map[string]any{"t": "a", "a": 1.0, "b": 1.0}, 12},
+		{"a oneOf checks a const first", `{"oneOf": [{"properties": {"t": {"const": "b"}, "a": {"type": "integer"}, "b": {"type": "integer"}}}, {"properties": {"t": {"const": "a"}}}]}`, map[string]any{"t": "a", "a": 1.0, "b": 1.0}, 12},
+		{"a oneOf checks a const behind a $ref first", `{"$defs": {"T": {"const": "b"}}, "oneOf": [{"properties": {"t": {"$ref": "#/$defs/T"}, "a": {"type": "integer"}, "b": {"type": "integer"}}}, {"properties": {"t": {"const": "a"}}}]}`, map[string]any{"t": "a", "a": 1.0, "b": 1.0}, 17},
+		{"a oneOf checks a const first after the match", `{"oneOf": [{"properties": {"t": {"const": "a"}}}, {"properties": {"t": {"const": "b"}, "a": {"type": "integer"}, "b": {"type": "integer"}}}]}`, map[string]any{"t": "a", "a": 1.0, "b": 1.0}, 12},
+		// The check sorts the names it walks: 32 names take 32·5
+		// compares, 40 units, and 31 names 31.
+		{"a walk sorts the names", `{"additionalProperties": {"type": "integer"}}`, object(32, key), 105},
+		{"unevaluatedProperties sort the names that are left", `{"unevaluatedProperties": {}}`, object(32, key), 105},
+		{"properties sort the names of a smaller object", `{"properties": {` + declared + `}}`, object(31, key), 94},
+		// A number that a keyword reads exactly counts four units: a
+		// maximum equal to the number that is not its shortest form, and a
+		// multipleOf whose divisor is not an integer, which counts four
+		// more. 0.1 rounds to the number.
+		{"a maximum reads an equal number exactly", `{"maximum": 0.1000000000000000000001}`, 0.1, 5},
+		{"a minimum that is the shortest form of the number does not", `{"minimum": 0}`, 0.0, 1},
+		{"a minimum below the number does not", `{"minimum": 0}`, 1.0, 1},
+		{"a multipleOf of 0.01 reads the number exactly", `{"multipleOf": 0.01}`, 19.99, 9},
+		{"a multipleOf of 2 does not", `{"multipleOf": 2}`, 4.0, 1},
+		// The exact read counts one more unit for each 16 of the decimal
+		// exponent, 18 for about 1e-300, and the quotient half the share
+		// of the exponent and of the 318 digits of 1e-316, 18 more.
+		{"an exact read counts the exponent of the number", `{"maximum": 1.00000000000000000001e-300}`, 1e-300, 23},
+		{"a multipleOf counts the exponent and the digits of the divisor", `{"multipleOf": 1e-316}`, 1e-300, 45},
 		{"contains walks the items and checks each", `{"contains": {"type": "integer"}}`, []any{0.0, 0.0}, 5},
 		{"prefixItems and items walk their items", `{"prefixItems": [{}, {}], "items": {}}`, []any{0.0, 0.0, 0.0}, 7},
 		{"maxLength reads the string", `{"maxLength": 99}`, long, 3},
@@ -602,8 +707,9 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 	}{
 		{"before 1024 units", items, []any{0.0}, nil},
 		{"at 1024 units", items, numbers(2000), context.Canceled},
-		{"a walk of 1023 names", walk, object(1022, key), nil},
-		{"a walk of 1024 names", walk, object(1023, key), context.Canceled},
+		// 340 names and their sort take 1,020 units, 341 names 1,023.
+		{"a walk and a sort of 1023 units", walk, object(340, key), nil},
+		{"a walk and a sort of 1024 units", walk, object(341, key), context.Canceled},
 		{"a read of 1023 units", read, strings.Repeat("a", 1022*16+15), nil},
 		{"a read of 1024 units", read, strings.Repeat("a", 1023*16), context.Canceled},
 		{"a match of 4,003 steps, 500 units", letters, strings.Repeat("a", 2000), context.Canceled},
@@ -682,6 +788,34 @@ func TestJSONSchemaValidateFirstWithinSpent(t *testing.T) {
 	// itself, and then the walk of the items spends the bound.
 	if atRoot, inNot := allocated(0), allocated(100_002); inNot > atRoot+100_000 {
 		t.Errorf("unevaluatedItems behind a not: %d bytes, %d when the bound ends the root; want at most 100,000 more", inNot, atRoot)
+	}
+}
+
+// A name or an item that the check copies for unevaluatedProperties or
+// unevaluatedItems counts one unit, and three in a map of more than
+// 262,144, which no longer fits the caches (spec 010, Memory). Besides the
+// copy, the root, the sort of the items that are left and their check.
+func TestJSONSchemaValidateFirstWithinLargeCopy(t *testing.T) {
+	sch := compileSchema(t, `{"unevaluatedItems": {}}`)
+	for _, c := range []struct {
+		items int
+		units int64
+	}{
+		// 1 + 262,144 + 262,144·18/4 + 262,144
+		{262_144, 1_703_937},
+		// 1 + 3·262,145 + 262,145·18/4 + 262,145
+		{262_145, 2_228_233},
+	} {
+		zeros := make([]any, c.items)
+		for i := range zeros {
+			zeros[i] = 0.0
+		}
+		if err := sch.ValidateFirstWithin(context.Background(), zeros, c.units); err != nil {
+			t.Errorf("%d items: %v within %d units", c.items, err, c.units)
+		}
+		if err := sch.ValidateFirstWithin(context.Background(), zeros, c.units-1); !errors.Is(err, jsonschema.ErrTooManySchemas) {
+			t.Errorf("%d items: %v within %d units, want %v", c.items, err, c.units-1, jsonschema.ErrTooManySchemas)
+		}
 	}
 }
 

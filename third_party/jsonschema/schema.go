@@ -270,8 +270,9 @@ type Enum struct {
 	strings map[string]bool  // the strings
 	floats  map[float64]bool // the numbers that a float64 can equal
 	numbers []any            // the numbers
-	others  []any            // the members that are no string and no number
+	others  []any            // the members that are no string and no number, see floatsIn
 	widest  int64            // the most values of a member of others
+	inexact int64            // the numbers in others that are no float64
 }
 
 func newEnum(arr []any) *Enum {

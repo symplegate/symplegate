@@ -10,8 +10,10 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"math/bits"
 	"slices"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
@@ -44,14 +46,26 @@ var ErrTooManySchemas = errors.New("jsonschema: the check meets too many schemas
 //   - a schema that the check meets, counted once for every value and every
 //     path that leads to it;
 //   - a name or an item that a keyword walks, also one that it only skips,
-//     and a name that unevaluatedProperties or a vocabulary keeps track of;
+//     and a name or an item that unevaluatedProperties, unevaluatedItems or
+//     a vocabulary keeps track of;
+//   - a name that a keyword looks up;
 //   - a value that uniqueItems hashes or compares;
+//   - HashBytesPerUnit bytes of a name or string that a keyword hashes or
+//     compares;
 //   - BytesPerUnit bytes of a string that a length, format or content
 //     keyword reads;
 //   - StepsPerUnit steps of a pattern match of a CountedRegexp, which
 //     charges them as the match goes and stops once the bound is spent;
 //   - for a pattern of another Regexp, BytesPerUnit bytes of the string or
 //     name, counted before the match begins.
+//
+// The costly kinds count more (see sameValueUnits): a schema that checks
+// the same value as the schema it belongs to, and the scopes above it that
+// its check of cycles walks, an error that the check builds, a name or an
+// item copied for unevaluatedProperties or unevaluatedItems into a large
+// map, the compares of a sort, a number read exactly, and a number of an
+// enum or a const that is no float64. A keyword of a vocabulary may count
+// its own work (ValidatorContext.Take).
 //
 // It also stops once ctx ends, and returns its error: it looks at ctx after
 // every 1024 units, before each walk or read that takes more, and at each
@@ -186,20 +200,72 @@ const HashBytesPerUnit = 256
 // gatewright).
 func hashShare(s string) int { return len(s) / HashBytesPerUnit }
 
-// namesPerUnit is the number of names that required or dependentRequired
-// looks up for one unit of work: such a lookup checks nothing below the
-// name (changed for gatewright, see ValidateFirstWithin).
-const namesPerUnit = 16
-
 // lookups gives the units of looking up names in an object for required or
-// dependentRequired: one for each namesPerUnit names, and the share of the
-// bytes of each that the lookup hashes (changed for gatewright).
+// dependentRequired: one for each name, and the share of the bytes of each
+// that the lookup hashes (changed for gatewright). A lookup in a map of
+// 690,000 names took about as long as a unit (spec 010, Memory).
 func lookups(names []string) int {
-	n := len(names) / namesPerUnit
+	n := len(names)
 	for _, name := range names {
 		n += hashShare(name)
 	}
 	return n
+}
+
+// The weights of the costly kinds of work (changed for gatewright, see
+// ValidateFirstWithin): each counts as many units as it takes the time of
+// one, so that a unit takes about the same time whatever its kind (spec
+// 010, Memory).
+const (
+	// sameValueUnits are the units of a schema that checks the same value
+	// as the schema it belongs to, through $ref, allOf, anyOf, oneOf,
+	// not, if, then, else or dependentSchemas (validateSelf): it took two
+	// to three times as long as a schema met on an item. The scopes that
+	// its check of cycles walks count apart (scopesPerUnit).
+	sameValueUnits = 2
+	// errorUnits are the units of an error that the check builds, also
+	// one that only says that a member does not apply.
+	errorUnits = 3
+	// largeCopyUnits are the units of a name or an index that the check
+	// copies for unevaluatedProperties or unevaluatedItems (unevalFrom)
+	// into a map of more than largeCopy: such a map no longer fits the
+	// caches of the CPU. A name took 25 to 70 ns to copy into a map of up
+	// to 262,144 names, and 79 to 128 ns into one of 400,000 to 690,000
+	// (spec 010, Memory).
+	largeCopyUnits = 3
+	largeCopy      = 1 << 18
+	// exactUnits are the units of a number that the check reads exactly,
+	// as a big.Rat built from its decimal form, and of a multipleOf on that
+	// path, each with more for the size of the number (exponentUnits) and
+	// of the divisor.
+	exactUnits = 4
+	// comparesPerUnit is the number of compares of a sort that count as
+	// one unit.
+	comparesPerUnit = 4
+	// scopesPerUnit is the number of scopes that checkCycle walks for one
+	// unit. It walks every scope above the schema that validates the same
+	// value, so the k-th schema of a chain of $ref or allOf on one value
+	// walks k: a step took about 1.5 ns (spec 010, Memory).
+	scopesPerUnit = 16
+)
+
+// sortUnits gives the units of the compares that putting n names or
+// indexes in order takes, about n·log₂(n), beyond the walk of them
+// (changed for gatewright).
+func sortUnits(n int) int {
+	if n < 2 {
+		return 0
+	}
+	return n * (bits.Len(uint(n)) - 1) / comparesPerUnit
+}
+
+// orderUnits gives sortUnits(n) where ordered sorts, with sorted, and 0
+// where it does not (changed for gatewright).
+func orderUnits(n int, sorted bool) int {
+	if !sorted {
+		return 0
+	}
+	return sortUnits(n)
 }
 
 // width gives the units of walking the names of an object (nameUnits) or
@@ -232,7 +298,7 @@ func (sch *Schema) validate(v any, regexpEngine RegexpEngine, meta *Schema, reso
 		v:            v,
 		vloc:         make([]string, 0, 8),
 		sch:          sch,
-		scp:          &scope{sch, "", 0, nil},
+		scp:          &scope{sch, "", 0, nil, 0},
 		uneval:       unevalFrom(v, sch, false),
 		errors:       nil,
 		boolResult:   false,
@@ -287,10 +353,16 @@ func (vd *validator) validate() (*uneval, error) {
 	v := vd.v
 
 	// Changed for gatewright: the limit of ValidateFirstWithin, one unit for
-	// the schema and one for each name and item that unevalFrom has copied
-	// for it. The error stands for ErrTooManySchemas or the end of the
-	// context, which ValidateFirstWithin returns in its place.
-	if !vd.limit.take(1 + int64(nameUnits(vd.uneval.props)+len(vd.uneval.items))) {
+	// the schema, one for each name and item that unevalFrom has copied
+	// for it, largeCopyUnits each in a map of more than largeCopy, and one
+	// for each scopesPerUnit scopes that checkCycle walks below. The error
+	// stands for ErrTooManySchemas or the end of the context, which
+	// ValidateFirstWithin returns in its place.
+	copied := int64(nameUnits(vd.uneval.props) + len(vd.uneval.items))
+	if len(vd.uneval.props)+len(vd.uneval.items) > largeCopy {
+		copied *= largeCopyUnits
+	}
+	if !vd.limit.take(1 + copied + int64(vd.scp.same/scopesPerUnit)) {
 		return nil, vd.error(&kind.FalseSchema{})
 	}
 
@@ -502,7 +574,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 		}
 		walk = false
 	}
-	if walk && !vd.take(nameUnits(obj)) {
+	if walk && !vd.take(nameUnits(obj)+orderUnits(len(obj), vd.firstOnly)) {
 		return
 	}
 	walked := obj
@@ -573,8 +645,9 @@ func (vd *validator) objValidate(obj map[string]any) {
 	if s.PropertyNames != nil {
 		// Changed for gatewright: with firstOnly the names are visited in
 		// order, the check stops at the first error, and the name is
-		// checked with firstOnly as well. The walk counts in the limit.
-		if !vd.take(nameUnits(obj)) {
+		// checked with firstOnly as well. The walk and its sort count in
+		// the limit.
+		if !vd.take(nameUnits(obj) + orderUnits(len(obj), vd.firstOnly)) {
 			return
 		}
 		names := ordered(obj, vd.firstOnly)
@@ -627,7 +700,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 	// dependentRequired --
 	// Changed for gatewright: the lookups of its names and of the names
 	// that an entry requires count in the limit, as for required.
-	if len(s.DependentRequired) > 0 && !vd.take(len(s.DependentRequired)/namesPerUnit) {
+	if len(s.DependentRequired) > 0 && !vd.take(len(s.DependentRequired)) {
 		return
 	}
 	for pname, reqd := range s.DependentRequired {
@@ -926,9 +999,22 @@ func (vd *validator) strValidate(str string) {
 // numFloats holds the bounds of a schema as float64, for the fast paths of
 // numValidate (changed for gatewright).
 type numFloats struct {
-	minimum, maximum, exclusiveMinimum, exclusiveMaximum float64
+	minimum, maximum, exclusiveMinimum, exclusiveMaximum numBound
 	// multipleOf is the divisor if it is an integer below 2^53, else 0.
 	multipleOf float64
+	// divisorUnits is the share of the digits of the divisor, see
+	// exactUnits.
+	divisorUnits int64
+}
+
+// numBound is a bound rounded to the nearest float64.
+type numBound struct {
+	rounded float64
+	// shortest reports whether the bound is the shortest decimal form of
+	// rounded. A float64 equal to rounded then equals the bound, because
+	// the check compares the shortest decimal form of the float64 with it.
+	// Such are 0, an integer below 2^53, 0.5 and 0.01.
+	shortest bool
 }
 
 // floatsOf rounds the bounds of a schema to the nearest float64 (changed
@@ -937,27 +1023,76 @@ func floatsOf(s *Schema) numFloats {
 	var f numFloats
 	for _, b := range []struct {
 		r  *big.Rat
-		to *float64
+		to *numBound
 	}{{s.Minimum, &f.minimum}, {s.Maximum, &f.maximum}, {s.ExclusiveMinimum, &f.exclusiveMinimum}, {s.ExclusiveMaximum, &f.exclusiveMaximum}} {
 		if b.r != nil {
-			*b.to, _ = b.r.Float64()
+			b.to.rounded, _ = b.r.Float64()
+			d, ok := new(big.Rat).SetString(strconv.FormatFloat(b.to.rounded, 'g', -1, 64))
+			b.to.shortest = ok && d.Cmp(b.r) == 0
 		}
 	}
-	if m := s.MultipleOf; m != nil && m.IsInt() && m.Num().IsInt64() {
-		if n := m.Num().Int64(); n > 0 && n < 1<<53 {
-			f.multipleOf = float64(n)
+	if m := s.MultipleOf; m != nil {
+		f.divisorUnits = int64(len(m.Num().String())+len(m.Denom().String())) / digitsPerUnit
+		if m.IsInt() && m.Num().IsInt64() {
+			if n := m.Num().Int64(); n > 0 && n < 1<<53 {
+				f.multipleOf = float64(n)
+			}
 		}
 	}
 	return f
 }
 
+// digitsPerUnit is the part of the exponent or of the digits of a number
+// read exactly that counts as one more unit, see exactUnits (changed for
+// gatewright).
+const digitsPerUnit = 16
+
+// exponentUnits gives the units for the exponent of a number that the check
+// reads exactly, beyond exactUnits: one for each digitsPerUnit of its
+// decimal exponent, and for a number that is no float64 of its digits too
+// (changed for gatewright). A big.Rat of 17 digits took 160 ns to read with
+// an exponent near 0, 410 ns near -30 and 690 ns near -300.
+func exponentUnits(v any) int64 {
+	var text string
+	switch v := v.(type) {
+	case float64:
+		_, e := math.Frexp(v)
+		return int64(abs(e)) * 30103 / 100000 / digitsPerUnit // log10(2) of the binary exponent
+	case json.Number:
+		text = string(v)
+	default:
+		text = fmt.Sprint(v)
+	}
+	n := int64(len(text))
+	if i := strings.IndexAny(text, "eE"); i >= 0 {
+		e, _ := strconv.ParseInt(strings.TrimPrefix(text[i+1:], "+"), 10, 64)
+		n += int64(abs(e))
+	}
+	return n / digitsPerUnit
+}
+
+func abs[T int | int64](x T) T {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
+
 func (vd *validator) numValidate(v any) {
 	s := vd.sch
 
+	// Changed for gatewright: the exact number counts in the limit, see
+	// exactUnits. Once the limit is spent, it is not built: the check
+	// fails anyway, and a json.Number of a large exponent took long.
 	var numVal *big.Rat
 	num := func() *big.Rat {
 		if numVal == nil {
-			numVal, _ = new(big.Rat).SetString(fmt.Sprintf("%v", v))
+			if vd.limit.take(exactUnits + exponentUnits(v)) {
+				numVal, _ = new(big.Rat).SetString(fmt.Sprintf("%v", v))
+			}
+			if numVal == nil {
+				numVal = new(big.Rat)
+			}
 		}
 		return numVal
 	}
@@ -965,15 +1100,18 @@ func (vd *validator) numValidate(v any) {
 	// changed for gatewright: a float64 is compared with the bound rounded
 	// to float64 first. Rounding never reverses an order, so a float64
 	// below or above the rounded bound has its decimal form below or above
-	// the bound itself; only a float64 equal to the rounded bound needs the
-	// exact comparison, as in the release.
+	// the bound itself. A float64 equal to the rounded bound equals the
+	// bound if the bound is the shortest decimal form of the float64; only
+	// otherwise does it need the exact comparison, as in the release.
 	f, isFloat := v.(float64)
-	cmp := func(bound *big.Rat, rounded float64) int {
+	cmp := func(bound *big.Rat, rounded numBound) int {
 		switch {
-		case isFloat && f < rounded:
+		case isFloat && f < rounded.rounded:
 			return -1
-		case isFloat && f > rounded:
+		case isFloat && f > rounded.rounded:
 			return 1
+		case isFloat && rounded.shortest:
+			return 0
 		}
 		return num().Cmp(bound)
 	}
@@ -1002,12 +1140,17 @@ func (vd *validator) numValidate(v any) {
 	if s.MultipleOf != nil {
 		// changed for gatewright: math.Mod is exact, and below 2^53 a
 		// float64 has a fraction exactly when its decimal form has one, so
-		// an integer divisor divides both alike.
+		// an integer divisor divides both alike. The quotient counts
+		// exactUnits and half the share of the exponent of the number and
+		// of the digits of the divisor: dividing 1.2345678901234567e-300
+		// by 1e-316 took 490 ns.
 		if d := s.floats.multipleOf; isFloat && d != 0 && math.Abs(f) < 1<<53 {
 			if math.Mod(f, d) != 0 {
 				vd.addError(&kind.MultipleOf{Got: num(), Want: s.MultipleOf})
 			}
-		} else if q := new(big.Rat).Quo(num(), s.MultipleOf); !q.IsInt() {
+		} else if n := num(); !vd.limit.take(exactUnits + (exponentUnits(v)+s.floats.divisorUnits)/2) {
+			vd.addError(&kind.FalseSchema{})
+		} else if !new(big.Rat).Quo(n, s.MultipleOf).IsInt() {
 			vd.addError(&kind.MultipleOf{Got: num(), Want: s.MultipleOf})
 		}
 	}
@@ -1113,6 +1256,11 @@ func (vd *validator) unevalValidate() {
 	// Changed for gatewright: with firstOnly this loop and the next visit the
 	// names and indexes in order and end at stop().
 	if obj, ok := vd.v.(map[string]any); ok && s.UnevaluatedProperties != nil {
+		// Changed for gatewright: the sort counts in the limit; the names
+		// counted when unevalFrom copied them.
+		if !vd.take(orderUnits(len(vd.uneval.props), vd.firstOnly)) {
+			return
+		}
 		names := ordered(vd.uneval.props, vd.firstOnly)
 		for pname := range vd.uneval.props {
 			if names != nil {
@@ -1130,6 +1278,9 @@ func (vd *validator) unevalValidate() {
 
 	// unevaluatedItems
 	if arr, ok := vd.v.([]any); ok && s.UnevaluatedItems != nil {
+		if !vd.take(orderUnits(len(vd.uneval.items), vd.firstOnly)) { // changed for gatewright
+			return
+		}
 		indexes := ordered(vd.uneval.items, vd.firstOnly)
 		for i := range vd.uneval.items {
 			if indexes != nil {
@@ -1147,8 +1298,9 @@ func (vd *validator) unevalValidate() {
 // validation helpers --
 
 func (vd *validator) validateSelf(sch *Schema, refKw string, boolResult bool) error {
-	// Changed for gatewright: see spent.
-	if vd.limit.spent() {
+	// Changed for gatewright: see spent, and sameValueUnits; validate
+	// counts the first unit.
+	if vd.limit.spent() || !vd.limit.take(sameValueUnits-1) {
 		return vd.error(&kind.FalseSchema{})
 	}
 	scp := vd.scp.child(sch, refKw, vd.scp.vid)
@@ -1385,6 +1537,9 @@ func (vd *validator) walkDeclared(obj map[string]any) (additional []string, ok b
 				order = append(order, pname)
 			}
 		}
+		if !vd.take(sortUnits(len(order))) {
+			return nil, false
+		}
 		slices.Sort(order)
 	}
 	passes := 1
@@ -1455,7 +1610,7 @@ func (vd *validator) inEnum(e *Enum, v any) (bool, ErrorKind) {
 		}
 		members, n = e.numbers, int64(len(e.numbers))
 	case map[string]any, []any:
-		n = int64(len(members)) * valuesUpTo(v, e.widest)
+		n = int64(len(members))*valuesUpTo(v, e.widest) + exactUnits*e.inexact
 	default:
 		if typeOf(v) == numberType {
 			members = e.numbers
@@ -1480,6 +1635,10 @@ func (vd *validator) instanceLocation() []string {
 }
 
 func (vd *validator) error(kind ErrorKind) *ValidationError {
+	// Changed for gatewright: the error counts in the limit, see
+	// errorUnits. Once the limit is spent, ValidateFirstWithin returns its
+	// error in place of this one.
+	vd.limit.take(errorUnits)
 	if vd.boolResult {
 		return &ValidationError{}
 	}
@@ -1535,10 +1694,19 @@ type scope struct {
 	vid int
 
 	parent *scope
+
+	// Changed for gatewright: the scopes in a row above this one that
+	// validate the same value, which checkCycle walks.
+	same int
 }
 
 func (sc *scope) child(sch *Schema, refKeyword string, vid int) *scope {
-	return &scope{sch, refKeyword, vid, sc}
+	// Changed for gatewright: same.
+	same := 0
+	if sc.vid == vid {
+		same = sc.same + 1
+	}
+	return &scope{sch, refKeyword, vid, sc, same}
 }
 
 func (sc *scope) checkCycle() *scope {

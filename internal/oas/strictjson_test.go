@@ -2,8 +2,11 @@ package oas
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -328,4 +331,74 @@ func foldedTwice(body []byte) bool {
 			return false
 		}
 	}
+}
+
+// decodeSeeds are bodies that ScanJSON accepts, with the escapes, numbers
+// and nesting that decodeJSON must decode as json.Unmarshal does.
+var decodeSeeds = []string{
+	`{"a":[1,2,{"b":null}],"c":true,"d":false}`, `[]`, `{}`, `[[],{}]`, `""`, `0`, `-0`, `1e300`, `-1.5e-10`,
+	`1.7976931348623157e308`, `5e-324`, `0.1`, `[1,2.5,-3]`, `"a\"b\\c\/d\b\f\n\r\t"`, `"\u00e9\u4e00\ud83d\ude00"`,
+	`"x\u0000y"`, `"é€😀"`, `{"\u00e9\n":"\t"}`, `{"k\\":["\n",{"x":"\"\""}]}`, `"\\"`, `"\\\\\n"`, ` [ 1 , 2 ] `,
+}
+
+// decodeJSON decodes a body as json.Unmarshal does, also a string or a name
+// with an escape, and builds such a string in one allocation (spec 010,
+// Memory): json.Unmarshal allocated 16.8 MB for a string of 8 MB with an
+// escape.
+func TestDecodeJSON(t *testing.T) {
+	for _, s := range decodeSeeds {
+		sameAsUnmarshal(t, []byte(s))
+	}
+	long := strings.Repeat("a", 8<<20)
+	for _, s := range []string{`{"s":"\n` + long + `"}`, `{"\n` + long + `":0}`} {
+		body := []byte(s)
+		sameAsUnmarshal(t, body)
+		var ms1, ms2 runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&ms1)
+		v, err := decodeJSON(body)
+		runtime.ReadMemStats(&ms2)
+		runtime.KeepAlive(v)
+		if n := ms2.TotalAlloc - ms1.TotalAlloc; err != nil || n > 9<<20 {
+			t.Errorf("%.20q: %v after %d bytes, want at most %d", body, err, n, 9<<20)
+		}
+	}
+	// The check of a body decodes it so.
+	doc := loadDoc(t, []byte(memoryDoc))
+	b, mt := mustBodies(t, doc), bodyOf(t, doc, "/string")
+	body := []byte(`{"a":"\n` + long + `"}`)
+	var ms1, ms2 runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&ms1)
+	v, err := b.check(context.Background(), mt, body)
+	runtime.ReadMemStats(&ms2)
+	if n := ms2.TotalAlloc - ms1.TotalAlloc; v != nil || err != nil || n > 9<<20 {
+		t.Errorf("the check of a string of 8 MB with an escape: %v, %v after %d bytes, want a pass after %d at most", v, err, n, 9<<20)
+	}
+}
+
+// sameAsUnmarshal checks that decodeJSON gives what json.Unmarshal gives for
+// a body that ScanJSON accepts.
+func sameAsUnmarshal(t *testing.T, body []byte) {
+	t.Helper()
+	if _, v := ScanJSON(body); v != nil {
+		return
+	}
+	var want any
+	if err := json.Unmarshal(body, &want); err != nil {
+		t.Fatalf("%q: json.Unmarshal: %v", body, err)
+	}
+	got, err := decodeJSON(body)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("%.40q: %#v, %v; want %#v", body, got, err, want)
+	}
+}
+
+// FuzzDecodeJSON compares decodeJSON with json.Unmarshal on the bodies that
+// ScanJSON accepts.
+func FuzzDecodeJSON(f *testing.F) {
+	for _, s := range decodeSeeds {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(sameAsUnmarshal)
 }

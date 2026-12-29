@@ -3,6 +3,7 @@ package oas
 import (
 	"maps"
 	"slices"
+	"unicode/utf8"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -65,13 +66,42 @@ const maxFoldShrink = 3
 
 func (e *nameCase) Validate(ctx *jsonschema.ValidatorContext, v any) {
 	obj, ok := v.(map[string]any)
-	if !ok {
+	if !ok || !ctx.Take(e.foldUnits(obj)) {
 		return
 	}
 	if e.clash(obj) {
 		ctx.AddError(nameCaseKind{})
 	}
 }
+
+// foldUnits gives the units of work of folding the names of an object that
+// clash may fold, before it folds them, whatever name it stops at (spec
+// 010, Memory): one for each foldBytesPerUnit bytes, where a byte outside
+// ASCII counts foldWeight, because foldRune looks each such letter up in
+// the tables of Unicode. The check counts one unit for each name already.
+func (e *nameCase) foldUnits(obj map[string]any) int {
+	n := 0
+	for name := range obj {
+		if len(name) > e.longest {
+			continue
+		}
+		n += len(name)
+		for i := range len(name) {
+			if name[i] >= utf8.RuneSelf {
+				n += foldWeight - 1
+			}
+		}
+	}
+	return n / foldBytesPerUnit
+}
+
+// A byte of ASCII took about 0.6 ns to fold, a byte of Cyrillic 10.7 and
+// of Chinese 5, so 64 bytes of ASCII or 4 of Cyrillic take about as long as
+// a unit of other work (tested, 2026-12-29).
+const (
+	foldBytesPerUnit = 64
+	foldWeight       = 16
+)
 
 // clash reports whether an object has a name that is not declared but
 // matches a declared one once folded.

@@ -847,10 +847,15 @@ components:
 // that a query of 60 KB against 12 levels of anyOf: [$ref L1, $ref L1],
 // just below the bound of the load, takes as long as against a few schemas:
 // 120 ms, and 7.5 s if each walk follows every path (tested, 2026-12-28).
+// The budget of the parameters counts every path and the names of the
+// object at each schema, so the test puts it out of reach: the library
+// stops each anyOf at its first member.
 func TestCheckDeepDiamondQuery(t *testing.T) {
 	if raceEnabled {
 		t.Skip("measures time")
 	}
+	defer func(p int64) { maxParameterSchemas = p }(maxParameterSchemas)
+	maxParameterSchemas = 1 << 50
 	c := checkerOf(t, diamondDoc("3.0.3", deepL0, anyOfLevel, "{ type: object }", 12), "")
 	var keys []string
 	for i, n := 0, 0; n < 60_000; i++ {
@@ -863,6 +868,76 @@ func TestCheckDeepDiamondQuery(t *testing.T) {
 	}
 	if took := time.Since(start); took > 2*time.Second {
 		t.Errorf("a query of 60 KB took %v", took)
+	}
+}
+
+// A schema that asserts nothing below it is checked in a parameter as in a
+// body (spec 010, Memory): the load stops the library's question whether a
+// schema is empty, and the library's answer let every value pass these
+// schemas, also where not: {} refuses them.
+func TestCheckEmptySchemas(t *testing.T) {
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		for _, c := range []struct{ schema, value, param, body string }{
+			{"{ not: {} }", "1", "query f: not", "body: not"},
+			{"{ oneOf: [ {}, {} ] }", "1", "query f: oneOf", "body: oneOf"},
+			{"{ properties: { a: { not: {} } } }", `{"a":1}`, "query f/a: not", "body /a: not"},
+		} {
+			ch := checkerOf(t, "openapi: "+version+`
+info: { title: t, version: "1" }
+paths:
+  /q:
+    get:
+      parameters:
+        - { name: f, in: query, content: { application/json: { schema: `+c.schema+` } } }
+      responses: { "204": { description: done } }
+  /b:
+    post:
+      requestBody: { content: { application/json: { schema: `+c.schema+` } } }
+      responses: { "204": { description: done } }
+`, "")
+			if _, got := outcome(t, ch, get("/q?f="+url.QueryEscape(c.value))); got != "request_invalid "+c.param {
+				t.Errorf("%s, %s in a parameter: %s, want request_invalid %s", version, c.schema, got, c.param)
+			}
+			if _, got := outcome(t, ch, post("/b", c.value)); got != "request_invalid "+c.body {
+				t.Errorf("%s, %s in a body: %s, want request_invalid %s", version, c.schema, got, c.body)
+			}
+		}
+	}
+}
+
+// For each required name that an object lacks, the library searches the
+// members of allOf for a readOnly property of that name, and the budget
+// counts the search (spec 010, Memory): 5 empty objects against 1,000 such
+// names at the end of a chain of 1,000 levels took 1.5 s. A short chain
+// with few names passes.
+func TestCheckRequiredSearch(t *testing.T) {
+	doc := func(version string, levels, names int) string {
+		var required, props []string
+		for i := range names {
+			required = append(required, fmt.Sprintf("k%d", i))
+			props = append(props, fmt.Sprintf("k%d: { readOnly: true }", i))
+		}
+		return strings.Replace(chainDoc(version, `  /q:
+    get:
+      parameters:
+        - { name: f, in: query, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/L0" } } } } }
+      responses: { "204": { description: done } }
+`, "{ properties: { "+strings.Join(props, ", ")+" } }", levels), "L0: { allOf:", "L0: { type: object, required: [ "+strings.Join(required, ", ")+" ], allOf:", 1)
+	}
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		for _, c := range []struct {
+			levels, names, objects int
+			want                   string
+		}{
+			{100, 100, 5, "pass"},
+			{1000, 1000, 5, "request_too_complex query f: schemas"},
+			{1000, 1000, 0, "pass"},
+		} {
+			value := "[" + strings.TrimSuffix(strings.Repeat("{},", c.objects), ",") + "]"
+			if _, got := outcome(t, checkerOf(t, doc(version, c.levels, c.names), ""), get("/q?f="+url.QueryEscape(value))); got != c.want {
+				t.Errorf("%s, %d empty objects against %d names at the end of %d levels: %s, want %s", version, c.objects, c.names, c.levels, got, c.want)
+			}
+		}
 	}
 }
 

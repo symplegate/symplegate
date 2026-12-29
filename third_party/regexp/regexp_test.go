@@ -295,6 +295,9 @@ func TestMatchStringCountedBatches(t *testing.T) {
 // left 2 million threads, a match of 10 steps took 3 ms, and one on a
 // pattern of 10 capture groups allocated 335 MB.
 func TestMatchStringAfterFullPool(t *testing.T) {
+	if raceEnabled {
+		t.Skip("the race detector drops what the test puts into the pool")
+	}
 	// A collection would empty the pool.
 	defer debug.SetGCPercent(debug.SetGCPercent(-1))
 	defer runtime.GC()

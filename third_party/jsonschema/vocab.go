@@ -80,6 +80,17 @@ func (ctx *ValidatorContext) EvaluatedItem(index int) {
 	delete(ctx.vd.uneval.items, index)
 }
 
+// Take counts n units of work in the limit of ValidateFirstWithin, for a
+// vocabulary whose check costs more than the walk of the names or items
+// of the value, which validate counts for it. It reports whether the check
+// may go on; once it may not, the value fails, and ValidateFirstWithin
+// returns the error of the limit. Without a limit it does nothing.
+//
+// Changed for gatewright: new, see ValidateFirstWithin.
+func (ctx *ValidatorContext) Take(n int) bool {
+	return ctx.vd.take(n)
+}
+
 // AddError reports validation-error of given kind.
 func (ctx *ValidatorContext) AddError(k ErrorKind) {
 	ctx.vd.addError(k)

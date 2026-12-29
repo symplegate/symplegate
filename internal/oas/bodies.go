@@ -256,12 +256,12 @@ func (b *bodies) check(ctx context.Context, mt *openapi3.MediaType, body []byte)
 		}
 		return nil, errors.New("oas: the media type has no compiled schema")
 	}
-	var v any
-	if err := json.Unmarshal(body, &v); err != nil {
+	v, err := decodeJSON(body)
+	if err != nil {
 		// Never the text of err: it can quote the body.
 		return nil, errors.New("oas: a body that ScanJSON accepted does not decode")
 	}
-	err := sch.ValidateFirstWithin(ctx, v, bodyWork(v, len(body)))
+	err = sch.ValidateFirstWithin(ctx, v, bodyWork(v, len(body)))
 	switch {
 	case err == nil:
 		return nil, nil
