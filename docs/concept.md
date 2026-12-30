@@ -555,7 +555,7 @@ The consuming team requests access with `gwr access request`, which only writes 
 | Revoke | delete the contract file | permanently; history stays in Git, new access needs a new request |
 | Expire | `expires` | automatically at the end of that day (UTC), without a new push |
 
-Revoking and expiring remove the client from the document of `gwr-client-contract`; a suspended contract stays there with its status, so the client gets `403 contract_suspended` and not `403 no_contract` (decided, Andreas, 2026-12-27). For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so time passing never blocks unrelated pull requests.
+Revoking and expiring remove the client from the document of `gwr-client-contract`; a suspended contract stays there with its status, so the client gets `403 contract_suspended` and not `403 no_contract` (decided, Andreas, 2026-12-27). For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so without `--strict` time passing never blocks unrelated pull requests.
 
 Expiry takes effect on the gateway without a pipeline run, so a failed pipeline cannot keep access open. Decided: the bundle carries, for every upcoming expiry, the files that change and the instant, and the agent replaces them at that instant. The agent needs no knowledge of contracts or policies, and every future state is validated in the pull request (spec 002, "Time slices"; bundle and agent in specs 005 and 004).
 
