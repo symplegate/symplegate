@@ -1126,7 +1126,7 @@ The first level covers V-01 and V-02, where the specs change often and the valid
 
 As with Wasm, the agent writes the data first and only then the configuration that points to it. The validator looks for new directories every 2 seconds and loads their documents in advance. It never switches: the configuration of the route contains the path with the digest, so the route decides which version applies ([spec 010](../specs/010-validators/spec.md)).
 
-`local` is used instead of `sidecar` because the same definition applies to Docker Compose and VMs. If two definitions use the same `service`, they must point to the same image and digest; otherwise validation fails. The service name therefore contains the version of the image, e.g. `gwr-oas-validation-1-0-0`, so that an old and a new release run side by side during an update (proposal, spec 010).
+`local` is used instead of `sidecar` because the same definition applies to Docker Compose and VMs. If two definitions use the same `service`, they must point to the same image and digest; otherwise validation fails. The service name therefore contains the version of the image, e.g. `gwr-oas-validation-1-0-0`, so that an old and a new release run side by side during an update (proposal, spec 010). A candidate leaves out the pre-release part: `1.0.0-rc.1` runs as `gwr-oas-validation-1-0-0`, so a gateway runs one candidate of a version at a time (decided, Andreas, 2026-12-30).
 
 ### Candidates for XSD Validation
 
@@ -1537,7 +1537,7 @@ gwr ai fix --print | <program>     # into a program that gwr does not reach
 
 Proposal. Gatewright consists of components that are built in this project, components that are only used and configured, and contracts between them. All code lives in one tool repository (this one, as a mono-repo); teams maintain their resources in separate configuration repositories.
 
-The validators of spec 010 and their library live in this repository, in the root module next to `gwr` (decided, Andreas, 2026-12-27). `gwr validate` loads documents with the same packages as the validators, so one module gives both the same versions in every commit. The validators link neither `gwr` nor the agent nor the renderer, and they are released with images and tags of their own.
+The validators of spec 010 and their library live in this repository, in the root module next to `gwr` (decided, Andreas, 2026-12-27). `gwr validate` loads documents with the same packages as the validators, so one module gives both the same versions in every commit. `gwr` imports `internal/wsdl` and `internal/oasload`, the load of `internal/oas` without its router. `internal/oas` and `internal/oasload` build on one copy of `kin-openapi` without its HTTP reader, so `gwr` without `push` still opens no socket (decided, Andreas, 2026-12-30). The validators link neither `gwr` nor the agent nor the renderer, and they are released with images and tags of their own.
 
 ### Components Built Here
 
@@ -1672,7 +1672,8 @@ gatewright/
 ├── site/                         # documentation site for users: pages, examples, generated data (spec 012)
 ├── docs/                         # concept with all decisions, runtime
 ├── specs/                        # one directory per feature
-├── third_party/jsonschema/       # JSON Schema library with one change (spec 001)
+├── third_party/jsonschema/       # JSON Schema library with changes of ours (specs 001 and 010)
+├── third_party/kin-openapi/      # the OpenAPI library without its HTTP reader (spec 010)
 ├── third_party/regexp/           # the matching part of Go's regexp, which counts its steps (spec 010)
 ├── go.mod                        # one Go module for everything except wasm/
 ├── LICENSE, NOTICE               # Apache License 2.0 (spec 013)

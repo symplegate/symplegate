@@ -591,7 +591,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 
 | Code | Severity | Rule |
 | --- | --- | --- |
-| `API_DOCUMENT_INVALID` | error | the file in `openapi` or `wsdl` is not a valid document of this type, or refers to something outside the input of the resource that names it |
+| `API_DOCUMENT_INVALID` | error | the file in `openapi` or `wsdl` is not a valid document of this type, or the file in `openapi` refers to something outside the input of the resource that names it; a location of WSDL that does is `DOCUMENT_UNSUPPORTED` (spec 010) |
 | `API_VERSION_DUPLICATE` | error | two APIs of a group have the same family and version, e.g. `invoices` and `invoices-v1` |
 | `API_LIFECYCLE_DATES` | error | `sunset` lies before `deprecated` |
 | `API_SUNSET_PASSED` | warning | `sunset` lies in the past, but the API still exists |
