@@ -89,9 +89,10 @@ func TestLog(t *testing.T) {
 	reject := `{"spec":"` + spec + `","mode":"reject"}`
 	report := `{"spec":"` + spec + `","mode":"report"}`
 	broken := `{"spec":"` + extproc.FilesDir + `billing/@aaaaaaaaaaaa/openapi.yaml","mode":"reject"}`
-	allowAliases := `{"spec":"` + spec + `","aliasNames":"allow"}`
-	allowPathCase := `{"spec":"` + spec + `","pathCase":"allow"}`
-	allowMethodOverride := `{"spec":"` + spec + `","methodOverride":"allow"}`
+	allowAlias := `{"spec":"` + spec + `","rules":{"alias":"allow"}}`
+	allowPathCase := `{"spec":"` + spec + `","mode":"reject","rules":{"pathCase":"allow","alias":"reject"}}`
+	allowMethodOverride := `{"spec":"` + spec + `","rules":{"methodOverride":"allow"}}`
+	allowCharset := `{"spec":"` + spec + `","rules":{"charset":"allow"}}`
 	// The headers of a request that finds its operation; the marker stays
 	// in :authority and x-other.
 	found := map[string]string{":path": "/v1/invoices?q=" + m, "cookie": "session=" + m, "content-type": "application/json"}
@@ -123,21 +124,30 @@ func TestLog(t *testing.T) {
 		{Name: "a document that cannot be loaded, allowed", Config: broken, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectPassed, OnFailure: "allow"},
 		{Name: "a refused configuration", Config: `{"spec":"` + spec + `","mode":"` + m + `"}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 		{Name: "an alias", Config: reject, Headers: with(":path", "/v1/invoices?Q="+m), Body: valid, Want: policylog.Reject(400, "request_invalid", "", nil)},
-		{Name: "an alias, allowed", Config: allowAliases, Headers: with(":path", "/v1/invoices?Q="+m), Body: valid, Want: policylog.Pass("", nil)},
+		{Name: "an alias, allowed", Config: allowAlias, Headers: with(":path", "/v1/invoices?Q="+m), Body: valid, Want: policylog.Pass("", nil)},
 		{Name: "a path in another case", Config: reject, Headers: map[string]string{":path": "/v1/items/NEW?q=" + m, "cookie": "session=" + m}, Want: policylog.Reject(404, "operation_not_found", "", nil)},
 		{Name: "a path in another case, allowed", Config: allowPathCase, Headers: map[string]string{":path": "/v1/items/NEW?q=" + m, "cookie": "session=" + m}, Want: policylog.Pass("", nil)},
-		{Name: "a refused option", Config: `{"spec":"` + spec + `","pathCase":"` + m + `"}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "a refused switch", Config: `{"spec":"` + spec + `","rules":{"pathCase":"` + m + `"}}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "an unknown switch", Config: `{"spec":"` + spec + `","rules":{"` + m + `":"allow"}}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "an old option", Config: `{"spec":"` + spec + `","pathCase":"allow"}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "a charset", Config: reject, Headers: with("content-type", `application/json; charset="`+m+`"`), Body: valid, Want: policylog.Reject(415, "media_type_unsupported", "", nil)},
+		{Name: "a charset, allowed", Config: allowCharset, Headers: with("content-type", `application/json; charset="`+m+`"`), Body: valid, Want: policylog.Pass("", nil)},
 		{Name: "a method override", Config: reject, Headers: with("x-http-method-override", m), Body: valid, Want: policylog.Reject(400, "request_invalid", "", nil)},
 		{Name: "a method override, allowed", Config: allowMethodOverride, Headers: with("x-http-method-override", m), Body: valid, Want: policylog.Pass("", nil)},
-		{Name: "a refused method override option", Config: `{"spec":"` + spec + `","methodOverride":"` + m + `"}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
-		{Name: "a refused undeclared fields option", Config: `{"spec":"` + spec + `","undeclaredFields":"` + m + `"}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "a refused method override switch", Config: `{"spec":"` + spec + `","rules":{"methodOverride":"` + m + `"}}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "a refused undeclared field switch", Config: `{"spec":"` + spec + `","rules":{"undeclaredField":"` + m + `"}}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 		{Name: "an unknown option", Config: `{"spec":"` + spec + `","mode":"reject","` + m + `":"` + m + `"}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 	})
 }
 
-// The configuration is read strictly, and a refusal quotes nothing of it.
+// The configuration is read strictly (spec 010, rules, Strict), and a
+// refusal has a fixed text, which quotes nothing of it.
 func TestConfigure(t *testing.T) {
 	m := logtest.Marker
+	every := oas.Options{
+		AllowAlias: true, AllowCharset: true, AllowCharsetMissing: true, AllowMethodOverride: true,
+		AllowNameCase: true, AllowPathCase: true, AllowRepeated: true, RejectUndeclaredField: true,
+	}
 	for _, c := range []struct {
 		config         string
 		report         bool
@@ -149,16 +159,19 @@ func TestConfigure(t *testing.T) {
 		{`{"spec":"s"}`, false, "s", "", oas.Options{}},
 		{`{"spec":"s","mode":"reject","basePath":"/"}`, false, "s", "/", oas.Options{}},
 		{`{"spec":"s","basePath":"/api/v1"}`, false, "s", "/api/v1", oas.Options{}},
-		{`{"spec":"s","aliasNames":"reject","pathCase":"reject"}`, false, "s", "", oas.Options{}},
-		{`{"spec":"s","aliasNames":"allow"}`, false, "s", "", oas.Options{AllowAliases: true}},
-		{`{"spec":"s","pathCase":"allow"}`, false, "s", "", oas.Options{AllowPathCase: true}},
-		{`{"spec":"s","aliasNames":"allow","pathCase":"allow"}`, false, "s", "", oas.Options{AllowAliases: true, AllowPathCase: true}},
-		{`{"spec":"s","methodOverride":"reject"}`, false, "s", "", oas.Options{}},
-		{`{"spec":"s","methodOverride":"allow"}`, false, "s", "", oas.Options{AllowMethodOverride: true}},
-		{`{"spec":"s","aliasNames":"allow","pathCase":"allow","methodOverride":"allow"}`, false, "s", "", oas.Options{AllowAliases: true, AllowPathCase: true, AllowMethodOverride: true}},
-		{`{"spec":"s","undeclaredFields":"allow"}`, false, "s", "", oas.Options{}},
-		{`{"spec":"s","undeclaredFields":"reject"}`, false, "s", "", oas.Options{RejectUndeclaredFields: true}},
-		{`{"spec":"s","aliasNames":"allow","methodOverride":"allow","undeclaredFields":"reject"}`, false, "s", "", oas.Options{AllowAliases: true, AllowMethodOverride: true, RejectUndeclaredFields: true}},
+		{`{"spec":"s","rules":{}}`, false, "s", "", oas.Options{}},
+		{`{"spec":"s","rules":{"alias":"reject","charset":"reject","charsetMissing":"reject","methodOverride":"reject","nameCase":"reject","pathCase":"reject","repeated":"reject","undeclaredField":"allow"}}`, false, "s", "", oas.Options{}},
+		{`{"spec":"s","rules":{"alias":"allow"}}`, false, "s", "", oas.Options{AllowAlias: true}},
+		{`{"spec":"s","rules":{"charset":"allow"}}`, false, "s", "", oas.Options{AllowCharset: true}},
+		{`{"spec":"s","rules":{"charsetMissing":"allow"}}`, false, "s", "", oas.Options{AllowCharsetMissing: true}},
+		{`{"spec":"s","rules":{"methodOverride":"allow"}}`, false, "s", "", oas.Options{AllowMethodOverride: true}},
+		{`{"spec":"s","rules":{"nameCase":"allow"}}`, false, "s", "", oas.Options{AllowNameCase: true}},
+		{`{"spec":"s","rules":{"pathCase":"allow"}}`, false, "s", "", oas.Options{AllowPathCase: true}},
+		{`{"spec":"s","rules":{"repeated":"allow"}}`, false, "s", "", oas.Options{AllowRepeated: true}},
+		{`{"spec":"s","rules":{"undeclaredField":"reject"}}`, false, "s", "", oas.Options{RejectUndeclaredField: true}},
+		{`{"spec":"s","rules":{"alias":"allow","charset":"allow","charsetMissing":"allow","methodOverride":"allow","nameCase":"allow","pathCase":"allow","repeated":"allow","undeclaredField":"reject"}}`, false, "s", "", every},
+		{` { "rules" : { "repeated" : "allow" } , "spec" : "s" } `, false, "s", "", oas.Options{AllowRepeated: true}},
+		{`{"spec":"s","rules":{"alias":"\u0061llow"}}`, false, "s", "", oas.Options{AllowAlias: true}},
 	} {
 		i, err := configure(&policylog.Document{Config: json.RawMessage(c.config)})
 		if err != nil {
@@ -170,46 +183,202 @@ func TestConfigure(t *testing.T) {
 			t.Errorf("%s: %+v", c.config, in)
 		}
 	}
-	for _, config := range []string{
-		`{"spec":"s","mode":"reject","` + m + `":1}`,
-		`{"Spec":"s"}`,
-		`{"spec":"s","Mode":"report"}`,
-		`{"spec":"s","spec":"` + m + `"}`,
-		`{"spec":""}`,
-		`{}`,
-		`null`,
-		`[]`,
-		`{"spec":1}`,
-		`{"spec":"s","mode":"` + m + `"}`,
-		`{"spec":"s","mode":"REPORT"}`,
-		`{"spec":"s","basePath":"` + m + `"}`,
-		`{"spec":"s","basePath":"/a?` + m + `"}`,
-		`{"spec":"s","basePath":"/a?"}`,
-		`{"spec":"s","basePath":"/a#` + m + `"}`,
-		`{"spec":"s","basePath":"/%zz"}`,
-		`{"spec":"s","basePath":"//host/api"}`,
-		`{"spec":"s","basePath":"//"}`,
-		`{"spec":"` + m,
-		`{"spec":"s","aliasNames":"` + m + `"}`,
-		`{"spec":"s","aliasNames":"Allow"}`,
-		`{"spec":"s","aliasNames":true}`,
-		`{"spec":"s","AliasNames":"allow"}`,
-		`{"spec":"s","pathCase":"` + m + `"}`,
-		`{"spec":"s","pathCase":"ALLOW"}`,
-		`{"spec":"s","pathcase":"allow"}`,
-		`{"spec":"s","methodOverride":"` + m + `"}`,
-		`{"spec":"s","methodOverride":"Allow"}`,
-		`{"spec":"s","methodOverride":false}`,
-		`{"spec":"s","methodoverride":"allow"}`,
-		`{"spec":"s","undeclaredFields":"` + m + `"}`,
-		`{"spec":"s","undeclaredFields":"Reject"}`,
-		`{"spec":"s","undeclaredFields":true}`,
-		`{"spec":"s","undeclaredfields":"reject"}`,
+	const (
+		object   = "the configuration must be an object with spec, mode, basePath and rules only"
+		noSpec   = "the configuration names no document in spec"
+		mode     = "mode must be reject or report"
+		basePath = "basePath must be a path that starts with exactly one /, without a query"
+		rules    = "rules must be an object with alias, charset, charsetMissing, methodOverride, nameCase, pathCase, repeated and undeclaredField only"
+	)
+	for _, c := range []struct{ config, want string }{
+		{`{"spec":"s","mode":"reject","` + m + `":1}`, object},
+		{`{"Spec":"s"}`, object},
+		{`{"spec":"s","Mode":"report"}`, object},
+		{`{"spec":"s","spec":"` + m + `"}`, object},
+		{`null`, noSpec},
+		{`[]`, object},
+		{`"` + m + `"`, object},
+		{`{"spec":"` + m, object},
+		{`{"spec":""}`, noSpec},
+		{`{}`, noSpec},
+		{`{"spec":1}`, noSpec},
+		{`{"spec":null}`, noSpec},
+		{`{"spec":["s"]}`, noSpec},
+		{`{"spec":"s","mode":"` + m + `"}`, mode},
+		{`{"spec":"s","mode":"REPORT"}`, mode},
+		{`{"spec":"s","mode":null}`, mode},
+		{`{"spec":"s","mode":true}`, mode},
+		{`{"spec":"s","mode":""}`, mode},
+		{`{"spec":"s","basePath":"` + m + `"}`, basePath},
+		{`{"spec":"s","basePath":"/a?` + m + `"}`, basePath},
+		{`{"spec":"s","basePath":"/a?"}`, basePath},
+		{`{"spec":"s","basePath":"/a#` + m + `"}`, basePath},
+		{`{"spec":"s","basePath":"/%zz"}`, basePath},
+		{`{"spec":"s","basePath":"//host/api"}`, basePath},
+		{`{"spec":"s","basePath":"//"}`, basePath},
+		{`{"spec":"s","basePath":null}`, basePath},
+		{`{"spec":"s","basePath":1}`, basePath},
+		{`{"spec":"s","basePath":""}`, basePath},
+		{`{"spec":"s","rules":null}`, rules},
+		{`{"spec":"s","rules":[]}`, rules},
+		{`{"spec":"s","rules":"allow"}`, rules},
+		{`{"spec":"s","rules":{"` + m + `":"allow"}}`, rules},
+		{`{"spec":"s","rules":{"Alias":"allow"}}`, rules},
+		{`{"spec":"s","rules":{"wsdlRequests":"allow"}}`, rules},
+		{`{"spec":"s","rules":{"alias":"allow","alias":"reject"}}`, object},
+		{`{"spec":"s","rules":{"alias":"yes"}}`, "rules.alias must be allow or reject"},
+		{`{"spec":"s","rules":{"alias":"` + m + `"}}`, "rules.alias must be allow or reject"},
+		{`{"spec":"s","rules":{"alias":true}}`, "rules.alias must be allow or reject"},
+		{`{"spec":"s","rules":{"alias":null}}`, "rules.alias must be allow or reject"},
+		{`{"spec":"s","rules":{"alias":"Allow"}}`, "rules.alias must be allow or reject"},
+		{`{"spec":"s","rules":{"alias":""}}`, "rules.alias must be allow or reject"},
+		{`{"spec":"s","rules":{"charset":null}}`, "rules.charset must be allow or reject"},
+		{`{"spec":"s","rules":{"charsetMissing":1}}`, "rules.charsetMissing must be allow or reject"},
+		{`{"spec":"s","rules":{"methodOverride":false}}`, "rules.methodOverride must be allow or reject"},
+		{`{"spec":"s","rules":{"nameCase":["allow"]}}`, "rules.nameCase must be allow or reject"},
+		{`{"spec":"s","rules":{"pathCase":"ALLOW"}}`, "rules.pathCase must be allow or reject"},
+		{`{"spec":"s","rules":{"repeated":{}}}`, "rules.repeated must be allow or reject"},
+		{`{"spec":"s","rules":{"undeclaredField":"Reject"}}`, "rules.undeclaredField must be allow or reject"},
+		// The options that rules replaced are unknown now.
+		{`{"spec":"s","aliasNames":"allow"}`, object},
+		{`{"spec":"s","pathCase":"allow"}`, object},
+		{`{"spec":"s","methodOverride":"allow"}`, object},
+		{`{"spec":"s","undeclaredFields":"reject"}`, object},
+		{`{"spec":"s","wsdlRequests":"allow"}`, object},
 	} {
-		if _, err := configure(&policylog.Document{Config: json.RawMessage(config)}); err == nil {
-			t.Errorf("%s is accepted", config)
-		} else if strings.Contains(err.Error(), "MARKER") {
-			t.Errorf("%s: %v", config, err)
+		_, err := configure(&policylog.Document{Config: json.RawMessage(c.config)})
+		if err == nil || err.Error() != c.want {
+			t.Errorf("%s: %v, want %s", c.config, err, c.want)
+		}
+	}
+}
+
+// In report mode, the line of a 404 of pathCase and of a 415 of charset
+// names the rule (spec 010, rules: the rule in report mode), and so does
+// the line of a 404 and a 415 of a rule without a switch, dotSegment and
+// encodedParameter (acceptance criterion 27).
+func TestLogRules(t *testing.T) {
+	files := t.TempDir()
+	p := filepath.Join(files, "billing", "@0123456789ab", "openapi.yaml")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(document), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	config := `{"spec":"` + extproc.FilesDir + `billing/@0123456789ab/openapi.yaml","mode":"report","rules":{}}`
+	for _, c := range []struct {
+		name string
+		call proctest.Call
+		want string
+	}{
+		{"a path in another case", proctest.Call{Config: config, Method: "POST", Path: "/v1/items/NEW"}, `{"in":"path","rule":"pathCase"}`},
+		{"a charset", proctest.Call{
+			Config: config, Method: "POST", Path: "/v1/invoices",
+			Headers: []extproc.Header{{Name: "content-type", Value: "application/json; charset=iso-8859-1"}},
+			Body:    []byte(`{"customer":"a"}`),
+		}, `{"in":"header","at":"Content-Type","rule":"charset"}`},
+		{"a dot segment", proctest.Call{Config: config, Method: "POST", Path: "/v1/items/%2e%2e/new"}, `{"in":"path","rule":"dotSegment"}`},
+		{"an encoded parameter", proctest.Call{
+			Config: config, Method: "POST", Path: "/v1/invoices",
+			Headers: []extproc.Header{{Name: "content-type", Value: "application/json; charset*=utf-8''utf-8"}},
+			Body:    []byte(`{"customer":"a"}`),
+		}, `{"in":"header","at":"Content-Type","rule":"encodedParameter"}`},
+	} {
+		got, err := proctest.Do(proctest.Service{Configure: configure, Loader: loader{}, Files: files}, c.call)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got.Status != 0 {
+			t.Errorf("%s: status %d in report mode", c.name, got.Status)
+		}
+		found := false
+		for _, line := range strings.Split(string(got.Lines), "\n") {
+			var l struct {
+				Result string `json:"result"`
+				Data   struct {
+					Violations []json.RawMessage `json:"violations"`
+				} `json:"data"`
+			}
+			if json.Unmarshal([]byte(line), &l) != nil || l.Result != string(policylog.Reported) {
+				continue
+			}
+			found = len(l.Data.Violations) == 1 && string(l.Data.Violations[0]) == c.want
+		}
+		if !found {
+			t.Errorf("%s: no reported line with the violation %s:\n%s", c.name, c.want, got.Lines)
+		}
+	}
+}
+
+// At the level debug, the check writes the base path of the server that
+// the operation came from and the media type key that the body met, once
+// each, and no value of the request (spec 010, Logs and metrics). The log
+// test keeps the marker out of every line at every level (TestLog).
+func TestSteps(t *testing.T) {
+	files := t.TempDir()
+	p := filepath.Join(files, "billing", "@0123456789ab", "openapi.yaml")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(document), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := logtest.Marker
+	config := `{"spec":"` + extproc.FilesDir + `billing/@0123456789ab/openapi.yaml","mode":"reject"}`
+	for _, c := range []struct {
+		name string
+		call proctest.Call
+		want []string // the steps of the check, as message and data
+	}{
+		{"a JSON body", proctest.Call{
+			Config: config, LogLevel: policylog.Debug, Method: "POST", Path: "/v1/invoices?q=" + m,
+			Headers: []extproc.Header{{Name: "content-type", Value: "application/json; charset=utf-8"}},
+			Body:    []byte(`{"customer":"` + m + `"}`),
+		}, []string{
+			`found the operation {"basePath":"/v1"}`,
+			`matched the media type {"mediaType":"application/json"}`,
+		}},
+		{"a 415 of a charset still names the media type", proctest.Call{
+			Config: config, LogLevel: policylog.Debug, Method: "POST", Path: "/v1/invoices",
+			Headers: []extproc.Header{{Name: "content-type", Value: "application/json; charset=iso-8859-1"}},
+			Body:    []byte(`{"customer":"a"}`),
+		}, []string{
+			`found the operation {"basePath":"/v1"}`,
+			`matched the media type {"mediaType":"application/json"}`,
+		}},
+		{"no body", proctest.Call{
+			Config: config, LogLevel: policylog.Debug, Method: "POST", Path: "/v1/items/" + m,
+		}, []string{
+			`found the operation {"basePath":"/v1"}`,
+		}},
+		{"no operation", proctest.Call{
+			Config: config, LogLevel: policylog.Debug, Method: "POST", Path: "/v1/" + m,
+		}, nil},
+	} {
+		got, err := proctest.Do(proctest.Service{Configure: configure, Loader: loader{}, Files: files}, c.call)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		var steps []string
+		for _, line := range strings.Split(string(got.Lines), "\n") {
+			var l struct {
+				Event   string          `json:"event"`
+				Message string          `json:"message"`
+				Data    json.RawMessage `json:"data"`
+			}
+			if json.Unmarshal([]byte(line), &l) != nil || l.Event != "policy_step" {
+				continue
+			}
+			if l.Message == "found the operation" || l.Message == "matched the media type" {
+				steps = append(steps, l.Message+" "+string(l.Data))
+			}
+		}
+		if !slices.Equal(steps, c.want) {
+			t.Errorf("%s: steps %q, want %q:\n%s", c.name, steps, c.want, got.Lines)
+		}
+		if strings.Contains(string(got.Lines), m) {
+			t.Errorf("%s: the marker in a line:\n%s", c.name, got.Lines)
 		}
 	}
 }
@@ -250,9 +419,9 @@ func loaded(t *testing.T) *oas.Document {
 
 // Cost reserves what oas.Checker.Cost gives: 128 bytes for each value of a
 // JSON body plus 3 for each of its bytes, and for a multipart body 512 for
-// each part and 3 for each byte but those of its files. It answers only the
-// violations of the scan; every other one Check reports, with the
-// operation for the line.
+// each part and 3 for each byte but those of its files. It answers the
+// violations of the body, which it has read; every other one Check
+// reports, with the operation for the line.
 func TestCostAndCheck(t *testing.T) {
 	d := loaded(t)
 	i := &instance{spec: "s"}
@@ -283,7 +452,7 @@ func TestCostAndCheck(t *testing.T) {
 		{"a valid body", request("POST", "/v1/invoices", `{"customer":"a","amount":1}`, json...), 6*128 + 3*27, "", "POST /invoices", ""},
 		// Many values and a long string at once need both.
 		{"a long string", request("POST", "/v1/invoices", `{"customer":"`+strings.Repeat("a", 1<<20)+`","amount":1}`, json...), 6*128 + 3*(26+1<<20), "", "POST /invoices", ""},
-		{"no body", request("POST", "/v1/invoices", ""), 0, "", "POST /invoices", "request_invalid body  required"},
+		{"no body", request("POST", "/v1/invoices", ""), 0, "required", "POST /invoices", ""},
 		{"a value", request("POST", "/v1/invoices", `{"customer":"a","amount":-1}`, json...), 6*128 + 3*28, "", "POST /invoices", "request_invalid body /amount minimum"},
 		{"a scan violation", request("POST", "/v1/invoices", `{"a":1,"a":1}`, json...), 0, "duplicateName", "POST /invoices", ""},
 		{"a depth violation", request("POST", "/v1/invoices", strings.Repeat("[", 101), json...), 0, "depth", "POST /invoices", ""},
@@ -292,6 +461,10 @@ func TestCostAndCheck(t *testing.T) {
 		{"a media type", request("POST", "/v1/invoices", `{}`, "content-type", "text/plain"), 0, "", "POST /invoices", "media_type_unsupported   "},
 		{"a file", request("POST", "/v1/uploads", upload("abc"), multipart...), 2*512 + 3*int64(len(upload("abc"))-1<<20), "", "POST /uploads", ""},
 		{"a field against its schema", request("POST", "/v1/uploads", upload("abcd"), multipart...), 2*512 + 3*int64(len(upload("abcd"))-1<<20), "", "POST /uploads", "request_invalid body /note maxLength"},
+		// The reading of a multipart body answers too, at the place of the
+		// body or of a part.
+		{"a part header", request("POST", "/v1/uploads", "--b\r\nContent-Disposition: form-data; name=\"=?x\"\r\n\r\na\r\n--b--\r\n", multipart...), 0, "encodedWord", "POST /uploads", ""},
+		{"the splitter", request("POST", "/v1/uploads", "--b\r\nContent-Disposition: form-data; name=note\r\n\r\na\r\n--b", multipart...), 0, "syntax", "POST /uploads", ""},
 	} {
 		cost, v := i.Cost(c.r)
 		if cost != c.cost || (v == nil) != (c.costRule == "") || v != nil && v.Rule != c.costRule {

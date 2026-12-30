@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "groups/rest/group.yaml",
+      "line": 14,
+      "column": 37,
+      "message": "apis.loosened.policies[0].config.rules.alias: must be greater than or equal to the value that binding validation sets on rest:loosened default (in prod)"
+    },
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "groups/soap/group.yaml",
+      "line": 14,
+      "column": 44,
+      "message": "apis.loosened.policies[0].config.rules.targetAction: must be greater than or equal to the value that binding soap sets on soap:loosened default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 7
+  }
+}

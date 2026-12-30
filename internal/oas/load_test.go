@@ -221,17 +221,16 @@ func TestLoadExpansion(t *testing.T) {
 			{"a query array through oneOf", idsL0, arrayLink, "{ type: array, items: { type: integer, minimum: 0 } }", 12},
 		} {
 			doc := diamondDoc(version, c.operation, c.level, c.last, c.n)
-			start := time.Now()
-			findings := loadFindings(t, files("openapi.yaml", doc), "openapi.yaml")
-			took := time.Since(start)
+			var findings []Finding
+			took := timed(func() { findings = loadFindings(t, files("openapi.yaml", doc), "openapi.yaml") })
 			line := slices.Index(strings.Split(doc, "\n"), "    L0: "+fmt.Sprintf(c.level, 0, 1)) + 1
 			if !slices.ContainsFunc(findings, func(f Finding) bool {
 				return f.Code == CodeDocumentUnsupported && f.Line == line && strings.Contains(f.Message, "meets more than 10000 schemas")
 			}) {
 				t.Errorf("%s, %s, %d levels: %+v, want the expansion at line %d", version, c.name, c.n, findings, line)
 			}
-			if took > time.Second {
-				t.Errorf("%s, %s, %d levels: the load took %v", version, c.name, c.n, took)
+			if b := bar(time.Second); took.over(b) {
+				t.Errorf("%s, %s, %d levels: the load took %v, %v", version, c.name, c.n, took, b)
 			}
 		}
 		// The schemas on one value add up below it: a name that one of them
@@ -272,14 +271,13 @@ func TestLoadExpansion(t *testing.T) {
 			{"a property", bodyL0, propertyLevel, withProperty, 10, post("/b", strings.Repeat(`{"a":`, 11)+`"x"`+strings.Repeat("}", 11)), "fail"},
 		} {
 			c2 := checkerOf(t, diamondDoc(version, c.operation, c.level, c.last, c.n), "")
-			start := time.Now()
-			_, got := outcome(t, c2, c.r)
-			took := time.Since(start)
+			var got string
+			took := timed(func() { _, got = outcome(t, c2, c.r) })
 			if (got == "pass") != (c.want == "pass") {
 				t.Errorf("%s, %s, %d levels: %s, want %s", version, c.name, c.n, got, c.want)
 			}
-			if took > time.Second {
-				t.Errorf("%s, %s, %d levels: the check took %v", version, c.name, c.n, took)
+			if b := bar(time.Second); took.over(b) {
+				t.Errorf("%s, %s, %d levels: the check took %v, %v", version, c.name, c.n, took, b)
 			}
 		}
 	}

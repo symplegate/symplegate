@@ -192,7 +192,7 @@ jobs:
           sudo unshare --net -- sh -c 'ip link set lo up && exec "$@"' sh \
             sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
             GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local \
-            go test -count=1 ./...
+            go test -count=1 -timeout 20m ./...
       - name: Run gwr without network
         run: |
           cd testdata/validate/valid-examples/repo

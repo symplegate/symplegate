@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -35,13 +36,13 @@ import (
 //
 // A title that starts with "kin:" is a case that kin-openapi v0.154.0 let
 // pass or refused wrongly (plan, Testing); a comment "# kin:" marks such a
-// case before a refuse line. A mark in the title sets an option of the
-// configuration, such as "[undeclaredFields: reject]", "[aliasNames:
-// allow]" or "[methodOverride: allow]"; "[reserve <= n]" bounds the bytes
-// that Cost may reserve. In the target, the headers and the body,
-// ${n*text} repeats text n times, with %d replaced by the number of the
-// repetition from 1, ${hex:...} stands for raw bytes and ${CRLF} for a CR
-// and an LF. The body lines are joined with "\n", or with "\r\n" after a
+// case before a refuse line. A mark in the title sets a switch of rules in
+// the configuration, such as "[rules.alias: allow]" or
+// "[rules.undeclaredField: reject]"; a request without one runs with the
+// defaults. "[reserve <= n]" bounds the bytes that Cost may reserve. In
+// the target, the headers and the body, ${n*text} repeats text n times,
+// with %d replaced by the number of the repetition from 1, ${hex:...}
+// stands for raw bytes and ${CRLF} for a CR and an LF. The body lines are joined with "\n", or with "\r\n" after a
 // line "lines crlf", as MIME needs them, until a line "lines lf".
 //
 // The expected verdict is "pass", or the code, its status and the detail of
@@ -71,7 +72,7 @@ type tableLoad struct {
 
 var (
 	tableMacro = regexp.MustCompile(`\$\{(\d+)\*([^${}]*)\}|\$\{hex:([0-9A-Fa-f]*)\}`)
-	tableMark  = regexp.MustCompile(`\[([A-Za-z]+)(: | <= )([^\]]+)\]`)
+	tableMark  = regexp.MustCompile(`\[([A-Za-z.]+)(: | <= )([^\]]+)\]`)
 )
 
 // tableExpand replaces the macros of a request text.
@@ -102,28 +103,43 @@ func tableExpand(t testing.TB, s string) string {
 	return s
 }
 
+// tableSwitches gives, for each switch of rules (spec 010, rules), the
+// field of Options that its value other than the default sets.
+var tableSwitches = map[string]struct {
+	other string // the value other than the default
+	set   func(*Options)
+}{
+	"alias":           {"allow", func(o *Options) { o.AllowAlias = true }},
+	"charset":         {"allow", func(o *Options) { o.AllowCharset = true }},
+	"charsetMissing":  {"allow", func(o *Options) { o.AllowCharsetMissing = true }},
+	"methodOverride":  {"allow", func(o *Options) { o.AllowMethodOverride = true }},
+	"nameCase":        {"allow", func(o *Options) { o.AllowNameCase = true }},
+	"pathCase":        {"allow", func(o *Options) { o.AllowPathCase = true }},
+	"repeated":        {"allow", func(o *Options) { o.AllowRepeated = true }},
+	"undeclaredField": {"reject", func(o *Options) { o.RejectUndeclaredField = true }},
+}
+
 // tableOptions reads the marks of a title.
 func tableOptions(t testing.TB, where, title string) (Options, int64) {
 	t.Helper()
 	var o Options
 	reserve := int64(-1)
 	for _, m := range tableMark.FindAllStringSubmatch(title, -1) {
-		switch m[1] + m[2] + m[3] {
-		case "undeclaredFields: reject":
-			o.RejectUndeclaredFields = true
-		case "aliasNames: allow":
-			o.AllowAliases = true
-		case "methodOverride: allow":
-			o.AllowMethodOverride = true
-		case "pathCase: allow":
-			o.AllowPathCase = true
-		default:
-			n, err := strconv.ParseInt(m[3], 10, 64)
-			if m[1] != "reserve" || m[2] != " <= " || err != nil {
+		if name, ok := strings.CutPrefix(m[1], "rules."); ok && m[2] == ": " {
+			sw, known := tableSwitches[name]
+			switch {
+			case !known || m[3] != "allow" && m[3] != "reject":
 				t.Fatalf("%s: the mark %q", where, m[0])
+			case m[3] == sw.other:
+				sw.set(&o)
 			}
-			reserve = n
+			continue
 		}
+		n, err := strconv.ParseInt(m[3], 10, 64)
+		if m[1] != "reserve" || m[2] != " <= " || err != nil {
+			t.Fatalf("%s: the mark %q", where, m[0])
+		}
+		reserve = n
 	}
 	return o, reserve
 }
@@ -317,9 +333,9 @@ func tableText(t *testing.T, name string) (string, []string) {
 // of acceptance criterion 4.
 func TestTablesCover(t *testing.T) {
 	rules := map[string][]string{
-		"forms": {RuleSyntax, RuleUTF8, RulePairs, RuleDepth, RuleRepeated, RuleAlias, RuleMethodOverride, RuleUndeclared, RuleCharset,
+		"forms": {RuleSyntax, RuleUTF8, RulePairs, RuleDepth, RuleRepeated, RuleAlias, RuleMethodOverride, RuleUndeclaredField, RuleCharset,
 			RuleStyle, RuleRequired, "additionalProperties", CodeMediaType},
-		"multipart": {RuleSyntax, RuleUTF8, "parts", "headerSize", RuleRepeated, RuleAlias, RuleMethodOverride, RuleUndeclared, RuleCharset,
+		"multipart": {RuleSyntax, RuleUTF8, "parts", "headerSize", RuleRepeated, RuleAlias, RuleMethodOverride, RuleUndeclaredField, RuleCharset,
 			RuleFilename, RuleContentType, RuleDuplicateName, RuleNameCase, RuleRequired, "maxItems", "additionalProperties", CodeMediaType},
 		"text": {RuleUTF8, RuleRequired, "maxLength", "pattern", "enum", CodeMediaType},
 	}
@@ -339,10 +355,31 @@ func TestTablesCover(t *testing.T) {
 		if name == "text" {
 			continue
 		}
-		for _, mark := range []string{"[undeclaredFields: reject]", "[aliasNames: allow]", "[methodOverride: allow]"} {
+		for _, mark := range []string{"[rules.undeclaredField: reject]", "[rules.alias: allow]", "[rules.methodOverride: allow]"} {
 			if !strings.Contains(text, mark) {
 				t.Errorf("%s: no request with %s", name, mark)
 			}
+		}
+	}
+
+	// Acceptance criterion 25: each switch has a row for the same request
+	// with each value, and the two verdicts differ.
+	var switched []tableRequest
+	for _, l := range readTable(t, filepath.Join(tablesDir, "rules", "requests.txt")) {
+		switched = append(switched, l.requests...)
+	}
+	for name := range tableSwitches {
+		found := false
+		for _, a := range switched {
+			for _, b := range switched {
+				found = found || strings.Contains(a.title, "[rules."+name+": allow]") &&
+					strings.Contains(b.title, "[rules."+name+": reject]") &&
+					strings.Count(a.title, "[") == 1 && strings.Count(b.title, "[") == 1 &&
+					reflect.DeepEqual(a.req, b.req) && a.want != b.want
+			}
+		}
+		if !found {
+			t.Errorf("rules: no request with both values of rules.%s", name)
 		}
 	}
 
@@ -447,7 +484,10 @@ func fuzzTable(f *testing.F, table, mediaType string) {
 		before := bytes.Clone(body)
 		for _, version := range tableVersions {
 			c := checkers[version]
-			for _, o := range []Options{{}, {RejectUndeclaredFields: true, AllowAliases: true, AllowMethodOverride: true}} {
+			for _, o := range []Options{{}, {RejectUndeclaredField: true, AllowAlias: true, AllowMethodOverride: true}, {
+				AllowAlias: true, AllowCharset: true, AllowCharsetMissing: true, AllowMethodOverride: true,
+				AllowNameCase: true, AllowPathCase: true, AllowRepeated: true, RejectUndeclaredField: true,
+			}} {
 				c := c.With(o)
 				_, got := outcome(t, c, r)
 				if strings.HasPrefix(got, "error: ") {

@@ -45,6 +45,16 @@ paths:
       parameters:
         - { name: o, in: query, schema: { type: object, additionalProperties: { type: integer } } }
       responses: { "204": { description: done } }
+  /f:
+    post:
+      requestBody: { content: { application/x-www-form-urlencoded: { schema: { type: object, properties: { qty: { type: integer, minimum: 0 } } } } } }
+      responses: { "204": { description: done } }
+  /r:
+    get:
+      parameters:
+        - { name: n, in: query, schema: { type: integer, allOf: [` + strings.TrimSuffix(strings.Repeat("{ type: integer, minimum: 0 }, ", 20), ", ") + `] } }
+        - { name: c, in: cookie, schema: { type: string, maxLength: 4 } }
+      responses: { "204": { description: done } }
 `
 }
 
@@ -130,6 +140,83 @@ func TestCheckSchemas(t *testing.T) {
 	}
 }
 
+// Under rules.repeated: allow, each check of a parameter sent more than
+// once counts on the one schema budget of the request, and each check
+// after the first counts one unit more for each name of the query (spec
+// 010, Parameters). The schema of n meets 21 schemas for each value, so
+// one value passes and 5,000 values together pass the budget.
+func TestCheckSchemasRepeated(t *testing.T) {
+	defer func(p int64) { maxParameterSchemas = p }(maxParameterSchemas)
+	n := func(k int) Request { return get("/r?n=" + zeros(k, "&n=")) }
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		c := checkerOf(t, schemasDoc(version), "").With(Options{AllowRepeated: true})
+		// The schemas that one check meets.
+		var one int64
+		for maxParameterSchemas = 1; one == 0; maxParameterSchemas++ {
+			switch _, got := outcome(t, c, n(1)); {
+			case got == "pass":
+				one = maxParameterSchemas
+			case maxParameterSchemas == 1000:
+				t.Fatalf("%s, one value: %s", version, got)
+			}
+		}
+		t.Logf("%s: one check meets %d schemas", version, one)
+		for _, cc := range []struct {
+			name   string
+			budget int64
+			r      Request
+			want   string
+		}{
+			{"three checks within the budget", 3*one + 2, n(3), "pass"},
+			{"three checks one above it", 3*one + 1, n(3), "request_too_complex query n: schemas"},
+			{"each check alone within it", one, n(3), "request_too_complex query n: schemas"},
+			{"one value", 100_000, n(1), "pass"},
+			{"5,000 values", 100_000, n(5000), "request_too_complex query n: schemas"},
+		} {
+			maxParameterSchemas = cc.budget
+			if _, got := outcome(t, c, cc.r); got != cc.want {
+				t.Errorf("%s, %s: %s, want %s", version, cc.name, got, cc.want)
+			}
+		}
+		// A cookie sent k times among m cookies: each check after the
+		// first counts m units, because set writes the Cookie header
+		// again from all m cookies. 3,000 cookies of one name would
+		// otherwise make 3,000 checks of 3,000 cookies each, 9 million
+		// steps, for about 9,000 units.
+		cookies := func(k int, others ...string) Request {
+			line := strings.TrimSuffix(strings.Repeat("c=a; ", k), "; ")
+			for _, o := range others {
+				line += "; " + o
+			}
+			return get("/r", "Cookie", line)
+		}
+		var oneCookie int64
+		for maxParameterSchemas = 1; oneCookie == 0; maxParameterSchemas++ {
+			switch _, got := outcome(t, c, cookies(1)); {
+			case got == "pass":
+				oneCookie = maxParameterSchemas
+			case maxParameterSchemas == 1000:
+				t.Fatalf("%s, one cookie: %s", version, got)
+			}
+		}
+		for _, cc := range []struct {
+			name   string
+			budget int64
+			r      Request
+			want   string
+		}{
+			{"three checks of five cookies within the budget", 3*oneCookie + 2*5, cookies(3, "x=1", "y=2"), "pass"},
+			{"three checks of five cookies one above it", 3*oneCookie + 2*5 - 1, cookies(3, "x=1", "y=2"), "request_too_complex cookie c: schemas"},
+			{"3,000 cookies of one name", 100_000, cookies(3000), "request_too_complex cookie c: schemas"},
+		} {
+			maxParameterSchemas = cc.budget
+			if _, got := outcome(t, c, cc.r); got != cc.want {
+				t.Errorf("%s, %s: %s, want %s", version, cc.name, got, cc.want)
+			}
+		}
+	}
+}
+
 // The check of a body may do bodyWorkFloor units of work, and
 // bodyWorkPerValue more for each value that the scan counts and for each
 // 16 bytes of the body (spec 010, Memory). The test lowers them. [0,…] of n
@@ -169,6 +256,59 @@ func TestCheckBodyWork(t *testing.T) {
 			if _, got := outcome(t, c, cc.r); got != cc.want {
 				t.Errorf("%s, %s: %s, want %s", version, cc.name, got, cc.want)
 			}
+		}
+	}
+}
+
+// Under rules.repeated: allow, the objects of a form count on its one work
+// bound, and each check after the first counts one unit for each pair and
+// each 16 bytes of the body, which its object reads again (spec 010, A
+// name twice). This needs the eighth change in third_party/jsonschema.
+func TestCheckBodyWorkRepeated(t *testing.T) {
+	defer func(f, p int64) { bodyWorkFloor, bodyWorkPerValue = f, p }(bodyWorkFloor, bodyWorkPerValue)
+	var others []string
+	for i := range 5000 {
+		others = append(others, "x"+strconv.Itoa(i)+"=1")
+	}
+	wide := form("/f", strings.Repeat("qty=1&", 5000)+strings.Join(others, "&"))
+	long := form("/f", strings.Repeat("qty=1&", 1000)+"note="+strings.Repeat("a", 7<<20))
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		c := checkerOf(t, schemasDoc(version), "").With(Options{AllowRepeated: true})
+		bodyWorkPerValue = 0
+		// The units of one check.
+		var one int64
+		for bodyWorkFloor = 1; one == 0; bodyWorkFloor++ {
+			switch _, got := outcome(t, c, form("/f", "qty=1")); {
+			case got == "pass":
+				one = bodyWorkFloor
+			case bodyWorkFloor == 1000:
+				t.Fatalf("%s, one value: %s", version, got)
+			}
+		}
+		// qty=1&qty=2: two checks, and 2 pairs read again.
+		twice := form("/f", "qty=1&qty=2")
+		for _, cc := range []struct {
+			name       string
+			floor, per int64
+			r          Request
+			want       string
+		}{
+			{"two checks within the bound", 2*one + 2, 0, twice, "pass"},
+			{"two checks one above it", 2*one + 1, 0, twice, "request_too_complex body: schemas"},
+			{"each check alone within it", one, 0, twice, "request_too_complex body: schemas"},
+			{"one name 5,000 times next to 5,000 other names", 5_000_000, 16, wide, "request_too_complex body: schemas"},
+			{"one name 1,000 times next to a value of 7 MB", 5_000_000, 16, long, "request_too_complex body: schemas"},
+			{"one name 20 times next to a value of 7 MB", 5_000_000, 16, form("/f", strings.Repeat("qty=1&", 20)+"note="+strings.Repeat("a", 7<<20)), "pass"},
+		} {
+			bodyWorkFloor, bodyWorkPerValue = cc.floor, cc.per
+			if _, got := outcome(t, c, cc.r); got != cc.want {
+				t.Errorf("%s, %s: %s, want %s", version, cc.name, got, cc.want)
+			}
+		}
+		// Without the switch, the second qty is repeated.
+		bodyWorkFloor, bodyWorkPerValue = 5_000_000, 16
+		if _, got := outcome(t, c.With(Options{}), wide); got != "request_invalid body /qty: repeated" {
+			t.Errorf("%s, without the switch: %s", version, got)
 		}
 	}
 }
@@ -231,58 +371,170 @@ const timeLimit = 5 * time.Second
 // what any check of the time tests takes, so it never decides a verdict.
 const hangGuard = 60 * time.Second
 
+// lateBar is how long any check may run on after its deadline (lateness).
+const lateBar = bar(100 * time.Millisecond)
+
 // timeRatio is how many times as long as the million items of the same
 // run, the reference (millionItems), a check of TestCheckSchemasTime may
 // take (spec 010, Memory). The speed of the runner cancels out of the
-// ratio, and a weight that is too low still breaks it. The costliest check
-// took 1.3 times the reference natively, 1.3 to 2.0 times as an amd64
-// binary under Rosetta on two CPUs next to the tests of the other
-// packages, and 3.05 times once under a heavier load (tested, 2026-12-30).
-// Four times is about the margin of 1.5 s before the time limit that the
-// test had on an Apple M4, where the reference took 0.82 s.
+// ratio, and a weight that is too low still breaks it. On the wall clock
+// the costliest check took 1.3 times the reference natively, 1.3 to 2.0
+// times as an amd64 binary under Rosetta on two CPUs next to the tests of
+// the other packages, and 3.05 times once under a heavier load (tested,
+// 2026-12-30). Four times is about the margin of 1.5 s before the time
+// limit that the test had on an Apple M4, where the reference took 0.82 s.
 const timeRatio = 4
 
+// paramRatio is how many times as long as the reference a check of
+// parameters in TestCheckSchemasTime may take. The slowest, 99 items of a
+// content parameter against a chain of 1,000 levels, took 0.05 to 0.12
+// times, about 80 ms; before, the bar was 500 ms (tested, 2026-12-30).
+const paramRatio = 0.5
+
+// span is the time that a run took, on the wall clock and in the CPU
+// time of the test process. CPU time does not count the time the process
+// waits for a CPU, but it counts the collector on every CPU.
+type span struct{ wall, cpu time.Duration }
+
+// timed runs f and gives the span it took. Where either read of the CPU
+// time gives 0, the span has a CPU time of 0, and the wall clock decides.
+func timed(f func()) span {
+	cpu, start := cpuTime(), time.Now()
+	f()
+	wall, end := time.Since(start), cpuTime()
+	if cpu == 0 || end == 0 {
+		return span{wall, 0}
+	}
+	return span{wall, end - cpu}
+}
+
+// ratio gives how many times as long as ref s took: the lower ratio of
+// the wall clock and of CPU time. A load that comes and goes raises only
+// the first, and a weight that is too low raises both.
+func (s span) ratio(ref span) float64 {
+	r := float64(s.wall) / float64(max(ref.wall, 1))
+	if s.cpu > 0 && ref.cpu > 0 {
+		r = min(r, float64(s.cpu)/float64(ref.cpu))
+	}
+	return r
+}
+
+// lower gives what a bar on time counts: the lower of the wall clock and
+// CPU time. A CPU time of 0, unread or below its resolution, leaves the
+// wall clock.
+func (s span) lower() time.Duration {
+	if s.cpu <= 0 {
+		return s.wall
+	}
+	return min(s.wall, s.cpu)
+}
+
+// String gives the span for the log.
+func (s span) String() string {
+	return fmt.Sprintf("%v (CPU %v)", s.wall.Round(time.Millisecond), s.cpu.Round(time.Millisecond))
+}
+
 // checkTimed checks r within the hang guard, and gives the verdict and the
-// time it took.
-func checkTimed(t *testing.T, c *Checker, r Request) (string, time.Duration) {
+// span it took.
+func checkTimed(t *testing.T, c *Checker, r Request) (string, span) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), hangGuard)
 	defer cancel()
-	start := time.Now()
-	_, got := outcomeIn(t, ctx, c, r)
-	return got, time.Since(start)
+	var got string
+	took := timed(func() { _, got = outcomeIn(t, ctx, c, r) })
+	return got, took
 }
 
-// fastestCheck checks r within the hang guard, up to twice more while it
-// takes longer than limit, and gives the verdict and the fastest time, as
-// the memory tests keep the lowest peak. Each try must give the same
+// bestRatio checks r within the hang guard and gives the verdict and how
+// many times as long as the reference it took. A check above most runs up
+// to twice more, each time right after a new run of the reference, so
+// that a load that comes and goes meets both, and the best ratio counts,
+// as the memory tests keep the lowest peak. Each try must give the same
 // verdict.
-func fastestCheck(t *testing.T, c *Checker, r Request, limit time.Duration) (string, time.Duration) {
+func bestRatio(t *testing.T, c *Checker, r Request, ref *reference, most float64) (string, float64) {
 	t.Helper()
 	got, took := checkTimed(t, c, r)
-	for try := 1; try < 3 && took > limit; try++ {
+	best := took.ratio(ref.last)
+	for try := 1; try < 3 && best > most; try++ {
+		ref.run()
 		again, d := checkTimed(t, c, r)
 		if again != got {
 			t.Errorf("%s %s: %s, then %s", r.Method, r.Path, got, again)
 		}
-		took = min(took, d)
+		best = min(best, d.ratio(ref.last))
 	}
-	return got, took
+	return got, best
 }
 
-// millionItems gives the reference of the time tests: the time of a body
-// of a million items against 12 levels of allOf, which the maximum of the
-// bound ends (TestCheckBodyWorkMax pins the maximum).
-func millionItems(t *testing.T, version string) time.Duration {
+// reference is the reference of the time tests: a body of a million items
+// against 12 levels of allOf, which the maximum of the bound ends
+// (TestCheckBodyWorkMax pins the maximum), and the span of its last run.
+type reference struct {
+	t       *testing.T
+	version string
+	c       *Checker
+	r       Request
+	last    span
+}
+
+// millionItems builds the reference of version and runs it once.
+func millionItems(t *testing.T, version string) *reference {
 	t.Helper()
 	items := strings.Replace(bodyL0, `schema: { $ref: "#/components/schemas/L0" }`, `schema: { type: array, items: { $ref: "#/components/schemas/L0" } }`, 1)
-	c := checkerOf(t, diamondDoc(version, items, allOfLevel, "{ type: integer }", 12), "")
-	got, took := checkTimed(t, c, post("/b", "["+zeros(1_000_000, ",")+"]"))
+	ref := &reference{t: t, version: version, c: checkerOf(t, diamondDoc(version, items, allOfLevel, "{ type: integer }", 12), ""), r: post("/b", "["+zeros(1_000_000, ",")+"]")}
+	ref.run()
+	return ref
+}
+
+// run checks the million items again and keeps the span.
+func (ref *reference) run() {
+	ref.t.Helper()
+	got, took := checkTimed(ref.t, ref.c, ref.r)
 	if got != "request_too_complex body: schemas" {
-		t.Fatalf("%s, a body of a million items: %s, want request_too_complex body: schemas", version, got)
+		ref.t.Fatalf("%s, a body of a million items: %s, want request_too_complex body: schemas", ref.version, got)
 	}
-	t.Logf("%s, a body of a million items, the reference: %v", version, took.Round(time.Millisecond))
-	return took
+	ref.t.Logf("%s, a body of a million items, the reference: %v", ref.version, took)
+	ref.last = took
+}
+
+// lateBy gives the verdict of a check against the deadline of ctx, and how
+// long it ran on after the deadline, on the wall clock and in CPU time. A
+// check that ends before the deadline is not late. Where either read of
+// the CPU time gives 0, the CPU time counts as the wall clock.
+func lateBy(t *testing.T, ctx context.Context, c *Checker, r Request) (string, span) {
+	t.Helper()
+	deadline, _ := ctx.Deadline()
+	cpuAtDeadline := make(chan time.Duration, 1)
+	go func() {
+		<-ctx.Done()
+		cpuAtDeadline <- cpuTime()
+	}()
+	_, got := outcomeIn(t, ctx, c, r)
+	end, cpu := time.Now(), cpuTime()
+	if ctx.Err() == nil {
+		return got, span{}
+	}
+	late := span{wall: max(end.Sub(deadline), 0)}
+	if at := <-cpuAtDeadline; cpu == 0 || at == 0 {
+		late.cpu = late.wall
+	} else {
+		late.cpu = max(cpu-at, 0)
+	}
+	return got, late
+}
+
+// lateness is how long a check may run on after its deadline: 0.1 s on the
+// Apple M4 (lateBar), or an eighth of the reference where that is longer,
+// on the wall clock or in CPU time (spec 010, Memory).
+func lateness(late, ref span) bool {
+	if late.wall <= ref.wall/8 || ref.cpu > 0 && late.cpu <= ref.cpu/8 {
+		return true
+	}
+	least := late.wall
+	if ref.cpu > 0 {
+		least = min(least, late.cpu)
+	}
+	return lateBar.allows(least)
 }
 
 // The bounds end, well within the time limit, the requests that a document
@@ -670,22 +922,21 @@ components:
 `, ""), post("/b", names(880_000)), tooComplex},
 			}...)
 		}
-		reference := millionItems(t, version)
-		limit := timeRatio * reference
+		ref := millionItems(t, version)
 		for _, c := range cases {
-			got, took := fastestCheck(t, c.c, c.r, limit)
-			t.Logf("%s, %s: %s in %v, %.2f times the reference", version, c.name, got, took.Round(time.Millisecond), float64(took)/float64(reference))
+			got, ratio := bestRatio(t, c.c, c.r, ref, timeRatio)
+			t.Logf("%s, %s: %s, %.2f times the reference", version, c.name, got, ratio)
 			// A check that the bound ends late is too costly.
 			if got != c.want {
 				t.Errorf("%s, %s: %s, want %s", version, c.name, got, c.want)
 			}
-			if took > limit {
-				t.Errorf("%s, %s: %v, %.2f times the reference; want at most %d times, %v", version, c.name, took.Round(time.Millisecond), float64(took)/float64(reference), timeRatio, limit.Round(time.Millisecond))
+			if ratio > timeRatio {
+				t.Errorf("%s, %s: %.2f times the reference; want at most %d times", version, c.name, ratio, timeRatio)
 			}
 		}
 		// A check that the bound does not end ends at the time limit, and
-		// within 0.1 s after it (spec 010, Memory); the test puts the bound
-		// and its maximum out of reach. In 3.1 a not turns the failure of its member into a
+		// soon after it (spec 010, Memory, and lateness); the test puts the
+		// bound and its maximum out of reach. In 3.1 a not turns the failure of its member into a
 		// pass, and unevaluatedItems sorted the items that were left after
 		// the end.
 		if version == "3.1.0" {
@@ -694,37 +945,34 @@ components:
 			floor, most := bodyWorkFloor, bodyWorkMax
 			bodyWorkFloor, bodyWorkMax = 1<<50, 1<<50
 			ctx, cancel := context.WithTimeout(context.Background(), timeLimit)
-			start := time.Now()
-			_, got := outcomeIn(t, ctx, behindNot, post("/b", zeros4))
-			took := time.Since(start)
+			got, late := lateBy(t, ctx, behindNot, post("/b", zeros4))
 			cancel()
 			bodyWorkFloor, bodyWorkMax = floor, most
-			t.Logf("%s, 4 million items behind a not: %s in %v", version, got, took.Round(time.Millisecond))
-			if !strings.Contains(got, "time limit") || took > timeLimit+100*time.Millisecond {
-				t.Errorf("%s, 4 million items behind a not: %s after %v, want the time limit within %v", version, got, took.Round(time.Millisecond), timeLimit+100*time.Millisecond)
+			t.Logf("%s, 4 million items behind a not: %s, %v after the time limit", version, got, late)
+			if !strings.Contains(got, "time limit") || !lateness(late, ref.last) {
+				t.Errorf("%s, 4 million items behind a not: %s, %v after the time limit, want the time limit and at most the %v or an eighth of the reference, %v", version, got, late, lateBar, ref.last)
 			}
 		}
 		// A match that the bound does not stop ends at the time limit too,
-		// and within 0.1 s after it: each charge of its steps looks at the
-		// context. The match would take about 10 s.
+		// and soon after it: each charge of its steps looks at the context.
+		// The match would take about 10 s.
 		{
 			slow := stringOf(huge)
 			floor, most := bodyWorkFloor, bodyWorkMax
 			bodyWorkFloor, bodyWorkMax = 1<<50, 1<<50
 			const limit = time.Second
 			ctx, cancel := context.WithTimeout(context.Background(), limit)
-			start := time.Now()
-			_, got := outcomeIn(t, ctx, slow, post("/b", `"`+letters[:640]+`"`))
-			took := time.Since(start)
+			got, late := lateBy(t, ctx, slow, post("/b", `"`+letters[:640]+`"`))
 			cancel()
 			bodyWorkFloor, bodyWorkMax = floor, most
-			t.Logf("%s, a match beyond the time limit: %s in %v", version, got, took.Round(time.Millisecond))
-			if !strings.Contains(got, "time limit") || took > limit+100*time.Millisecond {
-				t.Errorf("%s, a match beyond the time limit: %s after %v, want the time limit within %v", version, got, took.Round(time.Millisecond), limit+100*time.Millisecond)
+			t.Logf("%s, a match beyond the time limit: %s, %v after it", version, got, late)
+			if !strings.Contains(got, "time limit") || !lateness(late, ref.last) {
+				t.Errorf("%s, a match beyond the time limit: %s, %v after it, want the time limit and at most the %v or an eighth of the reference, %v", version, got, late, lateBar, ref.last)
 			}
 		}
 		// The parameters end in Cost, well before the library would take
-		// more than a second, or pass as fast. The library asks each schema
+		// more than a second, or pass as fast: within half the reference
+		// (paramRatio). The library asks each schema
 		// whether it is empty, which walked the levels of a chain below it:
 		// 99 items against 1,000 levels took 8.3 s. At an object it sorts
 		// the declared names and the names of the object, and at each
@@ -857,14 +1105,13 @@ components:
 		} {
 			var before, after runtime.MemStats
 			runtime.ReadMemStats(&before)
-			start := time.Now()
 			_, got := outcome(t, c.c, get(c.target))
-			took := time.Since(start)
 			runtime.ReadMemStats(&after)
 			allocated := after.TotalAlloc - before.TotalAlloc
-			t.Logf("%s, %s: %s in %v, allocated %.2f MiB", version, c.name, got, took.Round(time.Microsecond), float64(allocated)/(1<<20))
-			if got != c.want || took > 500*time.Millisecond {
-				t.Errorf("%s, %s: %s in %v, want %s within 500 ms", version, c.name, got, took, c.want)
+			again, ratio := bestRatio(t, c.c, get(c.target), ref, paramRatio)
+			t.Logf("%s, %s: %s, %.3f times the reference, allocated %.2f MiB", version, c.name, got, ratio, float64(allocated)/(1<<20))
+			if got != c.want || again != got || ratio > paramRatio {
+				t.Errorf("%s, %s: %s, %.3f times the reference, want %s within %v times", version, c.name, got, ratio, c.want, paramRatio)
 			}
 			// The texts of the library's errors are short: the string of
 			// 40 KB allocated 5.1 MiB in all, and 3 GB before. The amount
@@ -915,12 +1162,11 @@ paths:
 			{"60 KiB against an anyOf of a{0,1000}$ and a pass", "/h", []string{"x-any", long}, "request_too_complex header X-Any: schemas"},
 			{"60 KiB against 2 million instructions", "/h", []string{"x-huge", long}, "request_too_complex header X-Huge: schemas"},
 		} {
-			start := time.Now()
-			_, got := outcome(t, c, get(tc.target, tc.headers...))
-			took := time.Since(start)
+			var got string
+			took := timed(func() { _, got = outcome(t, c, get(tc.target, tc.headers...)) })
 			t.Logf("%s, %s: %s in %v", version, tc.name, got, took)
-			if got != tc.want || !raceEnabled && took > 200*time.Millisecond {
-				t.Errorf("%s, %s: %s after %v, want %s within 200 ms", version, tc.name, got, took, tc.want)
+			if b := bar(200 * time.Millisecond); got != tc.want || !raceEnabled && took.over(b) {
+				t.Errorf("%s, %s: %s after %v, want %s, %v", version, tc.name, got, took, tc.want, b)
 			}
 		}
 	}
@@ -962,14 +1208,10 @@ paths:
 			{"1,000 query items", get("/p?ids=" + strings.TrimSuffix(strings.Repeat("z&ids=", 1000), "&ids="))},
 			{"a body that fills the pool and 1,000 items", post("/b", `["xa"`+strings.Repeat(`,"z"`, 1000)+`]`)},
 		} {
-			ctx, cancel := context.WithTimeout(context.Background(), timeLimit)
-			start := time.Now()
-			_, got := outcomeIn(t, ctx, c, tc.r)
-			took := time.Since(start)
-			cancel()
-			t.Logf("%s, %s: %s in %v", version, tc.name, got, took.Round(time.Millisecond))
-			if got != "pass" || took > 500*time.Millisecond {
-				t.Errorf("%s, %s: %s after %v, want pass within 500 ms", version, tc.name, got, took.Round(time.Millisecond))
+			got, took := checkTimed(t, c, tc.r)
+			t.Logf("%s, %s: %s in %v", version, tc.name, got, took)
+			if b := bar(500 * time.Millisecond); got != "pass" || took.over(b) {
+				t.Errorf("%s, %s: %s after %v, want pass, %v", version, tc.name, got, took, b)
 			}
 		}
 	}
@@ -1082,9 +1324,12 @@ func TestCheckBodyWorkMax(t *testing.T) {
 
 // The verdict of a body does not depend on the time that its check may
 // take (spec 010, Memory): the bound ends a costly check well before the
-// time limit, so the body is request_too_complex within 5 s and within
-// 60 s. Before the bound had a maximum, the anyOf ended at the time limit
-// after 5.0 to 5.1 s, and passed after 8.6 to 16 s without one.
+// time limit, so the body is request_too_complex within the hang guard,
+// and the check ends before the time limit of 5 s, on the wall clock or in
+// CPU time. The time limit is what the check must beat on the machine that
+// runs it, so it does not count the speed of the machine (bar). Before the
+// bound had a maximum, the anyOf ended at the time limit after 5.0 to
+// 5.1 s, and passed after 8.6 to 16 s without one.
 func TestCheckSameVerdictInTime(t *testing.T) {
 	if testing.Short() || raceEnabled {
 		t.Skip("measures time")
@@ -1112,13 +1357,10 @@ paths:
 			c    *Checker
 			body string
 		}{{"an anyOf", anyOf, ones}, {"a chain", chain, "[" + zeros(600, ",") + "]"}} {
-			for _, limit := range []time.Duration{timeLimit, 60 * time.Second} {
-				ctx, cancel := context.WithTimeout(context.Background(), limit)
-				_, got := outcomeIn(t, ctx, c.c, post("/b", c.body))
-				cancel()
-				if got != "request_too_complex body: schemas" {
-					t.Errorf("%s, %s within %v: %s, want request_too_complex body: schemas", version, c.name, limit, got)
-				}
+			got, took := checkTimed(t, c.c, post("/b", c.body))
+			t.Logf("%s, %s: %s in %v", version, c.name, got, took)
+			if got != "request_too_complex body: schemas" || took.lower() >= timeLimit {
+				t.Errorf("%s, %s: %s after %v, want request_too_complex body: schemas within the time limit of %v on any machine", version, c.name, got, took, timeLimit)
 			}
 		}
 	}

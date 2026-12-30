@@ -165,18 +165,20 @@ func TestLoadTime(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			files := tt.shape.document()
-			start := time.Now()
-			d, err := Load(mapFS(files), "svc.wsdl")
-			took := time.Since(start)
+			var d *Document
+			var err error
+			took := timed(func() { d, err = Load(mapFS(files), "svc.wsdl") })
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Logf("%.2f MB in %d files: %v, Bytes %.0f MB", float64(size(files))/1e6, len(files), took.Round(time.Millisecond), float64(d.Bytes())/1e6)
+			t.Logf("%.2f MB in %d files: %v, Bytes %.0f MB", float64(size(files))/1e6, len(files), took, float64(d.Bytes())/1e6)
 			if tt.gate && size(files) < 5e6 {
 				t.Errorf("only %d bytes", size(files))
 			}
-			if tt.gate && took > 2*time.Second {
-				t.Errorf("took %v, more than 2 s", took)
+			// Criterion 16 states its 2 s for a CI runner, so the bar does not
+			// count the speed of the machine (bar).
+			if tt.gate && took.lower() > 2*time.Second {
+				t.Errorf("took %v, bar 2s on any machine (criterion 16)", took)
 			}
 		})
 	}
@@ -384,22 +386,23 @@ func TestMemoryGate(t *testing.T) {
 	}
 	for _, n := range []int{1000, 2000} {
 		files := chains(n).document()
-		start := time.Now()
-		l := newLoader(mapFS(files), "svc.wsdl")
-		l.walk()
-		if l.load() != nil {
-			t.Fatalf("%d chains of 20 load", n)
-		}
-		took := time.Since(start)
+		var l *loader
+		took := timed(func() {
+			l = newLoader(mapFS(files), "svc.wsdl")
+			l.walk()
+			if l.load() != nil {
+				t.Fatalf("%d chains of 20 load", n)
+			}
+		})
 		if n == 2000 != l.stopped {
 			t.Errorf("%d chains of 20: the walk stopped is %v", n, l.stopped)
 		}
 		match(t, files, sortFindings(l.findings), []at{{unsupported, "svc.wsdl", "", 1, "the schemas need more memory than the validator has: loading them takes an estimated "}})
-		t.Logf("%d chains of 20 refused in %v", n, took.Round(time.Millisecond))
+		t.Logf("%d chains of 20 refused in %v", n, took)
 		// The finding proves the refusal. The bound shows that it comes before
 		// the compile; it is loose because a busy machine once took over 1 s.
-		if !raceEnabled && took > 3*time.Second {
-			t.Errorf("%d chains of 20: the refusal took %v", n, took)
+		if b := bar(3 * time.Second); !raceEnabled && took.over(b) {
+			t.Errorf("%d chains of 20: the refusal took %v, %v", n, took, b)
 		}
 	}
 	for name, files := range map[string]map[string]string{
@@ -407,17 +410,18 @@ func TestMemoryGate(t *testing.T) {
 		"a substitution group of 8,000": substitutionGroup(8000, 8000),
 		"400 types of nested counts":    nestedCounts(400, expandedCounts),
 	} {
-		start := time.Now()
-		l := newLoader(mapFS(files), "svc.wsdl")
-		l.walk()
-		if l.load() != nil {
-			t.Fatalf("%s loads", name)
-		}
-		took := time.Since(start)
+		var l *loader
+		took := timed(func() {
+			l = newLoader(mapFS(files), "svc.wsdl")
+			l.walk()
+			if l.load() != nil {
+				t.Fatalf("%s loads", name)
+			}
+		})
 		match(t, files, sortFindings(l.findings), []at{{unsupported, "svc.wsdl", "", 1, "the schemas need more memory than the validator has: loading them takes an estimated "}})
-		t.Logf("%s refused in %v, estimate %d MiB", name, took.Round(time.Millisecond), l.peak>>20)
-		if !raceEnabled && took > 3*time.Second {
-			t.Errorf("%s: the refusal took %v", name, took)
+		t.Logf("%s refused in %v, estimate %d MiB", name, took, l.peak>>20)
+		if b := bar(3 * time.Second); !raceEnabled && took.over(b) {
+			t.Errorf("%s: the refusal took %v, %v", name, took, b)
 		}
 	}
 }

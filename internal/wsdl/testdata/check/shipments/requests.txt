@@ -59,6 +59,20 @@ GET /shop?wsdl
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- method_not_allowed 405 path: wsdlBody
+
+=== O2 a request for the WSDL as a whole query singleWsdl, with a body
+HEAD /shop?singleWsdl
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- method_not_allowed 405 path: wsdlBody
+
+=== O2 a GET that asks for no WSDL, with a body
+GET /shop?x=1
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
 --- method_not_allowed 405 -
 
 === O3 a GET without a query
@@ -66,10 +80,10 @@ GET /shop
 
 --- method_not_allowed 405 -
 
-=== O3 [reject] a GET for the WSDL with wsdlRequests: reject
+=== O3 [rules.wsdlRequests: reject] a GET for the WSDL
 GET /shop?wsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: wsdlRequests
 
 === O3 the first key counts
 GET /shop?x=1&wsdl
@@ -94,17 +108,17 @@ HEAD /shop?xsd;=1
 === O3 a request for the WSDL whose path names an operation: Axis2 knows no singleWsdl and runs it
 GET /services/Shipments/ping?singleWsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 the same for HEAD, wsdl and a segment before the last
 HEAD /services/getShipment/x?wsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 the same for xsd and an operation of another portType
 GET /services/Archive/fetchShipment/?xsd=1
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 # A piece names an operation also by an action, and the query counts as
 # well (decided, Andreas, 2026-12-29): Axis2 finds an operation by its
@@ -112,39 +126,39 @@ GET /services/Archive/fetchShipment/?xsd=1
 === O3 a request for the WSDL whose path names an operation by its wsam:Action
 GET /axis2/services/Shipments/urn:shop:list?singleWsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 the same for HEAD and a default action
 HEAD /axis2/services/Shipments/urn:shop:Shipments:ping?singleWsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 a request for the WSDL whose query names an operation
 GET /axis2/services/Shipments?wsdl&x=Shipments/ping
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 the same for HEAD
 HEAD /axis2/services/Shipments?wsdl&x=Shipments/ping
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 a piece after a second "?"
 GET /shop?wsdl&x=1?ping
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 # A piece names an operation also by the name of its message, and by the
 # text after each "." in it (decided, Andreas, 2026-12-29).
 === O3 a request for the WSDL whose path names an operation by its message
 GET /axis2/services/Shipments/ListShipments?singleWsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 a request for the WSDL whose query names an operation after a "."
 GET /axis2/services/Shipments?wsdl&x=Shipments.ping
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 # singleWsdl passes only as the whole query (decided, Andreas, 2026-12-29):
 # Axis2 knows no such key, reads the GET as REST and takes the service and
@@ -152,17 +166,24 @@ GET /axis2/services/Shipments?wsdl&x=Shipments.ping
 === O3 singleWsdl with a value that names an operation of another service
 GET /axis2/services/Shipments?singleWsdl=/axis2/services/Admin/deleteAll
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: singleWsdl
 
 === O3 singleWsdl with a second key
 GET /axis2/services/Shipments?singleWsdl&x=/axis2/services/Version/getVersion
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: singleWsdl
 
 === O3 the same for HEAD, an empty value and another case
 HEAD /shop?singlewsdl=
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: singleWsdl
+
+=== O3 singleWsdl with a value and a body
+GET /shop?singleWsdl=x
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- method_not_allowed 405 path: singleWsdl
 
 === O3 a key that only starts like one
 GET /shop?wsdlx
@@ -502,6 +523,27 @@ POST /shop
 Content-Type: $CT; action="urn:a"; ACTION="urn:b"
 
 <s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: repeatedParameter
+
+=== O8 a parameter twice after 16 others is a 17th
+POST /shop
+Content-Type: $CT${16*; a%d=1}; z=1; z=2
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: unknownParameter
+
+=== O8 a parameter twice, one of them among the first 16
+POST /shop
+Content-Type: $CT; z=1${15*; a%d=1}; z=2
+
+<s:Envelope xmlns:s="$NS"/>
+--- media_type_unsupported 415 header Content-Type: repeatedParameter
+
+=== O8 a parameter twice and a fault of the grammar after it
+POST /shop
+Content-Type: $CT; action="urn:a"; ACTION="urn:b"; x
+
+<s:Envelope xmlns:s="$NS"/>
 --- media_type_unsupported 415 header Content-Type: syntax
 
 === O8 an unquoted action with a colon
@@ -565,7 +607,7 @@ POST /shop
 Content-Type: application/xml
 
 <s:Envelope xmlns:s="$NS"/>
---- media_type_unsupported 415 header Content-Type: unsupported
+--- media_type_unsupported 415 header Content-Type: restType
 
 # Axis2 reads a POST as REST if its raw Content-Type holds
 # application/xml, application/x-www-form-urlencoded or multipart/form-data,
@@ -576,14 +618,14 @@ POST /axis2/services/Shipments?x=Shipments/ping
 Content-Type: $CT; action="application/xml"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: unsupported
+--- media_type_unsupported 415 header Content-Type: restType
 
 === O11 application/x-www-form-urlencoded in another case
 POST /shop
 Content-Type: $CT; action="urn:Application/X-WWW-Form-Urlencoded"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: unsupported
+--- media_type_unsupported 415 header Content-Type: restType
 
 === O11 multipart/form-data next to the charset
 POST /shop
@@ -591,7 +633,7 @@ Content-Type: $CT; charset=utf-8; action="multipart/form-data"
 SOAPAction: "urn:shop/getShipment"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: unsupported
+--- media_type_unsupported 415 header Content-Type: restType
 
 === O11 text/plain
 POST /shop
@@ -605,49 +647,49 @@ POST /shop
 Content-Type: $CT; xaction="urn:shop/ping"
 
 <s:Envelope xmlns:s="$NS"/>
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: unknownParameter
 
 === O12 a parameter of MTOM on a plain message
 POST /shop
 Content-Type: $CT; boundary=b
 
 <s:Envelope xmlns:s="$NS"/>
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: unknownParameter
 
 === O12 action= inside the value of another parameter
 POST /shop
 Content-Type: $CT; charset="utf-8;action=urn:shop/ping"
 
 <s:Envelope xmlns:s="$NS"/>
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: actionInValue
 
 === O12 action = with white space inside a value
 POST /shop
 Content-Type: $CT; action="urn:a"; charset="utf-8 Action =y"
 
 <s:Envelope xmlns:s="$NS"/>
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: actionInValue
 
 === O12 action= in the value of the action
 POST /shop
 Content-Type: $CT; action="action=urn:shop/ping"
 
 <s:Envelope xmlns:s="$NS"/>
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: actionInValue
 
 === O12 a parameter outside the set on an MTOM request
 POST /shop
 Content-Type: multipart/related; type="application/xop+xml"; boundary=b; charset=utf-8
 
 --b
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: unknownParameter
 
 === O12 action= in start-info outside its action parameter
 POST /shop
 Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="application/soap+xml; charset=\"action=x\""
 
 --b
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: actionInValue
 
 === O13 a charset other than UTF-8
 POST /shop
@@ -661,14 +703,14 @@ POST /shop
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><!-- ${hex:E282AC} --><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetMissing
 
 === O13 a UTF-8 byte order mark without a charset
 POST /shop
 Content-Type: $CT
 
 ${hex:EFBBBF}<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetMissing
 
 === P a byte beyond ASCII with the value of the charset in another case
 POST /shop
@@ -685,28 +727,28 @@ POST /shop
 Content-Type: $CT; CharSet="UTF-8"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><!-- ${hex:E282AC} --><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetCase
 
 === O13 the name of the charset in upper case, in a body of ASCII
 POST /shop
 Content-Type: $CT; CHARSET=utf-8
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetCase
 
 === O13 charset= in the action, before the charset
 POST /shop
 Content-Type: $CT; action="urn:a;charset=JIS"; charset=utf-8
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetInValue
 
 === O13 CHARSET= in the action
 POST /shop
 Content-Type: $CT; action="urn:a;CHARSET=JIS"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetInValue
 
 === O50 charset= that names UTF-8 in an action passes the rules of the media type
 POST /shop
@@ -729,7 +771,7 @@ SOAPAction: "urn:shop/getShipment"
 SOAPAction: "urn:shop/getShipment"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- request_invalid 400 header SOAPAction: repeated
+--- request_invalid 400 header SOAPAction: repeatedAction
 
 === O16 an empty body
 POST /shop
@@ -954,7 +996,7 @@ SOAPAction: "urn:shop/getShipment"
   </s:Header>
   <s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>
 </s:Envelope>
---- request_invalid 400 /Envelope/Header: encrypted
+--- request_invalid 400 /Envelope/Header: encryptedHeader
 
 === O46 xenc:EncryptedData as a header block, after a plain one
 POST /shop
@@ -962,7 +1004,7 @@ Content-Type: $CT
 SOAPAction: "urn:shop/getShipment"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"><s:Header><t:ctx><t:user>u</t:user></t:ctx><xenc:EncryptedData Type="http://www.w3.org/2001/04/xmlenc#Element"><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- request_invalid 400 /Envelope/Header: encrypted
+--- request_invalid 400 /Envelope/Header: encryptedHeader
 
 === P encrypted parts inside wsse:Security
 POST /shop
@@ -1098,7 +1140,7 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a path that names an operation of another portType
 POST /services/Shipments/fetchShipment
@@ -1106,14 +1148,14 @@ Content-Type: $CT
 SOAPAction: "urn:shop/getShipment"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a path that names an operation, with a query
 POST /services/Shipments/ping?x=1
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a path whose operation Axis2 reads before a trailing slash
 POST /services/Shipments/ping/
@@ -1121,21 +1163,21 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a segment before the one of the body's operation
 POST /ping/getShipment
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a segment after the name of an endpoint of Axis2
 POST /services/Shipments.ShipmentsHttpSoap11Endpoint/ping/x
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a piece of the path that is the wsam:Action of another operation
 POST /axis2/services/Shipments/urn:shop:list
@@ -1143,7 +1185,7 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a piece of the path that is the default action of another operation
 POST /axis2/services/Shipments/urn:shop:Shipments:ping
@@ -1151,7 +1193,7 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a third piece after the name and the default action of the body's operation
 POST /getShipment/urn:shop:Shipments:getShipment/x/Shipments/listShipments
@@ -1159,21 +1201,21 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a query that names another operation: Axis2 reads it for REST
 POST /axis2/services/Shipments?x=Shipments/ping
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a piece after a second "?"
 POST /shop?x=1?ping
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 # A piece names an operation also by the name of its input or output
 # message, and by the text after each "." in it (decided, Andreas,
@@ -1186,7 +1228,7 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 another operation after the name of the service and a "."
 POST /axis2/services/Shipments.ShipmentsHttpSoap11Endpoint/Shipments.listShipments
@@ -1194,7 +1236,7 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === P a message that two operations of the element share names both
 POST /axis2/services/Shipments/GetShipment
@@ -1262,7 +1304,7 @@ Content-Type: $CT
 SOAPAction: "urn:shop/status"
 
 <s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 an empty Body with an action of no operation
 POST /shop
@@ -1277,7 +1319,7 @@ POST /shop
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:a="http://www.w3.org/2005/08/addressing" xmlns:b="http://schemas.xmlsoap.org/ws/2004/08/addressing"><s:Header><a:Action>urn:shop/getShipment</a:Action><b:Action>urn:shop/getShipment</b:Action></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- request_invalid 400 /Envelope/Header: repeated
+--- request_invalid 400 /Envelope/Header: repeatedAction
 
 === O51 wsa:Action with a child element
 POST /shop
@@ -1323,11 +1365,84 @@ Content-Type: $CT
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment><t:getShipment><t:id>A2</t:id></t:getShipment></s:Body></s:Envelope>
 --- request_invalid 400 /Envelope/Body: element @ Shipments/getShipment
 
-=== O59 an element after Body
+# SOAP 1.1 allows elements of other namespaces after Body, and WS-I
+# forbids them (R1011): their rule is afterBody. What the grammar of SOAP
+# forbids there is element.
+=== O59 [11] an element after Body
 POST /shop
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><t:ctx><t:user>u</t:user></t:ctx></s:Envelope>
+--- request_invalid 400 /Envelope: afterBody @ Shipments/getShipment
+
+=== O59 [12] an element after Body, which SOAP 1.2 forbids
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><t:ctx><t:user>u</t:user></t:ctx></s:Envelope>
+--- request_invalid 400 /Envelope: element @ Shipments/getShipment
+
+=== O59 [11] the same after a Header
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header/><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><t:ctx/><t:ctx/></s:Envelope>
+--- request_invalid 400 /Envelope: afterBody @ Shipments/getShipment
+
+=== O59 [11] an element without a namespace after Body, which SOAP 1.1 forbids
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><ctx/></s:Envelope>
+--- request_invalid 400 /Envelope: element @ Shipments/getShipment
+
+=== O59 the first child that the envelope refuses counts: an element before Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><t:ctx/><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><t:ctx/></s:Envelope>
+--- request_invalid 400 /Envelope: element @ Shipments/getShipment
+
+=== O59 a second Header before Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Header/><s:Header/><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><t:ctx/></s:Envelope>
+--- request_invalid 400 /Envelope: element @ Shipments/getShipment
+
+=== O59 [11] an error in Body comes before the element after it
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>a1</t:id></t:getShipment></s:Body><t:ctx/></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment/id: facet @ Shipments/getShipment
+
+=== O59 [11] so does an unknown element in Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id><t:ctx/></t:getShipment></s:Body><t:ctx/></s:Envelope>
+--- request_invalid 400 /Envelope/Body/getShipment: element @ Shipments/getShipment
+
+=== O59 [11] so does an attribute without a namespace on Envelope
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" a="1"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><t:ctx/></s:Envelope>
+--- request_invalid 400 /Envelope: attribute @ Shipments/getShipment
+
+=== O59 [11] so does text after Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>x<t:ctx/></s:Envelope>
+--- request_invalid 400 /Envelope: text @ Shipments/getShipment
+
+=== O59 [11] so does a second Body
+POST /shop
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body><s:Body/><t:ctx/></s:Envelope>
 --- request_invalid 400 /Envelope: element @ Shipments/getShipment
 
 === O59 a second Body

@@ -477,10 +477,11 @@ components:
 			names = append(names, fmt.Sprintf("a%d", j))
 		}
 		fmt.Fprintf(&sb, "    X%d: { type: object, required: [%s] }\n", k, strings.Join(names, ", "))
-		start := time.Now()
-		_, findings, err := newBodies(loadDoc(t, []byte(sb.String())), 0)
-		if took := time.Since(start); took > time.Second {
-			t.Errorf("%s: newBodies took %v", version, took)
+		var findings []Finding
+		var err error
+		took := timed(func() { _, findings, err = newBodies(loadDoc(t, []byte(sb.String())), 0) })
+		if b := bar(time.Second); took.over(b) {
+			t.Errorf("%s: newBodies took %v, %v", version, took, b)
 		}
 		if err != nil || len(findings) != 1 || findings[0].Code != CodeDocumentUnsupported || !strings.Contains(findings[0].Message, "readOnly") {
 			t.Errorf("%s: %v, %+v", version, err, findings)
@@ -514,12 +515,12 @@ func TestLookupContent(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if mt := lookupContent(content, ct, base); mt == nil || mt.Extensions["key"] != want {
-			t.Errorf("lookupContent(%q) = %v, want %s", ct, mt, want)
+		if key, mt := lookupContent(content, ct, base); mt == nil || mt.Extensions["key"] != want || key != want {
+			t.Errorf("lookupContent(%q) = %q, %v, want %s", ct, key, mt, want)
 		}
 	}
-	if mt := lookupContent(openapi3.Content{"application/json": &openapi3.MediaType{}}, "text/plain", "text/plain"); mt != nil {
-		t.Errorf("text/plain meets %v", mt)
+	if key, mt := lookupContent(openapi3.Content{"application/json": &openapi3.MediaType{}}, "text/plain", "text/plain"); mt != nil || key != "" {
+		t.Errorf("text/plain meets %q, %v", key, mt)
 	}
 }
 

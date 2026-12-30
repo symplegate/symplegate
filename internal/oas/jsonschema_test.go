@@ -391,10 +391,10 @@ func TestJSONSchemaFloatsCompared(t *testing.T) {
 // second to parse into big.Rat.
 func TestJSONSchemaEnumIndex(t *testing.T) {
 	members := strings.TrimSuffix(strings.Repeat("1e-100000,", 3000), ",")
-	start := time.Now()
-	s := compileSchema(t, `{"enum":[`+members+`]}`)
-	if took := time.Since(start); took > 300*time.Millisecond {
-		t.Errorf("the compile took %v", took)
+	var s *jsonschema.Schema
+	took := timed(func() { s = compileSchema(t, `{"enum":[`+members+`]}`) })
+	if b := bar(300 * time.Millisecond); took.over(b) {
+		t.Errorf("the compile took %v, %v", took, b)
 	}
 	if err := s.ValidateFirst(0.0); err == nil {
 		t.Error("0 equals 1e-100000")
@@ -684,10 +684,10 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 	// cannot turn the stop into a pass.
 	for _, schema := range []string{`{"pattern": "a{0,1000}$"}`, `{"not": {"pattern": "a{0,1000}$"}}`} {
 		sch := compileSchema(t, schema)
-		start := time.Now()
-		err := sch.ValidateFirstWithin(context.Background(), strings.Repeat("a", 1<<20), 100_000)
-		if took := time.Since(start); !errors.Is(err, jsonschema.ErrTooManySchemas) || took > 500*time.Millisecond {
-			t.Errorf("%s on 1 MiB within 100,000 units: %v after %v, want %v at once", schema, err, took, jsonschema.ErrTooManySchemas)
+		var err error
+		took := timed(func() { err = sch.ValidateFirstWithin(context.Background(), strings.Repeat("a", 1<<20), 100_000) })
+		if b := bar(500 * time.Millisecond); !errors.Is(err, jsonschema.ErrTooManySchemas) || took.over(b) {
+			t.Errorf("%s on 1 MiB within 100,000 units: %v after %v, want %v at once, %v", schema, err, took, jsonschema.ErrTooManySchemas, b)
 		}
 	}
 	// The check looks at the context once it has done 1024 units since the
@@ -866,5 +866,99 @@ func TestJSONSchemaValidateFirstWithinSame(t *testing.T) {
 				break
 			}
 		}
+	}
+}
+
+// contextKey is the key of a value that TestJSONSchemaContext puts into the
+// context of a check.
+type contextKey struct{}
+
+// contextSeen is a keyword of a vocabulary that keeps the value of
+// contextKey in the context of its check.
+type contextSeen struct{ seen *[]any }
+
+func (e contextSeen) Validate(ctx *jsonschema.ValidatorContext, _ any) {
+	*e.seen = append(*e.seen, ctx.Context().Value(contextKey{}))
+}
+
+// A keyword of a vocabulary reads the context of ValidateFirstWithin and
+// ValidateFirstLeft through ValidatorContext.Context, and a check without
+// one gets context.Background; rules.nameCase reaches the keyword nameCase
+// that way. This is the seventh change in third_party/jsonschema
+// (third_party/README.md). If this test fails, the change is missing.
+func TestJSONSchemaContext(t *testing.T) {
+	var seen []any
+	vocab := &jsonschema.Vocabulary{
+		URL: "https://pin.gatewright.invalid/vocab/seen",
+		Compile: func(_ *jsonschema.CompilerContext, obj map[string]any) (jsonschema.SchemaExt, error) {
+			if _, ok := obj["seen"]; !ok {
+				return nil, nil
+			}
+			return contextSeen{&seen}, nil
+		},
+	}
+	doc, err := jsonschema.UnmarshalJSON(strings.NewReader(`{"seen": true}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := jsonschema.NewCompiler()
+	c.DefaultDraft(jsonschema.Draft2020)
+	c.RegisterVocabulary(vocab)
+	c.AssertVocabs()
+	if err := c.AddResource("https://pin.gatewright.invalid/s.json", doc); err != nil {
+		t.Fatal(err)
+	}
+	s, err := c.Compile("https://pin.gatewright.invalid/s.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.WithValue(context.Background(), contextKey{}, "set")
+	if err := s.ValidateFirstWithin(ctx, 1.0, 1000); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ValidateFirstLeft(ctx, 1.0, 1000); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Validate(1.0); err != nil {
+		t.Fatal(err)
+	}
+	if want := []any{"set", "set", nil}; !slices.Equal(seen, want) {
+		t.Errorf("the keyword saw %v, want %v", seen, want)
+	}
+}
+
+// ValidateFirstLeft gives the units of the bound that the check left, so
+// that several checks of one body count on one bound: a bound of exactly
+// the units that the check did lets it pass, and one less refuses it. This
+// is the eighth change in third_party/jsonschema (third_party/README.md).
+// If this test fails, the change is missing or counts otherwise.
+func TestJSONSchemaValidateFirstLeft(t *testing.T) {
+	s := compileSchema(t, `{"type": "array", "items": {"type": "object", "properties": {"a": {"type": "integer", "minimum": 0}}, "required": ["a"]}}`)
+	var v any
+	if err := json.Unmarshal([]byte(`[{"a":1},{"a":2},{"a":3,"b":"`+strings.Repeat("x", 100)+`"}]`), &v); err != nil {
+		t.Fatal(err)
+	}
+	const max = 1_000_000
+	left, err := s.ValidateFirstLeft(context.Background(), v, max)
+	if err != nil {
+		t.Fatal(err)
+	}
+	used := max - left
+	if used <= 0 {
+		t.Fatalf("the check used %d units", used)
+	}
+	if left, err := s.ValidateFirstLeft(context.Background(), v, used); err != nil || left != 0 {
+		t.Errorf("a bound of %d units: %d left, %v; want 0, nil", used, left, err)
+	}
+	if left, err := s.ValidateFirstLeft(context.Background(), v, used-1); !errors.Is(err, jsonschema.ErrTooManySchemas) || left >= 0 {
+		t.Errorf("a bound of %d units: %d left, %v; want below 0, %v", used-1, left, err, jsonschema.ErrTooManySchemas)
+	}
+	// Two checks on one bound: the second gets what the first left.
+	left, err = s.ValidateFirstLeft(context.Background(), v, 2*used)
+	if err != nil || left != used {
+		t.Fatalf("the first of two checks: %d left, %v; want %d", left, err, used)
+	}
+	if left, err := s.ValidateFirstLeft(context.Background(), v, left); err != nil || left != 0 {
+		t.Errorf("the second of two checks: %d left, %v; want 0, nil", left, err)
 	}
 }

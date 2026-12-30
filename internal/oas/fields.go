@@ -71,9 +71,9 @@ type fieldsBody struct {
 	// other is what a name that neither covers takes (otherTakes).
 	other takes
 	// decides reports whether a schema of on sets additionalProperties or
-	// unevaluatedProperties: undeclaredFields: reject then leaves the names
-	// that the schema does not declare to it (spec 010, A switch can refuse
-	// them). Such a schema covers every name that neither properties nor
+	// unevaluatedProperties: rules.undeclaredField: reject then leaves the
+	// names that the schema does not declare to it (spec 010, A switch can
+	// refuse them). Such a schema covers every name that neither properties nor
 	// patternProperties covers, and otherRead is how its values are read.
 	decides   bool
 	otherRead reading
