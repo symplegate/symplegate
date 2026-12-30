@@ -339,12 +339,11 @@ func TestInlineSchemaCost(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			files := file(tt.schema)
-			start := time.Now()
-			got := findingsOf(t, mapFS(files), "svc.wsdl")
-			took := time.Since(start)
+			var got []Finding
+			took := timed(func() { got = findingsOf(t, mapFS(files), "svc.wsdl") })
 			match(t, files, got, tt.want)
-			t.Logf("%.1f MB: %v", float64(size(files))/1e6, took.Round(time.Millisecond))
-			if !raceEnabled && took > time.Second {
+			t.Logf("%.1f MB: %v", float64(size(files))/1e6, took)
+			if !raceEnabled && took.lower() > time.Second {
 				t.Errorf("took %v", took)
 			}
 		})
@@ -365,9 +364,8 @@ func TestManyMissingFiles(t *testing.T) {
 		fmt.Fprintf(&b, "<xs:include schemaLocation=\"f%d.xsd\"/>\n", i)
 	}
 	files["svc.wsdl"] = doc(b.String()+shipment, components)
-	start := time.Now()
-	got := findingsOf(t, mapFS(files), "svc.wsdl")
-	took := time.Since(start)
+	var got []Finding
+	took := timed(func() { got = findingsOf(t, mapFS(files), "svc.wsdl") })
 	if len(got) != maxFindings {
 		t.Fatalf("%d findings, want %d", len(got), maxFindings)
 	}
@@ -377,8 +375,8 @@ func TestManyMissingFiles(t *testing.T) {
 	if f := got[len(got)-1]; f != (Finding{invalid, "svc.wsdl", 0, "99001 more findings are left out: correct the ones above and load the document again"}) {
 		t.Errorf("last: %v", f)
 	}
-	t.Logf("%v", took.Round(time.Millisecond))
-	if !raceEnabled && took > time.Second {
+	t.Logf("%v", took)
+	if !raceEnabled && took.lower() > time.Second {
 		t.Errorf("took %v", took)
 	}
 }

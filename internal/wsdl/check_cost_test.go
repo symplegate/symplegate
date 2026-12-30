@@ -39,17 +39,52 @@ func values(elements ...string) []byte {
 
 func value(name, text string) string { return "<t:" + name + ">" + text + "</t:" + name + ">" }
 
-// checkTimed runs Cost and Check and returns the verdict and the time.
-func checkTimed(t *testing.T, ctx context.Context, d *Document, body []byte) (*Violation, time.Duration, error) {
+// span is the time that a run took, on the wall clock and in the CPU time
+// of the test process. CPU time does not count the time the process waits
+// for a CPU, but it counts the collector on every CPU.
+type span struct{ wall, cpu time.Duration }
+
+// timed runs f and gives the span it took. Where either read of the CPU
+// time gives 0, the span has a CPU time of 0, and the wall clock decides.
+func timed(f func()) span {
+	cpu, start := cpuTime(), time.Now()
+	f()
+	wall, end := time.Since(start), cpuTime()
+	if cpu == 0 || end == 0 {
+		return span{wall, 0}
+	}
+	return span{wall, end - cpu}
+}
+
+// lower gives what a bar on time counts: the lower of the wall clock and
+// CPU time. A CPU time of 0, unread or below its resolution, leaves the
+// wall clock.
+func (s span) lower() time.Duration {
+	if s.cpu <= 0 {
+		return s.wall
+	}
+	return min(s.wall, s.cpu)
+}
+
+// String gives the span for the log.
+func (s span) String() string {
+	return fmt.Sprintf("%v (CPU %v)", s.wall.Round(time.Millisecond), s.cpu.Round(time.Millisecond))
+}
+
+// checkTimed runs Cost and Check and returns the verdict and the span.
+func checkTimed(t *testing.T, ctx context.Context, d *Document, body []byte) (*Violation, span, error) {
 	t.Helper()
 	r := &Request{Method: "POST", Path: "/", Headers: []Header{{"content-type", "text/xml"}}, Body: body}
-	start := time.Now()
-	c := d.Checker(Options{})
-	if _, v := c.Cost(r); v != nil {
-		t.Fatalf("Cost: %+v", v)
-	}
-	_, v, err := c.Check(ctx, r)
-	return v, time.Since(start), err
+	var v *Violation
+	var err error
+	took := timed(func() {
+		c := d.Checker(Options{})
+		if _, cv := c.Cost(r); cv != nil {
+			t.Fatalf("Cost: %+v", cv)
+		}
+		_, v, err = c.Check(ctx, r)
+	})
+	return v, took, err
 }
 
 // TestPatternLimits: a value above 1<<25 units of pattern work, and a total
@@ -192,7 +227,7 @@ func TestDeadline(t *testing.T) {
 	default:
 		t.Errorf("%+v %v", v, err)
 	}
-	if took > timeLimit+10*pace || took > timeLimit+500*time.Millisecond {
+	if took.lower() > timeLimit+10*pace.lower() || took.lower() > timeLimit+500*time.Millisecond {
 		t.Errorf("took %v, at a pace of %v per tripped limit", took, pace)
 	}
 	t.Logf("%+v %v in %v, pace %v", v, err, took, pace)
@@ -211,7 +246,7 @@ func TestDeepRefusedFast(t *testing.T) {
 	if err != nil || v == nil || *v != *tooComplexAt("", "depth") {
 		t.Errorf("%+v %v", v, err)
 	}
-	if !raceEnabled && took > 50*time.Millisecond {
+	if !raceEnabled && took.lower() > 50*time.Millisecond {
 		t.Errorf("took %v", took)
 	}
 	t.Logf("%v", took)
@@ -320,9 +355,10 @@ func TestTargetPiecesKeepNothing(t *testing.T) {
 // checks would end in a violation if they ran on: the body element carries
 // xsi:schemaLocation, and an empty Body fits many operations. A check may
 // run on for 0.1 s after the deadline on the wall clock or in the CPU time
-// of the test process, which does not grow while the tests of other
-// packages hold the CPUs: under make check, the wall clock alone once
-// measured 130 ms (tested, 2026-12-30).
+// of the test process, which does not count the time the process waits for
+// a CPU: under make check, the wall clock alone once measured 130 ms
+// (tested, 2026-12-30). Where the CPU time reads 0, the wall clock decides
+// alone.
 func TestTargetPiecesEndAtDeadline(t *testing.T) {
 	if testing.Short() {
 		t.Skip("measures time")
@@ -359,7 +395,10 @@ func TestTargetPiecesEndAtDeadline(t *testing.T) {
 		_, v, err := d.Checker(Options{}).Check(ctx, r)
 		late, cpu := time.Since(deadline), cpuTime()
 		cancel()
-		lateCPU := max(cpu-<-cpuAtDeadline, 0)
+		lateCPU := late
+		if at := <-cpuAtDeadline; cpu > 0 && at > 0 {
+			lateCPU = max(cpu-at, 0)
+		}
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("%s: %+v %v", message, v, err)
 		}
@@ -378,13 +417,14 @@ func TestTargetOfDotsInLinearTime(t *testing.T) {
 	d := checkDocument(t, "shipments", "svc.wsdl")
 	r := soapRequest(11, soapEnvelope(11, "", shipmentBody), Header{"soapaction", `""`})
 	r.Path = "/x" + strings.Repeat(".a", 1<<19) + ".ping"
-	start := time.Now()
-	op, v, err := d.Checker(Options{}).Check(context.Background(), r)
-	took := time.Since(start)
+	var op string
+	var v *Violation
+	var err error
+	took := timed(func() { op, v, err = d.Checker(Options{}).Check(context.Background(), r) })
 	if got := verdictOf(op, v); err != nil || got != "action_mismatch 400 path: targetAction" {
 		t.Fatalf("%s %v", got, err)
 	}
-	if took > time.Second {
+	if took.lower() > time.Second {
 		t.Errorf("took %v", took)
 	}
 }

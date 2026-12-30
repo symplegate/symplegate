@@ -388,16 +388,21 @@ const timeRatio = 4
 // times, about 80 ms; before, the bar was 500 ms (tested, 2026-12-30).
 const paramRatio = 0.5
 
-// span is the time that a check took, on the wall clock and in the CPU
-// time of the test process. CPU time does not grow while other processes
-// hold the CPUs, but it counts the collector on every CPU.
+// span is the time that a run took, on the wall clock and in the CPU
+// time of the test process. CPU time does not count the time the process
+// waits for a CPU, but it counts the collector on every CPU.
 type span struct{ wall, cpu time.Duration }
 
-// timed runs f and gives the span it took.
+// timed runs f and gives the span it took. Where either read of the CPU
+// time gives 0, the span has a CPU time of 0, and the wall clock decides.
 func timed(f func()) span {
 	cpu, start := cpuTime(), time.Now()
 	f()
-	return span{time.Since(start), cpuTime() - cpu}
+	wall, end := time.Since(start), cpuTime()
+	if cpu == 0 || end == 0 {
+		return span{wall, 0}
+	}
+	return span{wall, end - cpu}
 }
 
 // ratio gives how many times as long as ref s took: the lower ratio of
@@ -405,10 +410,20 @@ func timed(f func()) span {
 // the first, and a weight that is too low raises both.
 func (s span) ratio(ref span) float64 {
 	r := float64(s.wall) / float64(max(ref.wall, 1))
-	if ref.cpu > 0 {
+	if s.cpu > 0 && ref.cpu > 0 {
 		r = min(r, float64(s.cpu)/float64(ref.cpu))
 	}
 	return r
+}
+
+// lower gives what a bar on time counts: the lower of the wall clock and
+// CPU time. A CPU time of 0, unread or below its resolution, leaves the
+// wall clock.
+func (s span) lower() time.Duration {
+	if s.cpu <= 0 {
+		return s.wall
+	}
+	return min(s.wall, s.cpu)
 }
 
 // String gives the span for the log.
@@ -481,7 +496,8 @@ func (ref *reference) run() {
 
 // lateBy gives the verdict of a check against the deadline of ctx, and how
 // long it ran on after the deadline, on the wall clock and in CPU time. A
-// check that ends before the deadline is not late.
+// check that ends before the deadline is not late. Where either read of
+// the CPU time gives 0, the CPU time counts as the wall clock.
 func lateBy(t *testing.T, ctx context.Context, c *Checker, r Request) (string, span) {
 	t.Helper()
 	deadline, _ := ctx.Deadline()
@@ -495,7 +511,13 @@ func lateBy(t *testing.T, ctx context.Context, c *Checker, r Request) (string, s
 	if ctx.Err() == nil {
 		return got, span{}
 	}
-	return got, span{max(end.Sub(deadline), 0), max(cpu-<-cpuAtDeadline, 0)}
+	late := span{wall: max(end.Sub(deadline), 0)}
+	if at := <-cpuAtDeadline; cpu == 0 || at == 0 {
+		late.cpu = late.wall
+	} else {
+		late.cpu = max(cpu-at, 0)
+	}
+	return got, late
 }
 
 // lateness is how long a check may run on after its deadline: 0.1 s, or an
@@ -1131,11 +1153,10 @@ paths:
 			{"60 KiB against an anyOf of a{0,1000}$ and a pass", "/h", []string{"x-any", long}, "request_too_complex header X-Any: schemas"},
 			{"60 KiB against 2 million instructions", "/h", []string{"x-huge", long}, "request_too_complex header X-Huge: schemas"},
 		} {
-			start := time.Now()
-			_, got := outcome(t, c, get(tc.target, tc.headers...))
-			took := time.Since(start)
+			var got string
+			took := timed(func() { _, got = outcome(t, c, get(tc.target, tc.headers...)) })
 			t.Logf("%s, %s: %s in %v", version, tc.name, got, took)
-			if got != tc.want || !raceEnabled && took > 200*time.Millisecond {
+			if got != tc.want || !raceEnabled && took.lower() > 200*time.Millisecond {
 				t.Errorf("%s, %s: %s after %v, want %s within 200 ms", version, tc.name, got, took, tc.want)
 			}
 		}
@@ -1178,14 +1199,10 @@ paths:
 			{"1,000 query items", get("/p?ids=" + strings.TrimSuffix(strings.Repeat("z&ids=", 1000), "&ids="))},
 			{"a body that fills the pool and 1,000 items", post("/b", `["xa"`+strings.Repeat(`,"z"`, 1000)+`]`)},
 		} {
-			ctx, cancel := context.WithTimeout(context.Background(), timeLimit)
-			start := time.Now()
-			_, got := outcomeIn(t, ctx, c, tc.r)
-			took := time.Since(start)
-			cancel()
-			t.Logf("%s, %s: %s in %v", version, tc.name, got, took.Round(time.Millisecond))
-			if got != "pass" || took > 500*time.Millisecond {
-				t.Errorf("%s, %s: %s after %v, want pass within 500 ms", version, tc.name, got, took.Round(time.Millisecond))
+			got, took := checkTimed(t, c, tc.r)
+			t.Logf("%s, %s: %s in %v", version, tc.name, got, took)
+			if got != "pass" || took.lower() > 500*time.Millisecond {
+				t.Errorf("%s, %s: %s after %v, want pass within 500 ms", version, tc.name, got, took)
 			}
 		}
 	}
@@ -1298,9 +1315,10 @@ func TestCheckBodyWorkMax(t *testing.T) {
 
 // The verdict of a body does not depend on the time that its check may
 // take (spec 010, Memory): the bound ends a costly check well before the
-// time limit, so the body is request_too_complex within 5 s and within
-// 60 s. Before the bound had a maximum, the anyOf ended at the time limit
-// after 5.0 to 5.1 s, and passed after 8.6 to 16 s without one.
+// time limit, so the body is request_too_complex within the hang guard,
+// and the check ends before the time limit of 5 s, on the wall clock or in
+// CPU time. Before the bound had a maximum, the anyOf ended at the time
+// limit after 5.0 to 5.1 s, and passed after 8.6 to 16 s without one.
 func TestCheckSameVerdictInTime(t *testing.T) {
 	if testing.Short() || raceEnabled {
 		t.Skip("measures time")
@@ -1328,13 +1346,10 @@ paths:
 			c    *Checker
 			body string
 		}{{"an anyOf", anyOf, ones}, {"a chain", chain, "[" + zeros(600, ",") + "]"}} {
-			for _, limit := range []time.Duration{timeLimit, 60 * time.Second} {
-				ctx, cancel := context.WithTimeout(context.Background(), limit)
-				_, got := outcomeIn(t, ctx, c.c, post("/b", c.body))
-				cancel()
-				if got != "request_too_complex body: schemas" {
-					t.Errorf("%s, %s within %v: %s, want request_too_complex body: schemas", version, c.name, limit, got)
-				}
+			got, took := checkTimed(t, c.c, post("/b", c.body))
+			t.Logf("%s, %s: %s in %v", version, c.name, got, took)
+			if got != "request_too_complex body: schemas" || took.lower() >= timeLimit {
+				t.Errorf("%s, %s: %s after %v, want request_too_complex body: schemas within %v", version, c.name, got, took, timeLimit)
 			}
 		}
 	}

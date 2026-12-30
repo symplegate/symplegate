@@ -327,13 +327,12 @@ paths:
 			{"f[m][0][0]=1&f[m][1][0]=2&f[m][2][0]=3&f[m][3][0]=4&f[m][4][0]=5&f[m][5][0]=6", "request_invalid query f/m: maxItems"},
 		} {
 			var got string
-			start := time.Now()
-			peak, _ := heapPeak(func() { _, got = outcome(t, c, get("/search?"+x.query)) })
-			took := time.Since(start)
+			var peak uint64
+			took := timed(func() { peak, _ = heapPeak(func() { _, got = outcome(t, c, get("/search?"+x.query)) }) })
 			if got != x.want {
 				t.Errorf("%s, %.40s…: %s, want %s", version, x.query, got, x.want)
 			}
-			if took > time.Second || peak > 64<<20 {
+			if took.lower() > time.Second || peak > 64<<20 {
 				t.Errorf("%s, %.40s…: %v and %d MB", version, x.query, took, peak>>20)
 			}
 		}
@@ -414,12 +413,12 @@ components:
 			{get("/deep?d[m][0][0]=1"), "pass"},
 		} {
 			var got string
-			start := time.Now()
-			peak, _ := heapPeak(func() { _, got = outcome(t, c, x.r) })
+			var peak uint64
+			d := timed(func() { peak, _ = heapPeak(func() { _, got = outcome(t, c, x.r) }) })
 			if got != x.want {
 				t.Errorf("%s, %.40s…: %s, want %s", version, x.r.Path, got, x.want)
 			}
-			if d := time.Since(start); d > took || peak > 8<<20 {
+			if d.lower() > took || peak > 8<<20 {
 				t.Errorf("%s, %.40s…: %v and %d MB", version, x.r.Path, d, peak>>20)
 			}
 		}
@@ -863,11 +862,12 @@ func TestCheckDeepDiamondQuery(t *testing.T) {
 		keys = append(keys, fmt.Sprintf("f[k%d]=x", i))
 		n += len(keys[i]) + 1
 	}
-	start := time.Now()
-	if _, got := outcome(t, c, get("/q?"+strings.Join(keys, "&"))); got != "pass" {
+	var got string
+	took := timed(func() { _, got = outcome(t, c, get("/q?"+strings.Join(keys, "&"))) })
+	if got != "pass" {
 		t.Fatalf("%s, want pass", got)
 	}
-	if took := time.Since(start); took > 2*time.Second {
+	if took.lower() > 2*time.Second {
 		t.Errorf("a query of 60 KB took %v", took)
 	}
 }

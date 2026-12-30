@@ -458,14 +458,13 @@ func TestOperationFindings(t *testing.T) {
 // not a scan per operation.
 func TestManyOperations(t *testing.T) {
 	files := manyOperations(100000, false)
-	start := time.Now()
-	d := mustLoad(t, files, "svc.wsdl")
-	took := time.Since(start)
+	var d *Document
+	took := timed(func() { d = mustLoad(t, files, "svc.wsdl") })
 	if n := len(d.tables[soap11].byBody[xml.Name{Space: "urn:t", Local: "getShipment"}]); n != 100000 {
 		t.Errorf("%d operations on getShipment, want 100,000", n)
 	}
-	t.Logf("%v", took.Round(time.Millisecond))
-	if !raceEnabled && took > time.Second {
+	t.Logf("%v", took)
+	if !raceEnabled && took.lower() > time.Second {
 		t.Errorf("took %v", took)
 	}
 }

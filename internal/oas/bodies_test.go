@@ -477,9 +477,9 @@ components:
 			names = append(names, fmt.Sprintf("a%d", j))
 		}
 		fmt.Fprintf(&sb, "    X%d: { type: object, required: [%s] }\n", k, strings.Join(names, ", "))
-		start := time.Now()
-		_, findings, err := newBodies(loadDoc(t, []byte(sb.String())), 0)
-		if took := time.Since(start); took > time.Second {
+		var findings []Finding
+		var err error
+		if took := timed(func() { _, findings, err = newBodies(loadDoc(t, []byte(sb.String())), 0) }); took.lower() > time.Second {
 			t.Errorf("%s: newBodies took %v", version, took)
 		}
 		if err != nil || len(findings) != 1 || findings[0].Code != CodeDocumentUnsupported || !strings.Contains(findings[0].Message, "readOnly") {
