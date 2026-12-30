@@ -1,0 +1,21 @@
+openapi: 3.1.0
+info: { title: Patterns, version: 1.0.0 }
+paths:
+  /accounts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: "^(?<!x)[0-9]+$" }
+    put:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string, pattern: "^(?=.*[0-9]).{8,}$" }
+                twice: { type: string, pattern: "^(a)\\1$" }
+                atomic: { type: string, pattern: "(?>a+)b" }
+                end: { type: string, pattern: "end\\Z" }
+      responses: { "204": { description: done } }

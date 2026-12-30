@@ -1,0 +1,15 @@
+openapi: 3.0.3
+info: { title: Cycle, version: 1.0.0 }
+paths:
+  /loops:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Loop" }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    Loop:
+      type: object
+      allOf: [ { $ref: "#/components/schemas/Loop" } ]

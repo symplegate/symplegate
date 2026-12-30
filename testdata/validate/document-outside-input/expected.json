@@ -1,6 +1,14 @@
 {
   "findings": [
     {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
+      "file": "groups/rest/specs/orders.yaml",
+      "line": 9,
+      "column": 1,
+      "message": "The reference \"../../../shared/common.yaml\" leaves the directory of the document or names a URL: refer to files next to the document with relative paths."
+    },
+    {
       "code": "DOCUMENT_UNSUPPORTED",
       "severity": "error",
       "file": "groups/soap/wsdl/shipments.wsdl",
@@ -10,8 +18,8 @@
     }
   ],
   "summary": {
-    "errors": 1,
+    "errors": 2,
     "warnings": 0,
-    "files": 4
+    "files": 7
   }
 }

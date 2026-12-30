@@ -15,6 +15,7 @@ import (
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/load"
 	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/andreaseri/gatewright/internal/oasload"
 	"github.com/andreaseri/gatewright/internal/resolve"
 	"github.com/andreaseri/gatewright/internal/source"
 	"github.com/andreaseri/gatewright/internal/wsdl"
@@ -32,7 +33,7 @@ var (
 )
 
 // loadCodes are the codes of a load as the loaders write them. Both loaders
-// use the same three.
+// use the same three (TestLoadCodes).
 var loadCodes = map[string]finding.Code{
 	wsdl.CodeDocumentInvalid:     codeAPIDocumentInvalid,
 	wsdl.CodeDocumentUnsupported: codeDocumentUnsupported,
@@ -68,14 +69,26 @@ var loaders = map[string]func(dir fs.FS, name string) ([]loadFinding, error){
 	"api.wsdl":    loadWSDL,
 }
 
-// loadOpenAPI is the seam for the loader of gwr-oas-validation.
-//
-// TODO(spec 010, milestone 5): call oasload.Load here once internal/oas is
-// split into internal/oasload, the load without its router, and
-// internal/oas, the checker (plan of spec 010, gwr validate). internal/oas
-// imports net/http, which gwr without push must not link, so until the
-// split gwr loads no OpenAPI document.
-func loadOpenAPI(fs.FS, string) ([]loadFinding, error) { return nil, nil }
+// loadOpenAPI loads a document with the load of gwr-oas-validation without
+// its router: internal/oas adds the router, which needs net/http, and
+// oasload refuses what the router cannot build (spec 010, The same check in
+// the pipeline).
+func loadOpenAPI(dir fs.FS, name string) ([]loadFinding, error) {
+	d, err := oasload.Load(dir, name)
+	var found []oasload.Finding
+	if le, ok := errors.AsType[*oasload.LoadError](err); ok {
+		found = le.Findings
+	} else if err != nil {
+		return nil, err
+	} else {
+		found = d.Warnings()
+	}
+	out := make([]loadFinding, 0, len(found))
+	for _, x := range found {
+		out = append(out, loadFinding(x))
+	}
+	return out, nil
+}
 
 // loadWSDL loads a document with the loader of gwr-wsdl-validation.
 func loadWSDL(dir fs.FS, name string) ([]loadFinding, error) {

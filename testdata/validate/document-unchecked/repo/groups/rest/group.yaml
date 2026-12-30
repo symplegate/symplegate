@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: rest }
+spec:
+  owner: team-rest@example.com
+  apis:
+    uploads:
+      host: uploads.rest.example.com
+      upstream: https://uploads.internal
+      openapi: specs/uploads.yaml  # schemas of media types, files, parts and parameters that the validator does not check

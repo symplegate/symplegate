@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info: { title: Expansion, version: 1.0.0 }
+paths:
+  /items:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/D0" }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    D0: { anyOf: [ { $ref: "#/components/schemas/D1" }, { $ref: "#/components/schemas/D1" } ] }
+    D1: { anyOf: [ { $ref: "#/components/schemas/D2" }, { $ref: "#/components/schemas/D2" } ] }
+    D2: { anyOf: [ { $ref: "#/components/schemas/D3" }, { $ref: "#/components/schemas/D3" } ] }
+    D3: { anyOf: [ { $ref: "#/components/schemas/D4" }, { $ref: "#/components/schemas/D4" } ] }
+    D4: { anyOf: [ { $ref: "#/components/schemas/D5" }, { $ref: "#/components/schemas/D5" } ] }
+    D5: { anyOf: [ { $ref: "#/components/schemas/D6" }, { $ref: "#/components/schemas/D6" } ] }
+    D6: { anyOf: [ { $ref: "#/components/schemas/D7" }, { $ref: "#/components/schemas/D7" } ] }
+    D7: { anyOf: [ { $ref: "#/components/schemas/D8" }, { $ref: "#/components/schemas/D8" } ] }
+    D8: { anyOf: [ { $ref: "#/components/schemas/D9" }, { $ref: "#/components/schemas/D9" } ] }
+    D9: { anyOf: [ { $ref: "#/components/schemas/D10" }, { $ref: "#/components/schemas/D10" } ] }
+    D10: { anyOf: [ { $ref: "#/components/schemas/D11" }, { $ref: "#/components/schemas/D11" } ] }
+    D11: { anyOf: [ { $ref: "#/components/schemas/D12" }, { $ref: "#/components/schemas/D12" } ] }
+    D12: { anyOf: [ { $ref: "#/components/schemas/D13" }, { $ref: "#/components/schemas/D13" } ] }
+    D13: { type: object, properties: { a: { type: string } } }

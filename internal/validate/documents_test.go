@@ -12,6 +12,7 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/andreaseri/gatewright/internal/oasload"
 	"github.com/andreaseri/gatewright/internal/wsdl"
 )
 
@@ -240,6 +241,11 @@ func TestLoadCodes(t *testing.T) {
 	for from, c := range loadCodes {
 		if string(c) != from || c.Severity() == 0 {
 			t.Errorf("%s is %s with severity %v", from, c, c.Severity())
+		}
+	}
+	for _, c := range []string{oasload.CodeDocumentInvalid, oasload.CodeDocumentUnsupported, oasload.CodeDocumentUnchecked} {
+		if _, ok := loadCodes[c]; !ok {
+			t.Errorf("the OpenAPI loader writes %s, which gwr does not know", c)
 		}
 	}
 }

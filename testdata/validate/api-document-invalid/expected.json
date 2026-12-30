@@ -3,6 +3,54 @@
     {
       "code": "API_DOCUMENT_INVALID",
       "severity": "error",
+      "file": "groups/rest/specs/digits.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The path \"/orders/{id:[0-9]+}\" holds the template variable \"{id:[0-9]+}\" with a colon, which the router reads as the start of a pattern: name the parameter without a colon, and give its schema a pattern instead."
+    },
+    {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
+      "file": "groups/rest/specs/paren.yaml",
+      "line": 7,
+      "column": 1,
+      "message": "The path \"/orders/{id:(}\" holds the template variable \"{id:(}\" with a colon, which the router reads as the start of a pattern: name the parameter without a colon, and give its schema a pattern instead."
+    },
+    {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
+      "file": "groups/rest/specs/same.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "The document is not valid OpenAPI: invalid paths: conflicting paths \"/invoices/{key}\" and \"/invoices/{id}\"."
+    },
+    {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
+      "file": "groups/rest/specs/schema.yaml",
+      "line": 12,
+      "column": 1,
+      "message": "The document is not valid OpenAPI: invalid paths: invalid path /invoices: invalid operation POST: unsupported 'type' value \"money\"."
+    },
+    {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
+      "file": "groups/rest/specs/star.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The path \"/files/{path*}\" holds the template variable \"{path*}\", whose name the library and the router read differently: name the parameter without a brace or a final asterisk."
+    },
+    {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
+      "file": "groups/rest/specs/twice.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The path \"/orders/{id}/items/{id}\" names the template variable \"{id}\" twice, and the router keeps only its last value: give each a name of its own."
+    },
+    {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
       "file": "groups/soap/wsdl/case.wsdl",
       "line": 7,
       "column": 1,
@@ -26,8 +74,8 @@
     }
   ],
   "summary": {
-    "errors": 3,
+    "errors": 9,
     "warnings": 0,
-    "files": 4
+    "files": 7
   }
 }

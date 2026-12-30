@@ -1,0 +1,34 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: rest }
+spec:
+  owner: team-rest@example.com
+  apis:
+    digits:
+      host: digits.rest.example.com
+      upstream: https://digits.internal
+      openapi: specs/digits.yaml  # a template variable with a colon, which the router reads as a pattern
+    paren:
+      host: paren.rest.example.com
+      upstream: https://paren.internal
+      openapi: specs/paren.yaml  # a template variable with a pattern that the router cannot compile
+    star:
+      host: star.rest.example.com
+      upstream: https://star.internal
+      openapi: specs/star.yaml  # a template variable with a final asterisk, which the library drops
+    twice:
+      host: twice.rest.example.com
+      upstream: https://twice.internal
+      openapi: specs/twice.yaml  # a path that names a variable twice
+    same:
+      host: same.rest.example.com
+      upstream: https://same.internal
+      openapi: specs/same.yaml  # two paths that differ only in the names of their variables
+    schema:
+      host: schema.rest.example.com
+      upstream: https://schema.internal
+      openapi: specs/schema.yaml  # a schema with a type that does not exist
+    shared:
+      host: shared.rest.example.com
+      upstream: https://shared.internal
+      openapi: specs/digits.yaml  # the same document, loaded once

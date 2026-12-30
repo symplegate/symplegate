@@ -1,0 +1,13 @@
+openapi: 3.0.3
+info: { title: Invoices, version: 1.0.0 }
+paths:
+  /invoices:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { type: money }
+      responses: { "201": { description: created } }

@@ -1,0 +1,22 @@
+openapi: 3.0.3
+info: { title: Copies, version: 1.0.0 }
+paths:
+  /copies:
+    post:
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Copy0" } } } }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    Copy0: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy1" }, { properties: { a0: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy1" } ] }
+    Copy1: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy2" }, { properties: { a1: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy2" } ] }
+    Copy2: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy3" }, { properties: { a2: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy3" } ] }
+    Copy3: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy4" }, { properties: { a3: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy4" } ] }
+    Copy4: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy5" }, { properties: { a4: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy5" } ] }
+    Copy5: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy6" }, { properties: { a5: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy6" } ] }
+    Copy6: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy7" }, { properties: { a6: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy7" } ] }
+    Copy7: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy8" }, { properties: { a7: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy8" } ] }
+    Copy8: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy9" }, { properties: { a8: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy9" } ] }
+    Copy9: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy10" }, { properties: { a9: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy10" } ] }
+    Copy10: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy11" }, { properties: { a10: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy11" } ] }
+    Copy11: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy12" }, { properties: { a11: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy12" } ] }
+    Copy12: { type: object, required: [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11] }
