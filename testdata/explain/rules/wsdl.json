@@ -1,0 +1,93 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-15T00:00:00Z",
+      "apis": [
+        {
+          "api": "soap:orders",
+          "labels": {
+            "gatewright.org/api": "orders",
+            "gatewright.org/group": "soap",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "soap"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "gwr-wsdl-validation",
+                  "definition": "gwr-wsdl-validation@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "mode": "reject",
+                    "rules": {
+                      "charsetMissing": "reject",
+                      "encryptedHeader": "reject",
+                      "schemaLocation": "reject",
+                      "targetAction": "reject",
+                      "wsdlRequests": "allow"
+                    },
+                    "spec": "groups/soap/files/api-specs/orders.wsdl"
+                  },
+                  "capabilities": [
+                    "can-reject",
+                    "reads-body"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "soap",
+                      "file": "platform/policy-bindings/soap.yaml",
+                      "line": 8
+                    },
+                    {
+                      "level": "api",
+                      "resource": "soap:orders",
+                      "file": "groups/soap/group.yaml",
+                      "line": 13
+                    }
+                  ],
+                  "configSources": {
+                    "mode": "default",
+                    "rules": {
+                      "charsetMissing": "default",
+                      "encryptedHeader": "default",
+                      "schemaLocation": "default",
+                      "targetAction": 0,
+                      "wsdlRequests": "default"
+                    },
+                    "spec": "api.wsdl"
+                  },
+                  "apiFields": {
+                    "api.wsdl": {
+                      "file": "groups/soap/group.yaml",
+                      "line": 11
+                    }
+                  }
+                }
+              ],
+              "request": [
+                "gwr-wsdl-validation"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

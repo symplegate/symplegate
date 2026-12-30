@@ -1,0 +1,21 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: soap
+spec:
+  owner: team-soap@example.com
+  apis:
+    loosened:
+      host: soap-loosened.example.com
+      upstream: https://soap-loosened.internal
+      wsdl: files/api-specs/orders.wsdl
+      policies:
+        - ref: gwr-wsdl-validation@1
+          config: { rules: { targetAction: allow } }  # the platform sets reject
+    empty:
+      host: soap-empty.example.com
+      upstream: https://soap-empty.internal
+      wsdl: files/api-specs/orders.wsdl
+      policies:
+        - ref: gwr-wsdl-validation@1
+          config: { rules: {} }
