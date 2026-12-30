@@ -332,8 +332,8 @@ paths:
 			if got != x.want {
 				t.Errorf("%s, %.40s…: %s, want %s", version, x.query, got, x.want)
 			}
-			if took.lower() > time.Second || peak > 64<<20 {
-				t.Errorf("%s, %.40s…: %v and %d MB", version, x.query, took, peak>>20)
+			if b := bar(time.Second); took.over(b) || peak > 64<<20 {
+				t.Errorf("%s, %.40s…: %v, %v, and %d MB", version, x.query, took, b, peak>>20)
 			}
 		}
 	}
@@ -390,9 +390,9 @@ components:
 			sb.WriteString(s)
 		}
 	}
-	took := 250 * time.Millisecond
+	b := bar(250 * time.Millisecond)
 	if raceEnabled {
-		took *= 10
+		b *= 10
 	}
 	for _, version := range []string{"3.0.3", "3.1.0"} {
 		c := checkerOf(t, fmt.Sprintf(doc, version), "")
@@ -418,8 +418,8 @@ components:
 			if got != x.want {
 				t.Errorf("%s, %.40s…: %s, want %s", version, x.r.Path, got, x.want)
 			}
-			if d.lower() > took || peak > 8<<20 {
-				t.Errorf("%s, %.40s…: %v and %d MB", version, x.r.Path, d, peak>>20)
+			if d.over(b) || peak > 8<<20 {
+				t.Errorf("%s, %.40s…: %v, %v, and %d MB", version, x.r.Path, d, b, peak>>20)
 			}
 		}
 	}
@@ -867,8 +867,8 @@ func TestCheckDeepDiamondQuery(t *testing.T) {
 	if got != "pass" {
 		t.Fatalf("%s, want pass", got)
 	}
-	if took.lower() > 2*time.Second {
-		t.Errorf("a query of 60 KB took %v", took)
+	if b := bar(2 * time.Second); took.over(b) {
+		t.Errorf("a query of 60 KB took %v, %v", took, b)
 	}
 }
 

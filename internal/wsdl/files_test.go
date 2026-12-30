@@ -343,8 +343,8 @@ func TestInlineSchemaCost(t *testing.T) {
 			took := timed(func() { got = findingsOf(t, mapFS(files), "svc.wsdl") })
 			match(t, files, got, tt.want)
 			t.Logf("%.1f MB: %v", float64(size(files))/1e6, took)
-			if !raceEnabled && took.lower() > time.Second {
-				t.Errorf("took %v", took)
+			if b := bar(time.Second); !raceEnabled && took.over(b) {
+				t.Errorf("took %v, %v", took, b)
 			}
 		})
 	}
@@ -376,8 +376,8 @@ func TestManyMissingFiles(t *testing.T) {
 		t.Errorf("last: %v", f)
 	}
 	t.Logf("%v", took)
-	if !raceEnabled && took.lower() > time.Second {
-		t.Errorf("took %v", took)
+	if b := bar(time.Second); !raceEnabled && took.over(b) {
+		t.Errorf("took %v, %v", took, b)
 	}
 }
 

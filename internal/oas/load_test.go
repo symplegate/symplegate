@@ -229,8 +229,8 @@ func TestLoadExpansion(t *testing.T) {
 			}) {
 				t.Errorf("%s, %s, %d levels: %+v, want the expansion at line %d", version, c.name, c.n, findings, line)
 			}
-			if took.lower() > time.Second {
-				t.Errorf("%s, %s, %d levels: the load took %v", version, c.name, c.n, took)
+			if b := bar(time.Second); took.over(b) {
+				t.Errorf("%s, %s, %d levels: the load took %v, %v", version, c.name, c.n, took, b)
 			}
 		}
 		// The schemas on one value add up below it: a name that one of them
@@ -276,8 +276,8 @@ func TestLoadExpansion(t *testing.T) {
 			if (got == "pass") != (c.want == "pass") {
 				t.Errorf("%s, %s, %d levels: %s, want %s", version, c.name, c.n, got, c.want)
 			}
-			if took.lower() > time.Second {
-				t.Errorf("%s, %s, %d levels: the check took %v", version, c.name, c.n, took)
+			if b := bar(time.Second); took.over(b) {
+				t.Errorf("%s, %s, %d levels: the check took %v, %v", version, c.name, c.n, took, b)
 			}
 		}
 	}

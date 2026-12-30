@@ -175,8 +175,10 @@ func TestLoadTime(t *testing.T) {
 			if tt.gate && size(files) < 5e6 {
 				t.Errorf("only %d bytes", size(files))
 			}
+			// Criterion 16 states its 2 s for a CI runner, so the bar does not
+			// count the speed of the machine (bar).
 			if tt.gate && took.lower() > 2*time.Second {
-				t.Errorf("took %v, more than 2 s", took)
+				t.Errorf("took %v, bar 2s on any machine (criterion 16)", took)
 			}
 		})
 	}
@@ -399,8 +401,8 @@ func TestMemoryGate(t *testing.T) {
 		t.Logf("%d chains of 20 refused in %v", n, took)
 		// The finding proves the refusal. The bound shows that it comes before
 		// the compile; it is loose because a busy machine once took over 1 s.
-		if !raceEnabled && took.lower() > 3*time.Second {
-			t.Errorf("%d chains of 20: the refusal took %v", n, took)
+		if b := bar(3 * time.Second); !raceEnabled && took.over(b) {
+			t.Errorf("%d chains of 20: the refusal took %v, %v", n, took, b)
 		}
 	}
 	for name, files := range map[string]map[string]string{
@@ -418,8 +420,8 @@ func TestMemoryGate(t *testing.T) {
 		})
 		match(t, files, sortFindings(l.findings), []at{{unsupported, "svc.wsdl", "", 1, "the schemas need more memory than the validator has: loading them takes an estimated "}})
 		t.Logf("%s refused in %v, estimate %d MiB", name, took, l.peak>>20)
-		if !raceEnabled && took.lower() > 3*time.Second {
-			t.Errorf("%s: the refusal took %v", name, took)
+		if b := bar(3 * time.Second); !raceEnabled && took.over(b) {
+			t.Errorf("%s: the refusal took %v, %v", name, took, b)
 		}
 	}
 }

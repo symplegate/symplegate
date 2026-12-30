@@ -392,8 +392,9 @@ func TestJSONSchemaFloatsCompared(t *testing.T) {
 func TestJSONSchemaEnumIndex(t *testing.T) {
 	members := strings.TrimSuffix(strings.Repeat("1e-100000,", 3000), ",")
 	var s *jsonschema.Schema
-	if took := timed(func() { s = compileSchema(t, `{"enum":[`+members+`]}`) }); took.lower() > 300*time.Millisecond {
-		t.Errorf("the compile took %v", took)
+	took := timed(func() { s = compileSchema(t, `{"enum":[`+members+`]}`) })
+	if b := bar(300 * time.Millisecond); took.over(b) {
+		t.Errorf("the compile took %v, %v", took, b)
 	}
 	if err := s.ValidateFirst(0.0); err == nil {
 		t.Error("0 equals 1e-100000")
@@ -685,8 +686,8 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 		sch := compileSchema(t, schema)
 		var err error
 		took := timed(func() { err = sch.ValidateFirstWithin(context.Background(), strings.Repeat("a", 1<<20), 100_000) })
-		if !errors.Is(err, jsonschema.ErrTooManySchemas) || took.lower() > 500*time.Millisecond {
-			t.Errorf("%s on 1 MiB within 100,000 units: %v after %v, want %v at once", schema, err, took, jsonschema.ErrTooManySchemas)
+		if b := bar(500 * time.Millisecond); !errors.Is(err, jsonschema.ErrTooManySchemas) || took.over(b) {
+			t.Errorf("%s on 1 MiB within 100,000 units: %v after %v, want %v at once, %v", schema, err, took, jsonschema.ErrTooManySchemas, b)
 		}
 	}
 	// The check looks at the context once it has done 1024 units since the

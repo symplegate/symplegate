@@ -13,6 +13,11 @@ import (
 func TestMain(m *testing.M) {
 	// As the service does at its start; gwr never checks a request.
 	SetFormats()
+	// The speed of the machine, before any test runs. A test process of a
+	// memory row measures no time.
+	if os.Getenv(memoryRowEnv) == "" {
+		workloadTime()
+	}
 	os.Exit(m.Run())
 }
 
