@@ -1,0 +1,110 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-01T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "exposure": "partner",
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "oas-report"
+          ],
+          "routes": [
+            {
+              "route": {
+                "path": "/invoices",
+                "methods": [
+                  "POST"
+                ]
+              },
+              "instances": [
+                {
+                  "id": "gwr-oas-validation",
+                  "definition": "gwr-oas-validation@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "mode": "reject",
+                    "rules": {
+                      "alias": "reject",
+                      "charset": "reject",
+                      "charsetMissing": "reject",
+                      "methodOverride": "reject",
+                      "nameCase": "reject",
+                      "pathCase": "reject",
+                      "repeated": "allow",
+                      "undeclaredField": "allow"
+                    },
+                    "spec": "groups/billing/files/api-specs/invoices/openapi.yaml"
+                  },
+                  "capabilities": [
+                    "can-reject",
+                    "reads-body"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "oas-report",
+                      "file": "platform/policy-bindings/oas-report.yaml",
+                      "line": 10
+                    },
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 16
+                    },
+                    {
+                      "level": "route",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 24
+                    }
+                  ],
+                  "configSources": {
+                    "mode": 2,
+                    "rules": {
+                      "alias": "default",
+                      "charset": "default",
+                      "charsetMissing": "default",
+                      "methodOverride": "default",
+                      "nameCase": "default",
+                      "pathCase": "default",
+                      "repeated": 1,
+                      "undeclaredField": "default"
+                    },
+                    "spec": "api.openapi"
+                  },
+                  "apiFields": {
+                    "api.openapi": {
+                      "file": "groups/billing/group.yaml",
+                      "line": 12
+                    }
+                  }
+                }
+              ],
+              "request": [
+                "gwr-oas-validation"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: shipments-without-validation
+spec:
+  ref: gwr-wsdl-validation
+  scope:
+    api: sales/shipping:shipments
+  mode: skip
+  reason: The client of the carrier sends envelopes that break the WSDL document
+  ticket: SHIP-77
+  expires: 2027-03-31

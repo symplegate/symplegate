@@ -1,0 +1,13 @@
+openapi: 3.1.0
+info: { title: Orders, version: 1.0.0 }
+paths:
+  /orders:
+    get:
+      parameters:
+        - { name: page_size, in: query, schema: { type: integer, maximum: 100 } }
+      responses: { "200": { description: the orders } }
+  /orders/export:
+    get:
+      parameters:
+        - { name: since, in: query, required: true, schema: { type: string, format: date } }
+      responses: { "200": { description: the export } }
